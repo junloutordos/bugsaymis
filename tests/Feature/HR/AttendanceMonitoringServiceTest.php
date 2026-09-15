@@ -4,7 +4,6 @@ namespace Tests\Feature\HR;
 
 use App\Models\Division;
 use App\Models\HR\DtrRecord;
-use App\Models\Office;
 use App\Models\User;
 use App\Services\HR\AttendanceMonitoringService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,22 +74,67 @@ class AttendanceMonitoringServiceTest extends TestCase
         $this->assertFalse($ids->contains($userB->id));
     }
 
-    public function test_legacy_office_string_attribute_does_not_break_office_name_lookup(): void
+    public function test_legacy_office_string_attribute_does_not_break_roster_building(): void
     {
         // users.office is a legacy free-text string column that shadows the
-        // office() BelongsTo relation on magic property access — accessing
-        // $user->office returns this raw string, not the related Office
-        // model, so `$user->office?->name` throws "Attempt to read property
-        // on string" whenever this column is non-null (a real production
-        // 500 — see feedback_laravel_gotchas memory / SOS module incident).
-        $office = Office::create(['name' => 'Registrar Office']);
-        $user = User::factory()->create(['status' => 'active', 'office_id' => $office->id]);
+        // office() BelongsTo relation on magic property access — this
+        // service must never touch $user->office at all (office is not
+        // displayed in this module), so a populated legacy value must not
+        // cause any error (regression guard for the office-shadowing 500 —
+        // see feedback_laravel_gotchas memory / SOS module incident).
+        $user = User::factory()->create(['status' => 'active']);
         $user->forceFill(['office' => 'Some Legacy Free-Text Office Name'])->save();
 
         $result = $this->service->buildRoster(null, '2026-01-05');
 
         $row = collect($result['roster'])->firstWhere('user_id', $user->id);
-        $this->assertSame('Registrar Office', $row['office']);
+        $this->assertNotNull($row);
+    }
+
+    public function test_roster_row_includes_badge_id_for_search(): void
+    {
+        $user = User::factory()->create(['status' => 'active', 'badge_id' => '4711']);
+
+        $result = $this->service->buildRoster(null, '2026-01-05');
+
+        $row = collect($result['roster'])->firstWhere('user_id', $user->id);
+        $this->assertSame('4711', $row['badge_id']);
+    }
+
+    public function test_punch_source_reflects_dtr_record_source(): void
+    {
+        $biometricUser = User::factory()->create(['status' => 'active']);
+        $onlinePunchUser = User::factory()->create(['status' => 'active']);
+        $wfhUser = User::factory()->create(['status' => 'active']);
+
+        DtrRecord::create(['user_id' => $biometricUser->id, 'work_date' => '2026-01-05', 'attendance_status' => 'present', 'source' => 'biometric', 'late_minutes' => 0]);
+        DtrRecord::create(['user_id' => $onlinePunchUser->id, 'work_date' => '2026-01-05', 'attendance_status' => 'present', 'source' => 'online_punch', 'late_minutes' => 0]);
+        DtrRecord::create(['user_id' => $wfhUser->id, 'work_date' => '2026-01-05', 'attendance_status' => 'wfh', 'source' => 'wfh', 'late_minutes' => 0]);
+
+        $result = $this->service->buildRoster(null, '2026-01-05');
+        $rows = collect($result['roster']);
+
+        $this->assertSame('biometric', $rows->firstWhere('user_id', $biometricUser->id)['punch_source']);
+        $this->assertSame('online_punch', $rows->firstWhere('user_id', $onlinePunchUser->id)['punch_source']);
+        $this->assertSame('wfh', $rows->firstWhere('user_id', $wfhUser->id)['punch_source']);
+    }
+
+    public function test_punch_source_is_manual_when_record_was_manually_edited_regardless_of_underlying_source(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        DtrRecord::create([
+            'user_id'              => $user->id,
+            'work_date'            => '2026-01-05',
+            'attendance_status'    => 'present',
+            'source'               => 'biometric',
+            'time_manually_edited' => true,
+            'late_minutes'         => 0,
+        ]);
+
+        $result = $this->service->buildRoster(null, '2026-01-05');
+
+        $row = collect($result['roster'])->firstWhere('user_id', $user->id);
+        $this->assertSame('manual', $row['punch_source']);
     }
 
     public function test_summary_counts_match_roster_statuses(): void

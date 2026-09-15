@@ -1,8 +1,12 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppBadge from '@/Components/AppBadge.vue'
+import AppFilterBar from '@/Components/AppFilterBar.vue'
+import AppTable from '@/Components/AppTable.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
+import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   roster: { type: Array, default: () => [] },
@@ -24,12 +28,23 @@ const STATUS_COLORS = {
   not_yet_recorded: 'slate',
 }
 
+const PUNCH_SOURCE_COLORS = {
+  biometric: 'green',
+  online_punch: 'orange',
+  wfh: 'red',
+  manual: 'slate',
+}
+
 function statusColor(status) {
   return STATUS_COLORS[status] ?? 'slate'
 }
 
 function statusLabel(status) {
   return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+function punchColor(source) {
+  return PUNCH_SOURCE_COLORS[source] ?? 'slate'
 }
 
 const selectedDate = ref(props.date)
@@ -42,14 +57,28 @@ function applyFilters() {
   }, { preserveState: true, preserveScroll: true })
 }
 
+// ── Search (client-side, instant — name or badge ID) ────────────────────
+const search = ref('')
+
+const filteredRoster = computed(() => {
+  const term = search.value.trim().toLowerCase()
+  if (!term) return props.roster
+  return props.roster.filter((row) =>
+    row.name.toLowerCase().includes(term)
+    || (row.badge_id ?? '').toLowerCase().includes(term)
+  )
+})
+
 // ── Local pagination (project convention) ───────────────────────────────
 const PER_PAGE = 15
 const currentPage = ref(1)
-const totalPages = computed(() => Math.max(1, Math.ceil(props.roster.length / PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredRoster.value.length / PER_PAGE)))
 const displayed = computed(() => {
   const start = (currentPage.value - 1) * PER_PAGE
-  return props.roster.slice(start, start + PER_PAGE)
+  return filteredRoster.value.slice(start, start + PER_PAGE)
 })
+
+watch(search, () => { currentPage.value = 1 })
 
 // ── Live updates ─────────────────────────────────────────────────────────
 // A punch event only tells us a user/time — not the freshly computed
@@ -84,7 +113,7 @@ onUnmounted(() => {
 })
 
 function formatTime(t) {
-  if (!t) return '—'
+  if (!t) return null
   return new Date(`2000-01-01T${t}`).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
 }
 
@@ -97,7 +126,7 @@ function dtrRoute(userId) {
   <Head title="Attendance Monitoring" />
   <AdminLayout title="Attendance Monitoring">
     <div class="space-y-6">
-      <div class="flex flex-wrap items-end gap-4">
+      <AppFilterBar>
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Date</label>
           <input
@@ -118,7 +147,19 @@ function dtrRoute(userId) {
             <option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.division_name }}</option>
           </select>
         </div>
-      </div>
+        <div class="flex-1 min-w-[200px]">
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Search</label>
+          <div class="relative">
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              v-model="search"
+              type="text"
+              placeholder="Search by name or badge ID..."
+              class="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+      </AppFilterBar>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
         <div
@@ -131,51 +172,65 @@ function dtrRoute(userId) {
         </div>
       </div>
 
-      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table class="min-w-full divide-y divide-slate-200">
-          <thead>
-            <tr>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Name</th>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Division</th>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Office</th>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">AM</th>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">PM</th>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Late (min)</th>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="row in displayed" :key="row.user_id">
-              <td class="px-4 py-2 text-sm">
-                <a v-if="canViewDtr" :href="dtrRoute(row.user_id)" class="text-indigo-600 hover:underline">{{ row.name }}</a>
-                <span v-else>{{ row.name }}</span>
-              </td>
-              <td class="px-4 py-2 text-sm text-slate-600">{{ row.division ?? '—' }}</td>
-              <td class="px-4 py-2 text-sm text-slate-600">{{ row.office ?? '—' }}</td>
-              <td class="px-4 py-2 text-sm text-slate-600">{{ formatTime(row.time_in_am) }} – {{ formatTime(row.time_out_am) }}</td>
-              <td class="px-4 py-2 text-sm text-slate-600">{{ formatTime(row.time_in_pm) }} – {{ formatTime(row.time_out_pm) }}</td>
-              <td class="px-4 py-2 text-sm text-slate-600">{{ row.late_minutes ?? 0 }}</td>
-              <td class="px-4 py-2 text-sm">
-                <AppBadge :color="statusColor(row.status)">{{ row.status_label }}</AppBadge>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <AppTable :is-empty="displayed.length === 0" :skeleton-cols="6">
+        <template #head>
+          <tr>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Name</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">AM In</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">AM Out</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">PM In</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">PM Out</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Late (min)</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+          </tr>
+        </template>
 
-      <div v-if="totalPages > 1" class="flex items-center justify-between text-sm text-slate-600">
-        <button
-          class="px-3 py-1 rounded-lg border border-slate-200 disabled:opacity-40"
-          :disabled="currentPage === 1"
-          @click="currentPage--"
-        >Previous</button>
-        <span>Page {{ currentPage }} of {{ totalPages }}</span>
-        <button
-          class="px-3 py-1 rounded-lg border border-slate-200 disabled:opacity-40"
-          :disabled="currentPage === totalPages"
-          @click="currentPage++"
-        >Next</button>
-      </div>
+        <tr v-for="row in displayed" :key="row.user_id">
+          <td class="px-4 py-3 text-sm">
+            <a v-if="canViewDtr" :href="dtrRoute(row.user_id)" class="text-indigo-600 hover:underline">{{ row.name }}</a>
+            <span v-else>{{ row.name }}</span>
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <AppBadge v-if="formatTime(row.time_in_am)" :color="punchColor(row.punch_source)">
+              {{ formatTime(row.time_in_am) }}<template v-if="row.punch_source === 'manual'"> (Manual)</template>
+            </AppBadge>
+            <span v-else class="text-slate-400">—</span>
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <AppBadge v-if="formatTime(row.time_out_am)" :color="punchColor(row.punch_source)">
+              {{ formatTime(row.time_out_am) }}<template v-if="row.punch_source === 'manual'"> (Manual)</template>
+            </AppBadge>
+            <span v-else class="text-slate-400">—</span>
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <AppBadge v-if="formatTime(row.time_in_pm)" :color="punchColor(row.punch_source)">
+              {{ formatTime(row.time_in_pm) }}<template v-if="row.punch_source === 'manual'"> (Manual)</template>
+            </AppBadge>
+            <span v-else class="text-slate-400">—</span>
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <AppBadge v-if="formatTime(row.time_out_pm)" :color="punchColor(row.punch_source)">
+              {{ formatTime(row.time_out_pm) }}<template v-if="row.punch_source === 'manual'"> (Manual)</template>
+            </AppBadge>
+            <span v-else class="text-slate-400">—</span>
+          </td>
+          <td class="px-4 py-3 text-sm text-slate-600">{{ row.late_minutes ?? 0 }}</td>
+          <td class="px-4 py-3 text-sm">
+            <AppBadge :color="statusColor(row.status)">{{ row.status_label }}</AppBadge>
+          </td>
+        </tr>
+
+        <template #footer>
+          <PaginationControl
+            :current-page="currentPage"
+            :total-pages="totalPages"
+            :total="filteredRoster.length"
+            @prev="currentPage--"
+            @next="currentPage++"
+            @page="currentPage = $event"
+          />
+        </template>
+      </AppTable>
     </div>
   </AdminLayout>
 </template>
