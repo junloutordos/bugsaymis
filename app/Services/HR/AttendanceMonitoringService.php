@@ -3,6 +3,7 @@
 namespace App\Services\HR;
 
 use App\Models\HR\DtrRecord;
+use App\Models\Office;
 use App\Models\User;
 
 class AttendanceMonitoringService
@@ -26,7 +27,7 @@ class AttendanceMonitoringService
         $users = User::employees()
             ->where('status', '<>', 'inactive')
             ->when($divisionId, fn ($q) => $q->where('division_id', $divisionId))
-            ->with(['division:id,division_name', 'office:id,name'])
+            ->with(['division:id,division_name'])
             ->orderBy('name')
             ->get();
 
@@ -35,7 +36,16 @@ class AttendanceMonitoringService
             ->get()
             ->keyBy('user_id');
 
-        $roster = $users->map(function (User $user) use ($records, $isToday) {
+        // users.office is a legacy free-text string column that shadows the
+        // office() BelongsTo relation on magic property access (Eloquent
+        // checks real attributes before relations) — $user->office returns
+        // that raw string, not an Office model, so it can never be eager
+        // loaded/accessed the normal way. Look names up by office_id
+        // instead, batched to avoid N+1.
+        $officeNames = Office::whereIn('id', $users->pluck('office_id')->filter())
+            ->pluck('name', 'id');
+
+        $roster = $users->map(function (User $user) use ($records, $officeNames, $isToday) {
             $record = $records->get($user->id);
 
             $status = $record
@@ -46,7 +56,7 @@ class AttendanceMonitoringService
                 'user_id'      => $user->id,
                 'name'         => $user->name,
                 'division'     => $user->division?->division_name,
-                'office'       => $user->office?->name,
+                'office'       => $user->office_id ? ($officeNames[$user->office_id] ?? null) : null,
                 'time_in_am'   => $record?->time_in_am,
                 'time_out_am'  => $record?->time_out_am,
                 'time_in_pm'   => $record?->time_in_pm,

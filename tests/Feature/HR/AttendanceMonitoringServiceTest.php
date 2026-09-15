@@ -4,6 +4,7 @@ namespace Tests\Feature\HR;
 
 use App\Models\Division;
 use App\Models\HR\DtrRecord;
+use App\Models\Office;
 use App\Models\User;
 use App\Services\HR\AttendanceMonitoringService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,6 +73,24 @@ class AttendanceMonitoringServiceTest extends TestCase
         $ids = collect($result['roster'])->pluck('user_id');
         $this->assertTrue($ids->contains($userA->id));
         $this->assertFalse($ids->contains($userB->id));
+    }
+
+    public function test_legacy_office_string_attribute_does_not_break_office_name_lookup(): void
+    {
+        // users.office is a legacy free-text string column that shadows the
+        // office() BelongsTo relation on magic property access — accessing
+        // $user->office returns this raw string, not the related Office
+        // model, so `$user->office?->name` throws "Attempt to read property
+        // on string" whenever this column is non-null (a real production
+        // 500 — see feedback_laravel_gotchas memory / SOS module incident).
+        $office = Office::create(['name' => 'Registrar Office']);
+        $user = User::factory()->create(['status' => 'active', 'office_id' => $office->id]);
+        $user->forceFill(['office' => 'Some Legacy Free-Text Office Name'])->save();
+
+        $result = $this->service->buildRoster(null, '2026-01-05');
+
+        $row = collect($result['roster'])->firstWhere('user_id', $user->id);
+        $this->assertSame('Registrar Office', $row['office']);
     }
 
     public function test_summary_counts_match_roster_statuses(): void
