@@ -37,8 +37,8 @@ class AttendanceMonitoringControllerTest extends TestCase
         $chief = $this->userWithRole('DivisionChief');
         $divisionA->update(['division_chief_id' => $chief->id]);
 
-        $employeeA = User::factory()->create(['status' => 'active', 'division_id' => $divisionA->id]);
-        $employeeB = User::factory()->create(['status' => 'active', 'division_id' => $divisionB->id]);
+        $employeeA = User::factory()->create(['status' => 'active', 'division_id' => $divisionA->id, 'badge_id' => '2001']);
+        $employeeB = User::factory()->create(['status' => 'active', 'division_id' => $divisionB->id, 'badge_id' => '2002']);
 
         $this->actingAs($chief)
             ->get(route('hr.attendance-monitoring.index', ['division_id' => $divisionB->id, 'date' => '2026-01-05']))
@@ -56,7 +56,7 @@ class AttendanceMonitoringControllerTest extends TestCase
     public function test_ocd_sees_campus_wide_and_can_filter_by_division(): void
     {
         $division = Division::create(['division_name' => 'Division A', 'status' => 'active']);
-        $employee = User::factory()->create(['status' => 'active', 'division_id' => $division->id]);
+        $employee = User::factory()->create(['status' => 'active', 'division_id' => $division->id, 'badge_id' => '2003']);
 
         $this->actingAs($this->userWithRole('OCD'))
             ->get(route('hr.attendance-monitoring.index', ['date' => '2026-01-05']))

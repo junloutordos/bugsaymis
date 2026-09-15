@@ -25,6 +25,7 @@ class AttendanceMonitoringService
 
         $users = User::employees()
             ->where('status', '<>', 'inactive')
+            ->whereNotNull('badge_id')
             ->when($divisionId, fn ($q) => $q->where('division_id', $divisionId))
             ->orderBy('name')
             ->get();
