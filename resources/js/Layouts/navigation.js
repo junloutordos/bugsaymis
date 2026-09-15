@@ -550,6 +550,13 @@ export const menuItems = [
         permissions: ["hr.biometric.manage"],
       },
       {
+        label: "Attendance Monitoring",
+        routeName: "hr.attendance-monitoring.index",
+        href: route('hr.attendance-monitoring.index'),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["hr.attendance.monitor"],
+      },
+      {
         label: "Work From Home",
         routeName: "hr.wfh.index",
         href: route('hr.wfh.index'),
