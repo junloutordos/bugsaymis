@@ -108,16 +108,20 @@ class BiometricLogController extends Controller
             ->whereNull('badge_id')
             ->update(['badge_id' => $log->device_employee_id]);
 
-        // Resolve all unresolved logs with the same device_employee_id
+        // Resolve all unresolved logs with the same device_employee_id FROM
+        // THE SAME DEVICE ONLY — two different physical devices can assign
+        // the same internal employee number to two different real people.
         $resolved = BiometricLog::where('device_employee_id', $log->device_employee_id)
+            ->where('device_id', $log->device_id)
             ->where('is_resolved', false)
             ->update([
                 'user_id'     => $request->user_id,
                 'is_resolved' => true,
             ]);
 
-        // Generate DTR for the newly resolved logs
+        // Generate DTR for the newly resolved logs (same device scoping)
         $range = BiometricLog::where('device_employee_id', $log->device_employee_id)
+            ->where('device_id', $log->device_id)
             ->selectRaw('MIN(DATE(log_datetime)) as date_from, MAX(DATE(log_datetime)) as date_to')
             ->first();
 

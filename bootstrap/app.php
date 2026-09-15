@@ -9,6 +9,7 @@ return Application::configure(basePath: dirname(__DIR__))
         web: [
             __DIR__.'/../routes/web.php',
             __DIR__.'/../routes/ams.php',
+            __DIR__.'/../routes/adms.php',
         ],
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
@@ -19,6 +20,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Trust all proxies so HTTPS is detected correctly behind Cloudflare → ALB
         $middleware->trustProxies(at: '*');
+
+        // FacePro2 and other direct-ADMS biometric terminals POST here with
+        // no CSRF token — they're hardware, not a browser session. Trust
+        // boundary is the SN-allowlist check inside AdmsPushController.
+        $middleware->validateCsrfTokens(except: [
+            'iclock/*',
+        ]);
 
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,

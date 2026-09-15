@@ -12,6 +12,8 @@ class BiometricDevice extends Model
     protected $fillable = [
         'ict_equipment_device_id',
         'device_key',
+        'serial_number',
+        'connection_mode',
         'label',
         'receiver_port',
         'is_active',
