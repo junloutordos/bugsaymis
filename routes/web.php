@@ -2284,6 +2284,12 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
     Route::post('/biometric/{log}/resolve', [\App\Http\Controllers\HR\BiometricLogController::class, 'resolve'])
         ->name('biometric.resolve');
 
+    // ── Attendance Monitoring ─────────────────────────────────────────────────
+    Route::middleware('permission:hr.attendance.monitor')->group(function () {
+        Route::get('/attendance-monitoring', [\App\Http\Controllers\HR\AttendanceMonitoringController::class, 'index'])
+            ->name('attendance-monitoring.index');
+    });
+
     // ── My DTR (employee self-service) ───────────────────────────────────────
     Route::get('/my-dtr', [\App\Http\Controllers\HR\DtrRecordController::class, 'myDtr'])
         ->name('my-dtr.index');
