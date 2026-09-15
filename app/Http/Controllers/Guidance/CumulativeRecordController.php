@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Guidance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Student;
+use App\Services\Students\StudentProfilePresenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -78,9 +79,7 @@ class CumulativeRecordController extends Controller
     {
         $this->authorize('guidance.cumulative.view');
 
-        $student = DB::table('students')
-            ->where('pisaysystemID', $pisaySystemID)
-            ->first();
+        $student = Student::where('pisaysystemID', $pisaySystemID)->first();
 
         abort_if(! $student, 404, 'Student not found.');
 
@@ -107,6 +106,7 @@ class CumulativeRecordController extends Controller
         return Inertia::render('Guidance/CumulativeRecords/Show', [
             'student' => $student,
             'profile' => $profile,
+            'studentProfile' => StudentProfilePresenter::present($student),
         ]);
     }
 

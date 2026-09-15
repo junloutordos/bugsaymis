@@ -5,6 +5,7 @@ use App\Http\Controllers\HomeroomAttendance\AdmissionSlipController;
 use App\Http\Controllers\HomeroomAttendance\DailyAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\FlagAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\MonthlyReportController;
+use App\Http\Controllers\HomeroomAttendance\MyAdvisoryController;
 use App\Http\Controllers\HomeroomAttendance\SettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,8 @@ Route::middleware(['auth', 'permission:homeroom-attendance.log'])
     ->group(function () {
         Route::get('/', [DailyAttendanceController::class, 'index'])->name('index');
         Route::post('/', [DailyAttendanceController::class, 'store'])->name('store');
+
+        Route::get('/my-advisory', [MyAdvisoryController::class, 'index'])->name('my-advisory');
 
         Route::get('/activities', [ActivityAttendanceController::class, 'index'])->name('activities.index');
         Route::get('/activities/create', [ActivityAttendanceController::class, 'create'])->name('activities.create');

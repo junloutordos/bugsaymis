@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\StudentHealth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Student;
+use App\Services\Students\StudentProfilePresenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -55,9 +57,7 @@ class StudentHealthController extends Controller
     {
         $this->authorize('students.health.view');
 
-        $student = DB::table('students')
-            ->where('pisaysystemID', $pisaySystemID)
-            ->first();
+        $student = Student::where('pisaysystemID', $pisaySystemID)->first();
 
         abort_if(! $student, 404, 'Student not found.');
 
@@ -83,6 +83,7 @@ class StudentHealthController extends Controller
         return Inertia::render('StudentHealth/Show', [
             'student' => $student,
             'health'  => $health,
+            'profile' => StudentProfilePresenter::present($student),
         ]);
     }
 }

@@ -93,6 +93,30 @@ class RosterService
     }
 
     /**
+     * Sections the user is literally the assigned adviser of — "My
+     * Advisory" scope. Deliberately narrower than accessibleSections(): no
+     * homeroom-attendance.admin bypass and no grade-wide COORD-* widening,
+     * since "my advisory" means the section(s) this specific person advises,
+     * not every section they can administer or coordinate.
+     */
+    public function myAdvisorySections(User $user, int $academicTermId, int $schoolYearId): Collection
+    {
+        $sectionIds = $this->advisoryScope->directAdvisorySectionIds($user, $academicTermId);
+        if (empty($sectionIds)) {
+            return collect();
+        }
+
+        return Section::where('school_year_id', $schoolYearId)
+            ->where('is_active', true)
+            ->where('sectionname', 'not like', 'SCI-%')
+            ->where('sectionname', 'not like', 'ELEC-%')
+            ->whereIn('id', $sectionIds)
+            ->orderBy('levelid')
+            ->orderBy('sectionname')
+            ->get(['id', 'sectionname', 'levelid']);
+    }
+
+    /**
      * Enrolled students for a section this school year, sorted the way the
      * Record on Attendance and Punctuality groups them: boys before girls,
      * then alphabetically within each group.

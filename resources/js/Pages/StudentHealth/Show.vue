@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
+import StudentProfileModal from '@/Components/StudentProfileModal.vue'
 import {
     UserIcon, ArrowLeftIcon, ExclamationTriangleIcon,
     ShieldCheckIcon, ClipboardDocumentListIcon, BeakerIcon,
@@ -11,9 +12,11 @@ import {
 const props = defineProps({
     student: Object,
     health: Object,
+    profile: Object,
 })
 
 const activeTab = ref('allergies')
+const showProfile = ref(false)
 
 const tabs = [
     { key: 'allergies',       label: 'Allergies',       icon: ExclamationTriangleIcon },
@@ -56,12 +59,21 @@ function fmtDate(d) {
                         <div><span class="text-slate-400">Status</span><p class="font-medium text-slate-700">{{ student.status || '—' }}</p></div>
                         <div><span class="text-slate-400">Sex</span><p class="font-medium text-slate-700">{{ student.sex || '—' }}</p></div>
                     </div>
-                    <a
-                        :href="route('guidance.cumulative.show', student.pisaysystemID)"
-                        class="ml-auto text-sm text-indigo-600 hover:text-indigo-800 font-medium"
-                    >
-                        Cumulative Profile →
-                    </a>
+                    <div class="ml-auto flex items-center gap-4">
+                        <button
+                            type="button"
+                            @click="showProfile = true"
+                            class="text-sm text-indigo-600 hover:text-indigo-800 font-medium"
+                        >
+                            View Full Profile
+                        </button>
+                        <a
+                            :href="route('guidance.cumulative.show', student.pisaysystemID)"
+                            class="text-sm text-indigo-600 hover:text-indigo-800 font-medium"
+                        >
+                            Cumulative Profile →
+                        </a>
+                    </div>
                 </div>
             </AppCard>
 
@@ -172,5 +184,7 @@ function fmtDate(d) {
                 </div>
             </AppCard>
         </div>
+
+        <StudentProfileModal :show="showProfile" :student="profile" @close="showProfile = false" />
     </AdminLayout>
 </template>

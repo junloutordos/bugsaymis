@@ -208,6 +208,33 @@ class AdvisoryScheduleScopeService
         return collect($bySection);
     }
 
+    /**
+     * Section-specific HR_ADV/HR_ACAD designations only — deliberately
+     * excludes the grade-wide COORD-* widening that sectionIds() folds in
+     * for oversight purposes. Used by "My Advisory" (RosterService::
+     * myAdvisorySections()), which must show only the section(s) the user is
+     * literally the assigned adviser of, not every section a grade-wide
+     * coordinator can also see for review.
+     *
+     * @return array<int>
+     */
+    public function directAdvisorySectionIds(User $user, int $academicTermId): array
+    {
+        return $this->assignments($user, $academicTermId)
+            ->filter(fn (LoadAssignment $assignment) => in_array(
+                $assignment->designation?->category?->code,
+                ['HR_ADV', 'HR_ACAD'],
+                true,
+            ))
+            ->map(fn (LoadAssignment $assignment) => $assignment->designation?->section_id ?? $assignment->section_id)
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+
     /** @return array<int> */
     public function sectionIds(User $user, int $academicTermId): array
     {

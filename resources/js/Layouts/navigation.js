@@ -1494,10 +1494,18 @@ export const menuItems = [
   },
 
   {
-    label: "Homeroom Attendance",
+    label: "Homeroom Advisory",
     icon: UserGroupIcon,
     roles: ["Administrator", "Faculty", "CID Chief", "Registrar"],
     children: [
+      {
+        label: "My Advisory",
+        routeName: "homeroom-attendance.my-advisory",
+        href: route("homeroom-attendance.my-advisory"),
+        icon: IdentificationIcon,
+        roles: [],
+        permissions: ["homeroom-attendance.log"],
+      },
       {
         label: "Daily Attendance",
         routeName: "homeroom-attendance.index",

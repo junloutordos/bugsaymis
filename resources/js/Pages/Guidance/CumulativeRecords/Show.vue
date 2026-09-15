@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppCard from '@/Components/AppCard.vue'
+import StudentProfileModal from '@/Components/StudentProfileModal.vue'
 import {
     UserIcon, AcademicCapIcon, TrophyIcon, UserGroupIcon,
     BriefcaseIcon, HomeIcon, HeartIcon, ArrowLeftIcon,
@@ -12,9 +13,11 @@ import {
 const props = defineProps({
     student: Object,
     profile: Object,
+    studentProfile: Object,
 })
 
 const activeTab = ref('academic')
+const showProfile = ref(false)
 
 const tabs = [
     { key: 'academic',     label: 'Academic',    icon: AcademicCapIcon },
@@ -102,12 +105,21 @@ const ratingLabel = (v) => {
                         <div><span class="text-slate-400">Sex</span><p class="font-medium text-slate-700">{{ student.sex || '—' }}</p></div>
                         <div><span class="text-slate-400">Email</span><p class="font-medium text-slate-700 text-xs">{{ student.student_email || '—' }}</p></div>
                     </div>
-                    <a
-                        :href="route('students.health.show', student.pisaysystemID)"
-                        class="ml-auto self-center inline-flex items-center gap-1.5 text-sm text-rose-600 hover:text-rose-800 font-medium"
-                    >
-                        <HeartIcon class="w-4 h-4" /> Medical Records
-                    </a>
+                    <div class="ml-auto self-center flex items-center gap-4">
+                        <button
+                            type="button"
+                            @click="showProfile = true"
+                            class="text-sm text-indigo-600 hover:text-indigo-800 font-medium"
+                        >
+                            View Full Profile
+                        </button>
+                        <a
+                            :href="route('students.health.show', student.pisaysystemID)"
+                            class="inline-flex items-center gap-1.5 text-sm text-rose-600 hover:text-rose-800 font-medium"
+                        >
+                            <HeartIcon class="w-4 h-4" /> Medical Records
+                        </a>
+                    </div>
                 </div>
             </AppCard>
 
@@ -355,5 +367,7 @@ const ratingLabel = (v) => {
                 </div>
             </div>
         </div>
+
+        <StudentProfileModal :show="showProfile" :student="studentProfile" @close="showProfile = false" />
     </AdminLayout>
 </template>
