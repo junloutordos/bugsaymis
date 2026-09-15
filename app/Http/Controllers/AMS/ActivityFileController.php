@@ -33,9 +33,10 @@ class ActivityFileController extends Controller
 
         if (str_starts_with($stored, 's3.')) {
             $s3Key = $this->fileService->decodeS3Key($stored);
-            if (! $s3Key || ! Storage::disk('s3')->exists($s3Key)) abort(404);
+            $disk  = $this->fileService->disk();
+            if (! $s3Key || ! $disk->exists($s3Key)) abort(404);
 
-            $contents = Storage::disk('s3')->get($s3Key);
+            $contents = $disk->get($s3Key);
             if (! $contents) abort(404);
 
             $ext  = strtolower(pathinfo($s3Key, PATHINFO_EXTENSION));

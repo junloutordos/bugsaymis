@@ -82,7 +82,12 @@ class ActivityController extends Controller
 
         $activity = Activity::create($data);
 
-        $uploads = $this->handleUploads($request, $activity);
+        try {
+            $uploads = $this->handleUploads($request, $activity);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $activity->delete();
+            throw $e;
+        }
         if ($uploads) {
             $activity->update($uploads);
         }
@@ -703,16 +708,28 @@ class ActivityController extends Controller
         $activity->speakers()->whereNotIn('id', $keepIds ?: [0])->delete();
     }
 
+    /**
+     * @throws \Illuminate\Validation\ValidationException with the failing field's
+     *         name as the error key, so the form can highlight exactly which
+     *         attachment failed instead of a generic message.
+     */
     private function handleUploads(Request $request, Activity $activity, ?Activity $existing = null): array
     {
         $paths = [];
         foreach (self::FILE_FIELDS as $field) {
             $dataUri = $request->input($field);
             if ($dataUri && str_starts_with($dataUri, 'data:')) {
+                try {
+                    $encoded = $this->fileService->uploadBase64File($activity->id, $field, $dataUri);
+                } catch (\RuntimeException $e) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        $field => 'Failed to upload this file. Please try again or contact support.',
+                    ]);
+                }
                 if ($existing && $existing->$field) {
                     $this->fileService->delete($existing->$field);
                 }
-                $paths[$field] = $this->fileService->uploadBase64File($activity->id, $field, $dataUri);
+                $paths[$field] = $encoded;
             }
         }
         return $paths;
