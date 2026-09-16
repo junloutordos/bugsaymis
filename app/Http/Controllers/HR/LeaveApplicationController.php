@@ -757,7 +757,7 @@ class LeaveApplicationController extends Controller
                 ->where('user_id', $application->user_id)
                 ->sum('days_equivalent');
 
-            $creditsMap['CTO'] = [
+            $creditsMap['SC'] = [
                 'earned'  => round((float) $serviceDays, 3),
                 'used'    => 0,
                 'balance' => round((float) $serviceDays, 3),

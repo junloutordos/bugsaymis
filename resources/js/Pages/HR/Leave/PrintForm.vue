@@ -205,8 +205,8 @@
                 <td>{{ credits['VL']?.balance ?? '' }}</td>
                 <td>{{ credits['SL']?.balance ?? '' }}</td>
                 <td>{{ credits['CTO']?.balance ?? '' }}</td>
-                <td>{{ scBalanceAfter }}</td>
-                <td>{{ wlBalanceAfter }}</td>
+                <td>{{ credits['SC']?.balance ?? '' }}</td>
+                <td>{{ credits['WL']?.balance ?? '' }}</td>
               </tr>
             </tbody>
           </table>
@@ -427,19 +427,6 @@ const inclusiveDates = computed(() => {
 
 const recForApproval    = computed(() => ['approved', 'forwarded'].includes(props.application.status))
 const recForDisapproval = computed(() => props.application.status === 'rejected')
-
-// Balance after deducting this application's days, for leave types that are
-// deductible and were actually availed of. Blank when the type wasn't
-// applied for, matching how VL/SL/CTO columns already behave.
-function balanceAfter(code) {
-  const bal = props.credits[code]?.balance
-  if (bal === undefined || bal === null) return ''
-  if (!isChecked(code)) return bal
-  return Math.max(0, Number(bal) - Number(props.application.days_applied ?? 0))
-}
-
-const wlBalanceAfter = computed(() => balanceAfter('WL'))
-const scBalanceAfter = computed(() => balanceAfter('SC'))
 
 const withPayDays    = computed(() =>
   props.application.status === 'approved' && !props.application.is_without_pay
