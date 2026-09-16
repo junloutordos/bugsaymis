@@ -930,7 +930,12 @@ class DTRService
             // If this is the only remaining middle punch and it falls at or after
             // the break midpoint, it is more likely a PM-in return than a lunch
             // departure — skip it so Phase 2 can assign it as time_in_pm.
-            if ($nextIdx > $count - 2 && $outMin >= $breakMinutes) {
+            // But only when the array's actual last punch is far enough away to
+            // be a credible end-of-day departure: array-boundary parity (how many
+            // duplicate taps happened to precede this candidate) must never decide
+            // this on its own — a last punch that's itself still within the PM-in
+            // window is not a real PM-out, so this candidate is the true AM-out.
+            if ($nextIdx > $count - 2 && $outMin >= $breakMinutes && $mins[$count - 1] > $pmInCutoffMin) {
                 continue;
             }
 

@@ -117,6 +117,49 @@ class DTRServicePunchParsingTest extends TestCase
         ], $result);
     }
 
+    public function test_short_lunch_as_last_two_punches_with_no_real_pm_out_splits_am_out_and_pm_in(): void
+    {
+        // Real production pattern (Alcando, Darrell, 2026-09-16): AM-in
+        // logged twice (device duplicate), then a 1-minute lunch pair with
+        // no further punch that day (employee never tapped end-of-day).
+        // The "only remaining middle punch" heuristic must not swallow the
+        // AM-out into PM-in just because array-boundary parity leaves no
+        // room for a distinct PM-in index — the true signal is whether the
+        // assumed last punch is actually a credible end-of-day departure.
+        $result = $this->parsePunches([
+            '2026-09-16 08:08:31',
+            '2026-09-16 08:08:31',
+            '2026-09-16 12:37:21',
+            '2026-09-16 12:38:08',
+        ]);
+
+        $this->assertSame([
+            '08:08:31',
+            '12:37:21',
+            '12:38:08',
+            null,
+        ], $result);
+    }
+
+    public function test_final_lunch_window_punch_is_pm_in_not_pm_out_with_only_one_middle_candidate(): void
+    {
+        // Original intent of the "only remaining middle punch" heuristic:
+        // a solo lunch-window punch followed by a genuinely later, credible
+        // end-of-day departure must still become PM-in, not AM-out.
+        $result = $this->parsePunches([
+            '2026-06-23 08:00:00',
+            '2026-06-23 13:00:00',
+            '2026-06-23 17:00:00',
+        ]);
+
+        $this->assertSame([
+            '08:00:00',
+            null,
+            '13:00:00',
+            '17:00:00',
+        ], $result);
+    }
+
     public function test_two_punches_full_day_stays_time_out_pm(): void
     {
         // Regression guard: a normal two-punch full day (AM-in, PM-out with
