@@ -980,6 +980,16 @@ class DTRService
             }
         }
 
+        // A time_out_pm that is still before noon and was never resolved
+        // into a PM-in (via the swap above) is not a credible end-of-day
+        // departure — every punch in the set clustered in the morning (e.g.
+        // a bulk import containing device double-taps too close together to
+        // ever qualify as a real AM-out). Leave it unset for half-day/
+        // needs-review instead of fabricating a full day.
+        if ($timeOutPm && ! $timeInPm && $this->timeStrToMinutes(substr($timeOutPm, 0, 5)) < 720) {
+            $timeOutPm = null;
+        }
+
         // ── Sanity-check ordering ─────────────────────────────────────────────
         if ($timeInAm && $timeOutAm && $timeOutAm <= $timeInAm) {
             $timeOutAm = null;

@@ -211,4 +211,42 @@ class BiometricImportServiceTest extends TestCase
             'is_duplicate' => 0,
         ]);
     }
+
+    public function test_near_duplicate_is_detected_across_different_ingestion_sources_for_the_same_employee(): void
+    {
+        // Real production pattern: the same physical tap reaches
+        // biometric_logs twice — once via a live API push (device_id = the
+        // device serial) and again minutes later via a manual .dat
+        // re-import (device_id = null, since the upload path doesn't
+        // require one) — different device_id, same employee, same instant.
+        // The scope must follow the resolved employee, not the device_id.
+        $user = User::factory()->create(['badge_id' => '101']);
+
+        BiometricLog::create([
+            'device_employee_id' => '101',
+            'user_id' => $user->id,
+            'device_id' => '9310255200802',
+            'log_datetime' => '2026-07-23 07:58:03',
+            'log_type' => 'time_out',
+            'source' => 'api',
+            'is_resolved' => true,
+            'is_duplicate' => false,
+        ]);
+
+        $path = tempnam(sys_get_temp_dir(), 'attlog');
+        file_put_contents($path, "101\t2026-07-23 07:58:07\t1\t0\n");
+
+        $stats = app(BiometricImportService::class)->parse($path, 'batch-3');
+
+        $this->assertSame(1, $stats['inserted']);
+        $this->assertSame(1, $stats['duplicates']);
+
+        $this->assertDatabaseHas('biometric_logs', [
+            'device_employee_id' => '101',
+            'log_datetime' => '2026-07-23 07:58:07',
+            'is_duplicate' => 1,
+        ]);
+
+        unlink($path);
+    }
 }

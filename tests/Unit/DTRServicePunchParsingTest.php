@@ -96,6 +96,27 @@ class DTRServicePunchParsingTest extends TestCase
         ], $result);
     }
 
+    public function test_multiple_clustered_morning_punches_with_no_valid_session_stay_time_in_am_only(): void
+    {
+        // Real production pattern: a bulk .dat import containing two pairs
+        // of device double-taps (each pair a few seconds apart), so no gap
+        // is ever wide enough to count as a credible AM-out — the last
+        // punch must not still default to time_out_pm.
+        $result = $this->parsePunches([
+            '2026-09-07 07:16:05',
+            '2026-09-07 07:16:08',
+            '2026-09-07 07:22:06',
+            '2026-09-07 07:22:08',
+        ]);
+
+        $this->assertSame([
+            '07:16:05',
+            null,
+            null,
+            null,
+        ], $result);
+    }
+
     public function test_two_punches_full_day_stays_time_out_pm(): void
     {
         // Regression guard: a normal two-punch full day (AM-in, PM-out with

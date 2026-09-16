@@ -135,10 +135,13 @@ class BiometricImportService
             ->mapWithKeys(fn ($r) => [$r->device_employee_id . '|' . $r->log_datetime => true])
             ->toArray();
 
-        // Near-duplicate window: same device_employee_id/device_id, a
-        // different but very close timestamp, already recorded as a genuine
-        // (non-duplicate) punch. Caught separately from the exact-match
-        // check above because the timestamps differ.
+        // Near-duplicate window: the same physical tap can reach
+        // biometric_logs twice through different ingestion pipelines (a live
+        // API push, then a later manual .dat re-import of the same period)
+        // that don't share a device_id — so once an employee is resolved,
+        // scope by user_id rather than device_employee_id/device_id.
+        // Unresolved rows have no reliable identity yet, so they keep the
+        // narrower device-scoped comparison.
         $nearbyExisting = DB::table('biometric_logs')
             ->where('is_duplicate', false)
             ->where(function ($q) use ($rows) {
@@ -146,17 +149,22 @@ class BiometricImportService
                     $windowStart = Carbon::parse($r['log_datetime'])->subSeconds(self::NEAR_DUPLICATE_SECONDS);
                     $windowEnd   = Carbon::parse($r['log_datetime'])->addSeconds(self::NEAR_DUPLICATE_SECONDS);
                     $q->orWhere(function ($q2) use ($r, $windowStart, $windowEnd) {
-                        $q2->where('device_employee_id', $r['device_employee_id'])
-                           ->whereBetween('log_datetime', [$windowStart, $windowEnd])
-                           ->where(fn ($q3) => $r['device_id']
-                               ? $q3->where('device_id', $r['device_id'])
-                               : $q3->whereNull('device_id'));
+                        $q2->whereBetween('log_datetime', [$windowStart, $windowEnd]);
+                        if ($r['user_id']) {
+                            $q2->where('user_id', $r['user_id']);
+                        } else {
+                            $q2->whereNull('user_id')
+                               ->where('device_employee_id', $r['device_employee_id'])
+                               ->where(fn ($q3) => $r['device_id']
+                                   ? $q3->where('device_id', $r['device_id'])
+                                   : $q3->whereNull('device_id'));
+                        }
                     });
                 }
             })
-            ->select('device_employee_id', 'device_id', 'log_datetime')
+            ->select('user_id', 'device_employee_id', 'device_id', 'log_datetime')
             ->get()
-            ->groupBy(fn ($r) => $r->device_employee_id . '|' . ($r->device_id ?? ''))
+            ->groupBy(fn ($r) => $r->user_id ? ('u:' . $r->user_id) : ('d:' . $r->device_employee_id . '|' . ($r->device_id ?? '')))
             ->map(fn ($group) => $group->map(fn ($r) => Carbon::parse($r->log_datetime)->getTimestamp())->all())
             ->toArray();
 
@@ -171,7 +179,9 @@ class BiometricImportService
                 continue;
             }
 
-            $scopeKey  = $row['device_employee_id'] . '|' . ($row['device_id'] ?? '');
+            $scopeKey = $row['user_id']
+                ? ('u:' . $row['user_id'])
+                : ('d:' . $row['device_employee_id'] . '|' . ($row['device_id'] ?? ''));
             $timestamp = Carbon::parse($row['log_datetime'])->getTimestamp();
             $nearby    = array_merge($nearbyExisting[$scopeKey] ?? [], $keptTimes[$scopeKey] ?? []);
 
