@@ -16,25 +16,42 @@ const emit = defineEmits(['close', 'saved'])
 
 // ── Form ─────────────────────────────────────────────────────────────────────
 const form = useForm({
-  mis_assessment:           '',
-  recommendation:           '',
-  expected_completion_date: '',
-  action_taken:             '',
-  completed_at:             '',
-  ict_equipment_id:         '',
-  pin:                      null,
+  mis_assessment:             '',
+  recommendation:             '',
+  repair_location:            '',
+  recommendation_categories:  [],
+  expected_completion_date:   '',
+  action_taken:               '',
+  completed_at:               '',
+  completion_status:          '',
+  ict_equipment_id:           '',
+  pin:                        null,
 })
+
+const RECOMMENDATION_CATEGORY_OPTIONS = [
+  'Hardware Repair',
+  'Hardware Installation',
+  'Network Connection',
+  'Preventive Maintenance',
+  'Software Development',
+  'Software Modification',
+  'Software Installation',
+  'Others, Repair',
+]
 
 // Populate form when modal opens with a new request
 watch(() => props.show, (val) => {
   if (val && props.request) {
-    form.mis_assessment           = props.request.mis_assessment           ?? ''
-    form.recommendation           = props.request.recommendation           ?? ''
-    form.expected_completion_date = props.request.expected_completion_date ?? ''
-    form.action_taken             = props.request.action_taken             ?? ''
-    form.completed_at             = props.request.completed_at             ?? ''
-    form.ict_equipment_id         = props.request.ict_equipment_id         ?? ''
-    form.pin                      = null
+    form.mis_assessment            = props.request.mis_assessment            ?? ''
+    form.recommendation            = props.request.recommendation            ?? ''
+    form.repair_location           = props.request.repair_location           ?? ''
+    form.recommendation_categories = props.request.recommendation_categories ?? []
+    form.expected_completion_date  = props.request.expected_completion_date  ?? ''
+    form.action_taken              = props.request.action_taken              ?? ''
+    form.completed_at              = props.request.completed_at              ?? ''
+    form.completion_status         = props.request.completion_status         ?? ''
+    form.ict_equipment_id          = props.request.ict_equipment_id          ?? ''
+    form.pin                       = null
     eqSearch.value  = ''
     eqDropOpen.value = false
   }
@@ -194,6 +211,36 @@ const isHardware = computed(() =>
             ></textarea>
           </div>
 
+          <!-- Repair Location -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Repair Location</label>
+            <div class="flex flex-wrap gap-4">
+              <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input type="radio" value="in_campus" v-model="form.repair_location" class="text-indigo-600" />
+                <span>In-Campus Repair</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input type="radio" value="external_provider" v-model="form.repair_location" class="text-indigo-600" />
+                <span>External Service Provider Repair</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Recommendation Category -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Recommendation Category</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label
+                v-for="option in RECOMMENDATION_CATEGORY_OPTIONS"
+                :key="option"
+                class="inline-flex items-center gap-2 text-sm text-slate-700"
+              >
+                <input type="checkbox" :value="option" v-model="form.recommendation_categories" class="text-indigo-600" />
+                <span>{{ option }}</span>
+              </label>
+            </div>
+          </div>
+
           <!-- Action Taken -->
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Action Taken</label>
@@ -213,6 +260,21 @@ const isHardware = computed(() =>
               type="date"
               class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
             />
+          </div>
+
+          <!-- Status/Condition -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Status/Condition</label>
+            <div class="flex flex-col gap-2">
+              <label class="inline-flex items-start gap-2 text-sm text-slate-700">
+                <input type="radio" value="completed_functional" v-model="form.completion_status" class="mt-0.5 text-indigo-600" />
+                <span>Task successfully completed and functional/working</span>
+              </label>
+              <label class="inline-flex items-start gap-2 text-sm text-slate-700">
+                <input type="radio" value="cannot_complete" v-model="form.completion_status" class="mt-0.5 text-indigo-600" />
+                <span>Task cannot be completed due to incompatibility/obsolescence/irreparable</span>
+              </label>
+            </div>
           </div>
 
           <!-- ICT Equipment (Hardware only) -->

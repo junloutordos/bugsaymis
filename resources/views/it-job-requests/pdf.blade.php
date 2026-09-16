@@ -11,9 +11,9 @@
     .header .title { font-size: 13px; font-weight: bold; letter-spacing: 3px; margin-top: 10px; }
 
     .ft { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    col.c1 { width: 33%; }
-    col.c2 { width: 28%; }
-    col.c3 { width: 39%; }
+    col.c1 { width: 38%; }
+    col.c2 { width: 30%; }
+    col.c3 { width: 32%; }
 
     .ft td { border: 1px solid #000; padding: 6px 10px; vertical-align: top; word-wrap: break-word; }
 
@@ -25,8 +25,12 @@
     .sig-name { display: inline-block; font-weight: bold; font-size: 11px; border-bottom: 1.5px solid #000; padding-bottom: 1px; margin-top: 2px; min-width: 90px; }
     .sig-img { max-height:55px; max-width:170px; object-fit:contain; }
     .sig-pos  { font-size: 9.5px; margin-top: 2px; color: #333; }
-    .section-label { font-size: 10px; color: #333; font-weight: normal; padding: 5px 10px 3px; border-bottom: none; }
     .footer { font-size: 9px; color: #555; margin-top: 6px; }
+
+    .chk-row { margin: 3px 0; font-size: 10.5px; }
+    .chk-glyph { font-size: 12px; vertical-align: -1px; }
+    .chk-grid { border-collapse: collapse; margin-top: 4px; }
+    .chk-grid td { border: none; padding: 1px 6px 1px 0; font-size: 10.5px; }
   </style>
 </head>
 <body>
@@ -77,7 +81,7 @@
     {{-- Row 2: Approved by (DC) | Date --}}
     <tr>
       <td colspan="2" style="border-right:1px solid #000;">
-        <div class="field-label" style="margin-bottom:4px;">Approved by (Division Chief):</div>
+        <div class="field-label" style="margin-bottom:4px;">Approved by (Immediate Supervisor):</div>
         <div style="text-align:center;">
           <table style="border:none;border-collapse:collapse;margin:0 auto;">
             <tr>
@@ -127,21 +131,38 @@
     {{-- Row 5: Recommendation --}}
     <tr>
       <td colspan="3">
-        <div class="field-label">Recommendation:</div>
-        <div class="field-value-plain">{{ $recommendation }}</div>
+        <div class="chk-row">
+          <span class="field-label" style="display:inline;">Recommendation:</span>
+          &nbsp;&nbsp;
+          <span class="chk-glyph">{{ $jobRequest->repair_location === 'in_campus' ? '☒' : '☐' }}</span>
+          In-Campus Repair
+          &nbsp;&nbsp;&nbsp;&nbsp;
+          <span class="chk-glyph">{{ $jobRequest->repair_location === 'external_provider' ? '☒' : '☐' }}</span>
+          External Service Provider Repair
+        </div>
+
+        <table class="chk-grid">
+          @foreach(array_chunk($recommendationCategoryOptions, 4) as $row)
+          <tr>
+            @foreach($row as $option)
+            <td>
+              <span class="chk-glyph">{{ in_array($option, $recommendationCategories, true) ? '☒' : '☐' }}</span>
+              {{ $option }}
+              @if($option === 'Others, Repair' && $recommendation && $recommendation !== '—')
+                <span style="text-decoration:underline;">{{ $recommendation }}</span>
+              @endif
+            </td>
+            @endforeach
+          </tr>
+          @endforeach
+        </table>
       </td>
     </tr>
 
-    {{-- Row 6: Section labels --}}
+    {{-- Row 6: Assigned staff | Target date | Director (one cell per column, label + content together, no internal vertical dividers) --}}
     <tr>
-      <td class="section-label">Assigned Staff (IT/ISA):</td>
-      <td class="section-label" style="text-align:center;">Target Date of Completion:</td>
-      <td class="section-label" style="text-align:center;">Approved by:</td>
-    </tr>
-
-    {{-- Row 7: Assigned staff | Target date | Director --}}
-    <tr>
-      <td style="border-top:none;padding-top:4px;">
+      <td style="border-right:none;">
+        <div class="field-label">Assigned Staff (IT/ISA):</div>
         <div style="text-align:center;">
           <table style="border:none;border-collapse:collapse;margin:0 auto;">
             <tr>
@@ -164,12 +185,14 @@
           <div class="sig-pos">{{ $jobRequest->assignedTo?->position ?? 'IT/ISA Staff' }}</div>
         </div>
       </td>
-      <td style="border-top:none;text-align:center;vertical-align:middle;">
+      <td style="border-left:none;border-right:none;text-align:center;vertical-align:middle;">
+        <div class="field-label" style="text-align:left;">Target Date of Completion:</div>
         @if($jobRequest->expected_completion_date)
           <span class="val uline">{{ \Carbon\Carbon::parse($jobRequest->expected_completion_date)->format('F j, Y') }}</span>
         @endif
       </td>
-      <td style="border-top:none;padding-top:4px;">
+      <td style="border-left:none;">
+        <div class="field-label" style="text-align:center;">Approved by:</div>
         <div style="text-align:center;">
           <table style="border:none;border-collapse:collapse;margin:0 auto;">
             <tr>
@@ -189,7 +212,7 @@
             </tr>
           </table>
           <div style="margin-top:2px;"><span class="sig-name">{{ strtoupper($director?->name ?? '') }}</span></div>
-          <div class="sig-pos">{{ $director?->position ?? 'Campus Director' }}</div>
+          <div class="sig-pos">{{ $director?->position ?? 'Campus Director/KID Chief' }}</div>
         </div>
       </td>
     </tr>
@@ -205,26 +228,32 @@
     {{-- Row 9: Status / Condition --}}
     <tr>
       <td colspan="3">
-        <div class="field-label">Status / Condition:</div>
-        <div class="field-value-plain">{{ $jobRequest->status ?? '—' }}</div>
+        <div class="field-label" style="margin-bottom:4px;">Status / Condition:</div>
+        <table style="width:100%;border:none;border-collapse:collapse;">
+          <tr>
+            <td style="border:none;padding:0;width:50%;vertical-align:top;font-size:10.5px;">
+              <span class="chk-glyph">{{ $jobRequest->completion_status === 'completed_functional' ? '☒' : '☐' }}</span>
+              Task successfully completed and functional/working
+            </td>
+            <td style="border:none;padding:0;vertical-align:top;font-size:10.5px;">
+              <span class="chk-glyph">{{ $jobRequest->completion_status === 'cannot_complete' ? '☒' : '☐' }}</span>
+              Task cannot be completed due to incompatibility/obsolescence/irreparable
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
 
-    {{-- Row 10: Section labels --}}
+    {{-- Row 10: Date completed | Serviced by | Confirmed by user (one cell per column, label + content together, no internal vertical dividers) --}}
     <tr>
-      <td class="section-label">Date Completed:</td>
-      <td class="section-label" style="text-align:center;">Serviced By:</td>
-      <td class="section-label" style="text-align:center;">Confirmed by User:</td>
-    </tr>
-
-    {{-- Row 11: Date completed | Serviced by | Confirmed by user --}}
-    <tr>
-      <td style="border-top:none;vertical-align:middle;padding:8px 10px;">
+      <td style="border-right:none;vertical-align:middle;">
+        <div class="field-label">Date Completed:</div>
         @if($jobRequest->completed_at)
           <span class="val uline">{{ \Carbon\Carbon::parse($jobRequest->completed_at)->format('F j, Y') }}</span>
         @endif
       </td>
-      <td style="border-top:none;padding:4px 6px;">
+      <td style="border-left:none;border-right:none;">
+        <div class="field-label" style="text-align:center;">Serviced by:</div>
         <div style="text-align:center;">
           <table style="border:none;border-collapse:collapse;margin:0 auto;">
             <tr>
@@ -249,7 +278,8 @@
           @endif
         </div>
       </td>
-      <td style="border-top:none;padding:4px 6px;">
+      <td style="border-left:none;">
+        <div class="field-label" style="text-align:center;">Confirmed by User</div>
         <div style="text-align:center;">
           <table style="border:none;border-collapse:collapse;margin:0 auto;">
             <tr>

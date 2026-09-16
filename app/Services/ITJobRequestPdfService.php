@@ -42,6 +42,20 @@ class ITJobRequestPdfService
         'Other'                          => 'Provide appropriate technical assistance',
     ];
 
+    /**
+     * Checkbox options on the official ITJR form's Recommendation grid.
+     */
+    private const RECOMMENDATION_CATEGORY_OPTIONS = [
+        'Hardware Repair',
+        'Hardware Installation',
+        'Network Connection',
+        'Preventive Maintenance',
+        'Software Development',
+        'Software Modification',
+        'Software Installation',
+        'Others, Repair',
+    ];
+
     // ── Public API ────────────────────────────────────────────────────────────
 
     /**
@@ -167,6 +181,11 @@ class ITJobRequestPdfService
                 ? (self::DEFAULT_RECOMMENDATIONS[$jobRequest->category] ?? $jobRequest->category)
                 : '—');
 
+        $recommendationCategories = $jobRequest->recommendation_categories
+            ?: (in_array($jobRequest->category, self::RECOMMENDATION_CATEGORY_OPTIONS, true)
+                ? [$jobRequest->category]
+                : []);
+
         // Collect per-stage text badges first — sig images are only shown for stages that have been signed
         $sigBadges = [];
         $documentQr = null;
@@ -206,6 +225,7 @@ class ITJobRequestPdfService
             'jobRequest',
             'director',
             'recommendation',
+            'recommendationCategories',
             'directorSig',
             'dcSig',
             'assignedSig',
@@ -214,7 +234,8 @@ class ITJobRequestPdfService
             'completionSig',
             'sigBadges',
             'documentQr'
-        ))->render();
+        ))->with('recommendationCategoryOptions', self::RECOMMENDATION_CATEGORY_OPTIONS)
+          ->render();
 
         $mpdf = new Mpdf([
             'mode'          => 'utf-8',

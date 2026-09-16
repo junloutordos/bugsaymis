@@ -529,12 +529,16 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
     $jobRequest = ITJobRequest::findOrFail($id);
 
     $validated = $request->validate([
-        'mis_assessment'           => 'nullable|string',
-        'recommendation'           => 'nullable|string|max:2000',
-        'expected_completion_date' => 'nullable|date',
-        'action_taken'             => 'nullable|string',
-        'completed_at'             => 'nullable|date',
-        'ict_equipment_id'         => 'nullable|exists:ict_equipments,id',
+        'mis_assessment'              => 'nullable|string',
+        'recommendation'              => 'nullable|string|max:2000',
+        'repair_location'             => 'nullable|in:in_campus,external_provider',
+        'recommendation_categories'   => 'nullable|array',
+        'recommendation_categories.*' => 'string',
+        'expected_completion_date'    => 'nullable|date',
+        'action_taken'                => 'nullable|string',
+        'completed_at'                => 'nullable|date',
+        'completion_status'           => 'nullable|in:completed_functional,cannot_complete',
+        'ict_equipment_id'            => 'nullable|exists:ict_equipments,id',
     ]);
 
     $isActedByMIS = !empty($validated['action_taken']) || !empty($validated['completed_at']);
@@ -553,7 +557,10 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
         ITJRTrackingLog::create([
             'it_job_request_id' => $jobRequest->id,
             'status' => $status,
-            'remarks' => collect($validated)->filter()->implode("\n"),
+            'remarks' => collect($validated)
+                ->map(fn ($value) => is_array($value) ? implode(', ', $value) : $value)
+                ->filter()
+                ->implode("\n"),
             'updated_by' => $request->user()->id,
         ]);
 

@@ -30,9 +30,12 @@ class ITJobRequest extends Model
         'ocd_approval_date',
         'mis_assessment',
         'recommendation',
+        'repair_location',
+        'recommendation_categories',
         'expected_completion_date',
         'action_taken',
         'completed_at',
+        'completion_status',
         'pdf_path',
         'attendedby',
         'attended_by_id',
@@ -46,8 +49,9 @@ class ITJobRequest extends Model
     ];
 
     protected $casts = [
-        'event_date' => 'date:Y-m-d',
-        'queued_at'  => 'datetime',
+        'event_date'                 => 'date:Y-m-d',
+        'queued_at'                  => 'datetime',
+        'recommendation_categories'  => 'array',
     ];
 
     // Priority rank for queue ordering (lower = higher priority)
