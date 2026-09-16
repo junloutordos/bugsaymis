@@ -958,9 +958,10 @@ class DtrRecordController extends Controller
         $validated = $request->validated();
 
         $record->update(array_merge($validated, [
-            'processed_by'          => Auth::id(),
-            'processed_at'          => now(),
-            'time_manually_edited'  => true,
+            'processed_by'             => Auth::id(),
+            'processed_at'             => now(),
+            'time_manually_edited'     => true,
+            'manually_edited_by_admin' => Auth::user()->isSuperAdmin(),
         ]));
 
         if ($record->wfh_attendance_id) {

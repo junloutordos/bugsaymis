@@ -149,6 +149,25 @@ class AttendanceMonitoringServiceTest extends TestCase
         $this->assertSame('manual', $row['punch_source']);
     }
 
+    public function test_punch_source_falls_back_to_original_source_when_manual_edit_was_made_by_administrator(): void
+    {
+        $user = User::factory()->create(['status' => 'active', 'badge_id' => '1013']);
+        DtrRecord::create([
+            'user_id'                  => $user->id,
+            'work_date'                => '2026-01-05',
+            'attendance_status'        => 'present',
+            'source'                   => 'biometric',
+            'time_manually_edited'     => true,
+            'manually_edited_by_admin' => true,
+            'late_minutes'             => 0,
+        ]);
+
+        $result = $this->service->buildRoster(null, '2026-01-05');
+
+        $row = collect($result['roster'])->firstWhere('user_id', $user->id);
+        $this->assertSame('biometric', $row['punch_source']);
+    }
+
     public function test_summary_counts_match_roster_statuses(): void
     {
         $u1 = User::factory()->create(['status' => 'active', 'badge_id' => '1011']);

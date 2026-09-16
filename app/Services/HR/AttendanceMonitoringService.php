@@ -45,8 +45,12 @@ class AttendanceMonitoringService
             // A manually-edited/penned entry has no meaningful device/WFH
             // origin to color-code, regardless of what source produced the
             // original punch — flag it distinctly rather than showing a
-            // (now stale) source.
-            $punchSource = $record?->time_manually_edited ? 'manual' : $record?->source;
+            // (now stale) source. Exception: an Administrator's correction
+            // is shown as if untouched (falls back to the original source)
+            // since only HR edits should carry the "(Manual)" label.
+            $punchSource = ($record?->time_manually_edited && ! $record?->manually_edited_by_admin)
+                ? 'manual'
+                : $record?->source;
 
             return [
                 'user_id'      => $user->id,
