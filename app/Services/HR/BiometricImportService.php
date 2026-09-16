@@ -4,11 +4,21 @@ namespace App\Services\HR;
 
 use App\Models\HR\BiometricLog;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class BiometricImportService
 {
+    /**
+     * Biometric readers sometimes log one physical scan twice, a few seconds
+     * apart, with two different timestamps — narrower than the shortest
+     * legitimate gap DTRService's lunch-break detection relies on (it
+     * explicitly supports real lunch gaps as short as 1 minute), so this
+     * can't be widened without risking dropping a genuine short lunch punch.
+     */
+    private const NEAR_DUPLICATE_SECONDS = 10;
+
     private array $stats = [
         'inserted'   => 0,
         'resolved'   => 0,
@@ -125,7 +135,33 @@ class BiometricImportService
             ->mapWithKeys(fn ($r) => [$r->device_employee_id . '|' . $r->log_datetime => true])
             ->toArray();
 
-        $toInsert = [];
+        // Near-duplicate window: same device_employee_id/device_id, a
+        // different but very close timestamp, already recorded as a genuine
+        // (non-duplicate) punch. Caught separately from the exact-match
+        // check above because the timestamps differ.
+        $nearbyExisting = DB::table('biometric_logs')
+            ->where('is_duplicate', false)
+            ->where(function ($q) use ($rows) {
+                foreach ($rows as $r) {
+                    $windowStart = Carbon::parse($r['log_datetime'])->subSeconds(self::NEAR_DUPLICATE_SECONDS);
+                    $windowEnd   = Carbon::parse($r['log_datetime'])->addSeconds(self::NEAR_DUPLICATE_SECONDS);
+                    $q->orWhere(function ($q2) use ($r, $windowStart, $windowEnd) {
+                        $q2->where('device_employee_id', $r['device_employee_id'])
+                           ->whereBetween('log_datetime', [$windowStart, $windowEnd])
+                           ->where(fn ($q3) => $r['device_id']
+                               ? $q3->where('device_id', $r['device_id'])
+                               : $q3->whereNull('device_id'));
+                    });
+                }
+            })
+            ->select('device_employee_id', 'device_id', 'log_datetime')
+            ->get()
+            ->groupBy(fn ($r) => $r->device_employee_id . '|' . ($r->device_id ?? ''))
+            ->map(fn ($group) => $group->map(fn ($r) => Carbon::parse($r->log_datetime)->getTimestamp())->all())
+            ->toArray();
+
+        $toInsert  = [];
+        $keptTimes = [];
 
         foreach ($rows as $row) {
             $dupKey = $row['device_employee_id'] . '|' . $row['log_datetime'];
@@ -133,6 +169,25 @@ class BiometricImportService
             if (isset($existing[$dupKey])) {
                 $this->stats['duplicates']++;
                 continue;
+            }
+
+            $scopeKey  = $row['device_employee_id'] . '|' . ($row['device_id'] ?? '');
+            $timestamp = Carbon::parse($row['log_datetime'])->getTimestamp();
+            $nearby    = array_merge($nearbyExisting[$scopeKey] ?? [], $keptTimes[$scopeKey] ?? []);
+
+            $isNearDuplicate = false;
+            foreach ($nearby as $existingTimestamp) {
+                if (abs($timestamp - $existingTimestamp) <= self::NEAR_DUPLICATE_SECONDS) {
+                    $isNearDuplicate = true;
+                    break;
+                }
+            }
+
+            if ($isNearDuplicate) {
+                $row['is_duplicate'] = true;
+                $this->stats['duplicates']++;
+            } else {
+                $keptTimes[$scopeKey][] = $timestamp;
             }
 
             $toInsert[] = $row;

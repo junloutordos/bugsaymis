@@ -867,8 +867,22 @@ class DTRService
         $timeOutAm = null;
         $timeInPm  = null;
 
-        // Two punches → full day with no lunch-break data available.
+        // Two punches: the second one is only a credible full-day PM-out if it
+        // is at least the same 30-min minimum-session gap used below for a
+        // real lunch departure. Biometric readers sometimes log one physical
+        // scan twice a few seconds apart — that must not become a fabricated
+        // PM-out. A wider gap that still lands before noon is a genuine
+        // half-day AM session (e.g. approved half-day leave), not PM-out.
         if ($count === 2) {
+            $gapMinutes = $mins[1] - $mins[0];
+
+            if ($gapMinutes < 30) {
+                return [$timeInAm, null, null, null];
+            }
+            if ($mins[1] < 720) {
+                return [$timeInAm, $times[1], null, null];
+            }
+
             return [$timeInAm, null, null, $timeOutPm];
         }
 

@@ -119,4 +119,96 @@ class BiometricImportServiceTest extends TestCase
         $this->assertSame(1, $stats['duplicates']);
         $this->assertSame(1, BiometricLog::count());
     }
+
+    public function test_near_duplicate_punch_seconds_later_is_flagged_but_still_inserted(): void
+    {
+        // Real hardware behavior confirmed in production: a biometric reader
+        // sometimes logs one physical scan twice, a few seconds apart, with
+        // two different timestamps — the exact-match dedup above can't catch
+        // this since the timestamps differ.
+        $user = User::factory()->create(['badge_id' => '101']);
+
+        BiometricLog::create([
+            'device_employee_id' => '101',
+            'user_id' => $user->id,
+            'device_id' => 'guardhouse-gt200',
+            'log_datetime' => '2026-07-23 07:58:03',
+            'log_type' => 'time_in',
+            'source' => 'biometric',
+            'is_resolved' => true,
+            'is_duplicate' => false,
+        ]);
+
+        $stats = app(BiometricImportService::class)->ingestApiPunches(
+            "101\t2026-07-23 07:58:07\t1\t0",
+            'guardhouse-gt200'
+        );
+
+        $this->assertSame(1, $stats['inserted']);
+        $this->assertSame(1, $stats['duplicates']);
+
+        $this->assertDatabaseHas('biometric_logs', [
+            'device_employee_id' => '101',
+            'log_datetime' => '2026-07-23 07:58:07',
+            'is_duplicate' => 1,
+        ]);
+    }
+
+    public function test_punch_more_than_ten_seconds_later_is_not_flagged_as_duplicate(): void
+    {
+        $user = User::factory()->create(['badge_id' => '101']);
+
+        BiometricLog::create([
+            'device_employee_id' => '101',
+            'user_id' => $user->id,
+            'device_id' => 'guardhouse-gt200',
+            'log_datetime' => '2026-07-23 07:58:03',
+            'log_type' => 'time_in',
+            'source' => 'biometric',
+            'is_resolved' => true,
+            'is_duplicate' => false,
+        ]);
+
+        $stats = app(BiometricImportService::class)->ingestApiPunches(
+            "101\t2026-07-23 07:58:20\t1\t0",
+            'guardhouse-gt200'
+        );
+
+        $this->assertSame(1, $stats['inserted']);
+        $this->assertSame(0, $stats['duplicates']);
+
+        $this->assertDatabaseHas('biometric_logs', [
+            'device_employee_id' => '101',
+            'log_datetime' => '2026-07-23 07:58:20',
+            'is_duplicate' => 0,
+        ]);
+    }
+
+    public function test_near_duplicate_check_is_scoped_to_the_same_device_employee_id(): void
+    {
+        $userA = User::factory()->create(['badge_id' => '101']);
+        User::factory()->create(['badge_id' => '202']);
+
+        BiometricLog::create([
+            'device_employee_id' => '101',
+            'user_id' => $userA->id,
+            'device_id' => 'guardhouse-gt200',
+            'log_datetime' => '2026-07-23 07:58:03',
+            'log_type' => 'time_in',
+            'source' => 'biometric',
+            'is_resolved' => true,
+            'is_duplicate' => false,
+        ]);
+
+        $stats = app(BiometricImportService::class)->ingestApiPunches(
+            "202\t2026-07-23 07:58:05\t1\t0",
+            'guardhouse-gt200'
+        );
+
+        $this->assertSame(0, $stats['duplicates']);
+        $this->assertDatabaseHas('biometric_logs', [
+            'device_employee_id' => '202',
+            'is_duplicate' => 0,
+        ]);
+    }
 }

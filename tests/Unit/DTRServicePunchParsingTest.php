@@ -47,6 +47,72 @@ class DTRServicePunchParsingTest extends TestCase
         ], $result);
     }
 
+    public function test_two_punches_seconds_apart_collapse_to_time_in_am_only(): void
+    {
+        // Real production pattern: a biometric device double-logging one
+        // physical scan a few seconds apart. Must not be read as a full day.
+        $result = $this->parsePunches([
+            '2026-06-23 07:07:19',
+            '2026-06-23 07:07:21',
+        ]);
+
+        $this->assertSame([
+            '07:07:19',
+            null,
+            null,
+            null,
+        ], $result);
+    }
+
+    public function test_two_punches_under_thirty_minutes_apart_collapse_to_time_in_am_only(): void
+    {
+        $result = $this->parsePunches([
+            '2026-06-23 08:00:00',
+            '2026-06-23 08:15:00',
+        ]);
+
+        $this->assertSame([
+            '08:00:00',
+            null,
+            null,
+            null,
+        ], $result);
+    }
+
+    public function test_two_punches_half_day_am_departure_sets_time_out_am(): void
+    {
+        // Genuine half-day-AM session (e.g. approved half-day leave): both
+        // punches are before noon and at least 30 minutes apart.
+        $result = $this->parsePunches([
+            '2026-06-23 08:00:00',
+            '2026-06-23 11:00:00',
+        ]);
+
+        $this->assertSame([
+            '08:00:00',
+            '11:00:00',
+            null,
+            null,
+        ], $result);
+    }
+
+    public function test_two_punches_full_day_stays_time_out_pm(): void
+    {
+        // Regression guard: a normal two-punch full day (AM-in, PM-out with
+        // no lunch tap) must keep landing in time_out_pm, unchanged.
+        $result = $this->parsePunches([
+            '2026-06-23 08:00:00',
+            '2026-06-23 17:00:00',
+        ]);
+
+        $this->assertSame([
+            '08:00:00',
+            null,
+            null,
+            '17:00:00',
+        ], $result);
+    }
+
     public function test_online_pm_out_merges_with_earlier_physical_punches(): void
     {
         $result = $this->mergePunches(
