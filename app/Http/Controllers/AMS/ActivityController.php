@@ -10,7 +10,9 @@ use App\Models\AMS\ActivityAttendanceDay;
 use App\Models\AMS\ActivityCoProponent;
 use App\Models\AMS\ActivityParticipant;
 use App\Models\AMS\ActivityStudentAttendance;
+use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
+use App\Models\Registrar\StudentEnrollment;
 use App\Models\Student;
 use App\Models\User;
 use App\Exports\AMS\ActivityEvaluationExport;
@@ -19,6 +21,7 @@ use App\Services\AMS\ActivityEvaluationEligibilityService;
 use App\Services\AMS\ActivityEvaluationSummaryService;
 use App\Services\AMS\ActivityFileService;
 use App\Services\AMS\CertificateService;
+use App\Services\GoogleCalendarService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +41,7 @@ class ActivityController extends Controller
         private ActivityEvaluationSummaryService $evalSummaryService,
         private ActivityEvaluationExportService $evalExportService,
         private ActivityEvaluationEligibilityService $evaluationEligibility,
+        private GoogleCalendarService $calendarService,
     ) {}
 
     // ── CRUD ─────────────────────────────────────────────────────────────────
@@ -101,13 +105,16 @@ class ActivityController extends Controller
     public function show(Activity $activity)
     {
         $this->authorizeView($activity);
-        $activity->load(['creator', 'coProponents.employee', 'participants', 'studentAttendance', 'mealPlans', 'speakers', 'statusChangedBy']);
+        $activity->load(['creator', 'coProponents.employee', 'participants', 'studentAttendance', 'mealPlans', 'speakers', 'statusChangedBy', 'lifecycleStatusChangedBy']);
 
         $sectionIds  = $activity->participants->where('participant_type', 'section')->pluck('participant_id');
         $employeeIds = $activity->participants->where('participant_type', 'employee')->pluck('participant_id');
+        $studentIds  = $activity->participants->where('participant_type', 'student')->pluck('participant_id');
 
         $sectionsMap  = Section::whereIn('id', $sectionIds)->get(['id', 'sectionname', 'levelid'])->keyBy('id');
         $employeesMap = User::whereIn('id', $employeeIds)->get(['id', 'name'])->keyBy('id');
+        $studentsMap  = Student::whereIn('id', $studentIds)->get(['id', 'firstname', 'lastname', 'middlename'])->keyBy('id');
+        $studentAttendanceMap = $activity->studentAttendance->keyBy('participant_id');
 
         // Evaluation lookup: keyed by "type:participant_id"
         $evaluations = $this->evaluationEligibility->evaluatedMap($activity);
@@ -117,7 +124,7 @@ class ActivityController extends Controller
                 ->groupBy(fn ($row) => $row->participant_type . ':' . $row->participant_id)
             : collect();
 
-        $participants = $activity->participants->map(function ($p) use ($sectionsMap, $employeesMap, $evaluations, $activity, $attendanceDays) {
+        $participants = $activity->participants->map(function ($p) use ($sectionsMap, $employeesMap, $studentsMap, $studentAttendanceMap, $evaluations, $activity, $attendanceDays) {
             $evalHash      = md5($p->participant_id . '-' . $activity->id);
             $evaluateUrl   = route('ams.activities.evaluate.show', [$activity->id, $evalHash]);
 
@@ -132,6 +139,23 @@ class ActivityController extends Controller
                     'hours_attended' => $p->hours_attended,
                     'evaluated'      => isset($evaluations['section:' . $p->participant_id]),
                     'evaluate_url'   => $evaluateUrl,
+                ];
+            }
+            if ($p->participant_type === 'student') {
+                $s = $studentsMap[$p->participant_id] ?? null;
+                $attendance = $studentAttendanceMap[$p->participant_id] ?? null;
+                return [
+                    'id'             => $p->id,
+                    'participant_id' => $p->participant_id,
+                    'type'           => 'student',
+                    'label'          => $s?->full_name ?? "Student #{$p->participant_id}",
+                    'attended'       => $attendance?->attended ?? 'no',
+                    'hours_attended' => $attendance?->hours_attended ?? '0.00',
+                    'attendance_id'  => $attendance?->id,
+                    'evaluated'      => isset($evaluations['student:' . $p->participant_id]),
+                    'has_certificate' => (bool) $attendance?->certificate_path,
+                    'daily'          => $attendanceDays->get('student:' . $p->participant_id, collect())
+                        ->mapWithKeys(fn ($row) => [$row->date => ['attended' => $row->attended, 'hours' => (float) $row->hours_attended]]),
                 ];
             }
             $u = $employeesMap[$p->participant_id] ?? null;
@@ -157,6 +181,7 @@ class ActivityController extends Controller
             'participants' => $participants,
             'employees'    => $this->employeeList(),
             'sections'     => $this->sectionList(),
+            'students'     => $this->studentList(),
             'canEdit'      => $canEdit,
             'canManage'    => $canManage,
             'canToggleEvaluationPeriod' => $this->canToggleEvaluationPeriod($activity),
@@ -222,6 +247,74 @@ class ActivityController extends Controller
         return redirect()->route('ams.activities.index')->with('success', 'Activity deleted.');
     }
 
+    // ── Lifecycle (postponed → move; not pursued → cancel) ──────────────────────
+
+    public function move(Request $request, Activity $activity)
+    {
+        $this->authorizeEdit($activity);
+        abort_if($activity->isCancelled(), 403, 'A cancelled activity cannot be moved.');
+
+        $data = $request->validate([
+            'start_date' => 'required|date',
+            'start_time' => 'required',
+            'end_date'   => 'required|date|after_or_equal:start_date',
+            'end_time'   => 'required',
+            'venue'      => 'required|string|max:255',
+            'reason'     => 'nullable|string|max:1000',
+        ]);
+
+        $activity->update([
+            'start_date'         => $data['start_date'],
+            'start_time'         => $data['start_time'],
+            'end_date'           => $data['end_date'],
+            'end_time'           => $data['end_time'],
+            'venue'              => $data['venue'],
+            'status_reason'      => $data['reason'] ?? null,
+            'status_changed_at'  => now(),
+            'status_changed_by'  => Auth::id(),
+        ]);
+
+        try {
+            $this->calendarService->syncSchedule($activity);
+        } catch (\Throwable $e) {
+            \Log::warning("AMS calendar resync failed for activity {$activity->id}: " . $e->getMessage());
+            report($e);
+        }
+
+        return back()->with('success', 'Activity moved.');
+    }
+
+    public function cancel(Request $request, Activity $activity)
+    {
+        $this->authorizeEdit($activity);
+
+        if ($activity->isCancelled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'status' => 'This activity is already cancelled.',
+            ]);
+        }
+
+        $data = $request->validate([
+            'reason' => 'nullable|string|max:1000',
+        ]);
+
+        $activity->update([
+            'status'             => Activity::STATUS_CANCELLED,
+            'status_reason'      => $data['reason'] ?? null,
+            'status_changed_at'  => now(),
+            'status_changed_by'  => Auth::id(),
+        ]);
+
+        try {
+            $this->calendarService->cancelEvent($activity);
+        } catch (\Throwable $e) {
+            \Log::warning("AMS calendar cancellation failed for activity {$activity->id}: " . $e->getMessage());
+            report($e);
+        }
+
+        return back()->with('success', 'Activity cancelled.');
+    }
+
     // ── Co-Proponents ─────────────────────────────────────────────────────────
 
     public function addCoProponent(Request $request, Activity $activity)
@@ -252,9 +345,12 @@ class ActivityController extends Controller
             'employee_ids.*' => 'integer|exists:users,id',
             'section_ids'    => 'nullable|array',
             'section_ids.*'  => 'integer',
+            'student_ids'    => 'nullable|array',
+            'student_ids.*'  => 'integer|exists:students,id',
         ]);
 
         $added = 0;
+        $calendarEmails = [];
 
         // Add employee participants
         foreach ($data['employee_ids'] ?? [] as $userId) {
@@ -268,6 +364,7 @@ class ActivityController extends Controller
                 $added++;
                 $user = User::find($userId);
                 if ($user?->email) {
+                    $calendarEmails[] = $user->email;
                     try {
                         Mail::to($user->email)->send(
                             new ActivityInvitationMail($activity, $user->name)
@@ -290,16 +387,50 @@ class ActivityController extends Controller
 
             if ($participant->wasRecentlyCreated) {
                 $added++;
-                $studentIds = DB::table('section_students')
+                $sectionStudents = Student::whereIn('id', DB::table('section_students')
                     ->where('sectionid', $sectionId)
-                    ->pluck('studentid');
+                    ->pluck('studentid'))
+                    ->get(['id', 'student_email']);
 
-                foreach ($studentIds as $studentId) {
+                foreach ($sectionStudents as $student) {
                     ActivityStudentAttendance::firstOrCreate([
                         'activity_id'    => $activity->id,
-                        'participant_id' => $studentId,
+                        'participant_id' => $student->id,
                     ]);
+                    if ($student->student_email) {
+                        $calendarEmails[] = $student->student_email;
+                    }
                 }
+            }
+        }
+
+        // Add individually-searched student participants
+        foreach ($data['student_ids'] ?? [] as $studentId) {
+            $participant = ActivityParticipant::firstOrCreate([
+                'activity_id'      => $activity->id,
+                'participant_id'   => $studentId,
+                'participant_type' => 'student',
+            ]);
+
+            if ($participant->wasRecentlyCreated) {
+                $added++;
+                ActivityStudentAttendance::firstOrCreate([
+                    'activity_id'    => $activity->id,
+                    'participant_id' => $studentId,
+                ]);
+                $student = Student::find($studentId);
+                if ($student?->student_email) {
+                    $calendarEmails[] = $student->student_email;
+                }
+            }
+        }
+
+        if ($calendarEmails) {
+            try {
+                $this->calendarService->addAttendees($activity, $calendarEmails);
+            } catch (\Throwable $e) {
+                \Log::warning("AMS calendar invite failed for activity {$activity->id}: " . $e->getMessage());
+                report($e);
             }
         }
 
@@ -347,17 +478,45 @@ class ActivityController extends Controller
     {
         $this->authorizeManage($activity);
 
+        $calendarEmails = [];
+
         if ($participant->participant_type === 'section') {
-            $studentIds = DB::table('section_students')
+            $sectionStudents = Student::whereIn('id', DB::table('section_students')
                 ->where('sectionid', $participant->participant_id)
-                ->pluck('studentid');
+                ->pluck('studentid'))
+                ->get(['id', 'student_email']);
 
             ActivityStudentAttendance::where('activity_id', $activity->id)
-                ->whereIn('participant_id', $studentIds)
+                ->whereIn('participant_id', $sectionStudents->pluck('id'))
                 ->delete();
+
+            $calendarEmails = $sectionStudents->pluck('student_email')->filter()->all();
+        } elseif ($participant->participant_type === 'student') {
+            ActivityStudentAttendance::where('activity_id', $activity->id)
+                ->where('participant_id', $participant->participant_id)
+                ->delete();
+
+            $email = Student::find($participant->participant_id)?->student_email;
+            if ($email) {
+                $calendarEmails = [$email];
+            }
+        } elseif ($participant->participant_type === 'employee') {
+            $email = User::find($participant->participant_id)?->email;
+            if ($email) {
+                $calendarEmails = [$email];
+            }
         }
 
         $participant->delete();
+
+        if ($calendarEmails) {
+            try {
+                $this->calendarService->removeAttendees($activity, $calendarEmails);
+            } catch (\Throwable $e) {
+                \Log::warning("AMS calendar removal failed for activity {$activity->id}: " . $e->getMessage());
+                report($e);
+            }
+        }
 
         return back()->with('success', 'Participant removed.');
     }
@@ -396,6 +555,48 @@ class ActivityController extends Controller
             $data['certificate_path'] = null;
         }
         $participant->update($data);
+
+        return back()->with('success', 'Attendance saved. Certificate generation remains pending until evaluation is complete.');
+    }
+
+    /** Save attendance + hours for an individually-added student participant. */
+    public function saveStudentAttendance(Request $request, Activity $activity, ActivityParticipant $participant)
+    {
+        $this->authorizeManage($activity);
+        abort_unless(
+            $participant->activity_id === $activity->id && $participant->participant_type === 'student',
+            404
+        );
+
+        $attendance = ActivityStudentAttendance::where('activity_id', $activity->id)
+            ->where('participant_id', $participant->participant_id)
+            ->firstOrFail();
+
+        $data = $request->validate([
+            'attended'                       => 'required|in:yes,no',
+            'hours_attended'                 => 'nullable|numeric|min:0|max:999.99',
+            'daily'                          => 'nullable|array',
+            'daily.*.date'                   => 'required_with:daily|date',
+            'daily.*.attended'               => 'required_with:daily|in:yes,no',
+            'daily.*.hours_attended'         => 'nullable|numeric|min:0|max:999.99',
+        ]);
+
+        if ($activity->isMultiDay() && ! empty($data['daily'])) {
+            $data = array_merge(
+                $data,
+                $this->applyDailyAttendance($activity, 'student', $participant->participant_id, $data['daily'])
+            );
+        }
+        unset($data['daily']);
+
+        if ($attendance->certificate_path && (
+            ! $this->evaluationEligibility->hasEvaluated($activity, 'student', $participant->participant_id)
+            || $this->shouldInvalidateCertificate($attendance, $data)
+        )) {
+            $this->certService->delete($attendance->certificate_path);
+            $data['certificate_path'] = null;
+        }
+        $attendance->update($data);
 
         return back()->with('success', 'Attendance saved. Certificate generation remains pending until evaluation is complete.');
     }
@@ -766,6 +967,10 @@ class ActivityController extends Controller
             'evaluation_open'              => (bool) $a->evaluation_open,
             'evaluation_status_changed_at' => $a->evaluation_status_changed_at?->toDateTimeString(),
             'evaluation_status_changed_by' => $a->relationLoaded('statusChangedBy') ? $a->statusChangedBy?->name : null,
+            'status'                => $a->status,
+            'status_reason'         => $a->status_reason,
+            'status_changed_at'     => $a->status_changed_at?->toDateTimeString(),
+            'status_changed_by'     => $a->relationLoaded('lifecycleStatusChangedBy') ? $a->lifecycleStatusChangedBy?->name : null,
             'is_multi_day'     => $a->isMultiDay(),
             'attendance_days'  => $a->attendanceDayList(),
             'creator'                => $a->relationLoaded('creator') && $a->creator
@@ -823,10 +1028,37 @@ class ActivityController extends Controller
 
     private function sectionList(): array
     {
-        return Section::where('is_active', true)
+        $currentSY = SchoolYear::where('is_current', true)->first();
+        if (! $currentSY) {
+            return [];
+        }
+
+        return Section::where('school_year_id', $currentSY->id)
+            ->where('is_active', true)
             ->orderBy('levelid')->orderBy('sectionname')
             ->get(['id', 'sectionname', 'levelid'])
             ->map(fn($s) => ['id' => $s->id, 'label' => "Grade {$s->levelid} — {$s->sectionname}"])
+            ->toArray();
+    }
+
+    private function studentList(): array
+    {
+        $currentSY = SchoolYear::where('is_current', true)->first();
+        if (! $currentSY) {
+            return [];
+        }
+
+        return StudentEnrollment::active()->forSchoolYear($currentSY->id)
+            ->with('student:id,lastname,firstname,middlename,pisaysystemID,student_email')
+            ->get()
+            ->filter(fn ($e) => $e->student)
+            ->map(fn ($e) => [
+                'id'         => $e->student->id,
+                'full_name'  => $e->student->full_name,
+                'id_number'  => $e->student->pisaysystemID,
+                'grade_level' => $e->grade_level,
+            ])
+            ->values()
             ->toArray();
     }
 }

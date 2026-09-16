@@ -35,6 +35,8 @@ import {
   EnvelopeIcon,
   AcademicCapIcon,
   BuildingOffice2Icon,
+  ArrowsRightLeftIcon,
+  XCircleIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -42,6 +44,7 @@ const props = defineProps({
   participants:               Array,
   employees:                  Array,
   sections:                   Array,
+  students:                   { type: Array, default: () => [] },
   canEdit:                    Boolean,
   canManage:                  Boolean,
   canToggleEvaluationPeriod:  Boolean,
@@ -180,6 +183,51 @@ async function confirmDelete() {
   }
 }
 
+// ── Move / Cancel ────────────────────────────────────────────────────────────
+
+const showMovePanel = ref(false)
+const moveForm = reactive({
+  start_date: props.activity.start_date,
+  start_time: props.activity.start_time,
+  end_date: props.activity.end_date,
+  end_time: props.activity.end_time,
+  venue: props.activity.venue,
+  reason: '',
+})
+const moveSubmitting = ref(false)
+
+function openMovePanel() {
+  moveForm.start_date = props.activity.start_date
+  moveForm.start_time = props.activity.start_time
+  moveForm.end_date = props.activity.end_date
+  moveForm.end_time = props.activity.end_time
+  moveForm.venue = props.activity.venue
+  moveForm.reason = ''
+  showMovePanel.value = true
+}
+
+function submitMove() {
+  moveSubmitting.value = true
+  router.post(route('ams.activities.move', props.activity.id), { ...moveForm }, {
+    preserveScroll: true,
+    onSuccess: () => { showMovePanel.value = false; moveSubmitting.value = false },
+    onError: () => { moveSubmitting.value = false },
+  })
+}
+
+const showCancelPanel = ref(false)
+const cancelReason = ref('')
+const cancelSubmitting = ref(false)
+
+function submitCancel() {
+  cancelSubmitting.value = true
+  router.post(route('ams.activities.cancel', props.activity.id), { reason: cancelReason.value }, {
+    preserveScroll: true,
+    onSuccess: () => { showCancelPanel.value = false; cancelSubmitting.value = false },
+    onError: () => { cancelSubmitting.value = false },
+  })
+}
+
 // ── Badge color mapping ───────────────────────────────────────────────────
 function typeColor(isTwsType) { return isTwsType ? 'indigo' : 'amber' }
 function attendanceColor(attended) { return attended === 'yes' ? 'green' : 'red' }
@@ -188,15 +236,18 @@ function evaluatedColor(evaluated) { return evaluated ? 'green' : 'slate' }
 // ── Add Participants (multi-select) ────────────────────────────────────────
 
 const showAddPanel      = ref(false)
-const addTab            = ref('employees')  // 'employees' | 'sections'
+const addTab            = ref('employees')  // 'employees' | 'sections' | 'students'
 const empSearch         = ref('')
 const secSearch         = ref('')
+const stuSearch         = ref('')
 const selectedEmployees = ref(new Set())
 const selectedSections  = ref(new Set())
+const selectedStudents  = ref(new Set())
 const addSubmitting     = ref(false)
 
 const enrolledEmployeeIds = computed(() => props.participants.filter(p => p.type === 'employee').map(p => p.participant_id))
 const enrolledSectionIds  = computed(() => props.participants.filter(p => p.type === 'section').map(p => p.participant_id))
+const enrolledStudentIds  = computed(() => props.participants.filter(p => p.type === 'student').map(p => p.participant_id))
 
 const filteredEmployees = computed(() => {
   const q = empSearch.value.toLowerCase()
@@ -212,8 +263,15 @@ const filteredSections = computed(() => {
     s.label.toLowerCase().includes(q)
   )
 })
+const filteredStudents = computed(() => {
+  const q = stuSearch.value.toLowerCase()
+  return props.students.filter(s =>
+    !enrolledStudentIds.value.includes(s.id) &&
+    (s.full_name.toLowerCase().includes(q) || (s.id_number ?? '').toLowerCase().includes(q))
+  )
+})
 
-const selectedCount = computed(() => selectedEmployees.value.size + selectedSections.value.size)
+const selectedCount = computed(() => selectedEmployees.value.size + selectedSections.value.size + selectedStudents.value.size)
 
 function toggleEmployee(id) {
   selectedEmployees.value.has(id) ? selectedEmployees.value.delete(id) : selectedEmployees.value.add(id)
@@ -223,10 +281,16 @@ function toggleSection(id) {
   selectedSections.value.has(id) ? selectedSections.value.delete(id) : selectedSections.value.add(id)
   selectedSections.value = new Set(selectedSections.value)
 }
+function toggleStudent(id) {
+  selectedStudents.value.has(id) ? selectedStudents.value.delete(id) : selectedStudents.value.add(id)
+  selectedStudents.value = new Set(selectedStudents.value)
+}
 function selectAllEmployees() { filteredEmployees.value.forEach(e => selectedEmployees.value.add(e.id)); selectedEmployees.value = new Set(selectedEmployees.value) }
 function clearEmployees()     { selectedEmployees.value = new Set() }
 function selectAllSections()  { filteredSections.value.forEach(s => selectedSections.value.add(s.id)); selectedSections.value = new Set(selectedSections.value) }
 function clearSections()      { selectedSections.value = new Set() }
+function selectAllStudents()  { filteredStudents.value.forEach(s => selectedStudents.value.add(s.id)); selectedStudents.value = new Set(selectedStudents.value) }
+function clearStudents()      { selectedStudents.value = new Set() }
 
 function saveParticipants() {
   if (selectedCount.value === 0) return
@@ -236,6 +300,7 @@ function saveParticipants() {
     {
       employee_ids: [...selectedEmployees.value],
       section_ids:  [...selectedSections.value],
+      student_ids:  [...selectedStudents.value],
     },
     {
       preserveScroll: true,
@@ -243,6 +308,7 @@ function saveParticipants() {
         showAddPanel.value    = false
         selectedEmployees.value = new Set()
         selectedSections.value  = new Set()
+        selectedStudents.value  = new Set()
         addSubmitting.value   = false
       },
       onError: () => { addSubmitting.value = false },
@@ -357,6 +423,65 @@ function saveEmpAttendance(p) {
   }
   router.post(
     route('ams.activities.participants.save-attendance', [props.activity.id, p.id]),
+    payload,
+    { preserveScroll: true }
+  )
+}
+
+// Local editable state for individually-added student attendance rows
+const stuAttendance = reactive({})
+props.participants.filter(p => p.type === 'student').forEach(p => {
+  stuAttendance[p.id] = {
+    attended: p.attended,
+    hours: p.hours_attended ?? '0.00',
+    daily: { ...(p.daily ?? {}) },
+  }
+})
+
+function initStuRow(p) {
+  if (!stuAttendance[p.id]) {
+    stuAttendance[p.id] = { attended: p.attended, hours: p.hours_attended ?? '0.00', daily: { ...(p.daily ?? {}) } }
+  }
+}
+
+const expandedStuDaily = ref(null)
+function toggleStuDailyExpand(p) {
+  expandedStuDaily.value = expandedStuDaily.value === p.id ? null : p.id
+}
+
+function getStuDay(p, date) {
+  const row = stuAttendance[p.id]
+  if (!row.daily[date]) row.daily[date] = { attended: 'no', hours: 0 }
+  return row.daily[date]
+}
+
+async function toggleStudentAttendanceFlag(p) {
+  const row = stuAttendance[p.id]
+  if (!row) return
+  if (row.attended === 'yes') {
+    const confirmed = await confirmAction({
+      icon: 'warning',
+      title: 'Mark as Absent?',
+      text: `This will mark "${p.label}" as Absent. Their certificate will not be generated.`,
+      confirmText: 'Yes, mark absent',
+    })
+    if (!confirmed) return
+  }
+  row.attended = row.attended === 'yes' ? 'no' : 'yes'
+}
+
+function saveStudentAttendance(p) {
+  const row = stuAttendance[p.id]
+  const payload = { attended: row.attended, hours_attended: row.hours }
+  if (props.activity.is_multi_day) {
+    payload.daily = props.activity.attendance_days.map(date => ({
+      date,
+      attended: row.daily[date]?.attended ?? 'no',
+      hours_attended: row.daily[date]?.hours ?? 0,
+    }))
+  }
+  router.post(
+    route('ams.activities.participants.save-student-attendance', [props.activity.id, p.id]),
     payload,
     { preserveScroll: true }
   )
@@ -488,6 +613,14 @@ async function removeCoPro(cp) {
           <AppButton as="a" :href="route('ams.activities.edit', activity.id)" variant="warning" size="sm">
             <PencilSquareIcon class="w-4 h-4" /> Edit
           </AppButton>
+          <template v-if="activity.status === 'scheduled'">
+            <AppButton variant="secondary" size="sm" @click="openMovePanel">
+              <ArrowsRightLeftIcon class="w-4 h-4" /> Move
+            </AppButton>
+            <AppButton variant="secondary" size="sm" @click="showCancelPanel = true">
+              <XCircleIcon class="w-4 h-4" /> Cancel
+            </AppButton>
+          </template>
           <AppButton variant="danger" size="sm" @click="confirmDelete">
             <TrashIcon class="w-4 h-4" /> Delete
           </AppButton>
@@ -495,6 +628,73 @@ async function removeCoPro(cp) {
         <span v-else class="text-xs text-slate-400 italic">View only</span>
       </div>
     </div>
+
+    <!-- Move Activity Modal -->
+    <AppModal :show="showMovePanel && canEdit" title="Move Activity" size="md" @close="showMovePanel = false">
+      <div class="space-y-3">
+        <p class="text-sm text-slate-500">Reschedule this activity if it has been postponed.</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-500">Start Date</label>
+            <input v-model="moveForm.start_date" type="date"
+                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">Start Time</label>
+            <input v-model="moveForm.start_time" type="time"
+                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">End Date</label>
+            <input v-model="moveForm.end_date" type="date"
+                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">End Time</label>
+            <input v-model="moveForm.end_time" type="time"
+                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">Venue</label>
+          <input v-model="moveForm.venue" type="text"
+                 class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">Reason (optional)</label>
+          <textarea v-model="moveForm.reason" rows="2"
+                    class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+                    placeholder="e.g. Original venue double-booked"></textarea>
+        </div>
+      </div>
+      <template #footer>
+        <AppButton variant="secondary" @click="showMovePanel = false">Cancel</AppButton>
+        <AppButton :loading="moveSubmitting" :disabled="moveSubmitting" @click="submitMove">
+          {{ moveSubmitting ? 'Saving…' : 'Move Activity' }}
+        </AppButton>
+      </template>
+    </AppModal>
+
+    <!-- Cancel Activity Modal -->
+    <AppModal :show="showCancelPanel && canEdit" title="Cancel Activity" size="sm" @close="showCancelPanel = false">
+      <div class="space-y-3">
+        <p class="text-sm text-slate-500">
+          This will mark "{{ activity.title }}" as cancelled. Participants and evaluation data are kept, but the Google Calendar invite will be cancelled and attendees notified.
+        </p>
+        <div>
+          <label class="text-xs text-slate-500">Reason (optional)</label>
+          <textarea v-model="cancelReason" rows="2"
+                    class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+                    placeholder="e.g. Not being pursued this quarter"></textarea>
+        </div>
+      </div>
+      <template #footer>
+        <AppButton variant="secondary" @click="showCancelPanel = false">Never mind</AppButton>
+        <AppButton variant="danger" :loading="cancelSubmitting" :disabled="cancelSubmitting" @click="submitCancel">
+          {{ cancelSubmitting ? 'Cancelling…' : 'Cancel Activity' }}
+        </AppButton>
+      </template>
+    </AppModal>
 
     <!-- Tabs -->
     <div class="flex gap-1 mb-5 border-b border-slate-200">
@@ -540,8 +740,18 @@ async function removeCoPro(cp) {
               <component :is="isTws ? AcademicCapIcon : BuildingOffice2Icon" class="w-3.5 h-3.5 mr-1" />
               {{ isTws ? 'Training / Workshop / Seminar' : 'In-house Activity' }}
             </AppBadge>
+            <AppBadge v-if="activity.status === 'cancelled'" color="red">
+              <XCircleIcon class="w-3.5 h-3.5 mr-1" /> Cancelled
+            </AppBadge>
           </div>
-          <h1 class="text-xl font-bold text-slate-800 mb-4">{{ activity.title }}</h1>
+          <h1 class="text-xl font-bold text-slate-800 mb-1">{{ activity.title }}</h1>
+          <p v-if="activity.status === 'cancelled' && activity.status_reason" class="text-sm text-red-600 mb-4">
+            Cancelled: {{ activity.status_reason }}
+          </p>
+          <p v-else-if="activity.status_reason" class="text-sm text-slate-500 mb-4">
+            Moved: {{ activity.status_reason }}
+          </p>
+          <div v-else class="mb-4"></div>
           <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
             <div class="flex items-start gap-2">
               <CalendarDaysIcon class="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
@@ -713,6 +923,12 @@ async function removeCoPro(cp) {
             Sections
             <span v-if="selectedSections.size" class="ml-1 text-xs bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full">{{ selectedSections.size }}</span>
           </button>
+          <button @click="addTab = 'students'"
+                  class="flex-1 py-2.5 text-sm font-medium transition-colors"
+                  :class="addTab === 'students' ? 'bg-indigo-50 text-indigo-700 border-b-2 border-indigo-600' : 'text-slate-500 hover:text-slate-700'">
+            Students
+            <span v-if="selectedStudents.size" class="ml-1 text-xs bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full">{{ selectedStudents.size }}</span>
+          </button>
         </div>
 
         <!-- Employees -->
@@ -754,6 +970,28 @@ async function removeCoPro(cp) {
               <span class="text-sm text-slate-700">{{ sec.label }}</span>
             </label>
             <div v-if="filteredSections.length === 0" class="px-3 py-4 text-sm text-slate-400 text-center">No sections available.</div>
+          </div>
+        </div>
+
+        <!-- Students (search by name or ID number) -->
+        <div v-if="addTab === 'students'" class="p-4">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="relative flex-1">
+              <MagnifyingGlassIcon class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input v-model="stuSearch" placeholder="Search by name or ID number…" class="pl-8 rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+            </div>
+            <button @click="selectAllStudents" class="text-xs text-indigo-600 hover:underline whitespace-nowrap">Select all</button>
+            <button @click="clearStudents" class="text-xs text-slate-400 hover:underline">Clear</button>
+          </div>
+          <div class="max-h-60 overflow-y-auto divide-y divide-slate-50 border border-slate-100 rounded-lg">
+            <label v-for="stu in filteredStudents" :key="stu.id"
+                   class="flex items-center gap-3 px-3 py-2 hover:bg-indigo-50 cursor-pointer">
+              <input type="checkbox" :checked="selectedStudents.has(stu.id)" @change="toggleStudent(stu.id)"
+                     class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-sm text-slate-700">{{ stu.full_name }}</span>
+              <span class="text-xs text-slate-400 ml-auto">{{ stu.id_number }}</span>
+            </label>
+            <div v-if="filteredStudents.length === 0" class="px-3 py-4 text-sm text-slate-400 text-center">No students found.</div>
           </div>
         </div>
 
@@ -898,6 +1136,101 @@ async function removeCoPro(cp) {
                                    type="number" min="0" max="99" step="0.5"
                                    class="w-20 text-center rounded-lg border border-slate-200 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                             <span v-else class="text-slate-600 text-xs">{{ getEmpDay(p, date).hours }}</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Individually-added student row -->
+              <tr v-if="p.type === 'student'" :ref="() => initStuRow(p)" class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-medium text-slate-700">
+                  <span class="inline-flex items-center gap-1.5">
+                    <button v-if="activity.is_multi_day" @click="toggleStuDailyExpand(p)" class="shrink-0">
+                      <component :is="expandedStuDaily === p.id ? ChevronUpIcon : ChevronDownIcon" class="w-4 h-4 text-slate-400" />
+                    </button>
+                    {{ p.label }}
+                  </span>
+                </td>
+                <td class="px-3 py-3 text-center">
+                  <AppBadge color="purple">Student</AppBadge>
+                </td>
+                <td class="px-3 py-3 text-center">
+                  <input v-if="canManage && stuAttendance[p.id] && !activity.is_multi_day"
+                         v-model="stuAttendance[p.id].hours"
+                         type="number" min="0" max="999" step="0.5"
+                         class="w-20 text-center rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <span v-else class="text-slate-600">{{ stuAttendance[p.id]?.hours ?? p.hours_attended ?? '—' }}</span>
+                </td>
+                <td class="px-3 py-3 text-center">
+                  <button v-if="canManage && stuAttendance[p.id] && !activity.is_multi_day" @click="toggleStudentAttendanceFlag(p)">
+                    <AppBadge :color="attendanceColor(stuAttendance[p.id].attended)">
+                      <CheckCircleIcon class="w-3.5 h-3.5 mr-1" />
+                      {{ stuAttendance[p.id].attended === 'yes' ? 'Present' : 'Absent' }}
+                    </AppBadge>
+                  </button>
+                  <AppBadge v-else :color="attendanceColor(stuAttendance[p.id]?.attended ?? p.attended)">
+                    <CheckCircleIcon class="w-3.5 h-3.5 mr-1" />
+                    {{ (stuAttendance[p.id]?.attended ?? p.attended) === 'yes' ? 'Present' : 'Absent' }}
+                  </AppBadge>
+                </td>
+                <td class="px-3 py-3 text-center">
+                  <AppBadge :color="evaluatedColor(p.evaluated)">
+                    <CheckCircleIcon class="w-3.5 h-3.5 mr-1" />
+                    {{ p.evaluated ? 'Evaluated' : 'Pending' }}
+                  </AppBadge>
+                </td>
+                <td v-if="canManage" class="px-4 py-3 text-right">
+                  <div class="inline-flex items-center gap-1">
+                    <AppButton size="sm" @click="saveStudentAttendance(p)">Save</AppButton>
+                    <a v-if="stuAttendance[p.id]?.attended === 'yes' && p.evaluated && p.has_certificate"
+                       :href="route('ams.activities.certificates.download.student', [activity.id, p.attendance_id])"
+                       target="_blank" class="text-indigo-500 hover:text-indigo-700 p-1 rounded hover:bg-indigo-50" title="Download certificate">
+                      <DocumentArrowDownIcon class="w-4 h-4" />
+                    </a>
+                    <AppIconButton label="Remove participant" variant="danger" size="sm" @click="removeParticipant(p)">
+                      <XMarkIcon class="w-4 h-4" />
+                    </AppIconButton>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Individually-added student per-day attendance grid (multi-day activities only) -->
+              <tr v-if="p.type === 'student' && activity.is_multi_day && expandedStuDaily === p.id">
+                <td colspan="6" class="bg-slate-50 px-6 py-4 border-t border-slate-100">
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs text-slate-500">Per-day attendance</span>
+                    <AppButton v-if="canManage" size="sm" @click="saveStudentAttendance(p)">Save Daily Attendance</AppButton>
+                  </div>
+                  <div class="border border-slate-200 rounded-lg overflow-hidden overflow-x-auto">
+                    <table class="w-full text-sm">
+                      <thead>
+                        <tr class="bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                          <th class="text-left px-3 py-2">Day</th>
+                          <th class="text-center px-3 py-2 w-28">Attendance</th>
+                          <th class="text-center px-3 py-2 w-24">Hours</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-50">
+                        <tr v-for="date in activity.attendance_days" :key="date" class="bg-white">
+                          <td class="px-3 py-2 text-slate-700">{{ formatMealDay(date) }}</td>
+                          <td class="px-3 py-2 text-center">
+                            <button v-if="canManage" @click="getStuDay(p, date).attended = getStuDay(p, date).attended === 'yes' ? 'no' : 'yes'">
+                              <AppBadge :color="attendanceColor(getStuDay(p, date).attended)">
+                                {{ getStuDay(p, date).attended === 'yes' ? 'Present' : 'Absent' }}
+                              </AppBadge>
+                            </button>
+                            <AppBadge v-else :color="attendanceColor(getStuDay(p, date).attended)">
+                              {{ getStuDay(p, date).attended === 'yes' ? 'Present' : 'Absent' }}
+                            </AppBadge>
+                          </td>
+                          <td class="px-3 py-2 text-center">
+                            <input v-if="canManage" v-model="getStuDay(p, date).hours"
+                                   type="number" min="0" max="999" step="0.5"
+                                   class="w-20 text-center rounded-lg border border-slate-200 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <span v-else class="text-slate-600 text-xs">{{ getStuDay(p, date).hours }}</span>
                           </td>
                         </tr>
                       </tbody>

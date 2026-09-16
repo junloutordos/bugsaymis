@@ -32,6 +32,11 @@ class Activity extends Model
         'evaluation_open',
         'evaluation_status_changed_at',
         'evaluation_status_changed_by',
+        'status',
+        'status_reason',
+        'status_changed_at',
+        'status_changed_by',
+        'google_event_id',
     ];
 
     protected static function booted(): void
@@ -48,10 +53,14 @@ class Activity extends Model
         'end_date'   => 'date:Y-m-d',
         'evaluation_open' => 'boolean',
         'evaluation_status_changed_at' => 'datetime',
+        'status_changed_at' => 'datetime',
     ];
 
     public const TYPE_IN_HOUSE = 'in_house';
     public const TYPE_TRAINING_WORKSHOP_SEMINAR = 'training_workshop_seminar';
+
+    public const STATUS_SCHEDULED = 'scheduled';
+    public const STATUS_CANCELLED = 'cancelled';
 
     public function creator(): BelongsTo
     {
@@ -101,6 +110,16 @@ class Activity extends Model
     public function statusChangedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'evaluation_status_changed_by');
+    }
+
+    public function lifecycleStatusChangedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'status_changed_by');
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === self::STATUS_CANCELLED;
     }
 
     public function isMultiDay(): bool

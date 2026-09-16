@@ -63,6 +63,9 @@ return [
         'credentials'      => env('GOOGLE_WORKSPACE_CREDENTIALS'),
         'admin_email'      => env('GOOGLE_WORKSPACE_ADMIN_EMAIL'),
         'domain'           => env('GOOGLE_WORKSPACE_DOMAIN', 'crc.pshs.edu.ph'),
+        // Organizer mailbox for AMS activity Calendar events — defaults to the
+        // same admin mailbox already authorized for domain-wide delegation.
+        'calendar_organizer_email' => env('GOOGLE_CALENDAR_ORGANIZER_EMAIL', env('GOOGLE_WORKSPACE_ADMIN_EMAIL')),
     ],
 
     'firebase' => [

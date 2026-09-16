@@ -33,6 +33,10 @@ Route::middleware(['web', 'auth', 'verified', 'permission:activities.manage|acti
         Route::post('/{activity}',  [ActivityController::class, 'update'])->name('update');
         Route::delete('/{activity}',[ActivityController::class, 'destroy'])->name('destroy');
 
+        // ── Lifecycle (postponed → move; not pursued → cancel) ──────────────────
+        Route::post('/{activity}/move',   [ActivityController::class, 'move'])->name('move');
+        Route::post('/{activity}/cancel', [ActivityController::class, 'cancel'])->name('cancel');
+
         // ── Co-Proponents ─────────────────────────────────────────────────────
         Route::post('/{activity}/co-proponents',
             [ActivityController::class, 'addCoProponent'])->name('co-proponents.add');
@@ -46,6 +50,8 @@ Route::middleware(['web', 'auth', 'verified', 'permission:activities.manage|acti
             [ActivityController::class, 'removeParticipant'])->name('participants.remove');
         Route::post('/{activity}/participants/{participant}/save-attendance',
             [ActivityController::class, 'saveEmployeeAttendance'])->name('participants.save-attendance');
+        Route::post('/{activity}/participants/{participant}/save-student-attendance',
+            [ActivityController::class, 'saveStudentAttendance'])->name('participants.save-student-attendance');
 
         // ── Student Attendance (section roster) ───────────────────────────────
         Route::get('/{activity}/participants/{participant}/students',
