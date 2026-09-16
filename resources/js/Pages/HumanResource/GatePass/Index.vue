@@ -64,14 +64,23 @@
           <td class="px-4 py-3 text-slate-700 max-w-[160px] truncate">{{ r.destination || '—' }}</td>
           <td class="px-4 py-3 text-slate-600 max-w-[200px] truncate">{{ r.purpose || '—' }}</td>
           <td class="px-4 py-3">
-            <AppBadge :color="statusColor(r.status)">{{ r.status || '—' }}</AppBadge>
+            <div class="flex items-center gap-1.5">
+              <AppBadge :color="statusColor(r.status)">{{ r.status || '—' }}</AppBadge>
+              <AppBadge v-if="r.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
+            </div>
           </td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-1">
               <!-- Division Chief actions -->
-              <template v-if="isDivisionChief && r.status === 'Pending'">
-                <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
-                <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
+              <template v-if="isDivisionChief">
+                <template v-if="r.status === 'Pending'">
+                  <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
+                  <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
+                </template>
+                <template v-if="r.cancellation_status === 'pending'">
+                  <AppButton size="sm" variant="success" @click="decideCancellation(r, 'approve')">Approve Cancellation</AppButton>
+                  <AppButton size="sm" variant="danger" @click="openCancellationDecline(r)">Decline</AppButton>
+                </template>
               </template>
 
               <!-- Employee/Admin actions -->
@@ -85,8 +94,14 @@
                 <AppIconButton v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)">
                   <PrinterIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="r.status === 'Pending' || isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
+                <AppIconButton v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
                   <TrashIcon class="w-4 h-4" />
+                </AppIconButton>
+                <AppIconButton v-if="r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
+                  <ArrowUturnLeftIcon class="w-4 h-4" />
+                </AppIconButton>
+                <AppIconButton v-else-if="isCancellable(r)" :label="isForceCanceller ? 'Cancel gate pass' : 'Request cancellation'" variant="danger" @click="confirmCancellation(r)">
+                  <XCircleIcon class="w-4 h-4" />
                 </AppIconButton>
               </template>
 
@@ -106,7 +121,10 @@
                 <p v-if="!isSelf" class="font-medium text-slate-800">{{ r.name || '—' }}</p>
                 <p class="text-sm text-slate-700">{{ r.gatepass_type || '—' }} &middot; {{ r.gatepass_date || '—' }}</p>
               </div>
-              <AppBadge :color="statusColor(r.status)">{{ r.status || '—' }}</AppBadge>
+              <div class="flex items-center gap-1.5">
+                <AppBadge :color="statusColor(r.status)">{{ r.status || '—' }}</AppBadge>
+                <AppBadge v-if="r.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
+              </div>
             </div>
             <p class="text-xs text-slate-500">{{ r.gatepass_timeout || '—' }} → {{ r.gatepass_timein || '—' }}</p>
             <p v-if="r.actual_timeout || r.actual_timein" class="text-xs text-success-600 font-medium">
@@ -114,9 +132,15 @@
             </p>
             <p class="text-xs text-slate-600 truncate">{{ r.destination || '—' }}</p>
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <template v-if="isDivisionChief && r.status === 'Pending'">
-                <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
-                <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
+              <template v-if="isDivisionChief">
+                <template v-if="r.status === 'Pending'">
+                  <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
+                  <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
+                </template>
+                <template v-if="r.cancellation_status === 'pending'">
+                  <AppButton size="sm" variant="success" @click="decideCancellation(r, 'approve')">Approve Cancellation</AppButton>
+                  <AppButton size="sm" variant="danger" @click="openCancellationDecline(r)">Decline</AppButton>
+                </template>
               </template>
               <template v-else-if="!isDivisionChief">
                 <AppIconButton v-if="r.status === 'Pending'" label="Edit gate pass" @click="openEdit(r)">
@@ -128,8 +152,14 @@
                 <AppIconButton v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)">
                   <PrinterIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="r.status === 'Pending' || isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
+                <AppIconButton v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
                   <TrashIcon class="w-4 h-4" />
+                </AppIconButton>
+                <AppIconButton v-if="r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
+                  <ArrowUturnLeftIcon class="w-4 h-4" />
+                </AppIconButton>
+                <AppIconButton v-else-if="isCancellable(r)" :label="isForceCanceller ? 'Cancel gate pass' : 'Request cancellation'" variant="danger" @click="confirmCancellation(r)">
+                  <XCircleIcon class="w-4 h-4" />
                 </AppIconButton>
               </template>
               <AppIconButton label="View gate pass detail" @click="openView(r)">
@@ -309,6 +339,22 @@
       </template>
     </AppModal>
 
+    <!-- Decline Cancellation Request Modal -->
+    <AppModal :show="cancellationDeclineModal" title="Decline Cancellation Request" @close="cancellationDeclineModal = false">
+      <p class="text-sm text-slate-600 mb-3">
+        Declining the cancellation request for <span class="font-medium">{{ cancellationDeclineTarget?.controlno }}</span>. The gate pass remains in effect.
+      </p>
+      <label class="block text-xs font-medium text-slate-600 mb-1">Reason <span class="text-danger-500">*</span></label>
+      <textarea v-model="cancellationDeclineReason" rows="3" placeholder="Why is this cancellation request being declined…"
+                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"></textarea>
+      <template #footer>
+        <AppButton variant="secondary" :disabled="saving" @click="cancellationDeclineModal = false">Cancel</AppButton>
+        <AppButton variant="danger" :loading="saving" :disabled="!cancellationDeclineReason.trim()" @click="submitCancellationDecline">
+          Confirm Decline
+        </AppButton>
+      </template>
+    </AppModal>
+
     <DigitalSignaturePin
       :show="showSubmitPin"
       :hasPin="hasPin"
@@ -325,7 +371,7 @@
 import { ref, computed } from 'vue'
 import { Head, usePage, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
-import { PlusIcon, PencilSquareIcon, TrashIcon, PrinterIcon, EyeIcon, ClockIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, PencilSquareIcon, TrashIcon, PrinterIcon, EyeIcon, ClockIcon, XCircleIcon, ArrowUturnLeftIcon } from '@heroicons/vue/24/outline'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
@@ -335,6 +381,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import { confirmAction } from '@/Composables/useConfirm'
 import PaginationControl from '@/Components/PaginationControl.vue'
 
 const page        = usePage()
@@ -346,6 +393,12 @@ const isSelf      = computed(() => ['Staff', 'Faculty'].includes(currentUser.val
 const isDivisionChief = computed(() => currentUser.value.role?.name === 'DivisionChief')
 const isAdmin     = computed(() => (currentUser.value.role?.name ?? '').toLowerCase() === 'administrator')
 const canRecordActualTime = computed(() => currentUser.value.permissions?.includes('hr.gatepass.approve') ?? false)
+const isForceCanceller = computed(() => page.props.isForceCanceller ?? false)
+
+const NON_CANCELLABLE_STATUSES = ['Division Declined', 'OCD Declined', 'Cancelled']
+function isCancellable(r) {
+  return !NON_CANCELLABLE_STATUSES.includes(r.status)
+}
 
 // Gate passes can only be filed/edited for today or a future date — never
 // the past. Used as the native date-input's `min` so the browser's own
@@ -360,6 +413,7 @@ function statusColor(status) {
     'OCD Approved':       'green',
     'Division Declined':  'red',
     'OCD Declined':       'red',
+    'Cancelled':          'slate',
   }
   return map[status] ?? 'slate'
 }
@@ -372,6 +426,7 @@ const statusOptions = [
   { value: 'OCD Approved',      label: 'OCD Approved' },
   { value: 'Division Declined', label: 'Div. Declined' },
   { value: 'OCD Declined',      label: 'OCD Declined' },
+  { value: 'Cancelled',         label: 'Cancelled' },
 ]
 const activeStatus = ref('')
 const searchQuery  = ref('')
@@ -593,5 +648,72 @@ async function submitActual() {
 // ── Print ─────────────────────────────────────────────────────────────────────
 function printGatepass(r) {
   window.open(`/hr/gatepass/${r.id}/print`, '_blank')
+}
+
+// ── Cancellation ──────────────────────────────────────────────────────────────
+async function postCancelAction(url, body) {
+  if (saving.value) return
+  saving.value = true
+  const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+      body: JSON.stringify(body),
+    })
+    if (res.ok) {
+      router.reload({ only: ['rows'] })
+      return true
+    }
+    const data = await res.json().catch(() => ({}))
+    alert(data.message || Object.values(data.errors ?? {}).flat().join('\n') || 'Action failed')
+    return false
+  } catch (e) {
+    alert(e.message || 'Action failed')
+    return false
+  } finally {
+    saving.value = false
+  }
+}
+
+async function confirmCancellation(r) {
+  const ok = await confirmAction({
+    title: isForceCanceller.value ? 'Cancel this gate pass?' : 'Request cancellation?',
+    text: isForceCanceller.value
+      ? 'This cancels the gate pass immediately.'
+      : 'Your Division Chief will need to approve this before the gate pass is cancelled.',
+    confirmText: isForceCanceller.value ? 'Cancel Gate Pass' : 'Request Cancellation',
+  })
+  if (!ok) return
+  await postCancelAction(`/hr/gatepass/${r.id}/cancel/request`, {})
+}
+
+async function withdrawCancellation(r) {
+  const ok = await confirmAction({ title: 'Withdraw this cancellation request?', confirmText: 'Withdraw' })
+  if (!ok) return
+  await postCancelAction(`/hr/gatepass/${r.id}/cancel/withdraw`, {})
+}
+
+async function decideCancellation(r, action) {
+  await postCancelAction(`/hr/gatepass/${r.id}/cancel/decide`, { action })
+}
+
+const cancellationDeclineModal  = ref(false)
+const cancellationDeclineTarget = ref(null)
+const cancellationDeclineReason = ref('')
+
+function openCancellationDecline(r) {
+  cancellationDeclineTarget.value = r
+  cancellationDeclineReason.value = ''
+  cancellationDeclineModal.value  = true
+}
+
+async function submitCancellationDecline() {
+  if (!cancellationDeclineReason.value.trim()) return
+  const ok = await postCancelAction(`/hr/gatepass/${cancellationDeclineTarget.value.id}/cancel/decide`, {
+    action: 'reject',
+    remarks: cancellationDeclineReason.value,
+  })
+  if (ok) cancellationDeclineModal.value = false
 }
 </script>

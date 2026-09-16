@@ -64,7 +64,10 @@
           </td>
           <td class="px-4 py-3 text-center text-slate-700 font-medium">{{ app.days_applied }}</td>
           <td class="px-4 py-3">
-            <AppBadge :color="statusColor(app.status)">{{ statusLabel(app.status) }}</AppBadge>
+            <div class="flex items-center gap-1.5">
+              <AppBadge :color="statusColor(app.status)">{{ statusLabel(app.status) }}</AppBadge>
+              <AppBadge v-if="app.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
+            </div>
           </td>
           <td class="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">{{ fmtDate(app.filed_at) }}</td>
           <td class="px-4 py-3">
@@ -83,7 +86,10 @@
                 <p class="font-medium text-slate-800">{{ canApprove ? app.user?.name : app.leave_type?.name }}</p>
                 <p v-if="canApprove" class="text-xs text-slate-500">{{ app.leave_type?.name }}</p>
               </div>
-              <AppBadge :color="statusColor(app.status)">{{ statusLabel(app.status) }}</AppBadge>
+              <div class="flex items-center gap-1.5">
+                <AppBadge :color="statusColor(app.status)">{{ statusLabel(app.status) }}</AppBadge>
+                <AppBadge v-if="app.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
+              </div>
             </div>
             <p class="text-xs text-slate-500">{{ fmtDate(app.date_from) }} – {{ fmtDate(app.date_to) }} &middot; {{ app.days_applied }} day(s)</p>
             <div class="flex items-center justify-between pt-1">

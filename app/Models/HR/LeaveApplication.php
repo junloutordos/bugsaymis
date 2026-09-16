@@ -51,20 +51,31 @@ class LeaveApplication extends Model
         'days_deducted',
         'is_without_pay',
         'source',
+        // Cancellation — owner requests, Division Chief decides (or Administrator/
+        // HR with hr.leave.cancel.force bypasses approval entirely)
+        'cancellation_requested_by',
+        'cancellation_requested_at',
+        'cancellation_reason',
+        'cancellation_status',
+        'cancellation_decided_by',
+        'cancellation_decided_at',
+        'cancellation_decision_remarks',
     ];
 
     protected $casts = [
-        'date_from'         => 'date:Y-m-d',
-        'date_to'           => 'date:Y-m-d',
-        'dates'             => 'array',
-        'days_applied'      => 'decimal:2',
-        'days_deducted'     => 'decimal:2',
-        'is_without_pay'    => 'boolean',
-        'filed_at'          => 'datetime',
-        'hr_officer_at'     => 'datetime',
-        'auh_at'            => 'datetime',
-        'division_chief_at' => 'datetime',
-        'approved_at'       => 'datetime',
+        'date_from'                 => 'date:Y-m-d',
+        'date_to'                   => 'date:Y-m-d',
+        'dates'                     => 'array',
+        'days_applied'              => 'decimal:2',
+        'days_deducted'             => 'decimal:2',
+        'is_without_pay'            => 'boolean',
+        'filed_at'                  => 'datetime',
+        'hr_officer_at'             => 'datetime',
+        'auh_at'                    => 'datetime',
+        'division_chief_at'         => 'datetime',
+        'approved_at'               => 'datetime',
+        'cancellation_requested_at' => 'datetime',
+        'cancellation_decided_at'   => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -99,6 +110,16 @@ class LeaveApplication extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function cancellationRequestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancellation_requested_by');
+    }
+
+    public function cancellationDecidedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancellation_decided_by');
     }
 
     public function isPending(): bool

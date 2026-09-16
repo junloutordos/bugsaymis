@@ -9,8 +9,10 @@ use App\Models\HR\LeaveCredit;
 use App\Models\HR\LeaveType;
 use App\Models\HR\ServiceCreditRecord;
 use App\Models\FacultyLoading\SalarySchedule;
+use App\Models\Division;
 use App\Services\HR\ApprovalService;
 use App\Services\HR\LeaveCreditService;
+use App\Services\NotificationService;
 use App\Services\SnapshotService;
 use App\Services\DigitalSignatureService;
 use App\Http\Traits\SignsDocuments;
@@ -174,10 +176,14 @@ class LeaveApplicationController extends Controller
                 'academicUnitHead', // Stage 2 (CID teaching faculty only)
                 'divisionChief',    // Stage 3
                 'approvedBy',       // Stage 4
+                'cancellationRequestedBy',
+                'cancellationDecidedBy',
             ]),
             'hasPin'       => ! empty($authUser->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($authUser),
             'requiresAuh'  => $requiresAuh,
+            'isForceCanceller'       => $authUser->hasPermission('hr.leave.cancel.force'),
+            'canDecideCancellation'  => $this->canDecideCancellationFor($leaveApplication, $authUser),
             // Which signing stages this application has already committed to
             // (action recorded, status advanced) but have no matching
             // DigitalSignature record — lets the page offer a "Re-sign"
@@ -394,28 +400,179 @@ class LeaveApplicationController extends Controller
         return back()->with('success', 'Signature saved.');
     }
 
-    public function cancel(LeaveApplication $leaveApplication)
+    /**
+     * Owner requests cancellation. Nothing about the application changes
+     * until a Division Chief decides (or an Administrator/HR holder of
+     * hr.leave.cancel.force force-cancels instantly) — this only records the
+     * request so it can't be used to instantly erase a leave someone has
+     * already gone on.
+     */
+    public function requestCancellation(Request $request, LeaveApplication $leaveApplication)
     {
-        if ($leaveApplication->user_id !== Auth::id()) {
-            abort(403);
+        $request->validate(['reason' => 'nullable|string|max:1000']);
+
+        $user = Auth::user();
+        $isForce = $user->hasPermission('hr.leave.cancel.force');
+
+        if (! $isForce && $leaveApplication->user_id !== $user->id) {
+            abort(403, 'You can only request cancellation of your own leave application.');
         }
 
-        if (! in_array($leaveApplication->status, ['pending', 'hr_verified', 'auh_verified', 'forwarded', 'approved'])) {
+        if (! in_array($leaveApplication->status, ['pending', 'hr_verified', 'auh_verified', 'forwarded', 'approved'], true)) {
             return back()->with('error', 'This application cannot be cancelled.');
         }
 
-        DB::transaction(function () use ($leaveApplication) {
-            // Restore credits if the leave was already approved and credits were deducted
+        if ($isForce) {
+            $this->finalizeCancellation($leaveApplication, $user, $request->input('reason'));
+            return back()->with('success', 'Application cancelled.');
+        }
+
+        if ($leaveApplication->cancellation_status === 'pending') {
+            return back()->with('error', 'A cancellation request is already pending for this application.');
+        }
+
+        $leaveApplication->update([
+            'cancellation_requested_by' => $user->id,
+            'cancellation_requested_at' => now(),
+            'cancellation_reason'       => $request->input('reason'),
+            'cancellation_status'       => 'pending',
+        ]);
+
+        $this->notifyCancellationApproverOfRequest($leaveApplication->fresh());
+
+        return back()->with('success', 'Cancellation requested — awaiting Division Chief approval.');
+    }
+
+    public function withdrawCancellation(LeaveApplication $leaveApplication)
+    {
+        abort_unless($leaveApplication->user_id === Auth::id(), 403);
+        abort_unless($leaveApplication->cancellation_status === 'pending', 422, 'There is no pending cancellation request to withdraw.');
+
+        $leaveApplication->update([
+            'cancellation_requested_by'     => null,
+            'cancellation_requested_at'     => null,
+            'cancellation_reason'           => null,
+            'cancellation_status'           => null,
+            'cancellation_decided_by'       => null,
+            'cancellation_decided_at'       => null,
+            'cancellation_decision_remarks' => null,
+        ]);
+
+        return back()->with('success', 'Cancellation request withdrawn.');
+    }
+
+    /** Division Chief (or Administrator) decides a pending cancellation request. */
+    public function decideCancellation(Request $request, LeaveApplication $leaveApplication)
+    {
+        $data = $request->validate([
+            'action'  => 'required|in:approve,reject',
+            'remarks' => 'nullable|string|max:1000',
+        ]);
+
+        abort_unless($leaveApplication->cancellation_status === 'pending', 422, 'There is no pending cancellation request for this application.');
+
+        $approver = Auth::user();
+        abort_if($leaveApplication->user_id === $approver->id, 403, 'You cannot decide the cancellation of your own leave application.');
+        abort_unless($this->canDecideCancellationFor($leaveApplication, $approver), 403,
+            'You can only decide cancellation requests from employees in your division.');
+
+        if ($data['action'] === 'approve') {
+            $this->finalizeCancellation($leaveApplication, $approver, $leaveApplication->cancellation_reason, $data['remarks'] ?? null);
+        } else {
+            $leaveApplication->update([
+                'cancellation_status'           => 'rejected',
+                'cancellation_decided_by'       => $approver->id,
+                'cancellation_decided_at'       => now(),
+                'cancellation_decision_remarks' => $data['remarks'] ?? null,
+            ]);
+            $this->notifyRequesterOfCancellationDecision($leaveApplication->fresh(), 'rejected');
+        }
+
+        return back()->with('success', 'Cancellation request decided.');
+    }
+
+    private function canDecideCancellationFor(LeaveApplication $leaveApplication, $user): bool
+    {
+        if ($leaveApplication->user_id === $user->id) {
+            return false;
+        }
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        $divisionIds = Division::where('division_chief_id', $user->id)->pluck('id');
+        return $divisionIds->contains($leaveApplication->user?->division_id);
+    }
+
+    /**
+     * Commit the cancellation: restore credits if they had been deducted
+     * (only true once the leave reached 'approved'), revoke any active
+     * substitution tied to it, and mark the application cancelled.
+     */
+    private function finalizeCancellation(LeaveApplication $leaveApplication, $actor, ?string $reason, ?string $decidedRemarks = null): void
+    {
+        DB::transaction(function () use ($leaveApplication, $actor, $reason, $decidedRemarks) {
             if ($leaveApplication->status === 'approved') {
-                $this->credits->restoreLeaveCredits($leaveApplication->id, Auth::id());
+                $this->credits->restoreLeaveCredits($leaveApplication->id, $actor->id);
             }
 
             app(\App\Services\HR\SubstitutionService::class)->revokeForCancelledAbsence($leaveApplication);
 
-            $leaveApplication->update(['status' => 'cancelled']);
+            $leaveApplication->update([
+                'status'                        => 'cancelled',
+                'cancellation_requested_by'     => $leaveApplication->cancellation_requested_by ?? $actor->id,
+                'cancellation_requested_at'     => $leaveApplication->cancellation_requested_at ?? now(),
+                'cancellation_reason'           => $leaveApplication->cancellation_reason ?? $reason,
+                'cancellation_status'           => 'approved',
+                'cancellation_decided_by'       => $actor->id,
+                'cancellation_decided_at'       => now(),
+                'cancellation_decision_remarks' => $decidedRemarks,
+            ]);
         });
 
-        return back()->with('success', 'Application cancelled.');
+        $this->notifyRequesterOfCancellationDecision($leaveApplication->fresh(), 'approved');
+    }
+
+    private function notifyCancellationApproverOfRequest(LeaveApplication $leaveApplication): void
+    {
+        try {
+            $division = $leaveApplication->user?->division_id
+                ? Division::find($leaveApplication->user->division_id)
+                : null;
+            $chief = $division?->division_chief_id ? \App\Models\User::find($division->division_chief_id) : null;
+            if (! $chief || (int) $chief->id === (int) $leaveApplication->user_id) {
+                // No Division Chief distinct from the applicant (e.g. the
+                // applicant IS the division's chief) — nobody at this tier
+                // can decide it; it waits for an Administrator/HR force-cancel.
+                return;
+            }
+            NotificationService::notifyUser(
+                $chief,
+                'Leave Application',
+                $leaveApplication->control_no,
+                'Cancellation Requested',
+                route('hr.leave.show', $leaveApplication->id),
+            );
+        } catch (\Throwable $e) {
+            logger()->error('Failed to notify Division Chief of leave cancellation request', ['error' => $e->getMessage(), 'id' => $leaveApplication->id]);
+        }
+    }
+
+    private function notifyRequesterOfCancellationDecision(LeaveApplication $leaveApplication, string $outcome): void
+    {
+        try {
+            if (! $leaveApplication->user) {
+                return;
+            }
+            NotificationService::notifyUser(
+                $leaveApplication->user,
+                'Leave Application',
+                $leaveApplication->control_no,
+                $outcome === 'approved' ? 'Cancelled' : 'Cancellation Request Declined',
+                route('hr.leave.show', $leaveApplication->id),
+            );
+        } catch (\Throwable $e) {
+            logger()->error('Failed to notify requester of leave cancellation decision', ['error' => $e->getMessage(), 'id' => $leaveApplication->id]);
+        }
     }
 
     // ── Employee Credit Dashboard ─────────────────────────────────────────────

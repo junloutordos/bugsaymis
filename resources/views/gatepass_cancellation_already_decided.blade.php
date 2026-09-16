@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Cancellation Request Already Decided</title>
+  <style>
+    body{background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial;color:#0f172a;margin:0;padding:24px}
+    .center{max-width:640px;margin:48px auto;text-align:center}
+    .card{background:#fff;padding:28px;border-radius:12px;box-shadow:0 6px 24px rgba(15,23,42,0.08)}
+    h1{margin:0 0 8px;font-size:20px;color:#334155}
+    p{color:#334155;margin:8px 0 16px}
+    .meta{color:#475569;font-size:14px}
+    .btn{display:inline-block;margin-top:12px;padding:10px 16px;background:#3b82f6;color:white;border-radius:8px;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="center">
+    <div class="card">
+      <h1>Already Decided</h1>
+      <p class="meta">This cancellation request has already been decided or withdrawn.</p>
+      <p class="meta">Gate Pass ID: {{ $gatepass->id }}</p>
+      <p><a class="btn" href="{{ url('/') }}">Return to Application</a></p>
+    </div>
+  </div>
+</body>
+</html>

@@ -80,12 +80,38 @@ class SubstitutionRevocationTest extends TestCase
 
     public function test_leave_cancellation_cascades_to_revoke_substitution(): void
     {
-        [$substitution, $original, , $leave] = $this->approvedSubstitution();
+        [$substitution, $original, $chief, $leave] = $this->approvedSubstitution();
 
+        // Owner-initiated cancellation only requests it — nothing reverses yet.
         $this->actingAs($original)
-            ->post(route('hr.leave.cancel', $leave))
+            ->post(route('hr.leave.cancel.request', $leave))
             ->assertRedirect();
 
+        $this->assertSame('approved', $leave->fresh()->status);
+        $this->assertSame('pending', $leave->fresh()->cancellation_status);
+        $this->assertSame('approved', $substitution->fresh()->status);
+
+        // Division Chief approves the cancellation request — this is what cascades.
+        $this->actingAs($chief)
+            ->post(route('hr.leave.cancel.decide', $leave), ['action' => 'approve'])
+            ->assertRedirect();
+
+        $this->assertSame('cancelled', $leave->fresh()->status);
+        $this->assertSame('revoked', $substitution->fresh()->status);
+    }
+
+    public function test_administrator_force_cancel_bypasses_approval(): void
+    {
+        [$substitution, , , $leave] = $this->approvedSubstitution();
+        $admin = User::factory()->create();
+        $adminRole = \App\Models\Role::firstOrCreate(['name' => 'Administrator']);
+        $admin->roles()->attach($adminRole->id);
+
+        $this->actingAs($admin)
+            ->post(route('hr.leave.cancel.request', $leave))
+            ->assertRedirect();
+
+        $this->assertSame('cancelled', $leave->fresh()->status);
         $this->assertSame('revoked', $substitution->fresh()->status);
     }
 }

@@ -189,11 +189,23 @@
         </div>
       </AppCard>
 
+      <!-- Pending cancellation banner -->
+      <div v-if="hasPendingCancellation" class="bg-amber-50 border border-amber-100 text-amber-700 rounded-lg px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
+        <span>
+          Cancellation requested{{ application.cancellation_requested_by ? ` by ${application.cancellation_requested_by.name}` : '' }} — awaiting Division Chief approval.
+          <template v-if="application.cancellation_reason">"{{ application.cancellation_reason }}"</template>
+        </span>
+        <div class="flex gap-2 shrink-0">
+          <AppButton v-if="canDecideCancellation" size="sm" variant="success" @click="openCancellationDecide">Decide</AppButton>
+          <AppButton v-if="isOwner" size="sm" variant="secondary" @click="withdrawCancellation">Withdraw</AppButton>
+        </div>
+      </div>
+
       <!-- Actions -->
       <div class="flex gap-3 flex-wrap">
-        <!-- Cancel (owner, pending/forwarded only) -->
+        <!-- Cancel (owner) — force-cancels instantly for Administrator/HR, otherwise requests cancellation -->
         <AppButton v-if="canCancel" variant="danger" @click="cancelApp">
-          Cancel Application
+          {{ isForceCanceller ? 'Cancel Application' : 'Request Cancellation' }}
         </AppButton>
 
         <!-- Approve/Reject (Division Chief, AUH, or HR) -->
@@ -209,6 +221,30 @@
           Print CS Form 6
         </AppButton>
       </div>
+
+      <!-- Decide Cancellation Modal -->
+      <AppModal :show="cancellationDecideModal" title="Decide Cancellation Request" @close="cancellationDecideModal = false">
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Decision</label>
+            <div class="flex gap-3">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="radio" v-model="cancellationDecideForm.action" value="approve" class="accent-indigo-600" />
+                <span class="text-sm text-slate-700">Approve — cancel the application</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="radio" v-model="cancellationDecideForm.action" value="reject" class="accent-indigo-600" />
+                <span class="text-sm text-slate-700">Reject — keep the application active</span>
+              </label>
+            </div>
+          </div>
+          <AppTextarea v-model="cancellationDecideForm.remarks" label="Remarks" :rows="3" placeholder="Optional…" />
+        </div>
+        <template #footer>
+          <AppButton variant="secondary" @click="cancellationDecideModal = false">Cancel</AppButton>
+          <AppButton :loading="cancellationDecideForm.processing" @click="submitCancellationDecide">Submit</AppButton>
+        </template>
+      </AppModal>
 
       <!-- Approve Modal -->
       <AppModal :show="approveModal" title="Review Leave Application" @close="approveModal = false">
@@ -281,6 +317,8 @@ const props = defineProps({
   isAuhRecommender:  Boolean,
   eligibleSubstitutes: { type: Array, default: () => [] },
   missingSignatureStages: { type: Array, default: () => [] },
+  isForceCanceller:      { type: Boolean, default: false },
+  canDecideCancellation: { type: Boolean, default: false },
 })
 
 const substituteForm = useForm({
@@ -301,10 +339,18 @@ const me = page.props.auth?.user
 
 const canApprove = (me?.permissions?.includes('hr.leave.approve') || props.isAuhRecommender)
   && props.application.user_id !== me?.id
-const canCancel  = computed(() =>
-  props.application.user_id === me?.id &&
-  ['pending', 'hr_verified', 'auh_verified', 'forwarded'].includes(props.application.status)
+
+// Cancellation is available to the owner at any stage before it's already
+// cancelled/rejected. A normal owner only ever *requests* it (needs Division
+// Chief approval); an Administrator/HR holder of hr.leave.cancel.force
+// cancels immediately instead — see cancelApp().
+const isOwner = computed(() => props.application.user_id === me?.id)
+const canCancel = computed(() =>
+  isOwner.value &&
+  ['pending', 'hr_verified', 'auh_verified', 'forwarded', 'approved'].includes(props.application.status) &&
+  props.application.cancellation_status !== 'pending'
 )
+const hasPendingCancellation = computed(() => props.application.cancellation_status === 'pending')
 
 // Approve modal
 const approveModal = ref(false)
@@ -439,10 +485,39 @@ function handlePinCancel() {
 }
 
 async function cancelApp() {
-  const ok = await confirmAction({ title: 'Cancel this leave application?', confirmText: 'Cancel Application' })
+  const ok = await confirmAction({
+    title: props.isForceCanceller ? 'Cancel this leave application?' : 'Request cancellation?',
+    text: props.isForceCanceller
+      ? 'This cancels the application immediately.'
+      : 'Your Division Chief will need to approve this before the application is cancelled.',
+    confirmText: props.isForceCanceller ? 'Cancel Application' : 'Request Cancellation',
+  })
   if (ok) {
-    router.post(route('hr.leave.cancel', props.application.id))
+    router.post(route('hr.leave.cancel.request', props.application.id))
   }
+}
+
+async function withdrawCancellation() {
+  const ok = await confirmAction({ title: 'Withdraw this cancellation request?', confirmText: 'Withdraw' })
+  if (ok) {
+    router.post(route('hr.leave.cancel.withdraw', props.application.id))
+  }
+}
+
+const cancellationDecideModal = ref(false)
+const cancellationDecideForm = useForm({ action: 'approve', remarks: '' })
+
+function openCancellationDecide() {
+  cancellationDecideForm.reset()
+  cancellationDecideForm.action = 'approve'
+  cancellationDecideModal.value = true
+}
+
+function submitCancellationDecide() {
+  cancellationDecideForm.post(route('hr.leave.cancel.decide', props.application.id), {
+    preserveScroll: true,
+    onSuccess: () => { cancellationDecideModal.value = false },
+  })
 }
 
 // Helpers

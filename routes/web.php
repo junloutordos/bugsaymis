@@ -575,7 +575,30 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->name('gatepass.update');
     Route::delete('/hr/gatepass/{id}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'destroy'])
         ->name('gatepass.destroy');
-  
+
+    // Cancellation — owner requests, Division Chief decides (Administrator/HR
+    // holding hr.gatepass.cancel.force bypass approval entirely).
+    Route::post('/hr/gatepass/{id}/cancel/request', [\App\Http\Controllers\HumanResource\GatePassController::class, 'requestCancellation'])
+        ->name('gatepass.cancel.request')
+        ->middleware('permission:hr.gatepass.view');
+    Route::post('/hr/gatepass/{id}/cancel/withdraw', [\App\Http\Controllers\HumanResource\GatePassController::class, 'withdrawCancellation'])
+        ->name('gatepass.cancel.withdraw')
+        ->middleware('permission:hr.gatepass.view');
+    Route::post('/hr/gatepass/{id}/cancel/decide', [\App\Http\Controllers\HumanResource\GatePassController::class, 'decideCancellationInApp'])
+        ->name('gatepass.cancel.decide')
+        ->middleware('permission:hr.gatepass.approve');
+
+    // Division Chief cancellation decision via signed email link
+    Route::get('/hr/gatepass/{id}/cancel/approve/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveCancellationByDivisionChief'])
+        ->name('gatepass.cancel.approve')
+        ->middleware(['signed']);
+    Route::get('/hr/gatepass/{id}/cancel/decline/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showCancellationDeclineForm'])
+        ->name('gatepass.cancel.decline')
+        ->middleware(['signed']);
+    Route::post('/hr/gatepass/{id}/cancel/decline/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'submitCancellationDecline'])
+        ->name('gatepass.cancel.decline.submit')
+        ->middleware(['signed']);
+
 
     /*
     |--------------------------------------------------------------------------
@@ -2226,8 +2249,12 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('leave.approve');
     Route::post('/leave/{leaveApplication}/resign', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'resign'])
         ->name('leave.resign');
-    Route::post('/leave/{leaveApplication}/cancel', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'cancel'])
-        ->name('leave.cancel');
+    Route::post('/leave/{leaveApplication}/cancel', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'requestCancellation'])
+        ->name('leave.cancel.request');
+    Route::post('/leave/{leaveApplication}/cancel/withdraw', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'withdrawCancellation'])
+        ->name('leave.cancel.withdraw');
+    Route::post('/leave/{leaveApplication}/cancel/decide', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'decideCancellation'])
+        ->name('leave.cancel.decide');
     Route::get('/leave/{leaveApplication}/print', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'printForm'])
         ->name('leave.print');
 

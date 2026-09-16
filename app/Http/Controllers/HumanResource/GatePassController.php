@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\URL;
 use App\Mail\GatePassCreatedMail;
 use App\Mail\GatePassDeclinedMail;
 use App\Mail\GatePassStatusMail;
+use App\Mail\GatePassCancellationRequestedMail;
+use App\Mail\GatePassCancellationDecidedMail;
+use App\Models\Division;
+use App\Models\GatePass;
 use App\Models\User;
 use App\Services\NotificationService;
 use Inertia\Inertia;
@@ -38,11 +42,16 @@ class GatePassController extends Controller
         }
 
         if ($chiefDivision) {
-            // Pending gatepasses from their division (for approval)
-            $divisionRows = DB::table('gatepass')
+            // Pending gatepasses from their division (for approval), plus any
+            // gate pass — regardless of its own status — that has a pending
+            // cancellation request awaiting their decision.
+            $divisionRows = GatePass::query()
                 ->join('users', 'users.badge_id', '=', 'gatepass.badgeNumber')
                 ->where('users.division_id', $chiefDivision->id)
-                ->where('gatepass.status', 'Pending')
+                ->where(function ($q) {
+                    $q->where('gatepass.status', 'Pending')
+                      ->orWhere('gatepass.cancellation_status', 'pending');
+                })
                 ->select('gatepass.*', 'users.name as name', 'users.position as position')
                 ->orderByDesc('gatepass.id')
                 ->get();
@@ -51,7 +60,7 @@ class GatePassController extends Controller
             $badge = $user->badge_id ?? null;
             $ownRows = collect([]);
             if ($badge !== null) {
-                $ownRows = DB::table('gatepass')
+                $ownRows = GatePass::query()
                     ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
                     ->whereRaw("CAST(gatepass.badgeNumber AS CHAR) = ?", [(string) $badge])
                     ->select('gatepass.*', 'users.name as name', 'users.position as position')
@@ -70,7 +79,7 @@ class GatePassController extends Controller
                 // Use CAST to CHAR to avoid type-mismatch issues between stored badge
                 // types. This ensures matching works whether `users.badge_id` is
                 // stored as string or integer.
-                $rows = DB::table('gatepass')
+                $rows = GatePass::query()
                     ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
                     ->whereRaw("CAST(gatepass.badgeNumber AS CHAR) = ?", [(string) $badge])
                     ->select('gatepass.*', 'users.name as name', 'users.position as position')
@@ -84,7 +93,7 @@ class GatePassController extends Controller
             // For administrators and other roles, include the requestor's name/position
             // by left-joining the users table on badge id -> badgeNumber. Use CAST to
             // char to avoid type mismatch between stored badge types.
-            $rows = DB::table('gatepass')
+            $rows = GatePass::query()
                 ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
                 ->select('gatepass.*', 'users.name as name', 'users.position as position')
                 ->orderByDesc('gatepass.id')
@@ -123,13 +132,15 @@ class GatePassController extends Controller
         $user         = $request->user();
         $hasPin       = ! empty($user?->signature_pin);
         $signatureUri = $user ? $this->sigService->getSignatureDataUri($user) : null;
+        $isForceCanceller = $user ? $user->hasPermission('hr.gatepass.cancel.force') : false;
 
         return Inertia::render('HumanResource/GatePass/Index', [
-            'rows'         => $rows,
-            'divisionChief'=> $divisionChief,
-            'director'     => $director,
-            'hasPin'       => $hasPin,
-            'signatureUri' => $signatureUri,
+            'rows'              => $rows,
+            'divisionChief'     => $divisionChief,
+            'director'          => $director,
+            'hasPin'            => $hasPin,
+            'signatureUri'      => $signatureUri,
+            'isForceCanceller'  => $isForceCanceller,
         ]);
     }
 
@@ -168,7 +179,7 @@ class GatePassController extends Controller
 
         // Auto-generate controlno if not provided, following legacy pattern YEAR-MON-####
         if (empty($data['controlno'])) {
-            $last = DB::table('gatepass')->select('controlno')->orderByDesc('id')->value('controlno');
+            $last = GatePass::query()->select('controlno')->orderByDesc('id')->value('controlno');
             $year = now()->format('Y');
             $mon = now()->format('m');
 
@@ -189,7 +200,7 @@ class GatePassController extends Controller
             do {
                 $rowid = sprintf('%04d', $seq);
                 $candidate = $year . '-' . $mon . '-' . $rowid;
-                $exists = DB::table('gatepass')->where('controlno', $candidate)->exists();
+                $exists = GatePass::query()->where('controlno', $candidate)->exists();
                 if ($exists) $seq++;
             } while ($exists);
 
@@ -245,16 +256,17 @@ class GatePassController extends Controller
         $bypassDivisionChief = $submitter && (
             $submitter->hasRole('DivisionChief')
             || $isOCDDivision
-            || \App\Models\Division::where('division_chief_id', $submitter->id)->exists()
+            || Division::where('division_chief_id', $submitter->id)->exists()
         );
 
         // Status is always computed server-side — never trust client-supplied status.
         $insert['status'] = $bypassDivisionChief ? 'Division Approved' : 'Pending';
 
-        $id = DB::table('gatepass')->insertGetId(array_merge($insert, ['created_at' => now(), 'updated_at' => now()]));
+        $created = GatePass::create($insert);
+        $id = $created->id;
 
         // Fetch the created gatepass and include the requestor's name (if available)
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -263,7 +275,7 @@ class GatePassController extends Controller
         // Notification routing: bypass cases go straight to OCD; others go to their Division Chief.
         try {
             if ($bypassDivisionChief) {
-                $ocdUsers = \App\Models\User::havingRole('OCD')->get();
+                $ocdUsers = User::havingRole('OCD')->get();
                 foreach ($ocdUsers as $ocd) {
                     if (!empty($ocd->email)) {
                         $approveUrl = URL::signedRoute('gatepass.ocd.approve', ['id' => $id, 'ocd' => $ocd->id], now()->addDays(7));
@@ -288,7 +300,7 @@ class GatePassController extends Controller
             report($e);
         }
 
-        $this->performSign($request, 'App\Models\GatePass', (int) $id,
+        $this->performSign($request, GatePass::class, (int) $id,
             'submission',
             "Gate Pass #{$id}",
             'GatePass' . $id . 'submission'
@@ -334,7 +346,7 @@ class GatePassController extends Controller
 
         // Prevent DivisionChief (or other approvers) from changing the requestor's badgeNumber.
         // Fetch existing row to preserve fields not provided.
-        $existing = DB::table('gatepass')->where('id', $id)->first();
+        $existing = GatePass::find($id);
         if (!$existing) {
             return response()->json(['message' => 'Not found'], 404);
         }
@@ -379,12 +391,12 @@ class GatePassController extends Controller
         $filteredData = array_intersect_key($data, array_flip($availableColumns));
 
         // Only update columns provided in $filteredData; preserve others by merging with existing values.
-        $update = array_merge((array) $existing, $filteredData, ['updated_at' => now()]);
+        $update = array_merge($existing->getAttributes(), $filteredData, ['updated_at' => now()]);
         // Remove id from update payload if present
         if (isset($update['id'])) unset($update['id']);
 
-        DB::table('gatepass')->where('id', $id)->update($update);
-        $row = DB::table('gatepass')
+        GatePass::where('id', $id)->update($update);
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -401,7 +413,7 @@ class GatePassController extends Controller
         if (($actualTimeoutChanged || $actualTimeinChanged) && $nowActualTimein && $nowActualTimeout) {
             try {
                 $gateDate = \Carbon\Carbon::parse($existing->gatepass_date)->toDateString();
-                $user     = \App\Models\User::whereRaw("CAST(badge_id AS CHAR) = ?", [(string) $existing->badgeNumber])->first();
+                $user     = User::whereRaw("CAST(badge_id AS CHAR) = ?", [(string) $existing->badgeNumber])->first();
                 if ($user && $gateDate) {
                     app(\App\Services\HR\DTRService::class)->applyGatepassToDate($user->id, $gateDate);
                 }
@@ -424,7 +436,7 @@ class GatePassController extends Controller
             }
             // If Division Chief approved via in-app update, notify role_id=7 users
             if (isset($data['status']) && $data['status'] === 'Division Approved') {
-                $this->performSign($request, 'App\Models\GatePass', (int) $id,
+                $this->performSign($request, GatePass::class, (int) $id,
                     'dc_approval',
                     "Gate Pass #{$id}",
                     'GatePass' . $id . 'dc_approval'
@@ -456,9 +468,29 @@ class GatePassController extends Controller
         return response()->json(['row' => $row]);
     }
 
-    public function destroy($id)
+    /**
+     * Permanently delete a gate pass. Locked down to Administrator-only, and
+     * only while still Pending (nothing has happened yet, so there's nothing
+     * to reverse). Anything past that point — already routed to a Division
+     * Chief/OCD, or already used — must go through the cancellation flow so
+     * there's an approval trail and any DTR deduction gets reversed.
+     */
+    public function destroy(Request $request, $id)
     {
-        DB::table('gatepass')->where('id', $id)->delete();
+        $row = GatePass::find($id);
+        if (! $row) {
+            return response()->json(['message' => 'Not found'], 404);
+        }
+
+        $user = $request->user();
+        abort_unless($user?->isSuperAdmin(), 403, 'Only an Administrator can permanently delete a gate pass.');
+
+        if ($row->status !== 'Pending') {
+            return response()->json(['message' => 'Only a Pending gate pass can be deleted. Use Cancel for anything already in progress.'], 422);
+        }
+
+        $row->delete();
+
         return response()->json(['deleted' => true]);
     }
 
@@ -467,7 +499,7 @@ class GatePassController extends Controller
      */
     public function printView(Request $request, $id)
     {
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -508,7 +540,7 @@ class GatePassController extends Controller
             }
         }
 
-        $sigs = $this->loadSigsForPrint('App\Models\GatePass', (int) $id);
+        $sigs = $this->loadSigsForPrint(GatePass::class, (int) $id);
 
         $verifyUrl = route('document.verify.doc', ['type' => 'gatepass', 'id' => (int) $id]);
         $qrSvg     = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($verifyUrl));
@@ -528,7 +560,7 @@ class GatePassController extends Controller
      */
     public function approveByDivisionChief(Request $request, $id, $chief)
     {
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -548,8 +580,8 @@ class GatePassController extends Controller
             return view('gatepass_approved', ['gatepass' => $row, 'already' => true]);
         }
 
-        DB::table('gatepass')->where('id', $id)->update(['status' => 'Division Approved', 'date_time_approved' => now(), 'updated_at' => now()]);
-        $row = DB::table('gatepass')
+        GatePass::where('id', $id)->update(['status' => 'Division Approved', 'date_time_approved' => now(), 'updated_at' => now()]);
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -582,7 +614,7 @@ class GatePassController extends Controller
      */
     public function showDeclineForm(Request $request, $id, $chief)
     {
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -606,7 +638,7 @@ class GatePassController extends Controller
     {
         $request->validate(['reason' => 'required|string|max:1000']);
 
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -628,9 +660,9 @@ class GatePassController extends Controller
             $updatePayload['date_time_declined'] = now();
         }
 
-        DB::table('gatepass')->where('id', $id)->update($updatePayload);
+        GatePass::where('id', $id)->update($updatePayload);
 
-        $row = DB::table('gatepass')->where('id', $id)->first();
+        $row = GatePass::find($id);
 
         // Attempt to notify requester by email (best-effort) using a Mailable
         try {
@@ -651,7 +683,7 @@ class GatePassController extends Controller
      */
     public function approveByOCD(Request $request, $id, $ocd)
     {
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -662,14 +694,14 @@ class GatePassController extends Controller
             return view('gatepass_approved', ['gatepass' => $row, 'already' => true]);
         }
 
-        DB::table('gatepass')->where('id', $id)->update(['status' => 'OCD Approved', 'updated_at' => now()]);
+        GatePass::where('id', $id)->update(['status' => 'OCD Approved', 'updated_at' => now()]);
 
         $ocdUser = User::find($ocd);
         if ($ocdUser) {
             try {
                 $this->sigService->sign(
                     signer:        $ocdUser,
-                    signableType:  'App\Models\GatePass',
+                    signableType:  GatePass::class,
                     signableId:    (int) $id,
                     documentTitle: "Gate Pass #{$id}",
                     contentToHash: 'GatePass' . $id . 'ocd_approval',
@@ -680,7 +712,7 @@ class GatePassController extends Controller
             }
         }
 
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -707,7 +739,7 @@ class GatePassController extends Controller
 
     public function showOcdDeclineForm(Request $request, $id, $ocd)
     {
-        $row = DB::table('gatepass')->where('id', $id)->first();
+        $row = GatePass::find($id);
         if (! $row) abort(404);
 
         if ($row->status === 'OCD Approved') {
@@ -722,7 +754,7 @@ class GatePassController extends Controller
     {
         $request->validate(['reason' => 'required|string|max:1000']);
 
-        $row = DB::table('gatepass')->where('id', $id)->first();
+        $row = GatePass::find($id);
         if (! $row) abort(404);
 
         if (in_array($row->status, ['OCD Approved','OCD Declined'])) {
@@ -732,9 +764,9 @@ class GatePassController extends Controller
 
         $updatePayload = ['status' => 'OCD Declined', 'remarks' => $request->input('reason'), 'updated_at' => now()];
         if (Schema::hasColumn('gatepass', 'date_time_declined')) $updatePayload['date_time_declined'] = now();
-        DB::table('gatepass')->where('id', $id)->update($updatePayload);
+        GatePass::where('id', $id)->update($updatePayload);
 
-        $row = DB::table('gatepass')
+        $row = GatePass::query()
             ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
             ->select('gatepass.*', 'users.name as name', 'users.position as position')
             ->where('gatepass.id', $id)
@@ -761,7 +793,7 @@ class GatePassController extends Controller
         $search  = trim($request->query('search', ''));
         $perPage = min((int) $request->query('per_page', 15), 50);
 
-        $query = DB::table('gatepass')
+        $query = GatePass::query()
             ->join('users', 'users.badge_id', '=', 'gatepass.badgeNumber')
             ->where('gatepass.status', 'Division Approved')
             ->select('gatepass.*', 'users.name as requester_name', 'users.email as requester_email');
@@ -789,14 +821,14 @@ class GatePassController extends Controller
     {
         $request->validate(['action' => 'required|in:approve,reject']);
 
-        $row = DB::table('gatepass')->where('id', $id)->first();
+        $row = GatePass::find($id);
         if (! $row) abort(404);
 
         $newStatus = $request->action === 'approve' ? 'OCD Approved' : 'OCD Declined';
-        DB::table('gatepass')->where('id', $id)->update(['status' => $newStatus, 'updated_at' => now()]);
+        GatePass::where('id', $id)->update(['status' => $newStatus, 'updated_at' => now()]);
 
         if ($request->action === 'approve') {
-            $this->performSign($request, 'App\Models\GatePass', (int) $id,
+            $this->performSign($request, GatePass::class, (int) $id,
                 'ocd_approval',
                 "Gate Pass #{$id}",
                 'GatePass' . $id . 'ocd_approval'
@@ -804,7 +836,7 @@ class GatePassController extends Controller
         }
 
         try {
-            $requester = \App\Models\User::where('badge_id', $row->badgeNumber)->first();
+            $requester = User::where('badge_id', $row->badgeNumber)->first();
             if ($requester?->email) {
                 Mail::to($requester->email)->send(new GatePassStatusMail($row, $newStatus, null, $request->user()->name));
             }
@@ -814,5 +846,292 @@ class GatePassController extends Controller
         }
 
         return back()->with('success', 'OCD action recorded.');
+    }
+
+    /* =====================================================
+     | CANCELLATION
+     |
+     | The owner can request a gate pass be cancelled at any stage. Nothing
+     | reverses until the request is approved — this only records the intent
+     | — so an already-used gate pass can't be quietly wiped just by asking.
+     | The Division Chief decides (in-app or via a signed email link, mirroring
+     | the original approve/decline flow). Administrator/HR (holders of
+     | hr.gatepass.cancel.force) skip the approval step entirely.
+     |=====================================================*/
+
+    public function requestCancellation(Request $request, $id)
+    {
+        $request->validate(['reason' => 'nullable|string|max:1000']);
+
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+
+        $user = $request->user();
+        $isForce = $user->hasPermission('hr.gatepass.cancel.force');
+
+        if (! $isForce) {
+            $isOwner = (string) $user->badge_id === (string) $row->badgeNumber;
+            abort_unless($isOwner, 403, 'You can only request cancellation of your own gate pass.');
+        }
+
+        if (in_array($row->status, ['Division Declined', 'OCD Declined', 'Cancelled'], true)) {
+            return response()->json(['message' => 'This gate pass cannot be cancelled.'], 422);
+        }
+
+        if ($isForce) {
+            $this->finalizeCancellation($row, $user, $request->input('reason'));
+            return response()->json(['row' => $row->fresh()]);
+        }
+
+        if ($row->cancellation_status === 'pending') {
+            return response()->json(['message' => 'A cancellation request is already pending for this gate pass.'], 422);
+        }
+
+        $row->update([
+            'cancellation_requested_by' => $user->id,
+            'cancellation_requested_at' => now(),
+            'cancellation_reason'       => $request->input('reason'),
+            'cancellation_status'       => 'pending',
+        ]);
+
+        $this->notifyDivisionChiefOfCancellationRequest($row->fresh());
+
+        return response()->json(['row' => $row->fresh()]);
+    }
+
+    public function withdrawCancellation(Request $request, $id)
+    {
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+
+        $user = $request->user();
+        $isOwner = $user && (string) $user->badge_id === (string) $row->badgeNumber;
+        abort_unless($isOwner, 403, 'You can only withdraw your own cancellation request.');
+
+        if ($row->cancellation_status !== 'pending') {
+            return response()->json(['message' => 'There is no pending cancellation request to withdraw.'], 422);
+        }
+
+        $row->update([
+            'cancellation_requested_by'     => null,
+            'cancellation_requested_at'     => null,
+            'cancellation_reason'           => null,
+            'cancellation_status'           => null,
+            'cancellation_decided_by'       => null,
+            'cancellation_decided_at'       => null,
+            'cancellation_decision_remarks' => null,
+        ]);
+
+        return response()->json(['row' => $row->fresh()]);
+    }
+
+    /** In-app decide (Division Chief dashboard). */
+    public function decideCancellationInApp(Request $request, $id)
+    {
+        $request->validate(['action' => 'required|in:approve,reject', 'remarks' => 'nullable|string|max:1000']);
+
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+
+        $approver = $request->user();
+        $this->assertCanDecideCancellation($row, $approver);
+        $this->applyCancellationDecision($row, $approver, $request->action, $request->input('remarks'));
+
+        return response()->json(['row' => $row->fresh()]);
+    }
+
+    /** Division Chief approve via signed email link. */
+    public function approveCancellationByDivisionChief(Request $request, $id, $chief)
+    {
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+        $this->verifySignedChiefMatchesRequester($row, $chief);
+
+        if ($row->cancellation_status !== 'pending') {
+            return view('gatepass_cancellation_already_decided', ['gatepass' => $row]);
+        }
+
+        $this->applyCancellationDecision($row, User::find($chief), 'approve');
+
+        return view('gatepass_cancellation_approved', ['gatepass' => $row->fresh()]);
+    }
+
+    /** Division Chief decline via signed email link — shows the reason form. */
+    public function showCancellationDeclineForm(Request $request, $id, $chief)
+    {
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+        $this->verifySignedChiefMatchesRequester($row, $chief);
+
+        if ($row->cancellation_status !== 'pending') {
+            return view('gatepass_cancellation_already_decided', ['gatepass' => $row]);
+        }
+
+        $postAction = route('gatepass.cancel.decline.submit', ['id' => $id, 'chief' => $chief])
+            . '?' . $request->getQueryString();
+
+        return view('gatepass_decline', ['gatepass' => $row, 'postAction' => $postAction]);
+    }
+
+    public function submitCancellationDecline(Request $request, $id, $chief)
+    {
+        $request->validate(['reason' => 'required|string|max:1000']);
+
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+        $this->verifySignedChiefMatchesRequester($row, $chief);
+
+        if ($row->cancellation_status !== 'pending') {
+            return view('gatepass_cancellation_already_decided', ['gatepass' => $row]);
+        }
+
+        $this->applyCancellationDecision($row, User::find($chief), 'reject', $request->input('reason'));
+
+        return view('gatepass_cancellation_rejected', ['gatepass' => $row->fresh(), 'reason' => $request->input('reason')]);
+    }
+
+    private function assertCanDecideCancellation(GatePass $row, User $approver): void
+    {
+        if ($approver->isSuperAdmin()) {
+            return;
+        }
+
+        $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
+        $divisionIds = Division::where('division_chief_id', $approver->id)->pluck('id');
+
+        abort_unless(
+            $requester && $divisionIds->contains($requester->division_id),
+            403,
+            'You can only decide cancellation requests from employees in your division.'
+        );
+    }
+
+    private function verifySignedChiefMatchesRequester(GatePass $row, $chief): void
+    {
+        $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
+        if ($requester && $requester->division_id) {
+            $division = Division::find($requester->division_id);
+            if ($division && ! empty($division->division_chief_id) && (int) $division->division_chief_id !== (int) $chief) {
+                abort(403);
+            }
+        }
+    }
+
+    private function applyCancellationDecision(GatePass $row, ?User $actor, string $decision, ?string $remarks = null): void
+    {
+        abort_unless($row->cancellation_status === 'pending', 409, 'There is no pending cancellation request for this gate pass.');
+        abort_if(
+            $actor && ! $actor->isSuperAdmin() && (string) $actor->badge_id === (string) $row->badgeNumber,
+            403,
+            'You cannot decide the cancellation of your own gate pass.'
+        );
+
+        if ($decision === 'approve') {
+            $this->finalizeCancellation($row, $actor, $row->cancellation_reason, $remarks);
+            return;
+        }
+
+        $row->update([
+            'cancellation_status'           => 'rejected',
+            'cancellation_decided_by'       => $actor?->id,
+            'cancellation_decided_at'       => now(),
+            'cancellation_decision_remarks' => $remarks,
+        ]);
+
+        $this->notifyRequesterOfCancellationDecision($row->fresh(), 'rejected');
+    }
+
+    /**
+     * Commit the cancellation: mark the record Cancelled and, if it had
+     * already been OCD-approved with actual times recorded, re-run the DTR
+     * recompute so the deduction reverses (it's derived live from
+     * status = 'OCD Approved', so flipping the status away from that and
+     * recomputing is all that's needed — see DTRService::applyGatepassToDate()).
+     * If that day's DTR is already locked, the recompute silently no-ops and
+     * the reversal has to be handled via the existing DTR admin recompute tool.
+     */
+    private function finalizeCancellation(GatePass $row, ?User $actor, ?string $reason, ?string $decidedRemarks = null): void
+    {
+        $wasOcdApproved = $row->status === 'OCD Approved';
+
+        $row->update([
+            'status'                        => 'Cancelled',
+            'cancellation_requested_by'     => $row->cancellation_requested_by ?? $actor?->id,
+            'cancellation_requested_at'     => $row->cancellation_requested_at ?? now(),
+            'cancellation_reason'           => $row->cancellation_reason ?? $reason,
+            'cancellation_status'           => 'approved',
+            'cancellation_decided_by'       => $actor?->id,
+            'cancellation_decided_at'       => now(),
+            'cancellation_decision_remarks' => $decidedRemarks,
+        ]);
+
+        if ($wasOcdApproved) {
+            try {
+                $gateDate  = \Carbon\Carbon::parse($row->gatepass_date)->toDateString();
+                $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
+                if ($requester && $gateDate) {
+                    app(\App\Services\HR\DTRService::class)->applyGatepassToDate($requester->id, $gateDate);
+                }
+            } catch (\Throwable $e) {
+                logger()->warning('Failed to reverse gate pass DTR deduction after cancellation', [
+                    'gatepass_id' => $row->id,
+                    'error'       => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $this->notifyRequesterOfCancellationDecision($row->fresh(), 'approved');
+    }
+
+    private function notifyDivisionChiefOfCancellationRequest(GatePass $row): void
+    {
+        try {
+            $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
+            if (! $requester || ! $requester->division_id) {
+                return;
+            }
+            $division = Division::find($requester->division_id);
+            if (! $division || empty($division->division_chief_id)) {
+                return;
+            }
+            $chief = User::find($division->division_chief_id);
+            if (! $chief || empty($chief->email) || (int) $chief->id === (int) $requester->id) {
+                // No Division Chief distinct from the requester (e.g. the
+                // requester IS the division's chief) — nobody at this tier
+                // can decide it; it waits for an Administrator/HR force-cancel.
+                return;
+            }
+
+            $approveUrl = URL::signedRoute('gatepass.cancel.approve', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));
+            $declineUrl = URL::signedRoute('gatepass.cancel.decline', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));
+            Mail::to($chief->email)->send(new GatePassCancellationRequestedMail($row, $requester, $approveUrl, $declineUrl));
+            NotificationService::notifyUser($chief, 'Gate Pass', $row->controlno, 'Cancellation Requested', route('gatepass.index'));
+        } catch (\Throwable $e) {
+            logger()->error('Failed to notify Division Chief of gate pass cancellation request', ['error' => $e->getMessage(), 'id' => $row->id]);
+            report($e);
+        }
+    }
+
+    private function notifyRequesterOfCancellationDecision(GatePass $row, string $outcome): void
+    {
+        try {
+            $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
+            if (! $requester) {
+                return;
+            }
+            if (! empty($requester->email)) {
+                Mail::to($requester->email)->send(new GatePassCancellationDecidedMail($row, $outcome));
+            }
+            NotificationService::notifyUser(
+                $requester,
+                'Gate Pass',
+                $row->controlno,
+                $outcome === 'approved' ? 'Cancelled' : 'Cancellation Request Declined',
+                route('gatepass.index')
+            );
+        } catch (\Throwable $e) {
+            logger()->error('Failed to notify requester of gate pass cancellation decision', ['error' => $e->getMessage(), 'id' => $row->id]);
+            report($e);
+        }
     }
 }

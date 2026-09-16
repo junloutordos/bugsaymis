@@ -36,6 +36,7 @@ class PermissionsSeeder extends Seeder
             ['module' => 'HR',       'name' => 'hr.gatepass.view', 'description' => 'View gate passes'],
             ['module' => 'HR',       'name' => 'hr.gatepass.create', 'description' => 'Create gate passes'],
             ['module' => 'HR',       'name' => 'hr.gatepass.approve', 'description' => 'Approve gate passes'],
+            ['module' => 'HR',       'name' => 'hr.gatepass.cancel.force', 'description' => 'Cancel any gate pass instantly, bypassing Division Chief approval'],
             ['module' => 'HR Service Records', 'name' => 'hr.service-records.view', 'description' => 'View employee service records'],
             ['module' => 'HR Service Records', 'name' => 'hr.service-records.view-own', 'description' => 'View own verified service record'],
             ['module' => 'HR Service Records', 'name' => 'hr.service-records.manage', 'description' => 'Create and update service record entries'],
@@ -269,6 +270,7 @@ class PermissionsSeeder extends Seeder
             ['module' => 'HR',     'name' => 'hr.leave.view',          'description' => 'View all leave applications'],
             ['module' => 'HR',     'name' => 'hr.leave.file',          'description' => 'File own leave applications'],
             ['module' => 'HR',     'name' => 'hr.leave.approve',       'description' => 'Approve or deny leave applications'],
+            ['module' => 'HR',     'name' => 'hr.leave.cancel.force',  'description' => 'Cancel any leave application instantly, bypassing Division Chief approval'],
 
             // ── HR — Leave Credits ─────────────────────────────────────────────
             ['module' => 'HR',     'name' => 'hr.leave.credits.view',    'description' => 'View own leave credit balances and transaction history'],
