@@ -81,6 +81,7 @@
             font-size: 10px;
         }
         .dig-badge { font-size:9px; color:#166534; background:#f0fdf4; border:1px solid #86efac; border-radius:3px; padding:2px 6px; margin-top:3px; display:inline-block; }
+        .dig-badge-historical { font-size:9px; color:#475569; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:3px; padding:2px 6px; margin-top:3px; display:inline-block; }
         .sig-img { max-height:55px; max-width:170px; object-fit:contain; display:block; margin:0 auto 4px; }
     </style>
 </head>
@@ -222,7 +223,11 @@
             @else
                 <div class="line mt-30"></div>
             @endif
-            @if(isset($sigs['dc_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+            @if(isset($sigs['dc_approval']) && ($sigs['dc_approval']['sig']->metadata['backfilled'] ?? false))
+                <div class="dig-badge-historical">On file · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+            @elseif(isset($sigs['dc_approval']))
+                <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+            @endif
             <div class="mt-10"><strong>{{ $dcName ?? '—' }}</strong></div>
             <div class="mt-10">Name & Signature of Division Chief</div>
         </div>
@@ -273,7 +278,11 @@
             @else
                 <div class="line mt-30" style="margin:0 0 0 0;"></div>
             @endif
-            @if(isset($sigs['fad_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['fad_approval']['name'] }} · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+            @if(isset($sigs['fad_approval']) && ($sigs['fad_approval']['sig']->metadata['backfilled'] ?? false))
+                <div class="dig-badge-historical">On file · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+            @elseif(isset($sigs['fad_approval']))
+                <div class="dig-badge">✓ Digitally Signed · {{ $sigs['fad_approval']['name'] }} · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+            @endif
             <div class="mt-10"><strong>{{ $fadName ?? '—' }}</strong></div>
             <div class="mt-6">FAD Chief</div>
         </div>

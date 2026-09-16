@@ -167,6 +167,43 @@ class DigitalSignatureService
     }
 
     /**
+     * Create a DigitalSignature for a past action that was never signed in real
+     * time (e.g. a data-integrity backfill). Callers MUST set
+     * $metadata['backfilled'] = true so print/PDF views can distinguish this
+     * from a live PIN-verified signature.
+     */
+    public function signHistorical(
+        User $signer,
+        string $signableType,
+        int $signableId,
+        string $documentTitle,
+        string $contentToHash,
+        array $metadata,
+        \DateTimeInterface $signedAt
+    ): DigitalSignature {
+        $token        = (string) Str::uuid();
+        $documentHash = hash('sha256', $contentToHash);
+        $message      = $documentHash . '|' . $token . '|' . $signer->id;
+
+        [$signature, $signatureType] = $this->kmsAvailable()
+            ? $this->kmsSign($message)
+            : [$this->hmacSign($message), 'hmac'];
+
+        return DigitalSignature::create([
+            'signable_type'      => $signableType,
+            'signable_id'        => $signableId,
+            'signer_id'          => $signer->id,
+            'document_hash'      => $documentHash,
+            'signature'          => $signature,
+            'signature_type'     => $signatureType,
+            'verification_token' => $token,
+            'document_title'     => $documentTitle,
+            'metadata'           => $metadata,
+            'signed_at'          => $signedAt,
+        ]);
+    }
+
+    /**
      * Verify a signed document by token. Returns the record if valid, null if tampered or not found.
      * Routes to KMS or HMAC verification based on the record's signature_type.
      */

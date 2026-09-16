@@ -133,12 +133,21 @@
         </template>
       </AppModal>
     </div>
+    <DigitalSignaturePin
+      :show="showApprovePin"
+      :hasPin="props.hasPin"
+      :signatureUri="props.signatureUri"
+      :loading="pinLoading"
+      confirmLabel="Sign & Approve"
+      @confirm="handleApproveConfirm"
+      @cancel="showApprovePin = false"
+    />
   </AdminLayout>
 </template>
 
 <script setup>
 import { ref, computed } from "vue"
-import { Head, router } from "@inertiajs/vue3"
+import { Head, router, usePage } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -151,8 +160,14 @@ import EmptyState from '@/Components/EmptyState.vue'
 import { CheckCircleIcon, XCircleIcon, EyeIcon } from "@heroicons/vue/24/outline"
 import Swal from "sweetalert2"
 import PaginationControl from '@/Components/PaginationControl.vue'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 
-const props = defineProps({ requests: Object, filters: Object })
+const props = defineProps({
+  requests:     Object,
+  filters:      Object,
+  hasPin:       { type: Boolean, default: false },
+  signatureUri: { type: String, default: null },
+})
 
 const showModal       = ref(false)
 const selectedRequest = ref(null)
@@ -200,6 +215,10 @@ const filteredRequests = computed(() => props.requests?.data ?? [])
 const openModal  = (req) => { selectedRequest.value = req; showModal.value = true }
 const closeModal = () => { selectedRequest.value = null; showModal.value = false }
 
+const showApprovePin   = ref(false)
+const pendingApproveId = ref(null)
+const pinLoading       = ref(false)
+
 const approveRequest = async (id) => {
   const result = await Swal.fire({
     title: 'Approve this service request?',
@@ -207,10 +226,20 @@ const approveRequest = async (id) => {
     confirmButtonText: 'Yes, approve', cancelButtonText: 'Cancel', reverseButtons: true,
   })
   if (!result.isConfirmed) return
+  pendingApproveId.value = id
+  showApprovePin.value = true
+}
+
+function handleApproveConfirm(pin) {
+  showApprovePin.value = false
   isSubmitting.value = true
   Swal.fire({ title: 'Approving…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
-  router.post(route('service-requests.approve.inapp', id), {}, {
-    onSuccess: () => Swal.fire('Approved!', 'Service request approved. FAD has been notified.', 'success'),
+  router.post(route('service-requests.approve.inapp', pendingApproveId.value), { pin: pin || null }, {
+    onSuccess: () => {
+      const err = usePage().props.flash?.error
+      if (err) Swal.fire('Not approved', err, 'error')
+      else Swal.fire('Approved!', 'Service request approved. FAD has been notified.', 'success')
+    },
     onFinish:  () => { isSubmitting.value = false },
   })
 }

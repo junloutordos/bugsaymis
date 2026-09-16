@@ -260,6 +260,14 @@ class ServiceRequestController extends Controller
             return back()->with('success', 'Already approved');
         }
 
+        if (! $this->performSign($request, ServiceRequest::class, $serviceRequest->id,
+            'dc_approval',
+            "Service Request #{$serviceRequest->id}",
+            ServiceRequest::class . $serviceRequest->id . 'dc_approval'
+        )) {
+            return back()->with('error', 'Incorrect signature PIN. The request was not approved — please try again.');
+        }
+
         $serviceRequest->status = 'Approved';
         $serviceRequest->save();
 
@@ -301,12 +309,6 @@ class ServiceRequestController extends Controller
         } catch (\Throwable $e) {
             logger()->error('Failed to queue FAD notifications for service request (in-app)', ['error' => $e->getMessage()]);
         }
-
-        $this->performSign($request, ServiceRequest::class, $serviceRequest->id,
-            'dc_approval',
-            "Service Request #{$serviceRequest->id}",
-            ServiceRequest::class . $serviceRequest->id . 'dc_approval'
-        );
 
         return back()->with('success', 'Service request approved.');
     }
@@ -558,8 +560,10 @@ class ServiceRequestController extends Controller
             ->withQueryString();
 
         return Inertia::render('ServiceRequests/DivisionChiefApproval', [
-            'requests' => $requests,
-            'filters'  => ['search' => $search],
+            'requests'     => $requests,
+            'filters'      => ['search' => $search],
+            'hasPin'       => ! empty($user->signature_pin),
+            'signatureUri' => $this->sigService->getSignatureDataUri($user),
         ]);
     }
 
@@ -587,8 +591,10 @@ class ServiceRequestController extends Controller
             ->withQueryString();
 
         return Inertia::render('ServiceRequests/FADApproval', [
-            'requests' => $requests,
-            'filters'  => ['search' => $search],
+            'requests'     => $requests,
+            'filters'      => ['search' => $search],
+            'hasPin'       => ! empty($user->signature_pin),
+            'signatureUri' => $this->sigService->getSignatureDataUri($user),
         ]);
     }
 
@@ -601,14 +607,16 @@ class ServiceRequestController extends Controller
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {
-            $serviceRequest->update(['status' => 'FAD Approved']);
-            if ($serviceRequest->requester) { NotificationService::notifyUser($serviceRequest->requester, 'Service Request', "#{$serviceRequest->id}", 'Approved by FAD', route('service-requests.index')); }
-
-            $this->performSign($request, ServiceRequest::class, $serviceRequest->id,
+            if (! $this->performSign($request, ServiceRequest::class, $serviceRequest->id,
                 'fad_approval',
                 "Service Request #{$serviceRequest->id}",
                 ServiceRequest::class . $serviceRequest->id . 'fad_approval'
-            );
+            )) {
+                return back()->with('error', 'Incorrect signature PIN. The request was not approved — please try again.');
+            }
+
+            $serviceRequest->update(['status' => 'FAD Approved']);
+            if ($serviceRequest->requester) { NotificationService::notifyUser($serviceRequest->requester, 'Service Request', "#{$serviceRequest->id}", 'Approved by FAD', route('service-requests.index')); }
 
             try {
                 $requester = $serviceRequest->requestor_id ? User::find($serviceRequest->requestor_id) : null;
