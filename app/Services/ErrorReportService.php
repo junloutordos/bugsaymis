@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\ErrorReportSubmittedMail;
 use App\Models\ErrorReport;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -12,6 +13,145 @@ use Illuminate\Support\Facades\Storage;
 
 class ErrorReportService
 {
+    public function dashboardStats(array $filters): array
+    {
+        ['from' => $from, 'to' => $to, 'range' => $range] = $this->resolveDateRange($filters);
+
+        $base = ErrorReport::query();
+        if ($from && $to) {
+            $base->whereBetween('created_at', [$from, $to]);
+        }
+
+        $open       = (clone $base)->where('status', 'open')->count();
+        $inProgress = (clone $base)->where('status', 'in_progress')->count();
+        $resolved   = (clone $base)->where('status', 'resolved')->count();
+
+        return [
+            'range'              => $range,
+            'date_from'          => $from?->toDateString(),
+            'date_to'            => $to?->toDateString(),
+            'summary'            => [
+                'total'                 => (clone $base)->count(),
+                'open'                  => $open,
+                'in_progress'           => $inProgress,
+                'resolved'              => $resolved,
+                'critical_or_high_open' => (clone $base)->whereIn('priority', ['critical', 'high'])->where('status', '!=', 'resolved')->count(),
+                'avg_resolution_hours'  => $this->avgResolutionHours(clone $base),
+            ],
+            'trend'              => $this->trendCounts(clone $base, $from, $to),
+            'by_status'          => ['open' => $open, 'in_progress' => $inProgress, 'resolved' => $resolved],
+            'by_priority'        => [
+                'low'      => (clone $base)->where('priority', 'low')->count(),
+                'medium'   => (clone $base)->where('priority', 'medium')->count(),
+                'high'     => (clone $base)->where('priority', 'high')->count(),
+                'critical' => (clone $base)->where('priority', 'critical')->count(),
+            ],
+            'top_pages'          => $this->topPages(clone $base),
+            'unknown_page_count' => (clone $base)->whereNull('page_url')->count(),
+            'workload'           => $this->workload(clone $base),
+            'recent_unresolved'  => $this->recentUnresolved(clone $base),
+        ];
+    }
+
+    private function resolveDateRange(array $filters): array
+    {
+        if (($filters['range'] ?? null) === 'all') {
+            return ['from' => null, 'to' => null, 'range' => 'all'];
+        }
+
+        if (! empty($filters['date_from']) && ! empty($filters['date_to'])) {
+            return [
+                'from'  => Carbon::parse($filters['date_from'])->startOfDay(),
+                'to'    => Carbon::parse($filters['date_to'])->endOfDay(),
+                'range' => 'custom',
+            ];
+        }
+
+        return [
+            'from'  => Carbon::now()->subDays(29)->startOfDay(),
+            'to'    => Carbon::now()->endOfDay(),
+            'range' => 'custom',
+        ];
+    }
+
+    private function avgResolutionHours(\Illuminate\Database\Eloquent\Builder $query): ?float
+    {
+        $avgSeconds = $query
+            ->where('status', 'resolved')
+            ->whereNotNull('resolved_at')
+            ->select(DB::raw('AVG(TIMESTAMPDIFF(SECOND, created_at, resolved_at)) as avg_seconds'))
+            ->value('avg_seconds');
+
+        return $avgSeconds !== null ? round(((float) $avgSeconds) / 3600, 1) : null;
+    }
+
+    private function trendCounts(\Illuminate\Database\Eloquent\Builder $query, ?Carbon $from, ?Carbon $to): array
+    {
+        $rows = $query
+            ->select(DB::raw('DATE(created_at) as day'), DB::raw('COUNT(*) as count'))
+            ->groupBy('day')
+            ->pluck('count', 'day');
+
+        if (! $from || ! $to) {
+            return $rows
+                ->map(fn ($count, $day) => ['date' => (string) $day, 'count' => (int) $count])
+                ->values()
+                ->all();
+        }
+
+        $trend  = [];
+        $cursor = $from->copy()->startOfDay();
+        $end    = $to->copy()->startOfDay();
+
+        while ($cursor->lte($end)) {
+            $key     = $cursor->toDateString();
+            $trend[] = ['date' => $key, 'count' => (int) ($rows[$key] ?? 0)];
+            $cursor->addDay();
+        }
+
+        return $trend;
+    }
+
+    private function topPages(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        return $query
+            ->whereNotNull('page_url')
+            ->select('page_url', DB::raw('COUNT(*) as count'))
+            ->groupBy('page_url')
+            ->orderByDesc('count')
+            ->limit(8)
+            ->get()
+            ->map(fn ($r) => ['page_url' => $r->page_url, 'count' => (int) $r->count])
+            ->all();
+    }
+
+    private function workload(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        return $this->misList()->map(fn ($user) => [
+            'name'           => $user->name,
+            'assigned_count' => (clone $query)->where('assigned_to', $user->id)->count(),
+            'resolved_count' => (clone $query)->where('assigned_to', $user->id)->where('status', 'resolved')->count(),
+        ])->all();
+    }
+
+    private function recentUnresolved(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        return $query
+            ->whereIn('priority', ['critical', 'high'])
+            ->where('status', '!=', 'resolved')
+            ->orderByDesc('created_at')
+            ->limit(5)
+            ->get(['id', 'report_no', 'title', 'priority', 'created_at'])
+            ->map(fn ($r) => [
+                'id'         => $r->id,
+                'report_no'  => $r->report_no,
+                'title'      => $r->title,
+                'priority'   => $r->priority,
+                'created_at' => $r->created_at->toIso8601String(),
+            ])
+            ->all();
+    }
+
     public function filteredQuery(array $filters): \Illuminate\Database\Eloquent\Builder
     {
         $query = ErrorReport::with(['reporter:id,name,position', 'assignee:id,name'])
@@ -35,8 +175,8 @@ class ErrorReportService
         }
         if (! empty($filters['date_from']) && ! empty($filters['date_to'])) {
             $query->whereBetween('created_at', [
-                \Carbon\Carbon::parse($filters['date_from'])->startOfDay(),
-                \Carbon\Carbon::parse($filters['date_to'])->endOfDay(),
+                Carbon::parse($filters['date_from'])->startOfDay(),
+                Carbon::parse($filters['date_to'])->endOfDay(),
             ]);
         }
 
