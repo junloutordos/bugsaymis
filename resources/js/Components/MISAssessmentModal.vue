@@ -39,17 +39,33 @@ const RECOMMENDATION_CATEGORY_OPTIONS = [
   'Others, Repair',
 ]
 
+const ACTED_STATUSES = ['Acted by MIS', 'Request Completed']
+
+// Derive the recommendation category from the request's filing category —
+// MIS no longer picks it manually. Falls back to "Others, Repair" when the
+// filing category has no matching recommendation option.
+function inheritedRecommendationCategories(request) {
+  if (Array.isArray(request.recommendation_categories) && request.recommendation_categories.length) {
+    return request.recommendation_categories
+  }
+  if (RECOMMENDATION_CATEGORY_OPTIONS.includes(request.category)) {
+    return [request.category]
+  }
+  return ['Others, Repair']
+}
+
 // Populate form when modal opens with a new request
 watch(() => props.show, (val) => {
   if (val && props.request) {
     form.mis_assessment            = props.request.mis_assessment            ?? ''
     form.recommendation            = props.request.recommendation            ?? ''
     form.repair_location           = props.request.repair_location           ?? ''
-    form.recommendation_categories = props.request.recommendation_categories ?? []
+    form.recommendation_categories = inheritedRecommendationCategories(props.request)
     form.expected_completion_date  = props.request.expected_completion_date  ?? ''
     form.action_taken              = props.request.action_taken              ?? ''
     form.completed_at              = props.request.completed_at              ?? ''
-    form.completion_status         = props.request.completion_status         ?? ''
+    form.completion_status         = props.request.completion_status
+      || (ACTED_STATUSES.includes(props.request.status) ? 'completed_functional' : '')
     form.ict_equipment_id          = props.request.ict_equipment_id          ?? ''
     form.pin                       = null
     eqSearch.value  = ''
@@ -222,21 +238,6 @@ const isHardware = computed(() =>
               <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                 <input type="radio" value="external_provider" v-model="form.repair_location" class="text-indigo-600" />
                 <span>External Service Provider Repair</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Recommendation Category -->
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Recommendation Category</label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label
-                v-for="option in RECOMMENDATION_CATEGORY_OPTIONS"
-                :key="option"
-                class="inline-flex items-center gap-2 text-sm text-slate-700"
-              >
-                <input type="checkbox" :value="option" v-model="form.recommendation_categories" class="text-indigo-600" />
-                <span>{{ option }}</span>
               </label>
             </div>
           </div>
