@@ -25,12 +25,21 @@ class GuidanceConsultation extends Model
         'referral_category',
         'behavior_spotted',
         'brief_description',
+        'reference_no',
+        'received_at',
+        'received_by',
     ];
 
     protected $casts = [
         'date_time_preferred' => 'datetime',
         'date_time_assigned' => 'datetime',
+        'received_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    public function receivedBy()
+    {
+        return $this->belongsTo(User::class, 'received_by');
+    }
 }

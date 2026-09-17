@@ -7,7 +7,11 @@
 
       <!-- Success banner -->
       <div v-if="successMessage" class="bg-success-50 border border-success-100 text-success-700 rounded-xl px-4 py-3 text-sm">
-        {{ successMessage }}
+        <p>{{ successMessage }}</p>
+        <p v-if="lastReferenceNo" class="mt-1">
+          Reference No: <span class="font-semibold">{{ lastReferenceNo }}</span> —
+          <Link :href="route('guidance.my-referrals')" class="underline hover:text-success-800">track its status under My Referrals</Link>.
+        </p>
       </div>
 
       <AppCard>
@@ -101,7 +105,7 @@
           <AppButton
             type="button"
             variant="secondary"
-            @click="resetForm"
+            @click="clearForm"
           >
             Clear
           </AppButton>
@@ -122,7 +126,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { Head, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
@@ -160,6 +164,7 @@ const selectedStudent      = ref(null)
 const searchingStudents    = ref(false)
 const loading              = ref(false)
 const successMessage       = ref('')
+const lastReferenceNo      = ref('')
 const errors               = ref({})
 
 let searchTimer = null
@@ -222,7 +227,6 @@ function resetForm() {
   studentSearchResults.value = []
   selectedStudent.value      = null
   errors.value               = {}
-  successMessage.value       = ''
   form.value = {
     requestor_id:      null,
     referral_category: [],
@@ -230,6 +234,12 @@ function resetForm() {
     behavior_other:    '',
     brief_description: '',
   }
+}
+
+function clearForm() {
+  successMessage.value  = ''
+  lastReferenceNo.value = ''
+  resetForm()
 }
 
 function validate() {
@@ -245,7 +255,8 @@ function validate() {
 }
 
 async function submitReferral() {
-  successMessage.value = ''
+  successMessage.value  = ''
+  lastReferenceNo.value = ''
   if (!validate() || loading.value) return
 
   loading.value = true
@@ -274,7 +285,8 @@ async function submitReferral() {
       return
     }
 
-    successMessage.value = data.message || 'Referral submitted successfully.'
+    successMessage.value  = data.message || 'Referral submitted successfully.'
+    lastReferenceNo.value = data.consultation?.reference_no || ''
     resetForm()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch {

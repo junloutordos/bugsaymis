@@ -736,6 +736,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::get('/guidance/refer', [\App\Http\Controllers\GuidanceConsultationController::class, 'referPage'])->name('guidance.refer')->middleware('permission:guidance.refer');
     Route::get('/guidance/students/search', [\App\Http\Controllers\GuidanceConsultationController::class, 'searchStudents'])->name('guidance.students.search')->middleware('permission:guidance.refer');
     Route::post('/guidance/referrals', [\App\Http\Controllers\GuidanceConsultationController::class, 'storeReferral'])->name('guidance.referrals.store')->middleware('permission:guidance.refer');
+    Route::get('/guidance/my-referrals', [\App\Http\Controllers\GuidanceConsultationController::class, 'myReferrals'])->name('guidance.my-referrals')->middleware('permission:guidance.refer');
+    Route::post('/guidance/consultations/{consultation}/receive', [\App\Http\Controllers\GuidanceConsultationController::class, 'acknowledgeReceipt'])->name('guidance.consultations.receive')->middleware('permission:guidance.manage');
     Route::post('/guidance/consultations/{consultation}/assign', [\App\Http\Controllers\GuidanceConsultationController::class, 'assign'])->name('guidance.consultations.assign')->middleware('permission:guidance.manage');
     Route::get('/guidance/consultations/{consultation}/admission-slip', [\App\Http\Controllers\GuidanceConsultationController::class, 'admissionSlip'])->name('guidance.consultations.admission-slip')->middleware('permission:guidance.manage');
     // Save intervention details (Guidance personnel only)

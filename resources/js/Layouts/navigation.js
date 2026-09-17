@@ -58,6 +58,7 @@ import {
   UserPlusIcon,
   UserCircleIcon,
   InboxIcon,
+  InboxArrowDownIcon,
   ArrowUpCircleIcon,
   BugAntIcon,
   PuzzlePieceIcon,
@@ -2074,6 +2075,13 @@ export const menuItems = [
         routeName: "guidance.refer",
         href: "/guidance/refer",
         icon: ClipboardDocumentListIcon,
+        permissions: ["guidance.refer"],
+      },
+      {
+        label: "My Referrals",
+        routeName: "guidance.my-referrals",
+        href: "/guidance/my-referrals",
+        icon: InboxArrowDownIcon,
         permissions: ["guidance.refer"],
       },
       {

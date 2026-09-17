@@ -50,7 +50,12 @@
             <td class="px-4 py-3 text-sm text-slate-700">{{ c.id }}</td>
             <td class="px-4 py-3 text-sm text-slate-700">{{ c.requestor_name || c.requestor_id || '—' }}</td>
             <td class="px-4 py-3 text-sm text-slate-700">{{ c.concern }}</td>
-            <td class="px-4 py-3 text-sm text-slate-700 hidden md:table-cell">{{ c.referred_by_name || c.referred_by || '—' }}</td>
+            <td class="px-4 py-3 text-sm text-slate-700 hidden md:table-cell">
+              {{ c.referred_by_name || c.referred_by || '—' }}
+              <p v-if="c.consultation_type === 'referred'" class="text-xs" :class="c.received_at ? 'text-success-600' : 'text-amber-600'">
+                {{ c.received_at ? ('Received ' + formatDate(c.received_at)) : 'Awaiting acknowledgment' }}
+              </p>
+            </td>
             <td class="px-4 py-3 text-sm text-slate-700 hidden md:table-cell">
               <div class="max-w-[20rem] truncate">{{ c.referral_category || '—' }}</div>
             </td>
@@ -69,6 +74,9 @@
             </td>
             <td class="px-4 py-3">
               <div class="flex gap-1">
+                <AppIconButton v-if="canAssign && c.consultation_type === 'referred' && !c.received_at" label="Acknowledge Receipt" variant="success" @click.prevent="acknowledgeReceipt(c)">
+                  <InboxArrowDownIcon class="h-4 w-4" />
+                </AppIconButton>
                 <AppIconButton v-if="canAssign && String(c.status).toLowerCase() === 'pending'" label="Update Appointment" variant="ghost" @click.prevent="openAssign(c)">
                   <ClockIcon class="h-4 w-4" />
                 </AppIconButton>
@@ -102,7 +110,13 @@
                 <AppBadge :color="statusBadgeColor(c.status)">{{ c.status }}</AppBadge>
               </div>
               <p class="text-xs text-slate-500">Referred by {{ c.referred_by_name || c.referred_by || '—' }} &middot; Assigned {{ c.assigned_personnel_name || '—' }}</p>
+              <p v-if="c.consultation_type === 'referred'" class="text-xs" :class="c.received_at ? 'text-success-600' : 'text-amber-600'">
+                {{ c.received_at ? ('Received ' + formatDate(c.received_at)) : 'Awaiting acknowledgment' }}
+              </p>
               <div class="flex items-center gap-1 pt-1">
+                <AppIconButton v-if="canAssign && c.consultation_type === 'referred' && !c.received_at" label="Acknowledge Receipt" variant="success" @click.prevent="acknowledgeReceipt(c)">
+                  <InboxArrowDownIcon class="h-4 w-4" />
+                </AppIconButton>
                 <AppIconButton v-if="canAssign && String(c.status).toLowerCase() === 'pending'" label="Update Appointment" variant="ghost" @click.prevent="openAssign(c)">
                   <ClockIcon class="h-4 w-4" />
                 </AppIconButton>
@@ -394,7 +408,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
-import { ClockIcon, HeartIcon, PencilIcon, CheckCircleIcon, PrinterIcon, DocumentTextIcon } from '@heroicons/vue/24/outline'
+import { ClockIcon, HeartIcon, PencilIcon, CheckCircleIcon, PrinterIcon, DocumentTextIcon, InboxArrowDownIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({ consultations: Array })
 const list = ref(props.consultations || [])
@@ -820,6 +834,35 @@ async function submitAssign() {
     }
   } catch (e) {
     closeAssign()
+    // eslint-disable-next-line no-undef
+    Swal.fire({ icon: 'error', text: 'Unexpected error. See console.' })
+    console.error(e)
+  }
+}
+
+async function acknowledgeReceipt(c) {
+  try {
+    const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+    const resp = await fetch(route('guidance.consultations.receive', c.id), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': token,
+      },
+      credentials: 'same-origin',
+    })
+    const data = await resp.json().catch(() => ({}))
+    if (resp.ok && data.consultation) {
+      const idx = list.value.findIndex(x => x.id === data.consultation.id)
+      if (idx !== -1) list.value.splice(idx, 1, Object.assign({}, list.value[idx], data.consultation))
+      // eslint-disable-next-line no-undef
+      Swal.fire({ icon: 'success', title: data.message || 'Referral marked as received', timer: 1200, showConfirmButton: false })
+    } else {
+      // eslint-disable-next-line no-undef
+      Swal.fire({ icon: 'error', text: data.message || 'Failed to acknowledge receipt.' })
+    }
+  } catch (e) {
     // eslint-disable-next-line no-undef
     Swal.fire({ icon: 'error', text: 'Unexpected error. See console.' })
     console.error(e)

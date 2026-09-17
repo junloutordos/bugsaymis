@@ -186,12 +186,88 @@ class GuidanceConsultationController extends Controller
             'concern' => implode(', ', $data['referral_category']),
             'description' => $data['brief_description'],
             'status' => 'pending',
+            'reference_no' => $this->generateReferralReferenceNo(),
         ]);
 
         return response()->json([
             'message' => 'Referral saved successfully.',
             'consultation' => $consultation,
         ]);
+    }
+
+    /**
+     * Mark a referral as received by GCU and notify the referring adviser.
+     */
+    public function acknowledgeReceipt(Request $request, $id)
+    {
+        $user = $request->user();
+        if (! $user || ! $user->hasPermission('guidance.manage')) {
+            abort(403, 'Forbidden');
+        }
+
+        $consult = GuidanceConsultation::find($id);
+        if (! $consult) {
+            return response()->json(['message' => 'Consultation not found.'], 404);
+        }
+
+        if ($consult->received_at !== null) {
+            return response()->json(['message' => 'Referral already acknowledged.'], 422);
+        }
+
+        $consult->received_at = now();
+        $consult->received_by = $user->id;
+        $consult->save();
+
+        if (! empty($consult->referred_by) && is_numeric($consult->referred_by)) {
+            $adviser = User::find((int) $consult->referred_by);
+            if ($adviser) {
+                \App\Services\NotificationService::notifyUser(
+                    $adviser,
+                    'Guidance Referral',
+                    (string) $consult->reference_no,
+                    'Received',
+                    route('guidance.my-referrals'),
+                    'Your referral has been received by the Guidance and Counseling Unit.',
+                );
+            }
+        }
+
+        return response()->json([
+            'message' => 'Referral marked as received.',
+            'consultation' => $consult,
+        ]);
+    }
+
+    /**
+     * List referrals submitted by the authenticated adviser.
+     */
+    public function myReferrals(Request $request)
+    {
+        $user = $request->user();
+        if (! $user || ! $user->hasPermission('guidance.refer')) {
+            abort(403, 'Forbidden');
+        }
+
+        $referrals = GuidanceConsultation::where('consultation_type', 'referred')
+            ->where('referred_by', (string) $user->id)
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn ($row) => $this->resolveConsultationRow($row));
+
+        return Inertia::render('Guidance/MyReferrals', [
+            'referrals' => $referrals,
+        ]);
+    }
+
+    private function generateReferralReferenceNo(): string
+    {
+        $prefix = 'REF-' . now()->format('Y-m');
+        $latest = GuidanceConsultation::where('reference_no', 'like', "{$prefix}-%")
+            ->lockForUpdate()
+            ->selectRaw("MAX(CAST(SUBSTRING_INDEX(reference_no, '-', -1) AS UNSIGNED)) as seq")
+            ->value('seq');
+
+        return sprintf('%s-%03d', $prefix, ($latest ?? 0) + 1);
     }
 
     /**
@@ -697,6 +773,12 @@ class GuidanceConsultationController extends Controller
         if (! empty($row->referred_by) && is_numeric($row->referred_by)) {
             $u = DB::table('users')->where('id', (int) $row->referred_by)->first();
             if ($u) $r['referred_by_name'] = $u->name ?? null;
+        }
+
+        $r['received_by_name'] = null;
+        if (! empty($row->received_by)) {
+            $u = DB::table('users')->where('id', $row->received_by)->first();
+            if ($u) $r['received_by_name'] = $u->name ?? null;
         }
 
         return $r;
