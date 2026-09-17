@@ -243,6 +243,13 @@ export const menuItems = [
         permissions: ["csm.view"],
       },
       {
+        label: "Reports Dashboard",
+        routeName: "error-reports.dashboard",
+        href: route("error-reports.dashboard"),
+        icon: ChartBarIcon,
+        permissions: ["error-reports.manage"],
+      },
+      {
         label: "Error Reports",
         routeName: "error-reports.index",
         href: route("error-reports.index"),
