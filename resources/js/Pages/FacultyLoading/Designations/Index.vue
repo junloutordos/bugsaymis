@@ -229,7 +229,12 @@
       <div class="space-y-3">
         <AppInput v-model="catForm.code" label="Code" required placeholder="e.g. ACADEMIC" :error="catForm.errors.code" />
         <AppInput v-model="catForm.name" label="Name" required placeholder="e.g. Academic" />
-        <AppTextarea v-model="catForm.description" rows="2" label="Description" />
+        <AppTextarea
+          v-model="catForm.description"
+          rows="2"
+          label="Output/Outcome Statement"
+          placeholder="A short statement of the output/outcome designations under this category produce, unless a designation sets its own"
+        />
         <div class="flex items-center gap-2">
           <input v-model="catForm.is_active" type="checkbox" id="cat-active" class="rounded text-indigo-600" />
           <label for="cat-active" class="text-sm text-slate-600">Active</label>

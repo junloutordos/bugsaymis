@@ -352,10 +352,17 @@ class EmployeeFunctionSyncService
             $groups[$key]['label'] ??= $assignment->description ?? ($assignment->designation?->name ?? 'Designation');
             // The Designation's own description doubles as its Output/Outcome
             // Statement (relabeled in the Designations UI) — a short blurb of
-            // what this designation, as a whole, produces. Carried into the
-            // auto-synced EmployeeFunction row so it snapshots onto IPCR V2
-            // core/support items the same way label/success_indicator do.
-            $groups[$key]['output_outcome'] ??= $assignment->designation?->description;
+            // what this designation, as a whole, produces. Falls back to its
+            // DesignationCategory's description when the designation has none
+            // of its own, mirroring how WDP tagging already layers a
+            // category-wide default under per-designation additions — every
+            // designation under the category (and current/future holder of
+            // any of them) inherits the category's statement unless it sets
+            // a more specific one. Carried into the auto-synced
+            // EmployeeFunction row so it snapshots onto IPCR V2 core/support
+            // items the same way label/success_indicator do.
+            $groups[$key]['output_outcome'] ??= $assignment->designation?->description
+                ?? $assignment->designation?->category?->description;
             $groups[$key]['units'] = ($groups[$key]['units'] ?? 0) + (float) $assignment->load_units;
             $groups[$key]['representative'] ??= $assignment;
         }

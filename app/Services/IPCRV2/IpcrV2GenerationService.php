@@ -61,6 +61,20 @@ class IpcrV2GenerationService
 
         $record->loadMissing(['coreItems', 'supportItems']);
 
+        // Unlike label (deliberately frozen — see
+        // test_frozen_label_survives_a_later_employee_function_edit),
+        // output_outcome has no "already reviewed this exact wording"
+        // concern the same way a Function's Label does — it's a
+        // supporting Output/Outcomes column, not the item's own identity
+        // — so it's refreshed from the live EmployeeFunction on every
+        // sync, unconditionally (not gated behind "are there new
+        // functions to add," unlike the weight refresh below, since a
+        // Core/Support Function edit with no new function added is
+        // exactly the case a user hits when they just fill in a
+        // statement after already generating targets).
+        $this->refreshOutputOutcome($record->coreItems);
+        $this->refreshOutputOutcome($record->supportItems);
+
         $existingCoreFunctionIds = $record->coreItems->pluck('employee_function_id')->all();
         $existingSupportFunctionIds = $record->supportItems->pluck('employee_function_id')->all();
 
@@ -131,6 +145,39 @@ class IpcrV2GenerationService
 
             return $pruned + $newCoreFunctions->count() + $newSupportFunctions->count();
         });
+    }
+
+    /**
+     * Refreshes output_outcome on already-materialized items from their
+     * live EmployeeFunction (or, for WDP-tagged rows, that function's own
+     * output_outcome — the statement describes the Function/Designation
+     * as a whole, not the individual plan, so every row sharing a
+     * function_id gets the same refreshed value). A function whose
+     * output_outcome was cleared back to null also clears it here — sync
+     * always reflects the function's current state, matching the
+     * weight_percent refresh's own semantics.
+     *
+     * @param \Illuminate\Support\Collection<int, \App\Models\IPCRV2\IpcrV2CoreItem|\App\Models\IPCRV2\IpcrV2SupportItem> $items
+     */
+    private function refreshOutputOutcome($items): void
+    {
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $liveOutputOutcomeByFunctionId = EmployeeFunction::whereIn('id', $items->pluck('employee_function_id')->filter())
+            ->pluck('output_outcome', 'id');
+
+        foreach ($items as $item) {
+            if ($item->employee_function_id === null) {
+                continue;
+            }
+
+            $liveOutputOutcome = $liveOutputOutcomeByFunctionId->get($item->employee_function_id);
+            if ($liveOutputOutcome !== $item->output_outcome) {
+                $item->update(['output_outcome' => $liveOutputOutcome]);
+            }
+        }
     }
 
     /**

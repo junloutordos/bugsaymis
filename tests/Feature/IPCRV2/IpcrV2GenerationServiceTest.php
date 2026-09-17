@@ -109,6 +109,33 @@ class IpcrV2GenerationServiceTest extends TestCase
     }
 
     /**
+     * Unlike label, output_outcome is a supporting Output/Outcomes column
+     * rather than the item's own identity — editing a Core/Support
+     * Function's statement after targets were already generated is
+     * exactly the case a user hits when they fill it in after the fact,
+     * so "Sync from Employee Functions" must pick it up even when no new
+     * function was added (the early-return path this refresh has to run
+     * ahead of).
+     */
+    public function test_sync_refreshes_output_outcome_on_an_existing_item_even_with_no_new_functions(): void
+    {
+        $user = User::factory()->create();
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open']);
+        $function = EmployeeFunction::create(['user_id' => $user->id, 'function_type' => 'core', 'source_type' => 'manual', 'label' => 'IT Management', 'weight_percent' => 100]);
+
+        $record = (new IpcrV2GenerationService())->generateTargets($user, $period);
+        $this->assertNull($record->coreItems->first()->output_outcome);
+
+        $function->update(['output_outcome' => 'Management of the IT Unit']);
+
+        $added = (new IpcrV2GenerationService())->syncNewFunctions($record);
+
+        $this->assertSame(0, $added);
+        $record->refresh();
+        $this->assertSame('Management of the IT Unit', $record->coreItems->first()->output_outcome);
+    }
+
+    /**
      * Regression: deleting an EmployeeFunction nulls employee_function_id
      * on its already-materialized item (nullOnDelete — deliberately never
      * cascade-deletes, to protect anything already rated) but leaves the
