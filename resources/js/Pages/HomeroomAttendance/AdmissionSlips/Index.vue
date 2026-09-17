@@ -1,13 +1,24 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import Swal from 'sweetalert2'
+import {
+  ClipboardDocumentCheckIcon,
+  PrinterIcon,
+  PaperClipIcon,
+} from '@heroicons/vue/24/outline'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
+import AppCard from '@/Components/AppCard.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppButton from '@/Components/AppButton.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 import AppModal from '@/Components/AppModal.vue'
+import AppTable from '@/Components/AppTable.vue'
+import AppFilterBar from '@/Components/AppFilterBar.vue'
+import AppBadge from '@/Components/AppBadge.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 
 const props = defineProps({
   sections: { type: Array, required: true },
@@ -22,11 +33,47 @@ function goto() {
   router.get(route('homeroom-attendance.admission-slips.index'), { section: sectionModel.value }, { preserveState: false })
 }
 
+// ── Search (client-side, over the current section's data) ──────────────────
+const pendingSearch = ref('')
+const issuedSearch = ref('')
+
+const filteredPending = computed(() => {
+  const q = pendingSearch.value.trim().toLowerCase()
+  if (!q) return props.pending
+  return props.pending.filter((r) => r.student_name.toLowerCase().includes(q) || r.infraction_type_label.toLowerCase().includes(q))
+})
+
+const filteredIssued = computed(() => {
+  const q = issuedSearch.value.trim().toLowerCase()
+  if (!q) return props.issued
+  return props.issued.filter((s) => s.student_name.toLowerCase().includes(q) || s.infraction_type_label.toLowerCase().includes(q))
+})
+
+// ── Issued list pagination (local) ──────────────────────────────────────────
+const PER_PAGE = 15
+const currentPage = ref(1)
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredIssued.value.length / PER_PAGE)))
+const displayedIssued = computed(() => {
+  const start = (currentPage.value - 1) * PER_PAGE
+  return filteredIssued.value.slice(start, start + PER_PAGE)
+})
+
+// ── Stat tiles ───────────────────────────────────────────────────────────────
+const stats = computed(() => [
+  { label: 'Awaiting Slip', value: props.pending.length, color: 'text-amber-600' },
+  { label: 'Issued (this section)', value: props.issued.length, color: 'text-indigo-600' },
+])
+
+// ── Issue modal ──────────────────────────────────────────────────────────────
 const showModal = ref(false)
 const submitting = ref(false)
 const active = ref(null)
 const excusedStatus = ref('unexcused')
 const reason = ref('')
+const offenseCount = ref('')
+const inclusiveStart = ref('')
+const inclusiveEnd = ref('')
+const attachmentType = ref('')
 const documentBase64 = ref(null)
 const documentName = ref('')
 
@@ -34,6 +81,10 @@ function openSlipModal(record) {
   active.value = record
   excusedStatus.value = 'unexcused'
   reason.value = ''
+  offenseCount.value = ''
+  inclusiveStart.value = record.date
+  inclusiveEnd.value = record.date
+  attachmentType.value = ''
   documentBase64.value = null
   documentName.value = ''
   showModal.value = true
@@ -58,6 +109,10 @@ async function issueSlip() {
       infraction_type: active.value.infraction_type,
       excused_status: excusedStatus.value,
       reason: reason.value || null,
+      offense_count: offenseCount.value ? Number(offenseCount.value) : null,
+      inclusive_start_date: inclusiveStart.value || null,
+      inclusive_end_date: inclusiveEnd.value || null,
+      attachment_type: attachmentType.value || null,
       document_base64: documentBase64.value,
     })
     showModal.value = false
@@ -70,6 +125,14 @@ async function issueSlip() {
   }
 }
 
+function printSlip(slip) {
+  window.open(slip.print_url, '_blank')
+}
+
+function viewDocument(slip) {
+  window.open(slip.document_url, '_blank')
+}
+
 function formatDate(d) {
   return new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
 }
@@ -80,80 +143,97 @@ function formatDate(d) {
   <AdminLayout title="Class Admission Slips">
     <AppPageHeader title="Class Admission Slips" subtitle="Determine Excused/Unexcused for students returning from an absence, tardy, or cut class" />
 
-    <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 mb-4">
+    <AppCard class="mb-4">
       <AppSelect v-model="sectionModel" label="Section" @update:modelValue="goto">
         <option v-for="s in sections" :key="s.id" :value="String(s.id)">Grade {{ s.levelid }} - {{ s.sectionname }}</option>
       </AppSelect>
-    </div>
+    </AppCard>
 
     <template v-if="sectionId">
-      <h2 class="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-2">Awaiting Admission Slip</h2>
-      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden mb-6">
-        <table class="min-w-full text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Infraction</th>
-              <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Action</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="!pending.length">
-              <td colspan="4" class="px-4 py-8 text-center text-slate-400 text-sm">No infractions awaiting a slip.</td>
-            </tr>
-            <tr v-for="record in pending" :key="`${record.type}_${record.reference_id}`">
-              <td class="px-4 py-2 text-slate-700">{{ record.student_name }}</td>
-              <td class="px-4 py-2 text-slate-500">{{ formatDate(record.date) }}</td>
-              <td class="px-4 py-2 text-slate-500">
-                <span :class="record.infraction_type === 'cutting_suspected' ? 'text-slate-400' : ''">
-                  {{ record.infraction_type_label }}
-                </span>
-                <span v-if="record.infraction_type === 'cut_class'" class="ml-1 text-[10px] text-orange-500 normal-case">(marked by subject teacher)</span>
-                <span v-else-if="record.infraction_type === 'cutting_suspected'" class="ml-1 text-[10px] text-slate-400 normal-case">(detected — subject absent, homeroom present)</span>
-              </td>
-              <td class="px-4 py-2 text-right">
-                <AppButton size="sm" @click="openSlipModal(record)">Issue Slip</AppButton>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="grid grid-cols-2 gap-3 mb-4 sm:max-w-md">
+        <AppCard v-for="item in stats" :key="item.label">
+          <p class="text-2xl font-bold" :class="item.color">{{ item.value }}</p>
+          <p class="text-xs text-slate-500">{{ item.label }}</p>
+        </AppCard>
       </div>
+
+      <h2 class="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-2">Awaiting Admission Slip</h2>
+      <AppFilterBar class="mb-2">
+        <input v-model="pendingSearch" type="text" placeholder="Search student or infraction..."
+          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </AppFilterBar>
+
+      <AppTable :is-empty="!filteredPending.length" :skeleton-cols="5" card class="mb-6">
+        <template #head>
+          <tr>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Infraction</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Subjects</th>
+            <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Action</th>
+          </tr>
+        </template>
+        <tr v-for="record in filteredPending" :key="`${record.type}_${record.reference_id}`" class="hover:bg-slate-50">
+          <td class="px-4 py-2 text-slate-700">{{ record.student_name }}</td>
+          <td class="px-4 py-2 text-slate-500">{{ formatDate(record.date) }}</td>
+          <td class="px-4 py-2 text-slate-500">
+            <span :class="record.infraction_type === 'cutting_suspected' ? 'text-slate-400' : ''">
+              {{ record.infraction_type_label }}
+            </span>
+            <span v-if="record.infraction_type === 'cut_class'" class="ml-1 text-[10px] text-orange-500 normal-case">(marked by subject teacher)</span>
+            <span v-else-if="record.infraction_type === 'cutting_suspected'" class="ml-1 text-[10px] text-slate-400 normal-case">(detected — subject absent, homeroom present)</span>
+          </td>
+          <td class="px-4 py-2 text-slate-500 text-xs">{{ record.subjects?.length ? record.subjects.join(', ') : '—' }}</td>
+          <td class="px-4 py-2 text-right">
+            <AppIconButton label="Issue Slip" variant="primary" @click="openSlipModal(record)">
+              <ClipboardDocumentCheckIcon class="h-4 w-4" />
+            </AppIconButton>
+          </td>
+        </tr>
+      </AppTable>
 
       <h2 class="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-2">Recently Issued</h2>
-      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
-        <table class="min-w-full text-sm">
-          <thead class="bg-slate-50">
-            <tr>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-              <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Slip</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="!issued.length">
-              <td colspan="4" class="px-4 py-8 text-center text-slate-400 text-sm">No slips issued yet.</td>
-            </tr>
-            <tr v-for="slip in issued" :key="slip.id">
-              <td class="px-4 py-2 text-slate-700">{{ slip.student_name }}</td>
-              <td class="px-4 py-2 text-slate-500">{{ formatDate(slip.infraction_date) }}</td>
-              <td class="px-4 py-2">
-                <span :class="slip.excused_status === 'excused' ? 'text-emerald-600' : 'text-red-600'" class="font-medium capitalize">
-                  {{ slip.excused_status }}
-                </span>
-              </td>
-              <td class="px-4 py-2 text-right">
-                <a :href="slip.print_url" target="_blank" class="text-indigo-600 hover:underline text-xs">Print</a>
-                <a v-if="slip.document_url" :href="slip.document_url" target="_blank" class="ml-3 text-indigo-600 hover:underline text-xs">Document</a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <AppFilterBar class="mb-2">
+        <input v-model="issuedSearch" type="text" placeholder="Search student or infraction..."
+          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </AppFilterBar>
+
+      <AppTable :is-empty="!displayedIssued.length" :skeleton-cols="5">
+        <template #head>
+          <tr>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Attachment</th>
+            <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+          </tr>
+        </template>
+        <tr v-for="slip in displayedIssued" :key="slip.id" class="hover:bg-slate-50">
+          <td class="px-4 py-2 text-slate-700">{{ slip.student_name }}</td>
+          <td class="px-4 py-2 text-slate-500">{{ formatDate(slip.infraction_date) }}</td>
+          <td class="px-4 py-2">
+            <AppBadge :color="slip.excused_status === 'excused' ? 'green' : 'red'">{{ slip.excused_status }}</AppBadge>
+          </td>
+          <td class="px-4 py-2 text-slate-500 text-xs">{{ slip.attachment_type_label ?? '—' }}</td>
+          <td class="px-4 py-2 text-right">
+            <div class="flex items-center justify-end gap-1.5">
+              <AppIconButton label="Print" @click="printSlip(slip)">
+                <PrinterIcon class="h-4 w-4" />
+              </AppIconButton>
+              <AppIconButton v-if="slip.document_url" label="View Document" @click="viewDocument(slip)">
+                <PaperClipIcon class="h-4 w-4" />
+              </AppIconButton>
+            </div>
+          </td>
+        </tr>
+        <template #footer>
+          <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filteredIssued.length"
+            @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
+        </template>
+      </AppTable>
     </template>
 
-    <AppModal :show="showModal" @close="showModal = false" title="Issue Class Admission Slip">
+    <AppModal :show="showModal" @close="showModal = false" title="Issue Class Admission Slip" size="lg">
       <div v-if="active" class="space-y-3">
         <p class="text-sm text-slate-600">
           <span class="font-medium">{{ active.student_name }}</span> — {{ formatDate(active.date) }} ({{ active.infraction_type_label }})
@@ -163,6 +243,33 @@ function formatDate(d) {
           <div class="flex gap-4 text-sm">
             <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="excusedStatus" /> Excused</label>
             <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="excusedStatus" /> Unexcused</label>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Number of {{ active.offense_unit_label }}</label>
+            <input type="number" min="1" v-model="offenseCount"
+              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Attachment</label>
+            <select v-model="attachmentType" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">None</option>
+              <option value="medical_certificate">Medical Certificate</option>
+              <option value="parent_letter">Letter from parent/guardian</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Inclusive Start Date</label>
+            <input type="date" v-model="inclusiveStart"
+              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Inclusive End Date</label>
+            <input type="date" v-model="inclusiveEnd"
+              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
         <div>
