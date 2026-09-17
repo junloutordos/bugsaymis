@@ -310,6 +310,14 @@ class User extends Authenticatable
         return $query->whereHas('roles', fn($q) => $q->where('name', $roleName));
     }
 
+    public function scopeHavingPermission($query, string $permission)
+    {
+        return $query->where(function ($q) use ($permission) {
+            $q->whereHas('roles', fn ($r) => $r->where('name', 'Administrator'))
+              ->orWhereHas('roles.permissions', fn ($p) => $p->where('name', $permission));
+        });
+    }
+
     /**
      * Exclude mobile-app-only accounts (Parent/Student) — for staff/employee
      * dropdowns, issuance recipients, and any other employee-facing list.
