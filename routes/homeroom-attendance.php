@@ -66,17 +66,21 @@ Route::middleware(['auth', 'permission:homeroom-attendance.admission-slip.issue'
     ->group(function () {
         Route::get('/admission-slips', [AdmissionSlipController::class, 'index'])->name('admission-slips.index');
         Route::post('/admission-slips', [AdmissionSlipController::class, 'store'])->name('admission-slips.store');
-        Route::get('/admission-slips/{slip}/print', [AdmissionSlipController::class, 'print'])->name('admission-slips.print');
     });
 
-// The document proxy is reached from a printed/served slip, not gated behind
-// the issuing permission alone — anyone with either the issuing permission
-// or coordinator/admin oversight may need to view an attached document.
-// Bound to the AdmissionSlip model (not a raw S3 key) so the controller can
-// only ever stream the document already attached to a real slip.
-Route::middleware(['auth', 'permission:homeroom-attendance.admission-slip.issue|homeroom-attendance.admin'])
-    ->get('/homeroom-attendance/admission-slips/{slip}/document', [AdmissionSlipController::class, 'document'])
-    ->name('homeroom-attendance.admission-slips.document');
+// Print/document are viewable either by the issuing permission or
+// oversight permission (checked in the controller) OR by a user named in
+// the slip's own notified_user_ids (the adviser/subject teacher(s) this
+// specific slip concerns) — a per-record check that can't be expressed as
+// route middleware, so both routes only require `auth` here and
+// AdmissionSlipController::assertCanView() does the real authorization.
+Route::middleware(['auth'])
+    ->prefix('homeroom-attendance')
+    ->name('homeroom-attendance.')
+    ->group(function () {
+        Route::get('/admission-slips/{slip}/print', [AdmissionSlipController::class, 'print'])->name('admission-slips.print');
+        Route::get('/admission-slips/{slip}/document', [AdmissionSlipController::class, 'document'])->name('admission-slips.document');
+    });
 
 Route::middleware(['auth', 'permission:homeroom-attendance.settings.manage'])
     ->prefix('homeroom-attendance')

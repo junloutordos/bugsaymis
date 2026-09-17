@@ -50,22 +50,16 @@ class AdmissionSlipController extends Controller
             ? AdmissionSlip::where('section_id', $sectionId)
                 ->with('student')
                 ->latest('issued_at')
-                ->limit(20)
                 ->get()
             : collect();
 
         return Inertia::render('HomeroomAttendance/AdmissionSlips/Index', [
             'sections'  => $sections,
             'sectionId' => $sectionId,
-            // Already shaped by AdmissionSlipService::pending() — a mix of
-            // whole-day homeroom infractions, teacher-asserted cut class, and
-            // detected subject-level cutting mismatches, each tagged with
-            // `type` + `infraction_type` (absence/tardy/cut_class/
-            // cutting_suspected, matching the slip's own enum values) plus a
-            // human-readable `infraction_type_label` for display.
             'pending'   => $pending->map(fn ($item) => [
                 ...$item,
                 'infraction_type_label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$item['infraction_type']] ?? ucfirst($item['infraction_type']),
+                'offense_unit_label' => AdmissionSlip::OFFENSE_UNIT_LABELS[$item['infraction_type']] ?? '',
             ])->values(),
             'issued'    => $issued->map(fn (AdmissionSlip $slip) => [
                 'id'                     => $slip->id,
@@ -74,6 +68,7 @@ class AdmissionSlipController extends Controller
                 'infraction_type'        => $slip->infraction_type,
                 'infraction_type_label'  => $slip->infraction_type_label,
                 'excused_status'         => $slip->excused_status,
+                'attachment_type_label'  => $slip->attachment_type_label,
                 'print_url'              => route('homeroom-attendance.admission-slips.print', $slip),
                 'document_url'           => $slip->supporting_document_path
                     ? route('homeroom-attendance.admission-slips.document', $slip)
@@ -87,13 +82,17 @@ class AdmissionSlipController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'student_id'        => ['required', 'integer'],
-            'section_id'        => ['required', 'integer'],
-            'infraction_date'   => ['required', 'date'],
-            'infraction_type'   => ['required', 'in:absence,tardy,cut_class,cutting_suspected'],
-            'excused_status'    => ['required', 'in:excused,unexcused'],
-            'reason'            => ['nullable', 'string', 'max:255'],
-            'document_base64'   => ['nullable', 'string'],
+            'student_id'            => ['required', 'integer'],
+            'section_id'            => ['required', 'integer'],
+            'infraction_date'       => ['required', 'date'],
+            'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected'],
+            'excused_status'        => ['required', 'in:excused,unexcused'],
+            'reason'                => ['nullable', 'string', 'max:255'],
+            'offense_count'         => ['nullable', 'integer', 'min:1'],
+            'inclusive_start_date'  => ['nullable', 'date'],
+            'inclusive_end_date'    => ['nullable', 'date', 'after_or_equal:inclusive_start_date'],
+            'attachment_type'       => ['nullable', 'in:medical_certificate,parent_letter'],
+            'document_base64'       => ['nullable', 'string'],
         ]);
 
         if (! empty($data['document_base64'])) {
@@ -101,7 +100,10 @@ class AdmissionSlipController extends Controller
         }
         unset($data['document_base64']);
 
-        $slip = $this->slips->issue($data, Auth::id());
+        $sy = $this->roster->currentSchoolYear();
+        $term = $this->roster->currentAcademicTerm($sy);
+
+        $slip = $this->slips->issue($data, Auth::id(), $term->id);
 
         return redirect()
             ->route('homeroom-attendance.admission-slips.index', ['section' => $data['section_id']])
@@ -113,6 +115,8 @@ class AdmissionSlipController extends Controller
 
     public function print(AdmissionSlip $slip): StreamedResponse
     {
+        $this->assertCanView($slip);
+
         return $this->pdf->render($slip);
     }
 
@@ -130,6 +134,8 @@ class AdmissionSlipController extends Controller
      */
     public function document(AdmissionSlip $slip): StreamedResponse
     {
+        $this->assertCanView($slip);
+
         $s3Key = $slip->supporting_document_path;
         abort_unless($s3Key && Storage::disk('s3')->exists($s3Key), 404);
 
@@ -145,6 +151,24 @@ class AdmissionSlipController extends Controller
             'Content-Disposition' => 'attachment; filename="Admission-Slip-Document-'.$slip->id.'.'.$extension.'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /**
+     * Print/document are viewable by whoever may issue slips (Registrar) or
+     * has oversight (Administrator/CID Chief via homeroom-attendance.admin),
+     * OR by a user named in THIS slip's own notified_user_ids — the
+     * homeroom adviser and subject teacher(s) it concerns. That per-record
+     * check can't be expressed as route middleware, hence it lives here;
+     * see routes/homeroom-attendance.php for the corresponding route change.
+     */
+    private function assertCanView(AdmissionSlip $slip): void
+    {
+        $user = Auth::user();
+        abort_unless(
+            $user->hasAnyPermission(['homeroom-attendance.admission-slip.issue', 'homeroom-attendance.admin'])
+                || in_array($user->id, $slip->notified_user_ids ?? [], true),
+            403
+        );
     }
 
     private function storeDocument(string $dataUri, int $studentId): string

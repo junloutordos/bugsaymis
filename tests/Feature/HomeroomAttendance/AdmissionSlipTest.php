@@ -330,4 +330,112 @@ class AdmissionSlipTest extends TestCase
         $this->assertNotNull($item);
         $this->assertSame(['Filipino'], $item['subjects']);
     }
+
+    // ── Task 4 coverage ──────────────────────────────────────────────────────
+
+    private function grantIssuePermission(User $user): void
+    {
+        $permission = \App\Models\Permission::firstOrCreate(
+            ['name' => 'homeroom-attendance.admission-slip.issue'],
+            ['module' => 'HomeroomAttendance', 'description' => 'Issue Class Admission Slips'],
+        );
+        $role = \App\Models\Role::create(['name' => 'Registrar_'.uniqid()]);
+        $role->permissions()->attach($permission->id);
+        $user->roles()->attach($role->id);
+    }
+
+    public function test_store_persists_offense_count_inclusive_dates_and_attachment_type(): void
+    {
+        $registrar = User::factory()->create();
+        $this->grantIssuePermission($registrar);
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher, 'PE');
+        $quarter = $this->quarterFor($record);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-14', 'sort_order' => 1]);
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id, 'class_record_student_id' => $crStudent->id,
+            'status' => 'cut_class', 'excused_status' => 'n_a',
+        ]);
+
+        $response = $this->actingAs($registrar)->post(route('homeroom-attendance.admission-slips.store'), [
+            'student_id' => $student->id,
+            'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-14',
+            'infraction_type' => 'cut_class',
+            'excused_status' => 'unexcused',
+            'offense_count' => 1,
+            'inclusive_start_date' => '2026-08-14',
+            'inclusive_end_date' => '2026-08-14',
+            'attachment_type' => 'parent_letter',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('class_admission_slips', [
+            'student_id' => $student->id,
+            'offense_count' => 1,
+            'attachment_type' => 'parent_letter',
+        ]);
+    }
+
+    public function test_notified_subject_teacher_can_view_print_route(): void
+    {
+        $registrar = User::factory()->create();
+        $this->grantIssuePermission($registrar);
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher, 'PE');
+        $quarter = $this->quarterFor($record);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-15', 'sort_order' => 1]);
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id, 'class_record_student_id' => $crStudent->id,
+            'status' => 'cut_class', 'excused_status' => 'n_a',
+        ]);
+
+        $slip = app(AdmissionSlipService::class)->issue([
+            'student_id' => $student->id, 'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-15', 'infraction_type' => 'cut_class', 'excused_status' => 'unexcused',
+        ], $registrar->id, $this->term->id);
+
+        $response = $this->actingAs($teacher)->get(route('homeroom-attendance.admission-slips.print', $slip));
+
+        $response->assertOk();
+    }
+
+    public function test_unrelated_faculty_gets_403_on_print_and_document(): void
+    {
+        $registrar = User::factory()->create();
+        $this->grantIssuePermission($registrar);
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher, 'PE');
+        $quarter = $this->quarterFor($record);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-16', 'sort_order' => 1]);
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id, 'class_record_student_id' => $crStudent->id,
+            'status' => 'cut_class', 'excused_status' => 'n_a',
+        ]);
+
+        $slip = app(AdmissionSlipService::class)->issue([
+            'student_id' => $student->id, 'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-16', 'infraction_type' => 'cut_class', 'excused_status' => 'unexcused',
+        ], $registrar->id, $this->term->id);
+
+        $unrelatedFaculty = User::factory()->create();
+
+        $this->actingAs($unrelatedFaculty)->get(route('homeroom-attendance.admission-slips.print', $slip))->assertForbidden();
+        $this->actingAs($unrelatedFaculty)->get(route('homeroom-attendance.admission-slips.document', $slip))->assertForbidden();
+    }
 }
