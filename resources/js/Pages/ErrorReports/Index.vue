@@ -73,13 +73,13 @@
       </div>
 
       <!-- Empty -->
-      <AppCard v-if="reports.length === 0">
+      <AppCard v-if="reports.data.length === 0">
         <EmptyState title="No reports found" :icon="BugAntIcon" />
       </AppCard>
 
       <!-- Reports list -->
       <div v-else class="space-y-3">
-        <AppCard v-for="r in reports" :key="r.id" :padded="false" class="overflow-hidden">
+        <AppCard v-for="r in reports.data" :key="r.id" :padded="false" class="overflow-hidden">
 
           <!-- Report header row -->
           <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-3 cursor-pointer"
@@ -181,6 +181,10 @@
         </AppCard>
       </div>
 
+      <PaginationControl v-if="reports.data.length"
+        :links="reports.links" :current-page="reports.current_page"
+        :total-pages="reports.last_page" :total="reports.total" />
+
     </div>
   </AdminLayout>
 </template>
@@ -195,13 +199,14 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 import {
   BugAntIcon, CheckCircleIcon, ArrowPathIcon, ChevronDownIcon,
   CameraIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
-  reports:  { type: Array,  default: () => [] },
+  reports:  { type: Object, default: () => ({ data: [] }) },
   misList:  { type: Array,  default: () => [] },
   filters:  { type: Object, default: () => ({}) },
   counts:   { type: Object, default: () => ({}) },
@@ -225,7 +230,7 @@ function toggle(id) {
 
 // Per-report edit state (initialized from props)
 const edits = reactive({})
-props.reports.forEach(r => {
+props.reports.data.forEach(r => {
   edits[r.id] = {
     status:       r.status,
     priority:     r.priority,

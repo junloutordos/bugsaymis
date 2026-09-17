@@ -24,33 +24,17 @@ class ErrorReportController extends Controller
     {
         $this->authorize('error-reports.manage');
 
-        $query = ErrorReport::with(['reporter:id,name,position', 'assignee:id,name'])
-            ->orderByRaw("FIELD(status,'open','in_progress','resolved')")
-            ->orderByRaw("FIELD(priority,'critical','high','medium','low')")
-            ->orderByDesc('created_at');
+        $filters = $request->only(['status', 'priority', 'search']);
 
-        if ($status = $request->input('status')) {
-            $query->where('status', $status);
-        }
-        if ($priority = $request->input('priority')) {
-            $query->where('priority', $priority);
-        }
-        if ($search = $request->input('search')) {
-            $query->where(fn ($q) =>
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('report_no', 'like', "%{$search}%")
-                  ->orWhereHas('reporter', fn ($u) => $u->where('name', 'like', "%{$search}%"))
-            );
-        }
-
-        $reports = $query->get()->map(fn ($r) => $this->service->mapReport($r));
-
-        $misList = $this->service->misList();
+        $reports = $this->service->filteredQuery($filters)
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn ($r) => $this->service->mapReport($r));
 
         return Inertia::render('ErrorReports/Index', [
             'reports'  => $reports,
-            'misList'  => $misList,
-            'filters'  => $request->only(['status', 'priority', 'search']),
+            'misList'  => $this->service->misList(),
+            'filters'  => $filters,
             'counts'   => [
                 'open'        => ErrorReport::where('status', 'open')->count(),
                 'in_progress' => ErrorReport::where('status', 'in_progress')->count(),

@@ -12,6 +12,37 @@ use Illuminate\Support\Facades\Storage;
 
 class ErrorReportService
 {
+    public function filteredQuery(array $filters): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = ErrorReport::with(['reporter:id,name,position', 'assignee:id,name'])
+            ->orderByRaw("FIELD(status,'open','in_progress','resolved')")
+            ->orderByRaw("FIELD(priority,'critical','high','medium','low')")
+            ->orderByDesc('created_at');
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+        if (! empty($filters['priority'])) {
+            $query->where('priority', $filters['priority']);
+        }
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(fn ($q) =>
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('report_no', 'like', "%{$search}%")
+                  ->orWhereHas('reporter', fn ($u) => $u->where('name', 'like', "%{$search}%"))
+            );
+        }
+        if (! empty($filters['date_from']) && ! empty($filters['date_to'])) {
+            $query->whereBetween('created_at', [
+                \Carbon\Carbon::parse($filters['date_from'])->startOfDay(),
+                \Carbon\Carbon::parse($filters['date_to'])->endOfDay(),
+            ]);
+        }
+
+        return $query;
+    }
+
     public function misList(array $columns = ['id', 'name']): \Illuminate\Support\Collection
     {
         return User::havingPermission('error-reports.manage')->get($columns);
