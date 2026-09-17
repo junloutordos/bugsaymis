@@ -5,7 +5,7 @@ import Swal from 'sweetalert2'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
-import { PlusIcon, XMarkIcon, BoltIcon, AcademicCapIcon, ArrowUturnLeftIcon, PencilIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, XMarkIcon, BoltIcon, AcademicCapIcon, ArrowUturnLeftIcon, PencilIcon, PrinterIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   classRecordId: { type: Number, required: true },
@@ -47,6 +47,13 @@ const hasPendingChanges = computed(() => pendingChanges.size > 0)
 
 function cellStatus(studentId, dateId) {
   return records.value[`${studentId}_${dateId}`] ?? null
+}
+
+function openPrintPdf() {
+  window.open(
+    route('class-records.ila.pdf', { classRecord: props.classRecordId, q: props.quarterNumber }),
+    '_blank'
+  )
 }
 
 async function load() {
@@ -286,6 +293,10 @@ function studentTotals(studentId) {
         hover a date and click <AcademicCapIcon class="h-3 w-3 inline text-indigo-400" /> to grade it (must be decided by 12:00 NN the Wednesday before its week)
       </p>
       <div class="flex items-center gap-2 shrink-0">
+        <AppButton v-if="dates.length" variant="secondary" size="sm" @click="openPrintPdf">
+          <PrinterIcon class="h-3.5 w-3.5" /> Print PDF
+        </AppButton>
+
         <template v-if="!isLocked">
           <div v-if="showAddDate" class="flex items-center gap-2">
             <input v-model="newDateInput" type="date"

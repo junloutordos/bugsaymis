@@ -2798,6 +2798,7 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
 
     // Independent Learning Activity (ILA) — auto-generated from scheduled ILP periods
     Route::get('/class-records/{classRecord}/quarters/{q}/ila',              [\App\Http\Controllers\ClassRecord\ClassRecordIlaController::class, 'index'])->name('class-records.ila.index');
+    Route::get('/class-records/{classRecord}/quarters/{q}/ila/pdf',          [\App\Http\Controllers\ClassRecord\ClassRecordIlaController::class, 'printPdf'])->name('class-records.ila.pdf');
     Route::post('/class-records/{classRecord}/quarters/{q}/ila/dates',       [\App\Http\Controllers\ClassRecord\ClassRecordIlaController::class, 'storeDate'])->name('class-records.ila.store-date');
     Route::delete('/class-records/{classRecord}/quarters/{q}/ila/dates/{ilaDate}', [\App\Http\Controllers\ClassRecord\ClassRecordIlaController::class, 'destroyDate'])->name('class-records.ila.destroy-date');
     Route::patch('/class-records/{classRecord}/quarters/{q}/ila/dates/{ilaDate}/title', [\App\Http\Controllers\ClassRecord\ClassRecordIlaController::class, 'updateTitle'])->name('class-records.ila.update-title');

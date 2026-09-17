@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+@include('class-record.partials.ila-pdf-styles')
+  </style>
+</head>
+<body>
+
+<div class="page-body">
+
+  @include('class-record.partials.ila-pdf-heading')
+
+  @if($chunks->isEmpty())
+    <p style="color:#94a3b8; font-style:italic; margin-top:4mm;">No ILA dates recorded for this quarter.</p>
+  @else
+    @foreach($chunks as $chunkIdx => $chunk)
+      @php $isLast = $chunkIdx === $chunks->count() - 1; @endphp
+      @include('class-record.partials.ila-pdf-table-block')
+    @endforeach
+  @endif
+
+  <table class="ila-signatories">
+    <tr>
+      <td class="ila-signatory">
+        <div class="ila-signatory-caption">Prepared by:</div>
+        <div class="ila-signature-line">&nbsp;</div>
+        <div class="ila-signatory-name"><b>{{ $preparedName ?? '' }}</b></div>
+        <div class="ila-signatory-position">Subject Teacher</div>
+      </td>
+      <td class="ila-signatory">
+        <div class="ila-signatory-caption">Reviewed by:</div>
+        <div class="ila-signature-line">&nbsp;</div>
+        <div class="ila-signatory-name"><b>{{ $acidaaName ?? '' }}</b></div>
+        <div class="ila-signatory-position">Assistant CID Chief for Academic Affairs</div>
+      </td>
+      <td class="ila-signatory">
+        <div class="ila-signatory-caption">Approved by:</div>
+        <div class="ila-signature-line">&nbsp;</div>
+        <div class="ila-signatory-name"><b>{{ $cidChiefName ?? '' }}</b></div>
+        <div class="ila-signatory-position">CID Chief</div>
+      </td>
+    </tr>
+  </table>
+
+</div>
+</body>
+</html>

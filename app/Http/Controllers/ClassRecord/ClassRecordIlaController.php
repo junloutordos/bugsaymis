@@ -12,17 +12,29 @@ use App\Models\ClassRecord\ClassRecordScore;
 use App\Models\ClassRecord\ClassRecordStudent;
 use App\Models\ClassRecord\GradingCategory;
 use App\Models\ClassRecord\GradingOption;
+use App\Models\FacultyLoading\Designation;
+use App\Models\FacultyLoading\LoadAssignment;
+use App\Models\User;
+use App\Services\ClassRecord\ClassRecordIlaPdfService;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
 use App\Services\ClassRecord\WatRuleService;
+use App\Services\PerformanceManagement\IPCRWorkflowService;
+use App\Services\PersonNameFormatter;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Mpdf\Mpdf;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ClassRecordIlaController extends Controller
 {
-    public function __construct(private readonly ClassRecordMonitorScopeService $monitorScope) {}
+    public function __construct(
+        private readonly ClassRecordMonitorScopeService $monitorScope,
+        private readonly ClassRecordIlaPdfService $pdfService,
+        private readonly PersonNameFormatter $nameFormatter,
+    ) {}
 
     private function isAdmin(): bool
     {
@@ -72,6 +84,122 @@ class ClassRecordIlaController extends Controller
         ]);
 
         return response()->json(['dates' => $dates, 'records' => $records]);
+    }
+
+    // ── GET /class-records/{cr}/quarters/{q}/ila/pdf ──────────────────────────
+
+    /**
+     * Streams the Independent Learning Activity Summary as a server-rendered
+     * PDF (mPDF), A4 landscape — same header/footer banner images and 3-column
+     * signatories layout as the WAT print export, for a consistent "official
+     * form" look across Class Record exports.
+     *
+     * Gated by canView() (owning teacher / admin / scoped monitor), same as
+     * index() — unlike WAT's printForm(), which restricts printing to
+     * Coordinator/ACIDAA/admin because that form consolidates a whole
+     * section across every subject. This PDF is scoped to one subject's own
+     * class record, and its "Prepared by" signatory IS the owning teacher,
+     * so there's no separate print-vs-view privilege to gate on here.
+     */
+    public function printPdf(ClassRecord $classRecord, int $q): StreamedResponse
+    {
+        abort_unless($this->canView($classRecord), 403);
+        $this->assertIlpSubject($classRecord);
+
+        $quarter = $this->resolveQuarter($classRecord, $q);
+        $classRecord->loadMissing('teacher:id,name');
+
+        $data = $this->pdfService->buildPrintData($quarter);
+
+        $acidaaUserId = $this->acidaaAssignmentQuery($classRecord->school_year_id)
+            ->latest('id')->value('user_id');
+        $cidChief = User::whereHas('roles', fn ($sq) => $sq->where('name', 'CID Chief'))
+            ->where('status', '<>', 'inactive')
+            ->first();
+
+        return $this->renderPdf($classRecord, $quarter, $data, [
+            'preparedName' => $classRecord->teacher ? $this->nameFormatter->formal($classRecord->teacher) : null,
+            'acidaaName' => $acidaaUserId ? $this->nameFormatter->formal(User::findOrFail($acidaaUserId)) : null,
+            'cidChiefName' => $cidChief ? $this->nameFormatter->formal($cidChief) : null,
+        ]);
+    }
+
+    /**
+     * Builds and streams the ILA Summary PDF. A4 landscape, full-bleed
+     * repeating header/footer banner images sized from their own aspect
+     * ratio (same approach as WeeklyAssessmentTrackerController::renderPdf).
+     * The footer additionally carries a small "Generated on / Page X of Y"
+     * line via mPDF's {PAGENO}/{nbpg} footer variables — these only resolve
+     * inside SetHTMLFooter content, not the page body, so they can't be
+     * written directly into the Blade view.
+     */
+    private function renderPdf(ClassRecord $classRecord, ClassRecordQuarter $quarter, array $data, array $extra): StreamedResponse
+    {
+        $headerPath = public_path('images/report_header_landscape.jpg');
+        $footerPath = public_path('images/report_footer_landscape.jpg');
+
+        $hInfo = @getimagesize($headerPath);
+        $fInfo = @getimagesize($footerPath);
+        $headerMm = $hInfo ? round(($hInfo[1] / $hInfo[0]) * 297) + 3 : 28;
+        $footerMm = ($fInfo ? round(($fInfo[1] / $fInfo[0]) * 297) + 3 : 28) + 4;
+
+        $qLabel = ClassRecordIlaPdfService::QUARTER_LABELS[$quarter->quarter];
+        $generatedAt = now()->timezone('Asia/Manila')->format('F j, Y g:i A');
+
+        $html = view('class-record.ila-pdf', array_merge([
+            'classRecord' => $classRecord,
+            'qLabel' => $qLabel,
+        ], $data, $extra))->render();
+
+        ini_set('memory_limit', '256M');
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8',
+            'format' => 'A4',
+            'orientation' => 'L',
+            'margin_left' => 0,
+            'margin_right' => 0,
+            'margin_top' => $headerMm,
+            'margin_bottom' => $footerMm,
+            'margin_header' => 0,
+            'margin_footer' => 0,
+            'tempDir' => sys_get_temp_dir(),
+        ]);
+
+        $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%; display:block;">');
+        $mpdf->SetHTMLFooter(
+            '<div style="width:100%;">'
+            .'<img src="'.$footerPath.'" style="width:100%; display:block;">'
+            .'<div style="text-align:right; font-size:6.5pt; color:#94a3b8; padding:1mm 10mm 0;">'
+            .'Generated on '.$generatedAt.' &middot; Page {PAGENO} of {nbpg}'
+            .'</div></div>'
+        );
+
+        $mpdf->SetTitle("ILA Summary — {$classRecord->subject_name} — {$classRecord->year_level_section} — {$qLabel} Quarter");
+        $mpdf->WriteHTML($html);
+
+        $pdfBytes = $mpdf->Output('', 'S');
+        $subject = preg_replace('/[^A-Za-z0-9_-]/', '_', $classRecord->subject_name);
+        $section = preg_replace('/[^A-Za-z0-9_-]/', '_', $classRecord->year_level_section);
+        $filename = "ILA_Summary_{$subject}_{$section}_Q{$quarter->quarter}.pdf";
+
+        return new StreamedResponse(function () use ($pdfBytes) {
+            echo $pdfBytes;
+        }, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Content-Length' => strlen($pdfBytes),
+        ]);
+    }
+
+    private function acidaaAssignmentQuery(int $schoolYearId)
+    {
+        $designationIds = Designation::whereIn('code', IPCRWorkflowService::ACIDAA_DESIGNATION_CODES)
+            ->orWhere('name', 'like', 'Assistant CID Chief for Academic Affairs%')
+            ->pluck('id');
+
+        return LoadAssignment::whereIn('designation_id', $designationIds)
+            ->where('school_year_id', $schoolYearId);
     }
 
     // ── POST /class-records/{cr}/quarters/{q}/ila/dates ───────────────────────
