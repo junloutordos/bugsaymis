@@ -20,19 +20,32 @@ class AdmissionSlip extends Model
         'infraction_type',
         'excused_status',
         'reason',
+        'offense_count',
+        'inclusive_start_date',
+        'inclusive_end_date',
+        'attachment_type',
         'supporting_document_path',
         'issued_by',
         'issued_at',
+        'subjects_snapshot',
+        'adviser_id',
+        'notified_user_ids',
     ];
 
     protected $casts = [
-        'student_id'      => 'integer',
-        'section_id'      => 'integer',
-        'infraction_date' => 'date:Y-m-d',
-        'issued_at'       => 'datetime',
+        'student_id'            => 'integer',
+        'section_id'            => 'integer',
+        'infraction_date'       => 'date:Y-m-d',
+        'inclusive_start_date'  => 'date:Y-m-d',
+        'inclusive_end_date'    => 'date:Y-m-d',
+        'issued_at'             => 'datetime',
+        'offense_count'         => 'integer',
+        'adviser_id'            => 'integer',
+        'subjects_snapshot'     => 'array',
+        'notified_user_ids'     => 'array',
     ];
 
-    protected $appends = ['infraction_type_label'];
+    protected $appends = ['infraction_type_label', 'offense_unit_label', 'attachment_type_label'];
 
     /**
      * Human-readable label per infraction_type — 'cutting' is the legacy
@@ -50,9 +63,33 @@ class AdmissionSlip extends Model
         'cutting_suspected' => 'Cut Class (suspected)',
     ];
 
+    /** The QMS form's offense-count unit per infraction type ("2 day/s", "15 min/s", "1 class/es"). */
+    public const OFFENSE_UNIT_LABELS = [
+        'absence'           => 'day/s',
+        'tardy'             => 'min/s',
+        'cutting'           => 'class/es',
+        'cut_class'         => 'class/es',
+        'cutting_suspected' => 'class/es',
+    ];
+
+    public const ATTACHMENT_TYPE_LABELS = [
+        'medical_certificate' => 'Medical Certificate',
+        'parent_letter'       => 'Letter from parent/guardian',
+    ];
+
     public function getInfractionTypeLabelAttribute(): string
     {
         return self::INFRACTION_TYPE_LABELS[$this->infraction_type] ?? ucfirst($this->infraction_type);
+    }
+
+    public function getOffenseUnitLabelAttribute(): string
+    {
+        return self::OFFENSE_UNIT_LABELS[$this->infraction_type] ?? '';
+    }
+
+    public function getAttachmentTypeLabelAttribute(): ?string
+    {
+        return $this->attachment_type ? (self::ATTACHMENT_TYPE_LABELS[$this->attachment_type] ?? null) : null;
     }
 
     public function student(): BelongsTo
@@ -68,6 +105,12 @@ class AdmissionSlip extends Model
     public function issuedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'issued_by');
+    }
+
+    /** The homeroom adviser resolved at issue time — pre-printed on the "Noted by" line. */
+    public function adviser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'adviser_id');
     }
 
     public function attendanceRecords(): HasMany
