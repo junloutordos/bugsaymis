@@ -220,6 +220,36 @@ function buildDraft(quarter) {
   return draft
 }
 
+// Exam categories' number is policy identity, not a sequencing convenience —
+// WatRuleService::deriveType() maps 1/2 to Long Test 1/2 for these codes,
+// which controls WAT exam-window cap exemption. Renumbering them by date
+// would silently flip which occurrence is exempt, so their displayed code
+// always shows the real stored assessment_number, unaffected by date order.
+const EXAM_CATEGORY_CODES = ['QE', 'SE', 'PE']
+
+function earliestDraftDate(row) {
+  const dates = (row.activity_dates?.length ? row.activity_dates : [row.activity_date]).filter(Boolean)
+  return [...dates].sort()[0] ?? '9999-12-31'
+}
+
+/**
+ * The code shown for a row (e.g. the "2" in "WW2") — live-reactive to date
+ * edits, unlike the stored assessment_number. Ranks the category's current
+ * draft rows by date (earliest first), so re-dating a row immediately
+ * reflows every sibling's displayed number, before the row is even saved.
+ */
+function assessmentDisplayNumber(cat, row) {
+  if (EXAM_CATEGORY_CODES.includes(cat.code)) return row.assessment_number
+
+  const rows = assessmentDraft.value[cat.id] ?? []
+  const sorted = [...rows].sort((a, b) =>
+    earliestDraftDate(a).localeCompare(earliestDraftDate(b))
+      || Number(a.assessment_number) - Number(b.assessment_number)
+  )
+  const idx = sorted.indexOf(row)
+  return idx === -1 ? row.assessment_number : idx + 1
+}
+
 function setupSignature(draft) {
   return JSON.stringify(
     Object.entries(draft ?? {})
@@ -382,7 +412,7 @@ async function saveSetup() {
 
     if (!hasTitle || !hasDate || (a.is_graded && !hasScore)) {
       const cat = currentLeafCategories.value.find(c => c.id === a.grading_category_id)
-      const label = cat ? `${cat.code}${a.assessment_number}` : `Row ${a.assessment_number}`
+      const label = cat ? `${cat.code}${assessmentDisplayNumber(cat, a)}` : `Row ${a.assessment_number}`
       const missing = []
       if (!hasTitle) missing.push('Title')
       if (!hasDate)  missing.push('Activity Date')
@@ -1470,12 +1500,12 @@ async function saveQuarterOption() {
                     <tr v-for="(row, rIdx) in assessmentDraft[cat.id]" :key="rIdx"
                       class="hover:bg-slate-50/40">
                       <td class="px-4 py-2 text-xs font-bold text-slate-500 whitespace-nowrap">
-                        {{ cat.code }}{{ row.assessment_number }}
+                        {{ cat.code }}{{ assessmentDisplayNumber(cat, row) }}
                       </td>
                       <td class="px-4 py-2">
                         <input v-model="row.title" type="text"
                           :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
-                          :placeholder="`${cat.code}${row.assessment_number} title…`"
+                          :placeholder="`${cat.code}${assessmentDisplayNumber(cat, row)} title…`"
                           class="w-full rounded border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400" />
                       </td>
                       <td class="px-4 py-2">

@@ -97,6 +97,19 @@ const assessmentsByCategory = computed(() => {
   return map
 })
 
+// Exam categories' number is policy identity (Long Test 1/2 — see
+// WatRuleService::deriveType()), not a sequencing convenience — see the
+// matching note in Show.vue's assessmentDisplayNumber(). Their column always
+// shows the real stored assessment_number regardless of date order.
+const EXAM_CATEGORY_CODES = ['QE', 'SE', 'PE']
+
+function assessmentDisplayNumber(cat, assessment) {
+  if (EXAM_CATEGORY_CODES.includes(cat.code)) return assessment.assessment_number
+
+  const idx = (assessmentsByCategory.value[cat.id] ?? []).indexOf(assessment)
+  return idx === -1 ? assessment.assessment_number : idx + 1
+}
+
 // Flat list of assessments in display order
 const allAssessments = computed(() =>
   categories.value.flatMap(cat => assessmentsByCategory.value[cat.id] ?? [])
@@ -562,7 +575,7 @@ const showRunning = computed(() => props.quarterNumber > 1)
               <!-- Individual assessment columns -->
               <th v-for="a in assessmentsByCategory[cat.id]" :key="a.id"
                 class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[56px]">
-                <div>{{ cat.code }}{{ a.assessment_number }}</div>
+                <div>{{ cat.code }}{{ assessmentDisplayNumber(cat, a) }}</div>
                 <div v-if="!isComplianceMode" class="text-[10px] text-slate-400 font-normal">/{{ a.max_score }}</div>
               </th>
               <!-- T, %, W% -->
