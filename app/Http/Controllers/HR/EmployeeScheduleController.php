@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\FacultyLoading\TeacherOfficialTimeSyncService;
 use App\Services\HR\DTRService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class EmployeeScheduleController extends Controller
@@ -78,7 +79,29 @@ class EmployeeScheduleController extends Controller
             ARRAY_FILTER_USE_KEY
         );
 
+        $this->assertLunchWindowValid($data['daily_schedules']);
+
         return $data;
+    }
+
+    /**
+     * A native <input type="time"> is easy to leave on the wrong AM/PM half
+     * (e.g. "01:46" typed/left as-is instead of "13:46") — the value is a
+     * syntactically valid H:i string, so date_format alone never catches it.
+     * Reject any day whose lunch_end is not strictly after lunch_start.
+     */
+    private function assertLunchWindowValid(array $dailySchedules): void
+    {
+        foreach ($dailySchedules as $day => $entry) {
+            $lunchStart = $entry['lunch_start'] ?? null;
+            $lunchEnd   = $entry['lunch_end'] ?? null;
+
+            if ($lunchStart && $lunchEnd && $lunchEnd <= $lunchStart) {
+                throw ValidationException::withMessages([
+                    "daily_schedules.{$day}.lunch_end" => "Lunch end time must be after lunch start time on {$day}.",
+                ]);
+            }
+        }
     }
 
     public function storePreset(Request $request)
@@ -308,6 +331,8 @@ class EmployeeScheduleController extends Controller
             fn ($day) => in_array($day, $validDays),
             ARRAY_FILTER_USE_KEY
         );
+
+        $this->assertLunchWindowValid($dailySchedules);
 
         $preset = $data['preset_id'] ? SchedulePreset::find($data['preset_id']) : null;
 
