@@ -1,129 +1,117 @@
 <template>
   <Head :title="`CS Report — ${report.cs_no}`" />
 
-  <div class="print-root">
+  <div id="gcu-sr-root">
+    <table id="gcu-sr-wrap">
 
-    <!-- Letterhead -->
-    <div class="letterhead">
-      <div class="lh-left">
-        <img src="/images/pshs-logo.png" alt="PSHS Logo" class="lh-logo" onerror="this.style.display='none'" />
-      </div>
-      <div class="lh-center">
-        <div class="lh-republic">Republic of the Philippines</div>
-        <div class="lh-school">PHILIPPINE SCIENCE HIGH SCHOOL</div>
-        <div class="lh-campus">CARAGA REGION CAMPUS IN BUTUAN CITY</div>
-        <div class="lh-dept">DEPARTMENT OF SCIENCE AND TECHNOLOGY</div>
-        <div class="lh-tagline">OneDOST4U: Solutions and Opportunities for All</div>
-      </div>
-      <div class="lh-right">
-        <img src="/images/bagong-pilipinas.png" alt="Bagong Pilipinas" class="lh-logo" onerror="this.style.display='none'" />
-      </div>
-    </div>
+      <!-- Repeating header -->
+      <thead>
+        <tr><td id="gcu-sr-head">
+          <img src="/images/report_header.jpeg" style="width:100%; display:block;" />
+        </td></tr>
+      </thead>
 
-    <hr class="header-hr" />
+      <!-- Repeating footer -->
+      <tfoot>
+        <tr><td id="gcu-sr-foot">
+          <img src="/images/report_footer.jpeg" style="width:100%; display:block;" />
+        </td></tr>
+      </tfoot>
 
-    <!-- Document title -->
-    <div class="doc-title">COUNSELING SESSION REPORT</div>
+      <!-- Body -->
+      <tbody>
+        <tr><td id="gcu-sr-body">
 
-    <!-- CS metadata (top-right block) -->
-    <div class="meta-block">
-      <div class="meta-row"><span class="meta-label">CS No.:</span><span class="meta-value">{{ report.cs_no }}</span></div>
-      <div class="meta-row"><span class="meta-label">Date Filed:</span><span class="meta-value">{{ fmtDate(report.date_filed) }}</span></div>
-      <div class="meta-row"><span class="meta-label">School Year:</span><span class="meta-value">{{ report.school_year }}</span></div>
-    </div>
+          <!-- Document title -->
+          <div class="doc-title">COUNSELING SESSION REPORT</div>
 
-    <!-- I. Client Profile -->
-    <div class="section-title">I.&nbsp;&nbsp;Client Profile</div>
+          <!-- CS metadata (top-right block) -->
+          <div class="meta-block">
+            <div class="meta-row"><span class="meta-label">CS No.:</span><span class="meta-value">{{ report.cs_no }}</span></div>
+            <div class="meta-row"><span class="meta-label">Date Filed:</span><span class="meta-value">{{ fmtDate(report.date_filed) }}</span></div>
+            <div class="meta-row"><span class="meta-label">School Year:</span><span class="meta-value">{{ report.school_year }}</span></div>
+          </div>
 
-    <div class="client-row">
-      <div class="client-name-block">
-        <span class="field-label">Name:</span>
-        <span class="field-value underline">{{ report.client_name }}</span>
-      </div>
-      <div class="client-age-block">
-        <span class="field-label">Age:</span>
-        <span class="field-value underline">{{ report.client_age ?? '' }}</span>
-      </div>
-      <div class="client-sex-block">
-        <span class="field-label">Sex:</span>
-        <span class="checkbox-item">
-          <span class="checkbox-box">{{ report.client_sex === 'Male' ? '✓' : '' }}</span> Male
-        </span>
-        <span class="checkbox-item">
-          <span class="checkbox-box">{{ report.client_sex === 'Female' ? '✓' : '' }}</span> Female
-        </span>
-      </div>
-    </div>
+          <!-- I. Client Profile -->
+          <div class="section-title">I.&nbsp;&nbsp;Client Profile</div>
 
-    <div class="client-row" style="margin-top:6px;">
-      <div class="client-name-block">
-        <span class="field-label">Grade &amp; Section:</span>
-        <span class="field-value underline">{{ report.grade_section ?? '' }}</span>
-      </div>
-      <div class="client-age-block">
-        <span class="field-label">Batch:</span>
-        <span class="field-value underline">{{ report.batch ?? '' }}</span>
-      </div>
-    </div>
+          <div class="client-row">
+            <div class="client-name-block">
+              <span class="field-label">Name:</span>
+              <span class="field-value underline">{{ report.client_name }}</span>
+            </div>
+            <div class="client-age-block">
+              <span class="field-label">Age:</span>
+              <span class="field-value underline">{{ report.client_age ?? '' }}</span>
+            </div>
+            <div class="client-sex-block">
+              <span class="field-label">Sex:</span>
+              <span class="checkbox-item">
+                <span class="checkbox-box">{{ report.client_sex === 'Male' ? '✓' : '' }}</span> Male
+              </span>
+              <span class="checkbox-item">
+                <span class="checkbox-box">{{ report.client_sex === 'Female' ? '✓' : '' }}</span> Female
+              </span>
+            </div>
+          </div>
 
-    <!-- II. Referral Details/Strategies -->
-    <div class="section-title" style="margin-top:10px;">II.&nbsp;&nbsp;Referral Details/Strategies</div>
+          <div class="client-row" style="margin-top:6px;">
+            <div class="client-name-block">
+              <span class="field-label">Grade &amp; Section:</span>
+              <span class="field-value underline">{{ report.grade_section ?? '' }}</span>
+            </div>
+            <div class="client-age-block">
+              <span class="field-label">Batch:</span>
+              <span class="field-value underline">{{ report.batch ?? '' }}</span>
+            </div>
+          </div>
 
-    <div class="strategy-row">
-      <span v-for="s in strategyOptions" :key="s" class="checkbox-item">
-        <span class="checkbox-box">{{ (report.referral_strategies ?? []).includes(s) ? '✓' : '' }}</span>
-        {{ s }}
-      </span>
-    </div>
+          <!-- II. Referral Details/Strategies -->
+          <div class="section-title" style="margin-top:10px;">II.&nbsp;&nbsp;Referral Details/Strategies</div>
 
-    <!-- Concern -->
-    <div class="field-block">
-      <div class="field-label-standalone">Concern:</div>
-      <div class="field-line">{{ report.concern ?? '' }}</div>
-    </div>
+          <div class="strategy-row">
+            <span v-for="s in strategyOptions" :key="s" class="checkbox-item">
+              <span class="checkbox-box">{{ (report.referral_strategies ?? []).includes(s) ? '✓' : '' }}</span>
+              {{ s }}
+            </span>
+          </div>
 
-    <!-- Difficulties Presented -->
-    <div class="field-block">
-      <div class="field-label-standalone">Difficulties Presented:</div>
-      <div class="field-multiline">{{ report.difficulties_presented ?? '' }}</div>
-    </div>
+          <!-- Concern -->
+          <div class="field-block">
+            <div class="field-label-standalone">Concern:</div>
+            <div class="field-line">{{ report.concern ?? '' }}</div>
+          </div>
 
-    <!-- Counselor's Notes -->
-    <div class="field-block">
-      <div class="field-label-standalone">Counselor's Notes:</div>
-      <div class="field-multiline large">{{ report.counselor_notes ?? '' }}</div>
-    </div>
+          <!-- Difficulties Presented -->
+          <div class="field-block">
+            <div class="field-label-standalone">Difficulties Presented:</div>
+            <div class="field-multiline">{{ report.difficulties_presented ?? '' }}</div>
+          </div>
 
-    <!-- Accomplished by -->
-    <div class="sig-section">
-      <div class="sig-label-text">Accomplished by:</div>
-      <div class="sig-box">
-        <div class="sig-name">{{ report.accomplished_by_user?.name ?? '' }}</div>
-        <div class="sig-position">{{ report.accomplished_by_user?.position ?? 'GSA I/ Life Coach' }}</div>
-      </div>
-    </div>
+          <!-- Counselor's Notes -->
+          <div class="field-block">
+            <div class="field-label-standalone">Counselor's Notes:</div>
+            <div class="field-multiline large">{{ report.counselor_notes ?? '' }}</div>
+          </div>
 
-    <!-- Footer -->
-    <div class="footer-bar">
-      <div class="footer-left">
-        <span>📍</span> Brgy. Ampayon, Butuan City, 8600<br />
-        📘 Philippine Science High School – Caraga Region Campus in Butuan City
-      </div>
-      <div class="footer-center">
-        📞 (085) 817-0987<br />
-        🌐 https://crc.pshs.edu.ph<br />
-        ✉ ocd@crc.pshs.edu.ph
-      </div>
-      <div class="footer-right">
-        <!-- SOCOTEC / ISO logos placeholder -->
-        <div class="footer-cert">SOCOTEC<br/>ISO 9001</div>
-      </div>
-    </div>
-    <div class="footer-tagline">Premier science high school education begins at DOST-PSHS.</div>
+          <!-- Accomplished by -->
+          <div class="sig-section">
+            <div class="sig-label-text">Accomplished by:</div>
+            <div class="sig-box">
+              <div class="sig-name">{{ report.accomplished_by_user?.name ?? '' }}</div>
+              <div class="sig-position">{{ report.accomplished_by_user?.position ?? 'GSA I/ Life Coach' }}</div>
+            </div>
+          </div>
 
-    <!-- Printed at meta -->
-    <div class="print-meta">Printed: {{ printedAt }}</div>
+          <!-- Document control code -->
+          <div class="doc-code">PSHS-13-F-GCU-01-Ver01-Rev0-08/03/26</div>
 
+          <!-- Printed at meta -->
+          <div class="print-meta">Printed: {{ printedAt }}</div>
+
+        </td></tr>
+      </tbody>
+    </table>
   </div>
 </template>
 
@@ -156,30 +144,26 @@ onMounted(() => setTimeout(() => window.print(), 400))
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { background: #fff; }
 
-.print-root {
+#gcu-sr-root {
   font-family: Arial, Helvetica, sans-serif;
   font-size: 9.5px;
   color: #000;
-  padding: 10mm 12mm;
-  max-width: 210mm;
-  margin: 0 auto;
 }
 
-/* ── Letterhead ─────────────────────────────────────────────── */
-.letterhead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
+#gcu-sr-wrap {
+  width: 100%;
+  border-collapse: collapse;
 }
-.lh-logo    { height: 52px; width: auto; }
-.lh-center  { flex: 1; text-align: center; line-height: 1.3; }
-.lh-republic { font-size: 8px; color: #444; }
-.lh-school   { font-size: 12px; font-weight: 900; letter-spacing: .3px; }
-.lh-campus   { font-size: 8.5px; font-weight: 700; }
-.lh-dept     { font-size: 8.5px; font-weight: 700; }
-.lh-tagline  { font-size: 7.5px; color: #555; }
-.header-hr   { border: none; border-top: 1.5px solid #000; margin: 4px 0 8px; }
+
+#gcu-sr-head,
+#gcu-sr-foot {
+  padding: 0 12mm;
+}
+
+#gcu-sr-body {
+  padding: 10px 12mm;
+  vertical-align: top;
+}
 
 /* ── Document title ─────────────────────────────────────────── */
 .doc-title {
@@ -286,35 +270,15 @@ html, body { background: #fff; }
 }
 .sig-position { font-size: 8.5px; margin-top: 2px; }
 
-/* ── Footer ─────────────────────────────────────────────────── */
-.footer-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 16px;
-  border-top: 1.5px solid #000;
-  padding-top: 4px;
-  font-size: 7.5px;
-  line-height: 1.6;
-}
-.footer-left   { flex: 2; }
-.footer-center { flex: 1; }
-.footer-right  { flex: 0 0 60px; text-align: center; }
-.footer-cert   { border: 1px solid #ccc; font-size: 7px; padding: 2px 4px; line-height: 1.3; }
-.footer-tagline {
-  text-align: center;
-  font-size: 8px;
-  font-style: italic;
-  margin-top: 3px;
-  font-weight: 600;
-}
+/* ── Document control code ────────────────────────────────────── */
+.doc-code { font-size: 7px; color: #666; margin-top: 6px; }
 
 .print-meta { font-size: 7px; color: #aaa; text-align: right; margin-top: 4px; }
 
 /* ── Print media ────────────────────────────────────────────── */
+@page { margin: 0.25in 0 0 0; }
+
 @media print {
-  @page { size: A4 portrait; margin: 10mm; }
   html, body { margin: 0; padding: 0; }
-  .print-root { padding: 0; }
 }
 </style>
