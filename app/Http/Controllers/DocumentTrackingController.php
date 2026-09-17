@@ -155,6 +155,7 @@ class DocumentTrackingController extends Controller
             'documentType:id,name,code',
             'creator:id,name',
             'currentHolder:id,name',
+            'attachments',
             'routings' => fn($q) => $q->orderBy('sequence'),
             'routings.sender:id,name',
             'routings.receiver:id,name',
