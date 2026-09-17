@@ -3,7 +3,18 @@
   <AdminLayout title="Error Reports">
     <div class="space-y-5">
 
-      <AppPageHeader title="Error Reports" subtitle="Review and resolve user-reported system errors" />
+      <AppPageHeader title="Error Reports" subtitle="Review and resolve user-reported system errors">
+        <template #actions>
+          <a :href="printLogUrl" target="_blank" rel="noopener"
+            class="text-xs font-medium text-slate-500 hover:text-slate-700 border border-slate-200 rounded-lg px-3 py-1.5 hover:bg-slate-50">
+            Print Log
+          </a>
+          <a :href="route('error-reports.dashboard')"
+            class="text-xs font-medium text-indigo-600 hover:underline">
+            View Dashboard →
+          </a>
+        </template>
+      </AppPageHeader>
 
       <!-- Stat cards -->
       <div class="grid grid-cols-3 gap-3">
@@ -190,7 +201,7 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -221,6 +232,14 @@ const filters = reactive({
 function applyFilters() {
   router.get(route('error-reports.index'), filters, { preserveState: true })
 }
+
+const printLogUrl = computed(() => {
+  const params = new URLSearchParams()
+  if (filters.status)   params.set('status', filters.status)
+  if (filters.priority) params.set('priority', filters.priority)
+  if (filters.search)   params.set('search', filters.search)
+  return `${route('error-reports.print.log')}?${params.toString()}`
+})
 
 // Expanded row
 const expanded = ref(null)
