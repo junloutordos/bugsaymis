@@ -438,4 +438,35 @@ class AdmissionSlipTest extends TestCase
         $this->actingAs($unrelatedFaculty)->get(route('homeroom-attendance.admission-slips.print', $slip))->assertForbidden();
         $this->actingAs($unrelatedFaculty)->get(route('homeroom-attendance.admission-slips.document', $slip))->assertForbidden();
     }
+
+    // ── Task 5 coverage ──────────────────────────────────────────────────────
+
+    public function test_admission_slip_pdf_view_renders_offense_subjects_attachment_and_signatories(): void
+    {
+        $adviser = User::factory()->create(['name' => 'Adviser Person']);
+        $teacher = User::factory()->create(['name' => 'Teacher Person']);
+        $registrar = User::factory()->create();
+
+        $slip = AdmissionSlip::create([
+            'student_id' => 1, 'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-20', 'infraction_type' => 'absence',
+            'excused_status' => 'excused', 'offense_count' => 2,
+            'inclusive_start_date' => '2026-08-18', 'inclusive_end_date' => '2026-08-19',
+            'attachment_type' => 'medical_certificate', 'reason' => 'Fever',
+            'subjects_snapshot' => [['subject_name' => 'Math', 'teacher_id' => $teacher->id]],
+            'adviser_id' => $adviser->id,
+            'issued_by' => $registrar->id, 'issued_at' => now(),
+        ]);
+        $slip->setRelation('student', (object) [
+            'lastname' => 'Doe', 'firstname' => 'Jane', 'middlename' => '',
+        ]);
+
+        $html = app(\App\Services\HomeroomAttendance\AdmissionSlipPdfService::class)->renderHtml($slip);
+
+        $this->assertStringContainsString('2 day/s', $html);
+        $this->assertStringContainsString('Math', $html);
+        $this->assertStringContainsString('Teacher Person', $html);
+        $this->assertStringContainsString('Adviser Person', $html);
+        $this->assertStringContainsString('Medical Certificate', $html);
+    }
 }

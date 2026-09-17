@@ -3,6 +3,7 @@
 namespace App\Services\HomeroomAttendance;
 
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Models\User;
 use App\Services\PersonNameFormatter;
 use Mpdf\Mpdf;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -13,23 +14,43 @@ class AdmissionSlipPdfService
     {
     }
 
-    public function render(AdmissionSlip $slip): StreamedResponse
+    public function renderHtml(AdmissionSlip $slip): string
     {
-        $slip->loadMissing(['student', 'section', 'issuedBy']);
+        $slip->loadMissing(['student', 'section', 'issuedBy', 'adviser']);
 
-        $html = view('homeroom-attendance.admission-slip-pdf', [
+        $teacherIds = collect($slip->subjects_snapshot ?? [])->pluck('teacher_id')->unique()->filter();
+        $teacherNames = User::whereIn('id', $teacherIds)->pluck('name', 'id');
+
+        $subjects = collect($slip->subjects_snapshot ?? [])->map(fn ($row) => [
+            'subject_name' => $row['subject_name'],
+            'teacher_name' => $teacherNames->get($row['teacher_id']),
+        ]);
+
+        return view('homeroom-attendance.admission-slip-pdf', [
             'slip'          => $slip,
             'registrarName' => $slip->issuedBy ? $this->nameFormatter->formal($slip->issuedBy) : null,
+            // Deliberately the plain User::name here (not PersonNameFormatter::formal(),
+            // which upper-cases and reorders into "SURNAME FIRST M." — that convention
+            // is reserved for the Registrar's own official signature line above; the
+            // adviser/subject-teacher "Noted by" lines just need a readable name to
+            // match against a physical signature, same as $teacherNames below).
+            'adviserName'   => $slip->adviser?->name,
+            'subjects'      => $subjects,
         ])->render();
+    }
+
+    public function render(AdmissionSlip $slip): StreamedResponse
+    {
+        $html = $this->renderHtml($slip);
 
         $mpdf = new Mpdf([
             'mode'          => 'utf-8',
-            'format'        => [148, 105], // A6 — a small admission slip, not a full page
-            'orientation'   => 'L',
-            'margin_top'    => 6,
-            'margin_bottom' => 6,
-            'margin_left'   => 8,
-            'margin_right'  => 8,
+            'format'        => 'A5',
+            'orientation'   => 'P',
+            'margin_top'    => 8,
+            'margin_bottom' => 8,
+            'margin_left'   => 10,
+            'margin_right'  => 10,
             'tempDir'       => sys_get_temp_dir(),
         ]);
 
