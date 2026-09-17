@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\ErrorReportSubmittedMail;
 use App\Models\ErrorReport;
 use App\Models\User;
+use App\Services\ErrorReportService;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,6 +17,10 @@ class ErrorReportController extends Controller
 {
     // MIS personnel IDs (Junlou=1, Michael=2)
     private const MIS_USER_IDS = [1, 2];
+
+    public function __construct(private ErrorReportService $service)
+    {
+    }
 
     // ── MIS management index ──────────────────────────────────────────────────
 
@@ -45,7 +47,7 @@ class ErrorReportController extends Controller
             );
         }
 
-        $reports = $query->get()->map(fn ($r) => $this->mapReport($r));
+        $reports = $query->get()->map(fn ($r) => $this->service->mapReport($r));
 
         $misList = User::whereIn('id', self::MIS_USER_IDS)->get(['id', 'name']);
 
@@ -68,7 +70,7 @@ class ErrorReportController extends Controller
         $reports = ErrorReport::where('user_id', Auth::id())
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn ($r) => $this->mapReport($r));
+            ->map(fn ($r) => $this->service->mapReport($r));
 
         return Inertia::render('ErrorReports/My', [
             'reports' => $reports,
@@ -89,10 +91,10 @@ class ErrorReportController extends Controller
 
         $screenshotPath = null;
         if (! empty($data['screenshot_b64'])) {
-            $screenshotPath = $this->storeScreenshot($data['screenshot_b64']);
+            $screenshotPath = $this->service->storeScreenshot($data['screenshot_b64']);
         }
 
-        $reportNo = $this->generateReportNo();
+        $reportNo = $this->service->generateReportNo();
 
         $report = ErrorReport::create([
             'report_no'       => $reportNo,
@@ -108,7 +110,7 @@ class ErrorReportController extends Controller
 
         $report->load('reporter:id,name');
 
-        $this->notifyMIS($report);
+        $this->service->notifyMis($report);
 
         return response()->json(['message' => "Error report {$reportNo} submitted. The MIS team will look into it."]);
     }
@@ -171,89 +173,5 @@ class ErrorReportController extends Controller
         $mimeType = Storage::disk('s3')->mimeType($errorReport->screenshot_path) ?: 'image/png';
 
         return response($content, 200)->header('Content-Type', $mimeType);
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private function generateReportNo(): string
-    {
-        $year   = now()->format('Y');
-        $prefix = "ERR-{$year}";
-
-        $seq = ErrorReport::where('report_no', 'like', "{$prefix}-%")
-            ->select(DB::raw("MAX(CAST(SUBSTRING_INDEX(report_no, '-', -1) AS UNSIGNED)) as seq"))
-            ->value('seq') ?? 0;
-
-        return sprintf('%s-%04d', $prefix, $seq + 1);
-    }
-
-    private function storeScreenshot(string $dataUri): ?string
-    {
-        if (! preg_match('/^data:(image\/[a-z+]+);base64,(.+)$/', $dataUri, $matches)) {
-            return null;
-        }
-
-        $mime    = $matches[1];
-        $ext     = match ($mime) {
-            'image/jpeg' => 'jpg',
-            'image/webp' => 'webp',
-            default      => 'png',
-        };
-        $decoded = base64_decode($matches[2]);
-        if ($decoded === false) {
-            return null;
-        }
-
-        $s3Key = 'error-reports/' . now()->format('Y/m') . '/' . Auth::id() . '_' . time() . '.' . $ext;
-        Storage::disk('s3')->put($s3Key, $decoded);
-
-        return $s3Key;
-    }
-
-    private function notifyMIS(ErrorReport $report): void
-    {
-        $misUsers = User::whereIn('id', self::MIS_USER_IDS)->get();
-
-        foreach ($misUsers as $mis) {
-            try {
-                Mail::to($mis->email)->queue(new ErrorReportSubmittedMail($report));
-            } catch (\Throwable $e) {
-                logger()->error('Failed to send error report email', ['user_id' => $mis->id, 'error' => $e->getMessage()]);
-            }
-
-            try {
-                NotificationService::notifyUser(
-                    $mis,
-                    'Error Report',
-                    $report->report_no,
-                    'New report submitted by ' . ($report->reporter?->name ?? 'a user'),
-                    route('error-reports.index'),
-                );
-            } catch (\Throwable $e) {
-                logger()->error('Failed to send error report notification', ['mis_id' => $mis->id, 'error' => $e->getMessage()]);
-            }
-        }
-    }
-
-    private function mapReport(ErrorReport $r): array
-    {
-        return [
-            'id'              => $r->id,
-            'report_no'       => $r->report_no,
-            'title'           => $r->title,
-            'description'     => $r->description,
-            'page_url'        => $r->page_url,
-            'browser_info'    => $r->browser_info,
-            'has_screenshot'  => (bool) $r->screenshot_path,
-            'screenshot_url'  => $r->screenshot_path ? route('error-reports.screenshot', $r->id) : null,
-            'status'          => $r->status,
-            'priority'        => $r->priority,
-            'assigned_to'     => $r->assigned_to,
-            'assignee_name'   => $r->assignee?->name,
-            'action_taken'    => $r->action_taken,
-            'resolved_at'     => $r->resolved_at?->toIso8601String(),
-            'created_at'      => $r->created_at->toIso8601String(),
-            'reporter'        => $r->reporter ? ['id' => $r->reporter->id, 'name' => $r->reporter->name, 'position' => $r->reporter->position ?? null] : null,
-        ];
     }
 }
