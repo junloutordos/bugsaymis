@@ -2,9 +2,30 @@
 
 namespace Tests\Feature\HomeroomAttendance;
 
+use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\ClassRecordAttendanceDate;
+use App\Models\ClassRecord\ClassRecordAttendanceRecord;
+use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\ClassRecord\GradingOption;
+use App\Models\FacultyLoading\AcademicTerm;
+use App\Models\FacultyLoading\Designation;
+use App\Models\FacultyLoading\DesignationCategory;
+use App\Models\FacultyLoading\FacultyLoad;
+use App\Models\FacultyLoading\LoadAssignment;
+use App\Models\FacultyLoading\SchoolYear;
+use App\Models\FacultyLoading\Section;
+use App\Models\FacultyLoading\Subject;
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Models\HomeroomAttendance\AttendanceDate;
+use App\Models\HomeroomAttendance\AttendanceRecord;
+use App\Models\Registrar\StudentEnrollment;
+use App\Models\Student;
 use App\Models\User;
+use App\Services\HomeroomAttendance\AdmissionSlipService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -12,30 +33,154 @@ class AdmissionSlipTest extends TestCase
 {
     use RefreshDatabase;
 
+    private SchoolYear $sy;
+
+    private AcademicTerm $term;
+
+    private GradingOption $option;
+
+    private Section $section;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->sy = SchoolYear::create([
+            'name' => '2025-2026', 'start_date' => '2025-08-01', 'end_date' => '2026-06-30',
+            'is_current' => true, 'status' => 'active',
+        ]);
+        $this->term = AcademicTerm::create([
+            'school_year_id' => $this->sy->id, 'name' => '1st Semester', 'term_type' => '1st_semester',
+            'start_date' => '2025-08-01', 'end_date' => '2025-12-31', 'is_current' => true,
+        ]);
+        $this->option = GradingOption::create(['name' => 'Default', 'is_active' => true]);
+        $this->section = Section::create([
+            'levelid' => 8, 'sectionname' => 'Section-'.uniqid(), 'syid' => $this->sy->id,
+            'school_year_id' => $this->sy->id, 'is_active' => true,
+        ]);
+    }
+
+    private function makeSubject(string $name = 'Subject 1'): Subject
+    {
+        return Subject::create([
+            'school_year_id' => $this->sy->id, 'code' => 'SUBJ-'.uniqid(), 'name' => $name,
+            'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture',
+            'grade_level' => 8, 'sessions_per_week' => 5, 'minutes_per_session' => 60, 'is_active' => true,
+        ]);
+    }
+
+    private function makeClassRecord(User $teacher, string $subjectName = 'Subject 1'): ClassRecord
+    {
+        $subject = $this->makeSubject($subjectName);
+
+        return ClassRecord::create([
+            'subject_id' => $subject->id, 'section_id' => $this->section->id,
+            'grading_option_id' => $this->option->id, 'school_year_id' => $this->sy->id,
+            'school_year' => $this->sy->name, 'subject_name' => $subject->name,
+            'year_level_section' => "G-{$this->section->levelid} {$this->section->sectionname}",
+            'teacher_id' => $teacher->id, 'status' => 'draft',
+        ]);
+    }
+
+    private function makeStudent(): Student
+    {
+        $id = DB::table('students')->insertGetId([
+            'lastname' => 'Doe', 'firstname' => 'Jane', 'middlename' => '', 'sex' => 'F', 'batch' => '2026',
+        ]);
+
+        return Student::find($id);
+    }
+
+    /**
+     * Enrolls the student in the section (once per student per section/year
+     * — StudentEnrollment has a unique constraint on student+school_year)
+     * and adds them to this one class record's quarter roster. A student
+     * with multiple subjects needs one StudentEnrollment total but one
+     * ClassRecordStudent row per subject's quarter — use addToRoster() for
+     * the second and later quarters.
+     */
+    private function enroll(Student $student, ClassRecordQuarter $quarter): ClassRecordStudent
+    {
+        StudentEnrollment::firstOrCreate(
+            ['student_id' => $student->id, 'section_id' => $this->section->id, 'school_year_id' => $this->sy->id],
+            ['status' => 'enrolled', 'grade_level' => $this->section->levelid, 'enrollment_date' => '2025-08-01'],
+        );
+
+        return $this->addToRoster($student, $quarter);
+    }
+
+    private function addToRoster(Student $student, ClassRecordQuarter $quarter): ClassRecordStudent
+    {
+        return ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'student_id' => $student->id,
+            'family_name' => $student->lastname, 'given_name' => $student->firstname,
+            'sequence_number' => 1, 'is_active' => true,
+        ]);
+    }
+
+    private function quarterFor(ClassRecord $record): ClassRecordQuarter
+    {
+        return ClassRecordQuarter::create([
+            'class_record_id' => $record->id, 'grading_option_id' => $this->option->id, 'quarter' => 1, 'is_locked' => false,
+        ]);
+    }
+
+    private function makeHomeroomRecord(Student $student, string $date, string $status, ?User $adviser = null): AttendanceRecord
+    {
+        $adviser ??= User::factory()->create();
+
+        $attendanceDate = AttendanceDate::firstOrCreate(
+            ['section_id' => $this->section->id, 'date' => $date],
+            ['school_year_id' => $this->sy->id, 'taken_by' => $adviser->id],
+        );
+
+        return AttendanceRecord::create([
+            'homeroom_attendance_date_id' => $attendanceDate->id,
+            'student_id' => $student->id,
+            'status' => $status,
+        ]);
+    }
+
+    private function assignAdviser(User $user, Section $section): LoadAssignment
+    {
+        $category = DesignationCategory::firstOrCreate(
+            ['code' => 'HR_ADV'],
+            ['name' => 'HR_ADV', 'is_active' => true],
+        );
+        $designation = Designation::create([
+            'designation_category_id' => $category->id, 'section_id' => $section->id,
+            'code' => 'HRA-'.uniqid(), 'name' => 'HR Adviser', 'load_units' => 3,
+            'assignment_type' => 'admin', 'is_active' => true,
+        ]);
+        $facultyLoad = FacultyLoad::create([
+            'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
+        ]);
+
+        return LoadAssignment::create([
+            'faculty_load_id' => $facultyLoad->id, 'user_id' => $user->id,
+            'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
+            'assignment_type' => 'admin', 'section_id' => $section->id, 'load_units' => 3,
+            'description' => 'HR Adviser', 'designation_id' => $designation->id,
+        ]);
+    }
+
+    // ── Task 1/2 coverage ────────────────────────────────────────────────────
+
     public function test_new_form_fields_exist_on_class_admission_slips(): void
     {
         $this->assertTrue(Schema::hasColumns('class_admission_slips', [
-            'offense_count',
-            'inclusive_start_date',
-            'inclusive_end_date',
-            'attachment_type',
-            'subjects_snapshot',
-            'adviser_id',
-            'notified_user_ids',
+            'offense_count', 'inclusive_start_date', 'inclusive_end_date', 'attachment_type',
+            'subjects_snapshot', 'adviser_id', 'notified_user_ids',
         ]));
     }
 
     public function test_admission_slip_exposes_offense_unit_and_attachment_type_labels(): void
     {
         $slip = AdmissionSlip::create([
-            'student_id' => 1,
-            'section_id' => 1,
-            'infraction_date' => '2026-08-06',
-            'infraction_type' => 'tardy',
-            'excused_status' => 'excused',
+            'student_id' => 1, 'section_id' => 1, 'infraction_date' => '2026-08-06',
+            'infraction_type' => 'tardy', 'excused_status' => 'excused',
             'attachment_type' => 'medical_certificate',
-            'issued_by' => User::factory()->create()->id,
-            'issued_at' => now(),
+            'issued_by' => User::factory()->create()->id, 'issued_at' => now(),
         ]);
 
         $this->assertSame('min/s', $slip->offense_unit_label);
@@ -45,18 +190,144 @@ class AdmissionSlipTest extends TestCase
     public function test_admission_slip_notified_user_ids_cast_to_array(): void
     {
         $slip = AdmissionSlip::create([
-            'student_id' => 1,
-            'section_id' => 1,
-            'infraction_date' => '2026-08-06',
-            'infraction_type' => 'absence',
-            'excused_status' => 'unexcused',
+            'student_id' => 1, 'section_id' => 1, 'infraction_date' => '2026-08-06',
+            'infraction_type' => 'absence', 'excused_status' => 'unexcused',
             'notified_user_ids' => [5, 9],
-            'issued_by' => User::factory()->create()->id,
-            'issued_at' => now(),
+            'issued_by' => User::factory()->create()->id, 'issued_at' => now(),
         ]);
 
         $slip->refresh();
 
         $this->assertSame([5, 9], $slip->notified_user_ids);
+    }
+
+    // ── Task 3 coverage ──────────────────────────────────────────────────────
+
+    public function test_issue_whole_day_absence_captures_subjects_adviser_and_notified_ids(): void
+    {
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $mathTeacher = User::factory()->create();
+        $mathRecord = $this->makeClassRecord($mathTeacher, 'Math');
+        $mathQuarter = $this->quarterFor($mathRecord);
+
+        $scienceTeacher = User::factory()->create();
+        $scienceRecord = $this->makeClassRecord($scienceTeacher, 'Science');
+        $scienceQuarter = $this->quarterFor($scienceRecord);
+
+        $registrar = User::factory()->create();
+        $student = $this->makeStudent();
+        $mathStudent = $this->enroll($student, $mathQuarter);
+        $scienceStudent = $this->addToRoster($student, $scienceQuarter);
+
+        $mathDate = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $mathQuarter->id, 'date' => '2026-08-10', 'sort_order' => 1]);
+        $scienceDate = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $scienceQuarter->id, 'date' => '2026-08-10', 'sort_order' => 1]);
+
+        ClassRecordAttendanceRecord::create(['class_record_attendance_date_id' => $mathDate->id, 'class_record_student_id' => $mathStudent->id, 'status' => 'absent', 'excused_status' => 'n_a']);
+        ClassRecordAttendanceRecord::create(['class_record_attendance_date_id' => $scienceDate->id, 'class_record_student_id' => $scienceStudent->id, 'status' => 'absent', 'excused_status' => 'n_a']);
+        $this->makeHomeroomRecord($student, '2026-08-10', 'absent', $adviser);
+
+        $slip = app(AdmissionSlipService::class)->issue([
+            'student_id' => $student->id,
+            'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-10',
+            'infraction_type' => 'absence',
+            'excused_status' => 'excused',
+            'offense_count' => 1,
+        ], $registrar->id, $this->term->id);
+
+        $subjectNames = collect($slip->subjects_snapshot)->pluck('subject_name')->sort()->values()->all();
+        $this->assertSame(['Math', 'Science'], $subjectNames);
+        $this->assertSame($adviser->id, $slip->adviser_id);
+        $this->assertEqualsCanonicalizing(
+            [$adviser->id, $mathTeacher->id, $scienceTeacher->id],
+            $slip->notified_user_ids
+        );
+    }
+
+    public function test_issue_cut_class_captures_only_the_asserting_teacher(): void
+    {
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher, 'PE');
+        $quarter = $this->quarterFor($record);
+        $registrar = User::factory()->create();
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-11', 'sort_order' => 1]);
+
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id, 'class_record_student_id' => $crStudent->id,
+            'status' => 'cut_class', 'excused_status' => 'n_a',
+        ]);
+
+        $slip = app(AdmissionSlipService::class)->issue([
+            'student_id' => $student->id,
+            'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-11',
+            'infraction_type' => 'cut_class',
+            'excused_status' => 'unexcused',
+        ], $registrar->id, $this->term->id);
+
+        $this->assertSame([['subject_name' => 'PE', 'teacher_id' => $teacher->id]], $slip->subjects_snapshot);
+        $this->assertEqualsCanonicalizing([$adviser->id, $teacher->id], $slip->notified_user_ids);
+    }
+
+    public function test_issue_notifies_adviser_and_subject_teacher_in_app(): void
+    {
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher, 'PE');
+        $quarter = $this->quarterFor($record);
+        $registrar = User::factory()->create();
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-12', 'sort_order' => 1]);
+
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id, 'class_record_student_id' => $crStudent->id,
+            'status' => 'cut_class', 'excused_status' => 'n_a',
+        ]);
+
+        $slip = app(AdmissionSlipService::class)->issue([
+            'student_id' => $student->id,
+            'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-12',
+            'infraction_type' => 'cut_class',
+            'excused_status' => 'unexcused',
+        ], $registrar->id, $this->term->id);
+
+        $this->assertSame(1, DatabaseNotification::where('notifiable_id', $adviser->id)->count());
+        $this->assertSame(1, DatabaseNotification::where('notifiable_id', $teacher->id)->count());
+        $notification = DatabaseNotification::where('notifiable_id', $teacher->id)->first();
+        $this->assertSame('Class Admission Slip', $notification->data['request_type']);
+        $this->assertStringContainsString((string) $slip->id, $notification->data['reference_no']);
+    }
+
+    public function test_pending_includes_subjects_preview_for_whole_day_infraction(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher, 'Filipino');
+        $quarter = $this->quarterFor($record);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-13', 'sort_order' => 1]);
+
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id, 'class_record_student_id' => $crStudent->id,
+            'status' => 'tardy', 'excused_status' => 'n_a',
+        ]);
+        $this->makeHomeroomRecord($student, '2026-08-13', 'tardy');
+
+        $pending = app(AdmissionSlipService::class)->pending($this->section->id);
+        $item = $pending->firstWhere('student_id', $student->id);
+
+        $this->assertNotNull($item);
+        $this->assertSame(['Filipino'], $item['subjects']);
     }
 }

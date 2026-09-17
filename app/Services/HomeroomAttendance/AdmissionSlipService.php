@@ -6,15 +6,21 @@ use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AttendanceRecord;
 use App\Models\Student;
+use App\Models\User;
+use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
+use App\Services\NotificationService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * School Registrar workflow: a student returning from an absence, tardy, or
  * cut class needs a Class Admission Slip before being let back into class
- * (CIM 7.0 policy 3.7). Issuing the slip records Excused/Unexcused and links
+ * (CIM 7.0 policy 3.7). Issuing the slip records Excused/Unexcused, links
  * back to the originating attendance row(s) so the monthly report picks up
- * the right classification automatically.
+ * the right classification automatically, captures which subjects/teachers
+ * and homeroom adviser are concerned (for the printed "SUBJECT/S" and
+ * "Noted by" lines), and notifies all of them in-app.
  *
  * Cut Class (CIM 3.6/3.6.2) can only be witnessed by the subject teacher —
  * the student is on campus but skips or leaves that specific class period —
@@ -30,6 +36,10 @@ use Illuminate\Support\Facades\DB;
  */
 class AdmissionSlipService
 {
+    public function __construct(private AdvisoryScheduleScopeService $advisoryScope)
+    {
+    }
+
     /** Infractions still awaiting a slip — whole-day (homeroom), teacher-asserted cut class, and detected mismatch, newest first. */
     public function pending(int $sectionId): Collection
     {
@@ -39,14 +49,22 @@ class AdmissionSlipService
             ->whereHas('attendanceDate', fn ($q) => $q->where('section_id', $sectionId))
             ->with(['attendanceDate', 'student'])
             ->get()
-            ->map(fn (AttendanceRecord $r) => [
-                'type' => 'homeroom',
-                'reference_id' => $r->id,
-                'student_id' => $r->student_id,
-                'student_name' => trim("{$r->student->lastname}, {$r->student->firstname} {$r->student->middlename}"),
-                'date' => $r->attendanceDate->date->toDateString(),
-                'infraction_type' => $r->status === 'absent' ? 'absence' : $r->status,
-            ]);
+            ->map(function (AttendanceRecord $r) {
+                $infractionType = $r->status === 'absent' ? 'absence' : $r->status;
+                $wholeDayStatus = $infractionType === 'absence' ? 'absent' : 'tardy';
+                $date = $r->attendanceDate->date->toDateString();
+
+                return [
+                    'type' => 'homeroom',
+                    'reference_id' => $r->id,
+                    'student_id' => $r->student_id,
+                    'student_name' => trim("{$r->student->lastname}, {$r->student->firstname} {$r->student->middlename}"),
+                    'date' => $date,
+                    'infraction_type' => $infractionType,
+                    'subjects' => $this->subjectTeacherRows($r->student_id, $date, $wholeDayStatus)
+                        ->pluck('subject_name')->unique()->values()->all(),
+                ];
+            });
 
         return $homeroom
             ->concat($this->pendingAssertedCutClass($sectionId))
@@ -66,7 +84,7 @@ class AdmissionSlipService
             ->where('cr.section_id', $sectionId)
             ->where('car.status', 'cut_class')
             ->where('car.excused_status', 'n_a')
-            ->select('car.id as class_record_attendance_record_id', 'crs.student_id', 'cad.date')
+            ->select('car.id as class_record_attendance_record_id', 'crs.student_id', 'cad.date', 'cr.subject_name')
             ->distinct()
             ->get();
 
@@ -79,6 +97,8 @@ class AdmissionSlipService
         $rows = DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
             ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
             ->join('homeroom_attendance_dates as had', function ($join) use ($sectionId) {
                 $join->on('had.date', '=', 'cad.date')->where('had.section_id', '=', $sectionId);
             })
@@ -89,14 +109,14 @@ class AdmissionSlipService
             ->where('car.status', 'absent')
             ->where('car.excused_status', 'n_a')
             ->whereIn('har.status', ['present', 'tardy'])
-            ->select('car.id as class_record_attendance_record_id', 'crs.student_id', 'cad.date')
+            ->select('car.id as class_record_attendance_record_id', 'crs.student_id', 'cad.date', 'cr.subject_name')
             ->distinct()
             ->get();
 
         return $this->mapCuttingRows($rows, 'cutting_suspected');
     }
 
-    /** @param Collection<int, object{class_record_attendance_record_id:int, student_id:int, date:string}> $rows */
+    /** @param Collection<int, object{class_record_attendance_record_id:int, student_id:int, date:string, subject_name:string}> $rows */
     private function mapCuttingRows(Collection $rows, string $infractionType): Collection
     {
         if ($rows->isEmpty()) {
@@ -114,12 +134,38 @@ class AdmissionSlipService
                 : 'Unknown Student',
             'date' => $row->date,
             'infraction_type' => $infractionType,
+            'subjects' => [$row->subject_name],
         ]);
     }
 
-    public function issue(array $data, int $issuedByUserId): AdmissionSlip
+    /**
+     * Subject/teacher rows still unresolved for one student on one date and
+     * status — the source for both the pending-list subjects preview and
+     * the issue()-time subjects/notified-teacher snapshot. Deliberately a
+     * raw join (matching the rest of this file) since
+     * ClassRecordAttendanceRecord has no direct Eloquent relation reaching
+     * class_records — see ClassRecordAttendanceRecord's own doc comment.
+     *
+     * @return Collection<int, object{record_id:int, subject_name:string, teacher_id:int}>
+     */
+    private function subjectTeacherRows(int $studentId, string $date, string $status): Collection
     {
-        return DB::transaction(function () use ($data, $issuedByUserId) {
+        return DB::table('class_record_attendance_records as car')
+            ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
+            ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
+            ->where('crs.student_id', $studentId)
+            ->where('cad.date', $date)
+            ->where('car.status', $status)
+            ->where('car.excused_status', 'n_a')
+            ->select('car.id as record_id', 'cr.subject_name', 'cr.teacher_id')
+            ->get();
+    }
+
+    public function issue(array $data, int $issuedByUserId, int $academicTermId): AdmissionSlip
+    {
+        $slip = DB::transaction(function () use ($data, $issuedByUserId, $academicTermId) {
             $slip = AdmissionSlip::create([
                 'student_id' => $data['student_id'],
                 'section_id' => $data['section_id'],
@@ -127,42 +173,25 @@ class AdmissionSlipService
                 'infraction_type' => $data['infraction_type'],
                 'excused_status' => $data['excused_status'],
                 'reason' => $data['reason'] ?? null,
+                'offense_count' => $data['offense_count'] ?? null,
+                'inclusive_start_date' => $data['inclusive_start_date'] ?? $data['infraction_date'],
+                'inclusive_end_date' => $data['inclusive_end_date'] ?? $data['infraction_date'],
+                'attachment_type' => $data['attachment_type'] ?? null,
                 'supporting_document_path' => $data['supporting_document_path'] ?? null,
                 'issued_by' => $issuedByUserId,
                 'issued_at' => now(),
             ]);
 
-            if ($data['infraction_type'] === 'cut_class') {
-                // Teacher-asserted — the specific subject row(s) already
-                // carry status = 'cut_class' directly, no status remap needed.
-                $updated = ClassRecordAttendanceRecord::whereHas(
-                    'attendanceDate',
-                    fn ($q) => $q->where('date', $data['infraction_date']),
-                )
-                    ->whereHas('student', fn ($q) => $q->where('student_id', $data['student_id']))
-                    ->where('status', 'cut_class')
-                    ->where('excused_status', 'n_a')
-                    ->update([
-                        'excused_status' => $data['excused_status'],
-                        'admission_slip_id' => $slip->id,
-                    ]);
-                abort_if($updated === 0, 422, 'This Cut Class incident has already been resolved.');
-            } elseif ($data['infraction_type'] === 'cutting_suspected') {
-                // Detected mismatch — only the specific mismatched subject
-                // row(s) for this date — the homeroom record correctly stays
-                // Present/Tardy.
-                $updated = ClassRecordAttendanceRecord::whereHas(
-                    'attendanceDate',
-                    fn ($q) => $q->where('date', $data['infraction_date']),
-                )
-                    ->whereHas('student', fn ($q) => $q->where('student_id', $data['student_id']))
-                    ->where('status', 'absent')
-                    ->where('excused_status', 'n_a')
-                    ->update([
-                        'excused_status' => $data['excused_status'],
-                        'admission_slip_id' => $slip->id,
-                    ]);
-                abort_if($updated === 0, 422, 'This suspected Cut Class incident has already been resolved.');
+            if (in_array($data['infraction_type'], ['cut_class', 'cutting_suspected'], true)) {
+                $subjectStatus = $data['infraction_type'] === 'cut_class' ? 'cut_class' : 'absent';
+                $rows = $this->subjectTeacherRows($data['student_id'], $data['infraction_date'], $subjectStatus);
+
+                abort_if($rows->isEmpty(), 422, $data['infraction_type'] === 'cut_class'
+                    ? 'This Cut Class incident has already been resolved.'
+                    : 'This suspected Cut Class incident has already been resolved.');
+
+                ClassRecordAttendanceRecord::whereIn('id', $rows->pluck('record_id'))
+                    ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
             } else {
                 $wholeDayStatus = $data['infraction_type'] === 'absence' ? 'absent' : 'tardy';
 
@@ -171,27 +200,67 @@ class AdmissionSlipService
                     fn ($q) => $q->where('section_id', $data['section_id'])->where('date', $data['infraction_date']),
                 )
                     ->where('student_id', $data['student_id'])
-                    ->update([
-                        'excused_status' => $data['excused_status'],
-                        'admission_slip_id' => $slip->id,
-                    ]);
+                    ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
 
-                // Carry the same determination through every subject record
-                // for that date — they should already mirror this status via
-                // SubjectAttendanceSyncService.
-                ClassRecordAttendanceRecord::whereHas(
-                    'attendanceDate',
-                    fn ($q) => $q->where('date', $data['infraction_date']),
-                )
-                    ->whereHas('student', fn ($q) => $q->where('student_id', $data['student_id']))
-                    ->where('status', $wholeDayStatus)
-                    ->update([
-                        'excused_status' => $data['excused_status'],
-                        'admission_slip_id' => $slip->id,
-                    ]);
+                $rows = $this->subjectTeacherRows($data['student_id'], $data['infraction_date'], $wholeDayStatus);
+
+                if ($rows->isNotEmpty()) {
+                    ClassRecordAttendanceRecord::whereIn('id', $rows->pluck('record_id'))
+                        ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
+                }
             }
+
+            $subjectsSnapshot = $rows
+                ->unique(fn ($r) => $r->subject_name.'|'.$r->teacher_id)
+                ->map(fn ($r) => ['subject_name' => $r->subject_name, 'teacher_id' => (int) $r->teacher_id])
+                ->values()->all();
+
+            $adviserId = $this->advisoryScope
+                ->adviserUserIdsBySection($academicTermId, [$data['section_id']])
+                ->get($data['section_id']);
+
+            $notifiedUserIds = collect([$adviserId])
+                ->concat($rows->pluck('teacher_id'))
+                ->filter()
+                ->unique()
+                ->map(fn ($id) => (int) $id)
+                ->values()->all();
+
+            $slip->update([
+                'subjects_snapshot' => $subjectsSnapshot,
+                'adviser_id' => $adviserId,
+                'notified_user_ids' => $notifiedUserIds,
+            ]);
 
             return $slip;
         });
+
+        $this->notifyRecipients($slip);
+
+        return $slip;
+    }
+
+    private function notifyRecipients(AdmissionSlip $slip): void
+    {
+        if (empty($slip->notified_user_ids)) {
+            return;
+        }
+
+        $student = Student::find($slip->student_id);
+        $studentName = $student
+            ? trim("{$student->lastname}, {$student->firstname} {$student->middlename}")
+            : 'Unknown Student';
+        $formattedDate = Carbon::parse($slip->infraction_date)->format('M j, Y');
+
+        foreach (User::whereIn('id', $slip->notified_user_ids)->get() as $user) {
+            NotificationService::notifyUser(
+                user: $user,
+                requestType: 'Class Admission Slip',
+                referenceNo: 'Slip #'.$slip->id,
+                newStatus: ucfirst($slip->excused_status),
+                url: route('homeroom-attendance.admission-slips.print', $slip),
+                remarks: "{$studentName} — {$slip->infraction_type_label} ({$formattedDate})",
+            );
+        }
     }
 }

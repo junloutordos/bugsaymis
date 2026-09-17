@@ -8,6 +8,7 @@ use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\ClassRecord\ClassRecordStudent;
 use App\Models\ClassRecord\GradingOption;
+use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
@@ -37,6 +38,8 @@ class CutClassIntegrationTest extends TestCase
 
     private SchoolYear $sy;
 
+    private AcademicTerm $term;
+
     private GradingOption $option;
 
     private Section $section;
@@ -48,6 +51,10 @@ class CutClassIntegrationTest extends TestCase
         $this->sy = SchoolYear::create([
             'name' => '2025-2026', 'start_date' => '2025-08-01', 'end_date' => '2026-06-30',
             'is_current' => true, 'status' => 'active',
+        ]);
+        $this->term = AcademicTerm::create([
+            'school_year_id' => $this->sy->id, 'name' => '1st Semester', 'term_type' => '1st_semester',
+            'start_date' => '2025-08-01', 'end_date' => '2025-12-31', 'is_current' => true,
         ]);
         $this->option = GradingOption::create(['name' => 'Default', 'is_active' => true]);
         $this->section = Section::create([
@@ -225,7 +232,7 @@ class CutClassIntegrationTest extends TestCase
             'infraction_date' => '2026-08-06',
             'infraction_type' => 'cut_class',
             'excused_status' => 'unexcused',
-        ], $registrar->id);
+        ], $registrar->id, $this->term->id);
 
         $this->assertSame('cut_class', $slip->infraction_type);
         $this->assertSame('Cut Class', $slip->infraction_type_label);
@@ -312,7 +319,7 @@ class CutClassIntegrationTest extends TestCase
                 'infraction_date' => '2026-06-03',
                 'infraction_type' => 'cut_class',
                 'excused_status' => 'unexcused',
-            ], $registrar->id);
+            ], $registrar->id, $this->term->id);
 
             $this->fail('Expected the stale Registrar action to be rejected.');
         } catch (HttpException $exception) {
