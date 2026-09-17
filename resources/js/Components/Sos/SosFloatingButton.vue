@@ -149,17 +149,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400"
-    aria-label="SOS Emergency"
-    @click="openPicker"
-    @pointerdown="startSilentPress"
-    @pointerup="cancelSilentPress"
-    @pointerleave="cancelSilentPress"
-  >
-    <ExclamationTriangleIcon class="h-6 w-6" />
-  </button>
+  <div class="fixed right-0 top-1/2 z-40 -translate-y-1/2">
+    <button
+      type="button"
+      class="sos-clip group relative flex w-10 flex-col items-center justify-center gap-2 rounded-l-2xl bg-gradient-to-b from-red-500 via-red-600 to-red-700 py-5 text-white shadow-lg shadow-red-900/30 ring-1 ring-white/10 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:w-16 hover:py-7 hover:shadow-xl hover:shadow-red-900/40 focus:outline-none focus-visible:w-16 focus-visible:py-7 focus-visible:ring-2 focus-visible:ring-red-300 motion-reduce:transition-none"
+      aria-label="SOS Emergency"
+      @click="openPicker"
+      @pointerdown="startSilentPress"
+      @pointerup="cancelSilentPress"
+      @pointerleave="cancelSilentPress"
+    >
+      <ExclamationTriangleIcon class="h-4 w-4 shrink-0 transition-all duration-300 group-hover:h-5 group-hover:w-5" aria-hidden="true" />
+      <span class="sos-vertical-text text-[11px] font-bold tracking-widest transition-all duration-300 group-hover:text-sm">SOS</span>
+    </button>
+  </div>
 
   <div v-if="pickerOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
     <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
@@ -209,3 +212,31 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.sos-vertical-text {
+  writing-mode: vertical-rl;
+}
+
+.sos-clip::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(220, 38, 38, 0.45);
+  filter: blur(10px);
+  animation: sos-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes sos-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.96); }
+  50% { opacity: 0.75; transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sos-clip::before {
+    animation: none;
+  }
+}
+</style>
