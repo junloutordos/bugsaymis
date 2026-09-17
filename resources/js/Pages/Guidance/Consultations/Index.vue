@@ -948,7 +948,7 @@ function openSessionReport(c) {
     client_name:            c.requestor_name ?? '',
     client_age:             null,
     client_sex:             '',
-    grade_section:          '',
+    grade_section:          c.grade_section ?? '',
     batch:                  '',
     referral_strategies:    strategy,
     concern:                c.concern ?? '',

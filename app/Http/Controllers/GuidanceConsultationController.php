@@ -746,12 +746,63 @@ class GuidanceConsultationController extends Controller
         }
     }
 
+    /**
+     * Resolve a student's current "Grade — Section" string from
+     * StudentSectionResolver, falling back to legacy direct student fields.
+     */
+    private function resolveGradeSection(?int $requestorId): string
+    {
+        if (empty($requestorId)) {
+            return '';
+        }
+
+        $student = DB::table('students')->where('id', $requestorId)->first();
+        if (! $student) {
+            return '';
+        }
+
+        $grade = '';
+        $sectionName = '';
+
+        $sectionStudent = app(\App\Services\StudentSectionResolver::class)->latestForStudent($student->id);
+
+        if ($sectionStudent) {
+            $levelId = $sectionStudent->levelid ?? null;
+            if (! empty($levelId)) {
+                $grade = 'Grade ' . $levelId;
+            }
+
+            if (! empty($sectionStudent->sectionid)) {
+                $section = DB::table('sections')->where('id', $sectionStudent->sectionid)->first();
+                if ($section) {
+                    foreach (['sectionname', 'section_name', 'name', 'section'] as $column) {
+                        if (isset($section->$column) && $section->$column !== null && $section->$column !== '') {
+                            $sectionName = $section->$column;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fallback to direct student fields if not found from section tables
+        if ($grade === '' && isset($student->grade) && $student->grade !== null && $student->grade !== '') {
+            $grade = is_numeric($student->grade) ? ('Grade ' . $student->grade) : $student->grade;
+        }
+        if ($sectionName === '' && isset($student->section) && $student->section !== null && $student->section !== '') {
+            $sectionName = $student->section;
+        }
+
+        return trim($grade . ($sectionName ? ' ' . $sectionName : ''));
+    }
+
     private function resolveConsultationRow(GuidanceConsultation $row): array
     {
         $r = $row->toArray();
         $r['requestor_name']          = null;
         $r['assigned_personnel_name'] = null;
         $r['referred_by_name']        = null;
+        $r['grade_section']           = $this->resolveGradeSection($row->requestor_id);
 
         $student = DB::table('students')->where('id', $row->requestor_id)->first();
         if ($student) {
@@ -815,40 +866,7 @@ class GuidanceConsultationController extends Controller
                 } else {
                     $studentName = $student->name ?? null;
                 }
-                // Resolve grade & section similar to Clinic consultations
-                $grade = '';
-                $sectionName = '';
-
-                $sectionStudent = app(\App\Services\StudentSectionResolver::class)->latestForStudent($student->id);
-
-                if ($sectionStudent) {
-                    $levelId = $sectionStudent->levelid ?? null;
-                    if (! empty($levelId)) {
-                        $grade = 'Grade ' . $levelId;
-                    }
-
-                    if (! empty($sectionStudent->sectionid)) {
-                        $section = DB::table('sections')->where('id', $sectionStudent->sectionid)->first();
-                        if ($section) {
-                            foreach (['sectionname', 'section_name', 'name', 'section'] as $column) {
-                                if (isset($section->$column) && $section->$column !== null && $section->$column !== '') {
-                                    $sectionName = $section->$column;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Fallback to direct student fields if not found from section tables
-                if ($grade === '' && isset($student->grade) && $student->grade !== null && $student->grade !== '') {
-                    $grade = is_numeric($student->grade) ? ('Grade ' . $student->grade) : $student->grade;
-                }
-                if ($sectionName === '' && isset($student->section) && $student->section !== null && $student->section !== '') {
-                    $sectionName = $student->section;
-                }
-
-                $gradeSection = trim($grade . ($sectionName ? ' ' . $sectionName : ''));
+                $gradeSection = $this->resolveGradeSection($consult->requestor_id);
             } else {
                 $userRow = DB::table('users')->where('id', $consult->requestor_id)->first();
                 if ($userRow) {

@@ -28,7 +28,7 @@
         </AppFilterBar>
 
         <!-- Table -->
-        <AppTable :is-empty="!displayedReports.length" :skeleton-cols="8">
+        <AppTable :is-empty="!displayed.length" :skeleton-cols="8">
           <template #head>
             <tr>
               <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">CS No.</th>
@@ -42,7 +42,7 @@
             </tr>
           </template>
 
-          <tr v-for="r in displayedReports" :key="r.id" class="hover:bg-slate-50 transition-colors">
+          <tr v-for="r in displayed" :key="r.id" class="hover:bg-slate-50 transition-colors">
             <td class="px-4 py-2.5 font-mono text-xs text-indigo-700 font-semibold">{{ r.cs_no }}</td>
             <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">{{ fmtDate(r.date_filed) }}</td>
             <td class="px-4 py-2.5 text-slate-500">{{ r.school_year }}</td>
@@ -53,15 +53,19 @@
             </td>
             <td class="px-4 py-2.5 text-slate-600">{{ r.accomplished_by_user?.name ?? '—' }}</td>
             <td class="px-4 py-2.5">
-              <div class="flex items-center gap-2">
-                <button @click="openEdit(r)" class="text-xs text-indigo-600 hover:underline font-medium">Edit</button>
-                <a :href="`/guidance/session-reports/${r.id}/print`" target="_blank" class="text-xs text-slate-500 hover:underline font-medium">Print</a>
+              <div class="flex items-center gap-1.5">
+                <AppIconButton label="Edit" size="sm" @click="openEdit(r)">
+                  <PencilIcon class="h-4 w-4" />
+                </AppIconButton>
+                <AppIconButton label="Print" size="sm" @click="printReport(r)">
+                  <PrinterIcon class="h-4 w-4" />
+                </AppIconButton>
               </div>
             </td>
           </tr>
 
           <template #mobileCard>
-            <div v-for="r in displayedReports" :key="r.id" class="p-4 space-y-2">
+            <div v-for="r in displayed" :key="r.id" class="p-4 space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <p class="font-mono text-xs text-indigo-700 font-semibold">{{ r.cs_no }}</p>
@@ -75,9 +79,13 @@
               </div>
               <div class="flex items-center justify-between pt-1">
                 <span class="text-xs text-slate-400">{{ r.accomplished_by_user?.name ?? '—' }}</span>
-                <div class="flex items-center gap-3">
-                  <button @click="openEdit(r)" class="text-xs text-indigo-600 hover:underline font-medium">Edit</button>
-                  <a :href="`/guidance/session-reports/${r.id}/print`" target="_blank" class="text-xs text-slate-500 hover:underline font-medium">Print</a>
+                <div class="flex items-center gap-1.5">
+                  <AppIconButton label="Edit" size="sm" @click="openEdit(r)">
+                    <PencilIcon class="h-4 w-4" />
+                  </AppIconButton>
+                  <AppIconButton label="Print" size="sm" @click="printReport(r)">
+                    <PrinterIcon class="h-4 w-4" />
+                  </AppIconButton>
                 </div>
               </div>
             </div>
@@ -87,6 +95,15 @@
             <EmptyState title="No session reports found." />
           </template>
         </AppTable>
+
+        <PaginationControl
+          :current-page="currentPage"
+          :total-pages="totalPages"
+          :total="filtered.length"
+          @prev="currentPage--"
+          @next="currentPage++"
+          @page="currentPage = $event"
+        />
 
       </div>
 
@@ -135,8 +152,8 @@
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Grade &amp; Section</label>
-              <input v-model="form.grade_section" type="text" placeholder="e.g. Grade 11 — Einstein" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="block text-xs font-medium text-slate-600 mb-1">Grade &amp; Section <span class="text-danger-600">*</span></label>
+              <input v-model="form.grade_section" type="text" required placeholder="e.g. Grade 11 — Einstein" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
           </fieldset>
 
@@ -193,17 +210,20 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
+import { PencilIcon, PrinterIcon } from '@heroicons/vue/24/outline'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 
 const props = defineProps({
   reports:     Array,
@@ -216,7 +236,7 @@ const props = defineProps({
 const search   = ref('')
 const filterSY = ref('')
 
-const displayedReports = computed(() => {
+const filtered = computed(() => {
   let list = props.reports ?? []
   if (search.value) {
     const q = search.value.toLowerCase()
@@ -230,6 +250,19 @@ const displayedReports = computed(() => {
   }
   return list
 })
+
+// ─── Pagination (local) ────────────────────────────────────────────────────────
+const PER_PAGE = 15
+const currentPage = ref(1)
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
+
+const displayed = computed(() => {
+  const start = (currentPage.value - 1) * PER_PAGE
+  return filtered.value.slice(start, start + PER_PAGE)
+})
+
+watch([search, filterSY], () => { currentPage.value = 1 })
 
 // ─── Modal ────────────────────────────────────────────────────────────────────
 const showModal = ref(false)
@@ -328,5 +361,9 @@ function fmtDate(d) {
   if (!d) return '—'
   const [y, m, day] = String(d).slice(0, 10).split('-').map(Number)
   return new Date(y, m - 1, day).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function printReport(r) {
+  window.open(`/guidance/session-reports/${r.id}/print`, '_blank')
 }
 </script>

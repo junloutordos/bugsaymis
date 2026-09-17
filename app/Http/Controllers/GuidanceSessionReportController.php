@@ -47,29 +47,19 @@ class GuidanceSessionReportController extends Controller
 
     // ─── Index ────────────────────────────────────────────────────────────────
 
-    public function index(Request $request)
+    public function index()
     {
         $this->authorizeGuidance();
 
-        $query = GuidanceSessionReport::with('accomplishedByUser:id,name,position')
+        $reports = GuidanceSessionReport::with('accomplishedByUser:id,name,position')
             ->orderByDesc('date_filed')
-            ->orderByDesc('id');
-
-        if ($request->filled('q')) {
-            $q = $request->query('q');
-            $query->where('client_name', 'like', "%{$q}%")
-                  ->orWhere('cs_no', 'like', "%{$q}%");
-        }
-
-        if ($request->filled('school_year')) {
-            $query->where('school_year', $request->query('school_year'));
-        }
-
-        $reports = $query->get()->map(function ($r) {
-            $arr = $r->toArray();
-            $arr['date_filed'] = $r->getRawOriginal('date_filed');
-            return $arr;
-        });
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($r) {
+                $arr = $r->toArray();
+                $arr['date_filed'] = $r->getRawOriginal('date_filed');
+                return $arr;
+            });
 
         // Distinct school years for filter dropdown
         $schoolYears = GuidanceSessionReport::select('school_year')
@@ -98,7 +88,7 @@ class GuidanceSessionReportController extends Controller
             'client_name'          => ['required', 'string', 'max:255'],
             'client_age'           => ['nullable', 'integer', 'min:1', 'max:99'],
             'client_sex'           => ['nullable', 'in:Male,Female'],
-            'grade_section'        => ['nullable', 'string', 'max:100'],
+            'grade_section'        => ['required', 'string', 'max:100'],
             'batch'                => ['nullable', 'string', 'max:50'],
             'referral_strategies'  => ['required', 'array', 'min:1'],
             'referral_strategies.*'=> ['string'],
@@ -131,7 +121,7 @@ class GuidanceSessionReportController extends Controller
             'client_name'          => ['required', 'string', 'max:255'],
             'client_age'           => ['nullable', 'integer', 'min:1', 'max:99'],
             'client_sex'           => ['nullable', 'in:Male,Female'],
-            'grade_section'        => ['nullable', 'string', 'max:100'],
+            'grade_section'        => ['required', 'string', 'max:100'],
             'batch'                => ['nullable', 'string', 'max:50'],
             'referral_strategies'  => ['required', 'array', 'min:1'],
             'referral_strategies.*'=> ['string'],
