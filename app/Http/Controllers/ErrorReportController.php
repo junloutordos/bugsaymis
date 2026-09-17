@@ -43,6 +43,51 @@ class ErrorReportController extends Controller
         ]);
     }
 
+    // ── Analytics dashboard ───────────────────────────────────────────────────
+
+    public function dashboard(Request $request): Response
+    {
+        $this->authorize('error-reports.manage');
+
+        $stats = $this->service->dashboardStats($request->only(['range', 'date_from', 'date_to']));
+
+        return Inertia::render('ErrorReports/Dashboard', [
+            'stats'   => $stats,
+            'filters' => [
+                'range'     => $stats['range'],
+                'date_from' => $stats['date_from'],
+                'date_to'   => $stats['date_to'],
+            ],
+        ]);
+    }
+
+    // ── Print ──────────────────────────────────────────────────────────────────
+
+    public function printLog(Request $request): Response
+    {
+        $this->authorize('error-reports.manage');
+
+        $filters = $request->only(['status', 'priority', 'search', 'date_from', 'date_to']);
+
+        $reports = $this->service->filteredQuery($filters)
+            ->get()
+            ->map(fn ($r) => $this->service->mapReport($r));
+
+        return Inertia::render('ErrorReports/PrintLog', [
+            'reports' => $reports,
+            'filters' => $filters,
+        ]);
+    }
+
+    public function printSummary(Request $request): Response
+    {
+        $this->authorize('error-reports.manage');
+
+        return Inertia::render('ErrorReports/PrintSummary', [
+            'stats' => $this->service->dashboardStats($request->only(['range', 'date_from', 'date_to'])),
+        ]);
+    }
+
     // ── Reporter's own history ────────────────────────────────────────────────
 
     public function myReports(): Response
