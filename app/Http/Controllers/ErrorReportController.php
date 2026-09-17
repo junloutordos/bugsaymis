@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\ErrorReport;
-use App\Models\User;
 use App\Services\ErrorReportService;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
@@ -15,9 +14,6 @@ use Inertia\Response;
 
 class ErrorReportController extends Controller
 {
-    // MIS personnel IDs (Junlou=1, Michael=2)
-    private const MIS_USER_IDS = [1, 2];
-
     public function __construct(private ErrorReportService $service)
     {
     }
@@ -49,7 +45,7 @@ class ErrorReportController extends Controller
 
         $reports = $query->get()->map(fn ($r) => $this->service->mapReport($r));
 
-        $misList = User::whereIn('id', self::MIS_USER_IDS)->get(['id', 'name']);
+        $misList = $this->service->misList();
 
         return Inertia::render('ErrorReports/Index', [
             'reports'  => $reports,
@@ -160,7 +156,7 @@ class ErrorReportController extends Controller
     {
         // Reporter or MIS can view
         $user = Auth::user();
-        $isMis = in_array($user->id, self::MIS_USER_IDS) || $user->isSuperAdmin();
+        $isMis = $user->hasPermission('error-reports.manage');
         if (! $isMis && $errorReport->user_id !== $user->id) {
             abort(403);
         }

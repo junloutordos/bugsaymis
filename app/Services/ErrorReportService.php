@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Storage;
 
 class ErrorReportService
 {
+    public function misList(array $columns = ['id', 'name']): \Illuminate\Support\Collection
+    {
+        return User::havingPermission('error-reports.manage')->get($columns);
+    }
+
     // ── Report lifecycle helpers ──────────────────────────────────────────────
 
     public function generateReportNo(): string
@@ -51,7 +56,7 @@ class ErrorReportService
 
     public function notifyMis(ErrorReport $report): void
     {
-        $misUsers = User::whereIn('id', [1, 2])->get();
+        $misUsers = $this->misList(['id', 'name', 'email']);
 
         foreach ($misUsers as $mis) {
             try {
