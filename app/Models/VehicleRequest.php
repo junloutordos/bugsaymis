@@ -25,6 +25,9 @@ class VehicleRequest extends Model
         'decline_reason',
         'declined_at',
         'driver_id',
+        'cancelled_at',
+        'cancel_reason',
+        'cancelled_by',
     ];
 
     protected $casts = [
@@ -33,6 +36,7 @@ class VehicleRequest extends Model
         'time_of_departure' => 'string',
         'eta' => 'string',
         'declined_at' => 'datetime',
+        'cancelled_at' => 'datetime',
         'passengers' => 'integer',
     ];
 
@@ -54,5 +58,10 @@ class VehicleRequest extends Model
     public function driver()
     {
         return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    public function canceller()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 }

@@ -3,7 +3,7 @@ import { Head, usePage, router } from "@inertiajs/vue3";
 import { computed, ref, watch } from "vue";
 import axios from "axios";
 import Swal from 'sweetalert2'
-import { PencilSquareIcon, TrashIcon, UserIcon, PrinterIcon } from "@heroicons/vue/24/outline";
+import { PencilSquareIcon, TrashIcon, UserIcon, PrinterIcon, XCircleIcon } from "@heroicons/vue/24/outline";
 import AdminLayout from "@/Layouts/AdminLayout.vue";
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -161,6 +161,31 @@ function onCsmSubmitted() {
   router.reload({ only: ['requests', 'hasPendingCsm'] })
 }
 
+function cancelRequest(req) {
+  const isOwner = req.requestor_id === page.props.auth.user.id
+  Swal.fire({
+    title: 'Cancel this vehicle request?',
+    text: 'The vehicle will become available for other requesters.',
+    icon: 'warning',
+    input: 'textarea',
+    inputLabel: isOwner ? 'Reason (optional)' : 'Reason (required — the requester will be notified)',
+    inputPlaceholder: 'e.g. trip postponed, no longer needed…',
+    inputValidator: (value) => {
+      if (!isOwner && !value?.trim()) return 'A reason is required when cancelling on someone else\'s behalf.'
+    },
+    showCancelButton: true,
+    confirmButtonText: 'Yes, cancel request',
+    cancelButtonText: 'Back',
+  }).then((res) => {
+    if (!res.isConfirmed) return
+    router.post(route('vehicle-requests.cancel', req.id), { cancel_reason: res.value || null }, {
+      preserveScroll: true,
+      onSuccess: () => { Swal.fire({ icon: 'success', title: 'Request cancelled', timer: 1200, showConfirmButton: false }).then(() => { window.location.reload() }) },
+      onError: () => { Swal.fire({ icon: 'error', title: 'Failed to cancel request' }) },
+    })
+  })
+}
+
 async function handleNewRequest() {
   if (hasPendingConfirmation.value) {
     await Swal.fire({
@@ -249,6 +274,7 @@ async function handleNewRequest() {
               <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" variant="danger" size="sm" @click.prevent="destroy(req)"><TrashIcon class="w-4 h-4" /></AppIconButton>
               <AppIconButton v-if="hasAnyRole('Administrator','GSU Head') && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" label="Assign driver" size="sm" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /></AppIconButton>
               <AppIconButton v-if="hasAnyRole('Administrator','GSU Head') && (req.status === 'OCD Approved' || req.status === 'Completed')" label="Print request" size="sm" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)" label="Cancel request" variant="danger" size="sm" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /></AppIconButton>
               <AppButton v-if="req.status === 'OCD Approved' && req.requestor_id === page.props.auth.user.id" size="sm" variant="success" @click.prevent="openCsmModal(req)">Confirm &amp; Rate</AppButton>
             </div>
           </td>
@@ -278,6 +304,7 @@ async function handleNewRequest() {
               <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" variant="danger" @click.prevent="destroy(req)"><TrashIcon class="w-4 h-4" /></AppIconButton>
               <AppButton v-if="hasAnyRole('Administrator','GSU Head') && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" size="sm" variant="secondary" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /> Assign</AppButton>
               <AppButton v-if="hasAnyRole('Administrator','GSU Head') && (req.status === 'OCD Approved' || req.status === 'Completed')" size="sm" variant="secondary" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /> Print</AppButton>
+              <AppButton v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)" size="sm" variant="danger" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /> Cancel</AppButton>
               <AppButton v-if="req.status === 'OCD Approved' && req.requestor_id === page.props.auth.user.id" size="sm" variant="success" class="flex-1" @click.prevent="openCsmModal(req)">Confirm &amp; Rate</AppButton>
             </div>
           </div>

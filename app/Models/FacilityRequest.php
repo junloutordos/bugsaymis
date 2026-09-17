@@ -24,6 +24,7 @@ class FacilityRequest extends Model
         'others', 'remarks',
         'status', 'email', 'date_filed', 'participants', 'reference_no',
         'decline_reason', 'declined_at',
+        'cancelled_at', 'cancel_reason', 'cancelled_by',
     ];
 
     protected $casts = [
@@ -33,8 +34,9 @@ class FacilityRequest extends Model
         'equipment' => 'array',
         'equipment_quantities' => 'array',
         'requestor_id' => 'integer',
-        
+
         'declined_at' => 'datetime',
+        'cancelled_at' => 'datetime',
         'chairs' => 'integer',
         'tables' => 'integer',
         'mic' => 'integer',
@@ -53,5 +55,10 @@ class FacilityRequest extends Model
     public function requester()
     {
         return $this->belongsTo(User::class, 'requestor_id');
+    }
+
+    public function canceller()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 }

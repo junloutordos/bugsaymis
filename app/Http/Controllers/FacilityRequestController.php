@@ -182,7 +182,7 @@ class FacilityRequestController extends Controller
                                 });
                         });
                     })
-                    ->where('status', '!=', 'Declined')
+                    ->whereNotIn('status', ['Declined', 'Cancelled'])
                     ->get();
 
                 foreach ($query as $ex) {
@@ -394,7 +394,7 @@ class FacilityRequestController extends Controller
             abort(403);
         }
 
-        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved'])) {
+        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved', 'Cancelled'])) {
             return view('facility_request_approved', ['facilityRequest' => $facilityRequest, 'already' => true]);
         }
 
@@ -465,7 +465,7 @@ class FacilityRequestController extends Controller
                 abort(403);
             }
         }
-        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved'])) {
+        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved', 'Cancelled'])) {
             return back()->with('success', 'Already forwarded for FAD approval.');
         }
 
@@ -535,7 +535,7 @@ class FacilityRequestController extends Controller
 
         $data = $request->validate(['reason' => 'required|string|max:1000']);
 
-        if (in_array($facilityRequest->status, ['Approved','Declined'])) return back()->with('success', 'Already processed');
+        if (in_array($facilityRequest->status, ['Approved','Declined','Cancelled'])) return back()->with('success', 'Already processed');
 
         $facilityRequest->status = 'Declined';
         $facilityRequest->decline_reason = $data['reason'];
@@ -570,7 +570,7 @@ class FacilityRequestController extends Controller
             abort(403);
         }
 
-        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved'])) {
+        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved', 'Cancelled'])) {
             return view('facility_request_approved', ['facilityRequest' => $facilityRequest, 'already' => true]);
         }
 
@@ -591,7 +591,7 @@ class FacilityRequestController extends Controller
             'reason' => 'required|string|max:1000',
         ]);
 
-        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved', 'Declined'])) {
+        if (in_array($facilityRequest->status, ['Pending FAD Approval', 'Approved', 'Declined', 'Cancelled'])) {
             $reason = $facilityRequest->decline_reason ?? '—';
             return view('facility_request_declined', ['facilityRequest' => $facilityRequest, 'reason' => $reason]);
         }
@@ -628,7 +628,7 @@ class FacilityRequestController extends Controller
      */
     public function approveByGSU(Request $request, FacilityRequest $facilityRequest, $gsu)
     {
-        if ($facilityRequest->status === 'Approved') {
+        if (in_array($facilityRequest->status, ['Approved', 'Cancelled'])) {
             return view('facility_request_approved', ['facilityRequest' => $facilityRequest, 'already' => true]);
         }
 
@@ -651,7 +651,7 @@ class FacilityRequestController extends Controller
 
     public function showGsuDeclineForm(Request $request, FacilityRequest $facilityRequest, $gsu)
     {
-        if ($facilityRequest->status === 'Approved') {
+        if (in_array($facilityRequest->status, ['Approved', 'Cancelled'])) {
             return view('facility_request_approved', ['facilityRequest' => $facilityRequest, 'already' => true]);
         }
 
@@ -667,7 +667,7 @@ class FacilityRequestController extends Controller
             'reason' => 'required|string|max:1000',
         ]);
 
-        if (in_array($facilityRequest->status, ['Approved', 'Declined'])) {
+        if (in_array($facilityRequest->status, ['Approved', 'Declined', 'Cancelled'])) {
             $reason = $facilityRequest->decline_reason ?? '—';
             return view('facility_request_declined', ['facilityRequest' => $facilityRequest, 'reason' => $reason]);
         }
@@ -703,7 +703,7 @@ class FacilityRequestController extends Controller
      */
     public function approveByFAD(Request $request, FacilityRequest $facilityRequest, $chief)
     {
-        if ($facilityRequest->status === 'Approved') {
+        if (in_array($facilityRequest->status, ['Approved', 'Cancelled'])) {
             return view('facility_request_approved', ['facilityRequest' => $facilityRequest, 'already' => true]);
         }
 
@@ -744,7 +744,7 @@ class FacilityRequestController extends Controller
 
     public function showFadDeclineForm(Request $request, FacilityRequest $facilityRequest, $chief)
     {
-        if ($facilityRequest->status === 'Approved') {
+        if (in_array($facilityRequest->status, ['Approved', 'Cancelled'])) {
             return view('facility_request_approved', ['facilityRequest' => $facilityRequest, 'already' => true]);
         }
 
@@ -760,7 +760,7 @@ class FacilityRequestController extends Controller
             'reason' => 'required|string|max:1000',
         ]);
 
-        if (in_array($facilityRequest->status, ['Approved', 'Declined'])) {
+        if (in_array($facilityRequest->status, ['Approved', 'Declined', 'Cancelled'])) {
             $reason = $facilityRequest->decline_reason ?? '—';
             return view('facility_request_declined', ['facilityRequest' => $facilityRequest, 'reason' => $reason]);
         }
@@ -796,6 +796,50 @@ class FacilityRequestController extends Controller
         if (! $isAdmin) abort(403);
         $facilityRequest->delete();
         return redirect()->route('facility-requests.index');
+    }
+
+    /**
+     * Cancel a facility request — self-service for the requester, or the
+     * GSU Head/Administrator on any request. Immediately frees the venue
+     * for other bookers (see the `store()` conflict query above).
+     */
+    public function cancel(Request $request, FacilityRequest $facilityRequest)
+    {
+        $user = $request->user();
+        $isOwner = $user->id === $facilityRequest->requestor_id;
+
+        if (! $isOwner && ! $user->hasPermission('facilities.manage')) {
+            abort(403);
+        }
+
+        if (in_array($facilityRequest->status, ['Declined', 'Cancelled'])) {
+            return back()->with('error', 'This request has already been ' . strtolower($facilityRequest->status) . '.');
+        }
+
+        $data = $request->validate([
+            'cancel_reason' => ($isOwner ? 'nullable' : 'required') . '|string|max:500',
+        ]);
+
+        $facilityRequest->status        = 'Cancelled';
+        $facilityRequest->cancel_reason = $data['cancel_reason'] ?? null;
+        $facilityRequest->cancelled_at  = now();
+        $facilityRequest->cancelled_by  = $user->id;
+        $facilityRequest->save();
+
+        if (! $isOwner) {
+            try {
+                $requesterEmail = $facilityRequest->requester?->email ?? null;
+                if ($requesterEmail) {
+                    Mail::to($requesterEmail)->queue(new \App\Mail\FacilityRequestStatusMail(
+                        $facilityRequest, 'Cancelled', $facilityRequest->cancel_reason, $user->name
+                    ));
+                }
+            } catch (\Throwable $e) {
+                logger()->error('Failed to send facility request cancellation notification', ['error' => $e->getMessage()]);
+            }
+        }
+
+        return back()->with('success', 'Facility request cancelled.');
     }
 
     /**
@@ -1007,6 +1051,10 @@ class FacilityRequestController extends Controller
         $isFAD = str_contains($user->position ?? '', 'FAD') || $user->hasRole('Administrator');
         if (! $isFAD) abort(403);
 
+        if ($facilityRequest->status === 'Cancelled') {
+            return back()->with('error', 'This request was cancelled and can no longer be acted on.');
+        }
+
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {
@@ -1073,6 +1121,10 @@ class FacilityRequestController extends Controller
 
     public function ocdAction(Request $request, FacilityRequest $facilityRequest)
     {
+        if ($facilityRequest->status === 'Cancelled') {
+            return back()->with('error', 'This request was cancelled and can no longer be acted on.');
+        }
+
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {

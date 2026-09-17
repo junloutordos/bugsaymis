@@ -140,7 +140,7 @@ class VehicleRequestController extends Controller
         if ($vehicleName && count($dates) > 0) {
             foreach ($dates as $d) {
                 $existing = VehicleRequest::where('vehicle_type', $vehicleName)
-                    ->where('status', '!=', 'Declined')
+                    ->whereNotIn('status', ['Declined', 'Cancelled'])
                     ->where(function ($q) use ($d) {
                         $q->whereDate('date_needed', $d)
                           ->orWhereJsonContains('date_needed_multiple', $d);
@@ -247,6 +247,10 @@ class VehicleRequestController extends Controller
             return back()->with('error', 'You are not authorized to approve this request.');
         }
 
+        if ($vehicleRequest->status === 'Cancelled') {
+            return back()->with('error', 'This request was cancelled and can no longer be acted on.');
+        }
+
         if ($vehicleRequest->status === 'Pending FAD Approval') return back()->with('success', 'Already forwarded for FAD approval.');
 
         $vehicleRequest->status = 'Pending FAD Approval';
@@ -318,7 +322,7 @@ class VehicleRequestController extends Controller
 
         $data = $request->validate(['reason' => 'required|string|max:1000']);
 
-        if (in_array($vehicleRequest->status, ['Approved','Declined'])) return back()->with('success', 'Already processed');
+        if (in_array($vehicleRequest->status, ['Approved','Declined','Cancelled'])) return back()->with('success', 'Already processed');
 
         $vehicleRequest->status = 'Declined';
         $vehicleRequest->decline_reason = $data['reason'];
@@ -357,7 +361,7 @@ class VehicleRequestController extends Controller
             abort(403);
         }
 
-        if (in_array($vehicleRequest->status, ['Pending FAD Approval', 'FAD Approved', 'OCD Approved'])) {
+        if (in_array($vehicleRequest->status, ['Pending FAD Approval', 'FAD Approved', 'OCD Approved', 'Cancelled'])) {
             return view('vehicle_request_approved', ['vehicleRequest' => $vehicleRequest, 'already' => true]);
         }
 
@@ -411,8 +415,8 @@ class VehicleRequestController extends Controller
             abort(403);
         }
 
-        // If already approved, show the approved page
-        if ($vehicleRequest->status === 'Approved') {
+        // If already approved (or cancelled), show the approved page
+        if (in_array($vehicleRequest->status, ['Approved', 'Cancelled'])) {
             return view('vehicle_request_approved', ['vehicleRequest' => $vehicleRequest, 'already' => true]);
         }
 
@@ -429,7 +433,7 @@ class VehicleRequestController extends Controller
     public function approveByOCD(Request $request, VehicleRequest $vehicleRequest, $ocd)
     {
         // Signed route ensures integrity. No further role check here, as it's validated by signature.
-        if ($vehicleRequest->status === 'OCD Approved') {
+        if (in_array($vehicleRequest->status, ['OCD Approved', 'Cancelled'])) {
             return view('vehicle_request_approved', ['vehicleRequest' => $vehicleRequest, 'already' => true]);
         }
 
@@ -452,8 +456,8 @@ class VehicleRequestController extends Controller
 
     public function showOcdDeclineForm(Request $request, VehicleRequest $vehicleRequest, $ocd)
     {
-        // If already approved, show approved page
-        if ($vehicleRequest->status === 'Approved' || $vehicleRequest->status === 'OCD Approved') {
+        // If already approved (or cancelled), show approved page
+        if (in_array($vehicleRequest->status, ['Approved', 'OCD Approved', 'Cancelled'])) {
             return view('vehicle_request_approved', ['vehicleRequest' => $vehicleRequest, 'already' => true]);
         }
 
@@ -469,7 +473,7 @@ class VehicleRequestController extends Controller
             'reason' => 'required|string|max:1000',
         ]);
 
-        if (in_array($vehicleRequest->status, ['Approved','Declined','OCD Approved'])) {
+        if (in_array($vehicleRequest->status, ['Approved','Declined','OCD Approved','Cancelled'])) {
             $reason = $vehicleRequest->decline_reason ?? '—';
             return view('vehicle_request_declined', ['vehicleRequest' => $vehicleRequest, 'reason' => $reason]);
         }
@@ -508,7 +512,7 @@ class VehicleRequestController extends Controller
         ]);
 
         // If already processed
-        if (in_array($vehicleRequest->status, ['Approved','Declined'])) {
+        if (in_array($vehicleRequest->status, ['Approved','Declined','Cancelled'])) {
             $reason = $vehicleRequest->decline_reason ?? '—';
             return view('vehicle_request_declined', ['vehicleRequest' => $vehicleRequest, 'reason' => $reason]);
         }
@@ -584,6 +588,50 @@ class VehicleRequestController extends Controller
         }
         $vehicleRequest->delete();
         return redirect()->route('vehicle-requests.index');
+    }
+
+    /**
+     * Cancel a vehicle request — self-service for the requester, or the
+     * GSU Head/Administrator on any request. Immediately frees the vehicle
+     * for other bookers (see the `store()` conflict query above).
+     */
+    public function cancel(Request $request, VehicleRequest $vehicleRequest)
+    {
+        $user = $request->user();
+        $isOwner = $user->id === $vehicleRequest->requestor_id;
+
+        if (! $isOwner && ! $user->hasPermission('vehicles.manage')) {
+            abort(403);
+        }
+
+        if (in_array($vehicleRequest->status, ['Declined', 'Cancelled'])) {
+            return back()->with('error', 'This request has already been ' . strtolower($vehicleRequest->status) . '.');
+        }
+
+        $data = $request->validate([
+            'cancel_reason' => ($isOwner ? 'nullable' : 'required') . '|string|max:500',
+        ]);
+
+        $vehicleRequest->status        = 'Cancelled';
+        $vehicleRequest->cancel_reason = $data['cancel_reason'] ?? null;
+        $vehicleRequest->cancelled_at  = now();
+        $vehicleRequest->cancelled_by  = $user->id;
+        $vehicleRequest->save();
+
+        if (! $isOwner) {
+            try {
+                $requesterEmail = $vehicleRequest->requester?->email ?? null;
+                if ($requesterEmail) {
+                    Mail::to($requesterEmail)->queue(new \App\Mail\VehicleRequestStatusMail(
+                        $vehicleRequest, 'Cancelled', $vehicleRequest->cancel_reason, $user->name
+                    ));
+                }
+            } catch (\Throwable $e) {
+                logger()->error('Failed to send vehicle request cancellation notification', ['error' => $e->getMessage()]);
+            }
+        }
+
+        return back()->with('success', 'Vehicle request cancelled.');
     }
 
     /**
@@ -797,6 +845,10 @@ class VehicleRequestController extends Controller
             return back()->with('error', 'You are not authorized to act on this request.');
         }
 
+        if ($vehicleRequest->status === 'Cancelled') {
+            return back()->with('error', 'This request was cancelled and can no longer be acted on.');
+        }
+
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {
@@ -865,7 +917,7 @@ class VehicleRequestController extends Controller
     /** Signed-link FAD approval from email */
     public function fadApproveByEmail(Request $request, VehicleRequest $vehicleRequest, $fad)
     {
-        if (in_array($vehicleRequest->status, ['FAD Approved', 'OCD Approved'])) {
+        if (in_array($vehicleRequest->status, ['FAD Approved', 'OCD Approved', 'Cancelled'])) {
             return view('vehicle_request_approved', ['vehicleRequest' => $vehicleRequest, 'already' => true]);
         }
 
@@ -895,7 +947,7 @@ class VehicleRequestController extends Controller
     /** Signed-link FAD decline from email */
     public function fadDeclineByEmail(Request $request, VehicleRequest $vehicleRequest, $fad)
     {
-        if (in_array($vehicleRequest->status, ['Declined', 'FAD Approved', 'OCD Approved'])) {
+        if (in_array($vehicleRequest->status, ['Declined', 'FAD Approved', 'OCD Approved', 'Cancelled'])) {
             return view('vehicle_request_declined', ['vehicleRequest' => $vehicleRequest, 'reason' => $vehicleRequest->decline_reason ?? '—']);
         }
 
@@ -946,6 +998,10 @@ class VehicleRequestController extends Controller
 
     public function approveByOCDInApp(Request $request, VehicleRequest $vehicleRequest)
     {
+        if ($vehicleRequest->status === 'Cancelled') {
+            return back()->with('error', 'This request was cancelled and can no longer be acted on.');
+        }
+
         $request->validate(['action' => 'required|in:approve,reject']);
 
         if ($request->action === 'approve') {

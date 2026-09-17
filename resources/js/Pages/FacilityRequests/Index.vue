@@ -3,7 +3,7 @@ import { Head, usePage, useForm, router } from "@inertiajs/vue3";
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { ref, reactive, computed, watch } from "vue";
 import axios from "axios";
-import { PencilSquareIcon, TrashIcon, PrinterIcon } from "@heroicons/vue/24/outline";
+import { PencilSquareIcon, TrashIcon, PrinterIcon, XCircleIcon } from "@heroicons/vue/24/outline";
 import CsmForm from '@/Components/CsmForm.vue'
 import Swal from 'sweetalert2'
 import AdminLayout from "@/Layouts/AdminLayout.vue";
@@ -85,7 +85,7 @@ function statusColor(status) {
   const s = (status ?? '').toString().toLowerCase().trim()
   if (['approved', 'ocd approved', 'fad approved'].includes(s)) return 'green'
   if (['pending', 'pending division chief approval', 'pending fad approval', 'pending ocd approval'].includes(s)) return 'amber'
-  if (['declined', 'rejected'].includes(s)) return 'red'
+  if (['declined', 'rejected', 'cancelled'].includes(s)) return 'red'
   return 'slate'
 }
 
@@ -408,6 +408,31 @@ const destroy = (req) => {
   })
 }
 
+const cancelRequest = (req) => {
+  const isOwner = req.requestor_id === page.props.auth.user.id
+  Swal.fire({
+    title: 'Cancel this facility request?',
+    text: 'The venue will become available for other requesters.',
+    icon: 'warning',
+    input: 'textarea',
+    inputLabel: isOwner ? 'Reason (optional)' : 'Reason (required — the requester will be notified)',
+    inputPlaceholder: 'e.g. event postponed, no longer needed…',
+    inputValidator: (value) => {
+      if (!isOwner && !value?.trim()) return 'A reason is required when cancelling on someone else\'s behalf.'
+    },
+    showCancelButton: true,
+    confirmButtonText: 'Yes, cancel request',
+    cancelButtonText: 'Back',
+  }).then((res) => {
+    if (!res.isConfirmed) return
+    router.post(route('facility-requests.cancel', req.id), { cancel_reason: res.value || null }, {
+      preserveScroll: true,
+      onSuccess: () => { Swal.fire({ icon: 'success', title: 'Request cancelled', timer: 1200, showConfirmButton: false }).then(() => { window.location.reload() }) },
+      onError: () => { Swal.fire({ icon: 'error', title: 'Failed to cancel request' }) },
+    })
+  })
+}
+
 
 const openPrint = (req) => {
   let url;
@@ -559,6 +584,13 @@ const bookingsForDate = (dt) => {
                 @click.prevent="openPrint(req)">
                 <PrinterIcon class="w-4 h-4" />
               </AppIconButton>
+              <AppIconButton
+                v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)"
+                label="Cancel facility request"
+                variant="danger"
+                @click.prevent="cancelRequest(req)">
+                <XCircleIcon class="w-4 h-4" />
+              </AppIconButton>
               <!-- CSM Survey button — shown to requestor when FAD approves -->
               <AppButton
                 v-if="req.status === 'Approved' && req.requestor_id === page.props.auth.user.id"
@@ -605,6 +637,12 @@ const bookingsForDate = (dt) => {
                 size="sm" variant="secondary"
                 @click.prevent="openPrint(req)">
                 <PrinterIcon class="w-3.5 h-3.5" /> Print
+              </AppButton>
+              <AppButton
+                v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)"
+                size="sm" variant="danger"
+                @click.prevent="cancelRequest(req)">
+                <XCircleIcon class="w-3.5 h-3.5" /> Cancel
               </AppButton>
             </div>
           </div>
