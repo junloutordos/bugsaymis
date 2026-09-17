@@ -5,139 +5,84 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #0f172a; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.35; color: #0f172a; }
 
-    .header { text-align: center; margin-bottom: 2mm; }
-    .header .system { font-size: 11pt; font-weight: bold; text-transform: uppercase; }
+    .copy { padding-bottom: 5mm; }
+    .copy-divider { border-top: 1px dashed #94a3b8; margin: 2.5mm 0 5mm; }
+
+    .header { text-align: center; margin-bottom: 1mm; }
+    .header .system { font-size: 11pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3pt; }
     .header .campus { font-size: 9pt; }
-    .title { text-align: center; font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 2mm 0 3mm; }
+    .title { text-align: center; font-size: 12pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5pt; margin: 1.5mm 0 3mm; }
 
     .to-line { margin-bottom: 2mm; }
-    .admit-line { margin-bottom: 3mm; }
-    .admit-line .sub { font-size: 7pt; color: #64748b; }
 
-    table.split { width: 100%; border-collapse: collapse; margin-bottom: 3mm; }
-    table.split td { vertical-align: top; padding: 0 2mm; }
-    table.split .divider { border-left: 1px solid #cbd5e1; }
+    /* Each name part sits in its own column so its caption on row 2 lines
+       up under it regardless of name length (auto table layout sizes each
+       column to its widest row). The border-bottom on every name-part cell
+       forms one continuous underline via border-collapse, matching the
+       QMS form's single blank line. */
+    table.admit-table { width: 100%; border-collapse: collapse; margin-bottom: 1mm; }
+    .admit-prefix, .admit-part { border-bottom: 0.75pt solid #0f172a; padding-bottom: 0.75mm; vertical-align: bottom; white-space: nowrap; }
+    .admit-prefix { padding-right: 1.5mm; }
+    .admit-part { font-weight: bold; padding-right: 2mm; }
+    .admit-mi { padding-right: 5mm; }
+    .yearsec-cell { width: 48mm; text-align: right; white-space: nowrap; vertical-align: bottom; padding-bottom: 0.75mm; }
+    .sub { font-size: 6.75pt; color: #64748b; margin-top: 0.5mm; letter-spacing: 0.2pt; font-weight: normal; }
 
-    .box-label { font-weight: bold; font-size: 8pt; text-transform: uppercase; margin-bottom: 1mm; }
-    .offense-row { margin: 0.5mm 0; }
-    .check { display: inline-block; width: 3mm; }
-    .checked { font-weight: bold; }
+    table.grid { width: 100%; border-collapse: collapse; margin-bottom: 2.5mm; table-layout: fixed; }
+    table.grid td { vertical-align: top; padding: 0 2mm; }
+    .col-offense { width: 34%; border-right: 0.5pt solid #cbd5e1; }
+    .col-subjects { width: 22%; border-right: 0.5pt solid #cbd5e1; }
+    /* mPDF renders borders on nested <div>s unreliably (they fragment per
+       text line instead of forming a box) but renders <td> borders
+       correctly, so the registrar box border and every blank-line below use
+       a table cell, never a div, for the border. */
+    /* padding-bottom on this bordered <td> is silently ignored by mPDF
+       (verified: 1.5mm through 6mm all rendered identically), so the
+       bottom gap comes from an explicit spacer element instead — see
+       .registrar-spacer below. */
+    .col-registrar { width: 44%; padding: 2mm !important; border: 0.75pt solid #0f172a; }
+    /* mPDF collapses an empty block to zero height, so this needs actual
+       text content (a &nbsp;) to occupy a real line box. */
+    .registrar-spacer { font-size: 8pt; line-height: 1; }
 
-    .registrar-box { border: 1px solid #0f172a; padding: 2mm; }
+    .box-label { font-weight: bold; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.3pt; margin-bottom: 1.5mm; padding-bottom: 0.75mm; border-bottom: 0.5pt solid #cbd5e1; }
+    .offense-row { margin: 1mm 0; }
+    .check { display: inline-block; width: 3.5mm; }
     .excused-row span { margin-right: 4mm; }
-    .stamp { font-weight: bold; text-transform: uppercase; }
-    .excused { color: #15803d; }
-    .unexcused { color: #b91c1c; }
+    .sig-caption { font-size: 6.75pt; color: #64748b; margin-top: 0.5mm; text-align: center; letter-spacing: 0.2pt; }
 
     .field-line { margin: 2mm 0; }
     .field-label { font-weight: bold; }
 
-    .sig { margin-top: 4mm; font-size: 8pt; }
-    .sig-line { border-top: 1px solid #0f172a; width: 60mm; margin-top: 6mm; padding-top: 1mm; }
-    .sig-name { font-weight: bold; margin-top: 6mm; }
+    table.sigline-row { width: 100%; border-collapse: collapse; }
+    .sigline-label { white-space: nowrap; padding-right: 1.5mm; vertical-align: bottom; }
+    .sigline-blank-center { border-bottom: 0.75pt solid #0f172a; text-align: center; font-weight: bold; font-size: 9pt; padding: 1mm 2mm 1.5mm; vertical-align: bottom; }
 
-    .footer-note { margin-top: 4mm; font-size: 7pt; color: #334155; }
-    .footer-code { margin-top: 1mm; font-size: 7pt; font-weight: bold; }
+    /* "Certified by" mirrors the Noted-by grid's own column widths below
+       (fixed, shorter blanks instead of stretching to fill the row) — see
+       .noted-label / .sigline-label / .sigline-blank-center overrides. */
+    table.certified-grid { width: 100%; border-collapse: collapse; margin: 2.5mm 0; table-layout: fixed; }
+    .certified-grid td { padding: 0.75mm 1mm 1.5mm 0; vertical-align: bottom; }
+    .certified-grid .noted-label { width: 13%; }
+    .certified-grid .sigline-label { width: 26%; }
+    .certified-grid .sigline-blank-center { width: 20%; }
+    .certified-grid .sigline-label:last-of-type { padding-left: 3mm; width: 21%; }
+
+    table.noted-grid { width: 100%; border-collapse: collapse; margin: 2.5mm 0; table-layout: fixed; }
+    .noted-grid td { padding: 0.75mm 1mm 1.5mm 0; vertical-align: bottom; }
+    .noted-label { width: 13%; font-weight: bold; vertical-align: top; padding-top: 0.5mm !important; }
+    .noted-grid .sigline-label { width: 25%; }
+    .noted-grid .sigline-blank-center { width: 20.66%; }
+
+    .footer-note { margin-top: 3.5mm; font-size: 6.75pt; color: #334155; }
+    .footer-code { margin-top: 1mm; font-size: 6.75pt; font-weight: bold; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="system">Philippine Science High School System</div>
-    <div class="campus">Campus: Caraga Region Campus</div>
-  </div>
-  <div class="title">Class Admission Slip</div>
-
-  <div class="to-line">To all teachers concerned:</div>
-  <div class="admit-line">
-    Please admit <strong>{{ $slip->student->lastname }}, {{ $slip->student->firstname }} {{ $slip->student->middlename }}</strong>
-    — Year &amp; Section: <strong>Grade {{ $slip->section->levelid }} - {{ $slip->section->sectionname }}</strong>
-    <div class="sub">Last Name, Given Name M.I.</div>
-  </div>
-
-  <table class="split">
-    <tr>
-      <td style="width: 55%">
-        <div class="box-label">Offense</div>
-        <div class="offense-row"><span class="check">{{ $slip->infraction_type === 'absence' ? '☒' : '☐' }}</span> Absent @if($slip->infraction_type === 'absence' && $slip->offense_count) — <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
-        <div class="offense-row"><span class="check">{{ $slip->infraction_type === 'tardy' ? '☒' : '☐' }}</span> Tardy @if($slip->infraction_type === 'tardy' && $slip->offense_count) — <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
-        <div class="offense-row"><span class="check">{{ in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']) ? '☒' : '☐' }}</span> Cutting @if(in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']) && $slip->offense_count) — <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
-
-        <div class="box-label" style="margin-top: 3mm">Subject/s</div>
-        @forelse ($subjects as $subject)
-          <div class="offense-row">{{ $subject['subject_name'] }}</div>
-        @empty
-          <div class="offense-row">—</div>
-        @endforelse
-      </td>
-      <td class="divider" style="width: 45%">
-        <div class="registrar-box">
-          <div class="box-label">For Registrar's Use Only</div>
-          <div class="excused-row">
-            <span><span class="check">{{ $slip->excused_status === 'excused' ? '☒' : '☐' }}</span> Excused</span>
-            <span><span class="check">{{ $slip->excused_status === 'unexcused' ? '☒' : '☐' }}</span> Unexcused</span>
-          </div>
-          <div class="stamp {{ $slip->excused_status }}">{{ strtoupper($slip->excused_status) }}</div>
-          <div style="margin-top: 3mm">Date issued: <strong>{{ $slip->issued_at->format('F j, Y') }}</strong></div>
-          <div>Time issued: <strong>{{ $slip->issued_at->format('g:i A') }}</strong></div>
-        </div>
-      </td>
-    </tr>
-  </table>
-
-  <div class="field-line"><span class="field-label">Inclusive Date/s:</span>
-    @if ($slip->inclusive_start_date && $slip->inclusive_end_date && $slip->inclusive_start_date->ne($slip->inclusive_end_date))
-      {{ $slip->inclusive_start_date->format('M j, Y') }} – {{ $slip->inclusive_end_date->format('M j, Y') }}
-    @else
-      {{ ($slip->inclusive_start_date ?? $slip->infraction_date)->format('M j, Y') }}
-    @endif
-  </div>
-
-  <div class="field-line">
-    <span class="field-label">Attachments:</span>
-    <span class="check">{{ $slip->attachment_type === 'medical_certificate' ? '☒' : '☐' }}</span> Medical Certificate
-    &nbsp;&nbsp;
-    <span class="check">{{ $slip->attachment_type === 'parent_letter' ? '☒' : '☐' }}</span> Letter from parent/guardian
-  </div>
-  <div class="field-line"><span class="field-label">Reason:</span> {{ $slip->reason ?: '—' }}</div>
-
-  <div class="sig">
-    <div class="box-label">Certified by</div>
-    <table class="split"><tr>
-      <td style="width:50%">
-        <div class="sig-line">&nbsp;</div>
-        Health Services Unit
-      </td>
-      <td style="width:50%">
-        <div class="sig-line">&nbsp;</div>
-        Guidance Unit
-      </td>
-    </tr></table>
-  </div>
-
-  <div class="sig">
-    <div class="box-label">Noted by</div>
-    <div class="sig-name">{{ $adviserName ?? '&nbsp;' }}</div>
-    <div class="sig-line">&nbsp;</div>
-    Homeroom Adviser
-
-    @foreach ($subjects as $subject)
-      @if ($subject['teacher_name'])
-        <div class="sig-name" style="margin-top: 4mm">{{ $subject['teacher_name'] }}</div>
-        <div class="sig-line">&nbsp;</div>
-        Subject Teacher — {{ $subject['subject_name'] }}
-      @endif
-    @endforeach
-  </div>
-
-  <div class="sig">
-    <div class="sig-name">{{ $registrarName ?? '&nbsp;' }}</div>
-    <div class="sig-line">&nbsp;</div>
-    School Registrar
-  </div>
-
-  <div class="footer-note">Note: This admission slip is valid only if signed by the registrar. The student must see to it that all concerned PSHS employees sign on this slip.</div>
-  <div class="footer-code">PSHS-00-F-REG-22-Ver02-Rev0-12/05/20</div>
+  @include('homeroom-attendance.partials.admission-slip-copy')
+  <div class="copy-divider"></div>
+  @include('homeroom-attendance.partials.admission-slip-copy')
 </body>
 </html>
