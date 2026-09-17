@@ -23,10 +23,15 @@ const STATUSES = {
   compliant:     { code: 'C',  label: 'Compliant',     cls: 'bg-emerald-100 text-emerald-700' },
   non_compliant: { code: 'NC', label: 'Non-Compliant', cls: 'bg-red-100 text-red-700' },
 }
-// Cycle: unmarked → Compliant → Non-Compliant → unmarked. Unlike Attendance,
-// there's no implied default here — an unmarked cell genuinely means "not
-// yet checked", not "assumed compliant".
-const STATUS_CYCLE = [null, 'compliant', 'non_compliant']
+// A scheduled ILA date is assumed complied-with unless marked otherwise
+// (mirrors Attendance assuming Present unless marked Absent) — newly created
+// dates arrive from the backend already seeded 'compliant' for every active
+// student (see ClassRecordIlaDate::seedDefaultCompliance()), so there's no
+// third "cleared/blank" state to cycle back to once a cell has an explicit
+// mark: Compliant ⇄ Non-Compliant. A still-null cell only occurs on a date
+// created before this default shipped — the first click on one of those
+// starts at Compliant, same as any other cell.
+const STATUS_CYCLE = ['compliant', 'non_compliant']
 
 // ── State ────────────────────────────────────────────────────────────────────
 
@@ -79,15 +84,14 @@ watch(() => props.quarterNumber, load)
 
 function cycleStatus(studentId, dateId) {
   if (props.isLocked) return
-  const key  = `${studentId}_${dateId}`
-  const idx  = STATUS_CYCLE.indexOf(cellStatus(studentId, dateId))
-  const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length]
+  const key     = `${studentId}_${dateId}`
+  const current = cellStatus(studentId, dateId)
+  const idx     = STATUS_CYCLE.indexOf(current)
+  // idx === -1 covers a still-null cell (pre-default date) — its first
+  // click lands on Compliant, same as clicking any other cell.
+  const next    = idx === -1 ? STATUS_CYCLE[0] : STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length]
 
-  if (next === null) {
-    delete records.value[key]
-  } else {
-    records.value[key] = next
-  }
+  records.value[key] = next
   pendingChanges.add(key)
 }
 
@@ -288,8 +292,8 @@ function studentTotals(studentId) {
     <!-- Toolbar -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
       <p class="text-xs text-slate-500">
-        Dates marked <BoltIcon class="h-3 w-3 inline text-indigo-400" /> are auto-created from the class schedule's ILP period ·
-        click a cell to cycle unmarked → <span class="font-semibold">C</span>ompliant → <span class="font-semibold">N</span>on-<span class="font-semibold">C</span>ompliant ·
+        Dates marked <BoltIcon class="h-3 w-3 inline text-indigo-400" /> are auto-created from the class schedule's ILP period and default to <span class="font-semibold">C</span>ompliant for every student ·
+        click a cell to toggle <span class="font-semibold">C</span>ompliant ⇄ <span class="font-semibold">N</span>on-<span class="font-semibold">C</span>ompliant ·
         hover a date and click <AcademicCapIcon class="h-3 w-3 inline text-indigo-400" /> to grade it (must be decided by 12:00 NN the Wednesday before its week)
       </p>
       <div class="flex items-center gap-2 shrink-0">

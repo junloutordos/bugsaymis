@@ -8,7 +8,6 @@ use App\Models\ClassRecord\ClassRecordAssessment;
 use App\Models\ClassRecord\ClassRecordIlaDate;
 use App\Models\ClassRecord\ClassRecordIlaRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
-use App\Models\ClassRecord\ClassRecordScore;
 use App\Models\ClassRecord\ClassRecordStudent;
 use App\Models\ClassRecord\GradingCategory;
 use App\Models\ClassRecord\GradingOption;
@@ -224,6 +223,7 @@ class ClassRecordIlaController extends Controller
             ['class_record_quarter_id' => $quarter->id, 'date' => $validated['date']],
             ['sort_order' => $maxOrder + 1, 'is_auto_generated' => false]
         );
+        $date->seedDefaultCompliance();
 
         return response()->json($date);
     }
@@ -462,16 +462,32 @@ class ClassRecordIlaController extends Controller
                 'sort_order' => $nextSort,
             ]);
 
-            $records = ClassRecordIlaRecord::where('class_record_ila_date_id', $ilaDate->id)->get();
-            foreach ($records as $record) {
-                if ($record->status === null) {
-                    continue;
-                }
-                ClassRecordScore::create([
-                    'class_record_student_id' => $record->class_record_student_id,
-                    'class_record_assessment_id' => $assessment->id,
-                    'score' => $record->status === 'compliant' ? $validated['max_score'] : 0,
-                ]);
+            // Score every currently active student, not just those with an
+            // existing ILA record — a student with no record at all (e.g.
+            // enrolled after this date was created, before seedDefaultCompliance()
+            // could cover them) now defaults to compliant/full credit too,
+            // consistent with ILA's "assumed complied-with unless marked
+            // otherwise" default (see ClassRecordIlaDate::seedDefaultCompliance()).
+            // Scoped to is_active — a student deactivated/dropped between being
+            // marked and this date being graded gets no score row, same as
+            // ClassRecordQuarter::students() excluding them everywhere else.
+            $activeStudentIds = ClassRecordStudent::where('class_record_quarter_id', $quarter->id)
+                ->where('is_active', true)
+                ->pluck('id');
+            $statusByStudent = ClassRecordIlaRecord::where('class_record_ila_date_id', $ilaDate->id)
+                ->pluck('status', 'class_record_student_id');
+
+            $now = now();
+            $scoreRows = $activeStudentIds->map(fn ($studentId) => [
+                'class_record_student_id' => $studentId,
+                'class_record_assessment_id' => $assessment->id,
+                'score' => ($statusByStudent->get($studentId) ?? 'compliant') === 'compliant' ? $validated['max_score'] : 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->values()->all();
+
+            if ($scoreRows) {
+                DB::table('class_record_scores')->insert($scoreRows);
             }
 
             $ilaDate->update([

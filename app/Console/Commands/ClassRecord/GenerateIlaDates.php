@@ -83,10 +83,11 @@ class GenerateIlaDates extends Command
             $maxOrder = ClassRecordIlaDate::where('class_record_quarter_id', $quarter->id)
                 ->max('sort_order') ?? 0;
 
-            ClassRecordIlaDate::firstOrCreate(
+            $ilaDate = ClassRecordIlaDate::firstOrCreate(
                 ['class_record_quarter_id' => $quarter->id, 'date' => $date->toDateString()],
                 ['sort_order' => $maxOrder + 1, 'is_auto_generated' => true]
             );
+            $ilaDate->seedDefaultCompliance();
             $created++;
         }
 
