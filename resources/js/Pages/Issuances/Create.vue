@@ -37,17 +37,39 @@ const content     = ref('')
 const scanBase64  = ref(null)
 const scanFilename= ref('')
 const scanMime    = ref('')
+const scanReading = ref(false)
+
+// Bumped on every file selection so a slow, superseded FileReader.onload
+// (e.g. user re-picks a file before the first one finishes reading) can
+// never overwrite scanBase64 with stale content after a newer selection —
+// without this, the filename/preview shown can silently mismatch the bytes
+// actually submitted.
+let scanReadSeq = 0
 
 function handleScan(e) {
   const file = e.target.files[0]
   if (!file) return
+  const seq = ++scanReadSeq
   scanFilename.value = file.name
   scanMime.value     = file.type
+  scanBase64.value   = null
+  scanReading.value  = true
   const reader = new FileReader()
-  reader.onload = ev => { scanBase64.value = ev.target.result }
+  reader.onload = ev => {
+    if (seq !== scanReadSeq) return
+    scanBase64.value  = ev.target.result
+    scanReading.value = false
+  }
+  reader.onerror = () => {
+    if (seq !== scanReadSeq) return
+    scanReading.value = false
+  }
   reader.readAsDataURL(file)
   e.target.value = ''
 }
+
+const scanIsPdf   = computed(() => (scanMime.value || '').includes('pdf'))
+const scanIsImage = computed(() => (scanMime.value || '').startsWith('image/'))
 
 // ── Step 3: Recipients ─────────────────────────────────────────────────────
 const targeting = ref({
@@ -92,7 +114,7 @@ function canAdvance() {
       const plain = content.value.replace(/<[^>]*>/g, '').trim()
       return plain.length > 10
     }
-    return !!scanBase64.value
+    return !!scanBase64.value && !scanReading.value
   }
   return true
 }
@@ -119,7 +141,7 @@ function buildPayload(pin = null) {
 }
 
 function openPinModal() {
-  if (!canAdvance() || !hasAnyRecipientSelected.value) return
+  if (scanReading.value || !hasAnyRecipientSelected.value) return
   errors.value = {}
   showPinModal.value = true
 }
@@ -252,11 +274,21 @@ watch(type, (t) => {
             <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm text-slate-600">
               Upload an already-signed or scanned issuance document. The system will attach a QR verification code.
             </div>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="handleScan"
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="handleScan" :disabled="scanReading"
               class="w-full text-sm text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
             <p class="text-xs text-slate-400">PDF, JPG, PNG · Max 20 MB</p>
-            <div v-if="scanFilename" class="flex items-center gap-2 text-xs text-success-600">
+            <div v-if="scanReading" class="flex items-center gap-2 text-xs text-slate-500">
+              Reading {{ scanFilename }}…
+            </div>
+            <div v-else-if="scanFilename" class="flex items-center gap-2 text-xs text-success-600">
               <CheckCircleIcon class="h-4 w-4" /> {{ scanFilename }} selected
+            </div>
+
+            <!-- Preview of the actual selected bytes — confirms the file about to be signed
+                 matches what's shown above, not just the filename. -->
+            <div v-if="scanBase64 && !scanReading" class="border border-slate-200 rounded-lg overflow-hidden bg-slate-100">
+              <embed v-if="scanIsPdf" :src="scanBase64" type="application/pdf" class="w-full h-72" />
+              <img v-else-if="scanIsImage" :src="scanBase64" class="max-h-72 mx-auto" />
             </div>
           </div>
 
@@ -287,6 +319,10 @@ watch(type, (t) => {
             <p><span class="text-slate-500">Type:</span> <strong>{{ typeLabels[type] }}</strong></p>
             <p><span class="text-slate-500">Title:</span> <strong>{{ title }}</strong></p>
             <p><span class="text-slate-500">Content:</span> {{ contentMode === 'editor' ? content.length + ' characters typed' : scanFilename }}</p>
+            <div v-if="contentMode === 'upload' && scanBase64" class="border border-slate-200 rounded-lg overflow-hidden bg-slate-100 mt-1">
+              <embed v-if="scanIsPdf" :src="scanBase64" type="application/pdf" class="w-full h-56" />
+              <img v-else-if="scanIsImage" :src="scanBase64" class="max-h-56 mx-auto" />
+            </div>
             <p><span class="text-slate-500">Recipients:</span> <strong>{{ targetingSummaryParts }}</strong></p>
             <p v-if="!hasAnyRecipientSelected" class="text-xs text-red-600 mt-2">
               ⚠ Select at least one recipient before releasing or saving as draft.
@@ -299,11 +335,11 @@ watch(type, (t) => {
           <div class="flex items-center justify-between pt-2">
             <div class="flex gap-2">
               <AppButton variant="secondary" @click="step = 2">← Back</AppButton>
-              <AppButton variant="secondary" :disabled="savingDraft || !hasAnyRecipientSelected" :loading="savingDraft" @click="saveDraft">
+              <AppButton variant="secondary" :disabled="savingDraft || scanReading || !hasAnyRecipientSelected" :loading="savingDraft" @click="saveDraft">
                 {{ savingDraft ? 'Saving…' : 'Save as Draft' }}
               </AppButton>
             </div>
-            <AppButton @click="openPinModal" :disabled="!hasAnyRecipientSelected">
+            <AppButton @click="openPinModal" :disabled="scanReading || !hasAnyRecipientSelected">
               Sign & Release
             </AppButton>
           </div>

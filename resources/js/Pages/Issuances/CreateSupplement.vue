@@ -23,9 +23,18 @@ const content = ref('')
 const scanBase64 = ref(null)
 const scanFilename = ref('')
 const scanMime = ref('')
+const scanReading = ref(false)
 const errors = ref({})
 const processing = ref(false)
 const showPinModal = ref(false)
+
+// Bumped on every file selection so a slow, superseded FileReader.onload
+// (user re-picks a file before the first one finishes reading) can never
+// overwrite scanBase64 with stale content after a newer selection.
+let scanReadSeq = 0
+
+const scanIsPdf = computed(() => (scanMime.value || '').includes('pdf'))
+const scanIsImage = computed(() => (scanMime.value || '').startsWith('image/'))
 
 const kindHelp = {
   addendum: 'Adds provisions or information without replacing the original issuance.',
@@ -35,7 +44,7 @@ const kindHelp = {
 }
 
 const canSubmit = computed(() => {
-  if (!title.value.trim()) return false
+  if (!title.value.trim() || scanReading.value) return false
   return contentMode.value === 'editor'
     ? content.value.replace(/<[^>]*>/g, '').trim().length > 10
     : !!scanBase64.value
@@ -49,10 +58,21 @@ function handleScan(event) {
     event.target.value = ''
     return
   }
+  const seq = ++scanReadSeq
   scanFilename.value = file.name
   scanMime.value = file.type
+  scanBase64.value = null
+  scanReading.value = true
   const reader = new FileReader()
-  reader.onload = e => { scanBase64.value = e.target.result }
+  reader.onload = e => {
+    if (seq !== scanReadSeq) return
+    scanBase64.value = e.target.result
+    scanReading.value = false
+  }
+  reader.onerror = () => {
+    if (seq !== scanReadSeq) return
+    scanReading.value = false
+  }
   reader.readAsDataURL(file)
   event.target.value = ''
 }
@@ -136,11 +156,19 @@ function onPinConfirm(pin) {
 
           <RichTextEditor v-if="contentMode === 'editor'" v-model="content" placeholder="Type the related document body…" />
           <div v-else class="space-y-2">
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="handleScan"
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="handleScan" :disabled="scanReading"
               class="w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700" />
             <p class="text-xs text-slate-400">PDF, JPG, or PNG · Maximum 20 MB</p>
-            <p v-if="scanFilename" class="flex items-center gap-2 text-xs text-success-600"><CheckCircleIcon class="h-4 w-4" /> {{ scanFilename }}</p>
+            <p v-if="scanReading" class="text-xs text-slate-500">Reading {{ scanFilename }}…</p>
+            <p v-else-if="scanFilename" class="flex items-center gap-2 text-xs text-success-600"><CheckCircleIcon class="h-4 w-4" /> {{ scanFilename }}</p>
             <p v-if="errors.scan_base64 || errors.scan_mime" class="text-xs text-red-600">{{ errors.scan_base64 || errors.scan_mime }}</p>
+
+            <!-- Preview of the actual selected bytes — confirms the file about to be
+                 signed matches what's shown above, not just the filename. -->
+            <div v-if="scanBase64 && !scanReading" class="border border-slate-200 rounded-lg overflow-hidden bg-slate-100">
+              <embed v-if="scanIsPdf" :src="scanBase64" type="application/pdf" class="w-full h-72" />
+              <img v-else-if="scanIsImage" :src="scanBase64" class="max-h-72 mx-auto" />
+            </div>
           </div>
 
           <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
