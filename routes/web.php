@@ -2364,6 +2364,14 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('dtr.hazard-report');
     Route::get('/dtr/hazard-report/pdf', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardReportPdf'])
         ->name('dtr.hazard-report.pdf');
+    Route::get('/dtr/hazard-report/risk-level/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardRiskLevelHistory'])
+        ->name('dtr.hazard-report.risk-level.history');
+    Route::post('/dtr/hazard-report/risk-level/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'storeHazardRiskLevel'])
+        ->name('dtr.hazard-report.risk-level.store');
+    Route::post('/dtr/hazard-report/note/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'upsertHazardExposureNote'])
+        ->name('dtr.hazard-report.note');
+    Route::put('/dtr/hazard-report/committee', [\App\Http\Controllers\HR\DtrRecordController::class, 'updateHazardCommittee'])
+        ->name('dtr.hazard-report.committee');
 
     // ── Work Schedules — HR Admin ─────────────────────────────────────────────
     Route::get('/schedules', [\App\Http\Controllers\HR\EmployeeScheduleController::class, 'index'])

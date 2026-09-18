@@ -170,6 +170,18 @@ class User extends Authenticatable
         return $this->hasMany(\App\Models\EmployeeFunction::class);
     }
 
+    /** Full DOST hazard-risk-level certification history (append-only audit trail). */
+    public function hazardRiskLevels()
+    {
+        return $this->hasMany(\App\Models\HR\UserHazardRiskLevel::class)->orderByDesc('effective_date');
+    }
+
+    /** The risk level that was in effect on a given date — never "current". */
+    public function hazardRiskLevelAsOf(string $date): ?\App\Models\HR\UserHazardRiskLevel
+    {
+        return $this->hazardRiskLevels()->effectiveOn($date)->first();
+    }
+
     // ─── Permission cache (per-request, cleared on role change) ──────────────
 
     /** @var array<string,bool>|null */

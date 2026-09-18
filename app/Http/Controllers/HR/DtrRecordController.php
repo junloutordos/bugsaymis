@@ -5,7 +5,10 @@ namespace App\Http\Controllers\HR;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HR\ManualDtrEditRequest;
 use App\Models\HR\DtrRecord;
+use App\Models\HR\HazardCommitteeMember;
+use App\Models\HR\HazardExposureNote;
 use App\Models\HR\LeaveApplication;
+use App\Models\HR\UserHazardRiskLevel;
 use App\Models\User;
 use App\Models\WFHAttendance;
 use App\Services\HR\DTRService;
@@ -14,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Mpdf\Mpdf;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -858,28 +862,35 @@ class DtrRecordController extends Controller
      */
     public function hazardReport(Request $request, HazardReportService $hazardReportService)
     {
-        $this->authorize('hr.dtr.manage');
+        $this->authorize('hr.dtr.view');
 
         [$dateFrom, $dateTo] = $this->resolveHazardReportRange($request);
 
         return Inertia::render('HR/DTR/HazardReport', [
-            'rows'      => $hazardReportService->generate($dateFrom, $dateTo),
-            'date_from' => $dateFrom,
-            'date_to'   => $dateTo,
+            'sections'   => $hazardReportService->generate($dateFrom, $dateTo),
+            'date_from'  => $dateFrom,
+            'date_to'    => $dateTo,
+            'committee'  => $this->hazardCommitteePayload(),
+            'ocd'        => $this->hazardReportOcdPayload(),
+            'members'    => User::employees()->where('status', 'active')
+                ->orderBy('name')->get(['id', 'name', 'position']),
+            'can_manage' => Auth::user()->hasPermission('hr.dtr.manage'),
         ]);
     }
 
     public function hazardReportPdf(Request $request, HazardReportService $hazardReportService): StreamedResponse
     {
-        $this->authorize('hr.dtr.manage');
+        $this->authorize('hr.dtr.view');
 
         [$dateFrom, $dateTo] = $this->resolveHazardReportRange($request);
-        $rows = $hazardReportService->generate($dateFrom, $dateTo);
+        $sections = $hazardReportService->generate($dateFrom, $dateTo);
 
         $html = view('hr.dtr.hazard-report-pdf', [
-            'rows'      => $rows,
+            'sections'  => $sections,
             'date_from' => $dateFrom,
             'date_to'   => $dateTo,
+            'committee' => $this->hazardCommitteePayload(),
+            'ocd'       => $this->hazardReportOcdPayload(),
         ])->render();
 
         $headerPath = public_path('images/report_header.jpeg');
@@ -947,6 +958,134 @@ class DtrRecordController extends Controller
         $dateTo   = Carbon::createFromDate($y, $m, 1)->endOfMonth()->format('Y-m-d');
 
         return [$dateFrom, $dateTo];
+    }
+
+    private function hazardCommitteePayload()
+    {
+        return HazardCommitteeMember::with('user:id,name,position')
+            ->orderBy('role')
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (HazardCommitteeMember $m) => [
+                'id'       => $m->id,
+                'user_id'  => $m->user_id,
+                'name'     => $m->user->name,
+                'position' => $m->user->position,
+                'role'     => $m->role,
+            ])
+            ->values();
+    }
+
+    private function hazardReportOcdPayload(): array
+    {
+        $ocd = User::whereHas('roles', fn ($q) => $q->where('name', 'OCD'))->first();
+
+        return [
+            'name'     => $ocd?->name,
+            'position' => $ocd?->position ?? 'Campus Director',
+        ];
+    }
+
+    /**
+     * Full DOST hazard-risk-level certification history for one employee —
+     * fetched on demand when HR opens the "Manage Risk Level" panel.
+     */
+    public function hazardRiskLevelHistory(User $user)
+    {
+        $this->authorize('hr.dtr.view');
+
+        return response()->json(
+            $user->hazardRiskLevels()->with('creator:id,name')->get()
+        );
+    }
+
+    /**
+     * Records a new DOST certification for an employee. This is always an
+     * INSERT, never an update — UserHazardRiskLevel auto-closes whatever
+     * certification was previously open, preserving the audit trail and
+     * keeping past reports' computations immutable.
+     */
+    public function storeHazardRiskLevel(Request $request, User $user)
+    {
+        $this->authorize('hr.dtr.manage');
+
+        $data = $request->validate([
+            'risk_level'             => 'required|in:low,high,for_certification',
+            'effective_date'         => 'required|date',
+            'certificate_reference'  => 'nullable|string|max:100',
+            'certified_date'         => 'nullable|date',
+            'remarks'                => 'nullable|string',
+        ]);
+
+        try {
+            DB::transaction(fn () => $user->hazardRiskLevels()->create($data));
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Hazard risk level recorded for {$user->name}.");
+    }
+
+    /**
+     * HR's free-text remarks + CAE flag for one employee's report period —
+     * the part of the Excel's Remarks column that isn't derivable from DTR
+     * data (e.g. "No accomplishment report.").
+     */
+    public function upsertHazardExposureNote(Request $request, User $user)
+    {
+        $this->authorize('hr.dtr.manage');
+
+        $data = $request->validate([
+            'period_from'                  => 'required|date',
+            'period_to'                    => 'required|date|after_or_equal:period_from',
+            'note'                         => 'nullable|string',
+            'is_reclassification_pending'  => 'boolean',
+        ]);
+
+        HazardExposureNote::updateOrCreate(
+            [
+                'user_id'     => $user->id,
+                'period_from' => $data['period_from'],
+                'period_to'   => $data['period_to'],
+            ],
+            [
+                'note'                         => $data['note'] ?? null,
+                'is_reclassification_pending'  => $data['is_reclassification_pending'] ?? false,
+                'updated_by'                   => Auth::id(),
+            ]
+        );
+
+        return back()->with('success', "Remarks updated for {$user->name}.");
+    }
+
+    /** Full replace of the Hazard Allowance Committee roster. */
+    public function updateHazardCommittee(Request $request)
+    {
+        $this->authorize('hr.dtr.manage');
+
+        $data = $request->validate([
+            'members'              => 'array',
+            'members.*.user_id'    => [
+                'required',
+                Rule::exists('users', 'id')->where('status', 'active'),
+            ],
+            'members.*.role'       => 'required|in:chair,member,secretariat',
+            'members.*.sort_order' => 'nullable|integer|min:0',
+        ]);
+
+        DB::transaction(function () use ($data) {
+            HazardCommitteeMember::query()->delete();
+
+            foreach ($data['members'] ?? [] as $i => $member) {
+                HazardCommitteeMember::create([
+                    'user_id'    => $member['user_id'],
+                    'role'       => $member['role'],
+                    'sort_order' => $member['sort_order'] ?? $i,
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Hazard Allowance Committee updated.');
     }
 
     public function edit(ManualDtrEditRequest $request, DtrRecord $record)
