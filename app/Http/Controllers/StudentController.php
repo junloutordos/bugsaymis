@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\StudentsExport;
 use App\Http\Requests\StudentUpdateRequest;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentEnrollment;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 use Picqer\Barcode\BarcodeGeneratorSVG;
 
 class StudentController extends Controller
@@ -54,27 +56,8 @@ class StudentController extends Controller
             ->leftJoin('student_enrollments as se', $currentEnrollmentJoin)
             ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id');
 
-        if ($tab === 'active') {
-            $baseQuery->where('se.status', 'enrolled');
-        } else {
-            $baseQuery->where(function ($q) {
-                $q->whereNull('se.id')->orWhere('se.status', '<>', 'enrolled');
-            });
-        }
-
-        if ($search) {
-            $term = "%{$search}%";
-            $searchable = array_values(array_intersect(self::SEARCHABLE_COLUMNS, $allCols));
-            if (!empty($searchable)) {
-                $baseQuery->where(function ($q) use ($searchable, $term) {
-                    foreach ($searchable as $i => $field) {
-                        $column = "students.{$field}";
-                        if ($i === 0) $q->where($column, 'like', $term);
-                        else $q->orWhere($column, 'like', $term);
-                    }
-                });
-            }
-        }
+        $this->applyEnrollmentStatus($baseQuery, $tab);
+        $this->applyStudentSearch($baseQuery, $search, $allCols);
 
         // Section/grade filters only apply meaningfully to the active tab (inactive
         // students have no current-SY section), but are accepted either way.
@@ -102,26 +85,12 @@ class StudentController extends Controller
             ->appends($request->only('q', 'tab', 'section_id', 'grade_level', 'sex'));
 
         // Tab counts (independent of the current tab's own filters, but respect search/section/grade/sex)
-        $countsQuery = fn ($activeTab) => DB::table('students')
-            ->leftJoin('student_enrollments as se', $currentEnrollmentJoin)
-            ->when($activeTab === 'active', fn ($q) => $q->where('se.status', 'enrolled'))
-            ->when($activeTab === 'inactive', fn ($q) => $q->where(function ($qq) {
-                $qq->whereNull('se.id')->orWhere('se.status', '<>', 'enrolled');
-            }))
-            ->when($search, function ($q) use ($search, $allCols) {
-                $term = "%{$search}%";
-                $searchable = array_values(array_intersect(self::SEARCHABLE_COLUMNS, $allCols));
-                if (!empty($searchable)) {
-                    $q->where(function ($qq) use ($searchable, $term) {
-                        foreach ($searchable as $i => $field) {
-                            $column = "students.{$field}";
-                            if ($i === 0) $qq->where($column, 'like', $term);
-                            else $qq->orWhere($column, 'like', $term);
-                        }
-                    });
-                }
-            })
-            ->count();
+        $countsQuery = function ($activeTab) use ($currentEnrollmentJoin, $search, $allCols) {
+            $q = DB::table('students')->leftJoin('student_enrollments as se', $currentEnrollmentJoin);
+            $this->applyEnrollmentStatus($q, $activeTab);
+            $this->applyStudentSearch($q, $search, $allCols);
+            return $q->count();
+        };
 
         // Dropdown options: sections/grades scoped to the current school year
         $sectionOptions = $currentSY
@@ -156,6 +125,38 @@ class StudentController extends Controller
             'current_school_year' => $currentSY?->name,
             'can_manage_students' => auth()->user()->hasPermission('manage-students') || auth()->user()->isSuperAdmin(),
             'pending_change_requests_count' => \App\Models\StudentProfileChangeRequest::where('status', 'pending')->count(),
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $filters = $this->parseExportFilters($request);
+
+        $rows = $this->buildExportQuery($filters)
+            ->select([
+                'students.lastname', 'students.firstname', 'students.middlename',
+                'students.sex', 'students.pisaysystemID', 'students.lrn',
+                'students.birthday', 'students.student_email', 'students.studentcontact',
+                'sec.sectionname as current_section_name',
+            ])
+            ->orderBy('students.lastname')
+            ->orderBy('students.firstname')
+            ->get();
+
+        $filename = 'students-export-' . today()->toDateString() . '.xlsx';
+
+        return Excel::download(
+            new StudentsExport($rows, $this->exportSummaryLabel($filters), auth()->user()->name),
+            $filename
+        );
+    }
+
+    public function exportCount(Request $request)
+    {
+        $filters = $this->parseExportFilters($request);
+
+        return response()->json([
+            'count' => $this->buildExportQuery($filters)->count(),
         ]);
     }
 
@@ -351,5 +352,106 @@ class StudentController extends Controller
         DB::table('students')->where('id', $id)->update(['img' => $s3Key]);
 
         return response()->json(['success' => true, 'img' => $s3Key]);
+    }
+
+    /** Applies the enrolled/not-enrolled split shared by index(), its tab counts, and export(). */
+    private function applyEnrollmentStatus($query, string $status): void
+    {
+        if ($status === 'active') {
+            $query->where('se.status', 'enrolled');
+        } elseif ($status === 'inactive') {
+            $query->where(fn ($q) => $q->whereNull('se.id')->orWhere('se.status', '<>', 'enrolled'));
+        }
+        // 'all' => no constraint
+    }
+
+    /** Applies the free-text search box logic shared by index(), its tab counts, and export(). */
+    private function applyStudentSearch($query, ?string $search, array $allCols): void
+    {
+        if (!$search) return;
+
+        $term = "%{$search}%";
+        $searchable = array_values(array_intersect(self::SEARCHABLE_COLUMNS, $allCols));
+        if (empty($searchable)) return;
+
+        $query->where(function ($q) use ($searchable, $term) {
+            foreach ($searchable as $i => $field) {
+                $column = "students.{$field}";
+                if ($i === 0) $q->where($column, 'like', $term);
+                else $q->orWhere($column, 'like', $term);
+            }
+        });
+    }
+
+    private function parseExportFilters(Request $request): array
+    {
+        $status = in_array($request->input('status'), ['active', 'inactive', 'all'], true)
+            ? $request->input('status')
+            : 'active';
+
+        $gradeLevels = array_values(array_filter(
+            (array) $request->input('grade_levels', []),
+            fn ($v) => $v !== null && $v !== ''
+        ));
+        $sectionIds = array_values(array_filter(
+            (array) $request->input('section_ids', []),
+            fn ($v) => $v !== null && $v !== ''
+        ));
+
+        return [
+            'status' => $status,
+            'grade_levels' => $gradeLevels,
+            'section_ids' => $sectionIds,
+        ];
+    }
+
+    private function buildExportQuery(array $filters)
+    {
+        $currentSY = SchoolYear::where('is_current', true)->first();
+
+        $query = DB::table('students')
+            ->leftJoin('student_enrollments as se', function ($join) use ($currentSY) {
+                $join->on('se.student_id', '=', 'students.id')
+                    ->where('se.school_year_id', '=', $currentSY?->id ?? 0);
+            })
+            ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id');
+
+        $this->applyEnrollmentStatus($query, $filters['status']);
+
+        if (!empty($filters['grade_levels'])) {
+            $query->whereIn('se.grade_level', $filters['grade_levels']);
+        }
+        if (!empty($filters['section_ids'])) {
+            $query->whereIn('se.section_id', $filters['section_ids']);
+        }
+
+        return $query;
+    }
+
+    private function exportSummaryLabel(array $filters): string
+    {
+        $parts = [match ($filters['status']) {
+            'active' => 'Active',
+            'inactive' => 'Inactive',
+            default => 'Active + Inactive',
+        }];
+
+        if (!empty($filters['grade_levels'])) {
+            $parts[] = 'Grade ' . implode(', ', $filters['grade_levels']);
+        }
+
+        if (!empty($filters['section_ids'])) {
+            $names = DB::table('sections')
+                ->whereIn('id', $filters['section_ids'])
+                ->orderBy('sectionname')
+                ->pluck('sectionname');
+            $parts[] = 'Section: ' . $names->implode(', ');
+        }
+
+        if (empty($filters['grade_levels']) && empty($filters['section_ids'])) {
+            $parts[] = 'All Students';
+        }
+
+        return implode(' · ', $parts);
     }
 }

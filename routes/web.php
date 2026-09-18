@@ -1628,6 +1628,8 @@ Route::middleware(['auth'])->prefix('hr/face-enrollment')->name('hr.face-enrollm
 Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controllers\LibraryAttendanceController::class, 'report'])->name('library.statistics.report');
     // Students CRUD (Registrar / public admin may use)
     Route::get('/students', [\App\Http\Controllers\StudentController::class, 'index'])->name('students.index');
+    Route::get('/students/export', [\App\Http\Controllers\StudentController::class, 'export'])->name('students.export');
+    Route::get('/students/export/count', [\App\Http\Controllers\StudentController::class, 'exportCount'])->name('students.export.count');
     Route::get('/students/{id}/id-card', [\App\Http\Controllers\StudentController::class, 'idCard'])->name('students.id-card');
     Route::get('/students/create', [\App\Http\Controllers\StudentController::class, 'create'])->name('students.create');
     Route::post('/students', [\App\Http\Controllers\StudentController::class, 'store'])->name('students.store');

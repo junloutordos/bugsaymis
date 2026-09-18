@@ -2,7 +2,7 @@
 import { Head, usePage, router } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import { ref, onMounted, computed, nextTick, watch } from 'vue'
-import { EyeIcon, PencilSquareIcon } from "@heroicons/vue/24/outline"
+import { EyeIcon, PencilSquareIcon, ArrowDownTrayIcon } from "@heroicons/vue/24/outline"
 import { storageUrl } from "@/Composables/useStorage.js"
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
@@ -72,6 +72,94 @@ const performSearch = () => applyFilters()
 
 watch(activeTab, () => applyFilters())
 watch([filterSectionId, filterGradeLevel, filterSex], () => applyFilters())
+
+// ── Export ─────────────────────────────────────────────────────────
+const showExportModal = ref(false)
+const exportScope = ref('all') // all | grade | section
+const exportGradeLevels = ref([])
+const exportSectionIds = ref([])
+const exportStatus = ref('active') // active | inactive | all
+const exportCount = ref(null)
+const exportCountLoading = ref(false)
+let exportCountTimer = null
+
+const scopeOptions = [
+  { value: 'all', label: 'All Students' },
+  { value: 'grade', label: 'By Grade Level' },
+  { value: 'section', label: 'By Section' },
+]
+const statusOptions = [
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+  { value: 'all', label: 'Both' },
+]
+
+const groupedSectionOptions = computed(() => {
+  const groups = {}
+  for (const sec of props.section_options) {
+    const lvl = sec.levelid
+    if (!groups[lvl]) groups[lvl] = []
+    groups[lvl].push(sec)
+  }
+  return Object.keys(groups).sort((a, b) => a - b).map(lvl => ({ level: lvl, sections: groups[lvl] }))
+})
+
+const exportParams = () => {
+  const params = { status: exportStatus.value }
+  if (exportScope.value === 'grade') params.grade_levels = exportGradeLevels.value
+  if (exportScope.value === 'section') params.section_ids = exportSectionIds.value
+  return params
+}
+
+// Build the query string manually (not axios's default array serialization) so the
+// live count preview and the actual download always agree on the exact same request shape.
+const toQueryString = (params) => {
+  const sp = new URLSearchParams()
+  for (const [key, val] of Object.entries(params)) {
+    if (Array.isArray(val)) {
+      val.forEach(v => sp.append(`${key}[]`, v))
+    } else if (val !== undefined && val !== null && val !== '') {
+      sp.append(key, val)
+    }
+  }
+  return sp.toString()
+}
+
+const fetchExportCount = () => {
+  clearTimeout(exportCountTimer)
+  exportCountTimer = setTimeout(async () => {
+    exportCountLoading.value = true
+    try {
+      const qs = toQueryString(exportParams())
+      const { data } = await axios.get(route('students.export.count') + (qs ? `?${qs}` : ''))
+      exportCount.value = data.count
+    } catch {
+      exportCount.value = null
+    } finally {
+      exportCountLoading.value = false
+    }
+  }, 300)
+}
+
+watch([exportScope, exportGradeLevels, exportSectionIds, exportStatus], () => {
+  if (showExportModal.value) fetchExportCount()
+}, { deep: true })
+
+const openExportModal = () => {
+  exportScope.value = 'all'
+  exportGradeLevels.value = []
+  exportSectionIds.value = []
+  exportStatus.value = activeTab.value === 'inactive' ? 'inactive' : 'active'
+  exportCount.value = null
+  showExportModal.value = true
+  fetchExportCount()
+}
+
+const doExport = () => {
+  const qs = toQueryString(exportParams())
+  window.location.href = route('students.export') + (qs ? `?${qs}` : '')
+  showExportModal.value = false
+}
 
 
 const writableColumnSet = computed(() => new Set(props.writable_columns))
@@ -380,6 +468,9 @@ const confirmCrop = async () => {
     <div class="space-y-5">
       <AppPageHeader title="Students" subtitle="Browse and view student records">
         <template #actions>
+          <AppButton size="sm" variant="secondary" @click="openExportModal">
+            <ArrowDownTrayIcon class="w-4 h-4" /> Export
+          </AppButton>
           <AppButton size="sm" variant="secondary" as="a" :href="route('students.change-requests.index')">
             Pending Update Requests
             <span v-if="pending_change_requests_count" class="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{{ pending_change_requests_count }}</span>
@@ -531,6 +622,80 @@ const confirmCrop = async () => {
           </AppButton>
           <AppButton v-if="viewStudent" as="a" :href="route('students.id-card', viewStudent.id)" target="_blank" @click="closeView">Print ID Card</AppButton>
           <AppButton variant="secondary" @click="closeView">Close</AppButton>
+        </template>
+      </AppModal>
+
+      <!-- Export Modal -->
+      <AppModal :show="showExportModal" title="Export Students" subtitle="Choose which students to include in the Excel file" size="lg" @close="showExportModal = false">
+        <div class="space-y-5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Scope</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                v-for="opt in scopeOptions" :key="opt.value" type="button"
+                @click="exportScope = opt.value"
+                :class="['rounded-lg border px-3 py-2 text-sm font-medium transition-colors', exportScope === opt.value ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50']"
+              >{{ opt.label }}</button>
+            </div>
+          </div>
+
+          <div v-if="exportScope === 'grade'">
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Grade Levels</label>
+            <div v-if="grade_options.length" class="flex flex-wrap gap-2">
+              <label
+                v-for="g in grade_options" :key="g"
+                :class="['inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm cursor-pointer transition-colors', exportGradeLevels.includes(g) ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50']"
+              >
+                <input type="checkbox" class="accent-indigo-600" :value="g" v-model="exportGradeLevels" />
+                Grade {{ g }}
+              </label>
+            </div>
+            <p v-else class="text-sm text-slate-400">No grade levels available for the current school year.</p>
+          </div>
+
+          <div v-if="exportScope === 'section'">
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Sections</label>
+            <div v-if="groupedSectionOptions.length" class="max-h-48 overflow-y-auto space-y-3 pr-1">
+              <div v-for="grp in groupedSectionOptions" :key="grp.level">
+                <div class="text-xs font-medium text-slate-500 mb-1">Grade {{ grp.level }}</div>
+                <div class="flex flex-wrap gap-2">
+                  <label
+                    v-for="sec in grp.sections" :key="sec.id"
+                    :class="['inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm cursor-pointer transition-colors', exportSectionIds.includes(sec.id) ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50']"
+                  >
+                    <input type="checkbox" class="accent-indigo-600" :value="sec.id" v-model="exportSectionIds" />
+                    {{ sec.sectionname }}
+                  </label>
+                </div>
+              </div>
+            </div>
+            <p v-else class="text-sm text-slate-400">No sections available for the current school year.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Status</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                v-for="opt in statusOptions" :key="opt.value" type="button"
+                @click="exportStatus = opt.value"
+                :class="['rounded-lg border px-3 py-2 text-sm font-medium transition-colors', exportStatus === opt.value ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50']"
+              >{{ opt.label }}</button>
+            </div>
+          </div>
+
+          <div class="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 text-sm text-slate-600">
+            <span v-if="exportCountLoading">Counting matching students…</span>
+            <span v-else-if="exportCount !== null">
+              <span class="font-semibold text-slate-800">{{ exportCount }}</span> student{{ exportCount === 1 ? '' : 's' }} will be exported
+            </span>
+          </div>
+        </div>
+
+        <template #footer>
+          <AppButton variant="secondary" @click="showExportModal = false">Cancel</AppButton>
+          <AppButton :disabled="exportCountLoading || exportCount === 0" @click="doExport">
+            <ArrowDownTrayIcon class="w-4 h-4" /> Export to Excel
+          </AppButton>
         </template>
       </AppModal>
 
