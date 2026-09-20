@@ -115,6 +115,45 @@ class LeaveCreditService
         return $balances;
     }
 
+    /**
+     * Preview (read-only, no mutation) how a Teaching employee's Sick Leave
+     * filing would be covered: real SL balance first (SSD/CID special
+     * division chief exception), then Service Credits for any shortfall,
+     * then whatever's left is LWOP. Mirrors the order deductTeachingSickLeave()
+     * actually applies on approval — used by the filing page and its
+     * pre-submit warning so Teaching staff see accurate coverage instead of
+     * a blanket "0.00 balance" that reads as a hard block.
+     */
+    public function previewTeachingSickLeaveCoverage(User $user, float $days, int $year): array
+    {
+        $slType = LeaveType::where('code', 'SL')->first();
+
+        $slBalance = 0.0;
+        if ($slType) {
+            $credit = LeaveCredit::where('user_id', $user->id)
+                ->where('leave_type_id', $slType->id)
+                ->where('year', $year)
+                ->first();
+            $slBalance = $credit ? (float) $credit->balance : 0.0;
+        }
+
+        $fromSl    = min($days, max($slBalance, 0));
+        $remaining = round($days - $fromSl, 4);
+
+        $scBalance = (float) ServiceCreditRecord::active()
+            ->where('user_id', $user->id)
+            ->sum('days_equivalent');
+
+        $fromSc = min($remaining, max($scBalance, 0));
+        $lwop   = max(0, round($remaining - $fromSc, 4));
+
+        return [
+            'from_sl' => round($fromSl, 4),
+            'from_sc' => round($fromSc, 4),
+            'lwop'    => $lwop,
+        ];
+    }
+
     // ── 2. initializeLeaveCredits ─────────────────────────────────────────────
 
     /**

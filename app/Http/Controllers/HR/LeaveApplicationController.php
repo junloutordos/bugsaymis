@@ -90,6 +90,7 @@ class LeaveApplicationController extends Controller
                 ->with('leaveType')
                 ->get(),
             'balances'       => $balances,
+            'isTeaching'     => $this->credits->isTeaching($authUser),
             'hasPin'         => ! empty($authUser->signature_pin),
             'signatureUri'   => $this->sigService->getSignatureDataUri($authUser),
             // Employment type (permanent/casual/contractual/coterminous/substitute), when on
@@ -126,16 +127,35 @@ class LeaveApplicationController extends Controller
         // ── Balance validation before filing ──────────────────────────────────
         // Only validate for deductible leave types with a tracked credit balance
         if ($leaveType->is_deductible) {
-            $balances = $this->credits->getEmployeeLeaveBalance($user->id, now()->year);
-            $balance  = $balances[$leaveType->code]['balance'] ?? 0;
+            if ($this->credits->isTeaching($user) && $leaveType->code === 'SL') {
+                // Teaching staff draw SL from real SL balance first (SSD/CID
+                // special division chief exception), then Service Credits —
+                // checking the raw SL balance alone always read 0 and warned
+                // of LWOP even when Service Credits fully covered the filing.
+                $coverage = $this->credits->previewTeachingSickLeaveCoverage($user, $days, now()->year);
 
-            if ($days > $balance) {
-                // Do not block filing — CSC allows LWOP; surface warning instead
-                // The is_without_pay flag will be set upon approval deduction
-                session()->flash('credit_warning',
-                    "Your {$leaveType->code} balance is {$balance} day(s) but you are applying for {$days} day(s). "
-                    . "Days in excess of your balance will be treated as Leave Without Pay (LWOP)."
-                );
+                if ($coverage['lwop'] > 0) {
+                    session()->flash('credit_warning',
+                        "Your Sick Leave balance and Service Credits together cover {$coverage['from_sl']} + {$coverage['from_sc']} of the {$days} day(s) applied for. "
+                        . "The remaining {$coverage['lwop']} day(s) will be treated as Leave Without Pay (LWOP)."
+                    );
+                } elseif ($coverage['from_sc'] > 0) {
+                    session()->flash('credit_info',
+                        "{$coverage['from_sc']} day(s) of this Sick Leave filing will be covered by your Service Credits."
+                    );
+                }
+            } else {
+                $balances = $this->credits->getEmployeeLeaveBalance($user->id, now()->year);
+                $balance  = $balances[$leaveType->code]['balance'] ?? 0;
+
+                if ($days > $balance) {
+                    // Do not block filing — CSC allows LWOP; surface warning instead
+                    // The is_without_pay flag will be set upon approval deduction
+                    session()->flash('credit_warning',
+                        "Your {$leaveType->code} balance is {$balance} day(s) but you are applying for {$days} day(s). "
+                        . "Days in excess of your balance will be treated as Leave Without Pay (LWOP)."
+                    );
+                }
             }
         }
 

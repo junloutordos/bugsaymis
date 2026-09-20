@@ -624,6 +624,61 @@ class LeaveCreditServiceTest extends TestCase
         $this->assertEquals(4.0, $balances['SC']['balance'], 'Service Credits must be fully restored.');
     }
 
+    // ── previewTeachingSickLeaveCoverage ──────────────────────────────────────
+
+    public function test_preview_teaching_sl_coverage_draws_from_service_credits_when_sl_balance_is_zero(): void
+    {
+        $user = $this->teachingUser();
+        $hr   = $this->nonTeachingUser();
+        $this->approvedServiceCredits($user, $hr, 24.0, '2026-01-05'); // 3.0 days
+
+        $coverage = $this->service->previewTeachingSickLeaveCoverage($user, 2.0, now()->year);
+
+        $this->assertEquals(0.0, $coverage['from_sl']);
+        $this->assertEquals(2.0, $coverage['from_sc']);
+        $this->assertEquals(0.0, $coverage['lwop']);
+    }
+
+    public function test_preview_teaching_sl_coverage_uses_real_sl_balance_before_service_credits(): void
+    {
+        $user = $this->teachingUser();
+        $hr   = $this->nonTeachingUser();
+        $this->service->initializeLeaveCredits($user->id, ['SL' => 1.0], 'Division chief accrual', now()->year);
+        $this->approvedServiceCredits($user, $hr, 32.0, '2026-01-05'); // 4.0 days
+
+        $coverage = $this->service->previewTeachingSickLeaveCoverage($user, 3.0, now()->year);
+
+        $this->assertEquals(1.0, $coverage['from_sl']);
+        $this->assertEquals(2.0, $coverage['from_sc']);
+        $this->assertEquals(0.0, $coverage['lwop']);
+    }
+
+    public function test_preview_teaching_sl_coverage_reports_lwop_when_both_pools_insufficient(): void
+    {
+        $user = $this->teachingUser();
+        $hr   = $this->nonTeachingUser();
+        $this->approvedServiceCredits($user, $hr, 8.0, '2026-01-05'); // 1.0 day
+
+        $coverage = $this->service->previewTeachingSickLeaveCoverage($user, 3.0, now()->year);
+
+        $this->assertEquals(0.0, $coverage['from_sl']);
+        $this->assertEquals(1.0, $coverage['from_sc']);
+        $this->assertEquals(2.0, $coverage['lwop']);
+    }
+
+    public function test_preview_teaching_sl_coverage_does_not_mutate_any_balance(): void
+    {
+        $user = $this->teachingUser();
+        $hr   = $this->nonTeachingUser();
+        $this->approvedServiceCredits($user, $hr, 24.0, '2026-01-05'); // 3.0 days
+
+        $this->service->previewTeachingSickLeaveCoverage($user, 2.0, now()->year);
+
+        $balances = $this->service->getEmployeeLeaveBalance($user->id, now()->year);
+        $this->assertEquals(3.0, $balances['SC']['balance'], 'Preview must be read-only.');
+        $this->assertArrayNotHasKey('SL', $balances, 'Preview must not create a leave_credits row.');
+    }
+
     // ── Partial Service Credit consumption restoration (bug fix) ─────────────
     //
     // Regression test: deductServiceCredits() used to decrement a partially-

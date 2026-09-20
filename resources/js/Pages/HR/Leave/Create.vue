@@ -6,7 +6,7 @@
       <AppPageHeader title="File Leave Application" subtitle="Submit a new leave request for approval." />
 
       <!-- Credits summary -->
-      <div v-if="credits.length" class="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+      <div v-if="credits.length || (isTeaching && balances?.SC)" class="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
         <p class="text-xs font-semibold text-blue-600 uppercase tracking-wide mb-2">Leave Credit Balance ({{ currentYear }})</p>
         <div class="flex flex-wrap gap-3">
           <div v-for="c in credits" :key="c.id" class="text-xs">
@@ -15,7 +15,16 @@
               {{ c.balance ?? (Number(c.earned) - Number(c.used ?? 0)) }} days
             </span>
           </div>
+          <div v-if="isTeaching && balances?.SC" class="text-xs">
+            <span class="font-medium text-slate-700">Service Credits:</span>
+            <span class="ml-1 font-bold" :class="Number(balances.SC.balance) > 0 ? 'text-success-600' : 'text-danger-500'">
+              {{ balances.SC.balance }} days
+            </span>
+          </div>
         </div>
+        <p v-if="isTeaching" class="text-[11px] text-slate-500 mt-2">
+          As Teaching personnel, you don't accrue Sick Leave directly — Sick Leave filings are covered by your Service Credits instead.
+        </p>
       </div>
 
       <!-- Form -->
@@ -85,6 +94,20 @@
                       class="text-[10px] text-amber-500 font-normal">(may not apply)</span>
               </label>
             </div>
+          </div>
+
+          <!-- Teaching + Sick Leave coverage note -->
+          <div v-if="isTeaching && activeCode === 'SL'"
+               class="bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2 text-xs text-indigo-700">
+            <template v-if="slBalance > 0">
+              Your Sick Leave balance covers {{ slBalance }} day(s); any additional day(s) will be covered by your Service Credits ({{ scBalance }} day(s) available).
+            </template>
+            <template v-else-if="scBalance > 0">
+              You don't accrue Sick Leave credits directly as Teaching personnel — this filing will be covered by your Service Credits ({{ scBalance }} day(s) available).
+            </template>
+            <template v-else>
+              You have no Sick Leave balance or Service Credits on file — this filing will be recorded as Leave Without Pay unless covered otherwise. You can still submit; HR will review.
+            </template>
           </div>
 
           <!-- 6.B Leave Details (conditional) -->
@@ -211,6 +234,8 @@ import { XMarkIcon } from '@heroicons/vue/24/outline'
 const props = defineProps({
   leaveTypes:     Array,
   credits:        Array,
+  balances:       { type: Object, default: () => ({}) },
+  isTeaching:     { type: Boolean, default: false },
   hasPin:         { type: Boolean, default: false },
   signatureUri:   { type: String, default: null },
   employmentType: { type: String, default: null },
@@ -313,6 +338,11 @@ const activeCode = computed(() => {
   if (selectedCode.value === '__other__') return otherPurposeCode.value
   return selectedCode.value
 })
+
+// Teaching staff only accrue real SL via the SSD/CID special division chief
+// exception — usually 0. Service Credits cover the shortfall on approval.
+const slBalance = computed(() => Number(props.balances?.SL?.balance ?? 0))
+const scBalance = computed(() => Number(props.balances?.SC?.balance ?? 0))
 
 // ── 6.B details ──────────────────────────────────────────────────────────────
 

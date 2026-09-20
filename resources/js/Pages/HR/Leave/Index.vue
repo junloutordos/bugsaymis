@@ -13,6 +13,12 @@
       <div v-if="$page.props.flash?.success" class="bg-success-50 border border-success-100 text-success-700 rounded-lg px-4 py-3 text-sm">
         {{ $page.props.flash.success }}
       </div>
+      <div v-if="$page.props.flash?.credit_warning" class="bg-amber-50 border border-amber-200 text-amber-700 rounded-lg px-4 py-3 text-sm">
+        {{ $page.props.flash.credit_warning }}
+      </div>
+      <div v-if="$page.props.flash?.credit_info" class="bg-blue-50 border border-blue-100 text-blue-700 rounded-lg px-4 py-3 text-sm">
+        {{ $page.props.flash.credit_info }}
+      </div>
 
       <!-- Filters -->
       <AppFilterBar>
