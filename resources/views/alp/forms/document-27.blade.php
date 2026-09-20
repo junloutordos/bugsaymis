@@ -16,7 +16,7 @@
     <tbody>
     @foreach($officers as $officer)
         <tr>
-            <td>{{ $officer->membership->student->full_name }}</td>
+            <td>{{ \App\Services\ALP\AlpNameFormatter::format($officer->membership->student->full_name) }}</td>
             <td>{{ $officer->membership->student->sex }}</td>
             <td>{{ $officer->membership->enrollment?->grade_level }} - {{ $officer->membership->enrollment?->section?->sectionname }}</td>
             <td>{{ $officer->position }}</td>
@@ -31,8 +31,8 @@
         ['action' => 'Noted by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator'],
     ],
     [
-        ['action' => 'Recommended by:', 'name' => null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
-        ['action' => 'Approved by:', 'name' => null, 'role' => 'Campus Director'],
+        ['action' => 'Recommended by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
+        ['action' => 'Approved by:', 'name' => $signatories['campus_director'] ?? null, 'role' => 'Campus Director'],
     ],
 ]])
 @endsection

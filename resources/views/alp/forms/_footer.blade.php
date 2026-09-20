@@ -6,4 +6,4 @@
     form. Standalone single-form PDFs get the real fixed-to-page-bottom
     footer from _layout.blade.php instead.
 --}}
-<div class="form-footer-inline">{{ $formCode ?? '' }} | Generated {{ now()->format('m/d/Y') }} | Controlled when verified in Atlas</div>
+<div class="form-footer-inline">{{ $formCode ?? '' }} 05/08/2026</div>

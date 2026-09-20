@@ -3,7 +3,7 @@
 @include('alp.forms._header', ['title' => 'PARENT CONSENT FORM'])
 
 <p class="field-line">DATE: <span class="fill">{{ now()->format('F j, Y') }}</span></p>
-<p class="field-line">NAME OF STUDENT: <span class="fill">{{ $membership->student->full_name }}</span></p>
+<p class="field-line">NAME OF STUDENT: <span class="fill">{{ \App\Services\ALP\AlpNameFormatter::format($membership->student->full_name) }}</span></p>
 <p class="field-line">GRADE AND SECTION: <span class="fill">{{ $membership->enrollment?->grade_level }} - {{ $membership->enrollment?->section?->sectionname }}</span></p>
 <p class="field-line">TITLE OF ACTIVITY: <span class="fill">{{ $activity?->title }}</span></p>
 <p class="field-line">VENUE: <span class="fill">{{ $activity?->venue }}</span></p>
@@ -20,12 +20,12 @@
 <table class="sig-table" style="margin-top:26px">
     <tr>
         <td style="width:100%">
-            <div class="sig-line">&nbsp;</div>
+            <div class="sig-line"></div>
             <div class="sig-role">FULL NAME &amp; SIGNATURE OF PARENT/GUARDIAN</div>
         </td>
     </tr>
 </table>
-<p class="field-line">Name of Child: <span class="fill">{{ $membership->student->full_name }}</span></p>
+<p class="field-line">Name of Child: <span class="fill">{{ \App\Services\ALP\AlpNameFormatter::format($membership->student->full_name) }}</span></p>
 <p class="field-line">Date: <span class="fill"></span></p>
 
 @include('alp.forms._signatures', ['rows' => [

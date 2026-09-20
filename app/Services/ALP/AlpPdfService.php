@@ -9,6 +9,11 @@ use App\Models\ALP\AlpMembership;
 use App\Models\ALP\AlpProgramCycle;
 use App\Models\ALP\AlpReport;
 use App\Models\ALP\AlpSession;
+use App\Models\FacultyLoading\Designation;
+use App\Models\FacultyLoading\LoadAssignment;
+use App\Models\FacultyLoading\SchoolYear;
+use App\Models\User;
+use App\Services\ALP\AlpNameFormatter;
 use Carbon\Carbon;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
@@ -185,9 +190,15 @@ class AlpPdfService
     {
         $mpdf = new Mpdf([
             'format' => 'A4'.($landscape ? '-L' : ''),
-            'margin_left' => 12, 'margin_right' => 12, 'margin_top' => 12, 'margin_bottom' => 12,
+            'margin_left' => 25.4, 'margin_right' => 25.4, 'margin_top' => 25.4, 'margin_bottom' => 25.4,
             'tempDir' => sys_get_temp_dir(),
         ]);
+        // Disabled: mPDF's default table auto-shrink silently shrank the whole
+        // signature table's font whenever a long role label (e.g. "Assistant
+        // CID Chief for Student Affairs/DSA Chief") didn't fit its 50%-width
+        // cell, making that table's font inconsistent with the rest of the
+        // form. Long role labels should wrap onto a second line instead.
+        $mpdf->shrink_tables_to_fit = 0;
         $mpdf->WriteHTML($html);
 
         return $mpdf->Output('', Destination::STRING_RETURN);
@@ -234,13 +245,21 @@ class AlpPdfService
     }
 
     /**
+     * Faculty Loading designation codes that mark the "Assistant CID Chief
+     * for Student Affairs" (DSA Chief) — mirrors IPCRWorkflowService's
+     * ACIDAA_DESIGNATION_CODES pattern (prod code ACIDSA, dev fixtures may
+     * use SUP-ACIDSA).
+     */
+    private const DSA_CHIEF_DESIGNATION_CODES = ['ACIDSA', 'SUP-ACIDSA'];
+
+    /**
      * Resolves the signatories every official ALP form needs beyond the
      * cycle's own adviser/coordinator columns: President and Treasurer are
-     * free-text AlpOfficer positions (no dedicated FK), and the Registrar
+     * free-text AlpOfficer positions (no dedicated FK), the Registrar
      * signatory is whoever most recently certified an officer for this
-     * cycle. Roles this module doesn't track structurally (Assistant CID
-     * Chief for Student Affairs/DSA Chief, Campus Director) are left blank —
-     * same fallback the module already used for unknown signatories.
+     * cycle, the DSA Chief is the current holder of the Supervisory
+     * ACIDSA designation (Faculty Loading), and the Campus Director is
+     * whoever holds the OCD role.
      */
     private function resolveSignatories(AlpProgramCycle $cycle): array
     {
@@ -251,14 +270,42 @@ class AlpPdfService
         $treasurer = $findByPosition('treasurer');
         $registrarOfficer = $officers->whereNotNull('certified_at')->sortByDesc('certified_at')->first();
 
+        $dsaChief = $this->dsaChiefHolder();
+        $campusDirector = $this->campusDirector();
+
         return [
-            'adviser' => $cycle->adviser?->name,
-            'coordinator' => $cycle->coordinator?->name,
-            'president' => $president?->membership?->student?->full_name,
-            'treasurer' => $treasurer?->membership?->student?->full_name,
-            'registrar' => $registrarOfficer?->certifier?->name,
+            'adviser' => AlpNameFormatter::format($cycle->adviser?->name, $cycle->adviser),
+            'coordinator' => AlpNameFormatter::format($cycle->coordinator?->name, $cycle->coordinator),
+            'president' => AlpNameFormatter::format($president?->membership?->student?->full_name),
+            'treasurer' => AlpNameFormatter::format($treasurer?->membership?->student?->full_name),
+            'registrar' => AlpNameFormatter::format($registrarOfficer?->certifier?->name, $registrarOfficer?->certifier),
             'registrar_certified_at' => $registrarOfficer?->certified_at?->format('F j, Y'),
+            'dsa_chief' => AlpNameFormatter::format($dsaChief?->name, $dsaChief),
+            'campus_director' => AlpNameFormatter::format($campusDirector?->name, $campusDirector),
         ];
+    }
+
+    /** Current holder of the Supervisory ACIDSA (DSA Chief) designation, scoped to the current school year when one exists. */
+    private function dsaChiefHolder(): ?User
+    {
+        $designationIds = Designation::whereIn('code', self::DSA_CHIEF_DESIGNATION_CODES)
+            ->orWhere('name', 'like', 'Assistant CID Chief for Student Affairs%')
+            ->pluck('id');
+
+        $currentSyId = SchoolYear::where('is_current', true)->value('id');
+
+        $userId = LoadAssignment::whereIn('designation_id', $designationIds)
+            ->when($currentSyId, fn ($q) => $q->where('school_year_id', $currentSyId))
+            ->latest('id')
+            ->value('user_id');
+
+        return $userId ? User::find($userId) : null;
+    }
+
+    /** Current holder of the OCD role, i.e. the Campus Director. */
+    private function campusDirector(): ?User
+    {
+        return User::havingRole('OCD')->where('status', '<>', 'inactive')->first();
     }
 
     private function cycleRelations(string $prefix = ''): array

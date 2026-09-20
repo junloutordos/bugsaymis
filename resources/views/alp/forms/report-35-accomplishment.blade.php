@@ -48,6 +48,6 @@
         ['action' => 'Prepared by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser'],
         ['action' => 'Noted by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator'],
     ],
-    [['action' => 'Approved by:', 'name' => null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief']],
+    [['action' => 'Approved by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief']],
 ]])
 @endsection

@@ -37,7 +37,7 @@
         @foreach($members as $member)
             <tr>
                 <td style="white-space:nowrap">{{ $loop->iteration }}.</td>
-                <td>{{ $member->student->full_name }}</td>
+                <td>{{ \App\Services\ALP\AlpNameFormatter::format($member->student->full_name) }}</td>
                 <td>{{ $member->student->sex }}</td>
                 @foreach($chunk as $session)
                     <td style="text-align:center">{{ $statusCode(data_get($records, "{$member->id}.{$session->id}.status")) }}</td>

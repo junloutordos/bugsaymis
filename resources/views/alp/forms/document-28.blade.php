@@ -15,7 +15,7 @@
     <tbody>
     @foreach($officers as $officer)
         <tr>
-            <td>{{ $officer->membership->student->full_name }}</td>
+            <td>{{ \App\Services\ALP\AlpNameFormatter::format($officer->membership->student->full_name) }}</td>
             <td>{{ $officer->membership->student->sex }}</td>
             <td>{{ $officer->membership->enrollment?->grade_level }} - {{ $officer->membership->enrollment?->section?->sectionname }}</td>
             <td>{{ $officer->position }}</td>

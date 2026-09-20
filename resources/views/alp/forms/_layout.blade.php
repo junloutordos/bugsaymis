@@ -6,6 +6,6 @@
 </head>
 <body>
 @yield('content')
-<div class="form-footer">{{ $formCode ?? '' }} | Generated {{ now()->format('m/d/Y') }} | Controlled when verified in Atlas</div>
+<div class="form-footer">{{ $formCode ?? '' }} 05/08/2026</div>
 </body>
 </html>

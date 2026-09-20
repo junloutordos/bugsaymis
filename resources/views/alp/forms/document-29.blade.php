@@ -16,7 +16,7 @@
     @foreach($members as $member)
         <tr>
             <td style="white-space:nowrap">{{ $loop->iteration }}.</td>
-            <td>{{ $member->student->full_name }}</td>
+            <td>{{ \App\Services\ALP\AlpNameFormatter::format($member->student->full_name) }}</td>
             <td>{{ $member->student->sex }}</td>
             <td>{{ $member->enrollment?->grade_level }} - {{ $member->enrollment?->section?->sectionname }}</td>
             <td>&nbsp;</td>
@@ -31,8 +31,8 @@
         ['action' => 'Noted by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator'],
     ],
     [
-        ['action' => 'Recommended by:', 'name' => null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
-        ['action' => 'Approved by:', 'name' => null, 'role' => 'Campus Director'],
+        ['action' => 'Recommended by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
+        ['action' => 'Approved by:', 'name' => $signatories['campus_director'] ?? null, 'role' => 'Campus Director'],
     ],
 ]])
 @endsection

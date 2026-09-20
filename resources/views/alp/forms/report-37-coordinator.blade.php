@@ -44,7 +44,7 @@
 @include('alp.forms._signatures', ['rows' => [
     [
         ['action' => 'Prepared by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator'],
-        ['action' => 'Noted by:', 'name' => null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
+        ['action' => 'Noted by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
     ],
 ]])
 @endsection

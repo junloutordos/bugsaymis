@@ -9,7 +9,7 @@
 ])
 
 <p class="field-line">Date: <span class="fill">{{ data_get($content, 'date') ?: now()->format('F j, Y') }}</span></p>
-<p><strong>{{ $signatories['coordinator'] ?? '_________________________' }}</strong><br>ALP Coordinator</p>
+<p><strong>{{ $signatories['coordinator'] ?? '' }}</strong><br>ALP Coordinator</p>
 <p>Greetings of integrity, excellence, and service!</p>
 
 <p class="section-label">Introductory paragraph</p>
@@ -36,8 +36,8 @@
         ['action' => 'Noted by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator'],
     ],
     [
-        ['action' => 'Recommended by:', 'name' => null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
-        ['action' => 'Approved by:', 'name' => null, 'role' => 'Campus Director'],
+        ['action' => 'Recommended by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
+        ['action' => 'Approved by:', 'name' => $signatories['campus_director'] ?? null, 'role' => 'Campus Director'],
     ],
 ]])
 @endsection

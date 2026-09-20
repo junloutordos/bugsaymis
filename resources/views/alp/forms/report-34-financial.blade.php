@@ -49,7 +49,7 @@
     ],
     [
         ['action' => 'Noted by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'date' => true],
-        ['action' => 'Submitted to:', 'name' => null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief', 'date' => true],
+        ['action' => 'Submitted to:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief', 'date' => true],
     ],
 ]])
 @endsection
