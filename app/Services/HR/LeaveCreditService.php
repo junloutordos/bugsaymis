@@ -245,6 +245,21 @@ class LeaveCreditService
                 }
 
                 if ($existing) {
+                    // Only carried_over is rewritten; used/forfeited/monetized stay. An opening
+                    // balance below what is already consumed would leave a negative balance
+                    // (e.g. typing the REMAINING balance after days were already deducted).
+                    $minOpening = max(
+                        0.0,
+                        (float) $existing->used + (float) $existing->forfeited + (float) $existing->monetized - (float) $existing->earned,
+                    );
+                    if ($amount < $minOpening) {
+                        throw new RuntimeException(
+                            "Opening balance {$amount} for {$code} / {$year} is below the "
+                            . round($minOpening, 4) . ' day(s) already used or deducted. '
+                            . 'Enter at least ' . round($minOpening, 4) . ', or use an adjustment instead.'
+                        );
+                    }
+
                     // Forced re-initialization: adjust carried_over to new value
                     $delta = $amount - (float) $existing->carried_over;
                     $existing->increment('carried_over', $delta);

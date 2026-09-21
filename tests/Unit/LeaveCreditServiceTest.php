@@ -147,6 +147,44 @@ class LeaveCreditServiceTest extends TestCase
         $this->assertEquals(30.0, (float) $credit->carried_over);
     }
 
+    /**
+     * Regression: a forced re-initialize only rewrites carried_over and leaves
+     * `used` alone. Entering the REMAINING balance (2) as the opening balance
+     * after 3 days were already approved produced 5 - 3 = ... 2 - 3 = -1.
+     * The opening balance may never drop below what has already been used.
+     */
+    public function test_force_initialize_cannot_drive_balance_below_zero(): void
+    {
+        $wl = LeaveType::create([
+            'code' => 'WL', 'name' => 'Wellness Leave',
+            'days_per_year' => 5, 'auto_grant_annual' => true,
+            'is_deductible' => true, 'is_creditable' => true, 'is_active' => true, 'sort_order' => 3,
+        ]);
+        $user = $this->nonTeachingUser();
+        $year = now()->year;
+
+        $this->service->initializeLeaveCredits($user->id, ['WL' => 5], 'Opening', $year);
+        $app = $this->makeApprovedApplication($user, $wl, 3.0);
+        $this->service->applyLeaveDeduction($app->id);
+
+        // PHPUnit's own failure exception extends RuntimeException, so track
+        // whether the service threw instead of using $this->fail() in the try.
+        $message = null;
+        try {
+            $this->service->initializeLeaveCredits($user->id, ['WL' => 2], 'Remaining balance', $year, force: true);
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+        $this->assertNotNull($message, 'Force-initialize must refuse an opening balance below days already used.');
+        $this->assertMatchesRegularExpression('/already used/i', $message);
+
+        $credit = LeaveCredit::where('user_id', $user->id)->where('leave_type_id', $wl->id)->where('year', $year)->first();
+        $this->assertEquals(5.0, (float) $credit->carried_over, 'Rejected re-init must not change carried_over.');
+        $this->assertEquals(2.0, (float) $credit->balance);
+        $this->assertSame(1, LeaveCreditTransaction::where('user_id', $user->id)->where('leave_type_id', $wl->id)->where('type', 'INITIAL')->count(),
+            'Rejected re-init must not log an INITIAL transaction.');
+    }
+
     public function test_initialize_throws_for_unknown_leave_type(): void
     {
         $user = $this->nonTeachingUser();
