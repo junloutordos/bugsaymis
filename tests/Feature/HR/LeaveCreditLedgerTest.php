@@ -411,4 +411,44 @@ class LeaveCreditLedgerTest extends TestCase
         $this->actingAs($hr)->get(route('hr.reports.leave-credits.ledger', ['sort' => 'password']))
             ->assertSessionHasErrors('sort');
     }
+
+    public function test_cos_rows_show_not_entitled_and_are_exempt_from_no_record(): void
+    {
+        $cos      = $this->employee('Cathy Cos', ['emp_category' => 'COS Non Teaching']);
+        $cosStale = $this->employee('Carl Stale', ['emp_category' => 'COS Non Teaching']);
+        $this->credit($cosStale, $this->vl, 10);   // residue from before the entitlement change
+        $plain    = $this->employee('Pat Plain');  // Plantilla Non-Teaching, no record
+
+        $response = $this->directory($this->hrUser());
+        $props    = $response->viewData('page')['props'];
+        $rows     = collect($props['employees']['data']);
+
+        $this->assertSame('not_entitled', $rows->firstWhere('id', $cos->id)['balance_state']);
+        $this->assertSame('not_entitled', $rows->firstWhere('id', $cosStale->id)['balance_state']);
+        $this->assertTrue($rows->firstWhere('id', $cos->id)['is_cos']);
+        $this->assertSame('none', $rows->firstWhere('id', $plain->id)['balance_state']);
+
+        // "No record" KPI and filter count only the Plantilla Non-Teaching employee.
+        $this->assertSame(1, $props['kpis']['none']);
+        $this->assertSame(['Pat Plain'], $this->names($this->directory($this->hrUser(), ['balance_status' => 'none'])));
+    }
+
+    public function test_accrual_and_utilization_reports_exclude_cos(): void
+    {
+        $hr  = $this->hrUser();
+        $pnt = $this->employee('Nina Plantilla');
+        $cos = $this->employee('Cody Cos', ['emp_category' => 'COS Non Teaching']);
+        foreach ([$pnt, $cos] as $user) {
+            $this->credit($user, $this->vl, 5);
+            $this->tx($user, $this->vl, 'ACCRUAL', 1.25);
+        }
+
+        $accrual = $this->actingAs($hr)->get(route('hr.reports.leave-credits.accrual'))
+            ->viewData('page')['props']['rows']['data'];
+        $this->assertSame([$pnt->id], collect($accrual)->pluck('user_id')->all());
+
+        $utilization = $this->actingAs($hr)->get(route('hr.reports.leave-credits.utilization'))
+            ->viewData('page')['props']['credits']['data'];
+        $this->assertSame([$pnt->id], collect($utilization)->pluck('user_id')->all());
+    }
 }

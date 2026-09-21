@@ -8,6 +8,7 @@ use App\Models\HR\LeaveCreditTransaction;
 use App\Models\HR\LeaveType;
 use App\Models\User;
 use App\Services\HR\LeaveCreditLedgerService;
+use App\Services\HR\LeaveCreditService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -45,6 +46,7 @@ class LeaveCreditReportController extends Controller
         $query = LeaveCreditTransaction::with(['user', 'leaveType'])
             ->where('year', $year)
             ->where('type', 'ACCRUAL')
+            ->whereHas('user', fn ($q) => $this->notCos($q))
             ->orderBy('created_at');
 
         if ($month) $query->whereMonth('created_at', $month);
@@ -52,6 +54,7 @@ class LeaveCreditReportController extends Controller
         // Per-month summary: count of employees accrued + total days
         $monthlySummary = LeaveCreditTransaction::where('year', $year)
             ->where('type', 'ACCRUAL')
+            ->whereHas('user', fn ($q) => $this->notCos($q))
             ->when($month, fn ($q) => $q->whereMonth('created_at', $month))
             ->selectRaw('MONTH(created_at) as month, leave_type_id, COUNT(DISTINCT user_id) as employees, SUM(amount) as total_days')
             ->groupBy('month', 'leave_type_id')
@@ -104,7 +107,7 @@ class LeaveCreditReportController extends Controller
 
         $query = LeaveCredit::with(['user', 'leaveType'])
             ->where('year', $year)
-            ->whereHas('user', fn ($q) => $q->whereNotNull('emp_category'))
+            ->whereHas('user', fn ($q) => $this->notCos($q->whereNotNull('emp_category')))
             ->orderBy(
                 User::select('name')->whereColumn('users.id', 'leave_credits.user_id')->limit(1)
             );
@@ -119,6 +122,7 @@ class LeaveCreditReportController extends Controller
 
         // Overall aggregates (unfiltered by pagination)
         $aggregates = LeaveCredit::where('year', $year)
+            ->whereHas('user', fn ($q) => $this->notCos($q))
             ->when($leaveTypeId, fn ($q) => $q->where('leave_type_id', $leaveTypeId))
             ->when($category, fn ($q) => $q->whereHas('user', fn ($u) => $u->where('emp_category', $category)))
             ->selectRaw('
@@ -138,10 +142,17 @@ class LeaveCreditReportController extends Controller
             'credits'    => $credits,
             'aggregates' => $aggregates,
             'leaveTypes' => LeaveType::where('is_active', true)->orderBy('sort_order')->get(['id', 'code', 'name']),
-            'categories' => ['Plantilla Teaching', 'Plantilla Non-Teaching', 'COS Teaching', 'COS Non Teaching'],
+            'categories' => LeaveCreditService::CREDIT_ADMIN_CATEGORIES,
             'filters'    => $request->only('year', 'emp_category', 'leave_type_id'),
             'year'       => $year,
             'years'      => range(now()->year, max(now()->year - 5, 2024)),
         ]);
+    }
+
+    /** Constrain a users relation to non-COS (uncategorised users stay in). */
+    private function notCos($users)
+    {
+        return $users->where(fn ($w) => $w->whereNull('emp_category')
+            ->orWhereNotIn('emp_category', LeaveCreditService::COS_CATEGORIES));
     }
 }

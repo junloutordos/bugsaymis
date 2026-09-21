@@ -165,7 +165,7 @@ const kpiTiles = computed(() => {
     { key: 'low',        label: 'Low or depleted',  value: k.low ?? 0,        fmt: (v) => Math.round(v), icon: ExclamationTriangleIcon,
       attention: (k.low ?? 0) > 0, status: 'low', hint: `≤ ${props.lowThreshold} days` },
     { key: 'none',       label: 'No credit record', value: k.none ?? 0,       fmt: (v) => Math.round(v), icon: UserMinusIcon,
-      attention: (k.none ?? 0) > 0, status: 'none', hint: 'Excludes teaching staff' },
+      attention: (k.none ?? 0) > 0, status: 'none', hint: 'Excludes teaching and COS staff' },
   ]
 })
 const { values: kpiValues } = useCountUp(() => kpiTiles.value.map((t) => t.value))
@@ -391,10 +391,11 @@ const totalTx = computed(() => props.transactions?.total ?? 0)
               </td>
               <td :class="[TD, 'text-right font-mono text-sm font-semibold tabular-nums']">
                 <AppBadge v-if="e.balance_state === 'none'" color="amber">No record</AppBadge>
+                <AppBadge v-else-if="e.balance_state === 'not_entitled'" color="slate">Not entitled</AppBadge>
                 <span v-else :class="balanceTextClass(e.vl_balance, lowThreshold)">{{ fmtDays(e.vl_balance) }}</span>
               </td>
               <td :class="[TD, 'text-right font-mono text-sm font-semibold tabular-nums', balanceTextClass(e.sl_balance, lowThreshold)]">
-                {{ e.balance_state === 'none' ? '' : fmtDays(e.sl_balance) }}
+                {{ ['none', 'not_entitled'].includes(e.balance_state) ? '' : fmtDays(e.sl_balance) }}
               </td>
               <td v-if="showFocus" :class="[TD, 'text-right font-mono text-sm font-semibold tabular-nums', balanceTextClass(e.focus_balance, lowThreshold)]">
                 {{ fmtDays(e.focus_balance) }}

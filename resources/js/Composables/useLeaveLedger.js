@@ -38,6 +38,7 @@ const BALANCE_STATE = {
   zero:    { label: 'Depleted',       badge: 'red',    text: 'text-danger-600' },
   service: { label: 'Service credits', badge: 'blue',   text: 'text-slate-700' },
   none:    { label: 'No record',      badge: 'amber',  text: 'text-slate-400' },
+  not_entitled: { label: 'Not entitled', badge: 'slate', text: 'text-slate-400' },
   na:      { label: 'N/A',            badge: 'slate',  text: 'text-slate-400' },
 }
 export const balanceStateMeta = (state) => BALANCE_STATE[state] ?? BALANCE_STATE.na

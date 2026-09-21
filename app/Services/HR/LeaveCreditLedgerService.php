@@ -36,6 +36,12 @@ class LeaveCreditLedgerService
 
     private const TEACHING_CATEGORIES = ['Plantilla Teaching', 'COS Teaching'];
 
+    /** COS personnel are not entitled to leave credits. */
+    private const COS_CATEGORIES = ['COS Teaching', 'COS Non Teaching'];
+
+    /** Categories never expected to hold a VL/SL record — excluded from "No record". */
+    private const NO_RECORD_EXEMPT = ['Plantilla Teaching', 'COS Teaching', 'COS Non Teaching'];
+
     private const SORT_COLUMNS = [
         'name'     => 'users.name',
         'vl'       => 'cs.vl_balance',
@@ -226,19 +232,20 @@ class LeaveCreditLedgerService
         match ($status) {
             'low'   => $query->whereRaw('('.implode(' OR ', array_map(fn ($c) => "($c > 0 AND $c <= ".self::LOW_BALANCE.')', $cols)).')'),
             'zero'  => $query->whereRaw('('.implode(' OR ', array_map(fn ($c) => "($c IS NOT NULL AND $c <= 0)", $cols)).')'),
-            'none'  => $query->whereRaw($this->noRecordSql('cs.record_count', 'users.emp_category'), self::TEACHING_CATEGORIES),
+            'none'  => $query->whereRaw($this->noRecordSql('cs.record_count', 'users.emp_category'), self::NO_RECORD_EXEMPT),
             default => null,
         };
     }
 
     /**
      * "No record" = no leave_credits row for the year on someone who is expected
-     * to have one. Teaching staff (Service Credits instead of VL/SL) are exempt;
+     * to have one. Teaching staff (Service Credits instead of VL/SL) and COS personnel
+     * (not entitled) are exempt;
      * a missing/blank category is always flagged since it silently blocks accrual.
      */
     private function noRecordSql(string $recordCol, string $categoryCol): string
     {
-        return "($recordCol IS NULL AND ($categoryCol IS NULL OR $categoryCol = '' OR $categoryCol NOT IN (?, ?)))";
+        return "($recordCol IS NULL AND ($categoryCol IS NULL OR $categoryCol = '' OR $categoryCol NOT IN (?, ?, ?)))";
     }
 
     private function directoryRows(Builder $query, array $f)
@@ -281,6 +288,7 @@ class LeaveCreditLedgerService
                 'has_record'    => $u->record_count !== null,
                 'last_tx_at'    => $u->last_tx_at,
                 'is_teaching'   => in_array($u->emp_category, self::TEACHING_CATEGORIES, true),
+                'is_cos'        => in_array($u->emp_category, self::COS_CATEGORIES, true),
                 'balance_state' => $this->balanceState($u, $vl, $sl, $sc, $hasFocus ? $num($u->focus_balance) : null),
             ];
         });
@@ -288,6 +296,10 @@ class LeaveCreditLedgerService
 
     private function balanceState($u, ?float $vl, ?float $sl, float $sc, ?float $focus): string
     {
+        if (in_array($u->emp_category, self::COS_CATEGORIES, true)) {
+            return 'not_entitled';
+        }
+
         $values = array_filter($focus !== null ? [$focus] : [$vl, $sl], fn ($v) => $v !== null);
 
         if ($values) {
@@ -318,7 +330,7 @@ class LeaveCreditLedgerService
                  COALESCE(SUM(used_total), 0) AS used_total,
                  COALESCE(SUM(CASE WHEN '.$low.' THEN 1 ELSE 0 END), 0) AS low,
                  COALESCE(SUM(CASE WHEN '.$this->noRecordSql('record_count', 'emp_category').' THEN 1 ELSE 0 END), 0) AS none',
-                self::TEACHING_CATEGORIES
+                self::NO_RECORD_EXEMPT
             )
             ->first();
 
