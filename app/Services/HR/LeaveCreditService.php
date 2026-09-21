@@ -18,6 +18,16 @@ class LeaveCreditService
     // emp_category values that are considered Teaching personnel
     private const TEACHING_CATEGORIES = ['Plantilla Teaching', 'COS Teaching'];
 
+    // COS (contract of service) personnel are not entitled to any leave credits:
+    // no VL/SL accrual, no leave deductions, no Service Credits.
+    // NOTE: "COS Non Teaching" has no hyphen (unlike "Plantilla Non-Teaching").
+    public const COS_CATEGORIES = ['COS Teaching', 'COS Non Teaching'];
+
+    // Categories HR may initialize/adjust credits for (Plantilla only)
+    public const CREDIT_ADMIN_CATEGORIES = ['Plantilla Teaching', 'Plantilla Non-Teaching'];
+
+    public const COS_WITHOUT_PAY_NOTICE = 'COS personnel are not entitled to leave credits; absences are without pay.';
+
     // VL and SL monthly accrual rate for Non-Teaching staff (CSC Rule XVI)
     private const MONTHLY_ACCRUAL = 1.25;
 
@@ -36,13 +46,42 @@ class LeaveCreditService
         return ! $this->isTeaching($user);
     }
 
+    public function isCos(User $user): bool
+    {
+        return in_array($user->emp_category, self::COS_CATEGORIES, true);
+    }
+
+    public function isPlantillaTeaching(User $user): bool
+    {
+        return $user->emp_category === 'Plantilla Teaching';
+    }
+
+    /** Service Credits (and CTO drawn against them) belong to Plantilla Teaching only. */
+    public function isServiceCreditEligible(User $user): bool
+    {
+        return $this->isPlantillaTeaching($user);
+    }
+
+    /** May HR initialize/adjust credits for this employee? (Plantilla only.) */
+    public function isCreditAdministrable(User $user): bool
+    {
+        return in_array($user->emp_category, self::CREDIT_ADMIN_CATEGORIES, true);
+    }
+
+    /** VL/SL entitlement: Plantilla Non-Teaching, or an SSD/CID chief who is Plantilla Teaching. */
+    public function isEntitledToLeaveCredits(User $user): bool
+    {
+        return $user->emp_category === 'Plantilla Non-Teaching'
+            || $this->isSpecialDivisionChief($user);
+    }
+
     /**
      * Teaching faculty who are the active division chief of SSD or CID.
      * Special case: they earn VL + SL in addition to their teaching benefits.
      */
     public function isSpecialDivisionChief(User $user): bool
     {
-        if (! $this->isTeaching($user)) {
+        if (! $this->isPlantillaTeaching($user)) {
             return false;
         }
 
@@ -64,7 +103,7 @@ class LeaveCreditService
             ->toArray();
 
         return User::whereIn('id', $chiefIds)
-            ->whereIn('emp_category', self::TEACHING_CATEGORIES)
+            ->where('emp_category', 'Plantilla Teaching')
             ->pluck('id')
             ->toArray();
     }
