@@ -141,6 +141,53 @@ class LeaveCreditAdminEntitlementTest extends TestCase
         $this->assertSame(1, LeaveCreditTransaction::where('user_id', $pnt->id)->where('type', 'ADJUSTMENT')->count());
     }
 
+    private function seedRemainingCreditTypes(): void
+    {
+        foreach ([['CTO', 'Compensatory Time Off', 4], ['FL', 'Force Leave', 5], ['SPL', 'Special Privilege Leave', 6]] as [$code, $name, $sort]) {
+            LeaveType::create([
+                'code' => $code, 'name' => $name, 'is_creditable' => true, 'is_deductible' => true,
+                'requires_approval' => true, 'with_pay' => true, 'is_active' => true, 'sort_order' => $sort,
+            ]);
+        }
+    }
+
+    public function test_adjust_page_offers_every_creditable_type_and_the_special_chief_ids(): void
+    {
+        $this->seedRemainingCreditTypes();
+
+        $this->actingAs($this->hr())->get(route('hr.leave-credits.adjust'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('leaveTypes', fn ($types) => collect($types)->pluck('code')->sort()->values()->all() === ['CTO', 'FL', 'SL', 'SPL', 'VL', 'WL'])
+                ->has('specialChiefIds'));
+    }
+
+    public function test_adjust_store_limits_leave_types_to_what_the_employee_is_entitled_to(): void
+    {
+        $this->seedRemainingCreditTypes();
+        $hr      = $this->hr();
+        $teacher = $this->employee('Plain Teacher', 'Plantilla Teaching');
+        $pnt     = $this->employee('Plain Staff', 'Plantilla Non-Teaching');
+        $post    = fn (User $u, string $code) => $this->actingAs($hr)->post(route('hr.leave-credits.adjust.store'), [
+            'user_id' => $u->id, 'year' => 2026, 'leave_type_code' => $code, 'amount' => 1, 'remarks' => 'correction',
+        ]);
+
+        // Teaching (not an SSD/CID chief): Wellness Leave only — no VL/SL/CTO/FL/SPL credits.
+        $post($teacher, 'VL')->assertSessionHas('error');
+        $post($teacher, 'CTO')->assertSessionHas('error');
+        $this->assertSame(0, LeaveCreditTransaction::where('user_id', $teacher->id)->count());
+        $post($teacher, 'WL')->assertSessionHas('success');
+
+        // Plantilla Non-Teaching: every credit type, including the newly exposed ones.
+        foreach (['WL', 'CTO', 'FL', 'SPL'] as $code) {
+            $post($pnt, $code)->assertSessionHas('success');
+        }
+        $this->assertSame(4, LeaveCreditTransaction::where('user_id', $pnt->id)->where('type', 'ADJUSTMENT')->count());
+
+        // Not a credit type at all.
+        $post($pnt, 'XYZ')->assertSessionHasErrors('leave_type_code');
+    }
+
     public function test_service_credit_service_methods_reject_cos_teaching(): void
     {
         $svc = app(LeaveCreditService::class);

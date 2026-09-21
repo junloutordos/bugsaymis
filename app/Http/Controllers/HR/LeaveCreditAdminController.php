@@ -43,7 +43,7 @@ class LeaveCreditAdminController extends Controller
         return Inertia::render('HR/Leave/Credits/Initialize', [
             'employees'       => $query->paginate(20)->withQueryString(),
             'leaveTypes'      => LeaveType::where('is_active', true)
-                ->whereIn('code', ['VL', 'SL', 'CTO', 'WL', 'FL', 'SPL'])
+                ->whereIn('code', LeaveCreditService::ADJUSTABLE_CODES)
                 ->orderBy('sort_order')
                 ->get(['id', 'code', 'name']),
             'filters'         => $request->only('search'),
@@ -165,9 +165,10 @@ class LeaveCreditAdminController extends Controller
         return Inertia::render('HR/Leave/Credits/Adjust', [
             'employees'      => $query->paginate(15)->withQueryString(),
             'leaveTypes'     => LeaveType::where('is_active', true)
-                ->whereIn('code', ['VL', 'SL'])
+                ->whereIn('code', LeaveCreditService::ADJUSTABLE_CODES)
                 ->orderBy('sort_order')
                 ->get(['id', 'code', 'name']),
+            'specialChiefIds' => $this->credits->specialDivisionChiefIds(),
             'selectedUser'   => $selectedUser,
             'currentCredits' => $currentCredits,
             'filters'        => $request->only('search', 'user_id', 'year'),
@@ -186,13 +187,19 @@ class LeaveCreditAdminController extends Controller
         $data = $request->validate([
             'user_id'         => 'required|exists:users,id',
             'year'            => 'required|integer|min:2000|max:2100',
-            'leave_type_code' => 'required|string',
+            'leave_type_code' => 'required|in:' . implode(',', LeaveCreditService::ADJUSTABLE_CODES),
             'amount'          => 'required|numeric|not_in:0',
             'remarks'         => 'required|string|max:500',
         ]);
 
-        if (! $this->credits->isCreditAdministrable(User::findOrFail($data['user_id']))) {
+        $target = User::findOrFail($data['user_id']);
+
+        if (! $this->credits->isCreditAdministrable($target)) {
             return back()->with('error', 'COS personnel and employees without a category are not entitled to leave credits.');
+        }
+
+        if (! in_array($data['leave_type_code'], $this->credits->adjustableLeaveCodes($target), true)) {
+            return back()->with('error', "{$data['leave_type_code']} credits do not apply to this employee's category.");
         }
 
         try {

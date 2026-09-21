@@ -18,6 +18,7 @@ import Swal from 'sweetalert2'
 const props = defineProps({
   employees:      Object,
   leaveTypes:     Array,
+  specialChiefIds: Array,   // teaching division chiefs of SSD/CID who also earn VL+SL
   selectedUser:   Object,
   currentCredits: Object,
   filters:        Object,
@@ -106,7 +107,9 @@ const submit = () => {
     if (!r.isConfirmed) return
     isSubmitting.value = true
     router.post(route('hr.leave-credits.adjust.store'), form.value, {
-      onSuccess: () => {
+      onSuccess: (page) => {
+        // A rejected adjustment comes back as a flash error, not a validation error.
+        if (page.props.flash?.error) return Swal.fire('Error', page.props.flash.error, 'error')
         Swal.fire('Saved!', 'Adjustment recorded.', 'success')
         form.value.leave_type_code = ''
         form.value.amount = ''
@@ -137,6 +140,23 @@ const goToPage = (p) => {
     onFinish: () => { isLoading.value = false },
   })
 }
+
+// Same entitlement rule as Initialize: teaching staff get Wellness Leave only,
+// SSD/CID chiefs also VL/SL, everyone else every credit type.
+const TEACHING_CATEGORIES = ['Plantilla Teaching', 'COS Teaching']
+const visibleLeaveTypes = computed(() => {
+  const all = props.leaveTypes ?? []
+  const u = props.selectedUser
+  if (!u || !TEACHING_CATEGORIES.includes(u.emp_category)) return all
+  const chief = (props.specialChiefIds ?? []).includes(u.id)
+  const allowed = chief ? ['VL', 'SL', 'WL'] : ['WL']
+  return all.filter(lt => allowed.includes(lt.code))
+})
+
+// Drop a leave type picked for one employee if the next one is not entitled to it.
+watch(visibleLeaveTypes, (types) => {
+  if (!types.some(lt => lt.code === form.value.leave_type_code)) form.value.leave_type_code = ''
+})
 
 const balanceSummary = computed(() => {
   if (!props.currentCredits) return []
@@ -251,7 +271,7 @@ const balanceSummary = computed(() => {
 
             <div class="space-y-4">
               <AppSelect v-model="form.leave_type_code" label="Leave Type" placeholder="— select —">
-                <option v-for="lt in leaveTypes" :key="lt.code" :value="lt.code">{{ lt.code }} — {{ lt.name }}</option>
+                <option v-for="lt in visibleLeaveTypes" :key="lt.code" :value="lt.code">{{ lt.code }} — {{ lt.name }}</option>
               </AppSelect>
 
               <AppInput

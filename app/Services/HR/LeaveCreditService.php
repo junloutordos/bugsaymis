@@ -68,6 +68,23 @@ class LeaveCreditService
         return in_array($user->emp_category, self::CREDIT_ADMIN_CATEGORIES, true);
     }
 
+    /** Every leave type HR can initialize or manually adjust credits for. */
+    public const ADJUSTABLE_CODES = ['VL', 'SL', 'CTO', 'WL', 'FL', 'SPL'];
+
+    /**
+     * Credit types HR may initialize/adjust for this employee — the same rule the
+     * Initialize screen applies: teaching staff get Wellness Leave (their other
+     * time off is Service Credits), SSD/CID chiefs add VL/SL, everyone else all six.
+     */
+    public function adjustableLeaveCodes(User $user): array
+    {
+        if ($this->isTeaching($user)) {
+            return $this->isSpecialDivisionChief($user) ? ['VL', 'SL', 'WL'] : ['WL'];
+        }
+
+        return self::ADJUSTABLE_CODES;
+    }
+
     /** VL/SL entitlement: Plantilla Non-Teaching, or an SSD/CID chief who is Plantilla Teaching. */
     public function isEntitledToLeaveCredits(User $user): bool
     {
@@ -265,6 +282,7 @@ class LeaveCreditService
                     $existing->increment('carried_over', $delta);
                     $credit = $existing->fresh();
                 } else {
+                    // fresh(): `balance` is a DB-generated column, absent on the just-created model.
                     $credit = LeaveCredit::create([
                         'user_id'       => $userId,
                         'leave_type_id' => $leaveTypeId,
@@ -274,7 +292,7 @@ class LeaveCreditService
                         'used'          => 0,
                         'forfeited'     => 0,
                         'monetized'     => 0,
-                    ]);
+                    ])->fresh();
                 }
 
                 LeaveCreditTransaction::create([
@@ -551,6 +569,14 @@ class LeaveCreditService
         DB::transaction(function () use ($userId, $leaveTypeCode, $amount, $remarks, $year, $recordedBy) {
             $leaveType = LeaveType::where('code', $leaveTypeCode)->firstOrFail();
             $credit    = $this->ensureCreditRow($userId, $leaveType->id, $year);
+
+            // A deduction above the balance would leave the row negative.
+            if ($amount < 0 && abs($amount) > (float) $credit->balance) {
+                throw new RuntimeException(
+                    'Cannot deduct ' . abs($amount) . " day(s) of {$leaveTypeCode}: the {$year} balance is only "
+                    . round((float) $credit->balance, 4) . '.'
+                );
+            }
 
             if ($amount >= 0) {
                 $credit->increment('earned', $amount);

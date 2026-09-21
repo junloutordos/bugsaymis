@@ -120,6 +120,22 @@ class LeaveCreditServiceTest extends TestCase
         ]);
     }
 
+    /**
+     * A brand-new row is created in memory without the DB-generated `balance`,
+     * so the first INITIAL transaction used to log balance_after = 0.
+     */
+    public function test_first_initialize_logs_the_real_balance_after(): void
+    {
+        $user = $this->nonTeachingUser();
+
+        $this->service->initializeLeaveCredits($user->id, ['VL' => 25.5], 'Opening', 2026);
+
+        $this->assertDatabaseHas('leave_credit_transactions', [
+            'user_id' => $user->id, 'leave_type_id' => $this->vl->id, 'type' => 'INITIAL',
+            'amount' => 25.5, 'balance_after' => 25.5,
+        ]);
+    }
+
     public function test_initialize_throws_on_duplicate_without_force(): void
     {
         $user = $this->nonTeachingUser();
@@ -440,6 +456,30 @@ class LeaveCreditServiceTest extends TestCase
             ->first();
 
         $this->assertEquals(8.0, (float) $credit->balance);
+    }
+
+    /**
+     * Same failure class as the forced re-initialize: a manual deduction larger
+     * than the balance would leave the row negative.
+     */
+    public function test_negative_adjustment_cannot_exceed_balance(): void
+    {
+        $user = $this->nonTeachingUser();
+        $this->service->initializeLeaveCredits($user->id, ['VL' => 3.0], 'Init', 2026);
+
+        $message = null;
+        try {
+            $this->service->adjustLeaveCredits($user->id, 'VL', -5.0, 'Too much', 2026);
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+
+        $this->assertNotNull($message, 'A deduction above the balance must be refused.');
+        $this->assertMatchesRegularExpression('/balance is only 3/i', $message);
+
+        $credit = LeaveCredit::where('user_id', $user->id)->where('leave_type_id', $this->vl->id)->where('year', 2026)->first();
+        $this->assertEquals(3.0, (float) $credit->balance);
+        $this->assertSame(0, LeaveCreditTransaction::where('user_id', $user->id)->where('type', 'ADJUSTMENT')->count());
     }
 
     public function test_adjustment_requires_remarks(): void
