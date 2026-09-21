@@ -8,7 +8,6 @@ import AppButton from '@/Components/AppButton.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import AppInput from '@/Components/AppInput.vue'
-import AppModal from '@/Components/AppModal.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTable from '@/Components/AppTable.vue'
@@ -418,30 +417,6 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         </AppCard>
       </template>
       </AppTabs>
-
-      <AppModal
-        :show="!!remarkCell"
-        title="Attendance Remark"
-        :subtitle="remarkCell ? `${remarkCell.member.student?.full_name} · ${date(remarkCell.session.session_date)}` : ''"
-        size="md"
-        @close="closeRemarks"
-      >
-        <label for="alp-attendance-remark" class="block text-sm font-medium text-slate-700">
-          Remarks <span class="font-normal text-slate-400">(optional)</span>
-        </label>
-        <textarea
-          id="alp-attendance-remark"
-          v-model="remarkDraft"
-          rows="4"
-          maxlength="1000"
-          placeholder="Add relevant context for this absence, tardiness, or excuse…"
-          class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-        <template #footer>
-          <AppButton variant="secondary" @click="closeRemarks">Cancel</AppButton>
-          <AppButton @click="applyRemark">Apply Remark</AppButton>
-        </template>
-      </AppModal>
     </div>
   </AdminLayout>
 </template>

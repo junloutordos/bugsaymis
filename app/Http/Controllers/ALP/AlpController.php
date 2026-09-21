@@ -533,7 +533,7 @@ class AlpController extends Controller
 
     public function approveReport(Request $request, AlpProgramCycle $cycle, AlpReport $report)
     {
-        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.coordinate', 'alp.approve']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.coordinate', 'alp.approve']) || (int) $cycle->coordinator_id === (int) $request->user()->id, 403);
         abort_unless($report->alp_program_cycle_id === $cycle->id && $report->status === 'submitted', 422);
         $data = $request->validate(['pin' => 'nullable|string', 'remarks' => 'nullable|string|max:2000']);
         $this->workflow->verifyPinWhenConfigured($request->user(), $data['pin'] ?? null);
