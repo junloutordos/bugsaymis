@@ -82,15 +82,19 @@ class LeaveApplicationController extends Controller
         $balances = $this->credits->getEmployeeLeaveBalance(Auth::id(), now()->year);
 
         $authUser = Auth::user();
+        $isCos    = $this->credits->isCos($authUser);
 
         return Inertia::render('HR/Leave/Create', [
             'leaveTypes'     => LeaveType::where('is_active', true)->orderBy('sort_order')->get(),
-            'credits'        => LeaveCredit::where('user_id', Auth::id())
+            'credits'        => $isCos ? [] : LeaveCredit::where('user_id', Auth::id())
                 ->where('year', now()->year)
                 ->with('leaveType')
                 ->get(),
             'balances'       => $balances,
-            'isTeaching'     => $this->credits->isTeaching($authUser),
+            // "isTeaching" = Service-Credit eligible (Plantilla Teaching); COS never is.
+            'isTeaching'     => $this->credits->isServiceCreditEligible($authUser),
+            'isCos'          => $isCos,
+            'cosNotice'      => $isCos ? LeaveCreditService::COS_WITHOUT_PAY_NOTICE : null,
             'hasPin'         => ! empty($authUser->signature_pin),
             'signatureUri'   => $this->sigService->getSignatureDataUri($authUser),
             // Employment type (permanent/casual/contractual/coterminous/substitute), when on
@@ -126,7 +130,10 @@ class LeaveApplicationController extends Controller
 
         // ── Balance validation before filing ──────────────────────────────────
         // Only validate for deductible leave types with a tracked credit balance
-        if ($leaveType->is_deductible) {
+        if ($this->credits->isCos($user)) {
+            // COS are not entitled to credits — filing is allowed but always without pay
+            session()->flash('credit_warning', LeaveCreditService::COS_WITHOUT_PAY_NOTICE);
+        } elseif ($leaveType->is_deductible) {
             if ($this->credits->isTeaching($user) && $leaveType->code === 'SL') {
                 // Teaching staff draw SL from real SL balance first (SSD/CID
                 // special division chief exception), then Service Credits —
@@ -632,9 +639,11 @@ class LeaveApplicationController extends Controller
             ->get(['id', 'control_no', 'leave_type_id', 'date_from', 'date_to',
                    'days_applied', 'days_deducted', 'is_without_pay', 'status']);
 
-        $isTeaching = $this->credits->isTeaching(Auth::user());
+        // Service Credits are Plantilla Teaching only; COS personnel get neither credits nor SC.
+        $isTeaching = $this->credits->isServiceCreditEligible(Auth::user());
+        $isCos      = $this->credits->isCos(Auth::user());
 
-        // Service credit records (Teaching only) — all statuses, all years
+        // Service credit records (Plantilla Teaching only) — all statuses, all years
         $serviceRecords = $isTeaching
             ? ServiceCreditRecord::where('user_id', $userId)
                 ->orderByDesc('service_date')
@@ -653,6 +662,7 @@ class LeaveApplicationController extends Controller
             'year'           => $year,
             'years'          => range(now()->year, max(now()->year - 5, 2024)),
             'isTeaching'     => $isTeaching,
+            'isCos'          => $isCos,
         ]);
     }
 
@@ -665,8 +675,8 @@ class LeaveApplicationController extends Controller
         $this->authorize('hr.leave.credits.view');
 
         $user = Auth::user();
-        if (! $this->credits->isTeaching($user)) {
-            abort(403, 'Service credits are for Teaching personnel only.');
+        if (! $this->credits->isServiceCreditEligible($user)) {
+            abort(403, 'Service credits are for Plantilla Teaching personnel only.');
         }
 
         $data = $request->validate([
@@ -709,6 +719,18 @@ class LeaveApplicationController extends Controller
         ]);
 
         $leaveType = LeaveType::findOrFail($request->leave_type_id);
+
+        if ($this->credits->isCos(Auth::user())) {
+            return response()->json([
+                'leave_type'   => $leaveType->code,
+                'balance'      => 0,
+                'days_applied' => (float) $request->days,
+                'sufficient'   => false,
+                'lwop_days'    => (float) $request->days,
+                'not_entitled' => true,
+            ]);
+        }
+
         $balances  = $this->credits->getEmployeeLeaveBalance(Auth::id(), now()->year);
         $entry     = $balances[$leaveType->code] ?? null;
         $balance   = $entry['balance'] ?? 0;
@@ -771,8 +793,8 @@ class LeaveApplicationController extends Controller
             ];
         }
 
-        // Teaching staff: CTO is tracked via approved Service Credit records (in days)
-        if ($u && $this->credits->isTeaching($u)) {
+        // Plantilla Teaching staff: CTO is tracked via approved Service Credit records (in days)
+        if ($u && $this->credits->isServiceCreditEligible($u)) {
             $serviceDays = ServiceCreditRecord::active()
                 ->where('user_id', $application->user_id)
                 ->sum('days_equivalent');

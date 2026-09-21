@@ -25,6 +25,7 @@ const props = defineProps({
   year:           Number,
   years:          Array,
   isTeaching:     Boolean,
+  isCos:          Boolean,
 })
 
 // ── Service Credit submission ─────────────────────────────────────────────────
@@ -204,7 +205,7 @@ const goToPage = (p) => {
       <!-- Header + Year picker -->
       <AppPageHeader
         title="My Leave Credits"
-        :subtitle="isTeaching ? 'Teaching personnel — Service Credits are earned per case and tracked separately from CTO.' : 'Non-Teaching — 1.25 VL + 1.25 SL accrued monthly.'"
+        :subtitle="isCos ? 'Contract of Service — not entitled to leave credits; absences are without pay.' : isTeaching ? 'Teaching personnel — Service Credits are earned per case and tracked separately from CTO.' : 'Non-Teaching — 1.25 VL + 1.25 SL accrued monthly.'"
       >
         <template #actions>
           <label class="text-sm text-slate-500 font-medium">Year:</label>

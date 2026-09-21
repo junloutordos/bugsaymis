@@ -5,6 +5,11 @@
 
       <AppPageHeader title="File Leave Application" subtitle="Submit a new leave request for approval." />
 
+      <!-- COS: not entitled to leave credits -->
+      <div v-if="isCos && cosNotice" class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-600">
+        {{ cosNotice }}
+      </div>
+
       <!-- Credits summary -->
       <div v-if="credits.length || (isTeaching && balances?.SC)" class="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
         <p class="text-xs font-semibold text-blue-600 uppercase tracking-wide mb-2">Leave Credit Balance ({{ currentYear }})</p>
@@ -236,6 +241,8 @@ const props = defineProps({
   credits:        Array,
   balances:       { type: Object, default: () => ({}) },
   isTeaching:     { type: Boolean, default: false },
+  isCos:          { type: Boolean, default: false },
+  cosNotice:      { type: String, default: null },
   hasPin:         { type: Boolean, default: false },
   signatureUri:   { type: String, default: null },
   employmentType: { type: String, default: null },
