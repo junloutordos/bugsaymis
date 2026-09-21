@@ -124,6 +124,11 @@ class LeaveCreditService
         $year ??= now()->year;
         $user   = User::findOrFail($userId);
 
+        // COS personnel are not entitled to any credits (VL/SL or Service Credits)
+        if ($this->isCos($user)) {
+            return [];
+        }
+
         $credits = LeaveCredit::with('leaveType')
             ->where('user_id', $userId)
             ->where('year', $year)
@@ -369,6 +374,14 @@ class LeaveCreditService
             $year = $app->date_from->year;
             $user = $app->user;
 
+            // COS personnel are not entitled to leave credits: the leave is without pay
+            // and nothing is deducted (no ledger row, no Service Credit consumption).
+            if ($this->isCos($user)) {
+                $app->update(['days_deducted' => 0, 'is_without_pay' => true]);
+
+                return;
+            }
+
             if ($this->isTeaching($user) && $app->leaveType->code === 'CTO') {
                 $this->deductServiceCredits($user->id, $days, $app, $recordedBy);
             } elseif ($this->isTeaching($user) && $app->leaveType->code === 'SL') {
@@ -399,6 +412,14 @@ class LeaveCreditService
             $days = (float) $app->days_deducted;
             $year = $app->date_from->year;
             $user = $app->user;
+
+            // Legacy COS applications may still carry days_deducted from before COS were
+            // declared not entitled — never mint credits back for them.
+            if ($this->isCos($user)) {
+                $app->update(['days_deducted' => 0, 'is_without_pay' => true]);
+
+                return;
+            }
 
             if ($this->isTeaching($user) && $app->leaveType->code === 'CTO') {
                 $this->restoreServiceCredits($app, $recordedBy);

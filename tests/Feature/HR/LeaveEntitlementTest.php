@@ -169,4 +169,85 @@ class LeaveEntitlementTest extends TestCase
             ->where('leave_type_id', $this->vl->id)->value('earned'), 0.0001);
         $this->assertSame(2, LeaveCreditTransaction::where('user_id', $user->id)->where('type', 'ACCRUAL')->count());
     }
+
+    private function approvedApplication(User $user, LeaveType $type, float $days = 2): LeaveApplication
+    {
+        return LeaveApplication::create([
+            'user_id'       => $user->id,
+            'leave_type_id' => $type->id,
+            'date_from'     => '2026-10-05',
+            'date_to'       => '2026-10-06',
+            'dates'         => ['2026-10-05', '2026-10-06'],
+            'days_applied'  => $days,
+            'status'        => 'approved',
+        ]);
+    }
+
+    public function test_cos_leave_is_without_pay_and_writes_no_ledger_row(): void
+    {
+        $cos = $this->employee('COS Non Teaching');
+        // Residue from before the entitlement change: must NOT be consumed.
+        LeaveCredit::create(['user_id' => $cos->id, 'leave_type_id' => $this->vl->id, 'year' => 2026, 'earned' => 10]);
+        $app = $this->approvedApplication($cos, $this->vl);
+
+        $this->service()->applyLeaveDeduction($app->id);
+
+        $app->refresh();
+        $this->assertEquals(0, (float) $app->days_deducted);
+        $this->assertTrue((bool) $app->is_without_pay);
+        $this->assertSame(0, LeaveCreditTransaction::where('user_id', $cos->id)->count());
+        $this->assertEquals(0, (float) LeaveCredit::where('user_id', $cos->id)->value('used'));
+    }
+
+    public function test_cos_teaching_cto_leave_does_not_consume_service_credits(): void
+    {
+        $cos = $this->employee('COS Teaching');
+        ServiceCreditRecord::create([
+            'user_id' => $cos->id, 'service_date' => '2026-09-01', 'service_type' => 'other',
+            'hours_rendered' => 8, 'days_equivalent' => 1, 'status' => 'approved', 'expires_at' => '2027-09-01',
+        ]);
+        $app = $this->approvedApplication($cos, $this->cto, 1);
+
+        $this->service()->applyLeaveDeduction($app->id);
+
+        $this->assertSame('approved', ServiceCreditRecord::where('user_id', $cos->id)->value('status'));
+        $this->assertTrue((bool) $app->refresh()->is_without_pay);
+    }
+
+    public function test_restoring_a_legacy_cos_leave_does_not_mint_credits(): void
+    {
+        $cos = $this->employee('COS Non Teaching');
+        $app = $this->approvedApplication($cos, $this->vl);
+        $app->update(['days_deducted' => 2]);   // deducted before COS were declared not entitled
+
+        $this->service()->restoreLeaveCredits($app->id);
+
+        $this->assertSame(0, LeaveCredit::where('user_id', $cos->id)->count());
+        $this->assertSame(0, LeaveCreditTransaction::where('user_id', $cos->id)->count());
+        $this->assertEquals(0, (float) $app->refresh()->days_deducted);
+    }
+
+    public function test_balance_lookup_returns_nothing_for_cos(): void
+    {
+        $cos = $this->employee('COS Non Teaching');
+        LeaveCredit::create(['user_id' => $cos->id, 'leave_type_id' => $this->vl->id, 'year' => 2026, 'earned' => 10]);
+
+        $this->assertSame([], $this->service()->getEmployeeLeaveBalance($cos->id, 2026));
+    }
+
+    public function test_plantilla_non_teaching_leave_still_deducts_vl(): void
+    {
+        $user = $this->employee('Plantilla Non-Teaching');
+        LeaveCredit::create(['user_id' => $user->id, 'leave_type_id' => $this->vl->id, 'year' => 2026, 'earned' => 10]);
+        $app = $this->approvedApplication($user, $this->vl, 2);
+
+        $this->service()->applyLeaveDeduction($app->id);
+
+        $app->refresh();
+        $this->assertEquals(2, (float) $app->days_deducted);
+        $this->assertFalse((bool) $app->is_without_pay);
+        $tx = LeaveCreditTransaction::where('user_id', $user->id)->where('type', 'DEDUCTION')->first();
+        $this->assertNotNull($tx);
+        $this->assertEquals(-2, (float) $tx->amount);
+    }
 }
