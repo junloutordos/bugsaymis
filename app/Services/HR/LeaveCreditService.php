@@ -290,11 +290,10 @@ class LeaveCreditService
         $vlType = LeaveType::where('code', 'VL')->firstOrFail();
         $slType = LeaveType::where('code', 'SL')->firstOrFail();
 
-        // Non-Teaching personnel + Teaching faculty who are SSD/CID division chiefs
+        // Plantilla Non-Teaching personnel + Plantilla Teaching faculty who are SSD/CID
+        // division chiefs. COS personnel are not entitled to leave credits.
         $specialChiefIds = $this->specialDivisionChiefIds();
-        $nonTeaching     = User::whereNotNull('emp_category')
-            ->whereNotIn('emp_category', self::TEACHING_CATEGORIES)
-            ->get();
+        $nonTeaching     = User::where('emp_category', 'Plantilla Non-Teaching')->get();
         $specialChiefs   = $specialChiefIds
             ? User::whereIn('id', $specialChiefIds)->get()
             : collect();
@@ -335,7 +334,7 @@ class LeaveCreditService
             }
         });
 
-        Log::info("LeaveCreditService: accrued credits for {$count} employees (non-teaching + special chiefs) ({$year}-{$month}).");
+        Log::info("LeaveCreditService: accrued credits for {$count} employees (Plantilla non-teaching + special chiefs) ({$year}-{$month}).");
 
         return $count;
     }

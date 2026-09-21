@@ -6,7 +6,7 @@ use App\Services\HR\LeaveCreditService;
 use Illuminate\Console\Command;
 
 /**
- * Accrues monthly leave credits for all active Non-Teaching employees.
+ * Accrues monthly leave credits for Plantilla Non-Teaching employees and SSD/CID Plantilla Teaching chiefs.
  *
  * Per CSC Rule XVI: 1.25 days VL + 1.25 days SL per month served.
  * Teaching personnel do NOT accrue VL/SL — they use Service Credits instead.
@@ -19,7 +19,7 @@ class AccrueMonthlyLeaveCredits extends Command
                             {--year=  : Year to accrue for (default: current year)}
                             {--month= : Month (1-12) to accrue for (default: current month)}';
 
-    protected $description = 'Accrue 1.25 VL + 1.25 SL credits for all active Non-Teaching employees.';
+    protected $description = 'Accrue 1.25 VL + 1.25 SL credits for Plantilla Non-Teaching employees and SSD/CID Plantilla Teaching chiefs (COS personnel are not entitled).';
 
     public function handle(LeaveCreditService $service): int
     {

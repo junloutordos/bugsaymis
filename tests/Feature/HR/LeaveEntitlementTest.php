@@ -128,4 +128,45 @@ class LeaveEntitlementTest extends TestCase
         $this->assertFalse($svc->isCreditAdministrable($this->employee('COS Non Teaching')));
         $this->assertFalse($svc->isCreditAdministrable($this->employee(null)));
     }
+
+    public function test_monthly_accrual_covers_only_entitled_employees(): void
+    {
+        $plantillaNt       = $this->employee('Plantilla Non-Teaching');
+        $cosNt             = $this->employee('COS Non Teaching');
+        $cosTeaching       = $this->employee('COS Teaching');
+        $plantillaTeaching = $this->employee('Plantilla Teaching');
+        $noCategory        = $this->employee(null);
+        $ssdChief          = $this->employee('Plantilla Teaching');
+        $this->chiefOf('SSD', $ssdChief);
+        $cosChief          = $this->employee('COS Teaching');
+        $this->chiefOf('CID', $cosChief);
+
+        $count = $this->service()->accrueMonthlyCredits(2026, 10);
+
+        $this->assertSame(2, $count);
+
+        foreach ([$plantillaNt, $ssdChief] as $user) {
+            foreach ([$this->vl, $this->sl] as $type) {
+                $this->assertEqualsWithDelta(1.25, (float) LeaveCredit::where('user_id', $user->id)
+                    ->where('leave_type_id', $type->id)->where('year', 2026)->value('earned'), 0.0001);
+            }
+        }
+
+        foreach ([$cosNt, $cosTeaching, $plantillaTeaching, $noCategory, $cosChief] as $user) {
+            $this->assertSame(0, LeaveCredit::where('user_id', $user->id)->count(), "{$user->emp_category} must not accrue");
+            $this->assertSame(0, LeaveCreditTransaction::where('user_id', $user->id)->count());
+        }
+    }
+
+    public function test_monthly_accrual_is_still_idempotent(): void
+    {
+        $user = $this->employee('Plantilla Non-Teaching');
+
+        $this->service()->accrueMonthlyCredits(2026, 10);
+        $this->service()->accrueMonthlyCredits(2026, 10);
+
+        $this->assertEqualsWithDelta(1.25, (float) LeaveCredit::where('user_id', $user->id)
+            ->where('leave_type_id', $this->vl->id)->value('earned'), 0.0001);
+        $this->assertSame(2, LeaveCreditTransaction::where('user_id', $user->id)->where('type', 'ACCRUAL')->count());
+    }
 }
