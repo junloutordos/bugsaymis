@@ -7,6 +7,7 @@ use App\Models\HR\LeaveCredit;
 use App\Models\HR\LeaveCreditTransaction;
 use App\Models\HR\LeaveType;
 use App\Models\User;
+use App\Services\HR\LeaveCreditLedgerService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -16,68 +17,16 @@ class LeaveCreditReportController extends Controller
 
     /**
      * GET /hr/reports/leave-credits/ledger
-     * Full transaction audit trail, filterable by employee / leave type / tx type / date range.
-     * Also accessible per-employee via /hr/leave-credits/ledger/{user} (Phase 4 route).
+     * Employee directory (balances per employee) with an "All Transactions" tab.
+     * Each employee links to the per-employee Full Ledger (hr.leave-credits.ledger).
      */
-    public function ledger(Request $request)
+    public function ledger(Request $request, LeaveCreditLedgerService $ledger)
     {
         $this->authorize('hr.leave.credits.reports');
 
-        $year         = (int) $request->input('year', now()->year);
-        $userId       = $request->input('user_id');
-        $leaveTypeId  = $request->input('leave_type_id');
-        $txType       = $request->input('type');
-        $dateFrom     = $request->input('date_from');
-        $dateTo       = $request->input('date_to');
+        $filters = $request->validate(LeaveCreditLedgerService::rules());
 
-        $query = LeaveCreditTransaction::with(['user', 'leaveType', 'recorder'])
-            ->where('year', $year)
-            ->orderByDesc('created_at');
-
-        if ($userId)      $query->where('user_id', $userId);
-        if ($leaveTypeId) $query->where('leave_type_id', $leaveTypeId);
-        if ($txType)      $query->where('type', $txType);
-        if ($dateFrom)    $query->whereDate('created_at', '>=', $dateFrom);
-        if ($dateTo)      $query->whereDate('created_at', '<=', $dateTo);
-
-        $transactions = $query->paginate(30)->withQueryString();
-
-        // Summary totals per type for the filtered set (unfiltered pagination count)
-        $summary = LeaveCreditTransaction::where('year', $year)
-            ->when($userId,      fn ($q) => $q->where('user_id', $userId))
-            ->when($leaveTypeId, fn ($q) => $q->where('leave_type_id', $leaveTypeId))
-            ->when($txType,      fn ($q) => $q->where('type', $txType))
-            ->selectRaw('type, COUNT(*) as count, SUM(amount) as total_amount')
-            ->groupBy('type')
-            ->get();
-
-        // Per-employee balance summary (earned, used, balance) for the filtered
-        // employee/leave-type/year — lets HR see current standing at a glance
-        // alongside the raw transaction trail, with a link into the full
-        // per-employee ledger (hr.leave-credits.ledger).
-        $balanceSummary = LeaveCredit::with(['user', 'leaveType'])
-            ->where('year', $year)
-            ->whereHas('user', fn ($q) => $q->whereNotNull('emp_category'))
-            ->when($userId,      fn ($q) => $q->where('user_id', $userId))
-            ->when($leaveTypeId, fn ($q) => $q->where('leave_type_id', $leaveTypeId))
-            ->orderBy(
-                User::select('name')->whereColumn('users.id', 'leave_credits.user_id')->limit(1)
-            )
-            ->get();
-
-        return Inertia::render('HR/Leave/Reports/Ledger', [
-            'transactions'   => $transactions,
-            'summary'        => $summary,
-            'balanceSummary' => $balanceSummary,
-            'leaveTypes'     => LeaveType::where('is_active', true)->orderBy('sort_order')->get(['id', 'code', 'name']),
-            'employees'      => User::whereNotNull('emp_category')
-                ->orderBy('name')
-                ->get(['id', 'name', 'badge_id']),
-            'txTypes'        => ['INITIAL','ACCRUAL','DEDUCTION','ADJUSTMENT','RESTORATION','MONETIZATION','CARRYOVER','FORFEITURE'],
-            'filters'        => $request->only('year', 'user_id', 'leave_type_id', 'type', 'date_from', 'date_to'),
-            'currentYear'    => now()->year,
-            'years'          => range(now()->year, max(now()->year - 5, 2024)),
-        ]);
+        return Inertia::render('HR/Leave/Reports/Ledger', $ledger->directoryPage($filters));
     }
 
     // ── 2. Monthly Accrual Report ─────────────────────────────────────────────

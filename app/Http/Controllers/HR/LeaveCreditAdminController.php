@@ -8,6 +8,7 @@ use App\Models\HR\LeaveCreditTransaction;
 use App\Models\HR\LeaveType;
 use App\Models\HR\ServiceCreditRecord;
 use App\Models\User;
+use App\Services\HR\LeaveCreditLedgerService;
 use App\Services\HR\LeaveCreditService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -270,27 +271,12 @@ class LeaveCreditAdminController extends Controller
      * GET /hr/leave-credits/ledger/{user}
      * Show all leave credit transactions for a specific employee.
      */
-    public function ledger(Request $request, User $user)
+    public function ledger(Request $request, User $user, LeaveCreditLedgerService $ledger)
     {
         $this->authorize('hr.leave.credits.reports');
 
-        $year = $request->input('year', now()->year);
+        $filters = $request->validate(LeaveCreditLedgerService::rules());
 
-        $transactions = LeaveCreditTransaction::with(['leaveType', 'recorder'])
-            ->where('user_id', $user->id)
-            ->where('year', $year)
-            ->orderByDesc('created_at')
-            ->paginate(30)
-            ->withQueryString();
-
-        $balances = $this->credits->getEmployeeLeaveBalance($user->id, $year);
-
-        return Inertia::render('HR/Leave/Credits/Ledger', [
-            'employee'     => $user->only('id', 'name', 'badge_id', 'position', 'emp_category'),
-            'transactions' => $transactions,
-            'balances'     => $balances,
-            'year'         => (int) $year,
-            'years'        => range(now()->year, now()->year - 5),
-        ]);
+        return Inertia::render('HR/Leave/Credits/Ledger', $ledger->employeeLedger($user, $filters));
     }
 }
