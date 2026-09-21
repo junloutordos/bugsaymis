@@ -461,6 +461,10 @@ class LeaveCreditService
         string $serviceDate,
         string $remarks = '',
     ): ServiceCreditRecord {
+        if (! $this->isServiceCreditEligible(User::findOrFail($userId))) {
+            throw new RuntimeException('Service credits are for Plantilla Teaching personnel only.');
+        }
+
         $days = ServiceCreditRecord::hoursToDays($hoursRendered);
 
         if ($days <= 0) {
@@ -487,10 +491,14 @@ class LeaveCreditService
      */
     public function approveServiceCredits(int $recordId, int $approvedBy): ServiceCreditRecord
     {
-        $record = ServiceCreditRecord::findOrFail($recordId);
+        $record = ServiceCreditRecord::with('user')->findOrFail($recordId);
 
         if ($record->status !== 'pending') {
             throw new RuntimeException("Service credit record #{$recordId} is not pending (current: {$record->status}).");
+        }
+
+        if (! $this->isServiceCreditEligible($record->user)) {
+            throw new RuntimeException('Service credits are for Plantilla Teaching personnel only — reject this record.');
         }
 
         $record->update([

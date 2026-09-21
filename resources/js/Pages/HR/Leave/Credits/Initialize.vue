@@ -59,8 +59,8 @@ const form = ref({
   sc_balance: '',   // Service credit opening balance in days (Teaching only)
 })
 
-// Teaching categories — must match LeaveCreditService::TEACHING_CATEGORIES exactly
-const TEACHING_CATEGORIES = ['Plantilla Teaching', 'COS Teaching']
+// Teaching categories the picker can offer — COS personnel are not entitled and never appear
+const TEACHING_CATEGORIES = ['Plantilla Teaching']
 
 // Is the selected employee Teaching?
 const isTeaching = computed(() =>

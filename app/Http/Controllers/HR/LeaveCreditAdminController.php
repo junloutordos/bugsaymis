@@ -29,7 +29,7 @@ class LeaveCreditAdminController extends Controller
     {
         $this->authorize('hr.leave.credits.manage');
 
-        $query = User::whereNotNull('emp_category')
+        $query = User::whereIn('emp_category', LeaveCreditService::CREDIT_ADMIN_CATEGORIES)
             ->select('id', 'name', 'badge_id', 'position', 'emp_category')
             ->orderBy('name');
 
@@ -71,6 +71,12 @@ class LeaveCreditAdminController extends Controller
             'sc_balance' => 'nullable|numeric|min:0.5|max:999',
         ]);
 
+        $target = User::findOrFail($data['user_id']);
+
+        if (! $this->credits->isCreditAdministrable($target)) {
+            return back()->with('error', 'COS personnel and employees without a category are not entitled to leave credits.');
+        }
+
         $values = collect($data['balances'])
             ->filter(fn ($b) => $b['amount'] > 0)
             ->pluck('amount', 'leave_type_code')
@@ -96,9 +102,8 @@ class LeaveCreditAdminController extends Controller
             }
 
             if ($hasServiceCredit) {
-                $user = User::findOrFail($data['user_id']);
-                if (! in_array($user->emp_category, ['Plantilla Teaching', 'COS Teaching'])) {
-                    return back()->with('error', 'Service credits are for Teaching personnel only.');
+                if (! $this->credits->isServiceCreditEligible($target)) {
+                    return back()->with('error', 'Service credits are for Plantilla Teaching personnel only.');
                 }
 
                 $days      = (float) $data['sc_balance'];
@@ -146,7 +151,7 @@ class LeaveCreditAdminController extends Controller
             );
         }
 
-        $query = User::whereNotNull('emp_category')
+        $query = User::whereIn('emp_category', LeaveCreditService::CREDIT_ADMIN_CATEGORIES)
             ->select('id', 'name', 'badge_id', 'position', 'emp_category')
             ->orderBy('name');
 
@@ -185,6 +190,10 @@ class LeaveCreditAdminController extends Controller
             'amount'          => 'required|numeric|not_in:0',
             'remarks'         => 'required|string|max:500',
         ]);
+
+        if (! $this->credits->isCreditAdministrable(User::findOrFail($data['user_id']))) {
+            return back()->with('error', 'COS personnel and employees without a category are not entitled to leave credits.');
+        }
 
         try {
             $this->credits->adjustLeaveCredits(
