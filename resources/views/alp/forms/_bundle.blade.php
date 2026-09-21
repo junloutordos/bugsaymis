@@ -14,7 +14,7 @@
     <p>Accreditation Documents</p>
 </div>
 @foreach($sections as $section)
-    <div class="page-break"></div>
+    <pagebreak orientation="{{ $section['landscape'] ? 'L' : 'P' }}" />
     <htmlpagefooter name="footer{{ $loop->index }}">
         <div class="form-footer-inline">{{ $section['formCode'] }} 05/08/2026</div>
     </htmlpagefooter>

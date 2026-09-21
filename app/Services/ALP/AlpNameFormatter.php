@@ -52,6 +52,28 @@ class AlpNameFormatter
     }
 
     /**
+     * Surname only, in "Title Case", for salutations such as
+     * "Dear Teacher Jenisan:". Accepts "Last, First Middle" or
+     * "First Middle Last".
+     */
+    public static function surname(?string $name): ?string
+    {
+        $name = trim((string) $name);
+        if ($name === '') {
+            return null;
+        }
+
+        if (str_contains($name, ',')) {
+            $last = trim(explode(',', $name, 2)[0]);
+        } else {
+            $parts = array_values(array_filter(explode(' ', $name)));
+            $last = (string) array_pop($parts);
+        }
+
+        return mb_convert_case($last, MB_CASE_TITLE);
+    }
+
+    /**
      * Decorates an already-uppercased name with the user's optional
      * pre-/post-nominal titles, in their original case.
      */

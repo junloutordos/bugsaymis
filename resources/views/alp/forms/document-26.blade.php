@@ -9,17 +9,16 @@
 ])
 
 <p class="field-line">Date: <span class="fill">{{ data_get($content, 'date') ?: now()->format('F j, Y') }}</span></p>
-<p><strong>{{ $signatories['adviser'] ?? '' }}</strong><br>Designation</p>
-<p>Dear Sir/Ma'am,</p>
+@include('alp.forms._gap', ['lines' => 4])
+<p><strong>{{ $signatories['adviser'] ?? '' }}</strong><br>Adviser, Alternative Learning Program</p>
+@include('alp.forms._gap', ['lines' => 4])
+<p>Dear Teacher {{ $signatories['adviser_surname'] ?? '' }}:</p>
+@include('alp.forms._gap', ['lines' => 2])
 <p>Greetings of integrity, excellence, and service!</p>
+@include('alp.forms._gap', ['lines' => 2])
 
-<p class="section-label">Introduction</p>
 <p>{{ data_get($content, 'introduction') }}</p>
-
-<p class="section-label">Purpose and objective of writing the letter to the prospected adviser</p>
 <p>{{ data_get($content, 'purpose') }}</p>
-
-<p class="section-label">Closing statement</p>
 <p>{{ data_get($content, 'closing') }}</p>
 
 <p style="margin-top:10px">Respectfully,</p>

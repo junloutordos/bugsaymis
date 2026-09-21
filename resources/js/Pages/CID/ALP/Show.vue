@@ -82,7 +82,7 @@ const updateConsent = async (member, event) => {
 const setConsent = (member, status) => router.put(route('alp.members.consent', [props.cycle.id, member.id]), { consent_status: status }, { preserveScroll: true })
 const setAccountability = (member) => { const accountability = window.prompt('Outstanding ALP accountability (leave blank to clear):', member.accountability || ''); if (accountability !== null) router.put(route('alp.members.accountability', [props.cycle.id, member.id]), { accountability }, { preserveScroll: true }) }
 
-const officerForm = useForm({ membership_id: '', position: '', sort_order: 0 })
+const officerForm = useForm({ membership_id: '', position: '', sort_order: 0, is_president: false })
 const saveOfficer = () => officerForm.post(route('alp.officers.store', props.cycle.id), { preserveScroll: true, onSuccess: () => officerForm.reset() })
 const certify = (officer, status) => postAction(route('alp.officers.certify', [props.cycle.id, officer.id]), { status, remarks: status === 'returned' ? window.prompt('Return remarks:') : null, pin: transitionForm.pin })
 
@@ -270,10 +270,14 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
             <AppSelect v-model="officerForm.membership_id" label="Member" required placeholder="Select member" class="sm:col-span-2"><option v-for="member in activeMembers" :key="member.id" :value="member.id">{{ member.student?.full_name }}</option></AppSelect>
             <AppInput v-model="officerForm.position" label="Position" required />
             <AppButton type="submit" :loading="officerForm.processing" class="self-end">Save officer</AppButton>
+            <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700 sm:col-span-4">
+              <input v-model="officerForm.is_president" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              Signs as ALP President <span class="text-xs text-slate-500">(use when the head officer isn't titled "President", e.g. Editor-in-Chief)</span>
+            </label>
           </form>
           <div v-if="cycle.officers.length" class="mt-4 divide-y divide-slate-100">
             <div v-for="officer in cycle.officers" :key="officer.id" class="flex flex-wrap items-center gap-3 py-3 text-sm">
-              <div class="min-w-0 flex-1"><p class="font-medium text-slate-800">{{ officer.membership?.student?.full_name }} — {{ officer.position }}</p><p class="text-xs text-slate-500">{{ officer.certification_remarks || 'Awaiting Registrar review' }}</p></div>
+              <div class="min-w-0 flex-1"><p class="font-medium text-slate-800">{{ officer.membership?.student?.full_name }} — {{ officer.position }}<AppBadge v-if="officer.is_president" color="indigo" class="ml-2">Signs as President</AppBadge></p><p class="text-xs text-slate-500">{{ officer.certification_remarks || 'Awaiting Registrar review' }}</p></div>
               <AppBadge :color="statusColor(officer.registrar_status)">{{ label(officer.registrar_status) }}</AppBadge>
               <template v-if="abilities.certify"><AppButton size="sm" variant="success" @click="certify(officer, 'certified')">Certify</AppButton><AppButton size="sm" variant="danger" @click="certify(officer, 'returned')">Return</AppButton></template>
             </div>

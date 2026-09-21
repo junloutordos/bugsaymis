@@ -10,8 +10,8 @@
 
 <p class="field-line">Alternative Learning Program: <span class="fill">{{ $cycle->program->name }}</span></p>
 
-<table class="bordered">
-    <thead><tr><th style="width:6%">#</th><th>Name/s</th><th style="width:12%">Sex</th><th>Grade and Section</th><th>Signature/s</th></tr></thead>
+<table class="bordered compact">
+    <thead><tr><th style="width:6%">#</th><th style="width:32%">Name/s</th><th style="width:10%">Sex</th><th style="width:20%">Grade and Section</th><th style="width:32%">Signature/s</th></tr></thead>
     <tbody>
     @foreach($members as $member)
         <tr>

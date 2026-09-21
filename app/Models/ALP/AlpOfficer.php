@@ -10,9 +10,9 @@ class AlpOfficer extends Model
 {
     protected $table = 'alp_officers';
 
-    protected $fillable = ['alp_program_cycle_id', 'alp_membership_id', 'position', 'sort_order', 'registrar_status', 'academic_standing_snapshot', 'certified_by', 'certified_at', 'certification_remarks'];
+    protected $fillable = ['alp_program_cycle_id', 'alp_membership_id', 'position', 'is_president', 'sort_order', 'registrar_status', 'academic_standing_snapshot', 'certified_by', 'certified_at', 'certification_remarks'];
 
-    protected $casts = ['academic_standing_snapshot' => 'array', 'certified_at' => 'datetime'];
+    protected $casts = ['academic_standing_snapshot' => 'array', 'certified_at' => 'datetime', 'is_president' => 'boolean'];
 
     public function cycle(): BelongsTo
     {

@@ -8,7 +8,7 @@
     'periodLine' => 'S.Y. '.$cycle->schoolYear->name,
 ])
 
-<h2>ALP Preamble</h2>
+<h2 style="text-align:center">ALP Preamble</h2>
 <p>{{ data_get($content, 'preamble') }}</p>
 
 <div class="article-heading article-heading-centered">Article I. Declaration of the Organization</div>

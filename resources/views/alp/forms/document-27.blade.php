@@ -8,10 +8,10 @@
     'periodLine' => 'S.Y. '.$cycle->schoolYear->name,
 ])
 
-<p class="field-line">ALP: <span class="fill">{{ $cycle->program->name }}</span></p>
+<p class="field-line">ALP: <span class="fill"><strong>{{ $cycle->program->name }}</strong></span></p>
 <p>The following is the list of scholars who will serve as the official officers:</p>
 
-<table class="bordered">
+<table class="bordered compact">
     <thead><tr><th>Names</th><th>Sex</th><th>Grade &amp; Section</th><th>Position</th></tr></thead>
     <tbody>
     @foreach($officers as $officer)

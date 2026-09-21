@@ -8,7 +8,7 @@
     'periodLine' => 'S.Y. '.$cycle->schoolYear->name,
 ])
 
-<p>This is to certify that the following ALP student officers are in good academic standing and fit to lead the Alternative Learning Program {{ $cycle->program->name }}.</p>
+<p>This is to certify that the following ALP student officers are in good academic standing and fit to lead the Alternative Learning Program <strong>{{ $cycle->program->name }}</strong>.</p>
 
 <table class="bordered">
     <thead><tr><th>Name/s</th><th>Male/Female</th><th>Grade &amp; Section</th><th>ALP Position</th><th>Remarks</th></tr></thead>

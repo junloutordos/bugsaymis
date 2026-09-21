@@ -9,22 +9,15 @@
 ])
 
 <p class="field-line">Date: <span class="fill">{{ data_get($content, 'date') ?: now()->format('F j, Y') }}</span></p>
+@include('alp.forms._gap', ['lines' => 4])
 <p><strong>{{ $signatories['coordinator'] ?? '' }}</strong><br>ALP Coordinator</p>
+@include('alp.forms._gap', ['lines' => 4])
 <p>Greetings of integrity, excellence, and service!</p>
 
-<p class="section-label">Introductory paragraph</p>
 <p>{{ data_get($content, 'background') }}</p>
-
-<p class="section-label">Intention and purpose of the application</p>
 <p>{{ data_get($content, 'purpose') }}</p>
-
-<p class="section-label">Membership information</p>
 <p>{{ data_get($content, 'membership_information') }}</p>
-
-<p class="section-label">Commitment Statement</p>
 <p>{{ data_get($content, 'commitment') }}</p>
-
-<p class="section-label">Closing statement</p>
 <p>{{ data_get($content, 'closing') }}</p>
 
 <p style="margin-top:10px">Respectfully,</p>

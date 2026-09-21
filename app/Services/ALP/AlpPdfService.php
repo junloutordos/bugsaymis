@@ -36,6 +36,9 @@ class AlpPdfService
         'risk_plan' => 'alp.forms.document-32',
     ];
 
+    /** Official forms printed on landscape sheets (DSA-27 and DSA-29). */
+    private const LANDSCAPE_DOCUMENT_TYPES = ['officers', 'class_list'];
+
     public function document(AlpDocument $document): string
     {
         $document->loadMissing($this->cycleRelations('cycle'));
@@ -48,7 +51,7 @@ class AlpPdfService
             'cycle' => $cycle,
             'signatories' => $this->resolveSignatories($cycle),
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
-        ])->render());
+        ])->render(), in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true));
     }
 
     public function consentForm(AlpMembership $membership, ?AlpActivity $activity = null): string
@@ -128,7 +131,11 @@ class AlpPdfService
                     'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
                 ])->renderSections();
 
-                return ['html' => $rendered['content'] ?? '', 'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no)];
+                return [
+                    'html' => $rendered['content'] ?? '',
+                    'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
+                    'landscape' => in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true),
+                ];
             })
             ->filter()
             ->values();
@@ -254,35 +261,47 @@ class AlpPdfService
 
     /**
      * Resolves the signatories every official ALP form needs beyond the
-     * cycle's own adviser/coordinator columns: President and Treasurer are
-     * free-text AlpOfficer positions (no dedicated FK), the Registrar
-     * signatory is whoever most recently certified an officer for this
-     * cycle, the DSA Chief is the current holder of the Supervisory
-     * ACIDSA designation (Faculty Loading), and the Campus Director is
-     * whoever holds the OCD role.
+     * cycle's own adviser/coordinator columns. The President is the officer
+     * flagged "signs as ALP President", else the officer whose free-text
+     * position says "President" (Vice-President excluded); the Treasurer is
+     * matched by position text. The Registrar is whoever most recently
+     * certified an officer for this cycle, else the pinned Campus Registrar
+     * (config alp.registrar_email). The DSA Chief is the current holder of
+     * the Supervisory ACIDSA designation (Faculty Loading), and the Campus
+     * Director is whoever holds the OCD role.
      */
-    private function resolveSignatories(AlpProgramCycle $cycle): array
+    public function resolveSignatories(AlpProgramCycle $cycle): array
     {
-        $cycle->loadMissing(['officers.membership', 'officers.certifier']);
-        $officers = $cycle->officers;
-        $findByPosition = fn (string $needle) => $officers->first(fn ($o) => str_contains(strtolower($o->position), $needle));
-        $president = $findByPosition('president');
+        $cycle->loadMissing(['officers.membership.student', 'officers.certifier']);
+        $officers = $cycle->officers->sortBy('sort_order');
+        $findByPosition = fn (string $needle) => $officers->first(fn ($o) => str_contains(strtolower($o->position), $needle) && ! str_contains(strtolower($o->position), 'vice'));
+        $president = $officers->firstWhere('is_president', true) ?? $findByPosition('president');
         $treasurer = $findByPosition('treasurer');
         $registrarOfficer = $officers->whereNotNull('certified_at')->sortByDesc('certified_at')->first();
+        $registrar = $registrarOfficer?->certifier ?? $this->campusRegistrar();
 
         $dsaChief = $this->dsaChiefHolder();
         $campusDirector = $this->campusDirector();
 
         return [
             'adviser' => AlpNameFormatter::format($cycle->adviser?->name, $cycle->adviser),
+            'adviser_surname' => AlpNameFormatter::surname($cycle->adviser?->name),
             'coordinator' => AlpNameFormatter::format($cycle->coordinator?->name, $cycle->coordinator),
             'president' => AlpNameFormatter::format($president?->membership?->student?->full_name),
             'treasurer' => AlpNameFormatter::format($treasurer?->membership?->student?->full_name),
-            'registrar' => AlpNameFormatter::format($registrarOfficer?->certifier?->name, $registrarOfficer?->certifier),
+            'registrar' => AlpNameFormatter::format($registrar?->name, $registrar),
             'registrar_certified_at' => $registrarOfficer?->certified_at?->format('F j, Y'),
             'dsa_chief' => AlpNameFormatter::format($dsaChief?->name, $dsaChief),
             'campus_director' => AlpNameFormatter::format($campusDirector?->name, $campusDirector),
         ];
+    }
+
+    /** The pinned Campus Registrar signatory — several accounts hold the Registrar role, so it is looked up by configured email. */
+    private function campusRegistrar(): ?User
+    {
+        $email = config('alp.registrar_email');
+
+        return $email ? User::where('email', $email)->where('status', '<>', 'inactive')->first() : null;
     }
 
     /** Current holder of the Supervisory ACIDSA (DSA Chief) designation, scoped to the current school year when one exists. */

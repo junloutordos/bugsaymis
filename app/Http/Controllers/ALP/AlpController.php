@@ -305,11 +305,21 @@ class AlpController extends Controller
         $data = $request->validate([
             'membership_id' => ['required', 'integer', Rule::exists('alp_memberships', 'id')->where('alp_program_cycle_id', $cycle->id)],
             'position' => 'required|string|max:100', 'sort_order' => 'nullable|integer|min:0|max:100',
+            'is_president' => 'nullable|boolean',
         ]);
-        AlpOfficer::updateOrCreate(
-            ['alp_program_cycle_id' => $cycle->id, 'alp_membership_id' => $data['membership_id']],
-            ['position' => $data['position'], 'sort_order' => $data['sort_order'] ?? 0, 'registrar_status' => 'pending', 'certified_by' => null, 'certified_at' => null]
-        );
+        DB::transaction(function () use ($cycle, $data) {
+            $isPresident = (bool) ($data['is_president'] ?? false);
+            // Only one officer per cycle signs as ALP President.
+            if ($isPresident) {
+                AlpOfficer::where('alp_program_cycle_id', $cycle->id)
+                    ->where('alp_membership_id', '<>', $data['membership_id'])
+                    ->update(['is_president' => false]);
+            }
+            AlpOfficer::updateOrCreate(
+                ['alp_program_cycle_id' => $cycle->id, 'alp_membership_id' => $data['membership_id']],
+                ['position' => $data['position'], 'is_president' => $isPresident, 'sort_order' => $data['sort_order'] ?? 0, 'registrar_status' => 'pending', 'certified_by' => null, 'certified_at' => null]
+            );
+        });
 
         return back()->with('success', 'Officer saved and queued for Registrar certification.');
     }
