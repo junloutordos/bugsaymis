@@ -5,6 +5,26 @@
 
       <AppPageHeader title="Approvals Inbox" subtitle="All pending requests awaiting your approval">
         <template #actions>
+          <AppButton
+            v-if="activeTabData && activeTabData.count > 0"
+            as="a"
+            :href="route('approvals.print', { type: activeTabData.type })"
+            target="_blank"
+            variant="secondary"
+            size="sm"
+          >
+            <PrinterIcon class="w-4 h-4" /> Print {{ activeTabData.label }}
+          </AppButton>
+          <AppButton
+            v-if="visibleTabs.length > 0"
+            as="a"
+            :href="route('approvals.print')"
+            target="_blank"
+            variant="secondary"
+            size="sm"
+          >
+            <PrinterIcon class="w-4 h-4" /> Print all
+          </AppButton>
           <AppBadge v-if="totalCount > 0" color="indigo">{{ totalCount }} pending</AppBadge>
         </template>
       </AppPageHeader>
@@ -226,7 +246,7 @@
 import { ref, computed } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
-import { ArrowTopRightOnSquareIcon, MagnifyingGlassIcon, EyeIcon, CheckCircleIcon, XCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ArrowTopRightOnSquareIcon, MagnifyingGlassIcon, EyeIcon, CheckCircleIcon, XCircleIcon, XMarkIcon, PrinterIcon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'

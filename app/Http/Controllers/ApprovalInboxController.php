@@ -81,6 +81,45 @@ class ApprovalInboxController extends Controller
     }
 
     /**
+     * GET /inbox/print[?type=vehicle_requests]
+     *
+     * Printable list of everything pending for the current user — all tabs,
+     * or a single tab when ?type= is given. Uses the same service (and so the
+     * same per-user scoping) as the inbox itself.
+     */
+    public function print(Request $request)
+    {
+        $user = $request->user();
+
+        if (! $this->isApprover($user)) {
+            abort(403, 'You do not have an approver role.');
+        }
+
+        $type = $request->query('type');
+        if ($type !== null && ! in_array($type, self::VALID_TYPES, true)) {
+            abort(404, 'Invalid request type.');
+        }
+
+        $tabs = collect((new ApprovalInboxService($user))->getPendingItems())
+            ->when($type, fn ($c) => $c->where('type', $type))
+            ->map(function ($tab) {
+                $tab['items'] = array_map(fn ($item) => collect($item)->except('sections')->all(), $tab['items']);
+
+                return $tab;
+            })
+            ->values()
+            ->all();
+
+        return Inertia::render('Approvals/InboxPrint', [
+            'tabs'       => $tabs,
+            'totalCount' => array_sum(array_column($tabs, 'count')),
+            'activeType' => $type,
+            'printedBy'  => ['name' => $user->name, 'position' => $user->position],
+            'printedAt'  => now()->toISOString(),
+        ]);
+    }
+
+    /**
      * POST /approvals/{type}/{id}/approve
      */
     public function approve(Request $request, string $type, int $id)
