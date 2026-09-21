@@ -284,7 +284,14 @@ class AlpController extends Controller
         $membership->update($data);
         $this->workflow->log($cycle, $request->user(), 'consent_updated', $membership, ['status' => $membership->consent_status]);
 
-        return back()->with('success', 'Parent consent record updated.');
+        // Uploaded from an inline per-row control on a roster that can have many
+        // students — a full Inertia page visit here reloads/re-renders the whole
+        // ALP page (all tabs' props) per upload, which is what made this feel
+        // slow. Return JSON instead so the frontend can patch just this row.
+        return response()->json([
+            'message' => 'Parent consent record updated.',
+            'membership' => $membership->only(['id', 'consent_status', 'consent_file_id']),
+        ]);
     }
 
     public function updateAccountability(Request $request, AlpProgramCycle $cycle, AlpMembership $membership)
@@ -563,7 +570,18 @@ class AlpController extends Controller
 
     private function validateActivity(Request $request): array
     {
-        return $request->validate([
+        // The activity form only exposes some optional fields (or none, e.g. budget_amount);
+        // Inertia's useForm still submits them as '' rather than omitting them. 'nullable' does
+        // not coerce '' to null, so an empty string reaches the DB layer and blows up decimal/time
+        // columns with a raw QueryException (500) instead of a validation error. Normalize first.
+        $request->merge([
+            'start_time' => $request->input('start_time') === '' ? null : $request->input('start_time'),
+            'end_time' => $request->input('end_time') === '' ? null : $request->input('end_time'),
+            'budget_amount' => $request->input('budget_amount') === '' ? null : $request->input('budget_amount'),
+            'resources_needed' => $request->input('resources_needed') === '' ? null : $request->input('resources_needed'),
+        ]);
+
+        $data = $request->validate([
             'title' => 'required|string|max:255', 'activity_type' => 'required|in:regular,major,community_service',
             'start_date' => 'required|date', 'start_time' => 'nullable|date_format:H:i', 'end_date' => 'required|date|after_or_equal:start_date',
             'end_time' => 'nullable|date_format:H:i', 'learning_outcomes' => 'required|string|max:5000',
@@ -571,6 +589,12 @@ class AlpController extends Controller
             'budget_amount' => 'nullable|numeric|min:0|max:999999999.99', 'resources_needed' => 'nullable|string|max:5000',
             'risk_level' => 'required|in:low,medium,high', 'risk_data' => 'required|array', 'consent_required' => 'nullable|boolean',
         ]);
+
+        // alp_activities.budget_amount is a NOT NULL decimal column (default 0) — keep it matching
+        // the column's own default rather than writing NULL into a non-nullable field.
+        $data['budget_amount'] = $data['budget_amount'] ?? 0;
+
+        return $data;
     }
 
     private function financialSummary(AlpProgramCycle $cycle): array

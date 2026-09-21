@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
+import Swal from 'sweetalert2'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -73,13 +74,34 @@ const findStudents = async () => {
 }
 const addMembers = () => postAction(route('alp.members.store', props.cycle.id), { student_ids: selectedStudents.value })
 const removeMember = (member) => confirm(`Remove ${member.student?.full_name || 'this member'}?`) && router.delete(route('alp.members.destroy', [props.cycle.id, member.id]), { preserveScroll: true })
+const consentUploadingId = ref(null)
+const patchMembership = (membershipId, fields) => {
+  const member = props.cycle.memberships.find(m => m.id === membershipId)
+  if (member) Object.assign(member, fields)
+}
 const updateConsent = async (member, event) => {
   const file = event.target.files?.[0]
   let file_base64 = null
   if (file) file_base64 = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file) })
-  router.put(route('alp.members.consent', [props.cycle.id, member.id]), { consent_status: file ? 'received' : member.consent_status, file_base64 }, { preserveScroll: true })
+  consentUploadingId.value = member.id
+  try {
+    const { data } = await axios.put(route('alp.members.consent', [props.cycle.id, member.id]), { consent_status: file ? 'received' : member.consent_status, file_base64 })
+    patchMembership(member.id, data.membership)
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message ?? 'Failed to upload consent form.', 'error')
+  } finally {
+    consentUploadingId.value = null
+    event.target.value = ''
+  }
 }
-const setConsent = (member, status) => router.put(route('alp.members.consent', [props.cycle.id, member.id]), { consent_status: status }, { preserveScroll: true })
+const setConsent = async (member, status) => {
+  try {
+    const { data } = await axios.put(route('alp.members.consent', [props.cycle.id, member.id]), { consent_status: status })
+    patchMembership(member.id, data.membership)
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message ?? 'Failed to update consent status.', 'error')
+  }
+}
 const setAccountability = (member) => { const accountability = window.prompt('Outstanding ALP accountability (leave blank to clear):', member.accountability || ''); if (accountability !== null) router.put(route('alp.members.accountability', [props.cycle.id, member.id]), { accountability }, { preserveScroll: true }) }
 
 const officerForm = useForm({ membership_id: '', position: '', sort_order: 0, is_president: false })
@@ -247,7 +269,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
                 <AppBadge :color="statusColor(member.consent_status)">{{ label(member.consent_status) }}</AppBadge>
                 <div v-if="abilities.manage" class="mt-2 flex flex-wrap gap-1.5">
                   <select :value="member.consent_status" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/25" @change="setConsent(member, $event.target.value)"><option>pending</option><option>received</option><option>declined</option></select>
-                  <label class="cursor-pointer rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Upload<input class="hidden" type="file" accept="application/pdf,image/jpeg,image/png" @change="updateConsent(member, $event)" /></label>
+                  <label class="cursor-pointer rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" :class="{ 'opacity-50 pointer-events-none': consentUploadingId === member.id }">{{ consentUploadingId === member.id ? 'Uploading…' : 'Upload' }}<input class="hidden" type="file" accept="application/pdf,image/jpeg,image/png" :disabled="consentUploadingId === member.id" @change="updateConsent(member, $event)" /></label>
                   <a v-if="member.consent_file_id" :href="route('alp.files.show', [cycle.id, member.consent_file_id])" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">View</a>
                 </div>
               </td>
