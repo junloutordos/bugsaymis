@@ -2100,21 +2100,21 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
         ->name('types.destroy');
 
     // ── Nominations ───────────────────────────────────────────────────────────
-    Route::get('/nominations', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'index'])
+    Route::get('/nominations', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'index'])
         ->name('nominations.index');
-    Route::get('/nominations/create', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'create'])
+    Route::get('/nominations/create', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'create'])
         ->name('nominations.create');
-    Route::post('/nominations', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'store'])
+    Route::post('/nominations', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'store'])
         ->name('nominations.store');
-    Route::get('/nominations/{rewardNomination}', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'show'])
+    Route::get('/nominations/{praiseNomination}', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'show'])
         ->name('nominations.show');
-    Route::post('/nominations/{rewardNomination}/screen', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'screen'])
+    Route::post('/nominations/{praiseNomination}/screen', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'screen'])
         ->name('nominations.screen');
-    Route::delete('/nominations/{rewardNomination}', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'destroy'])
+    Route::delete('/nominations/{praiseNomination}', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'destroy'])
         ->name('nominations.destroy');
 
     // ── My Recognitions ───────────────────────────────────────────────────────
-    Route::get('/my-recognitions', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'myNominations'])
+    Route::get('/my-recognitions', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'myNominations'])
         ->name('my-recognitions');
 
     // ── Evaluation Panel ──────────────────────────────────────────────────────

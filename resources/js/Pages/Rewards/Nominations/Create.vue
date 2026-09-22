@@ -1,106 +1,125 @@
-<template>
-  <AdminLayout title="Nominate Employee">
-    <div class="mx-auto max-w-2xl space-y-6">
-      <Link :href="route('rewards.nominations.index')" class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-800">
-        ← Back to Nominations
-      </Link>
-      <AppPageHeader title="Nominate Employee" />
-
-      <AppCard :padded="false">
-        <div class="px-5 py-4 border-b border-slate-100">
-          <p class="text-sm text-slate-500">Fill in the details below to submit a nomination.</p>
-        </div>
-        <div class="p-5">
-          <form @submit.prevent="submit" class="space-y-5">
-            <AppSelect v-model="form.reward_type_id" label="Award / Recognition Type" required :error="form.errors.reward_type_id" placeholder="Select award type…">
-              <option v-for="t in rewardTypes" :key="t.id" :value="t.id">
-                {{ t.name }} ({{ t.frequency }})
-              </option>
-            </AppSelect>
-
-            <AppSelect v-model="form.nominee_id" label="Nominee" required :error="form.errors.nominee_id" placeholder="Select employee…">
-              <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
-            </AppSelect>
-
-            <!-- Period -->
-            <div class="grid grid-cols-2 gap-4">
-              <AppInput v-model="form.period" label="Period (e.g. Q1 2026)" placeholder="Q1 2026" />
-              <AppInput v-model="form.team_name" label="Team Name (if team award)" placeholder="Optional" />
-            </div>
-
-            <AppTextarea v-model="form.justification" label="Justification" required :rows="5" :error="form.errors.justification"
-              placeholder="Describe why this employee/team deserves the award…" />
-
-            <!-- Supporting Documents -->
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Supporting Documents</label>
-              <input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.png"
-                @change="handleFiles" class="block w-full text-sm text-slate-600" />
-              <p class="mt-1 text-xs text-slate-400">PDF, Word, JPG, PNG — max 5MB each</p>
-            </div>
-
-            <!-- Criteria reminder -->
-            <div v-if="selectedType" class="rounded-lg bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-700">
-              <strong>Criteria:</strong> {{ selectedType.criteria ?? 'No specific criteria listed.' }}
-            </div>
-
-            <div class="flex justify-end gap-3 pt-2">
-              <AppButton as="link" variant="secondary" :href="route('rewards.nominations.index')">Cancel</AppButton>
-              <AppButton type="submit" :loading="form.processing">Submit Nomination</AppButton>
-            </div>
-          </form>
-        </div>
-      </AppCard>
-    </div>
-  </AdminLayout>
-</template>
-
 <script setup>
-import { computed, ref } from 'vue'
-import { Link, useForm } from '@inertiajs/vue3'
+import { computed, ref, watch } from 'vue'
+import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
-import AppPageHeader from '@/Components/AppPageHeader.vue'
-import AppCard from '@/Components/AppCard.vue'
-import AppInput from '@/Components/AppInput.vue'
-import AppSelect from '@/Components/AppSelect.vue'
-import AppTextarea from '@/Components/AppTextarea.vue'
-import AppButton from '@/Components/AppButton.vue'
 
-const props = defineProps({
-  rewardTypes: Array,
-  employees: Array,
-})
+const props = defineProps({ awardTypes: Array, employees: Array })
 
 const form = useForm({
-  reward_type_id: '',
+  award_type_id: '',
   nominee_id: '',
+  team_members: [],
+  narrative_fields: {},
   period: '',
-  team_name: '',
-  justification: '',
   supporting_documents: [],
+  clearance_attested: false,
+  cash_advance_attested: false,
 })
 
-const pickedFiles = ref([])
+const selectedType = computed(() => props.awardTypes.find(t => t.id === Number(form.award_type_id)))
+const isTeamAward = computed(() => selectedType.value?.category === 'team')
 
-const selectedType = computed(() =>
-  props.rewardTypes.find(t => t.id == form.reward_type_id) ?? null
-)
+watch(selectedType, (type) => {
+  form.narrative_fields = {}
+  if (type) {
+    type.criteria.forEach(c => { form.narrative_fields[c.id] = '' })
+  }
+})
 
-function handleFiles(e) {
-  pickedFiles.value = Array.from(e.target.files)
+const teamMemberInput = ref('')
+function addTeamMember() {
+  if (teamMemberInput.value.trim()) {
+    form.team_members.push(teamMemberInput.value.trim())
+    teamMemberInput.value = ''
+  }
+}
+function removeTeamMember(i) {
+  form.team_members.splice(i, 1)
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
+function onFileChange(e) {
+  const files = Array.from(e.target.files || [])
+  files.forEach(file => {
     const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = reject
+    reader.onload = () => form.supporting_documents.push(reader.result)
     reader.readAsDataURL(file)
   })
 }
 
-async function submit() {
-  form.supporting_documents = await Promise.all(pickedFiles.value.map(readFileAsDataUrl))
-  form.post(route('rewards.nominations.store'))
+function submit() {
+  form.post(route('rewards.nominations.store'), { preserveScroll: true })
 }
 </script>
+
+<template>
+  <Head title="New PRAISE Nomination" />
+  <AdminLayout title="New PRAISE Nomination">
+    <div class="max-w-3xl mx-auto py-6 px-4">
+      <h1 class="text-xl font-semibold text-slate-800 mb-6">Program on Awards and Incentives for Service Excellence (PRAISE)</h1>
+
+      <form @submit.prevent="submit" class="space-y-5 bg-white rounded-lg border border-slate-200 p-6">
+        <div>
+          <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Award</label>
+          <select v-model="form.award_type_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1">
+            <option value="" disabled>Select an award</option>
+            <option v-for="t in awardTypes" :key="t.id" :value="t.id">{{ t.name }}<template v-if="t.official_form_no"> ({{ t.official_form_no }})</template></option>
+          </select>
+        </div>
+
+        <template v-if="selectedType">
+          <div v-if="!isTeamAward">
+            <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Nominee</label>
+            <select v-model="form.nominee_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1">
+              <option value="" disabled>Select employee</option>
+              <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
+            </select>
+          </div>
+
+          <div v-else>
+            <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Unit / Office Members</label>
+            <div class="flex gap-2 mt-1">
+              <input v-model="teamMemberInput" @keydown.enter.prevent="addTeamMember" placeholder="Add member or unit name" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm flex-1" />
+              <button type="button" @click="addTeamMember" class="bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg text-sm">Add</button>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-2">
+              <span v-for="(m, i) in form.team_members" :key="i" class="bg-slate-100 text-xs px-2 py-1 rounded flex items-center gap-1">
+                {{ m }} <button type="button" @click="removeTeamMember(i)" class="text-slate-400 hover:text-red-600">×</button>
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Period</label>
+            <input v-model="form.period" placeholder="e.g. CY 2026" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
+          </div>
+
+          <div v-if="selectedType.scoring_mode === 'scored'" class="space-y-4 border-t border-slate-200 pt-4">
+            <div v-for="c in selectedType.criteria" :key="c.id">
+              <label class="text-sm font-medium text-slate-700">{{ c.weight }}% — {{ c.label }}</label>
+              <p v-if="c.description" class="text-xs text-slate-500 mb-1">{{ c.description }}</p>
+              <textarea v-model="form.narrative_fields[c.id]" rows="4" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full"></textarea>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-200 pt-4 space-y-2">
+            <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide block">Supporting Documents (PDF, Word, JPG, PNG — 5MB max each)</label>
+            <input type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" @change="onFileChange" class="text-sm" />
+          </div>
+
+          <div v-if="selectedType.requires_clearance" class="border-t border-slate-200 pt-4 space-y-2">
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.clearance_attested" /> No pending administrative or criminal case</label>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.cash_advance_attested" /> No unliquidated cash advances</label>
+          </div>
+
+          <div v-if="Object.keys(form.errors).length" class="text-sm text-red-600 space-y-1">
+            <p v-for="(msg, key) in form.errors" :key="key">{{ msg }}</p>
+          </div>
+
+          <button type="submit" :disabled="form.processing" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            Submit Nomination
+          </button>
+        </template>
+      </form>
+    </div>
+  </AdminLayout>
+</template>
