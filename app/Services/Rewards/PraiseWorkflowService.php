@@ -3,6 +3,7 @@
 namespace App\Services\Rewards;
 
 use App\Models\PraiseAwardType;
+use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
 use App\Models\RecognitionLog;
 use App\Models\User;
@@ -24,6 +25,7 @@ class PraiseWorkflowService
 
     public function __construct(
         private PraiseQualificationService $qualifications,
+        private PraiseScoringService $scoring,
     ) {
     }
 
@@ -83,6 +85,48 @@ class PraiseWorkflowService
             $this->log($nomination, $actor, 'screened_pass', $remarks, PraiseNomination::STATUS_SCREENED_PASS);
 
             return $nomination;
+        });
+    }
+
+    public function recordEvaluation(PraiseNomination $nomination, array $criterionScores, User $rater): PraiseNomination
+    {
+        if (! in_array($nomination->status, [PraiseNomination::STATUS_SCREENED_PASS, PraiseNomination::STATUS_UNDER_EVALUATION], true)) {
+            throw ValidationException::withMessages(['status' => 'This nomination is not open for evaluation.']);
+        }
+
+        if (! $rater->isPraiseCommitteeMember($nomination->level)) {
+            throw ValidationException::withMessages(['rater' => 'Only active PRAISE Committee members may score nominations.']);
+        }
+
+        return DB::transaction(function () use ($nomination, $criterionScores, $rater) {
+            foreach ($criterionScores as $row) {
+                PraiseCriterionScore::updateOrCreate(
+                    [
+                        'nomination_id' => $nomination->id,
+                        'criterion_id' => $row['criterion_id'],
+                        'rater_id' => $rater->id,
+                    ],
+                    [
+                        'score' => $row['score'],
+                        'remarks' => $row['remarks'] ?? null,
+                    ]
+                );
+            }
+
+            if ($nomination->status === PraiseNomination::STATUS_SCREENED_PASS) {
+                $nomination->update(['status' => PraiseNomination::STATUS_UNDER_EVALUATION]);
+            }
+
+            $ratersComplete = $this->scoring->distinctRatersWhoScoredAllCriteria($nomination);
+
+            if ($ratersComplete >= $nomination->awardType->min_evaluators) {
+                $nomination->update(['status' => PraiseNomination::STATUS_EVALUATED]);
+                $this->log($nomination, $rater, 'evaluated', "Quorum met: {$ratersComplete} rater(s)", PraiseNomination::STATUS_EVALUATED);
+            } else {
+                $this->log($nomination, $rater, 'evaluation_submitted', "{$ratersComplete}/{$nomination->awardType->min_evaluators} raters complete", $nomination->status);
+            }
+
+            return $nomination->fresh();
         });
     }
 

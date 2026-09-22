@@ -2118,12 +2118,10 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
         ->name('my-recognitions');
 
     // ── Evaluation Panel ──────────────────────────────────────────────────────
-    Route::get('/evaluations', [\App\Http\Controllers\Rewards\RewardEvaluationController::class, 'panel'])
+    Route::get('/evaluations', [\App\Http\Controllers\Rewards\PraiseEvaluationController::class, 'panel'])
         ->name('evaluations.panel');
-    Route::post('/nominations/{rewardNomination}/evaluations', [\App\Http\Controllers\Rewards\RewardEvaluationController::class, 'store'])
+    Route::post('/nominations/{praiseNomination}/evaluations', [\App\Http\Controllers\Rewards\PraiseEvaluationController::class, 'store'])
         ->name('evaluations.store');
-    Route::patch('/evaluations/{rewardEvaluation}', [\App\Http\Controllers\Rewards\RewardEvaluationController::class, 'update'])
-        ->name('evaluations.update');
 
     // ── Approvals ─────────────────────────────────────────────────────────────
     Route::get('/approvals', [\App\Http\Controllers\Rewards\RewardApprovalController::class, 'index'])
