@@ -6,14 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\PraiseAwardType;
 use App\Models\PraiseNomination;
 use App\Models\User;
+use App\Services\Rewards\PraisePdfService;
 use App\Services\Rewards\PraiseWorkflowService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class PraiseNominationController extends Controller
 {
-    public function __construct(private PraiseWorkflowService $workflow)
-    {
+    public function __construct(
+        private PraiseWorkflowService $workflow,
+        private PraisePdfService $pdf,
+    ) {
     }
 
     public function index(Request $request)
@@ -48,6 +52,15 @@ class PraiseNominationController extends Controller
         ]);
 
         return Inertia::render('Rewards/Nominations/Show', ['nomination' => $praiseNomination]);
+    }
+
+    public function downloadPdf(PraiseNomination $praiseNomination)
+    {
+        $this->authorize('rewards.view');
+
+        $path = $this->pdf->generate($praiseNomination);
+
+        return redirect(Storage::disk('s3')->temporaryUrl($path, now()->addMinutes(5)));
     }
 
     public function create()

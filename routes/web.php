@@ -2108,6 +2108,8 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
         ->name('nominations.store');
     Route::get('/nominations/{praiseNomination}', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'show'])
         ->name('nominations.show');
+    Route::get('/nominations/{praiseNomination}/pdf', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'downloadPdf'])
+        ->name('nominations.pdf');
     Route::post('/nominations/{praiseNomination}/screen', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'screen'])
         ->name('nominations.screen');
     Route::delete('/nominations/{praiseNomination}', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'destroy'])
