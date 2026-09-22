@@ -22,15 +22,18 @@ const selectYear = (schoolYearId) => router.get(route('alp.members.index'), { sc
 const search = ref('')
 const gradeFilter = ref('')
 const sectionFilter = ref('')
+const clubFilter = ref('')
 
 const gradeOptions = computed(() => [...new Set(props.members.map(m => m.grade_level).filter(Boolean))].sort((a, b) => a - b))
 const sectionOptions = computed(() => [...new Set(props.members.map(m => m.section).filter(Boolean))].sort())
+const clubOptions = computed(() => [...new Set(props.members.map(m => m.alp).filter(Boolean))].sort())
 
 const pdfHref = computed(() => route('alp.members.pdf', {
   school_year_id: props.selectedSchoolYearId,
   search: search.value.trim() || undefined,
   grade: gradeFilter.value || undefined,
   section: sectionFilter.value || undefined,
+  club: clubFilter.value || undefined,
 }))
 
 const filtered = computed(() => {
@@ -38,6 +41,7 @@ const filtered = computed(() => {
   return props.members.filter(m => {
     if (gradeFilter.value && String(m.grade_level) !== String(gradeFilter.value)) return false
     if (sectionFilter.value && m.section !== sectionFilter.value) return false
+    if (clubFilter.value && m.alp !== clubFilter.value) return false
     if (!q) return true
     return `${m.name ?? ''} ${m.alp ?? ''}`.toLowerCase().includes(q)
   })
@@ -88,6 +92,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
         <select v-model="sectionFilter" class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
           <option value="">All Sections</option>
           <option v-for="s in sectionOptions" :key="s" :value="s">{{ s }}</option>
+        </select>
+        <select v-model="clubFilter" class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <option value="">All Clubs</option>
+          <option v-for="c in clubOptions" :key="c" :value="c">{{ c }}</option>
         </select>
       </AppFilterBar>
 

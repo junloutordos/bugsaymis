@@ -5,10 +5,12 @@ namespace App\Http\Controllers\HR;
 use App\Http\Controllers\Controller;
 use App\Models\HR\LeaveCredit;
 use App\Models\HR\LeaveCreditTransaction;
+use App\Models\HR\LeaveTardinessDeduction;
 use App\Models\HR\LeaveType;
 use App\Models\User;
 use App\Services\HR\LeaveCreditLedgerService;
 use App\Services\HR\LeaveCreditService;
+use App\Support\HR\HabitualTardinessQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -146,6 +148,47 @@ class LeaveCreditReportController extends Controller
             'filters'    => $request->only('year', 'emp_category', 'leave_type_id'),
             'year'       => $year,
             'years'      => range(now()->year, max(now()->year - 5, 2024)),
+        ]);
+    }
+
+    // ── 4. Habitual Tardiness Watchlist (CSC MC 23 s.1998) ────────────────────
+
+    /**
+     * GET /hr/reports/leave-credits/habitual-tardiness
+     * Flags employees hitting 10+ late days in a month, repeated per CSC MC 23. HR reference
+     * only — no automated action. Posted deductions only; both Track A and Track B are eligible.
+     */
+    public function habitualTardiness(Request $request)
+    {
+        $this->authorize('hr.leave.credits.reports');
+
+        $year = (int) $request->input('year', now()->year);
+
+        $qualifying = LeaveTardinessDeduction::with('user')
+            ->where('year', $year)
+            ->where('status', 'posted')
+            ->where('days_late', '>=', 10)
+            ->get()
+            ->groupBy('user_id');
+
+        $rows = $qualifying->map(function ($deductions) {
+            $months = $deductions->map(fn ($d) => ['month' => (int) $d->month, 'days_late' => (int) $d->days_late])
+                ->sortBy('month')->values();
+
+            $result = HabitualTardinessQuery::evaluate($months);
+
+            return $result['flagged'] ? [
+                'user'    => $deductions->first()->user->only('id', 'name', 'badge_id', 'position', 'emp_category'),
+                'months'  => $months->all(),
+                'trigger' => $result['trigger'],
+            ] : null;
+        })->filter()->sortBy('user.name')->values();
+
+        return Inertia::render('HR/Leave/Reports/HabitualTardiness', [
+            'rows'    => $rows,
+            'year'    => $year,
+            'years'   => range(now()->year, max(now()->year - 5, 2024)),
+            'filters' => $request->only('year'),
         ]);
     }
 

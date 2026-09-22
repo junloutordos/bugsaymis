@@ -663,6 +663,12 @@ class LeaveApplicationController extends Controller
             'years'          => range(now()->year, max(now()->year - 5, 2024)),
             'isTeaching'     => $isTeaching,
             'isCos'          => $isCos,
+            'tardiness'      => \App\Models\HR\LeaveTardinessDeduction::where('user_id', $userId)
+                ->where('year', $year)
+                ->where('status', 'posted')
+                ->orderByDesc('month')
+                ->get(['id', 'year', 'month', 'basis', 'late_minutes', 'undertime_minutes', 'day_equivalent',
+                       'charged_vl', 'charged_sl', 'lwop_days', 'salary_deduction_amount', 'posted_at']),
         ]);
     }
 

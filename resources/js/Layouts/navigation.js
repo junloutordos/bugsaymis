@@ -509,6 +509,13 @@ export const menuItems = [
         permissions: ["hr.leave.approve"],
       },
       {
+        label: "Habitual Tardiness Watchlist",
+        routeName: "hr.reports.leave-credits.habitual-tardiness",
+        href: route('hr.reports.leave-credits.habitual-tardiness'),
+        icon: ExclamationTriangleIcon,
+        permissions: ["hr.leave.approve"],
+      },
+      {
         label: "Initialize Leave Credits",
         routeName: "hr.leave-credits.initialize",
         href: route('hr.leave-credits.initialize'),
@@ -528,6 +535,13 @@ export const menuItems = [
         href: route('hr.leave-credits.service-credits'),
         icon: CheckCircleIcon,
         permissions: ["hr.leave.approve"],
+      },
+      {
+        label: "Lates & Undertime",
+        routeName: "hr.leave-credits.tardiness",
+        href: route('hr.leave-credits.tardiness'),
+        icon: ClockIcon,
+        permissions: ["hr.leave.credits.manage"],
       },
       {
         label: "My DTR",

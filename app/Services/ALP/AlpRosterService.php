@@ -59,19 +59,22 @@ class AlpRosterService
 
     /**
      * Narrow a roster (as produced by activeMembers()/unassignedGrades7To10())
-     * down to rows matching the given search/grade/section filters — mirrors
-     * the client-side filtering in Members.vue/Unassigned.vue so the PDF
-     * export can respect the same filters the user has applied on screen.
+     * down to rows matching the given search/grade/section/club filters —
+     * mirrors the client-side filtering in Members.vue/Unassigned.vue so the
+     * PDF export can respect the same filters the user has applied on screen.
      */
-    public function filterRows(Collection $rows, ?string $search, ?string $grade, ?string $section, array $searchFields = ['name']): Collection
+    public function filterRows(Collection $rows, ?string $search, ?string $grade, ?string $section, array $searchFields = ['name'], ?string $club = null): Collection
     {
         $q = trim(strtolower((string) $search));
 
-        return $rows->filter(function ($row) use ($q, $grade, $section, $searchFields) {
+        return $rows->filter(function ($row) use ($q, $grade, $section, $club, $searchFields) {
             if ($grade !== null && $grade !== '' && (string) ($row['grade_level'] ?? '') !== (string) $grade) {
                 return false;
             }
             if ($section !== null && $section !== '' && ($row['section'] ?? null) !== $section) {
+                return false;
+            }
+            if ($club !== null && $club !== '' && ($row['alp'] ?? null) !== $club) {
                 return false;
             }
             if ($q === '') {
