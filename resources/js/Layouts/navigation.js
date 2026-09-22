@@ -530,6 +530,13 @@ export const menuItems = [
         permissions: ["hr.leave.approve"],
       },
       {
+        label: "Lates & Undertime",
+        routeName: "hr.leave-credits.tardiness",
+        href: route('hr.leave-credits.tardiness'),
+        icon: ClockIcon,
+        permissions: ["hr.leave.credits.manage"],
+      },
+      {
         label: "My DTR",
         routeName: "hr.my-dtr.index",
         href: route('hr.my-dtr.index'),

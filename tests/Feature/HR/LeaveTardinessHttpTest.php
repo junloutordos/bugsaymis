@@ -86,7 +86,7 @@ class LeaveTardinessHttpTest extends TestCase
                 ->where('rows.0.status', 'draft')
                 ->where('rows.0.day_equivalent', 0.51)
                 ->where('rows.0.charged_vl', 0.51)
-                ->where('rows.0.vl_balance', 5.0)
+                ->where('rows.0.vl_balance', 5)
                 ->where('rows.0.can_post', true)
                 ->has('rows.0.lines', 3)
                 ->where('kpis.employees', 1)
