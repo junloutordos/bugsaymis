@@ -7,6 +7,8 @@ use App\Models\HR\LeaveCredit;
 use App\Models\HR\LeaveTardinessDeduction;
 use App\Models\HR\LeaveType;
 use App\Models\User;
+use App\Models\HR\LeaveApplication;
+use App\Models\HR\LeaveTardinessDeductionLine;
 use App\Support\HR\CscTimeConversion;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -222,5 +224,91 @@ class LeaveTardinessService
             ->where('leave_type_id', $type->id)
             ->where('year', $d->year)
             ->value('balance') ?? 0);
+    }
+
+    // ── HR edits (draft only) ─────────────────────────────────────────────────
+
+    public function excludeLine(LeaveTardinessDeductionLine $line, bool $excluded, ?string $reason = null): LeaveTardinessDeduction
+    {
+        $d = $line->deduction;
+        $this->assertDraft($d);
+
+        if ($excluded && trim((string) $reason) === '') {
+            throw new RuntimeException('A reason is required to exclude a day.');
+        }
+
+        $line->update([
+            'is_excluded'      => $excluded,
+            'exclusion_reason' => $excluded ? trim((string) $reason) : null,
+        ]);
+
+        return $this->recompute($d);
+    }
+
+    /**
+     * Charge a day's minutes to VL (default) or, for VL-entitled employees only, to SL when an
+     * approved Sick Leave application covers that date (health-related undertime, CSC Sec. 34).
+     */
+    public function chargeLineTo(LeaveTardinessDeductionLine $line, string $code): LeaveTardinessDeduction
+    {
+        $d = $line->deduction;
+        $this->assertDraft($d);
+
+        if (! in_array($code, ['VL', 'SL'], true)) {
+            throw new RuntimeException('Lates and undertime can only be charged to VL or SL.');
+        }
+
+        if ($code === 'VL') {
+            $line->update(['charge_to' => 'VL', 'sl_application_id' => null]);
+
+            return $this->recompute($d);
+        }
+
+        if ($d->basis !== 'leave_credit') {
+            throw new RuntimeException('This employee has no leave credits to charge — the deduction comes from salary.');
+        }
+
+        $date        = Carbon::parse($line->work_date)->toDateString();
+        $application = LeaveApplication::where('user_id', $d->user_id)
+            ->where('status', 'approved')
+            ->whereHas('leaveType', fn ($q) => $q->where('code', 'SL'))
+            ->whereDate('date_from', '<=', $date)
+            ->whereDate('date_to', '>=', $date)
+            ->get()
+            ->first(fn (LeaveApplication $a) => empty($a->dates)
+                || in_array($date, array_map(fn ($x) => Carbon::parse($x)->toDateString(), (array) $a->dates), true));
+
+        if (! $application) {
+            throw new RuntimeException("No approved Sick Leave application covers {$date}.");
+        }
+
+        $line->update(['charge_to' => 'SL', 'sl_application_id' => $application->id]);
+
+        return $this->recompute($d);
+    }
+
+    /** HR types the monthly salary when neither the cashier upload nor a salary grade provides one. */
+    public function setManualSalary(LeaveTardinessDeduction $d, float $monthlySalary): LeaveTardinessDeduction
+    {
+        $this->assertDraft($d);
+
+        if ($monthlySalary <= 0) {
+            throw new RuntimeException('Enter a monthly salary greater than zero.');
+        }
+
+        $d->update([
+            'monthly_salary'    => round($monthlySalary, 2),
+            'salary_source'     => 'manual',
+            'salary_source_ref' => 'HR entry',
+        ]);
+
+        return $this->recompute($d);
+    }
+
+    private function assertDraft(LeaveTardinessDeduction $d): void
+    {
+        if ($d->status !== 'draft') {
+            throw new RuntimeException('Only draft deductions can be edited.');
+        }
     }
 }
