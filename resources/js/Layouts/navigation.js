@@ -2322,4 +2322,12 @@ export const menuItems = [
     roles: [],
     permissions: ["chat.access"],
   },
+  {
+    label: "Changelog",
+    routeName: "changelog.index",
+    href: route("changelog.index"),
+    icon: ClockIcon,
+    roles: [],
+    permissions: [],
+  },
 ];

@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { Link, useForm } from '@inertiajs/vue3'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PencilSquareIcon } from '@heroicons/vue/24/outline'
@@ -124,6 +124,11 @@ function submitEdit() {
 
       <p v-if="!appVersion.history?.length" class="py-4 text-center text-sm text-slate-400">No history yet.</p>
     </div>
+    <template #footer>
+      <Link :href="route('changelog.index')" class="text-xs font-medium text-indigo-600 hover:underline">
+        View full changelog →
+      </Link>
+    </template>
   </AppModal>
 
   <AppModal
