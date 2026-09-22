@@ -8,6 +8,7 @@ use App\Models\HR\LeaveTardinessDeduction;
 use App\Models\HR\LeaveType;
 use App\Models\User;
 use App\Models\HR\LeaveApplication;
+use App\Models\HR\LeaveCreditTransaction;
 use App\Models\HR\LeaveTardinessDeductionLine;
 use App\Support\HR\CscTimeConversion;
 use Carbon\Carbon;
@@ -310,5 +311,174 @@ class LeaveTardinessService
         if ($d->status !== 'draft') {
             throw new RuntimeException('Only draft deductions can be edited.');
         }
+    }
+
+    // ── Warnings ──────────────────────────────────────────────────────────────
+
+    /**
+     * @param  Collection|null  $unlockedDtrIds  collection keyed by unlocked dtr_records.id
+     * @return list<array{code: string, message: string}>
+     */
+    public function warnings(LeaveTardinessDeduction $d, ?Collection $unlockedDtrIds = null): array
+    {
+        $warnings = [];
+        [, $end]  = $this->periodBounds($d->year, $d->month);
+
+        if ($end->toDateString() >= today()->toDateString()) {
+            $warnings[] = ['code' => 'month_not_ended', 'message' => 'The month has not ended — more lates may still be recorded.'];
+        }
+
+        $dtrIds = $d->relationLoaded('lines')
+            ? $d->lines->pluck('dtr_record_id')->filter()
+            : $d->lines()->whereNotNull('dtr_record_id')->pluck('dtr_record_id');
+
+        $unlocked = $unlockedDtrIds !== null
+            ? $dtrIds->filter(fn ($id) => $unlockedDtrIds->has($id))->count()
+            : DtrRecord::whereIn('id', $dtrIds)->where('is_locked', false)->count();
+
+        if ($unlocked > 0) {
+            $warnings[] = ['code' => 'unlocked_dtr', 'message' => "{$unlocked} DTR day(s) are not locked yet."];
+        }
+
+        return $warnings;
+    }
+
+    // ── Post & void ───────────────────────────────────────────────────────────
+
+    public function post(LeaveTardinessDeduction $d, int $postedBy, bool $override = false): LeaveTardinessDeduction
+    {
+        return DB::transaction(function () use ($d, $postedBy, $override) {
+            $d = LeaveTardinessDeduction::whereKey($d->id)->lockForUpdate()->firstOrFail();
+
+            if ($d->status !== 'draft') {
+                throw new RuntimeException('Only draft deductions can be posted.');
+            }
+
+            $d    = $this->recompute($d);          // fresh balances and salary
+            $name = $d->user->name;
+
+            if (! $override && ($warnings = $this->warnings($d))) {
+                throw new RuntimeException("{$name}: ".implode(' ', array_column($warnings, 'message')).' Confirm the override to post anyway.');
+            }
+            if ((float) $d->day_equivalent <= 0) {
+                throw new RuntimeException("{$name}: nothing to post — no chargeable lates or undertime.");
+            }
+            if ((float) $d->lwop_days > 0 && $d->monthly_salary === null) {
+                throw new RuntimeException("{$name}: no monthly salary on file — enter it before posting.");
+            }
+
+            foreach (['VL' => 'vl', 'SL' => 'sl'] as $code => $key) {
+                $charged = (float) $d->{'charged_'.$key};
+                if ($charged > 0) {
+                    $minutes  = (int) $d->{'chargeable_minutes_'.$key};
+                    $fraction = CscTimeConversion::fractionOfDay($minutes);
+                    $d->{$key.'_transaction_id'} = $this->debit($d, $code, $charged, $minutes, $fraction, $postedBy)->id;
+                }
+            }
+
+            $d->fill(['status' => 'posted', 'posted_by' => $postedBy, 'posted_at' => now()])->save();
+
+            return $d->fresh();
+        });
+    }
+
+    /** Void a posted deduction (credits restored) and open the next draft revision for re-processing. */
+    public function void(LeaveTardinessDeduction $d, int $by, string $reason): LeaveTardinessDeduction
+    {
+        if (trim($reason) === '') {
+            throw new RuntimeException('A reason is required to void a posted deduction.');
+        }
+
+        return DB::transaction(function () use ($d, $by, $reason) {
+            $d = LeaveTardinessDeduction::whereKey($d->id)->lockForUpdate()->firstOrFail();
+
+            if ($d->status !== 'posted') {
+                throw new RuntimeException('Only posted deductions can be voided.');
+            }
+
+            $this->restore($d, $d->vl_transaction_id, $reason, $by);
+            $this->restore($d, $d->sl_transaction_id, $reason, $by);
+
+            $d->fill([
+                'status'      => 'voided',
+                'voided_by'   => $by,
+                'voided_at'   => now(),
+                'void_reason' => trim($reason),
+            ])->save();
+
+            return $this->prepareFor($d->user, $d->year, $d->month);
+        });
+    }
+
+    private function debit(LeaveTardinessDeduction $d, string $code, float $days, int $minutes, float $fraction, int $by): LeaveCreditTransaction
+    {
+        $type   = LeaveType::where('code', $code)->firstOrFail();
+        // The stored `balance` column is only populated after a re-read.
+        $credit = LeaveCredit::firstOrCreate(
+            ['user_id' => $d->user_id, 'leave_type_id' => $type->id, 'year' => $d->year],
+            ['earned' => 0, 'carried_over' => 0, 'used' => 0, 'forfeited' => 0, 'monetized' => 0],
+        )->fresh();
+
+        if ($days > (float) $credit->balance + 0.0005) {
+            throw new RuntimeException("{$code} balance changed while posting — refresh and try again.");
+        }
+
+        $credit->increment('used', $days);
+        $credit = $credit->fresh();
+        $short  = round($fraction - $days, 3);
+
+        return LeaveCreditTransaction::create([
+            'user_id'            => $d->user_id,
+            'leave_type_id'      => $type->id,
+            'year'               => $d->year,
+            'type'               => 'DEDUCTION',
+            'amount'             => -$days,
+            'balance_after'      => (float) $credit->balance,
+            'referenceable_type' => LeaveTardinessDeduction::class,
+            'referenceable_id'   => $d->id,
+            'remarks'            => sprintf(
+                'Lates/UT — %s: %d min = %s day%s',
+                $this->monthLabel($d),
+                $minutes,
+                number_format($fraction, 3),
+                $short > 0 ? '; '.number_format($short, 3).' day without pay' : ''
+            ),
+            'recorded_by'        => $by,
+        ]);
+    }
+
+    private function restore(LeaveTardinessDeduction $d, ?int $transactionId, string $reason, int $by): void
+    {
+        if (! $transactionId) {
+            return;
+        }
+
+        $tx     = LeaveCreditTransaction::findOrFail($transactionId);
+        $days   = abs((float) $tx->amount);
+        $credit = LeaveCredit::where('user_id', $tx->user_id)
+            ->where('leave_type_id', $tx->leave_type_id)
+            ->where('year', $tx->year)
+            ->firstOrFail();
+
+        $credit->decrement('used', $days);
+        $credit = $credit->fresh();
+
+        LeaveCreditTransaction::create([
+            'user_id'            => $tx->user_id,
+            'leave_type_id'      => $tx->leave_type_id,
+            'year'               => $tx->year,
+            'type'               => 'RESTORATION',
+            'amount'             => $days,
+            'balance_after'      => (float) $credit->balance,
+            'referenceable_type' => LeaveTardinessDeduction::class,
+            'referenceable_id'   => $d->id,
+            'remarks'            => sprintf('Voided lates/UT — %s: %s', $this->monthLabel($d), trim($reason)),
+            'recorded_by'        => $by,
+        ]);
+    }
+
+    private function monthLabel(LeaveTardinessDeduction $d): string
+    {
+        return Carbon::create($d->year, $d->month, 1)->format('M Y');
     }
 }
