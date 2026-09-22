@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\HR\LeaveApplication;
 use App\Models\HR\LeaveCreditTransaction;
 use App\Models\HR\LeaveTardinessDeductionLine;
+use App\Services\NotificationService;
 use App\Support\HR\CscTimeConversion;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -377,9 +378,28 @@ class LeaveTardinessService
             }
 
             $d->fill(['status' => 'posted', 'posted_by' => $postedBy, 'posted_at' => now()])->save();
+            $d = $d->fresh();
 
-            return $d->fresh();
+            $this->notifyPosted($d);
+
+            return $d;
         });
+    }
+
+    private function notifyPosted(LeaveTardinessDeduction $d): void
+    {
+        $message = $d->basis === 'leave_credit'
+            ? number_format((float) $d->charged_vl, 3).' day(s) charged to Vacation Leave'
+                .((float) $d->lwop_days > 0 ? '; '.number_format((float) $d->lwop_days, 3).' day(s) without pay' : '')
+            : '₱'.number_format((float) $d->salary_deduction_amount, 2).' deducted from salary';
+
+        NotificationService::notifyUser(
+            $d->user,
+            'Lates & Undertime Deduction',
+            $this->monthLabel($d),
+            $message,
+            route('hr.leave-credits.my'),
+        );
     }
 
     /** Void a posted deduction (credits restored) and open the next draft revision for re-processing. */
