@@ -534,6 +534,38 @@ class LeaveTardinessService
         ];
     }
 
+    /** @return Collection<int, array<string, mixed>> one row per employee with a deduction that month */
+    public function summaryRows(int $year, int $month): Collection
+    {
+        return LeaveTardinessDeduction::with('user')
+            ->where('year', $year)->where('month', $month)
+            ->orderByDesc('revision')
+            ->get()
+            ->unique('user_id')
+            ->sortBy(fn ($d) => $d->user->name)
+            ->map(fn (LeaveTardinessDeduction $d) => [
+                'user'                    => $d->user,
+                'days_late'               => (int) $d->days_late,
+                'total_minutes'           => (float) $d->late_minutes + (float) $d->undertime_minutes,
+                'day_equivalent'          => (float) $d->day_equivalent,
+                'charged_vl'              => (float) $d->charged_vl,
+                'charged_sl'              => (float) $d->charged_sl,
+                'lwop_days'               => (float) $d->lwop_days,
+                'salary_deduction_amount' => (float) $d->salary_deduction_amount,
+                'status'                  => $d->status,
+                'ledger_reference'        => $d->status === 'posted' ? $this->ledgerReference($d) : null,
+            ])
+            ->values();
+    }
+
+    private function ledgerReference(LeaveTardinessDeduction $d): string
+    {
+        return collect(['VL' => $d->vl_transaction_id, 'SL' => $d->sl_transaction_id])
+            ->filter()
+            ->map(fn ($id, $code) => "{$code}#{$id}")
+            ->implode(', ');
+    }
+
     private function rowPayload(LeaveTardinessDeduction $d, float $vlBalance, Collection $unlockedDtrIds): array
     {
         $blockReason = null;
