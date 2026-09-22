@@ -26,7 +26,15 @@ const props = defineProps({
   years:          Array,
   isTeaching:     Boolean,
   isCos:          Boolean,
+  tardiness:      { type: Array, default: () => [] },
 })
+
+const tardyMonth = (t) => new Date(t.year, t.month - 1, 1).toLocaleDateString('en-PH', { year: 'numeric', month: 'long' })
+const tardyMinutes = (t) => {
+  const m = Math.round(Number(t.late_minutes) + Number(t.undertime_minutes))
+  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`
+}
+const tardyPeso = (v) => '₱' + Number(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 // ── Service Credit submission ─────────────────────────────────────────────────
 const showScModal = ref(false)
@@ -306,6 +314,40 @@ const goToPage = (p) => {
           <template #empty>
             <EmptyState :title="`No leave applications for ${year}.`" />
           </template>
+        </AppTable>
+      </AppCard>
+
+      <!-- ── Lates & Undertime deductions (posted by HR) ───────────────────────── -->
+      <AppCard v-if="tardiness.length" :padded="false">
+        <template #header>
+          <div>
+            <h3 class="text-sm font-semibold text-slate-700">Lates &amp; Undertime Deductions</h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Monthly lates and undertime, converted with the CSC time-conversion table and charged to Vacation Leave, or deducted from salary.
+            </p>
+          </div>
+        </template>
+
+        <AppTable :is-empty="false" :skeleton-cols="6" :card="false">
+          <template #head>
+            <tr>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Month</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Lates + UT</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Day equiv.</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Charged to VL</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Without pay</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Salary deduction</th>
+            </tr>
+          </template>
+
+          <tr v-for="t in tardiness" :key="t.id" class="hover:bg-indigo-50/40">
+            <td class="px-4 py-3 text-slate-700 whitespace-nowrap">{{ tardyMonth(t) }}</td>
+            <td class="px-4 py-3 text-right text-slate-600">{{ tardyMinutes(t) }}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-700">{{ Number(t.day_equivalent).toFixed(3) }}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-700">{{ Number(t.charged_vl).toFixed(3) }}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-700">{{ Number(t.lwop_days).toFixed(3) }}</td>
+            <td class="px-4 py-3 text-right font-semibold text-slate-800">{{ Number(t.salary_deduction_amount) > 0 ? tardyPeso(t.salary_deduction_amount) : '—' }}</td>
+          </tr>
         </AppTable>
       </AppCard>
 
