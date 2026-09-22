@@ -78,6 +78,10 @@ const changeMonth = () => {
 
 const prepare = () => visit('post', route('hr.leave-credits.tardiness.prepare'), { month: props.month })
 
+const exportSummary = (format) => {
+  window.open(route('hr.leave-credits.tardiness.export', { month: props.month, format }), '_blank')
+}
+
 const toggleAll = () => {
   selected.value = allChecked.value ? [] : postable.value.map((r) => r.id)
 }
@@ -196,6 +200,8 @@ const voidRow = async (row) => {
           <AppButton variant="secondary" :loading="busy" @click="prepare">
             {{ rows.length ? 'Refresh drafts' : 'Prepare drafts' }}
           </AppButton>
+          <AppButton variant="secondary" :disabled="!rows.length" @click="exportSummary('pdf')">Export PDF</AppButton>
+          <AppButton variant="secondary" :disabled="!rows.length" @click="exportSummary('xlsx')">Export Excel</AppButton>
         </template>
       </AppPageHeader>
 

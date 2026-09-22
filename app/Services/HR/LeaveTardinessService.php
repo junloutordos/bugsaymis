@@ -537,11 +537,15 @@ class LeaveTardinessService
     /** @return Collection<int, array<string, mixed>> one row per employee with a deduction that month */
     public function summaryRows(int $year, int $month): Collection
     {
-        return LeaveTardinessDeduction::with('user')
+        return LeaveTardinessDeduction::with(['user', 'lines'])
             ->where('year', $year)->where('month', $month)
             ->orderByDesc('revision')
             ->get()
             ->unique('user_id')
+            // Same filter as workbench(): prepare() drafts every eligible employee, even
+            // those with zero activity that month — the summary should only list employees
+            // who actually have lates/undertime to report.
+            ->filter(fn ($d) => $d->lines->isNotEmpty() || $d->status === 'posted')
             ->sortBy(fn ($d) => $d->user->name)
             ->map(fn (LeaveTardinessDeduction $d) => [
                 'user'                    => $d->user,
