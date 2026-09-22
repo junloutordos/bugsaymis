@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Rewards;
 
 use App\Http\Controllers\Controller;
+use App\Models\PraiseAwardType;
+use App\Models\PraiseNomination;
 use App\Models\Reward;
-use App\Models\RewardNomination;
-use App\Models\RewardType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -17,46 +17,43 @@ class RecognitionReportController extends Controller
         $this->authorize('rewards.view');
 
         $stats = [
-            'total_nominations' => RewardNomination::count(),
-            'pending'           => RewardNomination::where('status', 'pending')->count(),
-            'screened'          => RewardNomination::where('status', 'screened')->count(),
-            'evaluated'         => RewardNomination::where('status', 'evaluated')->count(),
-            'approved'          => RewardNomination::where('status', 'approved')->count(),
-            'rejected'          => RewardNomination::where('status', 'rejected')->count(),
-            'total_awarded'     => Reward::count(),
+            'total_nominations' => PraiseNomination::count(),
+            'submitted' => PraiseNomination::where('status', PraiseNomination::STATUS_SUBMITTED)->count(),
+            'under_evaluation' => PraiseNomination::whereIn('status', [
+                PraiseNomination::STATUS_SCREENED_PASS, PraiseNomination::STATUS_UNDER_EVALUATION,
+            ])->count(),
+            'evaluated' => PraiseNomination::where('status', PraiseNomination::STATUS_EVALUATED)->count(),
+            'approved' => PraiseNomination::where('status', PraiseNomination::STATUS_APPROVED)->count(),
+            'rejected' => PraiseNomination::whereIn('status', [
+                PraiseNomination::STATUS_SCREENED_FAIL, PraiseNomination::STATUS_REJECTED,
+            ])->count(),
+            'awarded' => PraiseNomination::where('status', PraiseNomination::STATUS_AWARDED)->count(),
         ];
 
-        $byType = RewardNomination::select('reward_type_id', DB::raw('count(*) as total'))
-            ->with('rewardType:id,name')
-            ->groupBy('reward_type_id')
+        $byType = PraiseNomination::select('award_type_id', DB::raw('count(*) as total'))
+            ->with('awardType:id,name')
+            ->groupBy('award_type_id')
             ->get();
 
-        $recentAwards = Reward::with(['nomination.nominee', 'nomination.rewardType'])
+        $recentAwards = Reward::with(['nomination.nominee', 'nomination.awardType'])
             ->orderByDesc('award_date')
             ->limit(10)
             ->get();
 
-        return Inertia::render('Rewards/Dashboard', [
-            'stats'        => $stats,
-            'byType'       => $byType,
-            'recentAwards' => $recentAwards,
-        ]);
+        return Inertia::render('Rewards/Dashboard', compact('stats', 'byType', 'recentAwards'));
     }
 
     public function report(Request $request)
     {
         $this->authorize('rewards.view');
 
-        $year   = $request->get('year', now()->year);
-        $typeId = $request->get('reward_type_id');
+        $year = $request->get('year', now()->year);
+        $typeId = $request->get('award_type_id');
 
-        $query = RewardNomination::with(['rewardType', 'nominee', 'reward'])
-            ->whereYear('created_at', $year);
-
+        $query = PraiseNomination::with(['awardType', 'nominee', 'reward'])->whereYear('created_at', $year);
         if ($typeId) {
-            $query->where('reward_type_id', $typeId);
+            $query->where('award_type_id', $typeId);
         }
-
         $nominations = $query->orderByDesc('created_at')->get();
 
         $awardsByIncentive = Reward::select('incentive_type', DB::raw('count(*) as count'), DB::raw('sum(incentive_value) as total_value'))
@@ -65,10 +62,10 @@ class RecognitionReportController extends Controller
             ->get();
 
         return Inertia::render('Rewards/Reports/Index', [
-            'nominations'       => $nominations,
+            'nominations' => $nominations,
             'awardsByIncentive' => $awardsByIncentive,
-            'rewardTypes'       => RewardType::orderBy('name')->get(['id', 'name']),
-            'filters'           => compact('year', 'typeId'),
+            'awardTypes' => PraiseAwardType::orderBy('name')->get(['id', 'name']),
+            'filters' => compact('year', 'typeId'),
         ]);
     }
 }

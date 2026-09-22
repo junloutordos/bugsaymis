@@ -1015,6 +1015,13 @@ export const menuItems = [
         permissions: ["rewards.manage"],
       },
       {
+        label: "PRAISE Committee",
+        routeName: "rewards.committee.index",
+        href: route("rewards.committee.index"),
+        icon: UserGroupIcon,
+        permissions: ["rewards.view"],
+      },
+      {
         label: "My Recognitions",
         routeName: "rewards.my-recognitions",
         href: route("rewards.my-recognitions"),

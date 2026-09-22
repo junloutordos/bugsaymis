@@ -370,6 +370,26 @@ class User extends Authenticatable
             ->orderBy('service_from');
     }
 
+    public function praiseCommitteeMemberships()
+    {
+        return $this->hasMany(\App\Models\PraiseCommitteeMember::class);
+    }
+
+    public function isPraiseCommitteeMember(string $level = 'campus'): bool
+    {
+        return \App\Models\PraiseCommitteeMember::activeAt($level)
+            ->where('user_id', $this->id)
+            ->exists();
+    }
+
+    public function isPraiseCommitteeChair(string $level = 'campus'): bool
+    {
+        return \App\Models\PraiseCommitteeMember::activeAt($level)
+            ->where('user_id', $this->id)
+            ->where('is_chairperson', true)
+            ->exists();
+    }
+
     public function serviceRecordActions()
     {
         return $this->hasMany(\App\Models\HR\ServiceRecordAction::class)

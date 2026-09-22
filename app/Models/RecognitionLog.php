@@ -24,7 +24,7 @@ class RecognitionLog extends Model
 
     public function nomination(): BelongsTo
     {
-        return $this->belongsTo(RewardNomination::class, 'nomination_id');
+        return $this->belongsTo(PraiseNomination::class, 'nomination_id');
     }
 
     public function actor(): BelongsTo

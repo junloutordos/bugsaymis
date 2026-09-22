@@ -2092,54 +2092,64 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
         ->name('reports');
 
     // ── Reward Types ──────────────────────────────────────────────────────────
-    Route::get('/types', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'index'])
+    Route::get('/types', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'index'])
         ->name('types.index');
-    Route::post('/types', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'store'])
+    Route::post('/types', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'store'])
         ->name('types.store');
-    Route::patch('/types/{rewardType}', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'update'])
+    Route::patch('/types/{praiseAwardType}', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'update'])
         ->name('types.update');
-    Route::delete('/types/{rewardType}', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'destroy'])
+    Route::delete('/types/{praiseAwardType}', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'destroy'])
         ->name('types.destroy');
 
     // ── Nominations ───────────────────────────────────────────────────────────
-    Route::get('/nominations', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'index'])
+    Route::get('/nominations', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'index'])
         ->name('nominations.index');
-    Route::get('/nominations/create', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'create'])
+    Route::get('/nominations/create', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'create'])
         ->name('nominations.create');
-    Route::post('/nominations', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'store'])
+    Route::post('/nominations', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'store'])
         ->name('nominations.store');
-    Route::get('/nominations/{rewardNomination}', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'show'])
+    Route::get('/nominations/{praiseNomination}', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'show'])
         ->name('nominations.show');
-    Route::post('/nominations/{rewardNomination}/screen', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'screen'])
+    Route::get('/nominations/{praiseNomination}/pdf', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'downloadPdf'])
+        ->name('nominations.pdf');
+    Route::post('/nominations/{praiseNomination}/screen', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'screen'])
         ->name('nominations.screen');
-    Route::delete('/nominations/{rewardNomination}', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'destroy'])
+    Route::delete('/nominations/{praiseNomination}', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'destroy'])
         ->name('nominations.destroy');
 
     // ── My Recognitions ───────────────────────────────────────────────────────
-    Route::get('/my-recognitions', [\App\Http\Controllers\Rewards\RewardNominationController::class, 'myNominations'])
+    Route::get('/my-recognitions', [\App\Http\Controllers\Rewards\PraiseNominationController::class, 'myNominations'])
         ->name('my-recognitions');
 
     // ── Evaluation Panel ──────────────────────────────────────────────────────
-    Route::get('/evaluations', [\App\Http\Controllers\Rewards\RewardEvaluationController::class, 'panel'])
+    Route::get('/evaluations', [\App\Http\Controllers\Rewards\PraiseEvaluationController::class, 'panel'])
         ->name('evaluations.panel');
-    Route::post('/nominations/{rewardNomination}/evaluations', [\App\Http\Controllers\Rewards\RewardEvaluationController::class, 'store'])
+    Route::post('/nominations/{praiseNomination}/evaluations', [\App\Http\Controllers\Rewards\PraiseEvaluationController::class, 'store'])
         ->name('evaluations.store');
-    Route::patch('/evaluations/{rewardEvaluation}', [\App\Http\Controllers\Rewards\RewardEvaluationController::class, 'update'])
-        ->name('evaluations.update');
 
     // ── Approvals ─────────────────────────────────────────────────────────────
-    Route::get('/approvals', [\App\Http\Controllers\Rewards\RewardApprovalController::class, 'index'])
+    Route::get('/approvals', [\App\Http\Controllers\Rewards\PraiseApprovalController::class, 'index'])
         ->name('approvals.index');
-    Route::post('/nominations/{rewardNomination}/approve', [\App\Http\Controllers\Rewards\RewardApprovalController::class, 'decide'])
+    Route::post('/nominations/{praiseNomination}/approve', [\App\Http\Controllers\Rewards\PraiseApprovalController::class, 'decide'])
         ->name('approvals.decide');
 
     // ── Awards (recording actual incentives) ──────────────────────────────────
     Route::get('/awards', [\App\Http\Controllers\Rewards\RewardController::class, 'index'])
         ->name('awards.index');
-    Route::post('/nominations/{rewardNomination}/award', [\App\Http\Controllers\Rewards\RewardController::class, 'store'])
+    Route::post('/nominations/{praiseNomination}/award', [\App\Http\Controllers\Rewards\RewardController::class, 'store'])
         ->name('awards.store');
     Route::patch('/awards/{reward}', [\App\Http\Controllers\Rewards\RewardController::class, 'update'])
         ->name('awards.update');
+
+    // ── PRAISE Committee membership ───────────────────────────────────────────
+    Route::get('/committee', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'index'])
+        ->name('committee.index');
+    Route::post('/committee', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'store'])
+        ->name('committee.store');
+    Route::patch('/committee/{praiseCommitteeMember}', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'update'])
+        ->name('committee.update');
+    Route::delete('/committee/{praiseCommitteeMember}', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'destroy'])
+        ->name('committee.destroy');
 
     // ── Gantimpala Agad Award (PRAISE Form 4 — instant/spot recognition) ──────
     Route::prefix('gantimpala')->name('gantimpala.')->group(function () {

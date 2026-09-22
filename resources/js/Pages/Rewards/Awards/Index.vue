@@ -19,7 +19,7 @@
           <td class="px-4 py-3 text-sm font-medium text-slate-800">
             {{ r.nomination?.nominee?.name }}
           </td>
-          <td class="px-4 py-3 text-sm text-slate-700">{{ r.nomination?.reward_type?.name }}</td>
+          <td class="px-4 py-3 text-sm text-slate-700">{{ r.nomination?.award_type?.name }}</td>
           <td class="px-4 py-3 text-sm text-slate-700 capitalize">
             {{ r.incentive_type.replace('_', ' ') }}
           </td>
@@ -33,7 +33,7 @@
         <template #mobileCard>
           <div v-for="r in rewards.data" :key="r.id" class="p-4 space-y-1">
             <p class="font-medium text-slate-800">{{ r.nomination?.nominee?.name }}</p>
-            <p class="text-xs text-slate-500">{{ r.nomination?.reward_type?.name }}</p>
+            <p class="text-xs text-slate-500">{{ r.nomination?.award_type?.name }}</p>
             <p class="text-xs text-slate-500 capitalize">{{ r.incentive_type.replace('_', ' ') }} &middot; {{ r.incentive_value ? Number(r.incentive_value).toLocaleString() : '—' }}</p>
             <p class="text-xs text-slate-400">{{ formatDate(r.award_date) }} &middot; Recorded by {{ r.recorder?.name ?? '—' }}</p>
           </div>

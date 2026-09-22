@@ -91,5 +91,8 @@ class DatabaseSeeder extends Seeder
 
         // ── Substitution Module ─────────────────────────────────────────────────
         $this->call(SubstitutionPermissionSeeder::class);
+
+        // ── Rewards & Recognition (PRAISE) Module ───────────────────────────────
+        $this->call(PraiseAwardTypeSeeder::class);
     }
 }

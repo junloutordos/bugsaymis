@@ -1,0 +1,96 @@
+<?php
+
+namespace Tests\Unit\Rewards;
+
+use App\Models\PraiseAwardCriterion;
+use App\Models\PraiseAwardType;
+use App\Models\PraiseCriterionScore;
+use App\Models\PraiseNomination;
+use App\Models\User;
+use App\Services\Rewards\PraiseScoringService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PraiseScoringServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function service(): PraiseScoringService
+    {
+        return app(PraiseScoringService::class);
+    }
+
+    private function nominationWithTwoCriteria(): array
+    {
+        $type = PraiseAwardType::create(['code' => 'TEST', 'name' => 'Test Award']);
+        $c1 = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Achievement', 'weight' => 40, 'sort_order' => 1]);
+        $c2 = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Impact', 'weight' => 60, 'sort_order' => 2]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [],
+        ]);
+
+        return [$nomination, $c1, $c2];
+    }
+
+    public function test_criterion_averages_across_multiple_raters(): void
+    {
+        [$nomination, $c1, $c2] = $this->nominationWithTwoCriteria();
+        $rater1 = User::factory()->create();
+        $rater2 = User::factory()->create();
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c1->id, 'rater_id' => $rater1->id, 'score' => 80]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c1->id, 'rater_id' => $rater2->id, 'score' => 90]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c2->id, 'rater_id' => $rater1->id, 'score' => 70]);
+
+        $averages = $this->service()->criterionAverages($nomination);
+
+        $this->assertSame(85.0, $averages[$c1->id]);
+        $this->assertSame(70.0, $averages[$c2->id]);
+    }
+
+    public function test_weighted_total_combines_criterion_averages_by_weight(): void
+    {
+        [$nomination, $c1, $c2] = $this->nominationWithTwoCriteria();
+        $rater = User::factory()->create();
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c1->id, 'rater_id' => $rater->id, 'score' => 80]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c2->id, 'rater_id' => $rater->id, 'score' => 90]);
+
+        // 80 * 0.40 + 90 * 0.60 = 32 + 54 = 86
+        $this->assertSame(86.0, $this->service()->weightedTotal($nomination));
+    }
+
+    public function test_weighted_total_treats_unscored_criteria_as_zero(): void
+    {
+        [$nomination, $c1, $c2] = $this->nominationWithTwoCriteria();
+        $rater = User::factory()->create();
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c1->id, 'rater_id' => $rater->id, 'score' => 100]);
+
+        // 100 * 0.40 + 0 * 0.60 = 40
+        $this->assertSame(40.0, $this->service()->weightedTotal($nomination));
+    }
+
+    public function test_distinct_raters_who_scored_all_criteria(): void
+    {
+        [$nomination, $c1, $c2] = $this->nominationWithTwoCriteria();
+        $completeRater = User::factory()->create();
+        $partialRater = User::factory()->create();
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c1->id, 'rater_id' => $completeRater->id, 'score' => 80]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c2->id, 'rater_id' => $completeRater->id, 'score' => 90]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $c1->id, 'rater_id' => $partialRater->id, 'score' => 70]);
+
+        $this->assertSame(1, $this->service()->distinctRatersWhoScoredAllCriteria($nomination));
+    }
+
+    public function test_distinct_raters_is_zero_for_award_type_with_no_criteria(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'EMPTY', 'name' => 'No Criteria']);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [],
+        ]);
+
+        $this->assertSame(0, $this->service()->distinctRatersWhoScoredAllCriteria($nomination));
+    }
+}

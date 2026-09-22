@@ -13,8 +13,8 @@ use App\Models\JobItem;
 use App\Models\JobVacancy;
 use App\Models\LearningProgram;
 use App\Models\Placement;
+use App\Models\PraiseNomination;
 use App\Models\Reward;
-use App\Models\RewardNomination;
 use App\Models\SALN\SalnRecord;
 use App\Models\TrainingNeed;
 use App\Models\TrainingParticipant;
@@ -392,12 +392,12 @@ class HRDashboardController extends Controller
     {
         $year = (int) $request->input('rewards_year', now()->year);
 
-        $byType = RewardNomination::whereYear('created_at', $year)
-            ->select('reward_type_id', DB::raw('count(*) as total'))
-            ->with('rewardType:id,name')
-            ->groupBy('reward_type_id')
+        $byType = PraiseNomination::whereYear('created_at', $year)
+            ->select('award_type_id', DB::raw('count(*) as total'))
+            ->with('awardType:id,name')
+            ->groupBy('award_type_id')
             ->get()
-            ->map(fn ($r) => ['name' => $r->rewardType?->name ?? 'Unspecified', 'total' => (int) $r->total]);
+            ->map(fn ($r) => ['name' => $r->awardType?->name ?? 'Unspecified', 'total' => (int) $r->total]);
 
         $awardsByIncentive = Reward::select('incentive_type', DB::raw('count(*) as count'), DB::raw('sum(incentive_value) as total_value'))
             ->whereHas('nomination', fn ($q) => $q->whereYear('created_at', $year))
@@ -407,9 +407,14 @@ class HRDashboardController extends Controller
         return [
             'year' => $year,
             'kpi'  => [
-                'total_nominations' => RewardNomination::whereYear('created_at', $year)->count(),
-                'pending'           => RewardNomination::whereYear('created_at', $year)
-                                            ->whereIn('status', ['pending', 'screened', 'evaluated'])->count(),
+                'total_nominations' => PraiseNomination::whereYear('created_at', $year)->count(),
+                'pending'           => PraiseNomination::whereYear('created_at', $year)
+                                            ->whereIn('status', [
+                                                PraiseNomination::STATUS_SUBMITTED,
+                                                PraiseNomination::STATUS_SCREENED_PASS,
+                                                PraiseNomination::STATUS_UNDER_EVALUATION,
+                                                PraiseNomination::STATUS_EVALUATED,
+                                            ])->count(),
                 'awarded'           => Reward::whereHas('nomination', fn ($q) => $q->whereYear('created_at', $year))->count(),
                 'total_value'       => (float) $awardsByIncentive->sum('total_value'),
             ],

@@ -10,12 +10,12 @@
       <!-- Stats Grid -->
       <div class="dash-section grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7" style="--stagger: 1">
         <StatCard label="Total Nominations" :value="kpiValues[0] ?? stats.total_nominations" color="indigo" />
-        <StatCard label="Pending" :value="kpiValues[1] ?? stats.pending" color="amber" />
-        <StatCard label="Screened" :value="kpiValues[2] ?? stats.screened" color="blue" />
+        <StatCard label="Submitted" :value="kpiValues[1] ?? stats.submitted" color="amber" />
+        <StatCard label="Under Evaluation" :value="kpiValues[2] ?? stats.under_evaluation" color="blue" />
         <StatCard label="Evaluated" :value="kpiValues[3] ?? stats.evaluated" color="blue" />
         <StatCard label="Approved" :value="kpiValues[4] ?? stats.approved" color="success" />
         <StatCard label="Rejected" :value="kpiValues[5] ?? stats.rejected" color="red" />
-        <StatCard label="Awarded" :value="kpiValues[6] ?? stats.total_awarded" color="success" />
+        <StatCard label="Awarded" :value="kpiValues[6] ?? stats.awarded" color="success" />
       </div>
 
       <div class="dash-section grid grid-cols-1 gap-6 lg:grid-cols-2" style="--stagger: 2">
@@ -23,9 +23,9 @@
         <AppCard title="Nominations by Type" :padded="false">
           <div class="p-5">
             <div v-if="byType.length" class="space-y-2">
-              <div v-for="row in byType" :key="row.reward_type_id"
+              <div v-for="row in byType" :key="row.award_type_id"
                 class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
-                <span class="text-slate-700">{{ row.reward_type?.name ?? '—' }}</span>
+                <span class="text-slate-700">{{ row.award_type?.name ?? '—' }}</span>
                 <span class="font-semibold text-indigo-700">{{ row.total }}</span>
               </div>
             </div>
@@ -41,7 +41,7 @@
                 class="flex items-start justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
                 <div>
                   <p class="font-medium text-slate-800">{{ award.nomination?.nominee?.name }}</p>
-                  <p class="text-xs text-slate-500">{{ award.nomination?.reward_type?.name }}</p>
+                  <p class="text-xs text-slate-500">{{ award.nomination?.award_type?.name }}</p>
                 </div>
                 <div class="text-right">
                   <AppBadge color="green">{{ award.incentive_type.replace('_', ' ') }}</AppBadge>
@@ -82,8 +82,8 @@ const props = defineProps({
 })
 
 const { values: kpiValues } = useCountUp(() => [
-  props.stats.total_nominations, props.stats.pending, props.stats.screened,
-  props.stats.evaluated, props.stats.approved, props.stats.rejected, props.stats.total_awarded,
+  props.stats.total_nominations, props.stats.submitted, props.stats.under_evaluation,
+  props.stats.evaluated, props.stats.approved, props.stats.rejected, props.stats.awarded,
 ])
 
 function formatDate(d) {
