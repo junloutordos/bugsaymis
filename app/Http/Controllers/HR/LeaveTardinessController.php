@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\HR;
 
+use App\Exports\LeaveTardinessSummaryExport;
 use App\Http\Controllers\Controller;
 use App\Models\HR\LeaveTardinessDeduction;
 use App\Models\HR\LeaveTardinessDeductionLine;
@@ -9,6 +10,7 @@ use App\Services\HR\LeaveTardinessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 use RuntimeException;
 
 class LeaveTardinessController extends Controller
@@ -139,5 +141,30 @@ class LeaveTardinessController extends Controller
         }
 
         return back()->with('success', 'Deduction voided — a new draft is ready for re-processing.');
+    }
+
+    /** GET — download the month's summary as a PDF or an Excel workbook (HR reference only). */
+    public function export(Request $request)
+    {
+        $this->authorize('hr.leave.credits.manage');
+
+        $data = $request->validate([
+            'month'  => array_merge(['required'], self::MONTH_RULE),
+            'format' => ['required', 'in:pdf,xlsx'],
+        ]);
+        [$year, $month] = array_map('intval', explode('-', $data['month']));
+        $monthLabel = \Carbon\Carbon::create($year, $month, 1)->format('F Y');
+
+        $rows = $this->tardiness->summaryRows($year, $month);
+
+        if ($data['format'] === 'xlsx') {
+            return Excel::download(
+                new LeaveTardinessSummaryExport($rows, $monthLabel, Auth::user()->name),
+                "lates-undertime-{$data['month']}.xlsx"
+            );
+        }
+
+        return app(\App\Services\HR\LeaveTardinessSummaryPdfService::class)
+            ->render($rows, $monthLabel, $data['month']);
     }
 }

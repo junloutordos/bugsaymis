@@ -2302,6 +2302,8 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('leave-credits.tardiness.salary');
     Route::post('/leave-credits/tardiness/{deduction}/void', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'void'])
         ->name('leave-credits.tardiness.void');
+    Route::get('/leave-credits/tardiness/export', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'export'])
+        ->name('leave-credits.tardiness.export');
 
     Route::get('/leave-credits/ledger/{user}', [\App\Http\Controllers\HR\LeaveCreditAdminController::class, 'ledger'])
         ->name('leave-credits.ledger');
