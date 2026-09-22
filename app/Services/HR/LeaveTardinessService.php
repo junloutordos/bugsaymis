@@ -481,4 +481,109 @@ class LeaveTardinessService
     {
         return Carbon::create($d->year, $d->month, 1)->format('M Y');
     }
+
+    // ── Workbench payload ─────────────────────────────────────────────────────
+
+    /** The last completed month, never earlier than the go-live month. */
+    public function defaultMonth(): Carbon
+    {
+        $last = now()->startOfMonth()->subMonthNoOverflow();
+
+        return $last->lt($this->firstMonth()) ? $this->firstMonth() : $last;
+    }
+
+    /** @return array{rows: list<array<string, mixed>>, kpis: array<string, mixed>} */
+    public function workbench(int $year, int $month): array
+    {
+        $latest = LeaveTardinessDeduction::with(['user:id,name,badge_id,position,emp_category', 'lines'])
+            ->where('year', $year)->where('month', $month)
+            ->orderByDesc('revision')
+            ->get()
+            ->unique('user_id')
+            ->filter(fn ($d) => $d->lines->isNotEmpty() || $d->status === 'posted')
+            ->values();
+
+        $vlType   = LeaveType::where('code', 'VL')->first();
+        $balances = $vlType
+            ? LeaveCredit::where('year', $year)->where('leave_type_id', $vlType->id)
+                ->whereIn('user_id', $latest->pluck('user_id'))->pluck('balance', 'user_id')
+            : collect();
+
+        $dtrIds   = $latest->flatMap(fn ($d) => $d->lines->pluck('dtr_record_id'))->filter()->unique();
+        $unlocked = DtrRecord::whereIn('id', $dtrIds)->where('is_locked', false)->pluck('id')->flip();
+
+        $rows = $latest
+            ->sortBy(fn ($d) => $d->user->name)
+            ->map(fn ($d) => $this->rowPayload($d, (float) ($balances[$d->user_id] ?? 0), $unlocked))
+            ->values()
+            ->all();
+
+        $live = $latest->filter(fn ($d) => $d->status !== 'voided');
+
+        return [
+            'rows' => $rows,
+            'kpis' => [
+                'employees'      => count($rows),
+                'posted'         => $latest->where('status', 'posted')->count(),
+                'drafts'         => $latest->where('status', 'draft')->count(),
+                'day_equivalent' => round((float) $live->sum(fn ($d) => (float) $d->day_equivalent), 3),
+                'charged_vl'     => round((float) $live->sum(fn ($d) => (float) $d->charged_vl), 3),
+                'lwop_days'      => round((float) $live->sum(fn ($d) => (float) $d->lwop_days), 3),
+                'amount'         => round((float) $live->sum(fn ($d) => (float) $d->salary_deduction_amount), 2),
+            ],
+        ];
+    }
+
+    private function rowPayload(LeaveTardinessDeduction $d, float $vlBalance, Collection $unlockedDtrIds): array
+    {
+        $blockReason = null;
+        if ($d->status === 'draft') {
+            if ((float) $d->day_equivalent <= 0) {
+                $blockReason = 'Nothing chargeable.';
+            } elseif ((float) $d->lwop_days > 0 && $d->monthly_salary === null) {
+                $blockReason = 'No monthly salary — enter it first.';
+            }
+        }
+
+        return [
+            'id'       => $d->id,
+            'status'   => $d->status,
+            'revision' => (int) $d->revision,
+            'basis'    => $d->basis,
+            'user'     => $d->user->only('id', 'name', 'badge_id', 'position', 'emp_category'),
+
+            'days_late'         => (int) $d->days_late,
+            'late_minutes'      => (float) $d->late_minutes,
+            'undertime_minutes' => (float) $d->undertime_minutes,
+            'excluded_minutes'  => (float) $d->excluded_minutes,
+            'total_minutes'     => (float) $d->late_minutes + (float) $d->undertime_minutes,
+            'day_equivalent'    => (float) $d->day_equivalent,
+            'charged_vl'        => (float) $d->charged_vl,
+            'charged_sl'        => (float) $d->charged_sl,
+            'lwop_days'         => (float) $d->lwop_days,
+            'vl_balance'        => $vlBalance,
+
+            'monthly_salary'          => $d->monthly_salary === null ? null : (float) $d->monthly_salary,
+            'salary_source'           => $d->salary_source,
+            'salary_source_ref'       => $d->salary_source_ref,
+            'daily_rate'              => $d->daily_rate === null ? null : (float) $d->daily_rate,
+            'salary_deduction_amount' => (float) $d->salary_deduction_amount,
+
+            'warnings'     => $d->status === 'draft' ? $this->warnings($d, $unlockedDtrIds) : [],
+            'can_post'     => $d->status === 'draft' && $blockReason === null,
+            'block_reason' => $blockReason,
+            'posted_at'    => $d->posted_at?->toDateTimeString(),
+
+            'lines' => $d->lines->map(fn ($l) => [
+                'id'                => $l->id,
+                'work_date'         => $l->work_date->toDateString(),
+                'late_minutes'      => (float) $l->late_minutes,
+                'undertime_minutes' => (float) $l->undertime_minutes,
+                'is_excluded'       => (bool) $l->is_excluded,
+                'exclusion_reason'  => $l->exclusion_reason,
+                'charge_to'         => $l->charge_to,
+                'sl_application_id' => $l->sl_application_id,
+            ])->values()->all(),
+        ];
+    }
 }

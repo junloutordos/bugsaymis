@@ -2289,6 +2289,20 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
     Route::post('/leave-credits/service-credits/{record}/reject', [\App\Http\Controllers\HR\LeaveCreditAdminController::class, 'serviceCreditsReject'])
         ->name('leave-credits.service-credits.reject');
 
+    // ── Lates & Undertime deductions (HR) ─────────────────────────────────────
+    Route::get('/leave-credits/tardiness', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'index'])
+        ->name('leave-credits.tardiness');
+    Route::post('/leave-credits/tardiness/prepare', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'prepare'])
+        ->name('leave-credits.tardiness.prepare');
+    Route::post('/leave-credits/tardiness/post', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'post'])
+        ->name('leave-credits.tardiness.post');
+    Route::patch('/leave-credits/tardiness/lines/{line}', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'updateLine'])
+        ->name('leave-credits.tardiness.lines.update');
+    Route::post('/leave-credits/tardiness/{deduction}/salary', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'setSalary'])
+        ->name('leave-credits.tardiness.salary');
+    Route::post('/leave-credits/tardiness/{deduction}/void', [\App\Http\Controllers\HR\LeaveTardinessController::class, 'void'])
+        ->name('leave-credits.tardiness.void');
+
     Route::get('/leave-credits/ledger/{user}', [\App\Http\Controllers\HR\LeaveCreditAdminController::class, 'ledger'])
         ->name('leave-credits.ledger');
 
