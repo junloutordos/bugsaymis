@@ -247,6 +247,7 @@ class PermissionsSeeder extends Seeder
             ['module' => 'Rewards', 'name' => 'rewards.evaluate', 'description' => 'Evaluate nominations as a committee member'],
             ['module' => 'Rewards', 'name' => 'rewards.approve',  'description' => 'Approve or reject nominations (committee / head of office)'],
             ['module' => 'Rewards', 'name' => 'rewards.manage',   'description' => 'Manage reward types and record awards (HR/Admin)'],
+            ['module' => 'Rewards', 'name' => 'rewards.committee.manage', 'description' => 'Configure PRAISE Committee membership and seats'],
 
             // ── Gantimpala Agad Award (instant recognition, PRAISE Form 4) ────
             ['module' => 'Rewards', 'name' => 'rewards.gantimpala.view',   'description' => 'View Gantimpala Agad nominations and their status'],

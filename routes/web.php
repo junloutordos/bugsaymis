@@ -2139,6 +2139,16 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
     Route::patch('/awards/{reward}', [\App\Http\Controllers\Rewards\RewardController::class, 'update'])
         ->name('awards.update');
 
+    // ── PRAISE Committee membership ───────────────────────────────────────────
+    Route::get('/committee', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'index'])
+        ->name('committee.index');
+    Route::post('/committee', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'store'])
+        ->name('committee.store');
+    Route::patch('/committee/{praiseCommitteeMember}', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'update'])
+        ->name('committee.update');
+    Route::delete('/committee/{praiseCommitteeMember}', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'destroy'])
+        ->name('committee.destroy');
+
     // ── Gantimpala Agad Award (PRAISE Form 4 — instant/spot recognition) ──────
     Route::prefix('gantimpala')->name('gantimpala.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Rewards\GantimpalaNominationController::class, 'index'])
