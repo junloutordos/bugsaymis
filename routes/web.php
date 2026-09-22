@@ -2124,9 +2124,9 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
         ->name('evaluations.store');
 
     // ── Approvals ─────────────────────────────────────────────────────────────
-    Route::get('/approvals', [\App\Http\Controllers\Rewards\RewardApprovalController::class, 'index'])
+    Route::get('/approvals', [\App\Http\Controllers\Rewards\PraiseApprovalController::class, 'index'])
         ->name('approvals.index');
-    Route::post('/nominations/{rewardNomination}/approve', [\App\Http\Controllers\Rewards\RewardApprovalController::class, 'decide'])
+    Route::post('/nominations/{praiseNomination}/approve', [\App\Http\Controllers\Rewards\PraiseApprovalController::class, 'decide'])
         ->name('approvals.decide');
 
     // ── Awards (recording actual incentives) ──────────────────────────────────

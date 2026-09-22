@@ -130,6 +130,26 @@ class PraiseWorkflowService
         });
     }
 
+    public function decide(PraiseNomination $nomination, string $decision, ?string $remarks, User $chair): PraiseNomination
+    {
+        if ($nomination->status !== PraiseNomination::STATUS_EVALUATED) {
+            throw ValidationException::withMessages(['status' => 'Only evaluated nominations can be decided.']);
+        }
+
+        if (! $chair->isPraiseCommitteeChair($nomination->level)) {
+            throw ValidationException::withMessages(['chair' => 'Only the PRAISE Committee chairperson may record a decision.']);
+        }
+
+        $newStatus = $decision === 'approved' ? PraiseNomination::STATUS_APPROVED : PraiseNomination::STATUS_REJECTED;
+
+        return DB::transaction(function () use ($nomination, $newStatus, $decision, $remarks, $chair) {
+            $nomination->update(['status' => $newStatus, 'remarks' => $remarks]);
+            $this->log($nomination, $chair, $decision, $remarks, $newStatus);
+
+            return $nomination;
+        });
+    }
+
     private function storeDocuments(array $dataUris): array
     {
         $paths = [];
