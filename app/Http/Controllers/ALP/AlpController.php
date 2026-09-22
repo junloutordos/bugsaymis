@@ -184,6 +184,7 @@ class AlpController extends Controller
 
         $enrollments = StudentEnrollment::query()
             ->where('school_year_id', $cycle->school_year_id)->where('status', 'enrolled')
+            ->whereBetween('grade_level', [7, 10])
             ->whereHas('student', fn ($q) => $q->where(function ($s) use ($search) {
                 $s->where('firstname', 'like', "%{$search}%")
                     ->orWhere('lastname', 'like', "%{$search}%")
@@ -212,6 +213,10 @@ class AlpController extends Controller
             ->where('status', 'enrolled')->whereIn('student_id', $data['student_ids'])->get()->keyBy('student_id');
         if ($enrollments->count() !== count($data['student_ids'])) {
             throw ValidationException::withMessages(['student_ids' => 'Every selected scholar must have an active enrollment for this school year.']);
+        }
+        $outOfRange = $enrollments->filter(fn ($e) => $e->grade_level < 7 || $e->grade_level > 10);
+        if ($outOfRange->isNotEmpty()) {
+            throw ValidationException::withMessages(['student_ids' => 'ALP membership is limited to Grades 7-10. Student #'.$outOfRange->first()->student_id." is Grade {$outOfRange->first()->grade_level}."]);
         }
 
         DB::transaction(function () use ($cycle, $request, $data, $enrollments) {
