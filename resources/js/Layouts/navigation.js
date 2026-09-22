@@ -509,6 +509,13 @@ export const menuItems = [
         permissions: ["hr.leave.approve"],
       },
       {
+        label: "Habitual Tardiness Watchlist",
+        routeName: "hr.reports.leave-credits.habitual-tardiness",
+        href: route('hr.reports.leave-credits.habitual-tardiness'),
+        icon: ExclamationTriangleIcon,
+        permissions: ["hr.leave.approve"],
+      },
+      {
         label: "Initialize Leave Credits",
         routeName: "hr.leave-credits.initialize",
         href: route('hr.leave-credits.initialize'),

@@ -7,6 +7,7 @@ use App\Models\HR\LeaveCredit;
 use App\Models\HR\LeaveType;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\SalaryGrade;
 use App\Models\User;
 use App\Services\HR\LeaveTardinessService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,15 +18,32 @@ class HabitualTardinessReportTest extends TestCase
 {
     use RefreshDatabase;
 
+    private LeaveType $vl;
+
     protected function setUp(): void
     {
         parent::setUp();
         config(['leave_tardiness.first_month' => '2026-01']);
 
-        LeaveType::create([
+        $this->vl = LeaveType::create([
             'code' => 'VL', 'name' => 'Vacation Leave', 'is_creditable' => true, 'is_deductible' => true,
             'requires_approval' => true, 'with_pay' => true, 'is_active' => true, 'sort_order' => 1,
         ]);
+
+        // A resolvable salary for Track B (Plantilla Teaching) employees.
+        SalaryGrade::create(['grade' => 11, 'step' => 1, 'monthly_rate' => 30000, 'tranche' => 'T', 'effective_date' => '2026-01-01', 'is_current' => true]);
+    }
+
+    /** Enough VL for Track A to never fall back to LWOP, and a resolvable salary for Track B. */
+    private function ensureFunds(User $user): void
+    {
+        LeaveCredit::firstOrCreate(
+            ['user_id' => $user->id, 'leave_type_id' => $this->vl->id, 'year' => 2026],
+            ['earned' => 100]
+        );
+        if (! $user->salary_grade) {
+            $user->update(['salary_grade' => 11, 'salary_step' => 1]);
+        }
     }
 
     private function hr(): User
@@ -42,6 +60,8 @@ class HabitualTardinessReportTest extends TestCase
     /** Posts a deduction with exactly $daysLate late-days in the given month for $user. */
     private function postMonth(User $user, int $month, int $daysLate, int $by): void
     {
+        $this->ensureFunds($user);
+
         for ($d = 1; $d <= $daysLate; $d++) {
             DtrRecord::create([
                 'user_id' => $user->id, 'work_date' => sprintf('2026-%02d-%02d', $month, $d),
