@@ -1,0 +1,83 @@
+<?php
+
+namespace Tests\Feature\Rewards;
+
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class PraiseSchemaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_old_reward_tables_are_gone(): void
+    {
+        $this->assertFalse(Schema::hasTable('reward_types'));
+        $this->assertFalse(Schema::hasTable('reward_nominations'));
+        $this->assertFalse(Schema::hasTable('reward_evaluations'));
+        $this->assertFalse(Schema::hasTable('reward_approvals'));
+    }
+
+    public function test_new_praise_tables_exist_with_expected_columns(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_award_types', [
+            'code', 'name', 'level', 'category', 'scoring_mode',
+            'min_years_employed', 'min_vs_rating_periods', 'requires_clearance',
+            'min_evaluators', 'campus_cash_prize_max', 'is_active',
+        ]));
+        $this->assertTrue(Schema::hasColumns('praise_award_criteria', ['award_type_id', 'label', 'weight', 'sort_order']));
+        $this->assertTrue(Schema::hasColumns('praise_nominations', [
+            'award_type_id', 'level', 'nominee_id', 'nominated_by', 'narrative_fields',
+            'qualification_snapshot', 'status', 'pdf_path',
+        ]));
+        $this->assertTrue(Schema::hasColumns('praise_criterion_scores', ['nomination_id', 'criterion_id', 'rater_id', 'score']));
+        $this->assertTrue(Schema::hasColumns('praise_committee_members', ['user_id', 'level', 'seat', 'is_chairperson', 'active_from']));
+    }
+
+    public function test_nominee_id_is_nullable_for_team_awards(): void
+    {
+        $typeId = DB::table('praise_award_types')->insertGetId([
+            'code' => 'TEAM', 'name' => 'Best Unit', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $userId = DB::table('users')->insertGetId([
+            'name' => 'Nominator', 'email' => 'nominator@example.com', 'password' => bcrypt('secret'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $id = DB::table('praise_nominations')->insertGetId([
+            'award_type_id' => $typeId, 'nominated_by' => $userId,
+            'narrative_fields' => json_encode([]), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->assertDatabaseHas('praise_nominations', ['id' => $id, 'nominee_id' => null]);
+    }
+
+    public function test_rewards_and_recognition_logs_fk_reference_praise_nominations(): void
+    {
+        $typeId = DB::table('praise_award_types')->insertGetId([
+            'code' => 'TEST', 'name' => 'Test Award', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $userId = DB::table('users')->insertGetId([
+            'name' => 'Test User', 'email' => 'test@example.com', 'password' => bcrypt('secret'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $nominationId = DB::table('praise_nominations')->insertGetId([
+            'award_type_id' => $typeId, 'nominated_by' => $userId,
+            'narrative_fields' => json_encode([]), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $rewardId = DB::table('rewards')->insertGetId([
+            'nomination_id' => $nominationId, 'award_date' => now()->toDateString(),
+            'incentive_type' => 'certificate', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->assertDatabaseHas('rewards', ['id' => $rewardId, 'nomination_id' => $nominationId]);
+
+        $this->expectException(QueryException::class);
+        DB::table('rewards')->insert([
+            'nomination_id' => 999999, 'award_date' => now()->toDateString(),
+            'incentive_type' => 'certificate', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+}
