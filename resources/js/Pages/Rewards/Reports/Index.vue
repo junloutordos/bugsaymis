@@ -13,9 +13,9 @@
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Award Type</label>
-          <select v-model="filters.reward_type_id" @change="applyFilters" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-48">
+          <select v-model="filters.award_type_id" @change="applyFilters" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-48">
             <option value="">All Types</option>
-            <option v-for="t in rewardTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
+            <option v-for="t in awardTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
           </select>
         </div>
       </AppFilterBar>
@@ -58,7 +58,7 @@
 
         <tr v-for="n in nominations" :key="n.id" class="hover:bg-indigo-50/40">
           <td class="px-4 py-3 text-sm font-medium text-slate-800">{{ n.nominee?.name }}</td>
-          <td class="px-4 py-3 text-sm text-slate-700">{{ n.reward_type?.name }}</td>
+          <td class="px-4 py-3 text-sm text-slate-700">{{ n.award_type?.name }}</td>
           <td class="px-4 py-3 text-sm text-slate-500">{{ n.period ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">
             <AppBadge :color="statusColor(n.status)" class="capitalize">{{ n.status }}</AppBadge>
@@ -77,7 +77,7 @@
               <p class="font-medium text-slate-800">{{ n.nominee?.name }}</p>
               <AppBadge :color="statusColor(n.status)" class="capitalize">{{ n.status }}</AppBadge>
             </div>
-            <p class="text-xs text-slate-500">{{ n.reward_type?.name }} &middot; {{ n.period ?? '—' }}</p>
+            <p class="text-xs text-slate-500">{{ n.award_type?.name }} &middot; {{ n.period ?? '—' }}</p>
             <p class="text-xs text-slate-400">{{ n.reward?.incentive_type?.replace('_', ' ') ?? '—' }} &middot; {{ n.reward ? formatDate(n.reward.award_date) : '—' }}</p>
           </div>
         </template>
@@ -104,7 +104,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 const props = defineProps({
   nominations: Array,
   awardsByIncentive: Array,
-  rewardTypes: Array,
+  awardTypes: Array,
   filters: Object,
 })
 
@@ -113,7 +113,7 @@ const years = Array.from({ length: 6 }, (_, i) => currentYear - i)
 
 const filters = reactive({
   year: props.filters.year ?? currentYear,
-  reward_type_id: props.filters.typeId ?? '',
+  award_type_id: props.filters.typeId ?? '',
 })
 
 function applyFilters() {
@@ -127,11 +127,14 @@ function formatDate(d) {
 
 function statusColor(s) {
   return {
-    pending: 'amber',
-    screened: 'green',
+    submitted: 'amber',
+    screened_pass: 'blue',
+    screened_fail: 'red',
+    under_evaluation: 'blue',
     evaluated: 'blue',
     approved: 'green',
     rejected: 'red',
+    awarded: 'green',
   }[s] ?? 'slate'
 }
 </script>

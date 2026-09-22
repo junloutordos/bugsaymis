@@ -2132,7 +2132,7 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
     // ── Awards (recording actual incentives) ──────────────────────────────────
     Route::get('/awards', [\App\Http\Controllers\Rewards\RewardController::class, 'index'])
         ->name('awards.index');
-    Route::post('/nominations/{rewardNomination}/award', [\App\Http\Controllers\Rewards\RewardController::class, 'store'])
+    Route::post('/nominations/{praiseNomination}/award', [\App\Http\Controllers\Rewards\RewardController::class, 'store'])
         ->name('awards.store');
     Route::patch('/awards/{reward}', [\App\Http\Controllers\Rewards\RewardController::class, 'update'])
         ->name('awards.update');
