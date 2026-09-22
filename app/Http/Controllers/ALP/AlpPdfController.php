@@ -36,11 +36,11 @@ class AlpPdfController extends Controller
         $schoolYear = $schoolYears->firstWhere('id', $schoolYearId);
         abort_unless($schoolYear, 404);
         $members = $this->roster->activeMembers($schoolYearId, $request->user());
-        [$search, $grade, $section] = $this->filterParams($request);
-        $members = $this->roster->filterRows($members, $search, $grade, $section, ['name', 'alp']);
+        [$search, $grade, $section, $club] = $this->filterParams($request);
+        $members = $this->roster->filterRows($members, $search, $grade, $section, ['name', 'alp'], $club);
 
         return $this->response(
-            $this->pdf->membersList($members->all(), $schoolYear->name, $this->filterLabel($search, $grade, $section)),
+            $this->pdf->membersList($members->all(), $schoolYear->name, $this->filterLabel($search, $grade, $section, $club)),
             'ALP-Active-Members-'.$schoolYear->name.'.pdf'
         );
     }
@@ -52,11 +52,11 @@ class AlpPdfController extends Controller
         $schoolYear = $schoolYears->firstWhere('id', $schoolYearId);
         abort_unless($schoolYear, 404);
         $students = $this->roster->unassignedGrades7To10($schoolYearId);
-        [$search, $grade, $section] = $this->filterParams($request);
+        [$search, $grade, $section, $club] = $this->filterParams($request);
         $students = $this->roster->filterRows($students, $search, $grade, $section, ['name']);
 
         return $this->response(
-            $this->pdf->unassignedList($students->all(), $schoolYear->name, $this->filterLabel($search, $grade, $section)),
+            $this->pdf->unassignedList($students->all(), $schoolYear->name, $this->filterLabel($search, $grade, $section, $club)),
             'ALP-Unassigned-7-10-'.$schoolYear->name.'.pdf'
         );
     }
@@ -68,14 +68,16 @@ class AlpPdfController extends Controller
             $request->string('search')->trim()->value() ?: null,
             $request->string('grade')->trim()->value() ?: null,
             $request->string('section')->trim()->value() ?: null,
+            $request->string('club')->trim()->value() ?: null,
         ];
     }
 
-    private function filterLabel(?string $search, ?string $grade, ?string $section): ?string
+    private function filterLabel(?string $search, ?string $grade, ?string $section, ?string $club = null): ?string
     {
         $parts = array_filter([
             $grade ? "Grade {$grade}" : null,
             $section ? "Section {$section}" : null,
+            $club ? "Club {$club}" : null,
             $search ? '"'.$search.'"' : null,
         ]);
 

@@ -2315,6 +2315,8 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('reports.leave-credits.accrual');
     Route::get('/reports/leave-credits/utilization', [\App\Http\Controllers\HR\LeaveCreditReportController::class, 'utilization'])
         ->name('reports.leave-credits.utilization');
+    Route::get('/reports/leave-credits/habitual-tardiness', [\App\Http\Controllers\HR\LeaveCreditReportController::class, 'habitualTardiness'])
+        ->name('reports.leave-credits.habitual-tardiness');
 
     // ── Holidays ──────────────────────────────────────────────────────────────
     Route::get('/holidays', [\App\Http\Controllers\HR\HolidayController::class, 'index'])
