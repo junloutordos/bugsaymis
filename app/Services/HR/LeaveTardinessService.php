@@ -3,8 +3,11 @@
 namespace App\Services\HR;
 
 use App\Models\HR\DtrRecord;
+use App\Models\HR\LeaveCredit;
 use App\Models\HR\LeaveTardinessDeduction;
+use App\Models\HR\LeaveType;
 use App\Models\User;
+use App\Support\HR\CscTimeConversion;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -159,8 +162,65 @@ class LeaveTardinessService
             'chargeable_minutes_vl' => (int) round($minutes($active->where('charge_to', 'VL'))),
             'chargeable_minutes_sl' => (int) round($minutes($active->where('charge_to', 'SL'))),
         ]);
-        $d->save();
+
+        $this->applyCharges($d);
 
         return $d->fresh();
+    }
+
+    /**
+     * Track A: VL first (never SL fallback), the shortfall is LWOP. Track B: everything is LWOP.
+     * Pesos = lwop_days x daily rate, daily rate = monthly salary / 22 rounded to centavos.
+     */
+    private function applyCharges(LeaveTardinessDeduction $d): void
+    {
+        $fractionVl = CscTimeConversion::fractionOfDay($d->chargeable_minutes_vl);
+        $fractionSl = CscTimeConversion::fractionOfDay($d->chargeable_minutes_sl);
+
+        if ($d->basis === 'leave_credit') {
+            $chargedVl = min($fractionVl, max($this->balance($d, 'VL'), 0.0));
+            $chargedSl = min($fractionSl, max($this->balance($d, 'SL'), 0.0));
+            $lwop      = round(($fractionVl - $chargedVl) + ($fractionSl - $chargedSl), 3);
+        } else {
+            $chargedVl = 0.0;
+            $chargedSl = 0.0;
+            $lwop      = round($fractionVl + $fractionSl, 3);
+        }
+
+        if ($d->salary_source !== 'manual') {
+            $resolved = $this->salary->resolve($d->user, $d->year, $d->month);
+
+            $d->monthly_salary     = $resolved['amount'] ?? null;
+            $d->salary_source      = $resolved['source'] ?? null;
+            $d->salary_source_ref  = $resolved['ref'] ?? null;
+        }
+
+        $daily = $d->monthly_salary !== null && (float) $d->monthly_salary > 0
+            ? round((float) $d->monthly_salary / config('leave_tardiness.daily_rate_divisor'), 2)
+            : null;
+
+        $d->fill([
+            'day_equivalent'          => round($fractionVl + $fractionSl, 3),
+            'charged_vl'              => round($chargedVl, 3),
+            'charged_sl'              => round($chargedSl, 3),
+            'lwop_days'               => $lwop,
+            'daily_rate'              => $daily,
+            'salary_deduction_amount' => $daily !== null ? round($lwop * $daily, 2) : 0,
+        ]);
+        $d->save();
+    }
+
+    /** Current usable balance of a leave type for the deduction's year (0 when there is no row). */
+    private function balance(LeaveTardinessDeduction $d, string $code): float
+    {
+        $type = LeaveType::where('code', $code)->first();
+        if (! $type) {
+            return 0.0;
+        }
+
+        return (float) (LeaveCredit::where('user_id', $d->user_id)
+            ->where('leave_type_id', $type->id)
+            ->where('year', $d->year)
+            ->value('balance') ?? 0);
     }
 }
