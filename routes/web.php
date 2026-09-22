@@ -2090,13 +2090,13 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
         ->name('reports');
 
     // ── Reward Types ──────────────────────────────────────────────────────────
-    Route::get('/types', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'index'])
+    Route::get('/types', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'index'])
         ->name('types.index');
-    Route::post('/types', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'store'])
+    Route::post('/types', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'store'])
         ->name('types.store');
-    Route::patch('/types/{rewardType}', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'update'])
+    Route::patch('/types/{praiseAwardType}', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'update'])
         ->name('types.update');
-    Route::delete('/types/{rewardType}', [\App\Http\Controllers\Rewards\RewardTypeController::class, 'destroy'])
+    Route::delete('/types/{praiseAwardType}', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'destroy'])
         ->name('types.destroy');
 
     // ── Nominations ───────────────────────────────────────────────────────────
