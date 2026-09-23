@@ -85,7 +85,8 @@ class IPCRV1PdfTest extends TestCase
 
     public function test_html_contains_both_plans_in_the_rowspan_group_and_ratings(): void
     {
-        $ipcr = $this->ipcrWithMultiPlanGroup();
+        // Before PMT review, self-rating is still shown alongside the DC rating.
+        $ipcr = $this->ipcrWithMultiPlanGroup('Submitted for Rating');
         $ipcr->load(['user', 'period', 'plans.performance_indicator.agencyOutcome.parent']);
 
         $html = (new IPCRV1PdfService())->renderHtml($ipcr);
@@ -94,7 +95,6 @@ class IPCRV1PdfTest extends TestCase
         $this->assertStringContainsString('Second success indicator', $html);
         $this->assertStringContainsString('rowspan="2"', $html); // Performance Indicator merged cell spans both plans
         $this->assertStringContainsString('Indicator 1', $html);
-        // Admin Monitoring (AdminIPCRShow.vue) always shows the Self/DC split, regardless of status
         $this->assertStringContainsString('Self:', $html);
         $this->assertStringContainsString('DC: 5', $html);
     }
@@ -170,15 +170,38 @@ class IPCRV1PdfTest extends TestCase
         $this->assertStringNotContainsString('Self:', $html);
     }
 
-    public function test_self_rating_still_shows_before_approved_by_pmt(): void
+    public function test_self_rating_still_shows_before_rated_and_for_pmt_review(): void
     {
-        $ipcr = $this->ipcrWithMultiPlanGroup('Submitted to PMT');
+        $ipcr = $this->ipcrWithMultiPlanGroup('Submitted for Rating');
         $ipcr->load(['user', 'period', 'plans.performance_indicator.agencyOutcome.parent']);
 
         $html = (new IPCRV1PdfService())->renderHtml($ipcr);
 
         $this->assertStringContainsString('Self:', $html);
         $this->assertStringContainsString('DC: 5', $html);
+    }
+
+    public function test_self_rating_is_hidden_once_status_is_rated_and_for_pmt_review(): void
+    {
+        // Matches EmployeeIPCRShow.vue / DivisionChiefIPCRShow.vue: self-rating
+        // hides as soon as the DC has rated and PMT review begins.
+        $ipcr = $this->ipcrWithMultiPlanGroup('Rated & For PMT Review');
+        $ipcr->load(['user', 'period', 'plans.performance_indicator.agencyOutcome.parent']);
+
+        $html = (new IPCRV1PdfService())->renderHtml($ipcr);
+
+        $this->assertStringNotContainsString('Self:', $html);
+        $this->assertMatchesRegularExpression('/<td class="center">\s*5\s*<\/td>/', $html);
+    }
+
+    public function test_self_rating_is_hidden_once_status_is_submitted_to_pmt(): void
+    {
+        $ipcr = $this->ipcrWithMultiPlanGroup('Submitted to PMT');
+        $ipcr->load(['user', 'period', 'plans.performance_indicator.agencyOutcome.parent']);
+
+        $html = (new IPCRV1PdfService())->renderHtml($ipcr);
+
+        $this->assertStringNotContainsString('Self:', $html);
     }
 
     public function test_coaching_journal_renders_on_its_own_page_when_sessions_exist(): void

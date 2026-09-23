@@ -88,19 +88,20 @@ class IPCRV1PdfService
             return $plan;
         });
 
-        // Rendering follows AdminIPCRShow.vue (IPCR Monitoring) exactly — this
-        // is the module the PDF is generated from. Unlike EmployeeIPCRShow.vue,
-        // the monitoring view has no PRE_RATING_STATUSES/PMT_STAGES gating: it
-        // always shows the Self/DC rating split and always shows the Rating
-        // Summary + signature block, regardless of the IPCR's current status.
         $grouped = IPCRV1OutcomeGrouper::groupPlansByOutcome($plans);
         $summary = $this->buildSummary($plans);
 
-        // Once the DC/supervisor rating is finalized (status reaches "Approved
-        // by PMT" or the terminal "Director Signed"), the self-rating is no
-        // longer relevant to show alongside it — only the DC rating displays
-        // from this point on.
-        $hideSelfRating = in_array($ipcr->status, ['Approved by PMT', 'Director Signed'], true);
+        // Self-rating visibility follows EmployeeIPCRShow.vue's PMT_STAGES: once
+        // the DC has rated and the IPCR enters PMT review, only the DC rating
+        // displays — matching the on-screen behavior for the same statuses.
+        $hideSelfRating = in_array($ipcr->status, [
+            'Rated & For PMT Review',
+            'Submitted to PMT',
+            'PMT Returned for Revision',
+            'Approved by PMT',
+            'Submitted to HR',
+            'Director Signed',
+        ], true);
 
         $finalNumericRating = $this->workflow->computeWeightedAverage($plans);
         $finalAdjectivalRating = $this->workflow->adjectivalRating($finalNumericRating);
