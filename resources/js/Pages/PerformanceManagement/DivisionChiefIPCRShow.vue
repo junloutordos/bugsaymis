@@ -224,7 +224,7 @@ const functionTypeOrder  = { "Strategic Functions": 1,    "Core Functions": 2,  
 const RATED_STAGES = ['Submitted for Rating', 'Rated & For PMT Review', 'Submitted to PMT', 'PMT Returned for Revision', 'Approved by PMT'];
 const isAtRatedStage = computed(() => RATED_STAGES.includes(props.ipcr.status));
 
-const PMT_STAGES = ['Rated & For PMT Review', 'Submitted to PMT', 'PMT Returned for Revision', 'Approved by PMT'];
+const PMT_STAGES = ['Rated & For PMT Review', 'Submitted to PMT', 'PMT Returned for Revision', 'Approved by PMT', 'Submitted to HR', 'Director Signed'];
 const showOnlySupRatings = computed(() => PMT_STAGES.includes(props.ipcr.status));
 
 // ---------- Grouped plans (function type → outcome → sub-outcome → PI description) ----------

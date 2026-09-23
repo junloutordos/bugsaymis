@@ -44,6 +44,11 @@ function statusBadgeColor(status) {
   return map[status] ?? 'slate'
 }
 
+// Self-rating hides once the DC has rated and PMT review begins, matching
+// EmployeeIPCRShow.vue / DivisionChiefIPCRShow.vue / the generated PDF.
+const PMT_STAGES = ['Rated & For PMT Review', 'Submitted to PMT', 'PMT Returned for Revision', 'Approved by PMT', 'Submitted to HR', 'Director Signed']
+const showOnlySupRatings = computed(() => PMT_STAGES.includes(props.ipcr.status))
+
 // ---------- Date helpers ----------
 const extractYearFromRatingPeriod = (ratingPeriod) => {
   if (!ratingPeriod || typeof ratingPeriod !== "string") return ""
@@ -274,19 +279,19 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
                         <span v-else>—</span>
                       </td>
                       <td class="px-4 py-2 text-center border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_quality ?? "—" }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_quality ?? "—" }}</div>
                         <div>DC: {{ piPlans[0].pivot?.sup_quality ?? "—" }}</div>
                       </td>
                       <td class="px-4 py-2 text-center border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_efficiency ?? "—" }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_efficiency ?? "—" }}</div>
                         <div>DC: {{ piPlans[0].pivot?.sup_efficiency ?? "—" }}</div>
                       </td>
                       <td class="px-4 py-2 text-center border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_timeliness ?? "—" }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_timeliness ?? "—" }}</div>
                         <div>DC: {{ piPlans[0].pivot?.sup_timeliness ?? "—" }}</div>
                       </td>
                       <td class="px-4 py-2 text-center font-medium border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_average ?? computeAverage(piPlans[0].pivot?.self_quality, piPlans[0].pivot?.self_efficiency, piPlans[0].pivot?.self_timeliness) }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ piPlans[0].pivot?.self_average ?? computeAverage(piPlans[0].pivot?.self_quality, piPlans[0].pivot?.self_efficiency, piPlans[0].pivot?.self_timeliness) }}</div>
                         <div>DC: {{ piPlans[0].pivot?.sup_average ?? computeAverage(piPlans[0].pivot?.sup_quality, piPlans[0].pivot?.sup_efficiency, piPlans[0].pivot?.sup_timeliness) }}</div>
                       </td>
                       <td class="px-4 py-2 border border-gray-300">{{ piPlans[0].pivot?.remarks || "—" }}</td>
@@ -308,19 +313,19 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
                         <span v-else>—</span>
                       </td>
                       <td class="px-4 py-2 text-center border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ plan.pivot?.self_quality ?? "—" }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ plan.pivot?.self_quality ?? "—" }}</div>
                         <div>DC: {{ plan.pivot?.sup_quality ?? "—" }}</div>
                       </td>
                       <td class="px-4 py-2 text-center border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ plan.pivot?.self_efficiency ?? "—" }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ plan.pivot?.self_efficiency ?? "—" }}</div>
                         <div>DC: {{ plan.pivot?.sup_efficiency ?? "—" }}</div>
                       </td>
                       <td class="px-4 py-2 text-center border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ plan.pivot?.self_timeliness ?? "—" }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ plan.pivot?.self_timeliness ?? "—" }}</div>
                         <div>DC: {{ plan.pivot?.sup_timeliness ?? "—" }}</div>
                       </td>
                       <td class="px-4 py-2 text-center font-medium border border-gray-300">
-                        <div class="text-xs text-gray-400">Self: {{ plan.pivot?.self_average ?? computeAverage(plan.pivot?.self_quality, plan.pivot?.self_efficiency, plan.pivot?.self_timeliness) }}</div>
+                        <div v-if="!showOnlySupRatings" class="text-xs text-gray-400">Self: {{ plan.pivot?.self_average ?? computeAverage(plan.pivot?.self_quality, plan.pivot?.self_efficiency, plan.pivot?.self_timeliness) }}</div>
                         <div>DC: {{ plan.pivot?.sup_average ?? computeAverage(plan.pivot?.sup_quality, plan.pivot?.sup_efficiency, plan.pivot?.sup_timeliness) }}</div>
                       </td>
                       <td class="px-4 py-2 border border-gray-300">{{ plan.pivot?.remarks || "—" }}</td>
