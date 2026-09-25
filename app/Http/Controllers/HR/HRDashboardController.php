@@ -111,7 +111,7 @@ class HRDashboardController extends Controller
             ->whereDate('date_to', '>=', $today)
             ->with('user:id,name', 'leaveType:id,name')
             ->get()
-            ->filter(fn ($la) => $la->user !== null)
+            ->filter(fn ($la) => $la->user !== null && $la->coversDate($today))
             ->groupBy(fn ($la) => strtolower(trim($la->user->name)))
             ->map(fn ($group) => $group->first())
             ->map(fn ($la) => [
@@ -119,6 +119,7 @@ class HRDashboardController extends Controller
                 'leave_type' => $la->leaveType?->name ?? 'Leave',
                 'date_from'  => $la->date_from,
                 'date_to'    => $la->date_to,
+                'dates'      => $la->dates,
             ])
             ->values();
 

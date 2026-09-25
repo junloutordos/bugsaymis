@@ -123,10 +123,7 @@ class DTRService
             $isWorkedRestDay = $dayType === 'rest_day' && $logsForDay->isNotEmpty();
 
             // Find approved leave covering this date
-            $leave = $leaves->first(
-                fn ($l) => $dateStr >= Carbon::parse($l->date_from)->toDateString()
-                        && $dateStr <= Carbon::parse($l->date_to)->toDateString()
-            );
+            $leave = $leaves->first(fn ($l) => $l->coversDate($dateStr));
 
             $onlineForDay   = $onlinePunches->get($dateStr, collect());
             $hasOnlinePunch = $onlineForDay->isNotEmpty();
@@ -463,11 +460,8 @@ class DTRService
      */
     public function applyLeaveToExistingDtrRecords(LeaveApplication $leave): void
     {
-        $dateFrom = Carbon::parse($leave->date_from)->toDateString();
-        $dateTo   = Carbon::parse($leave->date_to)->toDateString();
-
         DtrRecord::where('user_id', $leave->user_id)
-            ->whereBetween('work_date', [$dateFrom, $dateTo])
+            ->whereIn('work_date', $leave->leaveDates())
             ->update([
                 'attendance_status'    => 'on_leave',
                 'leave_application_id' => $leave->id,

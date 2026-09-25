@@ -201,7 +201,9 @@ class SubstitutionService
             ->where('status', 'approved')
             ->where('date_from', '<=', $end)
             ->where('date_to', '>=', $start)
-            ->exists();
+            ->get()
+            ->contains(fn (LeaveApplication $l) => collect($l->leaveDates())
+                ->contains(fn ($d) => $d >= $start && $d <= $end));
     }
 
     private function hasOverlappingGrant(User $originalUser, string $start, string $end): bool

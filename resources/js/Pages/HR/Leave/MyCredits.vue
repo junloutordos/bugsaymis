@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { PlusIcon } from '@heroicons/vue/24/outline'
+import { formatLeaveDates } from '@/Utils/leaveDates'
 import Swal from 'sweetalert2'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
@@ -292,8 +293,8 @@ const goToPage = (p) => {
           <tr v-for="app in applications" :key="app.id" class="hover:bg-indigo-50/40">
             <td class="px-4 py-3 font-mono text-xs text-slate-600">{{ app.control_no ?? '—' }}</td>
             <td class="px-4 py-3 text-slate-700">{{ app.leave_type?.name ?? '—' }}</td>
-            <td class="px-4 py-3 text-slate-600 whitespace-nowrap text-xs">
-              {{ fmtDate(app.date_from) }} – {{ fmtDate(app.date_to) }}
+            <td class="px-4 py-3 text-slate-600 text-xs max-w-[16rem]">
+              {{ formatLeaveDates(app, { month: 'short', sep: ' – ' }) }}
             </td>
             <td class="px-4 py-3 text-center font-medium text-slate-700">{{ app.days_applied }}</td>
             <td class="px-4 py-3 text-center">

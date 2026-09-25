@@ -53,12 +53,8 @@
             <p class="font-medium text-slate-800">{{ application.leave_type?.name }}</p>
           </div>
           <div>
-            <p class="text-xs text-slate-400 mb-0.5">Date From</p>
-            <p class="font-medium text-slate-800">{{ fmtDate(application.date_from) }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-400 mb-0.5">Date To</p>
-            <p class="font-medium text-slate-800">{{ fmtDate(application.date_to) }}</p>
+            <p class="text-xs text-slate-400 mb-0.5">Inclusive Date(s)</p>
+            <p class="font-medium text-slate-800">{{ formatLeaveDates(application) }}</p>
           </div>
           <div>
             <p class="text-xs text-slate-400 mb-0.5">Days Applied</p>
@@ -308,6 +304,7 @@ import AppModal from '@/Components/AppModal.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import { PrinterIcon, PaperClipIcon } from '@heroicons/vue/24/outline'
 import { confirmAction } from '@/Composables/useConfirm'
+import { formatLeaveDates } from '@/Utils/leaveDates'
 
 const props = defineProps({
   application:       Object,

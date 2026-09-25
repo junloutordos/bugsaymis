@@ -65,8 +65,8 @@
             <div class="font-medium text-slate-800">{{ app.user?.name }}</div>
           </td>
           <td class="px-4 py-3 text-slate-700">{{ app.leave_type?.name }}</td>
-          <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
-            {{ fmtDate(app.date_from) }} – {{ fmtDate(app.date_to) }}
+          <td class="px-4 py-3 text-slate-600 max-w-[16rem]">
+            {{ formatLeaveDates(app, { month: 'short', sep: ' – ' }) }}
           </td>
           <td class="px-4 py-3 text-center text-slate-700 font-medium">{{ app.days_applied }}</td>
           <td class="px-4 py-3">
@@ -97,7 +97,7 @@
                 <AppBadge v-if="app.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
               </div>
             </div>
-            <p class="text-xs text-slate-500">{{ fmtDate(app.date_from) }} – {{ fmtDate(app.date_to) }} &middot; {{ app.days_applied }} day(s)</p>
+            <p class="text-xs text-slate-500">{{ formatLeaveDates(app, { month: 'short', sep: ' – ' }) }} &middot; {{ app.days_applied }} day(s)</p>
             <div class="flex items-center justify-between pt-1">
               <span class="text-xs text-slate-400">Filed {{ fmtDate(app.filed_at) }}</span>
               <Link :href="route('hr.leave.show', app.id)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">View</Link>
@@ -126,6 +126,7 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { formatLeaveDates } from '@/Utils/leaveDates'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'

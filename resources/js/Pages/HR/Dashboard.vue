@@ -15,6 +15,7 @@ import {
 import { Doughnut, Bar, Line } from 'vue-chartjs'
 import { BRAND, STATUS, OTHER, seriesColor, gradientFill } from '@/Utils/chartTheme'
 import { useCountUp } from '@/Composables/useCountUp.js'
+import { formatLeaveDates } from '@/Utils/leaveDates'
 import {
   UserGroupIcon, ClockIcon, CalendarDaysIcon, TicketIcon,
   BriefcaseIcon, UserPlusIcon, ClipboardDocumentCheckIcon,
@@ -262,9 +263,8 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
                   <div class="text-sm font-medium text-slate-800">{{ emp.name }}</div>
                   <div class="text-xs text-slate-500">{{ emp.leave_type }}</div>
                 </div>
-                <div class="text-right text-xs text-slate-500 whitespace-nowrap">
-                  {{ new Date(emp.date_from).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) }}
-                  <template v-if="emp.date_from !== emp.date_to"> – {{ new Date(emp.date_to).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) }}</template>
+                <div class="text-right text-xs text-slate-500 max-w-[10rem]">
+                  {{ formatLeaveDates(emp, { month: 'short', year: false, sep: ' – ' }) }}
                 </div>
               </div>
             </div>

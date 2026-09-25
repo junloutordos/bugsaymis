@@ -636,7 +636,7 @@ class LeaveApplicationController extends Controller
             ->where('user_id', $userId)
             ->whereYear('date_from', $year)
             ->orderByDesc('date_from')
-            ->get(['id', 'control_no', 'leave_type_id', 'date_from', 'date_to',
+            ->get(['id', 'control_no', 'leave_type_id', 'date_from', 'date_to', 'dates',
                    'days_applied', 'days_deducted', 'is_without_pay', 'status']);
 
         // Service Credits are Plantilla Teaching only; COS personnel get neither credits nor SC.

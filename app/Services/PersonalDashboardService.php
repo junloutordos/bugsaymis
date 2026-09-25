@@ -444,15 +444,48 @@ class PersonalDashboardService
             ->whereDate('date_to', '>=', $start->toDateString())
             ->whereDate('date_from', '<=', $end->toDateString())
             ->get()
-            ->map(fn (LeaveApplication $leave) => $this->event(
-                'leave-'.$leave->id,
-                $leave->leaveType?->name ?? 'Leave',
-                $leave->date_from,
-                $leave->date_to?->copy()->addDay(),
-                'leave',
-                route('hr.leave.show', $leave->id)
-            ))
+            ->flatMap(fn (LeaveApplication $leave) => collect($this->leaveRuns($leave->leaveDates()))
+                ->map(fn (array $run, int $i) => $this->event(
+                    'leave-'.$leave->id.($i ? '-'.$i : ''),
+                    $leave->leaveType?->name ?? 'Leave',
+                    $run[0],
+                    Carbon::parse($run[1])->addDay(),
+                    'leave',
+                    route('hr.leave.show', $leave->id)
+                )))
             ->all(), []);
+    }
+
+    /**
+     * Collapse sorted leave dates into [first, last] runs so a non-contiguous
+     * filing isn't drawn as one bar across the gap. Weekend-only gaps don't
+     * break a run.
+     *
+     * @param  string[]  $dates
+     * @return array<int, array{0: string, 1: string}>
+     */
+    private function leaveRuns(array $dates): array
+    {
+        $runs = [];
+        foreach ($dates as $date) {
+            $last = $runs ? end($runs)[1] : null;
+            $bridged = $last !== null;
+            if ($bridged) {
+                for ($d = Carbon::parse($last)->addDay(); $d->toDateString() < $date; $d->addDay()) {
+                    if (! $d->isWeekend()) {
+                        $bridged = false;
+                        break;
+                    }
+                }
+            }
+            if ($bridged) {
+                $runs[array_key_last($runs)][1] = $date;
+            } else {
+                $runs[] = [$date, $date];
+            }
+        }
+
+        return $runs;
     }
 
     private function travelEvents(User $user, Carbon $start, Carbon $end): array

@@ -40,8 +40,25 @@ class LeaveCreditAdminController extends Controller
             });
         }
 
+        $employees = $query->paginate(20)->withQueryString();
+
+        // Current-year usage per employee/type, so the modal can warn that a
+        // forced re-initialize sets the OPENING balance — days already used
+        // are still subtracted (typing the remaining balance double-deducts).
+        $currentYear = now()->year;
+        $existing = LeaveCredit::with('leaveType:id,code')
+            ->whereIn('user_id', $employees->pluck('id'))
+            ->where('year', $currentYear)
+            ->get(['user_id', 'leave_type_id', 'used', 'balance'])
+            ->groupBy('user_id')
+            ->map(fn ($rows) => $rows->mapWithKeys(fn ($c) => [
+                $c->leaveType?->code => ['used' => (float) $c->used, 'balance' => (float) $c->balance],
+            ]));
+
         return Inertia::render('HR/Leave/Credits/Initialize', [
-            'employees'       => $query->paginate(20)->withQueryString(),
+            'employees'       => $employees,
+            'existingCredits' => $existing,
+            'currentYear'     => $currentYear,
             'leaveTypes'      => LeaveType::where('is_active', true)
                 ->whereIn('code', LeaveCreditService::ADJUSTABLE_CODES)
                 ->orderBy('sort_order')

@@ -20,7 +20,16 @@ const props = defineProps({
   leaveTypes:      Array,   // VL, SL, CTO, WL from backend
   filters:         Object,
   specialChiefIds: Array,   // teaching division chiefs of SSD/CID who also earn VL+SL
+  existingCredits: Object,  // { [userId]: { [code]: { used, balance } } } for currentYear
+  currentYear:     Number,
 })
+
+// Days already used this year for the selected employee — a forced re-initialize
+// keeps them, so the amount entered must be the OPENING balance, not what's left.
+const existingFor = (code) =>
+  form.value.year === props.currentYear
+    ? props.existingCredits?.[selected.value?.id]?.[code] ?? null
+    : null
 
 const search    = ref(props.filters?.search ?? '')
 const isLoading = ref(false)
@@ -262,9 +271,16 @@ const categoryBadgeColor = (cat) => {
                   <p class="text-sm font-medium text-slate-700">{{ b.leave_type_code }}</p>
                   <p class="text-xs text-slate-400">{{ b.label }}</p>
                 </div>
-                <input v-model.number="form.balances[i].amount" type="number" min="0" step="0.5"
-                       placeholder="0"
-                       class="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div class="flex-1">
+                  <input v-model.number="form.balances[i].amount" type="number" min="0" step="0.5"
+                         placeholder="0"
+                         class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <p v-if="existingFor(b.leave_type_code)?.used > 0" class="mt-1 text-xs text-amber-700">
+                    Current balance {{ existingFor(b.leave_type_code).balance }} ·
+                    {{ existingFor(b.leave_type_code).used }} day(s) already used this year will still be subtracted.
+                    Enter the <strong>opening</strong> balance, not the remaining.
+                  </p>
+                </div>
               </div>
               <!-- Service Credits row (Teaching only) — same style as leave type rows -->
               <div v-if="isTeaching" class="flex items-center gap-3">

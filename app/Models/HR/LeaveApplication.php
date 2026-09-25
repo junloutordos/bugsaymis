@@ -4,6 +4,8 @@ namespace App\Models\HR;
 
 use App\Models\User;
 use App\Traits\HasApprovalSnapshots;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -130,6 +132,35 @@ class LeaveApplication extends Model
     public function isApproved(): bool
     {
         return $this->status === 'approved';
+    }
+
+    /**
+     * The actual days on leave. `date_from`/`date_to` only bound the filing —
+     * a non-contiguous filing (e.g. Sep 1, Nov 3, Dec 1) must not be read as
+     * every day in between. Legacy rows without `dates` fall back to the range.
+     *
+     * @return string[] Y-m-d, sorted
+     */
+    public function leaveDates(): array
+    {
+        if (! empty($this->dates)) {
+            return collect((array) $this->dates)
+                ->map(fn ($d) => Carbon::parse($d)->toDateString())
+                ->unique()->sort()->values()->all();
+        }
+
+        if (! $this->date_from || ! $this->date_to) {
+            return [];
+        }
+
+        return collect(CarbonPeriod::create(Carbon::parse($this->date_from), Carbon::parse($this->date_to)))
+            ->map(fn (Carbon $d) => $d->toDateString())
+            ->all();
+    }
+
+    public function coversDate(string $date): bool
+    {
+        return in_array(Carbon::parse($date)->toDateString(), $this->leaveDates(), true);
     }
 
     protected static function booted(): void
