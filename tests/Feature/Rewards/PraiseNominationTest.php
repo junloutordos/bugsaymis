@@ -155,4 +155,46 @@ class PraiseNominationTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page->has('nominations', 1));
     }
+
+    public function test_submit_stores_extra_fields_when_provided(): void
+    {
+        $nominator = User::factory()->create();
+        $type = PraiseAwardType::create(['code' => 'EXTRA-FIELDS-TEST', 'name' => 'Extra Fields Test']);
+        $nominee = User::factory()->create();
+
+        $nomination = app(\App\Services\Rewards\PraiseWorkflowService::class)->submit([
+            'award_type_id' => $type->id,
+            'nominee_id' => $nominee->id,
+            'narrative_fields' => [],
+            'extra_fields' => ['h_index' => 4],
+        ], $nominator);
+
+        $this->assertSame(4, $nomination->fresh()->extra_fields['h_index']);
+    }
+
+    public function test_screening_pass_on_classification_award_computes_tier_and_evaluates(): void
+    {
+        $screener = $this->userWithPermission('rewards.evaluate', 'HR');
+        $type = PraiseAwardType::create([
+            'code' => 'RI-SCREEN-TEST', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION,
+            'classification_rule' => [
+                'field' => 'h_index',
+                'bands' => [
+                    ['min' => 1, 'max' => 3, 'label' => 'Emerging Researcher'],
+                    ['min' => 4, 'max' => 9, 'label' => 'Established Researcher'],
+                ],
+            ],
+        ]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id,
+            'narrative_fields' => [], 'extra_fields' => ['h_index' => 6], 'status' => PraiseNomination::STATUS_SUBMITTED,
+        ]);
+
+        $this->actingAs($screener)->post(route('rewards.nominations.screen', $nomination), ['decision' => 'pass']);
+
+        $fresh = $nomination->fresh();
+        $this->assertSame(PraiseNomination::STATUS_EVALUATED, $fresh->status);
+        $this->assertSame('Established Researcher', $fresh->qualification_snapshot['classification_tier']);
+        $this->assertSame(6, $fresh->qualification_snapshot['classification_value']);
+    }
 }

@@ -50,6 +50,7 @@ class PraiseWorkflowService
                     'clearance_attested' => (bool) ($data['clearance_attested'] ?? false),
                     'cash_advance_attested' => (bool) ($data['cash_advance_attested'] ?? false),
                 ]),
+                'extra_fields' => $data['extra_fields'] ?? null,
                 'status' => PraiseNomination::STATUS_SUBMITTED,
                 'period' => $data['period'] ?? null,
             ]);
@@ -70,6 +71,18 @@ class PraiseWorkflowService
             if ($decision === 'fail') {
                 $nomination->update(['status' => PraiseNomination::STATUS_SCREENED_FAIL, 'remarks' => $remarks]);
                 $this->log($nomination, $actor, 'screened_fail', $remarks, PraiseNomination::STATUS_SCREENED_FAIL);
+
+                return $nomination;
+            }
+
+            if ($nomination->awardType->isClassification()) {
+                $tier = $this->scoring->classify($nomination->awardType, $nomination->extra_fields ?? []);
+                $snapshot = array_merge($nomination->qualification_snapshot ?? [], [
+                    'classification_tier' => $tier['tier'] ?? null,
+                    'classification_value' => $tier['value'] ?? null,
+                ]);
+                $nomination->update(['status' => PraiseNomination::STATUS_EVALUATED, 'remarks' => $remarks, 'qualification_snapshot' => $snapshot]);
+                $this->log($nomination, $actor, 'screened_pass_classified', $remarks, PraiseNomination::STATUS_EVALUATED);
 
                 return $nomination;
             }
