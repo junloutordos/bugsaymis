@@ -43,6 +43,23 @@ function submitScreen(decision) {
             <p class="text-sm text-slate-600 whitespace-pre-line mt-1">{{ nomination.narrative_fields[c.id] || '—' }}</p>
           </div>
         </div>
+
+        <div v-if="nomination.qualification_snapshot?.classification_tier" class="mt-4 border-t border-slate-200 pt-4">
+          <p class="text-sm font-medium text-slate-700">Classification: <span class="text-indigo-700">{{ nomination.qualification_snapshot.classification_tier }}</span></p>
+        </div>
+
+        <div v-if="nomination.weighted_total !== null && nomination.weighted_total !== undefined" class="mt-4 border-t border-slate-200 pt-4">
+          <p class="text-sm font-medium text-slate-700">Weighted Total Score: {{ nomination.weighted_total }}</p>
+        </div>
+
+        <div v-if="nomination.extra_fields" class="mt-4 border-t border-slate-200 pt-4 space-y-1">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Additional Details</p>
+          <div v-for="(value, key) in nomination.extra_fields" :key="key" class="text-sm text-slate-600">
+            <span class="font-medium">{{ key.replace(/_/g, ' ') }}:</span>
+            <span v-if="typeof value === 'object'"> {{ JSON.stringify(value) }}</span>
+            <span v-else> {{ value }}</span>
+          </div>
+        </div>
       </div>
 
       <div v-if="nomination.status === 'submitted'" class="bg-white rounded-lg border border-slate-200 p-6">

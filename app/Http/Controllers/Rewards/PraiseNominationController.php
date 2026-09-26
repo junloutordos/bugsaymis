@@ -52,6 +52,12 @@ class PraiseNominationController extends Controller
             'reward', 'logs.actor',
         ]);
 
+        $scoring = app(\App\Services\Rewards\PraiseScoringService::class);
+        $praiseNomination->criterion_averages = $scoring->criterionAverages($praiseNomination);
+        $praiseNomination->weighted_total = $praiseNomination->awardType->scoring_mode === 'scored'
+            ? $scoring->weightedTotal($praiseNomination)
+            : null;
+
         return Inertia::render('Rewards/Nominations/Show', ['nomination' => $praiseNomination]);
     }
 

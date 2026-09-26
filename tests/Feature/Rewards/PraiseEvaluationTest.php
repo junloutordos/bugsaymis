@@ -244,4 +244,31 @@ class PraiseEvaluationTest extends TestCase
         ]);
         $this->assertSame(PraiseNomination::STATUS_EVALUATED, $nomination->fresh()->status);
     }
+
+    public function test_evaluation_panel_exposes_composition_progress_for_specialist_rated_awards(): void
+    {
+        $type = PraiseAwardType::create([
+            'code' => 'STI-INN-PANEL-TEST', 'name' => 'STI Innovations',
+            'rater_composition' => ['end_user' => 2, 'tech_specialist' => 1],
+        ]);
+        $criterion = $type->criteria()->create(['label' => 'A', 'weight' => 100, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id,
+            'narrative_fields' => [], 'status' => PraiseNomination::STATUS_SCREENED_PASS,
+        ]);
+        $endUser = $this->specialistSeat($type, 'end_user');
+        \App\Models\PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $endUser->id, 'score' => 80]);
+        $viewer = $this->userWithPermission('rewards.evaluate');
+        PraiseCommitteeMember::create([
+            'user_id' => $viewer->id, 'level' => 'campus', 'seat' => 'HR', 'active_from' => now()->subMonth()->toDateString(),
+        ]);
+
+        $response = $this->actingAs($viewer)->get(route('rewards.evaluations.panel'));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->where('nominations.0.composition_progress.end_user.complete', 1)
+            ->where('nominations.0.composition_progress.end_user.required', 2)
+        );
+    }
 }
