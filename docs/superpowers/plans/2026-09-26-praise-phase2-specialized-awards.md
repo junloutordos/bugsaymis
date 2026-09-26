@@ -268,6 +268,7 @@ class PraiseCommitteeMember extends Model
         $date ??= now()->toDateString();
 
         return static::where('level', $level)
+            ->whereNull('award_type_id')
             ->where('active_from', '<=', $date)
             ->where(function ($q) use ($date) {
                 $q->whereNull('active_until')->orWhere('active_until', '>=', $date);

@@ -22,4 +22,19 @@ class PraiseAwardCriterion extends Model
     {
         return $this->hasMany(PraiseCriterionScore::class, 'criterion_id');
     }
+
+    public function scoringMethod(): string
+    {
+        return $this->sub_criteria['scoring_method'] ?? 'rater_average';
+    }
+
+    public function entryMode(): string
+    {
+        return $this->sub_criteria['entry_mode'] ?? 'committee_rated';
+    }
+
+    public function parentLabel(): ?string
+    {
+        return $this->sub_criteria['parent_label'] ?? null;
+    }
 }

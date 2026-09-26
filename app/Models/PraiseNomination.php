@@ -21,7 +21,7 @@ class PraiseNomination extends Model
 
     protected $fillable = [
         'award_type_id', 'level', 'nominee_id', 'nominated_by', 'team_members',
-        'narrative_fields', 'supporting_documents', 'qualification_snapshot',
+        'narrative_fields', 'supporting_documents', 'qualification_snapshot', 'extra_fields',
         'status', 'period', 'remarks', 'pdf_path',
     ];
 
@@ -30,6 +30,7 @@ class PraiseNomination extends Model
         'narrative_fields' => 'array',
         'supporting_documents' => 'array',
         'qualification_snapshot' => 'array',
+        'extra_fields' => 'array',
     ];
 
     protected $attributes = [

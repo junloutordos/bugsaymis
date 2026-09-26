@@ -390,6 +390,13 @@ class User extends Authenticatable
             ->exists();
     }
 
+    public function isPraiseSpecialistFor(int $awardTypeId, ?string $specialistRole = null): bool
+    {
+        return \App\Models\PraiseCommitteeMember::activeSpecialistsFor($awardTypeId, $specialistRole)
+            ->where('user_id', $this->id)
+            ->exists();
+    }
+
     public function serviceRecordActions()
     {
         return $this->hasMany(\App\Models\HR\ServiceRecordAction::class)
