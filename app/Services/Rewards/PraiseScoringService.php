@@ -2,6 +2,7 @@
 
 namespace App\Services\Rewards;
 
+use App\Models\PraiseAwardCriterion;
 use App\Models\PraiseAwardType;
 use App\Models\PraiseNomination;
 
@@ -38,6 +39,24 @@ class PraiseScoringService
         }
 
         return null;
+    }
+
+    public function sourceAverage(PraiseNomination $nomination, int $criterionId, string $source): ?float
+    {
+        $avg = $nomination->criterionScores()
+            ->where('criterion_id', $criterionId)
+            ->where('rater_source', $source)
+            ->avg('score');
+
+        return $avg !== null ? round((float) $avg, 2) : null;
+    }
+
+    public function weightedSourceAverage(PraiseNomination $nomination, PraiseAwardCriterion $criterion): float
+    {
+        $student = $this->sourceAverage($nomination, $criterion->id, 'student') ?? 0.0;
+        $teacherAuh = $this->sourceAverage($nomination, $criterion->id, 'teacher_auh') ?? 0.0;
+
+        return round($student * 0.60 + $teacherAuh * 0.40, 2);
     }
 
     public function weightedTotal(PraiseNomination $nomination): float

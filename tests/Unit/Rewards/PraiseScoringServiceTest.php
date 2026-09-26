@@ -130,4 +130,33 @@ class PraiseScoringServiceTest extends TestCase
 
         $this->assertNull($this->service()->classify($type, ['h_index' => 5]));
     }
+
+    public function test_weighted_source_average_blends_student_and_teacher_auh_scores_sixty_forty(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-WSA-TEST', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Ethics and Integrity', 'weight' => 5, 'sort_order' => 1,
+            'sub_criteria' => ['scoring_method' => 'weighted_source_average', 'entry_mode' => 'manual_entry'],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $student1 = User::factory()->create();
+        $student2 = User::factory()->create();
+        $teacher = User::factory()->create();
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $student1->id, 'score' => 90, 'rater_source' => 'student']);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $student2->id, 'score' => 80, 'rater_source' => 'student']);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $teacher->id, 'score' => 70, 'rater_source' => 'teacher_auh']);
+
+        // student avg = 85, teacher avg = 70 -> 85*0.6 + 70*0.4 = 51 + 28 = 79
+        $this->assertSame(79.0, $this->service()->weightedSourceAverage($nomination, $criterion));
+    }
+
+    public function test_source_average_returns_null_when_no_scores_for_that_source_exist(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-WSA-TEST2', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Ethics', 'weight' => 5, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $this->assertNull($this->service()->sourceAverage($nomination, $criterion->id, 'student'));
+    }
 }
