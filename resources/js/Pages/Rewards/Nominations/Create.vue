@@ -2,6 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import StiPatentsFields from './ExtraFields/StiPatentsFields.vue'
+import StiInnovationsFields from './ExtraFields/StiInnovationsFields.vue'
+import PublicationFields from './ExtraFields/PublicationFields.vue'
+import ResearchImpactFields from './ExtraFields/ResearchImpactFields.vue'
+import CommunityImpactFields from './ExtraFields/CommunityImpactFields.vue'
 
 const props = defineProps({ awardTypes: Array, employees: Array })
 
@@ -10,6 +15,7 @@ const form = useForm({
   nominee_id: '',
   team_members: [],
   narrative_fields: {},
+  extra_fields: {},
   period: '',
   supporting_documents: [],
   clearance_attested: false,
@@ -19,8 +25,18 @@ const form = useForm({
 const selectedType = computed(() => props.awardTypes.find(t => t.id === Number(form.award_type_id)))
 const isTeamAward = computed(() => selectedType.value?.category === 'team')
 
+const extraFieldsComponents = {
+  'STI-PATENTS': StiPatentsFields,
+  'STI-INNOVATIONS': StiInnovationsFields,
+  'PUBLICATION': PublicationFields,
+  'RESEARCH-IMPACT': ResearchImpactFields,
+  'COMMUNITY-IMPACT': CommunityImpactFields,
+}
+const extraFieldsComponent = computed(() => selectedType.value ? extraFieldsComponents[selectedType.value.code] : null)
+
 watch(selectedType, (type) => {
   form.narrative_fields = {}
+  form.extra_fields = {}
   if (type) {
     type.criteria.forEach(c => { form.narrative_fields[c.id] = '' })
   }
@@ -92,6 +108,8 @@ function submit() {
             <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Period</label>
             <input v-model="form.period" placeholder="e.g. CY 2026" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
           </div>
+
+          <component :is="extraFieldsComponent" v-if="extraFieldsComponent" v-model="form.extra_fields" />
 
           <div v-if="selectedType.scoring_mode === 'scored'" class="space-y-4 border-t border-slate-200 pt-4">
             <div v-for="c in selectedType.criteria" :key="c.id">

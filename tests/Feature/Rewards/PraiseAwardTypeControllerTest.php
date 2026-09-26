@@ -106,4 +106,52 @@ class PraiseAwardTypeControllerTest extends TestCase
 
         $response->assertForbidden();
     }
+
+    public function test_can_create_a_classification_award_type_with_no_criteria(): void
+    {
+        $admin = $this->userWithPermission('rewards.manage');
+
+        $response = $this->actingAs($admin)->post(route('rewards.types.store'), [
+            'code' => 'CLASS-NEW', 'name' => 'Classification Award', 'scoring_mode' => 'classification',
+            'classification_rule' => ['field' => 'h_index', 'bands' => [['min' => 1, 'max' => null, 'label' => 'Qualified']]],
+            'criteria' => [],
+        ]);
+
+        $response->assertRedirect();
+        $type = PraiseAwardType::where('code', 'CLASS-NEW')->firstOrFail();
+        $this->assertTrue($type->isClassification());
+        $this->assertSame('h_index', $type->classification_rule['field']);
+    }
+
+    public function test_update_preserves_sub_criteria_metadata_on_each_criterion(): void
+    {
+        $admin = $this->userWithPermission('rewards.manage');
+        $type = PraiseAwardType::create(['code' => 'TEACH-CT', 'name' => 'Teaching']);
+
+        $response = $this->actingAs($admin)->patch(route('rewards.types.update', $type), [
+            'code' => 'TEACH-CT', 'name' => 'Teaching', 'scoring_mode' => 'scored',
+            'criteria' => [
+                ['label' => 'Leadership', 'weight' => 100, 'sub_criteria' => ['scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated']],
+            ],
+        ]);
+
+        $response->assertRedirect();
+        $criterion = $type->fresh()->criteria()->firstOrFail();
+        $this->assertSame('rank_normalized', $criterion->scoringMethod());
+    }
+
+    public function test_can_set_rater_composition_on_an_award_type(): void
+    {
+        $admin = $this->userWithPermission('rewards.manage');
+
+        $response = $this->actingAs($admin)->post(route('rewards.types.store'), [
+            'code' => 'COMP-NEW', 'name' => 'Composed Award', 'scoring_mode' => 'scored',
+            'rater_composition' => ['end_user' => 2, 'tech_specialist' => 1],
+            'criteria' => [['label' => 'A', 'weight' => 100]],
+        ]);
+
+        $response->assertRedirect();
+        // assertEquals, not assertSame: MySQL's JSON storage reorders object keys internally.
+        $this->assertEquals(['end_user' => 2, 'tech_specialist' => 1], PraiseAwardType::where('code', 'COMP-NEW')->firstOrFail()->rater_composition);
+    }
 }

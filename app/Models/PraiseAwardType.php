@@ -11,11 +11,13 @@ class PraiseAwardType extends Model
 
     public const SCORING_SCORED = 'scored';
     public const SCORING_ELIGIBILITY_ONLY = 'eligibility_only';
+    public const SCORING_CLASSIFICATION = 'classification';
 
     protected $fillable = [
         'code', 'name', 'official_form_no', 'level', 'category', 'scoring_mode',
         'min_years_employed', 'min_vs_rating_periods', 'requires_clearance',
-        'min_evaluators', 'campus_cash_prize_max', 'campus_incentive_note',
+        'min_evaluators', 'rater_composition', 'classification_rule',
+        'campus_cash_prize_max', 'campus_incentive_note',
         'is_active', 'created_by',
     ];
 
@@ -23,6 +25,8 @@ class PraiseAwardType extends Model
         'requires_clearance' => 'boolean',
         'is_active' => 'boolean',
         'campus_cash_prize_max' => 'decimal:2',
+        'rater_composition' => 'array',
+        'classification_rule' => 'array',
     ];
 
     protected $attributes = [
@@ -52,5 +56,15 @@ class PraiseAwardType extends Model
     public function isEligibilityOnly(): bool
     {
         return $this->scoring_mode === self::SCORING_ELIGIBILITY_ONLY;
+    }
+
+    public function isClassification(): bool
+    {
+        return $this->scoring_mode === self::SCORING_CLASSIFICATION;
+    }
+
+    public function hasRaterComposition(): bool
+    {
+        return ! empty($this->rater_composition);
     }
 }

@@ -155,4 +155,170 @@ class PraiseNominationTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page->has('nominations', 1));
     }
+
+    public function test_submit_stores_extra_fields_when_provided(): void
+    {
+        $nominator = User::factory()->create();
+        $type = PraiseAwardType::create(['code' => 'EXTRA-FIELDS-TEST', 'name' => 'Extra Fields Test']);
+        $nominee = User::factory()->create();
+
+        $nomination = app(\App\Services\Rewards\PraiseWorkflowService::class)->submit([
+            'award_type_id' => $type->id,
+            'nominee_id' => $nominee->id,
+            'narrative_fields' => [],
+            'extra_fields' => ['h_index' => 4],
+        ], $nominator);
+
+        $this->assertSame(4, $nomination->fresh()->extra_fields['h_index']);
+    }
+
+    public function test_screening_pass_on_classification_award_computes_tier_and_evaluates(): void
+    {
+        $screener = $this->userWithPermission('rewards.evaluate', 'HR');
+        $type = PraiseAwardType::create([
+            'code' => 'RI-SCREEN-TEST', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION,
+            'classification_rule' => [
+                'field' => 'h_index',
+                'bands' => [
+                    ['min' => 1, 'max' => 3, 'label' => 'Emerging Researcher'],
+                    ['min' => 4, 'max' => 9, 'label' => 'Established Researcher'],
+                ],
+            ],
+        ]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id,
+            'narrative_fields' => [], 'extra_fields' => ['h_index' => 6], 'status' => PraiseNomination::STATUS_SUBMITTED,
+        ]);
+
+        $this->actingAs($screener)->post(route('rewards.nominations.screen', $nomination), ['decision' => 'pass']);
+
+        $fresh = $nomination->fresh();
+        $this->assertSame(PraiseNomination::STATUS_EVALUATED, $fresh->status);
+        $this->assertSame('Established Researcher', $fresh->qualification_snapshot['classification_tier']);
+        $this->assertSame(6, $fresh->qualification_snapshot['classification_value']);
+    }
+
+    public function test_sti_patents_nomination_requires_registration_fields(): void
+    {
+        $nominator = $this->userWithPermission('rewards.nominate');
+        $type = PraiseAwardType::create(['code' => 'STI-PATENTS', 'name' => 'STI Patents']);
+        $type->criteria()->create(['label' => 'A', 'weight' => 50, 'sort_order' => 1]);
+        $type->criteria()->create(['label' => 'B', 'weight' => 50, 'sort_order' => 2]);
+
+        $response = $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $type->id, 'nominee_id' => User::factory()->create()->id, 'narrative_fields' => [],
+        ]);
+
+        $response->assertSessionHasErrors(['extra_fields.invention_type', 'extra_fields.title', 'extra_fields.registration_no']);
+    }
+
+    public function test_sti_patents_nomination_succeeds_with_full_extra_fields(): void
+    {
+        $nominator = $this->userWithPermission('rewards.nominate');
+        $type = PraiseAwardType::create(['code' => 'STI-PATENTS', 'name' => 'STI Patents']);
+        $type->criteria()->create(['label' => 'A', 'weight' => 50, 'sort_order' => 1]);
+        $type->criteria()->create(['label' => 'B', 'weight' => 50, 'sort_order' => 2]);
+        $nominee = User::factory()->create();
+
+        $response = $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $type->id, 'nominee_id' => $nominee->id, 'narrative_fields' => [],
+            'extra_fields' => [
+                'invention_type' => 'patent', 'title' => 'A Better Widget', 'registration_no' => 'PH-12345',
+                'date_issued' => '2025-01-01', 'description' => 'Description of the invention.',
+            ],
+        ]);
+
+        $response->assertRedirect();
+        $nomination = PraiseNomination::where('nominee_id', $nominee->id)->firstOrFail();
+        $this->assertSame('PH-12345', $nomination->extra_fields['registration_no']);
+    }
+
+    public function test_research_impact_nomination_requires_h_index_and_scholar_url(): void
+    {
+        $nominator = $this->userWithPermission('rewards.nominate');
+        $type = PraiseAwardType::create(['code' => 'RESEARCH-IMPACT', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION]);
+
+        $response = $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $type->id, 'nominee_id' => User::factory()->create()->id, 'narrative_fields' => [],
+        ]);
+
+        $response->assertSessionHasErrors(['extra_fields.h_index', 'extra_fields.google_scholar_url']);
+    }
+
+    public function test_research_impact_nomination_succeeds_with_h_index(): void
+    {
+        $nominator = $this->userWithPermission('rewards.nominate');
+        $type = PraiseAwardType::create(['code' => 'RESEARCH-IMPACT', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION]);
+        $nominee = User::factory()->create();
+
+        $response = $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $type->id, 'nominee_id' => $nominee->id, 'narrative_fields' => [],
+            'extra_fields' => ['h_index' => 7, 'google_scholar_url' => 'https://scholar.google.com/citations?user=xyz'],
+        ]);
+
+        $response->assertRedirect();
+        $this->assertSame(7, PraiseNomination::where('nominee_id', $nominee->id)->firstOrFail()->extra_fields['h_index']);
+    }
+
+    public function test_community_impact_nomination_requires_project_title_and_leader(): void
+    {
+        $nominator = $this->userWithPermission('rewards.nominate');
+        $type = PraiseAwardType::create(['code' => 'COMMUNITY-IMPACT', 'name' => 'Community Impact']);
+        $type->criteria()->create(['label' => 'A', 'weight' => 100, 'sort_order' => 1]);
+
+        $response = $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $type->id, 'nominee_id' => User::factory()->create()->id, 'narrative_fields' => [],
+        ]);
+
+        $response->assertSessionHasErrors(['extra_fields.project_title', 'extra_fields.project_leader']);
+    }
+
+    public function test_community_impact_nomination_succeeds_with_full_project_data(): void
+    {
+        $nominator = $this->userWithPermission('rewards.nominate');
+        $type = PraiseAwardType::create(['code' => 'COMMUNITY-IMPACT', 'name' => 'Community Impact']);
+        $criterion = $type->criteria()->create(['label' => 'A', 'weight' => 100, 'sort_order' => 1]);
+        $nominee = User::factory()->create();
+
+        $response = $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $type->id, 'nominee_id' => $nominee->id, 'narrative_fields' => [$criterion->id => 'x'],
+            'extra_fields' => [
+                'project_title' => 'Community Reading Program', 'rationale' => 'Because literacy matters.',
+                'major_outputs' => 'Books distributed.', 'beneficiaries_description' => '500 students.',
+                'alignment_to_mission' => 'Aligned to outreach mission.', 'duration_start' => '2025-01-01',
+                'duration_end' => '2025-12-31', 'is_ongoing' => false,
+                'project_leader' => ['name' => 'Juan Dela Cruz', 'role' => 'Lead'],
+                'ethical_considerations' => 'None applicable.', 'risk_mitigation' => 'None applicable.',
+            ],
+        ]);
+
+        $response->assertRedirect();
+        $this->assertSame('Community Reading Program', PraiseNomination::where('nominee_id', $nominee->id)->firstOrFail()->extra_fields['project_title']);
+    }
+
+    public function test_sti_innovations_and_publication_nominations_accept_their_extra_fields(): void
+    {
+        $nominator = $this->userWithPermission('rewards.nominate');
+
+        $innovations = PraiseAwardType::create(['code' => 'STI-INNOVATIONS', 'name' => 'STI Innovations']);
+        $innovations->criteria()->create(['label' => 'A', 'weight' => 100, 'sort_order' => 1]);
+        $nominee1 = User::factory()->create();
+        $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $innovations->id, 'nominee_id' => $nominee1->id, 'narrative_fields' => [],
+            'extra_fields' => ['title' => 'Better Process', 'description' => 'x', 'units_using' => 3, 'months_in_use' => 6, 'internal_development_certified' => true],
+        ])->assertRedirect();
+        $this->assertSame(3, PraiseNomination::where('nominee_id', $nominee1->id)->firstOrFail()->extra_fields['units_using']);
+
+        $publication = PraiseAwardType::create(['code' => 'PUBLICATION', 'name' => 'Publication']);
+        $publication->criteria()->create(['label' => 'A', 'weight' => 100, 'sort_order' => 1]);
+        $nominee2 = User::factory()->create();
+        $this->actingAs($nominator)->post(route('rewards.nominations.store'), [
+            'award_type_id' => $publication->id, 'nominee_id' => $nominee2->id, 'narrative_fields' => [],
+            'extra_fields' => [
+                'journal_title' => 'Journal of Testing', 'publisher' => 'Test Press', 'year' => 2026,
+                'authorship_role' => 'lead', 'abstract' => 'An abstract.',
+            ],
+        ])->assertRedirect();
+        $this->assertSame('Journal of Testing', PraiseNomination::where('nominee_id', $nominee2->id)->firstOrFail()->extra_fields['journal_title']);
+    }
 }

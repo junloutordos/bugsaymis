@@ -33,7 +33,10 @@ function submit(nomination) {
         <div class="flex items-center justify-between mb-3">
           <div>
             <div class="font-medium text-slate-800">{{ n.nominee?.name || 'Team nomination' }} — {{ n.award_type.name }}</div>
-            <div class="text-xs text-slate-500">{{ n.raters_complete }}/{{ n.award_type.min_evaluators }} raters complete</div>
+            <div class="text-xs text-slate-500" v-if="!n.composition_progress">{{ n.raters_complete }}/{{ n.award_type.min_evaluators }} raters complete</div>
+            <div class="text-xs text-slate-500 flex gap-3" v-else>
+              <span v-for="(p, role) in n.composition_progress" :key="role">{{ role.replace(/_/g, ' ') }}: {{ p.complete }}/{{ p.required }}</span>
+            </div>
           </div>
         </div>
 

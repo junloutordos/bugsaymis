@@ -50,6 +50,7 @@ class PraiseWorkflowService
                     'clearance_attested' => (bool) ($data['clearance_attested'] ?? false),
                     'cash_advance_attested' => (bool) ($data['cash_advance_attested'] ?? false),
                 ]),
+                'extra_fields' => $data['extra_fields'] ?? null,
                 'status' => PraiseNomination::STATUS_SUBMITTED,
                 'period' => $data['period'] ?? null,
             ]);
@@ -74,6 +75,18 @@ class PraiseWorkflowService
                 return $nomination;
             }
 
+            if ($nomination->awardType->isClassification()) {
+                $tier = $this->scoring->classify($nomination->awardType, $nomination->extra_fields ?? []);
+                $snapshot = array_merge($nomination->qualification_snapshot ?? [], [
+                    'classification_tier' => $tier['tier'] ?? null,
+                    'classification_value' => $tier['value'] ?? null,
+                ]);
+                $nomination->update(['status' => PraiseNomination::STATUS_EVALUATED, 'remarks' => $remarks, 'qualification_snapshot' => $snapshot]);
+                $this->log($nomination, $actor, 'screened_pass_classified', $remarks, PraiseNomination::STATUS_EVALUATED);
+
+                return $nomination;
+            }
+
             if ($nomination->awardType->isEligibilityOnly()) {
                 $nomination->update(['status' => PraiseNomination::STATUS_EVALUATED, 'remarks' => $remarks]);
                 $this->log($nomination, $actor, 'screened_pass_evaluation_waived', $remarks, PraiseNomination::STATUS_EVALUATED);
@@ -94,7 +107,18 @@ class PraiseWorkflowService
             throw ValidationException::withMessages(['status' => 'This nomination is not open for evaluation.']);
         }
 
-        if (! $rater->isPraiseCommitteeMember($nomination->level)) {
+        $awardType = $nomination->awardType;
+
+        if ($awardType->hasRaterComposition()) {
+            $specialistRoles = array_keys($awardType->rater_composition);
+            $hasMatchingSeat = count($specialistRoles) === 1
+                ? $rater->isPraiseSpecialistFor($awardType->id)
+                : collect($specialistRoles)->contains(fn ($role) => $rater->isPraiseSpecialistFor($awardType->id, $role));
+
+            if (! $hasMatchingSeat) {
+                throw ValidationException::withMessages(['rater' => 'Only a specialist committee seat for this award type may score this nomination.']);
+            }
+        } elseif (! $rater->isPraiseCommitteeMember($nomination->level)) {
             throw ValidationException::withMessages(['rater' => 'Only active PRAISE Committee members may score nominations.']);
         }
 
@@ -109,6 +133,7 @@ class PraiseWorkflowService
                     [
                         'score' => $row['score'],
                         'remarks' => $row['remarks'] ?? null,
+                        'rater_source' => $row['rater_source'] ?? null,
                     ]
                 );
             }
@@ -117,13 +142,19 @@ class PraiseWorkflowService
                 $nomination->update(['status' => PraiseNomination::STATUS_UNDER_EVALUATION]);
             }
 
-            $ratersComplete = $this->scoring->distinctRatersWhoScoredAllCriteria($nomination);
+            $nomination->refresh();
+            $awardType = $nomination->awardType;
+            $manualEntryReady = $this->scoring->manualEntryCriteriaComplete($nomination);
 
-            if ($ratersComplete >= $nomination->awardType->min_evaluators) {
+            $quorumMet = $awardType->hasRaterComposition()
+                ? $this->scoring->ratersMeetingComposition($nomination)['met']
+                : $this->scoring->distinctRatersWhoScoredAllCriteria($nomination) >= $awardType->min_evaluators;
+
+            if ($quorumMet && $manualEntryReady) {
                 $nomination->update(['status' => PraiseNomination::STATUS_EVALUATED]);
-                $this->log($nomination, $rater, 'evaluated', "Quorum met: {$ratersComplete} rater(s)", PraiseNomination::STATUS_EVALUATED);
+                $this->log($nomination, $rater, 'evaluated', 'Quorum and required manual entries complete', PraiseNomination::STATUS_EVALUATED);
             } else {
-                $this->log($nomination, $rater, 'evaluation_submitted', "{$ratersComplete}/{$nomination->awardType->min_evaluators} raters complete", $nomination->status);
+                $this->log($nomination, $rater, 'evaluation_submitted', 'Evaluation recorded; not yet complete', $nomination->status);
             }
 
             return $nomination->fresh();

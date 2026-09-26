@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PraiseCriterionScore extends Model
 {
-    protected $fillable = ['nomination_id', 'criterion_id', 'rater_id', 'score', 'remarks'];
+    protected $fillable = ['nomination_id', 'criterion_id', 'rater_id', 'score', 'remarks', 'rater_source'];
 
     protected $casts = ['score' => 'decimal:2'];
 

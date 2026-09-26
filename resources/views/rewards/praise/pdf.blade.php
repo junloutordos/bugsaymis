@@ -44,6 +44,20 @@
         </div>
     @endif
 
+    @php($extraFieldsPartial = [
+        'STI-PATENTS' => 'rewards.praise.partials.sti-patents',
+        'STI-INNOVATIONS' => 'rewards.praise.partials.sti-innovations',
+        'PUBLICATION' => 'rewards.praise.partials.publication',
+        'COMMUNITY-IMPACT' => 'rewards.praise.partials.community-impact',
+    ][$nomination->awardType->code] ?? null)
+    @if($extraFieldsPartial)
+        @include($extraFieldsPartial)
+    @endif
+
+    @if($nomination->awardType->isClassification())
+        @include('rewards.praise.partials.classification-result')
+    @endif
+
     @if($nomination->awardType->scoring_mode === 'scored' && $nomination->awardType->criteria->count())
         <table class="criteria">
             <thead>

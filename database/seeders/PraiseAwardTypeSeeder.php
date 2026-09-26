@@ -71,10 +71,42 @@ class PraiseAwardTypeSeeder extends Seeder
                 'campus_cash_prize_max' => 10000,
                 'campus_incentive_note' => 'Certificate or plaque',
                 'criteria' => [
-                    ['label' => 'Instructional Competence', 'weight' => 40, 'description' => 'Effectiveness of teaching methods, innovations in teaching practices, student mentoring and intervention activities.'],
-                    ['label' => 'Professional and Personal Qualities', 'weight' => 20, 'description' => 'Commitment to professional development, leadership in curriculum development and academic initiatives, ethics and integrity.'],
-                    ['label' => 'Community Involvement and Impact', 'weight' => 20, 'description' => 'Contributions to the PSHS System/Campus, outreach and extension programs, collaborations.'],
-                    ['label' => 'Scholarly Work and Achievements', 'weight' => 20, 'description' => 'Contributions to educational and/or STEM/Humanities research, awards and recognition, research and other scholarly work publications.'],
+                    ['label' => 'Teaching Effectiveness', 'weight' => 15, 'sub_criteria' => [
+                        'parent_label' => 'Instructional Competence', 'scoring_method' => 'rater_average', 'entry_mode' => 'manual_entry',
+                    ]],
+                    ['label' => 'Teaching Innovations', 'weight' => 15, 'sub_criteria' => [
+                        'parent_label' => 'Instructional Competence', 'scoring_method' => 'rater_average', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Student Mentoring', 'weight' => 10, 'sub_criteria' => [
+                        'parent_label' => 'Instructional Competence', 'scoring_method' => 'rater_average', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Ethics and Integrity', 'weight' => 5, 'sub_criteria' => [
+                        'parent_label' => 'Professional and Personal Qualities', 'scoring_method' => 'weighted_source_average', 'entry_mode' => 'manual_entry',
+                    ]],
+                    ['label' => 'Leadership', 'weight' => 10, 'sub_criteria' => [
+                        'parent_label' => 'Professional and Personal Qualities', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Professional Development', 'weight' => 5, 'sub_criteria' => [
+                        'parent_label' => 'Professional and Personal Qualities', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Outreach and Extension', 'weight' => 10, 'sub_criteria' => [
+                        'parent_label' => 'Community Involvement', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Contributions to PSHS/Campus', 'weight' => 10, 'sub_criteria' => [
+                        'parent_label' => 'Community Involvement', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Level of Education', 'weight' => 5, 'sub_criteria' => [
+                        'parent_label' => 'Scholarly Work', 'scoring_method' => 'point_lookup', 'entry_mode' => 'manual_entry',
+                    ]],
+                    ['label' => 'Research Engagement', 'weight' => 5, 'sub_criteria' => [
+                        'parent_label' => 'Scholarly Work', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Published Research', 'weight' => 5, 'sub_criteria' => [
+                        'parent_label' => 'Scholarly Work', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated',
+                    ]],
+                    ['label' => 'Awards and Recognition', 'weight' => 5, 'sub_criteria' => [
+                        'parent_label' => 'Scholarly Work', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated',
+                    ]],
                 ],
             ],
             [
@@ -164,6 +196,97 @@ class PraiseAwardTypeSeeder extends Seeder
                 'criteria' => [
                     ['label' => 'Student Evaluation', 'weight' => 50],
                     ['label' => 'Immediate Head Evaluation', 'weight' => 50],
+                ],
+            ],
+            [
+                'code' => 'STI-PATENTS',
+                'name' => 'STI Patents, Utility Models, and Industrial Designs Award',
+                'official_form_no' => 'PRAISE Nomination Form 7 (Part I)',
+                'min_years_employed' => 2,
+                'min_evaluators' => 1,
+                'campus_cash_prize_max' => 10000,
+                'campus_incentive_note' => 'Certificate or plaque',
+                'criteria' => [
+                    ['label' => 'Significance and Novelty of the Invention', 'weight' => 50],
+                    ['label' => 'Impact and Practical Application', 'weight' => 50],
+                ],
+            ],
+            [
+                'code' => 'STI-INNOVATIONS',
+                'name' => 'STI Innovations Award',
+                'official_form_no' => 'PRAISE Nomination Form 7 (Part II)',
+                'min_years_employed' => 2,
+                'min_evaluators' => 5,
+                'rater_composition' => ['end_user' => 2, 'tech_specialist' => 2, 'ci_admin_expert' => 1],
+                'campus_cash_prize_max' => 10000,
+                'campus_incentive_note' => 'Certificate or plaque',
+                'criteria' => [
+                    ['label' => 'Innovativeness and Originality', 'weight' => 40],
+                    ['label' => 'Efficiency and Cost-effectiveness', 'weight' => 25],
+                    ['label' => 'Applicability and Sustainability of Use', 'weight' => 20],
+                    ['label' => 'Extent of Adoption/Utilization', 'weight' => 15],
+                ],
+            ],
+            [
+                'code' => 'PUBLICATION',
+                'name' => 'Publication Award',
+                'official_form_no' => 'PRAISE Nomination Form 7 (Part III)',
+                'min_years_employed' => 2,
+                'min_evaluators' => 1,
+                'campus_cash_prize_max' => 10000,
+                'campus_incentive_note' => 'Certificate or plaque',
+                'criteria' => [
+                    ['label' => 'Quality and Rigor of Research', 'weight' => 50],
+                    ['label' => 'Relevance and Impact of Publication', 'weight' => 50],
+                ],
+            ],
+            [
+                'code' => 'RESEARCH-IMPACT',
+                'name' => 'Sinagtala Research Impact Award',
+                'official_form_no' => 'PRAISE Nomination Form 8 (Part I)',
+                'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION,
+                'min_years_employed' => 2,
+                'min_evaluators' => 0,
+                'classification_rule' => [
+                    'field' => 'h_index',
+                    'bands' => [
+                        ['min' => 1, 'max' => 3, 'label' => 'Emerging Researcher'],
+                        ['min' => 4, 'max' => 9, 'label' => 'Established Researcher'],
+                        ['min' => 10, 'max' => null, 'label' => 'Distinguished Researcher'],
+                    ],
+                ],
+                'campus_incentive_note' => 'Certificate or plaque, tiered by classification',
+                'criteria' => [],
+            ],
+            [
+                'code' => 'COMMUNITY-IMPACT',
+                'name' => 'Sinagtala Community Impact Award',
+                'official_form_no' => 'PRAISE Nomination Form 8 (Part II)',
+                'min_years_employed' => 2,
+                'min_evaluators' => 3,
+                'rater_composition' => ['community_impact_rater' => 3],
+                'campus_cash_prize_max' => 10000,
+                'campus_incentive_note' => 'Certificate or plaque',
+                'criteria' => [
+                    ['label' => 'Impact and Sustainability', 'weight' => 44.44],
+                    ['label' => 'Collaboration and Resource Efficiency', 'weight' => 22.22],
+                    ['label' => 'Scope, Duration, and Alignment', 'weight' => 16.67],
+                    ['label' => 'Ethical Standards', 'weight' => 16.67],
+                ],
+            ],
+            [
+                'code' => 'KAGADLINGAN',
+                'name' => 'KaGADlingan Award',
+                'official_form_no' => 'PRAISE Nomination Form 12',
+                'min_years_employed' => 2,
+                'min_evaluators' => 1,
+                'campus_cash_prize_max' => 10000,
+                'campus_incentive_note' => 'Certificate or plaque',
+                'criteria' => [
+                    ['label' => 'Relevance to GAD Mandate', 'weight' => 30, 'sub_criteria' => ['entry_mode' => 'manual_entry']],
+                    ['label' => 'Effectiveness of Implementation', 'weight' => 25],
+                    ['label' => 'Level of Participation and Collaboration', 'weight' => 20, 'sub_criteria' => ['entry_mode' => 'manual_entry']],
+                    ['label' => 'Sustainability and Institutionalization', 'weight' => 25, 'sub_criteria' => ['entry_mode' => 'manual_entry']],
                 ],
             ],
         ];

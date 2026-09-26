@@ -57,6 +57,8 @@ class PraiseCommitteeController extends Controller
             'user_id' => 'required|exists:users,id',
             'level' => 'required|in:campus,system',
             'seat' => 'required|string|max:255',
+            'award_type_id' => 'nullable|exists:praise_award_types,id',
+            'specialist_role' => 'nullable|string|max:100',
             'is_chairperson' => 'boolean',
             'is_secretariat' => 'boolean',
             'active_from' => 'required|date',

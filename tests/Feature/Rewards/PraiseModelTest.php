@@ -117,4 +117,52 @@ class PraiseModelTest extends TestCase
         $this->assertTrue($reward->nomination->is($nomination));
         $this->assertTrue($log->nomination->is($nomination));
     }
+
+    public function test_committee_member_can_be_scoped_to_a_specialist_seat(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'STI-INNOVATIONS-MT', 'name' => 'STI Innovations']);
+        $user = User::factory()->create();
+        PraiseCommitteeMember::create([
+            'user_id' => $user->id, 'level' => 'campus', 'seat' => 'STI Specialist',
+            'award_type_id' => $type->id, 'specialist_role' => 'end_user',
+            'active_from' => now()->subMonth()->toDateString(),
+        ]);
+
+        $this->assertTrue($user->isPraiseSpecialistFor($type->id, 'end_user'));
+        $this->assertFalse($user->isPraiseSpecialistFor($type->id, 'tech_specialist'));
+        $this->assertFalse($user->isPraiseCommitteeMember('campus'));
+    }
+
+    public function test_award_type_reports_classification_and_rater_composition(): void
+    {
+        $classified = PraiseAwardType::create([
+            'code' => 'RESEARCH-IMPACT-MT', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION,
+            'classification_rule' => ['field' => 'h_index', 'bands' => [['min' => 1, 'max' => 3, 'label' => 'Emerging Researcher']]],
+        ]);
+        $composed = PraiseAwardType::create([
+            'code' => 'STI-INNOVATIONS-MT2', 'name' => 'STI Innovations',
+            'rater_composition' => ['end_user' => 2, 'tech_specialist' => 2, 'ci_admin_expert' => 1],
+        ]);
+
+        $this->assertTrue($classified->isClassification());
+        $this->assertFalse($classified->hasRaterComposition());
+        $this->assertTrue($composed->hasRaterComposition());
+        $this->assertFalse($composed->isClassification());
+    }
+
+    public function test_criterion_reports_scoring_method_and_entry_mode_from_sub_criteria(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-MT', 'name' => 'Teaching']);
+        $default = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Plain', 'weight' => 50, 'sort_order' => 1]);
+        $leaf = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Leadership', 'weight' => 10, 'sort_order' => 2,
+            'sub_criteria' => ['parent_label' => 'Professional and Personal Qualities', 'scoring_method' => 'rank_normalized', 'entry_mode' => 'committee_rated'],
+        ]);
+
+        $this->assertSame('rater_average', $default->scoringMethod());
+        $this->assertSame('committee_rated', $default->entryMode());
+        $this->assertNull($default->parentLabel());
+        $this->assertSame('rank_normalized', $leaf->scoringMethod());
+        $this->assertSame('Professional and Personal Qualities', $leaf->parentLabel());
+    }
 }

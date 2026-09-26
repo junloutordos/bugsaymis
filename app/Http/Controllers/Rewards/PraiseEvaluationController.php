@@ -30,6 +30,9 @@ class PraiseEvaluationController extends Controller
                 $n->my_scores = $myScores;
                 $n->criterion_averages = $this->scoring->criterionAverages($n);
                 $n->raters_complete = $this->scoring->distinctRatersWhoScoredAllCriteria($n);
+                $n->composition_progress = $n->awardType->hasRaterComposition()
+                    ? $this->scoring->ratersMeetingComposition($n)['progress']
+                    : null;
 
                 return $n;
             });

@@ -72,11 +72,13 @@ class PraiseAwardTypeController extends Controller
             'official_form_no' => 'nullable|string|max:255',
             'level' => 'nullable|in:campus,system',
             'category' => 'nullable|in:individual,team',
-            'scoring_mode' => 'required|in:scored,eligibility_only',
+            'scoring_mode' => 'required|in:scored,eligibility_only,classification',
             'min_years_employed' => 'nullable|integer|min:0',
             'min_vs_rating_periods' => 'nullable|integer|min:0',
             'requires_clearance' => 'boolean',
             'min_evaluators' => 'nullable|integer|min:0',
+            'rater_composition' => 'nullable|array',
+            'classification_rule' => 'nullable|array',
             'campus_cash_prize_max' => 'nullable|numeric|min:0',
             'campus_incentive_note' => 'nullable|string|max:255',
             'is_active' => 'boolean',
@@ -84,6 +86,7 @@ class PraiseAwardTypeController extends Controller
             'criteria.*.label' => 'required_with:criteria|string|max:255',
             'criteria.*.description' => 'nullable|string',
             'criteria.*.weight' => 'required_with:criteria|numeric|min:0|max:100',
+            'criteria.*.sub_criteria' => 'nullable|array',
         ]);
 
         if ($data['scoring_mode'] === 'scored') {
@@ -107,6 +110,7 @@ class PraiseAwardTypeController extends Controller
                 'description' => $criterion['description'] ?? null,
                 'weight' => $criterion['weight'],
                 'sort_order' => $index + 1,
+                'sub_criteria' => $criterion['sub_criteria'] ?? null,
             ]);
         }
     }
