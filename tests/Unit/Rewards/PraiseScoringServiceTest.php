@@ -93,4 +93,41 @@ class PraiseScoringServiceTest extends TestCase
 
         $this->assertSame(0, $this->service()->distinctRatersWhoScoredAllCriteria($nomination));
     }
+
+    public function test_classify_returns_the_matching_band_label(): void
+    {
+        $type = PraiseAwardType::create([
+            'code' => 'RI-CLASSIFY-TEST', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION,
+            'classification_rule' => [
+                'field' => 'h_index',
+                'bands' => [
+                    ['min' => 1, 'max' => 3, 'label' => 'Emerging Researcher'],
+                    ['min' => 4, 'max' => 9, 'label' => 'Established Researcher'],
+                    ['min' => 10, 'max' => null, 'label' => 'Distinguished Researcher'],
+                ],
+            ],
+        ]);
+
+        $this->assertSame('Emerging Researcher', $this->service()->classify($type, ['h_index' => 2])['tier']);
+        $this->assertSame('Established Researcher', $this->service()->classify($type, ['h_index' => 9])['tier']);
+        $this->assertSame('Distinguished Researcher', $this->service()->classify($type, ['h_index' => 25])['tier']);
+    }
+
+    public function test_classify_returns_null_when_value_is_below_every_band_or_missing(): void
+    {
+        $type = PraiseAwardType::create([
+            'code' => 'RI-CLASSIFY-TEST2', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION,
+            'classification_rule' => ['field' => 'h_index', 'bands' => [['min' => 1, 'max' => 3, 'label' => 'Emerging Researcher']]],
+        ]);
+
+        $this->assertNull($this->service()->classify($type, ['h_index' => 0]));
+        $this->assertNull($this->service()->classify($type, []));
+    }
+
+    public function test_classify_returns_null_when_award_type_has_no_classification_rule(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'PLAIN-TEST', 'name' => 'Plain']);
+
+        $this->assertNull($this->service()->classify($type, ['h_index' => 5]));
+    }
 }

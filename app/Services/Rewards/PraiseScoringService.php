@@ -2,6 +2,7 @@
 
 namespace App\Services\Rewards;
 
+use App\Models\PraiseAwardType;
 use App\Models\PraiseNomination;
 
 class PraiseScoringService
@@ -14,6 +15,29 @@ class PraiseScoringService
             ->pluck('avg_score', 'criterion_id')
             ->map(fn ($v) => round((float) $v, 2))
             ->toArray();
+    }
+
+    public function classify(PraiseAwardType $awardType, array $extraFields): ?array
+    {
+        $rule = $awardType->classification_rule;
+        if (! $rule) {
+            return null;
+        }
+
+        $value = $extraFields[$rule['field']] ?? null;
+        if ($value === null) {
+            return null;
+        }
+
+        foreach ($rule['bands'] as $band) {
+            $min = $band['min'] ?? null;
+            $max = $band['max'] ?? null;
+            if (($min === null || $value >= $min) && ($max === null || $value <= $max)) {
+                return ['tier' => $band['label'], 'value' => $value, 'field' => $rule['field']];
+            }
+        }
+
+        return null;
     }
 
     public function weightedTotal(PraiseNomination $nomination): float
