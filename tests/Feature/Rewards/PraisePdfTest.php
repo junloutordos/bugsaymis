@@ -77,4 +77,60 @@ class PraisePdfTest extends TestCase
 
         Storage::disk('s3')->assertExists($path);
     }
+
+    public function test_pdf_view_renders_classification_result_for_a_classification_award(): void
+    {
+        $type = PraiseAwardType::create([
+            'code' => 'RI-PDF-TEST', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION,
+            'classification_rule' => ['field' => 'h_index', 'bands' => [['min' => 4, 'max' => 9, 'label' => 'Established Researcher']]],
+        ]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominee_id' => User::factory()->create()->id,
+            'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [],
+            'extra_fields' => ['h_index' => 6],
+            'qualification_snapshot' => ['classification_tier' => 'Established Researcher', 'classification_value' => 6],
+        ])->fresh(['awardType.criteria', 'nominee', 'nominator']);
+
+        $html = view('rewards.praise.pdf', ['nomination' => $nomination, 'criterionAverages' => [], 'weightedTotal' => 0])->render();
+
+        $this->assertStringContainsString('Established Researcher', $html);
+    }
+
+    public function test_pdf_view_renders_community_impact_project_data(): void
+    {
+        // Code must be the exact canonical 'COMMUNITY-IMPACT' -- pdf.blade.php selects the
+        // extra-fields partial by award code, not by scoring_mode or shape.
+        $type = PraiseAwardType::create(['code' => 'COMMUNITY-IMPACT', 'name' => 'Community Impact']);
+        $criterion = $type->criteria()->create(['label' => 'Impact and Sustainability', 'weight' => 100, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominee_id' => User::factory()->create()->id,
+            'nominated_by' => User::factory()->create()->id,
+            'narrative_fields' => [$criterion->id => 'Great project.'],
+            'extra_fields' => [
+                'project_title' => 'Community Reading Program',
+                'project_leader' => ['name' => 'Juan Dela Cruz', 'role' => 'Lead'],
+            ],
+        ])->fresh(['awardType.criteria', 'nominee', 'nominator']);
+
+        $html = view('rewards.praise.pdf', ['nomination' => $nomination, 'criterionAverages' => [], 'weightedTotal' => 0])->render();
+
+        $this->assertStringContainsString('Community Reading Program', $html);
+        $this->assertStringContainsString('Juan Dela Cruz', $html);
+    }
+
+    public function test_generates_a_pdf_for_a_classification_award_without_error(): void
+    {
+        Storage::fake('s3');
+
+        $type = PraiseAwardType::create(['code' => 'RI-PDF-TEST2', 'name' => 'Research Impact', 'scoring_mode' => PraiseAwardType::SCORING_CLASSIFICATION]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominee_id' => User::factory()->create()->id,
+            'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [],
+            'extra_fields' => ['h_index' => 6],
+        ]);
+
+        $path = $this->service()->generate($nomination);
+
+        Storage::disk('s3')->assertExists($path);
+    }
 }
