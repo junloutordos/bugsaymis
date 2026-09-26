@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rewards;
 
 use App\Models\Permission;
+use App\Models\PraiseAwardType;
 use App\Models\PraiseCommitteeMember;
 use App\Models\Role;
 use App\Models\User;
@@ -93,5 +94,24 @@ class PraiseCommitteeTest extends TestCase
 
         $response->assertRedirect();
         $this->assertDatabaseMissing('praise_committee_members', ['id' => $member->id]);
+    }
+
+    public function test_admin_can_add_a_specialist_committee_seat_scoped_to_an_award_type(): void
+    {
+        $admin = $this->userWithRole('HR');
+        $this->grant('HR', 'rewards.committee.manage');
+        $nominee = User::factory()->create();
+        $type = PraiseAwardType::create(['code' => 'STI-INNOVATIONS-CT', 'name' => 'STI Innovations']);
+
+        $response = $this->actingAs($admin)->post(route('rewards.committee.store'), [
+            'user_id' => $nominee->id, 'level' => 'campus', 'seat' => 'End User Specialist',
+            'award_type_id' => $type->id, 'specialist_role' => 'end_user',
+            'active_from' => now()->toDateString(),
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('praise_committee_members', [
+            'user_id' => $nominee->id, 'award_type_id' => $type->id, 'specialist_role' => 'end_user',
+        ]);
     }
 }
