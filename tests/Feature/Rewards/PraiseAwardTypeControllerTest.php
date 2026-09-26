@@ -151,6 +151,7 @@ class PraiseAwardTypeControllerTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        $this->assertSame(['end_user' => 2, 'tech_specialist' => 1], PraiseAwardType::where('code', 'COMP-NEW')->firstOrFail()->rater_composition);
+        // assertEquals, not assertSame: MySQL's JSON storage reorders object keys internally.
+        $this->assertEquals(['end_user' => 2, 'tech_specialist' => 1], PraiseAwardType::where('code', 'COMP-NEW')->firstOrFail()->rater_composition);
     }
 }
