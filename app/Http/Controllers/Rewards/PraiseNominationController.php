@@ -17,6 +17,7 @@ class PraiseNominationController extends Controller
     public function __construct(
         private PraiseWorkflowService $workflow,
         private PraisePdfService $pdf,
+        private \App\Services\Rewards\PraiseExtraFieldsValidationService $extraFieldsRules,
     ) {
     }
 
@@ -77,18 +78,21 @@ class PraiseNominationController extends Controller
     {
         $this->authorize('rewards.nominate');
 
-        $data = $request->validate([
+        $awardType = PraiseAwardType::findOrFail($request->input('award_type_id'));
+
+        $data = $request->validate(array_merge([
             'award_type_id' => 'required|exists:praise_award_types,id',
             'nominee_id' => 'nullable|exists:users,id',
             'team_members' => 'nullable|array',
             'team_members.*' => 'string|max:255',
             'narrative_fields' => 'nullable|array',
+            'extra_fields' => 'nullable|array',
             'period' => 'nullable|string|max:50',
             'supporting_documents' => 'nullable|array',
             'supporting_documents.*' => 'string',
             'clearance_attested' => 'boolean',
             'cash_advance_attested' => 'boolean',
-        ]);
+        ], $this->extraFieldsRules->rulesFor($awardType->code)));
 
         $this->workflow->submit($data, $request->user());
 
