@@ -36,6 +36,36 @@ class PraiseSchemaTest extends TestCase
         $this->assertTrue(Schema::hasColumns('praise_committee_members', ['user_id', 'level', 'seat', 'is_chairperson', 'active_from']));
     }
 
+    public function test_praise_committee_members_have_specialist_columns(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_committee_members', ['award_type_id', 'specialist_role']));
+    }
+
+    public function test_praise_award_types_have_phase_2_columns(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_award_types', ['rater_composition', 'classification_rule']));
+    }
+
+    public function test_scoring_mode_accepts_classification(): void
+    {
+        $id = DB::table('praise_award_types')->insertGetId([
+            'code' => 'CLASS-SCHEMA-TEST', 'name' => 'Classification Test', 'scoring_mode' => 'classification',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->assertDatabaseHas('praise_award_types', ['id' => $id, 'scoring_mode' => 'classification']);
+    }
+
+    public function test_praise_nominations_have_extra_fields_column(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_nominations', ['extra_fields']));
+    }
+
+    public function test_praise_criterion_scores_have_rater_source_column(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_criterion_scores', ['rater_source']));
+    }
+
     public function test_nominee_id_is_nullable_for_team_awards(): void
     {
         $typeId = DB::table('praise_award_types')->insertGetId([
