@@ -159,4 +159,85 @@ class PraiseScoringServiceTest extends TestCase
 
         $this->assertNull($this->service()->sourceAverage($nomination, $criterion->id, 'student'));
     }
+
+    public function test_rank_normalized_contribution_scales_by_cohort_max_within_the_same_period(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-RN-TEST', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Leadership', 'weight' => 10, 'sort_order' => 1,
+            'sub_criteria' => ['scoring_method' => 'rank_normalized'],
+        ]);
+        $nominee1 = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [], 'period' => 'CY2026']);
+        $nominee2 = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [], 'period' => 'CY2026']);
+        $rater = User::factory()->create();
+
+        PraiseCriterionScore::create(['nomination_id' => $nominee1->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater->id, 'score' => 40]);
+        PraiseCriterionScore::create(['nomination_id' => $nominee2->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater->id, 'score' => 80]);
+
+        // nominee1: 40/80 * 10 = 5.0; nominee2 (cohort max): 80/80 * 10 = 10.0
+        $this->assertSame(5.0, $this->service()->rankNormalizedContribution($nominee1->fresh(), $criterion));
+        $this->assertSame(10.0, $this->service()->rankNormalizedContribution($nominee2->fresh(), $criterion));
+    }
+
+    public function test_rank_normalized_contribution_ignores_nominations_from_other_periods(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-RN-TEST2', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Leadership', 'weight' => 10, 'sort_order' => 1,
+            'sub_criteria' => ['scoring_method' => 'rank_normalized'],
+        ]);
+        $thisPeriod = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [], 'period' => 'CY2026']);
+        $otherPeriod = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [], 'period' => 'CY2025']);
+        $rater = User::factory()->create();
+
+        PraiseCriterionScore::create(['nomination_id' => $thisPeriod->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater->id, 'score' => 40]);
+        PraiseCriterionScore::create(['nomination_id' => $otherPeriod->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater->id, 'score' => 100]);
+
+        // thisPeriod is the sole nominee in CY2026, so it IS its own cohort max: 40/40 * 10 = 10.0
+        $this->assertSame(10.0, $this->service()->rankNormalizedContribution($thisPeriod->fresh(), $criterion));
+    }
+
+    public function test_rank_normalized_contribution_is_zero_when_no_scores_exist_yet(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-RN-TEST3', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Leadership', 'weight' => 10, 'sort_order' => 1,
+            'sub_criteria' => ['scoring_method' => 'rank_normalized'],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $this->assertSame(0.0, $this->service()->rankNormalizedContribution($nomination, $criterion));
+    }
+
+    public function test_point_lookup_contribution_scales_the_point_value_out_of_five(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-PL-TEST', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Level of Education', 'weight' => 5, 'sort_order' => 1,
+            'sub_criteria' => ['scoring_method' => 'point_lookup'],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $rater = User::factory()->create();
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater->id, 'score' => 3]);
+
+        // 3/5 * 100 = 60%; 60% of 5% weight = 3.0
+        $this->assertSame(3.0, $this->service()->pointLookupContribution($nomination->fresh(), $criterion));
+    }
+
+    public function test_weighted_total_dispatches_by_scoring_method_per_criterion(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-MIX-TEST', 'name' => 'Teaching']);
+        $plain = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Innovations', 'weight' => 90, 'sort_order' => 1]);
+        $ranked = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Leadership', 'weight' => 10, 'sort_order' => 2,
+            'sub_criteria' => ['scoring_method' => 'rank_normalized'],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [], 'period' => 'CY2026']);
+        $rater = User::factory()->create();
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $plain->id, 'rater_id' => $rater->id, 'score' => 80]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $ranked->id, 'rater_id' => $rater->id, 'score' => 50]);
+
+        // plain: 80 * 0.90 = 72; ranked (sole nominee is its own max): 50/50 * 10 = 10; total = 82
+        $this->assertSame(82.0, $this->service()->weightedTotal($nomination->fresh(['awardType.criteria'])));
+    }
 }

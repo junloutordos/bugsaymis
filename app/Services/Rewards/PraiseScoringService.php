@@ -4,10 +4,13 @@ namespace App\Services\Rewards;
 
 use App\Models\PraiseAwardCriterion;
 use App\Models\PraiseAwardType;
+use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
 
 class PraiseScoringService
 {
+    private const POINT_LOOKUP_MAX = 5;
+
     public function criterionAverages(PraiseNomination $nomination): array
     {
         return $nomination->criterionScores()
@@ -59,14 +62,47 @@ class PraiseScoringService
         return round($student * 0.60 + $teacherAuh * 0.40, 2);
     }
 
+    public function rankNormalizedContribution(PraiseNomination $nomination, PraiseAwardCriterion $criterion): float
+    {
+        $ownAverage = $this->criterionAverages($nomination)[$criterion->id] ?? 0.0;
+
+        $maxAverage = PraiseCriterionScore::query()
+            ->join('praise_nominations', 'praise_nominations.id', '=', 'praise_criterion_scores.nomination_id')
+            ->where('praise_criterion_scores.criterion_id', $criterion->id)
+            ->where('praise_nominations.award_type_id', $nomination->award_type_id)
+            ->where('praise_nominations.period', $nomination->period)
+            ->selectRaw('praise_criterion_scores.nomination_id, AVG(praise_criterion_scores.score) as avg_score')
+            ->groupBy('praise_criterion_scores.nomination_id')
+            ->get()
+            ->max('avg_score');
+
+        if (! $maxAverage) {
+            return 0.0;
+        }
+
+        return round(($ownAverage / (float) $maxAverage) * (float) $criterion->weight, 2);
+    }
+
+    public function pointLookupContribution(PraiseNomination $nomination, PraiseAwardCriterion $criterion): float
+    {
+        $points = $this->criterionAverages($nomination)[$criterion->id] ?? 0.0;
+        $pct = ($points / self::POINT_LOOKUP_MAX) * 100;
+
+        return round($pct * ((float) $criterion->weight / 100), 2);
+    }
+
     public function weightedTotal(PraiseNomination $nomination): float
     {
         $averages = $this->criterionAverages($nomination);
         $total = 0.0;
 
         foreach ($nomination->awardType->criteria as $criterion) {
-            $avg = $averages[$criterion->id] ?? 0.0;
-            $total += $avg * ((float) $criterion->weight / 100);
+            $total += match ($criterion->scoringMethod()) {
+                'rank_normalized' => $this->rankNormalizedContribution($nomination, $criterion),
+                'point_lookup' => $this->pointLookupContribution($nomination, $criterion),
+                'weighted_source_average' => round($this->weightedSourceAverage($nomination, $criterion) * ((float) $criterion->weight / 100), 2),
+                default => ($averages[$criterion->id] ?? 0.0) * ((float) $criterion->weight / 100),
+            };
         }
 
         return round($total, 2);
