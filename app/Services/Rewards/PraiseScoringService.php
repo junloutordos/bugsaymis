@@ -4,6 +4,7 @@ namespace App\Services\Rewards;
 
 use App\Models\PraiseAwardCriterion;
 use App\Models\PraiseAwardType;
+use App\Models\PraiseCommitteeMember;
 use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
 
@@ -110,16 +111,68 @@ class PraiseScoringService
 
     public function distinctRatersWhoScoredAllCriteria(PraiseNomination $nomination): int
     {
-        $criterionCount = $nomination->awardType->criteria()->count();
-        if ($criterionCount === 0) {
+        $committeeRatedIds = $nomination->awardType->criteria->filter(fn ($c) => $c->entryMode() === 'committee_rated')->pluck('id');
+        if ($committeeRatedIds->isEmpty()) {
             return 0;
         }
 
         return $nomination->criterionScores()
+            ->whereIn('criterion_id', $committeeRatedIds)
+            ->selectRaw('rater_id, COUNT(DISTINCT criterion_id) as scored')
+            ->groupBy('rater_id')
+            ->havingRaw('COUNT(DISTINCT criterion_id) >= ?', [$committeeRatedIds->count()])
+            ->get()
+            ->count();
+    }
+
+    public function manualEntryCriteriaComplete(PraiseNomination $nomination): bool
+    {
+        $manualEntryCriteria = $nomination->awardType->criteria->filter(fn ($c) => $c->entryMode() === 'manual_entry');
+
+        foreach ($manualEntryCriteria as $criterion) {
+            if ($criterion->scoringMethod() === 'weighted_source_average') {
+                if ($this->sourceAverage($nomination, $criterion->id, 'student') === null
+                    || $this->sourceAverage($nomination, $criterion->id, 'teacher_auh') === null) {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (! $nomination->criterionScores()->where('criterion_id', $criterion->id)->exists()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function ratersMeetingComposition(PraiseNomination $nomination): array
+    {
+        $composition = $nomination->awardType->rater_composition ?? [];
+        $singleRole = count($composition) === 1;
+        $committeeRatedIds = $nomination->awardType->criteria->filter(fn ($c) => $c->entryMode() === 'committee_rated')->pluck('id');
+        $criterionCount = $committeeRatedIds->count();
+
+        $completeRaterIds = $nomination->criterionScores()
+            ->whereIn('criterion_id', $committeeRatedIds)
             ->selectRaw('rater_id, COUNT(DISTINCT criterion_id) as scored')
             ->groupBy('rater_id')
             ->havingRaw('COUNT(DISTINCT criterion_id) >= ?', [$criterionCount])
-            ->get()
-            ->count();
+            ->pluck('rater_id');
+
+        $progress = [];
+        $met = true;
+        foreach ($composition as $role => $required) {
+            $count = PraiseCommitteeMember::activeSpecialistsFor($nomination->award_type_id, $singleRole ? null : $role)
+                ->whereIn('user_id', $completeRaterIds)
+                ->count();
+            $progress[$role] = ['required' => $required, 'complete' => $count];
+            if ($count < $required) {
+                $met = false;
+            }
+        }
+
+        return ['met' => $met, 'progress' => $progress];
     }
 }

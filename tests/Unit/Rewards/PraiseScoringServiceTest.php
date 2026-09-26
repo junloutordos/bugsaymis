@@ -4,6 +4,7 @@ namespace Tests\Unit\Rewards;
 
 use App\Models\PraiseAwardCriterion;
 use App\Models\PraiseAwardType;
+use App\Models\PraiseCommitteeMember;
 use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
 use App\Models\User;
@@ -239,5 +240,102 @@ class PraiseScoringServiceTest extends TestCase
 
         // plain: 80 * 0.90 = 72; ranked (sole nominee is its own max): 50/50 * 10 = 10; total = 82
         $this->assertSame(82.0, $this->service()->weightedTotal($nomination->fresh(['awardType.criteria'])));
+    }
+
+    public function test_distinct_raters_who_scored_all_criteria_ignores_manual_entry_criteria(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'MIX-QUORUM-TEST', 'name' => 'Mix']);
+        $committeeRated = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'A', 'weight' => 90, 'sort_order' => 1]);
+        PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'B', 'weight' => 10, 'sort_order' => 2,
+            'sub_criteria' => ['entry_mode' => 'manual_entry'],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $rater = User::factory()->create();
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $committeeRated->id, 'rater_id' => $rater->id, 'score' => 80]);
+
+        // The rater scored the only committee-rated criterion (the manual_entry one doesn't count against them).
+        $this->assertSame(1, $this->service()->distinctRatersWhoScoredAllCriteria($nomination));
+    }
+
+    public function test_manual_entry_criteria_complete_requires_at_least_one_score_per_manual_criterion(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'MIX-MANUAL-TEST', 'name' => 'Mix']);
+        $manual = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Level of Education', 'weight' => 5, 'sort_order' => 1,
+            'sub_criteria' => ['scoring_method' => 'point_lookup', 'entry_mode' => 'manual_entry'],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $this->assertFalse($this->service()->manualEntryCriteriaComplete($nomination));
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $manual->id, 'rater_id' => User::factory()->create()->id, 'score' => 3]);
+        $this->assertTrue($this->service()->manualEntryCriteriaComplete($nomination->fresh()));
+    }
+
+    public function test_manual_entry_criteria_complete_requires_both_sources_for_weighted_source_average(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'MIX-MANUAL-TEST2', 'name' => 'Mix']);
+        $ethics = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Ethics', 'weight' => 5, 'sort_order' => 1,
+            'sub_criteria' => ['scoring_method' => 'weighted_source_average', 'entry_mode' => 'manual_entry'],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $this->assertFalse($this->service()->manualEntryCriteriaComplete($nomination));
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $ethics->id, 'rater_id' => User::factory()->create()->id, 'score' => 90, 'rater_source' => 'student']);
+        $this->assertFalse($this->service()->manualEntryCriteriaComplete($nomination->fresh()));
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $ethics->id, 'rater_id' => User::factory()->create()->id, 'score' => 80, 'rater_source' => 'teacher_auh']);
+        $this->assertTrue($this->service()->manualEntryCriteriaComplete($nomination->fresh()));
+    }
+
+    public function test_raters_meeting_composition_reports_progress_per_specialist_role(): void
+    {
+        $type = PraiseAwardType::create([
+            'code' => 'STI-COMP-TEST', 'name' => 'STI Innovations', 'rater_composition' => ['end_user' => 2, 'tech_specialist' => 1],
+        ]);
+        $criterion = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'A', 'weight' => 100, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $endUser1 = User::factory()->create();
+        PraiseCommitteeMember::create([
+            'user_id' => $endUser1->id, 'level' => 'campus', 'seat' => 'End User', 'award_type_id' => $type->id,
+            'specialist_role' => 'end_user', 'active_from' => now()->subDay()->toDateString(),
+        ]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $endUser1->id, 'score' => 80]);
+
+        $result = $this->service()->ratersMeetingComposition($nomination->fresh());
+
+        $this->assertFalse($result['met']);
+        $this->assertSame(1, $result['progress']['end_user']['complete']);
+        $this->assertSame(2, $result['progress']['end_user']['required']);
+        $this->assertSame(0, $result['progress']['tech_specialist']['complete']);
+    }
+
+    public function test_raters_meeting_composition_handles_a_single_undifferentiated_role(): void
+    {
+        $type = PraiseAwardType::create([
+            'code' => 'CI-COMP-TEST', 'name' => 'Community Impact', 'rater_composition' => ['community_impact_rater' => 2],
+        ]);
+        $criterion = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'A', 'weight' => 100, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $rater1 = User::factory()->create();
+        $rater2 = User::factory()->create();
+        foreach ([$rater1, $rater2] as $rater) {
+            PraiseCommitteeMember::create([
+                'user_id' => $rater->id, 'level' => 'campus', 'seat' => 'CI Rater', 'award_type_id' => $type->id,
+                'specialist_role' => null, 'active_from' => now()->subDay()->toDateString(),
+            ]);
+        }
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater1->id, 'score' => 80]);
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater2->id, 'score' => 90]);
+
+        $result = $this->service()->ratersMeetingComposition($nomination->fresh());
+
+        $this->assertTrue($result['met']);
+        $this->assertSame(2, $result['progress']['community_impact_rater']['complete']);
     }
 }
