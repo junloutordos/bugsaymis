@@ -165,4 +165,80 @@ class PraiseModelTest extends TestCase
         $this->assertSame('rank_normalized', $leaf->scoringMethod());
         $this->assertSame('Professional and Personal Qualities', $leaf->parentLabel());
     }
+
+    public function test_criterion_score_can_be_scored_by_a_student_instead_of_a_user(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-STUDENT-MT', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Teaching Effectiveness', 'weight' => 15, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $studentId = random_int(1000000, 9999999);
+        \Illuminate\Support\Facades\DB::table('students')->insert(['id' => $studentId, 'pisaysystemID' => "PS{$studentId}", 'firstname' => 'Test', 'lastname' => 'Student']);
+
+        $score = \App\Models\PraiseCriterionScore::create([
+            'nomination_id' => $nomination->id, 'criterion_id' => $criterion->id,
+            'rater_student_id' => $studentId, 'score' => 84, 'item_scores' => ['q1' => 4, 'q2' => 4],
+        ]);
+
+        $this->assertNull($score->rater_id);
+        $this->assertSame($studentId, $score->rater_student_id);
+        $this->assertSame(['q1' => 4, 'q2' => 4], $score->item_scores);
+    }
+
+    public function test_criterion_reports_participation_rule_from_sub_criteria(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-PR-MT', 'name' => 'Teaching']);
+        $percentage = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Teaching Effectiveness', 'weight' => 15, 'sort_order' => 1,
+            'sub_criteria' => ['participation_rule' => ['type' => 'percentage', 'value' => 10]],
+        ]);
+        $allRespondents = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Relevance to GAD Mandate', 'weight' => 30, 'sort_order' => 2,
+            'sub_criteria' => ['participation_rule' => ['type' => 'all_respondents']],
+        ]);
+        $default = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Plain', 'weight' => 55, 'sort_order' => 3]);
+
+        $this->assertSame(['type' => 'percentage', 'value' => 10], $percentage->participationRule());
+        $this->assertSame(['type' => 'all_respondents'], $allRespondents->participationRule());
+        $this->assertNull($default->participationRule());
+    }
+
+    public function test_praise_survey_question_belongs_to_a_criterion_and_can_carry_an_audience_tag(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'SURVEY-Q-MT', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Teaching Effectiveness', 'weight' => 15, 'sort_order' => 1]);
+
+        $question = \App\Models\PraiseSurveyQuestion::create(['criterion_id' => $criterion->id, 'label' => 'Explains lessons clearly', 'sort_order' => 1]);
+        $ethicsQuestion = \App\Models\PraiseSurveyQuestion::create(['criterion_id' => $criterion->id, 'label' => 'Is honest', 'audience' => 'teacher_auh', 'sort_order' => 1]);
+
+        $this->assertTrue($question->criterion->is($criterion));
+        $this->assertNull($question->audience);
+        $this->assertSame('teacher_auh', $ethicsQuestion->audience);
+    }
+
+    public function test_praise_survey_roster_relates_to_nomination_criterion_student_and_user(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'SURVEY-R-MT', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create(['award_type_id' => $type->id, 'label' => 'Teaching Effectiveness', 'weight' => 15, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $studentId = random_int(1000000, 9999999);
+        \Illuminate\Support\Facades\DB::table('students')->insert(['id' => $studentId, 'pisaysystemID' => "PS{$studentId}", 'firstname' => 'Test', 'lastname' => 'Student']);
+        $addedBy = User::factory()->create();
+
+        $roster = \App\Models\PraiseSurveyRoster::create([
+            'nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'respondent_type' => 'student',
+            'student_id' => $studentId, 'added_by' => $addedBy->id,
+        ]);
+
+        $this->assertTrue($roster->nomination->is($nomination));
+        $this->assertTrue($roster->criterion->is($criterion));
+        $this->assertSame($studentId, $roster->student_id);
+        $this->assertTrue($roster->addedBy->is($addedBy));
+        $this->assertSame('student', $roster->questionsAudience());
+
+        $staffRoster = \App\Models\PraiseSurveyRoster::create([
+            'nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'respondent_type' => 'user',
+            'user_id' => $addedBy->id, 'rater_source' => 'teacher_auh',
+        ]);
+        $this->assertSame('teacher_auh', $staffRoster->questionsAudience());
+    }
 }

@@ -37,4 +37,9 @@ class PraiseAwardCriterion extends Model
     {
         return $this->sub_criteria['parent_label'] ?? null;
     }
+
+    public function participationRule(): ?array
+    {
+        return $this->sub_criteria['participation_rule'] ?? null;
+    }
 }
