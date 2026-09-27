@@ -2127,6 +2127,19 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
     Route::post('/nominations/{praiseNomination}/evaluations', [\App\Http\Controllers\Rewards\PraiseEvaluationController::class, 'store'])
         ->name('evaluations.store');
 
+    // ── Survey Rosters (Phase 3) ──────────────────────────────────────────────
+    Route::get('/nominations/{praiseNomination}/surveys', [\App\Http\Controllers\Rewards\PraiseSurveyRosterController::class, 'index'])
+        ->name('surveys.index');
+    Route::post('/nominations/{praiseNomination}/surveys/{criterion}/respondents', [\App\Http\Controllers\Rewards\PraiseSurveyRosterController::class, 'storeRespondent'])
+        ->name('surveys.respondents.store');
+    Route::delete('/survey-rosters/{praiseSurveyRoster}', [\App\Http\Controllers\Rewards\PraiseSurveyRosterController::class, 'destroyRespondent'])
+        ->name('survey-rosters.destroy');
+
+    // ── My Surveys (staff respondents) ────────────────────────────────────────
+    Route::get('/my-surveys', [\App\Http\Controllers\Rewards\MySurveysController::class, 'index'])->name('my-surveys.index');
+    Route::get('/my-surveys/{praiseSurveyRoster}', [\App\Http\Controllers\Rewards\MySurveysController::class, 'show'])->name('my-surveys.show');
+    Route::post('/my-surveys/{praiseSurveyRoster}', [\App\Http\Controllers\Rewards\MySurveysController::class, 'submit'])->name('my-surveys.submit');
+
     // ── Approvals ─────────────────────────────────────────────────────────────
     Route::get('/approvals', [\App\Http\Controllers\Rewards\PraiseApprovalController::class, 'index'])
         ->name('approvals.index');
