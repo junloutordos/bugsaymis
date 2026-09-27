@@ -2,6 +2,7 @@
 
 namespace App\Services\Rewards;
 
+use App\Models\PraiseAppeal;
 use App\Models\PraiseAwardType;
 use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
@@ -288,6 +289,78 @@ class PraiseWorkflowService
             $this->log($forward->nomination, $chair, "system_{$decision}", $remarks, $forward->nomination->status);
 
             return $forward->fresh();
+        });
+    }
+
+    public function fileAppeal(PraiseNomination $nomination, string $scope, string $reason, User $filedBy): PraiseAppeal
+    {
+        if ($scope === 'campus') {
+            if (! in_array($nomination->status, [PraiseNomination::STATUS_SCREENED_FAIL, PraiseNomination::STATUS_REJECTED], true)) {
+                throw ValidationException::withMessages(['status' => 'Only a screened-fail or rejected nomination can be appealed at the campus level.']);
+            }
+        } elseif ($scope === 'system') {
+            $forward = PraiseSystemForward::where('nomination_id', $nomination->id)->first();
+            if (! $forward || $forward->status !== 'rejected') {
+                throw ValidationException::withMessages(['status' => 'Only a System-level-rejected nomination can be appealed at the system level.']);
+            }
+        } else {
+            throw ValidationException::withMessages(['scope' => 'Invalid appeal scope.']);
+        }
+
+        if (PraiseAppeal::where('nomination_id', $nomination->id)->where('scope', $scope)->where('status', 'pending')->exists()) {
+            throw ValidationException::withMessages(['nomination' => 'An appeal for this decision is already pending.']);
+        }
+
+        return DB::transaction(function () use ($nomination, $scope, $reason, $filedBy) {
+            $appeal = PraiseAppeal::create([
+                'nomination_id' => $nomination->id,
+                'scope' => $scope,
+                'filed_by' => $filedBy->id,
+                'filed_at' => now(),
+                'reason' => $reason,
+                'status' => 'pending',
+            ]);
+
+            $this->log($nomination, $filedBy, "appeal_filed_{$scope}", $reason, $nomination->status);
+
+            return $appeal;
+        });
+    }
+
+    public function decideAppeal(PraiseAppeal $appeal, string $decision, ?string $remarks, User $chair): PraiseAppeal
+    {
+        if (! in_array($decision, ['denied', 'granted'], true)) {
+            throw ValidationException::withMessages(['decision' => 'Invalid decision.']);
+        }
+
+        if (! $chair->isPraiseCommitteeChair($appeal->scope)) {
+            throw ValidationException::withMessages(['chair' => 'Only the relevant PRAISE Committee chairperson may decide this appeal.']);
+        }
+
+        return DB::transaction(function () use ($appeal, $decision, $remarks, $chair) {
+            $appeal->update([
+                'status' => $decision,
+                'decided_by' => $chair->id,
+                'decided_at' => now(),
+                'decision_remarks' => $remarks,
+            ]);
+
+            $nomination = $appeal->nomination;
+
+            if ($decision === 'granted') {
+                if ($appeal->scope === 'campus') {
+                    $reopenedStatus = $nomination->status === PraiseNomination::STATUS_SCREENED_FAIL
+                        ? PraiseNomination::STATUS_SUBMITTED
+                        : PraiseNomination::STATUS_EVALUATED;
+                    $nomination->update(['status' => $reopenedStatus]);
+                } else {
+                    PraiseSystemForward::where('nomination_id', $nomination->id)->update(['status' => 'submitted']);
+                }
+            }
+
+            $this->log($nomination, $chair, "appeal_{$decision}", $remarks, $nomination->fresh()->status);
+
+            return $appeal->fresh();
         });
     }
 
