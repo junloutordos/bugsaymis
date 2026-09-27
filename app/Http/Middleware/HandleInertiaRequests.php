@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\AppVersion;
+use App\Models\NoticeAcknowledgment;
 use App\Models\Borrowing;
 use App\Models\Committee;
 use App\Models\Consultation;
@@ -355,15 +356,16 @@ class HandleInertiaRequests extends Middleware
                     return 0;
                 }
             },
-            'appVersion' => function () {
+            'appVersion' => function () use ($request) {
                 try {
-                    return Cache::remember('app.version', 3600, function () {
+                    $data = Cache::remember('app.version', 3600, function () {
                         $versions = AppVersion::where('is_visible', true)
                             ->orderBy('date', 'desc')->orderBy('id', 'desc')->get();
                         $current = $versions->firstWhere('is_current', true) ?? $versions->first();
 
                         return [
                             'current' => $current?->version ?? '1.0.0',
+                            'currentId' => $current?->id,
                             'history' => $versions->map(fn ($v) => [
                                 'id' => $v->id,
                                 'version' => $v->version,
@@ -373,8 +375,28 @@ class HandleInertiaRequests extends Middleware
                             ])->values()->toArray(),
                         ];
                     });
+
+                    $user = $request->user();
+                    $unseen = null;
+                    if ($user && $data['currentId']) {
+                        $seen = NoticeAcknowledgment::where('notice_type', AppVersion::class)
+                            ->where('notice_id', $data['currentId'])
+                            ->where('recipient_type', get_class($user))
+                            ->where('recipient_id', $user->id)
+                            ->exists();
+
+                        if (! $seen) {
+                            $unseen = collect($data['history'])->firstWhere('id', $data['currentId']);
+                        }
+                    }
+
+                    return [
+                        'current' => $data['current'],
+                        'history' => $data['history'],
+                        'unseen' => $unseen,
+                    ];
                 } catch (\Throwable $e) {
-                    return ['current' => '1.0.0', 'history' => []];
+                    return ['current' => '1.0.0', 'history' => [], 'unseen' => null];
                 }
             },
             'atlasGoVersion' => config('atlasgo.mobile_version'),

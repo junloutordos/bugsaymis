@@ -377,7 +377,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     // ── Notices (Announcements + Emergency Alerts, unified read-tracking) ─────
     Route::get('/notices/pending', [\App\Http\Controllers\NoticeController::class, 'pending'])->name('notices.pending');
     Route::post('/notices/{type}/{id}/acknowledge', [\App\Http\Controllers\NoticeController::class, 'acknowledge'])
-        ->whereIn('type', ['announcement', 'emergency-alert'])
+        ->whereIn('type', ['announcement', 'emergency-alert', 'app-version'])
         ->whereNumber('id')
         ->name('notices.acknowledge');
 

@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AppVersion;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AppVersionsWhatsNewTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeCurrentVersion(array $overrides = []): AppVersion
+    {
+        AppVersion::query()->update(['is_current' => false]);
+
+        return AppVersion::create(array_merge([
+            'version'    => '2.99.999',
+            'date'       => now()->toDateString(),
+            'remarks'    => 'Test release',
+            'changes'    => ['features' => ['A new thing'], 'fixes' => [], 'improvements' => []],
+            'is_current' => true,
+            'is_visible' => true,
+        ], $overrides));
+    }
+
+    public function test_dashboard_shares_the_current_version_as_unseen_for_a_user_who_has_not_acknowledged_it(): void
+    {
+        $version = $this->makeCurrentVersion();
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('appVersion.unseen.version', $version->version)
+        );
+    }
+
+    public function test_dashboard_shares_no_unseen_version_once_the_user_has_acknowledged_it(): void
+    {
+        $version = $this->makeCurrentVersion();
+        $user = User::factory()->create();
+        $version->acknowledgeFor($user);
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('appVersion.unseen', null)
+        );
+    }
+
+    public function test_posting_to_the_notices_acknowledge_endpoint_with_app_version_type_marks_it_seen(): void
+    {
+        $version = $this->makeCurrentVersion();
+        $user = User::factory()->create();
+
+        $this->assertFalse($version->isAcknowledgedBy($user));
+
+        $response = $this->actingAs($user)
+            ->postJson(route('notices.acknowledge', ['type' => 'app-version', 'id' => $version->id]));
+
+        $response->assertOk();
+        $this->assertTrue($version->fresh()->isAcknowledgedBy($user));
+    }
+
+    public function test_acknowledging_a_non_visible_app_version_returns_not_found(): void
+    {
+        $version = $this->makeCurrentVersion(['is_visible' => false]);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)
+            ->postJson(route('notices.acknowledge', ['type' => 'app-version', 'id' => $version->id]));
+
+        $response->assertNotFound();
+    }
+}

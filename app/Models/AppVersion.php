@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\HasNoticeAcknowledgments;
 use Illuminate\Database\Eloquent\Model;
 
 class AppVersion extends Model
 {
+    use HasNoticeAcknowledgments;
+
     protected $fillable = ['version', 'date', 'remarks', 'changes', 'is_current', 'is_visible'];
 
     protected $casts = [

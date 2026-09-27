@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Administration\Announcement;
+use App\Models\AppVersion;
 use App\Models\Sos\EmergencyAlert;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,6 +51,7 @@ class NoticeController extends Controller
         $notice = match ($type) {
             'announcement'    => Announcement::visibleTo($user)->findOrFail($id),
             'emergency-alert' => EmergencyAlert::visibleTo($user)->findOrFail($id),
+            'app-version'     => AppVersion::where('is_visible', true)->findOrFail($id),
             default           => abort(404),
         };
 
