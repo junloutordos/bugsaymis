@@ -2006,7 +2006,7 @@ class MySurveysControllerTest extends TestCase
 
     private function pendingRoster(User $respondent): PraiseSurveyRoster
     {
-        $type = PraiseAwardType::create(['code' => 'KAGADLINGAN', 'name' => 'KaGADlingan', 'min_evaluators' => 1]);
+        $type = PraiseAwardType::create(['code' => 'KAGADLINGAN-' . uniqid(), 'name' => 'KaGADlingan', 'min_evaluators' => 1]);
         $criterion = $type->criteria()->create([
             'label' => 'Relevance to GAD Mandate', 'weight' => 100, 'sort_order' => 1,
             'sub_criteria' => ['entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'all_respondents']],
