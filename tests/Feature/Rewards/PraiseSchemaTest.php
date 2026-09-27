@@ -153,4 +153,43 @@ class PraiseSchemaTest extends TestCase
             'nomination_id', 'criterion_id', 'respondent_type', 'student_id', 'user_id', 'rater_source', 'added_by',
         ]));
     }
+
+    public function test_praise_system_forwards_table_exists(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_system_forwards', [
+            'nomination_id', 'forwarded_by', 'forwarded_at', 'status', 'decided_by', 'decided_at', 'remarks',
+        ]));
+    }
+
+    public function test_praise_appeals_table_exists(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_appeals', [
+            'nomination_id', 'scope', 'filed_by', 'filed_at', 'reason', 'status', 'decided_by', 'decided_at', 'decision_remarks',
+        ]));
+    }
+
+    public function test_a_nomination_can_only_be_forwarded_once(): void
+    {
+        $type = DB::table('praise_award_types')->insertGetId([
+            'code' => 'FORWARD-UNIQUE-TEST', 'name' => 'Forward Unique Test', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $userId = DB::table('users')->insertGetId([
+            'name' => 'Forwarder', 'email' => 'forward-unique-test@example.com', 'password' => bcrypt('secret'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $nominationId = DB::table('praise_nominations')->insertGetId([
+            'award_type_id' => $type, 'nominated_by' => $userId, 'narrative_fields' => json_encode([]),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('praise_system_forwards')->insert([
+            'nomination_id' => $nominationId, 'forwarded_by' => $userId, 'forwarded_at' => now(),
+            'status' => 'submitted', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->expectException(QueryException::class);
+        DB::table('praise_system_forwards')->insert([
+            'nomination_id' => $nominationId, 'forwarded_by' => $userId, 'forwarded_at' => now(),
+            'status' => 'submitted', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
 }
