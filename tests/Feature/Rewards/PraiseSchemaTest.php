@@ -110,4 +110,47 @@ class PraiseSchemaTest extends TestCase
             'incentive_type' => 'certificate', 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
+
+    public function test_praise_criterion_scores_have_phase_3_survey_columns(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_criterion_scores', ['rater_student_id', 'item_scores']));
+    }
+
+    public function test_rater_id_is_nullable_on_praise_criterion_scores(): void
+    {
+        $type = DB::table('praise_award_types')->insertGetId([
+            'code' => 'RATER-NULL-TEST', 'name' => 'Rater Null Test', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $criterion = DB::table('praise_award_criteria')->insertGetId([
+            'award_type_id' => $type, 'label' => 'A', 'weight' => 100, 'sort_order' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $userId = DB::table('users')->insertGetId([
+            'name' => 'Nominator', 'email' => 'schema-rater-null@example.com', 'password' => bcrypt('secret'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $nominationId = DB::table('praise_nominations')->insertGetId([
+            'award_type_id' => $type, 'nominated_by' => $userId, 'narrative_fields' => json_encode([]),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $id = DB::table('praise_criterion_scores')->insertGetId([
+            'nomination_id' => $nominationId, 'criterion_id' => $criterion, 'rater_id' => null,
+            'rater_student_id' => 555, 'score' => 88, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->assertDatabaseHas('praise_criterion_scores', ['id' => $id, 'rater_id' => null, 'rater_student_id' => 555]);
+    }
+
+    public function test_praise_survey_questions_table_exists(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_survey_questions', ['criterion_id', 'label', 'sort_order', 'audience']));
+    }
+
+    public function test_praise_survey_rosters_table_exists(): void
+    {
+        $this->assertTrue(Schema::hasColumns('praise_survey_rosters', [
+            'nomination_id', 'criterion_id', 'respondent_type', 'student_id', 'user_id', 'rater_source', 'added_by',
+        ]));
+    }
 }
