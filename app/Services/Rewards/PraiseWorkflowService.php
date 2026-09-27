@@ -6,6 +6,7 @@ use App\Models\PraiseAwardType;
 use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
 use App\Models\PraiseSurveyRoster;
+use App\Models\PraiseSystemForward;
 use App\Models\RecognitionLog;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -235,6 +236,58 @@ class PraiseWorkflowService
             $this->log($nomination, $chair, $decision, $remarks, $newStatus);
 
             return $nomination;
+        });
+    }
+
+    public function forwardToSystem(PraiseNomination $nomination, User $forwarder): PraiseSystemForward
+    {
+        if ($nomination->level !== 'campus' || $nomination->status !== PraiseNomination::STATUS_APPROVED) {
+            throw ValidationException::withMessages(['status' => 'Only an approved campus-level nomination can be forwarded to the System level.']);
+        }
+
+        if (PraiseSystemForward::where('nomination_id', $nomination->id)->exists()) {
+            throw ValidationException::withMessages(['nomination' => 'This nomination has already been forwarded.']);
+        }
+
+        if (! $forwarder->isPraiseCommitteeChair('campus') && ! $forwarder->isPraiseCommitteeSecretariat('campus')) {
+            throw ValidationException::withMessages(['forwarder' => 'Only the PRAISE Committee chairperson or secretariat may forward a nomination.']);
+        }
+
+        return DB::transaction(function () use ($nomination, $forwarder) {
+            $forward = PraiseSystemForward::create([
+                'nomination_id' => $nomination->id,
+                'forwarded_by' => $forwarder->id,
+                'forwarded_at' => now(),
+                'status' => 'submitted',
+            ]);
+
+            $this->log($nomination, $forwarder, 'forwarded_to_system', null, $nomination->status);
+
+            return $forward;
+        });
+    }
+
+    public function decideSystemForward(PraiseSystemForward $forward, string $decision, ?string $remarks, User $chair): PraiseSystemForward
+    {
+        if (! in_array($decision, ['approved', 'rejected', 'deferred'], true)) {
+            throw ValidationException::withMessages(['decision' => 'Invalid decision.']);
+        }
+
+        if (! $chair->isPraiseCommitteeChair('system')) {
+            throw ValidationException::withMessages(['chair' => 'Only the System-level PRAISE Committee chairperson may decide a forwarded nomination.']);
+        }
+
+        return DB::transaction(function () use ($forward, $decision, $remarks, $chair) {
+            $forward->update([
+                'status' => $decision,
+                'decided_by' => $chair->id,
+                'decided_at' => now(),
+                'remarks' => $remarks,
+            ]);
+
+            $this->log($forward->nomination, $chair, "system_{$decision}", $remarks, $forward->nomination->status);
+
+            return $forward->fresh();
         });
     }
 
