@@ -2997,6 +2997,10 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
 
         Route::post('/sos/trigger', [\App\Http\Controllers\StudentPortal\SosAlertController::class, 'trigger'])->name('sos.trigger');
 
+        Route::get('/praise-surveys', [\App\Http\Controllers\StudentPortal\PraiseSurveyController::class, 'index'])->name('praise-surveys.index');
+        Route::get('/praise-surveys/{praiseSurveyRoster}', [\App\Http\Controllers\StudentPortal\PraiseSurveyController::class, 'show'])->name('praise-surveys.show');
+        Route::post('/praise-surveys/{praiseSurveyRoster}', [\App\Http\Controllers\StudentPortal\PraiseSurveyController::class, 'submit'])->name('praise-surveys.submit');
+
         Route::get('/profile',                   [\App\Http\Controllers\StudentPortal\ProfileController::class, 'show'])->name('profile');
         Route::post('/profile/{section}',        [\App\Http\Controllers\StudentPortal\ProfileController::class, 'saveSection'])->name('profile.save')
             ->where('section', 'academic|activities|social|career|residence|health');
