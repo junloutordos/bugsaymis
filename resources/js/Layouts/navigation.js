@@ -1022,6 +1022,20 @@ export const menuItems = [
         permissions: ["rewards.view"],
       },
       {
+        label: "System-Level Review",
+        routeName: "rewards.system-forwards.index",
+        href: route("rewards.system-forwards.index"),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["rewards.approve"],
+      },
+      {
+        label: "Appeals",
+        routeName: "rewards.appeals.index",
+        href: route("rewards.appeals.index"),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["rewards.approve"],
+      },
+      {
         label: "My Recognitions",
         routeName: "rewards.my-recognitions",
         href: route("rewards.my-recognitions"),
