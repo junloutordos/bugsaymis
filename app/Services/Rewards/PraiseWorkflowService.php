@@ -5,6 +5,7 @@ namespace App\Services\Rewards;
 use App\Models\PraiseAwardType;
 use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
+use App\Models\PraiseSurveyRoster;
 use App\Models\RecognitionLog;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -143,22 +144,78 @@ class PraiseWorkflowService
             }
 
             $nomination->refresh();
-            $awardType = $nomination->awardType;
-            $manualEntryReady = $this->scoring->manualEntryCriteriaComplete($nomination);
-
-            $quorumMet = $awardType->hasRaterComposition()
-                ? $this->scoring->ratersMeetingComposition($nomination)['met']
-                : $this->scoring->distinctRatersWhoScoredAllCriteria($nomination) >= $awardType->min_evaluators;
-
-            if ($quorumMet && $manualEntryReady) {
-                $nomination->update(['status' => PraiseNomination::STATUS_EVALUATED]);
-                $this->log($nomination, $rater, 'evaluated', 'Quorum and required manual entries complete', PraiseNomination::STATUS_EVALUATED);
-            } else {
+            if (! $this->maybeAdvanceToEvaluated($nomination, $rater)) {
                 $this->log($nomination, $rater, 'evaluation_submitted', 'Evaluation recorded; not yet complete', $nomination->status);
             }
 
             return $nomination->fresh();
         });
+    }
+
+    private function maybeAdvanceToEvaluated(PraiseNomination $nomination, ?User $actor): bool
+    {
+        if (! in_array($nomination->status, [PraiseNomination::STATUS_SCREENED_PASS, PraiseNomination::STATUS_UNDER_EVALUATION], true)) {
+            return false;
+        }
+
+        $awardType = $nomination->awardType;
+        $manualEntryReady = $this->scoring->manualEntryCriteriaComplete($nomination);
+
+        $quorumMet = $awardType->hasRaterComposition()
+            ? $this->scoring->ratersMeetingComposition($nomination)['met']
+            : $this->scoring->distinctRatersWhoScoredAllCriteria($nomination) >= $awardType->min_evaluators;
+
+        if ($quorumMet && $manualEntryReady) {
+            $nomination->update(['status' => PraiseNomination::STATUS_EVALUATED]);
+            $this->log($nomination, $actor, 'evaluated', 'Quorum and required manual entries complete', PraiseNomination::STATUS_EVALUATED);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public function recordSurveyResponse(PraiseSurveyRoster $roster, array $itemScores, ?string $remarks = null): PraiseCriterionScore
+    {
+        $nomination = $roster->nomination;
+
+        if (! in_array($nomination->status, [PraiseNomination::STATUS_SCREENED_PASS, PraiseNomination::STATUS_UNDER_EVALUATION], true)) {
+            throw ValidationException::withMessages(['status' => 'This nomination is not open for evaluation.']);
+        }
+
+        return DB::transaction(function () use ($roster, $itemScores, $remarks) {
+            $score = PraiseCriterionScore::updateOrCreate(
+                [
+                    'nomination_id' => $roster->nomination_id,
+                    'criterion_id' => $roster->criterion_id,
+                    'rater_id' => $roster->respondent_type === 'user' ? $roster->user_id : null,
+                    'rater_student_id' => $roster->respondent_type === 'student' ? $roster->student_id : null,
+                ],
+                [
+                    'item_scores' => $itemScores,
+                    'score' => $this->normalizeLikertAverage($itemScores),
+                    'rater_source' => $roster->rater_source,
+                    'remarks' => $remarks,
+                ]
+            );
+
+            $nomination = $roster->nomination()->first();
+            $actor = $roster->respondent_type === 'user' ? $roster->user()->first() : null;
+            $this->maybeAdvanceToEvaluated($nomination, $actor);
+
+            return $score;
+        });
+    }
+
+    public function normalizeLikertAverage(array $itemScores): float
+    {
+        if (empty($itemScores)) {
+            return 0.0;
+        }
+
+        $avg = array_sum($itemScores) / count($itemScores);
+
+        return round((($avg - 1) / 4) * 100, 2);
     }
 
     public function decide(PraiseNomination $nomination, string $decision, ?string $remarks, User $chair): PraiseNomination
@@ -208,11 +265,11 @@ class PraiseWorkflowService
         return $paths;
     }
 
-    private function log(PraiseNomination $nomination, User $actor, string $action, ?string $notes, string $statusSnapshot): void
+    private function log(PraiseNomination $nomination, ?User $actor, string $action, ?string $notes, string $statusSnapshot): void
     {
         RecognitionLog::create([
             'nomination_id' => $nomination->id,
-            'actor_id' => $actor->id,
+            'actor_id' => $actor?->id,
             'action' => $action,
             'notes' => $notes,
             'status_snapshot' => $statusSnapshot,

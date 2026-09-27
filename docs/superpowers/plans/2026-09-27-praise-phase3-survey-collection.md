@@ -1206,7 +1206,7 @@ class PraiseSurveyResponseTest extends TestCase
         $this->assertNull($score->rater_id);
         $this->assertSame($studentId, $score->rater_student_id);
         $this->assertSame([4, 5, 4, 5, 4], $score->item_scores);
-        $this->assertEqualsWithDelta(80.0, (float) $score->score, 0.5);
+        $this->assertEqualsWithDelta(85.0, (float) $score->score, 0.5);
     }
 
     public function test_student_survey_response_can_advance_nomination_to_evaluated_with_no_named_actor_in_the_log(): void
