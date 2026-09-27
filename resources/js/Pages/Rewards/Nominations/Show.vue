@@ -21,6 +21,9 @@ function submitScreen(decision) {
         <a :href="route('rewards.nominations.pdf', nomination.id)" target="_blank" class="inline-block mt-3 text-sm text-indigo-600 hover:text-indigo-700 font-medium">
           Download PDF
         </a>
+        <a :href="route('rewards.surveys.index', nomination.id)" class="inline-block mt-3 ml-4 text-sm text-indigo-600 hover:text-indigo-700 font-medium">
+          Manage Survey Rosters
+        </a>
 
         <div v-if="nomination.qualification_snapshot" class="mt-4 grid grid-cols-2 gap-2 text-xs">
           <div :class="nomination.qualification_snapshot.years_employed_ok ? 'text-green-700' : 'text-red-700'">

@@ -1029,6 +1029,13 @@ export const menuItems = [
         permissions: ["rewards.view"],
       },
       {
+        label: "My PRAISE Surveys",
+        routeName: "rewards.my-surveys.index",
+        href: route("rewards.my-surveys.index"),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["rewards.view"],
+      },
+      {
         label: "Reports",
         routeName: "rewards.reports",
         href: route("rewards.reports"),
