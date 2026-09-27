@@ -17,6 +17,7 @@ import ActingAsBanner from '@/Components/Layout/ActingAsBanner.vue';
 import ReportDateRangeModal from '@/Components/Layout/ReportDateRangeModal.vue';
 import SessionExpiredOverlay from '@/Components/Layout/SessionExpiredOverlay.vue';
 import VersionHistoryModal from '@/Components/Layout/VersionHistoryModal.vue';
+import WhatsNewModal from '@/Components/Layout/WhatsNewModal.vue';
 import SignatureSetupModal from '@/Components/Layout/SignatureSetupModal.vue';
 import EmployeeIdSetupModal from '@/Components/Layout/EmployeeIdSetupModal.vue';
 import EssentialInfoSetupModal from '@/Components/Layout/EssentialInfoSetupModal.vue';
@@ -815,6 +816,8 @@ watch(() => page.url, async () => {
       :is-admin="isAdmin"
       @close="showVersionModal = false"
     />
+
+    <WhatsNewModal />
 
     <!-- Main -->
     <div class="flex-1 flex flex-col min-w-0">

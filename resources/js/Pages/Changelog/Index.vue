@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
@@ -68,6 +68,25 @@ const displayed = computed(() => {
 function fmtDate(d) {
   return new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 }
+
+// Deep-link support: the What's New modal links here as #version-2.99.999.
+// The linked release is always the current one, which sorts first — so it's
+// always on page 1, no pagination jump needed.
+const highlightedVersion = ref(null)
+
+onMounted(async () => {
+  const hash = window.location.hash
+  if (!hash.startsWith('#version-')) return
+  const version = hash.slice('#version-'.length)
+
+  await nextTick()
+  const el = document.getElementById(`version-${version}`)
+  if (!el) return
+
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  highlightedVersion.value = version
+  setTimeout(() => { highlightedVersion.value = null }, 2000)
+})
 </script>
 
 <template>
@@ -133,7 +152,14 @@ function fmtDate(d) {
       </div>
 
       <div class="space-y-4">
-        <AppCard v-for="entry in displayed" :key="entry.version" :padded="true">
+        <AppCard
+          v-for="entry in displayed"
+          :key="entry.version"
+          :id="`version-${entry.version}`"
+          :padded="true"
+          class="scroll-mt-4 border-l-4 transition-colors duration-700"
+          :class="highlightedVersion === entry.version ? 'border-blue-400' : 'border-transparent'"
+        >
           <div class="mb-3 flex flex-wrap items-center gap-2">
             <TagIcon class="h-4 w-4 text-indigo-500" />
             <span class="text-sm font-semibold text-slate-800">v{{ entry.version }}</span>
