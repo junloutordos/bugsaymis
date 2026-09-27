@@ -18,6 +18,11 @@
             <option v-for="t in awardTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
           </select>
         </div>
+        <div class="flex items-end">
+          <a :href="route('rewards.reports.annual', { year: filters.year })" target="_blank" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            Generate Annual Report (CY {{ filters.year }})
+          </a>
+        </div>
       </AppFilterBar>
 
       <!-- Incentive Breakdown -->
