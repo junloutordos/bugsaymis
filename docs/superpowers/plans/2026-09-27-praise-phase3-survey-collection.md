@@ -880,6 +880,8 @@ Create `tests/Unit/Rewards/PraiseSurveyRosterServiceTest.php`:
 
 namespace Tests\Unit\Rewards;
 
+use App\Models\FacultyLoading\AcademicTerm;
+use App\Models\FacultyLoading\FacultyLoad;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\SchoolYear;
@@ -911,6 +913,24 @@ class PraiseSurveyRosterServiceTest extends TestCase
         return $studentId;
     }
 
+    // load_assignments.faculty_load_id AND academic_term_id are both required with no default
+    // -- discovered running this task's tests. faculty_loads also requires an academic_terms
+    // row (one FacultyLoad per teacher+term, reused across every LoadAssignment for that
+    // teacher in a test).
+    private function facultyLoadFor(User $teacher, SchoolYear $sy): array
+    {
+        $term = AcademicTerm::create([
+            'school_year_id' => $sy->id, 'name' => '1st Semester', 'term_type' => '1st_semester',
+            'start_date' => $sy->start_date, 'end_date' => $sy->end_date, 'is_current' => true,
+        ]);
+
+        $facultyLoad = FacultyLoad::create([
+            'user_id' => $teacher->id, 'school_year_id' => $sy->id, 'academic_term_id' => $term->id,
+        ]);
+
+        return ['faculty_load_id' => $facultyLoad->id, 'academic_term_id' => $term->id];
+    }
+
     public function test_resolve_school_year_matches_nomination_period_by_exact_name(): void
     {
         $sy = SchoolYear::create(['name' => '2025-2026', 'start_date' => '2025-08-01', 'end_date' => '2026-06-30', 'is_current' => true, 'status' => 'active']);
@@ -940,8 +960,9 @@ class PraiseSurveyRosterServiceTest extends TestCase
         $subjectA = Subject::create(['school_year_id' => $sy->id, 'code' => 'SCI8', 'name' => 'Science 8', 'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture', 'grade_level' => 8, 'sessions_per_week' => 4, 'minutes_per_session' => 60, 'is_active' => true]);
         $subjectB = Subject::create(['school_year_id' => $sy->id, 'code' => 'SCI8B', 'name' => 'Science 8 (Ruby)', 'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture', 'grade_level' => 8, 'sessions_per_week' => 4, 'minutes_per_session' => 60, 'is_active' => true]);
 
-        LoadAssignment::create(['user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subjectA->id, 'section_id' => $sectionA->id, 'load_units' => 3]);
-        LoadAssignment::create(['user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subjectB->id, 'section_id' => $sectionB->id, 'load_units' => 3]);
+        $fl = $this->facultyLoadFor($teacher, $sy);
+        LoadAssignment::create(['faculty_load_id' => $fl['faculty_load_id'], 'academic_term_id' => $fl['academic_term_id'], 'user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subjectA->id, 'section_id' => $sectionA->id, 'load_units' => 3]);
+        LoadAssignment::create(['faculty_load_id' => $fl['faculty_load_id'], 'academic_term_id' => $fl['academic_term_id'], 'user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subjectB->id, 'section_id' => $sectionB->id, 'load_units' => 3]);
 
         $studentA = $this->seedStudent();
         $studentB = $this->seedStudent();
@@ -961,7 +982,8 @@ class PraiseSurveyRosterServiceTest extends TestCase
         $teacher = User::factory()->create();
         $elective = Subject::create(['school_year_id' => $sy->id, 'code' => 'ELEC1', 'name' => 'Robotics Elective', 'credit_units' => 2, 'lecture_hours' => 2, 'load_units' => 2, 'subject_type' => 'elective', 'grade_level' => 11, 'sessions_per_week' => 2, 'minutes_per_session' => 60, 'is_active' => true]);
 
-        LoadAssignment::create(['user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $elective->id, 'section_id' => null, 'load_units' => 2]);
+        $fl = $this->facultyLoadFor($teacher, $sy);
+        LoadAssignment::create(['faculty_load_id' => $fl['faculty_load_id'], 'academic_term_id' => $fl['academic_term_id'], 'user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $elective->id, 'section_id' => null, 'load_units' => 2]);
 
         $grade11Student = $this->seedStudent();
         $grade12Student = $this->seedStudent();
@@ -1409,6 +1431,8 @@ Create `tests/Feature/Rewards/PraiseSurveyRosterControllerTest.php`:
 
 namespace Tests\Feature\Rewards;
 
+use App\Models\FacultyLoading\AcademicTerm;
+use App\Models\FacultyLoading\FacultyLoad;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
@@ -1447,6 +1471,20 @@ class PraiseSurveyRosterControllerTest extends TestCase
         return $studentId;
     }
 
+    private function facultyLoadFor(User $teacher, SchoolYear $sy): array
+    {
+        $term = AcademicTerm::create([
+            'school_year_id' => $sy->id, 'name' => '1st Semester', 'term_type' => '1st_semester',
+            'start_date' => $sy->start_date, 'end_date' => $sy->end_date, 'is_current' => true,
+        ]);
+
+        $facultyLoad = FacultyLoad::create([
+            'user_id' => $teacher->id, 'school_year_id' => $sy->id, 'academic_term_id' => $term->id,
+        ]);
+
+        return ['faculty_load_id' => $facultyLoad->id, 'academic_term_id' => $term->id];
+    }
+
     public function test_index_shows_suggested_roster_for_teaching_effectiveness(): void
     {
         $hr = $this->userWithPermission('rewards.evaluate');
@@ -1454,7 +1492,8 @@ class PraiseSurveyRosterControllerTest extends TestCase
         $teacher = User::factory()->create();
         $section = Section::create(['levelid' => 8, 'sectionname' => 'Emerald', 'syid' => $sy->id, 'school_year_id' => $sy->id, 'is_active' => true]);
         $subject = Subject::create(['school_year_id' => $sy->id, 'code' => 'SCI8', 'name' => 'Science 8', 'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture', 'grade_level' => 8, 'sessions_per_week' => 4, 'minutes_per_session' => 60, 'is_active' => true]);
-        LoadAssignment::create(['user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subject->id, 'section_id' => $section->id, 'load_units' => 3]);
+        $fl = $this->facultyLoadFor($teacher, $sy);
+        LoadAssignment::create(['faculty_load_id' => $fl['faculty_load_id'], 'academic_term_id' => $fl['academic_term_id'], 'user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subject->id, 'section_id' => $section->id, 'load_units' => 3]);
         $studentId = $this->seedStudent();
         StudentEnrollment::create(['student_id' => $studentId, 'school_year_id' => $sy->id, 'section_id' => $section->id, 'grade_level' => 8, 'status' => 'enrolled', 'enrollment_date' => now()->toDateString()]);
 
@@ -1478,7 +1517,8 @@ class PraiseSurveyRosterControllerTest extends TestCase
         $teacher = User::factory()->create();
         $section = Section::create(['levelid' => 8, 'sectionname' => 'Emerald', 'syid' => $sy->id, 'school_year_id' => $sy->id, 'is_active' => true]);
         $subject = Subject::create(['school_year_id' => $sy->id, 'code' => 'SCI8', 'name' => 'Science 8', 'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture', 'grade_level' => 8, 'sessions_per_week' => 4, 'minutes_per_session' => 60, 'is_active' => true]);
-        LoadAssignment::create(['user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subject->id, 'section_id' => $section->id, 'load_units' => 3]);
+        $fl = $this->facultyLoadFor($teacher, $sy);
+        LoadAssignment::create(['faculty_load_id' => $fl['faculty_load_id'], 'academic_term_id' => $fl['academic_term_id'], 'user_id' => $teacher->id, 'school_year_id' => $sy->id, 'assignment_type' => 'teaching', 'subject_id' => $subject->id, 'section_id' => $section->id, 'load_units' => 3]);
         $studentId = $this->seedStudent();
         StudentEnrollment::create(['student_id' => $studentId, 'school_year_id' => $sy->id, 'section_id' => $section->id, 'grade_level' => 8, 'status' => 'enrolled', 'enrollment_date' => now()->toDateString()]);
 
