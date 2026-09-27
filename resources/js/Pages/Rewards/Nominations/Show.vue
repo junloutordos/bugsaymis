@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3'
+import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 
 const props = defineProps({ nomination: Object })
@@ -8,6 +8,15 @@ const screenForm = useForm({ decision: 'pass', remarks: '' })
 function submitScreen(decision) {
   screenForm.decision = decision
   screenForm.post(route('rewards.nominations.screen', props.nomination.id), { preserveScroll: true })
+}
+
+const appealForm = useForm({ scope: 'campus', reason: '' })
+function fileAppeal(scope) {
+  appealForm.scope = scope
+  appealForm.post(route('rewards.appeals.store', props.nomination.id), { preserveScroll: true })
+}
+function forwardToSystem() {
+  router.post(route('rewards.system-forwards.store', props.nomination.id), {}, { preserveScroll: true })
 }
 </script>
 
@@ -72,6 +81,21 @@ function submitScreen(decision) {
           <button @click="submitScreen('pass')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Pass</button>
           <button @click="submitScreen('fail')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Fail</button>
         </div>
+      </div>
+
+      <div v-if="nomination.status === 'approved'" class="bg-white rounded-lg border border-slate-200 p-6">
+        <h2 class="text-sm font-semibold text-slate-700 mb-2">System-Level Forwarding</h2>
+        <button @click="forwardToSystem" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          Forward to System Level
+        </button>
+      </div>
+
+      <div v-if="['screened_fail', 'rejected'].includes(nomination.status)" class="bg-white rounded-lg border border-slate-200 p-6">
+        <h2 class="text-sm font-semibold text-slate-700 mb-2">File an Appeal</h2>
+        <textarea v-model="appealForm.reason" placeholder="State the grounds for your appeal" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mb-2"></textarea>
+        <button @click="fileAppeal('campus')" :disabled="appealForm.processing" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          File Appeal
+        </button>
       </div>
 
       <div class="bg-white rounded-lg border border-slate-200 p-6">
