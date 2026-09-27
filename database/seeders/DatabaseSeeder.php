@@ -94,5 +94,6 @@ class DatabaseSeeder extends Seeder
 
         // ── Rewards & Recognition (PRAISE) Module ───────────────────────────────
         $this->call(PraiseAwardTypeSeeder::class);
+        $this->call(PraiseSurveyQuestionSeeder::class);
     }
 }

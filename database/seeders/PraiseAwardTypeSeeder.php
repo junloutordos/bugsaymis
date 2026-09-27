@@ -73,6 +73,7 @@ class PraiseAwardTypeSeeder extends Seeder
                 'criteria' => [
                     ['label' => 'Teaching Effectiveness', 'weight' => 15, 'sub_criteria' => [
                         'parent_label' => 'Instructional Competence', 'scoring_method' => 'rater_average', 'entry_mode' => 'manual_entry',
+                        'participation_rule' => ['type' => 'percentage', 'value' => 10],
                     ]],
                     ['label' => 'Teaching Innovations', 'weight' => 15, 'sub_criteria' => [
                         'parent_label' => 'Instructional Competence', 'scoring_method' => 'rater_average', 'entry_mode' => 'committee_rated',
@@ -283,10 +284,16 @@ class PraiseAwardTypeSeeder extends Seeder
                 'campus_cash_prize_max' => 10000,
                 'campus_incentive_note' => 'Certificate or plaque',
                 'criteria' => [
-                    ['label' => 'Relevance to GAD Mandate', 'weight' => 30, 'sub_criteria' => ['entry_mode' => 'manual_entry']],
+                    ['label' => 'Relevance to GAD Mandate', 'weight' => 30, 'sub_criteria' => [
+                        'entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'all_respondents'],
+                    ]],
                     ['label' => 'Effectiveness of Implementation', 'weight' => 25],
-                    ['label' => 'Level of Participation and Collaboration', 'weight' => 20, 'sub_criteria' => ['entry_mode' => 'manual_entry']],
-                    ['label' => 'Sustainability and Institutionalization', 'weight' => 25, 'sub_criteria' => ['entry_mode' => 'manual_entry']],
+                    ['label' => 'Level of Participation and Collaboration', 'weight' => 20, 'sub_criteria' => [
+                        'entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'all_respondents'],
+                    ]],
+                    ['label' => 'Sustainability and Institutionalization', 'weight' => 25, 'sub_criteria' => [
+                        'entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'all_respondents'],
+                    ]],
                 ],
             ],
         ];

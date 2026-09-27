@@ -149,4 +149,27 @@ class PraiseAwardTypeSeederTest extends TestCase
 
         $this->assertSame(['Ethics and Integrity', 'Level of Education', 'Teaching Effectiveness'], $manualEntryLabels->toArray());
     }
+
+    public function test_teaching_effectiveness_has_a_ten_percent_participation_rule(): void
+    {
+        (new PraiseAwardTypeSeeder())->run();
+
+        $type = PraiseAwardType::where('code', 'OUTSTANDING-L2-TEACH')->firstOrFail();
+        $criterion = $type->criteria->firstWhere('label', 'Teaching Effectiveness');
+
+        $this->assertSame(['type' => 'percentage', 'value' => 10], $criterion->participationRule());
+    }
+
+    public function test_kagadlingan_manual_entry_criteria_require_all_respondents(): void
+    {
+        (new PraiseAwardTypeSeeder())->run();
+
+        $type = PraiseAwardType::where('code', 'KAGADLINGAN')->firstOrFail();
+        $manualEntryCriteria = $type->criteria->filter(fn ($c) => $c->entryMode() === 'manual_entry');
+
+        $this->assertCount(3, $manualEntryCriteria);
+        foreach ($manualEntryCriteria as $criterion) {
+            $this->assertSame(['type' => 'all_respondents'], $criterion->participationRule());
+        }
+    }
 }
