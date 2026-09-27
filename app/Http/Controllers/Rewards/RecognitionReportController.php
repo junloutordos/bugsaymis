@@ -68,4 +68,14 @@ class RecognitionReportController extends Controller
             'filters' => compact('year', 'typeId'),
         ]);
     }
+
+    public function annual(Request $request, \App\Services\Rewards\PraiseAnnualReportPdfService $pdf)
+    {
+        $this->authorize('rewards.view');
+
+        $year = (int) $request->get('year', now()->year);
+        $path = $pdf->generate($year);
+
+        return redirect(\Illuminate\Support\Facades\Storage::disk('s3')->temporaryUrl($path, now()->addMinutes(5)));
+    }
 }

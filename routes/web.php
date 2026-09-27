@@ -2090,6 +2090,8 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
     // ── Reports ───────────────────────────────────────────────────────────────
     Route::get('/reports', [\App\Http\Controllers\Rewards\RecognitionReportController::class, 'report'])
         ->name('reports');
+    Route::get('/reports/annual', [\App\Http\Controllers\Rewards\RecognitionReportController::class, 'annual'])
+        ->name('reports.annual');
 
     // ── Reward Types ──────────────────────────────────────────────────────────
     Route::get('/types', [\App\Http\Controllers\Rewards\PraiseAwardTypeController::class, 'index'])
