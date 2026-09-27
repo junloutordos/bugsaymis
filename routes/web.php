@@ -2154,6 +2154,22 @@ Route::middleware(['auth'])->prefix('rewards')->name('rewards.')->group(function
     Route::patch('/awards/{reward}', [\App\Http\Controllers\Rewards\RewardController::class, 'update'])
         ->name('awards.update');
 
+    // ── System-Level Forwards (Phase 4) ───────────────────────────────────────
+    Route::get('/system-forwards', [\App\Http\Controllers\Rewards\PraiseSystemForwardController::class, 'index'])
+        ->name('system-forwards.index');
+    Route::post('/nominations/{praiseNomination}/system-forward', [\App\Http\Controllers\Rewards\PraiseSystemForwardController::class, 'store'])
+        ->name('system-forwards.store');
+    Route::post('/system-forwards/{praiseSystemForward}/decide', [\App\Http\Controllers\Rewards\PraiseSystemForwardController::class, 'decide'])
+        ->name('system-forwards.decide');
+
+    // ── Appeals (Phase 4) ─────────────────────────────────────────────────────
+    Route::get('/appeals', [\App\Http\Controllers\Rewards\PraiseAppealController::class, 'index'])
+        ->name('appeals.index');
+    Route::post('/nominations/{praiseNomination}/appeals', [\App\Http\Controllers\Rewards\PraiseAppealController::class, 'store'])
+        ->name('appeals.store');
+    Route::post('/appeals/{praiseAppeal}/decide', [\App\Http\Controllers\Rewards\PraiseAppealController::class, 'decide'])
+        ->name('appeals.decide');
+
     // ── PRAISE Committee membership ───────────────────────────────────────────
     Route::get('/committee', [\App\Http\Controllers\Rewards\PraiseCommitteeController::class, 'index'])
         ->name('committee.index');
