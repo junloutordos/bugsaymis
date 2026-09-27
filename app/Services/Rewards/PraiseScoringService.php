@@ -7,6 +7,7 @@ use App\Models\PraiseAwardType;
 use App\Models\PraiseCommitteeMember;
 use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
+use App\Models\PraiseSurveyRoster;
 
 class PraiseScoringService
 {
@@ -125,11 +126,41 @@ class PraiseScoringService
             ->count();
     }
 
+    public function rosterProgress(PraiseNomination $nomination, PraiseAwardCriterion $criterion): array
+    {
+        $roster = PraiseSurveyRoster::where('nomination_id', $nomination->id)->where('criterion_id', $criterion->id)->get();
+
+        $responded = $roster->filter(fn ($row) => $row->hasResponded())->count();
+
+        return ['total' => $roster->count(), 'responded' => $responded];
+    }
+
     public function manualEntryCriteriaComplete(PraiseNomination $nomination): bool
     {
         $manualEntryCriteria = $nomination->awardType->criteria->filter(fn ($c) => $c->entryMode() === 'manual_entry');
 
         foreach ($manualEntryCriteria as $criterion) {
+            $rule = $criterion->participationRule();
+
+            if ($rule !== null) {
+                $progress = $this->rosterProgress($nomination, $criterion);
+
+                if ($rule['type'] === 'all_respondents') {
+                    if ($progress['total'] === 0 || $progress['responded'] < $progress['total']) {
+                        return false;
+                    }
+                    continue;
+                }
+
+                if ($rule['type'] === 'percentage') {
+                    $needed = (int) ceil($progress['total'] * ($rule['value'] / 100));
+                    if ($progress['total'] === 0 || $progress['responded'] < $needed) {
+                        return false;
+                    }
+                    continue;
+                }
+            }
+
             if ($criterion->scoringMethod() === 'weighted_source_average') {
                 if ($this->sourceAverage($nomination, $criterion->id, 'student') === null
                     || $this->sourceAverage($nomination, $criterion->id, 'teacher_auh') === null) {

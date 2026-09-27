@@ -7,6 +7,7 @@ use App\Models\PraiseAwardType;
 use App\Models\PraiseCommitteeMember;
 use App\Models\PraiseCriterionScore;
 use App\Models\PraiseNomination;
+use App\Models\PraiseSurveyRoster;
 use App\Models\User;
 use App\Services\Rewards\PraiseScoringService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -337,5 +338,97 @@ class PraiseScoringServiceTest extends TestCase
 
         $this->assertTrue($result['met']);
         $this->assertSame(2, $result['progress']['community_impact_rater']['complete']);
+    }
+
+    private function seedStudent(): int
+    {
+        $studentId = random_int(1000000, 9999999);
+        \Illuminate\Support\Facades\DB::table('students')->insert([
+            'id' => $studentId, 'pisaysystemID' => "PS{$studentId}", 'firstname' => 'Test', 'lastname' => 'Student',
+        ]);
+
+        return $studentId;
+    }
+
+    public function test_roster_progress_reports_total_and_responded_counts(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-ROSTER-TEST', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Teaching Effectiveness', 'weight' => 15, 'sort_order' => 1,
+            'sub_criteria' => ['entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'percentage', 'value' => 10]],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $student1 = $this->seedStudent();
+        $student2 = $this->seedStudent();
+        $student3 = $this->seedStudent();
+        foreach ([$student1, $student2, $student3] as $sid) {
+            PraiseSurveyRoster::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'respondent_type' => 'student', 'student_id' => $sid]);
+        }
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_student_id' => $student1, 'score' => 80]);
+
+        $progress = $this->service()->rosterProgress($nomination, $criterion);
+
+        $this->assertSame(3, $progress['total']);
+        $this->assertSame(1, $progress['responded']);
+    }
+
+    public function test_manual_entry_complete_with_percentage_rule_needs_at_least_ten_percent(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'TEACH-PCT-TEST', 'name' => 'Teaching']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Teaching Effectiveness', 'weight' => 15, 'sort_order' => 1,
+            'sub_criteria' => ['entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'percentage', 'value' => 10]],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $studentIds = [];
+        foreach (range(1, 20) as $i) {
+            $sid = $this->seedStudent();
+            $studentIds[] = $sid;
+            PraiseSurveyRoster::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'respondent_type' => 'student', 'student_id' => $sid]);
+        }
+
+        // 1/20 = 5%, below the 10% floor.
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_student_id' => $studentIds[0], 'score' => 80]);
+        $this->assertFalse($this->service()->manualEntryCriteriaComplete($nomination->fresh()));
+
+        // 2/20 = 10%, meets the floor.
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_student_id' => $studentIds[1], 'score' => 90]);
+        $this->assertTrue($this->service()->manualEntryCriteriaComplete($nomination->fresh()));
+    }
+
+    public function test_manual_entry_complete_with_all_respondents_rule_needs_everyone(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'KAGAD-ALL-TEST', 'name' => 'KaGADlingan']);
+        $criterion = PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Relevance to GAD Mandate', 'weight' => 30, 'sort_order' => 1,
+            'sub_criteria' => ['entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'all_respondents']],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $rater1 = User::factory()->create();
+        $rater2 = User::factory()->create();
+        PraiseSurveyRoster::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'respondent_type' => 'user', 'user_id' => $rater1->id]);
+        PraiseSurveyRoster::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'respondent_type' => 'user', 'user_id' => $rater2->id]);
+
+        $this->assertFalse($this->service()->manualEntryCriteriaComplete($nomination));
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater1->id, 'score' => 80]);
+        $this->assertFalse($this->service()->manualEntryCriteriaComplete($nomination->fresh()));
+
+        PraiseCriterionScore::create(['nomination_id' => $nomination->id, 'criterion_id' => $criterion->id, 'rater_id' => $rater2->id, 'score' => 90]);
+        $this->assertTrue($this->service()->manualEntryCriteriaComplete($nomination->fresh()));
+    }
+
+    public function test_manual_entry_complete_with_all_respondents_rule_is_false_with_an_empty_roster(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'KAGAD-EMPTY-TEST', 'name' => 'KaGADlingan']);
+        PraiseAwardCriterion::create([
+            'award_type_id' => $type->id, 'label' => 'Relevance to GAD Mandate', 'weight' => 30, 'sort_order' => 1,
+            'sub_criteria' => ['entry_mode' => 'manual_entry', 'participation_rule' => ['type' => 'all_respondents']],
+        ]);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+
+        $this->assertFalse($this->service()->manualEntryCriteriaComplete($nomination));
     }
 }
