@@ -241,4 +241,55 @@ class PraiseModelTest extends TestCase
         ]);
         $this->assertSame('teacher_auh', $staffRoster->questionsAudience());
     }
+
+    public function test_user_reports_committee_secretariat_status(): void
+    {
+        $secretariat = User::factory()->create();
+        $plainMember = User::factory()->create();
+        PraiseCommitteeMember::create([
+            'user_id' => $secretariat->id, 'level' => 'campus', 'seat' => 'Secretariat',
+            'is_secretariat' => true, 'active_from' => now()->subMonth()->toDateString(),
+        ]);
+        PraiseCommitteeMember::create([
+            'user_id' => $plainMember->id, 'level' => 'campus', 'seat' => 'Member',
+            'active_from' => now()->subMonth()->toDateString(),
+        ]);
+
+        $this->assertTrue($secretariat->isPraiseCommitteeSecretariat('campus'));
+        $this->assertFalse($plainMember->isPraiseCommitteeSecretariat('campus'));
+        $this->assertFalse($secretariat->isPraiseCommitteeSecretariat('system'));
+    }
+
+    public function test_praise_system_forward_relates_to_nomination_and_users(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'FORWARD-MT', 'name' => 'Teaching']);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $forwarder = User::factory()->create();
+        $decider = User::factory()->create();
+
+        $forward = \App\Models\PraiseSystemForward::create([
+            'nomination_id' => $nomination->id, 'forwarded_by' => $forwarder->id, 'forwarded_at' => now(),
+            'status' => 'approved', 'decided_by' => $decider->id, 'decided_at' => now(),
+        ]);
+
+        $this->assertTrue($forward->nomination->is($nomination));
+        $this->assertTrue($forward->forwardedBy->is($forwarder));
+        $this->assertTrue($forward->decidedBy->is($decider));
+    }
+
+    public function test_praise_appeal_relates_to_nomination_and_users(): void
+    {
+        $type = PraiseAwardType::create(['code' => 'APPEAL-MT', 'name' => 'Teaching']);
+        $nomination = PraiseNomination::create(['award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => []]);
+        $filer = User::factory()->create();
+
+        $appeal = \App\Models\PraiseAppeal::create([
+            'nomination_id' => $nomination->id, 'scope' => 'campus', 'filed_by' => $filer->id,
+            'filed_at' => now(), 'reason' => 'New evidence was not considered.',
+        ]);
+
+        $this->assertTrue($appeal->nomination->is($nomination));
+        $this->assertTrue($appeal->filedBy->is($filer));
+        $this->assertNull($appeal->decidedBy);
+    }
 }

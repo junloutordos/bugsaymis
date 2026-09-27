@@ -390,6 +390,14 @@ class User extends Authenticatable
             ->exists();
     }
 
+    public function isPraiseCommitteeSecretariat(string $level = 'campus'): bool
+    {
+        return \App\Models\PraiseCommitteeMember::activeAt($level)
+            ->where('user_id', $this->id)
+            ->where('is_secretariat', true)
+            ->exists();
+    }
+
     public function isPraiseSpecialistFor(int $awardTypeId, ?string $specialistRole = null): bool
     {
         return \App\Models\PraiseCommitteeMember::activeSpecialistsFor($awardTypeId, $specialistRole)
