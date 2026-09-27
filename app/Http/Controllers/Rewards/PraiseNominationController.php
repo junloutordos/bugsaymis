@@ -52,6 +52,15 @@ class PraiseNominationController extends Controller
             'reward', 'logs.actor',
         ]);
 
+        // Never expose an individual student's survey score/comment to a reviewer -- only
+        // the aggregate (criterion_averages/weighted_total below) reflects survey-collected
+        // criteria. Staff-sourced rows (rater_id set) are unaffected and remain fully
+        // attributed, matching how committee scoring has always displayed.
+        $praiseNomination->setRelation(
+            'criterionScores',
+            $praiseNomination->criterionScores->whereNull('rater_student_id')->values()
+        );
+
         $scoring = app(\App\Services\Rewards\PraiseScoringService::class);
         $praiseNomination->criterion_averages = $scoring->criterionAverages($praiseNomination);
         $praiseNomination->weighted_total = $praiseNomination->awardType->scoring_mode === 'scored'

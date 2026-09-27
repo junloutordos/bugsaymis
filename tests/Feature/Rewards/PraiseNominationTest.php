@@ -321,4 +321,29 @@ class PraiseNominationTest extends TestCase
         ])->assertRedirect();
         $this->assertSame('Journal of Testing', PraiseNomination::where('nominee_id', $nominee2->id)->firstOrFail()->extra_fields['journal_title']);
     }
+
+    public function test_show_never_exposes_a_students_individual_survey_score(): void
+    {
+        $viewer = $this->userWithPermission('rewards.view', 'HR');
+        $type = PraiseAwardType::create(['code' => 'PRIVACY-TEST', 'name' => 'Teaching']);
+        $criterion = $type->criteria()->create(['label' => 'Teaching Effectiveness', 'weight' => 100, 'sort_order' => 1]);
+        $nomination = PraiseNomination::create([
+            'award_type_id' => $type->id, 'nominated_by' => User::factory()->create()->id, 'narrative_fields' => [],
+        ]);
+        $studentId = random_int(1000000, 9999999);
+        \Illuminate\Support\Facades\DB::table('students')->insert(['id' => $studentId, 'pisaysystemID' => "PS{$studentId}", 'firstname' => 'Priv', 'lastname' => 'Student']);
+        \App\Models\PraiseCriterionScore::create([
+            'nomination_id' => $nomination->id, 'criterion_id' => $criterion->id,
+            'rater_student_id' => $studentId, 'score' => 90, 'item_scores' => [5, 5, 5, 5, 4],
+        ]);
+
+        $response = $this->actingAs($viewer)->get(route('rewards.nominations.show', $nomination));
+
+        $response->assertOk();
+        $response->assertInertia(function ($page) use ($studentId) {
+            $json = json_encode($page->toArray());
+            $this->assertStringNotContainsString((string) $studentId, $json);
+            $this->assertStringNotContainsString('rater_student_id', $json);
+        });
+    }
 }
