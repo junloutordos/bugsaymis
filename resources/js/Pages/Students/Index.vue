@@ -1,8 +1,8 @@
 <script setup>
-import { Head, usePage, router } from "@inertiajs/vue3"
+import { Head, usePage, router, useForm } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import { ref, onMounted, computed, nextTick, watch } from 'vue'
-import { EyeIcon, PencilSquareIcon, ArrowDownTrayIcon } from "@heroicons/vue/24/outline"
+import { EyeIcon, PencilSquareIcon, ArrowDownTrayIcon, UserMinusIcon } from "@heroicons/vue/24/outline"
 import { storageUrl } from "@/Composables/useStorage.js"
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
@@ -12,6 +12,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppSelect from '@/Components/AppSelect.vue'
+import AppTextarea from '@/Components/AppTextarea.vue'
 import AppTabs from '@/Components/AppTabs.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
@@ -23,6 +24,7 @@ const props = defineProps({
   writable_columns: { type: Array, default: () => [] },
   editing: Number,
   can_manage_students: Boolean,
+  can_withdraw_students: Boolean,
   tab: { type: String, default: 'active' },
   filters: { type: Object, default: () => ({}) },
   tab_counts: { type: Object, default: () => ({ active: 0, inactive: 0 }) },
@@ -231,6 +233,39 @@ if (editing.value && students.value.length > 0) {
 const openCreate = () => { editing.value = null; initForm(); showModal.value = true }
 const openEdit = (student) => { editing.value = student.id; initForm(student); showModal.value = true }
 const openView = (student) => { viewStudent.value = student; showViewModal.value = true }
+
+const REASON_OPTIONS = [
+  { value: 'transferred', label: 'Transferred to another school' },
+  { value: 'illness', label: 'Illness or health reasons' },
+  { value: 'financial', label: 'Financial difficulty' },
+  { value: 'distance', label: 'Distance from school' },
+  { value: 'family_relocated', label: 'Family relocated' },
+  { value: 'death', label: 'Death' },
+  { value: 'other', label: 'Other' },
+]
+
+const withdrawStudent = ref(null)
+const withdrawForm = useForm({
+  reason: 'transferred',
+  reason_detail: '',
+  effective_date: new Date().toISOString().slice(0, 10),
+  deactivate_class_records: true,
+  revoke_portal_access: true,
+  suspend_workspace: true,
+})
+
+function openWithdraw(student) {
+  withdrawStudent.value = student
+  withdrawForm.reset()
+  withdrawForm.effective_date = new Date().toISOString().slice(0, 10)
+}
+
+function submitWithdraw() {
+  withdrawForm.post(route('students.withdraw', withdrawStudent.value.id), {
+    preserveScroll: true,
+    onSuccess: () => { withdrawStudent.value = null },
+  })
+}
 const closeView = () => { viewStudent.value = null; showViewModal.value = false }
 
 // Only show these student fields in the table
@@ -552,6 +587,9 @@ const confirmCrop = async () => {
               <AppIconButton v-if="can_manage_students" label="Edit" @click="openEdit(student)">
                 <PencilSquareIcon class="w-4 h-4" />
               </AppIconButton>
+              <AppIconButton v-if="can_withdraw_students && activeTab === 'active'" label="Withdraw" @click="openWithdraw(student)">
+                <UserMinusIcon class="w-4 h-4 text-red-500" />
+              </AppIconButton>
             </div>
           </td>
         </tr>
@@ -576,6 +614,9 @@ const confirmCrop = async () => {
                 </AppIconButton>
                 <AppIconButton v-if="can_manage_students" label="Edit" @click="openEdit(student)">
                   <PencilSquareIcon class="w-4 h-4" />
+                </AppIconButton>
+                <AppIconButton v-if="can_withdraw_students && activeTab === 'active'" label="Withdraw" @click="openWithdraw(student)">
+                  <UserMinusIcon class="w-4 h-4 text-red-500" />
                 </AppIconButton>
               </div>
             </div>
@@ -810,6 +851,51 @@ const confirmCrop = async () => {
               <AppButton v-if="photoPreviewSrc" :loading="photoUploading" @click="confirmCrop">Upload Photo</AppButton>
             </div>
           </div>
+        </template>
+      </AppModal>
+
+      <AppModal :show="!!withdrawStudent" title="Withdraw Student" :subtitle="withdrawStudent ? formatName(withdrawStudent) : ''" size="md" @close="withdrawStudent = null">
+        <div class="space-y-4">
+          <AppSelect v-model="withdrawForm.reason" label="Reason" :show-blank="false">
+            <option v-for="opt in REASON_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+          </AppSelect>
+
+          <AppTextarea
+            v-if="withdrawForm.reason === 'other'"
+            v-model="withdrawForm.reason_detail"
+            label="Please specify"
+            :rows="2"
+            required
+          />
+          <AppTextarea
+            v-else
+            v-model="withdrawForm.reason_detail"
+            label="Additional details (optional)"
+            :rows="2"
+          />
+
+          <AppInput v-model="withdrawForm.effective_date" type="date" label="Effective date" />
+
+          <div class="space-y-2 border-t border-slate-100 pt-3">
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Also do the following</p>
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" v-model="withdrawForm.deactivate_class_records" />
+              Deactivate from active Class Record gradebooks
+            </label>
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" v-model="withdrawForm.revoke_portal_access" />
+              Revoke Student Portal / mobile app access
+            </label>
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" v-model="withdrawForm.suspend_workspace" />
+              Suspend Google Workspace account
+            </label>
+          </div>
+        </div>
+
+        <template #footer>
+          <AppButton variant="secondary" @click="withdrawStudent = null">Cancel</AppButton>
+          <AppButton variant="danger" :disabled="withdrawForm.processing" @click="submitWithdraw">Confirm Withdrawal</AppButton>
         </template>
       </AppModal>
     </div>
