@@ -46,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'attendance.device-mode' => \App\Http\Middleware\EnsureStudentAttendanceDeviceMode::class,
             'attendance.photo' => \App\Http\Middleware\EnsureStudentAttendancePhotoAccess::class,
             'attendance.scanner' => \App\Http\Middleware\EnsureStudentAttendanceScannerAccess::class,
+            'ensure.student.active' => \App\Http\Middleware\EnsureStudentIsActive::class,
         ]);
     })
 

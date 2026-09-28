@@ -48,7 +48,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
     Route::post('/diagnostics/login-failure', [AuthController::class, 'reportLoginFailure'])->name('diagnostics.login-failure')->middleware('throttle:20,1');
 
     // ── Authenticated ─────────────────────────────────────────────────────────
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'ensure.student.active'])->group(function () {
 
         Route::delete('/logout', [AuthController::class, 'logout'])->name('logout');
 

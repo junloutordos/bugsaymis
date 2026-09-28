@@ -615,6 +615,14 @@ class ActivityController extends Controller
             ->where('sectionid', $participant->participant_id)
             ->pluck('studentid');
 
+        $currentSchoolYearId = SchoolYear::where('is_current', true)->value('id');
+        $withdrawnIds = StudentEnrollment::where('school_year_id', $currentSchoolYearId)
+            ->where('status', 'withdrawn')
+            ->whereIn('student_id', $studentIds)
+            ->pluck('student_id');
+
+        $studentIds = $studentIds->diff($withdrawnIds)->values();
+
         $attendance = ActivityStudentAttendance::where('activity_id', $activity->id)
             ->whereIn('participant_id', $studentIds)
             ->get()

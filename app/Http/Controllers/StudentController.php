@@ -8,6 +8,7 @@ use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
+use App\Services\Registrar\WithdrawStudentService;
 use App\Services\StudentProfileService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -124,6 +125,7 @@ class StudentController extends Controller
             'grade_options' => $gradeOptions,
             'current_school_year' => $currentSY?->name,
             'can_manage_students' => auth()->user()->hasPermission('manage-students') || auth()->user()->isSuperAdmin(),
+            'can_withdraw_students' => auth()->user()->hasPermission('students.enrollment.manage') || auth()->user()->isSuperAdmin(),
             'pending_change_requests_count' => \App\Models\StudentProfileChangeRequest::where('status', 'pending')->count(),
         ]);
     }
@@ -354,6 +356,24 @@ class StudentController extends Controller
         DB::table('students')->where('id', $id)->update(['img' => $s3Key]);
 
         return response()->json(['success' => true, 'img' => $s3Key]);
+    }
+
+    public function withdraw(Request $request, WithdrawStudentService $withdrawService, int $id)
+    {
+        $this->authorize('students.enrollment.manage');
+
+        $data = $request->validate([
+            'reason' => ['required', 'in:transferred,illness,financial,distance,family_relocated,death,other'],
+            'reason_detail' => ['nullable', 'string', 'max:500', 'required_if:reason,other'],
+            'effective_date' => ['required', 'date'],
+            'deactivate_class_records' => ['required', 'boolean'],
+            'revoke_portal_access' => ['required', 'boolean'],
+            'suspend_workspace' => ['required', 'boolean'],
+        ]);
+
+        $withdrawService->withdraw($id, $data, auth()->user());
+
+        return back()->with('success', 'Student withdrawn.');
     }
 
     /** Applies the enrolled/not-enrolled split shared by index(), its tab counts, and export(). */

@@ -165,6 +165,10 @@ class GoogleAuthController extends Controller
      */
     private function issueStudentSession(object $student, string $email, string $name, string $deviceName): JsonResponse
     {
+        if ($student->status === 'Withdrawn') {
+            return response()->json(['message' => 'This account is no longer active.'], 403);
+        }
+
         $studentModel = Student::find($student->id);
 
         $studentModel->tokens()->where('name', $deviceName)->delete();
