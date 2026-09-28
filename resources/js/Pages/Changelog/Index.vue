@@ -96,7 +96,7 @@ onMounted(async () => {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="font-heading text-lg font-semibold text-slate-800">Changelog</h1>
-          <p class="text-sm text-slate-500">Full release history of BugSayMis / CRCMIS.</p>
+          <p class="text-sm text-slate-500">Full release history of Atlas.</p>
         </div>
         <a
           :href="route('changelog.print')"
