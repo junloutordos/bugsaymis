@@ -20,8 +20,13 @@ class StudentsExportAddressColumnsTest extends TestCase
             'is_current' => true, 'status' => 'active',
         ]);
 
+        // A deliberately distinctive name — the legacy `students` table is MyISAM
+        // (no transactional rollback), so rows from other test classes persist
+        // across a single test-process run. Reusing a common fixture name like
+        // "Dela Cruz, Juan" (used elsewhere in this suite, e.g.
+        // EnrollmentDataExportTest) risks matching a different, unrelated row.
         DB::table('students')->insert([
-            'lastname' => 'Dela Cruz', 'firstname' => 'Juan', 'middlename' => null,
+            'lastname' => 'Zzzaddressexportprobe', 'firstname' => 'Zzzmarker', 'middlename' => null,
             'sex' => 'Male', 'status' => 'active',
             'houseno' => '123', 'barangay' => 'Ambago', 'municipal' => 'Butuan City',
             'province' => 'Agusan del Norte', 'region' => 'Region XIII', 'zipcode' => '8600',
@@ -42,21 +47,18 @@ class StudentsExportAddressColumnsTest extends TestCase
         $this->assertSame('Region', $sheet->getCell('O3')->getValue());
         $this->assertSame('Zip Code', $sheet->getCell('P3')->getValue());
 
-        // Find our student's row by name rather than assuming row 4 — the
-        // legacy `students` table is MyISAM (no transactional rollback), so
-        // other test classes' rows can persist across a single test-process
-        // run and shift row positions. Matching by name keeps this assertion
-        // correct regardless of what else is in the table.
+        // Find our student's row by its distinctive name rather than assuming
+        // row 4 (see the note above on MyISAM row persistence across tests).
         $row = null;
         foreach ($sheet->getRowIterator(4) as $candidate) {
             $rowIndex = $candidate->getRowIndex();
-            if ($sheet->getCell("A{$rowIndex}")->getValue() === 'Dela Cruz'
-                && $sheet->getCell("B{$rowIndex}")->getValue() === 'Juan') {
+            if ($sheet->getCell("A{$rowIndex}")->getValue() === 'Zzzaddressexportprobe'
+                && $sheet->getCell("B{$rowIndex}")->getValue() === 'Zzzmarker') {
                 $row = $rowIndex;
                 break;
             }
         }
-        $this->assertNotNull($row, 'Expected to find the Dela Cruz, Juan row in the export.');
+        $this->assertNotNull($row, 'Expected to find the Zzzaddressexportprobe, Zzzmarker row in the export.');
 
         // PhpSpreadsheet's fromArray() auto-coerces purely-numeric strings to numbers
         // (same behavior already relied on elsewhere, e.g. EnrollmentDataExportTest's
