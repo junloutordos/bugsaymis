@@ -47,6 +47,11 @@ function atRiskColor(failedCount) {
   return failedCount >= 3 ? 'red' : 'amber'
 }
 
+// "Actively enrolled" means actually placed in a section — totals.enrolled
+// also includes students pending section placement (see the KPI card for
+// those separately), so they're excluded here rather than double-counted.
+const activelyEnrolledCount = computed(() => props.totals.enrolled - props.pendingPlacementCount)
+
 // ── Enrollment by grade: stacked bar (all 6 statuses) ───────────────────────
 const STATUS_KEYS = ['enrolled', 'dropped', 'transferred', 'on_leave', 'completed', 'withdrawn']
 const STATUS_LABELS = { enrolled: 'Enrolled', dropped: 'Dropped', transferred: 'Transferred Out', on_leave: 'On Leave', completed: 'Completed', withdrawn: 'Withdrawn' }
@@ -174,14 +179,10 @@ const honorsChartData = computed(() => {
       </AppPageHeader>
 
       <!-- KPI header -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <AppCard class="text-center">
-          <p class="text-xs text-slate-500 mb-1">Total Students</p>
-          <p class="text-2xl font-bold text-slate-700">{{ totals.total.toLocaleString('en-PH') }}</p>
-        </AppCard>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <AppCard class="text-center">
           <p class="text-xs text-slate-500 mb-1">Actively Enrolled</p>
-          <p class="text-2xl font-bold text-indigo-600">{{ totals.enrolled.toLocaleString('en-PH') }}</p>
+          <p class="text-2xl font-bold text-indigo-600">{{ activelyEnrolledCount.toLocaleString('en-PH') }}</p>
         </AppCard>
         <AppCard class="text-center">
           <p class="text-xs text-slate-500 mb-1">Pending Placement</p>
