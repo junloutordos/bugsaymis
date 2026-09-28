@@ -138,6 +138,8 @@ class StudentController extends Controller
                 'students.sex', 'students.pisaysystemID', 'students.lrn',
                 'students.birthday', 'students.student_email', 'students.studentcontact',
                 'sec.sectionname as current_section_name',
+                'students.houseno', 'students.barangay', 'students.municipal',
+                'students.province', 'students.region', 'students.zipcode',
             ])
             ->orderBy('students.lastname')
             ->orderBy('students.firstname')

@@ -22,6 +22,7 @@ class StudentsExport implements FromArray, WithColumnWidths, WithEvents, WithSty
     private const HEADINGS = [
         'Last Name', 'First Name', 'Middle Name', 'Sex', 'Student No',
         'LRN', 'Birthdate', 'Email', 'Mobile Number', 'Section',
+        'House No.', 'Barangay', 'Municipality/City', 'Province', 'Region', 'Zip Code',
     ];
 
     private int $rowCount;
@@ -54,6 +55,12 @@ class StudentsExport implements FromArray, WithColumnWidths, WithEvents, WithSty
                 $this->sanitizeCell($s->student_email),
                 $this->sanitizeCell($s->studentcontact),
                 $this->sanitizeCell($s->current_section_name) ?: '—',
+                $this->sanitizeCell($s->houseno),
+                $this->sanitizeCell($s->barangay),
+                $this->sanitizeCell($s->municipal),
+                $this->sanitizeCell($s->province),
+                $this->sanitizeCell($s->region),
+                $this->sanitizeCell($s->zipcode),
             ];
         }
 
@@ -81,6 +88,7 @@ class StudentsExport implements FromArray, WithColumnWidths, WithEvents, WithSty
         return [
             'A' => 20, 'B' => 18, 'C' => 18, 'D' => 8, 'E' => 14,
             'F' => 16, 'G' => 14, 'H' => 28, 'I' => 16, 'J' => 20,
+            'K' => 12, 'L' => 16, 'M' => 20, 'N' => 18, 'O' => 16, 'P' => 10,
         ];
     }
 
@@ -101,7 +109,7 @@ class StudentsExport implements FromArray, WithColumnWidths, WithEvents, WithSty
         return [
             AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
-                $lastCol = 'J';
+                $lastCol = 'P';
                 $lastDataRow = self::HEADER_ROW + $this->rowCount;
                 $totalRow = $lastDataRow + 1;
 
