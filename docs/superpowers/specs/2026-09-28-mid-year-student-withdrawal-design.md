@@ -30,8 +30,9 @@ The withdrawal feature shipped earlier today (v2.64.076) only covers students wh
 | Permission | `students.enrollment.manage` (same as the existing withdrawal flow — not Administrator-only) |
 | Reason | Structured dropdown (Transferred to another school / Illness or health reasons / Financial difficulty / Distance from school / Family relocated / Death / Other) + optional free-text detail (required if "Other") |
 | Effective date | Editable date field, defaults to today |
-| Side effects included | Class Record deactivation, Portal/mobile access revocation, Google Workspace suspension, AMS activity roster removal — all four |
-| Side-effect UI | Confirm modal shows all 4 as checkboxes, default-checked, independently toggleable per withdrawal |
+| Side effects included | Class Record deactivation, Portal/mobile access revocation, Google Workspace suspension (all three per-withdrawal toggles) + AMS activity roster removal (see correction below) |
+| Side-effect UI | Confirm modal shows the 3 per-withdrawal side effects as checkboxes, default-checked, independently toggleable |
+| **Correction found during planning** | AMS roster removal was originally listed as a 4th checkbox, but it's implemented as a query-time filter (any withdrawn student is automatically excluded when a roster is viewed — the same category as Homeroom Attendance/Discipline, which already work this way with no per-instance toggle). A query filter can't be conditionally "remembered" per withdrawal with no stored flag, so this is a **permanent, always-on fix** applied by this feature, not a 4th checkbox. |
 | Legacy `students.status` sync | Also set to `'Withdrawn'` as part of the core status change (fixes portal-linking / roster-display checks that key off this field, which the existing no-section flow never touched) |
 | Gate scan-in access | Explicitly out of scope — tracked separately |
 
@@ -46,7 +47,7 @@ The withdrawal feature shipped earlier today (v2.64.076) only covers students wh
 New `POST /students/{id}/withdraw` → `StudentController::withdraw()` → delegates to a new `app/Services/Registrar/WithdrawStudentService.php`.
 
 ```php
-withdraw(int $studentId, array $data /* reason, reason_detail, effective_date, deactivate_class_records, revoke_portal_access, suspend_workspace, remove_from_ams_rosters */, User $actor): void
+withdraw(int $studentId, array $data /* reason, reason_detail, effective_date, deactivate_class_records, revoke_portal_access, suspend_workspace */, User $actor): void
 ```
 
 Inside one `DB::transaction()`:
@@ -60,7 +61,7 @@ After the transaction commits (never inside it, matching the existing provisioni
 
 6. If `suspend_workspace`: call new `WorkspaceProvisioningService::suspendStudent(int $studentId): bool` (mirrors `suspendEmployee()`/`setEmployeeSuspension()` exactly, using `students.student_email` as the Workspace address) — best-effort, logged on failure, never re-throws, never rolls back the withdrawal already committed.
 
-`remove_from_ams_rosters` doesn't need an action *at withdrawal time* at all — see 4.5, it's a read-time query filter, not a data mutation.
+The AMS roster fix (4.5) needs no action at withdrawal time at all and no request flag — it's a permanent, always-on read-time query filter, not a data mutation tied to this specific withdrawal.
 
 ### 4.3 Portal/mobile re-entry block (not just token revocation)
 
@@ -103,7 +104,8 @@ Exact structural mirror of `setEmployeeSuspension()` — no new patterns introdu
 
 - Feature test: withdrawing an active, sectioned student sets `student_enrollments.status='withdrawn'`, `students.status='Withdrawn'`, and the audit note, with all reason/date fields correctly captured.
 - Feature test: guard rejects withdrawing a student with no current enrollment or no section (422, directs toward the existing Pending Placement flow conceptually — message only, no redirect).
-- Feature test: each of the 4 side effects, tested independently (deactivate_class_records toggled on/off, revoke_portal_access toggled on/off including a token-deletion assertion, remove_from_ams_rosters reflected in the roster-viewing query, suspend_workspace called with the right email — mock/fake the Workspace HTTP call, don't hit the real API in tests, matching how `WorkspaceProvisioningService`'s existing tests already do this).
+- Feature test: each of the 3 toggleable side effects, tested independently (`deactivate_class_records` on/off, `revoke_portal_access` on/off including a token-deletion assertion, `suspend_workspace` called with the right email — mock/fake the Workspace HTTP call, don't hit the real API in tests, matching how `WorkspaceProvisioningService`'s existing tests already do this).
+- Feature test: the AMS roster-viewing query excludes a withdrawn student unconditionally (no flag involved) once their `student_enrollments.status` is `'withdrawn'`.
 - Feature test: `StudentPortalMiddleware` and the new mobile middleware reject a withdrawn student's still-valid session/token.
 - Permission test: a `students.enrollment.view`-only user gets 403 on the withdraw endpoint.
 
