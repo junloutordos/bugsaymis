@@ -10,6 +10,7 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
     ->name('alp.')
     ->group(function () {
         Route::get('/', [AlpController::class, 'index'])->name('index');
+        Route::get('/calendar', [AlpController::class, 'calendar'])->name('calendar.index');
         Route::get('/members', [AlpController::class, 'membersIndex'])->name('members.index');
         Route::get('/unassigned', [AlpController::class, 'unassignedIndex'])->name('unassigned.index');
         Route::get('/members.pdf', [AlpPdfController::class, 'membersList'])->name('members.pdf');

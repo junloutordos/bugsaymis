@@ -85,6 +85,50 @@ class AlpController extends Controller
         ]);
     }
 
+    /**
+     * Cross-club schedule of ALP activities for a school year. Unlike index()'s
+     * cycle list, this is intentionally NOT scoped to the viewer's own club —
+     * any user with ALP access can see every club's planned/approved/completed
+     * activities, so advisers and coordinators can spot conflicts and avoid
+     * double-booking shared venues across programs.
+     */
+    public function calendar(Request $request)
+    {
+        $schoolYears = SchoolYear::orderByDesc('name')->get(['id', 'name', 'is_current']);
+        $schoolYearId = $request->integer('school_year_id') ?: $schoolYears->firstWhere('is_current', true)?->id;
+
+        $activities = AlpActivity::query()
+            ->whereHas('cycle', fn ($q) => $q->where('school_year_id', $schoolYearId))
+            ->with('cycle.program:id,code,name')
+            ->orderBy('start_date')
+            ->get([
+                'id', 'alp_program_cycle_id', 'title', 'activity_type', 'start_date', 'start_time',
+                'end_date', 'end_time', 'venue', 'is_off_campus', 'status',
+            ])
+            ->map(fn (AlpActivity $activity) => [
+                'id' => $activity->id,
+                'cycle_id' => $activity->alp_program_cycle_id,
+                'title' => $activity->title,
+                'activity_type' => $activity->activity_type,
+                'start_date' => $activity->start_date?->format('Y-m-d'),
+                'start_time' => $activity->start_time,
+                'end_date' => $activity->end_date?->format('Y-m-d'),
+                'end_time' => $activity->end_time,
+                'venue' => $activity->venue,
+                'is_off_campus' => $activity->is_off_campus,
+                'status' => $activity->status,
+                'program_code' => $activity->cycle->program->code,
+                'program_name' => $activity->cycle->program->name,
+            ])->values();
+
+        return Inertia::render('CID/ALP/Calendar', [
+            'activities' => $activities,
+            'schoolYears' => $schoolYears,
+            'selectedSchoolYearId' => $schoolYearId,
+            'clubs' => $activities->pluck('program_name', 'program_code')->map(fn ($name, $code) => ['code' => $code, 'name' => $name])->values(),
+        ]);
+    }
+
     public function membersIndex(Request $request)
     {
         $schoolYears = SchoolYear::orderByDesc('name')->get(['id', 'name', 'is_current']);
