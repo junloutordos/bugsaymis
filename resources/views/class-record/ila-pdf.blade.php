@@ -30,6 +30,12 @@
         <div class="ila-signatory-position">Subject Teacher</div>
       </td>
       <td class="ila-signatory">
+        <div class="ila-signatory-caption">Monitored by:</div>
+        <div class="ila-signature-line">&nbsp;</div>
+        <div class="ila-signatory-name"><b>{{ $coordinatorName ?? '' }}</b></div>
+        <div class="ila-signatory-position">HR Coordinator</div>
+      </td>
+      <td class="ila-signatory">
         <div class="ila-signatory-caption">Reviewed by:</div>
         <div class="ila-signature-line">&nbsp;</div>
         <div class="ila-signatory-name"><b>{{ $acidaaName ?? '' }}</b></div>

@@ -1,5 +1,5 @@
 <div class="ila-heading">
-  <h1><b>Independent Learning Activity Summary</b></h1>
+  <h1><b>Independent Learning Activities Monitoring Report</b></h1>
   <table class="ila-meta">
     <tr>
       <td><strong>Subject:</strong> {{ $classRecord->subject_name }}</td>

@@ -11,12 +11,14 @@ use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\ClassRecord\ClassRecordStudent;
 use App\Models\ClassRecord\GradingCategory;
 use App\Models\ClassRecord\GradingOption;
+use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\Designation;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\User;
 use App\Services\ClassRecord\ClassRecordIlaPdfService;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
 use App\Services\ClassRecord\WatRuleService;
+use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\PerformanceManagement\IPCRWorkflowService;
 use App\Services\PersonNameFormatter;
 use Carbon\Carbon;
@@ -33,6 +35,7 @@ class ClassRecordIlaController extends Controller
         private readonly ClassRecordMonitorScopeService $monitorScope,
         private readonly ClassRecordIlaPdfService $pdfService,
         private readonly PersonNameFormatter $nameFormatter,
+        private readonly AdvisoryScheduleScopeService $advisoryScope,
     ) {}
 
     private function isAdmin(): bool
@@ -88,9 +91,10 @@ class ClassRecordIlaController extends Controller
     // ── GET /class-records/{cr}/quarters/{q}/ila/pdf ──────────────────────────
 
     /**
-     * Streams the Independent Learning Activity Summary as a server-rendered
-     * PDF (mPDF), A4 landscape — same header/footer banner images and 3-column
-     * signatories layout as the WAT print export, for a consistent "official
+     * Streams the Independent Learning Activities Monitoring Report as a
+     * server-rendered PDF (mPDF), A4 landscape — same header/footer banner
+     * images and 4-column signatories layout as the WAT print export
+     * (Prepared/Monitored/Reviewed/Approved), for a consistent "official
      * form" look across Class Record exports.
      *
      * Gated by canView() (owning teacher / admin / scoped monitor), same as
@@ -116,8 +120,21 @@ class ClassRecordIlaController extends Controller
             ->where('status', '<>', 'inactive')
             ->first();
 
+        // Scoped to the class record's OWN school year (not "current") so
+        // printing a past quarter still shows whoever was HR Coordinator
+        // then — same reasoning acidaaAssignmentQuery() already applies
+        // above. Grade-wide coordinator wins over a per-section adviser,
+        // same rule the WAT print signatory ("Consolidated by" /
+        // "Homeroom Coordinator") already uses via this same service.
+        $term = AcademicTerm::where('school_year_id', $classRecord->school_year_id)
+            ->where('is_current', true)->first();
+        $coordinatorUserId = $term
+            ? $this->advisoryScope->adviserUserIdsBySection($term->id, [$classRecord->section_id])->get($classRecord->section_id)
+            : null;
+
         return $this->renderPdf($classRecord, $quarter, $data, [
             'preparedName' => $classRecord->teacher ? $this->nameFormatter->formal($classRecord->teacher) : null,
+            'coordinatorName' => $coordinatorUserId ? $this->nameFormatter->formal(User::findOrFail($coordinatorUserId)) : null,
             'acidaaName' => $acidaaUserId ? $this->nameFormatter->formal(User::findOrFail($acidaaUserId)) : null,
             'cidChiefName' => $cidChief ? $this->nameFormatter->formal($cidChief) : null,
         ]);
