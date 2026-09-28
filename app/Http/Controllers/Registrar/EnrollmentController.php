@@ -65,6 +65,7 @@ class EnrollmentController extends Controller
 
         // Enrolled but not yet placed in a section ("pending"), per grade level
         $pendingByGrade = StudentEnrollment::where('school_year_id', $schoolYearId)
+            ->where('status', 'enrolled')
             ->whereNull('section_id')
             ->selectRaw('grade_level, COUNT(*) as count')
             ->groupBy('grade_level')
@@ -76,6 +77,7 @@ class EnrollmentController extends Controller
             'selectedSchoolYear' => $schoolYearId,
             'gradeLevels'        => range(7, 12),
             'pendingByGrade'     => $pendingByGrade,
+            'totalPending'       => $pendingByGrade->sum(),
         ]);
     }
 
@@ -209,6 +211,87 @@ class EnrollmentController extends Controller
         ])->sortBy('full_name')->values();
 
         return response()->json($result);
+    }
+
+    // ── Pending placement: enrolled but not yet assigned a section, across all grades ──
+
+    public function pendingPlacement(Request $request): Response
+    {
+        $this->authorize('students.enrollment.view');
+
+        $schoolYearId = (int) $request->input('school_year_id',
+            SchoolYear::where('is_current', true)->value('id'));
+
+        $enrollments = StudentEnrollment::where('school_year_id', $schoolYearId)
+            ->where('status', 'enrolled')
+            ->whereNull('section_id')
+            ->get();
+
+        $studentIds = $enrollments->pluck('student_id')->unique()->values();
+        $students   = Student::whereIn('id', $studentIds)
+            ->get(['id', 'firstname', 'lastname', 'middlename', 'pisaysystemID', 'lrn', 'sex'])
+            ->keyBy('id');
+
+        $result = $enrollments->map(fn ($e) => [
+            'enrollment_id'   => $e->id,
+            'student_id'      => $e->student_id,
+            'full_name'       => $students->get($e->student_id)?->full_name ?? 'Unknown',
+            'pisays_id'       => $students->get($e->student_id)?->pisaysystemID,
+            'lrn'             => $students->get($e->student_id)?->lrn,
+            'sex'             => $students->get($e->student_id)?->sex,
+            'grade_level'     => $e->grade_level,
+            'enrollment_type' => $e->enrollment_type,
+            'enrollment_date' => $e->enrollment_date?->format('Y-m-d'),
+            'days_pending'    => $e->enrollment_date ? $e->enrollment_date->diffInDays(now()) : null,
+        ])->sortBy('full_name')->values();
+
+        return Inertia::render('Registrar/Enrollment/PendingPlacement', [
+            'schoolYearId'   => $schoolYearId,
+            'schoolYearName' => SchoolYear::find($schoolYearId)?->name,
+            'students'       => $result,
+        ]);
+    }
+
+    // ── Confirm withdrawal for selected pending-placement students ────────────
+
+    public function markWithdrawn(Request $request): RedirectResponse
+    {
+        $this->authorize('students.enrollment.manage');
+
+        $data = $request->validate([
+            'enrollment_ids'   => ['required', 'array', 'min:1'],
+            'enrollment_ids.*' => ['required', 'integer'],
+            'reason'           => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $enrollments = StudentEnrollment::whereIn('id', $data['enrollment_ids'])
+            ->where('status', 'enrolled')
+            ->whereNull('section_id')
+            ->get();
+
+        $skipped = count($data['enrollment_ids']) - $enrollments->count();
+        $actor   = Auth::user();
+        $reason  = $data['reason'] ?? null;
+
+        DB::transaction(function () use ($enrollments, $actor, $reason) {
+            foreach ($enrollments as $enrollment) {
+                $auditLine = 'Withdrawn — no section placement. Marked by '
+                    . $actor->name . ' on ' . now()->format('Y-m-d')
+                    . '. Reason: ' . ($reason ?: '—');
+
+                $enrollment->status = 'withdrawn';
+                $enrollment->notes  = trim(($enrollment->notes ? $enrollment->notes . "\n" : '') . $auditLine);
+                $enrollment->save();
+            }
+        });
+
+        $count   = $enrollments->count();
+        $message = "{$count} student(s) marked as withdrawn.";
+        if ($skipped > 0) {
+            $message .= " {$skipped} skipped (no longer pending placement).";
+        }
+
+        return back()->with('success', $message);
     }
 
     // ── Continuing students from last year, not yet enrolled this SY ──────────
@@ -515,7 +598,7 @@ class EnrollmentController extends Controller
         $this->authorize('students.enrollment.manage');
 
         $data = $request->validate([
-            'status'  => ['required', Rule::in(['enrolled', 'dropped', 'transferred_out', 'on_leave', 'completed'])],
+            'status'  => ['required', Rule::in(['enrolled', 'dropped', 'transferred_out', 'on_leave', 'completed', 'withdrawn'])],
             'notes'   => ['nullable', 'string', 'max:500'],
         ]);
 

@@ -31,6 +31,7 @@ const props = defineProps({
   selectedSchoolYear: Number,
   gradeLevels: Array,
   pendingByGrade: Object,
+  totalPending: { type: Number, default: 0 },
 })
 
 // ── School year filter ────────────────────────────────────────────────────────
@@ -499,6 +500,14 @@ function clearanceLabel(status) {
             :href="route('registrar.enrollment-periods.index')"
             class="text-sm text-indigo-600 hover:underline"
           >Enrollment Periods</a>
+
+          <a
+            v-if="totalPending > 0"
+            :href="route('registrar.enrollment.pending-placement', { school_year_id: schoolYearId })"
+            class="inline-flex items-center gap-1.5 text-sm text-amber-700 hover:underline"
+          >
+            ⚠ {{ totalPending }} pending placement
+          </a>
         </template>
       </AppPageHeader>
 

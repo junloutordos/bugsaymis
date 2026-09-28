@@ -74,6 +74,14 @@ Route::middleware(['auth'])->group(function () {
         ->name('registrar.enrollment.unassigned')
         ->middleware('permission:students.enrollment.view');
 
+    Route::get('/registrar/enrollment/pending-placement', [EnrollmentController::class, 'pendingPlacement'])
+        ->name('registrar.enrollment.pending-placement')
+        ->middleware('permission:students.enrollment.view');
+
+    Route::post('/registrar/enrollment/mark-withdrawn', [EnrollmentController::class, 'markWithdrawn'])
+        ->name('registrar.enrollment.mark-withdrawn')
+        ->middleware('permission:students.enrollment.manage');
+
     Route::get('/registrar/enrollment/continuing-students', [EnrollmentController::class, 'continuingStudents'])
         ->name('registrar.enrollment.continuing-students')
         ->middleware('permission:students.enrollment.manage');
