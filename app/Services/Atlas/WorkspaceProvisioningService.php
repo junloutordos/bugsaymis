@@ -101,6 +101,35 @@ class WorkspaceProvisioningService
         return $this->setEmployeeSuspension($userId, false);
     }
 
+    /**
+     * Suspend a student's Workspace account on mid-year withdrawal. Same
+     * contract as suspendEmployee(): returns false (and logs) if the
+     * student has no official-domain email on file yet, or the API call
+     * fails — either way, the withdrawal itself is never blocked by this.
+     */
+    public function suspendStudent(int $studentId): bool
+    {
+        $student = DB::table('students')->where('id', $studentId)->first();
+
+        if (! $student || ! str_ends_with(strtolower((string) $student->student_email), '@'.self::DOMAIN)) {
+            return false;
+        }
+
+        try {
+            $this->directory->setSuspended($student->student_email, true);
+
+            return true;
+        } catch (\Throwable $e) {
+            logger()->error('WorkspaceProvisioningService: student suspend failed', [
+                'student_id' => $studentId,
+                'email' => $student->student_email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
     private function setEmployeeSuspension(int $userId, bool $suspended): bool
     {
         $employee = User::find($userId);
