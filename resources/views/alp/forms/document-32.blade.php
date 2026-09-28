@@ -82,8 +82,8 @@
 
 @include('alp.forms._signatures', ['rows' => [
     [
-        ['action' => 'Prepared by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser'],
-        ['action' => 'Approved by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator'],
+        ['action' => 'Prepared by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'signature' => $signatureImages['adviser'] ?? null],
+        ['action' => 'Approved by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator', 'signature' => $signatureImages['coordinator'] ?? null],
     ],
 ]])
 @endsection

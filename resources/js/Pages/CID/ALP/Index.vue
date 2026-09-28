@@ -12,6 +12,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import {
   AcademicCapIcon,
   ArrowPathIcon,
+  CalendarDaysIcon,
   CheckBadgeIcon,
   ChevronRightIcon,
   UserGroupIcon,
@@ -69,6 +70,10 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           >
             <option v-for="year in schoolYears" :key="year.id" :value="year.id">{{ year.name }}</option>
           </AppSelect>
+          <AppButton as="link" variant="secondary" :href="route('alp.calendar.index')">
+            <CalendarDaysIcon class="h-4 w-4" />
+            Calendar
+          </AppButton>
           <AppButton v-if="canSync" variant="secondary" @click="sync">
             <ArrowPathIcon class="h-4 w-4" />
             Sync designations

@@ -38,9 +38,14 @@ table.plain td, table.plain th { border: none; padding: 2px 0; vertical-align: t
 .blank-line { margin: 0; line-height: 1.45; }
 .sig-role { font-size: 9.5pt; color: #000000; }
 .sig-date { font-size: 9.5pt; margin-top: 3px; }
+.sig-image-wrap { height: 46px; text-align: center; }
+.sig-img { max-height: 42px; max-width: 150px; }
 
-.form-footer { position: fixed; bottom: 0; width: 100%; padding-top: 3px; font-size: 7pt; color: #000000; text-align: left; }
+.form-footer { position: fixed; bottom: 0; width: 100%; padding-top: 3px; font-size: 7pt; color: #000000; text-align: left; display: flex; align-items: center; justify-content: space-between; }
 .form-footer-inline { padding-top: 3px; font-size: 7pt; color: #000000; text-align: left; }
+.verify-stamp { display: flex; align-items: center; gap: 4px; }
+.verify-stamp img { width: 26px; height: 26px; }
+.verify-stamp span { font-size: 6.5pt; color: #000000; }
 .page-break { page-break-before: always; }
 ul { margin: 3px 0 3px 16px; }
 strong.inline-label { font-weight: bold; }
@@ -50,3 +55,6 @@ strong.inline-label { font-weight: bold; }
 .cover-block .cover-rule { width: 90px; height: 2px; background: #000000; margin: 14px 0; }
 .cover-block .cover-house { font-weight: bold; font-size: 17pt; letter-spacing: 0.5px; margin-top: 14px; }
 .cover-footer { border-top: 0.6px solid #000000; padding-top: 3px; font-size: 7pt; color: #000000; text-align: left; }
+.cover-verify { display: flex; align-items: center; gap: 8px; margin-top: 24px; }
+.cover-verify img { width: 60px; height: 60px; }
+.cover-verify span { font-size: 8.5pt; color: #000000; }
