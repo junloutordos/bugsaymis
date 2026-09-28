@@ -77,12 +77,12 @@ html, body { margin: 0; padding: 0; background: #fff; }
 #cl-print-head, #cl-print-foot { padding: 0 0.75in; }
 #cl-print-body { padding: 10px 0.75in; vertical-align: top; }
 
-.cl-entry { margin-bottom: 14px; page-break-inside: avoid; }
-.cl-entry-title { font-size: 11pt; font-weight: 700; margin: 0 0 2px; }
+.cl-entry { margin-bottom: 14px; }
+.cl-entry-title { font-size: 11pt; font-weight: 700; margin: 0 0 2px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; }
 .cl-entry-remarks { font-size: 9pt; margin: 0 0 4px; color: #333; }
-.cl-group-label { font-size: 9pt; font-weight: 700; margin: 6px 0 2px; text-transform: uppercase; letter-spacing: 0.5px; }
-.cl-list { margin: 0 0 4px; padding-left: 16px; }
-.cl-list li { font-size: 9pt; margin-bottom: 2px; }
+.cl-group-label { font-size: 9pt; font-weight: 700; margin: 6px 0 2px; text-transform: uppercase; letter-spacing: 0.5px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; }
+.cl-list { margin: 0 0 4px; padding-left: 16px; list-style: disc; }
+.cl-list li { font-size: 9pt; margin-bottom: 2px; break-inside: avoid; page-break-inside: avoid; }
 
 @page { margin: 0.25in 0 0 0; }
 @media print { body { margin: 0; } }

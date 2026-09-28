@@ -64,10 +64,12 @@ body {
    empirically both chunks rendered on the same page with that selector. */
 .ila-block-break { page-break-before: always; }
 
-/* Signatories — same 3-column layout as the WAT PDF export
-   (wat-pdf-styles.blade.php), reused verbatim for visual consistency. */
+/* Signatories — 4-column layout (Prepared/Monitored/Reviewed/Approved),
+   adapted from the WAT PDF export's 3-column signatories
+   (wat-pdf-styles.blade.php) with an added "Monitored by" (HR Coordinator)
+   column ahead of "Reviewed by". */
 .ila-signatories { width: 100%; margin-top: 10mm; }
-.ila-signatory   { width: 33.33%; text-align: left; vertical-align: top; padding: 0 6mm; }
+.ila-signatory   { width: 25%; text-align: left; vertical-align: top; padding: 0 6mm; }
 .ila-signatory-caption { font-size: 7.5pt; color: #334155; margin-bottom: 3mm; }
 .ila-signature-line { height: 11mm; border-bottom: 1px solid #0f172a; }
 .ila-signatory-name {
