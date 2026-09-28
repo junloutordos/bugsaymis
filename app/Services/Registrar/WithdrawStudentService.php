@@ -46,7 +46,7 @@ class WithdrawStudentService
         $reasonLabel = self::REASON_LABELS[$data['reason']] ?? $data['reason'];
         $auditLine = "Withdrawn — effective {$data['effective_date']}. Marked by {$actor->name} on "
             . now()->format('Y-m-d') . ". Reason: {$reasonLabel}"
-            . ($data['reason_detail'] ? " — {$data['reason_detail']}" : '');
+            . (($data['reason_detail'] ?? null) ? " — {$data['reason_detail']}" : '');
 
         DB::transaction(function () use ($enrollment, $auditLine, $studentId, $data, $currentSY) {
             $enrollment->status = 'withdrawn';

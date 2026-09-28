@@ -46,6 +46,24 @@ class ClassRecordRosterService
         return [];
     }
 
+    /**
+     * Deactivates every currently-active class_record_students row for a
+     * student across all their class records in the given school year —
+     * used when a student withdraws mid-year. Past scores/attendance stay
+     * intact (no delete, ever); a teacher's gradebook just stops showing
+     * them as an active roster member going forward.
+     */
+    public function deactivateForStudent(int $studentId, int $schoolYearId): int
+    {
+        return DB::table('class_record_students as crs')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
+            ->where('crs.student_id', $studentId)
+            ->where('crs.is_active', true)
+            ->where('cr.school_year_id', $schoolYearId)
+            ->update(['crs.is_active' => false]);
+    }
+
     public function candidatesQuery(ClassRecord $classRecord): Builder
     {
         $query = DB::table('student_enrollments as se')

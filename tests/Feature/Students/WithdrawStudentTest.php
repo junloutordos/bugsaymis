@@ -128,6 +128,46 @@ class WithdrawStudentTest extends TestCase
         $this->assertSame('enrolled', $enrollment->fresh()->status);
     }
 
+    public function test_deactivate_class_records_flag_deactivates_active_class_record_rows(): void
+    {
+        $studentId = $this->makeStudent('Reyes', 'Ana');
+        StudentEnrollment::create([
+            'student_id' => $studentId, 'school_year_id' => $this->schoolYear->id,
+            'section_id' => $this->section->id, 'grade_level' => 7, 'enrollment_type' => 'returning',
+            'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
+
+        $subject = \App\Models\FacultyLoading\Subject::create([
+            'school_year_id' => $this->schoolYear->id,
+            'code' => 'MATH7', 'name' => 'Math 7', 'credit_units' => 3, 'lecture_hours' => 3,
+            'load_units' => 3, 'subject_type' => 'lecture', 'grade_level' => 7,
+            'sessions_per_week' => 4, 'minutes_per_session' => 60, 'is_active' => true,
+        ]);
+        $teacher = User::factory()->create();
+        $option = \App\Models\ClassRecord\GradingOption::create(['name' => 'Standard', 'is_active' => true]);
+        $classRecord = \App\Models\ClassRecord\ClassRecord::create([
+            'subject_id' => $subject->id, 'section_id' => $this->section->id,
+            'grading_option_id' => $option->id, 'school_year_id' => $this->schoolYear->id,
+            'school_year' => $this->schoolYear->name, 'subject_name' => $subject->name,
+            'year_level_section' => "G-{$this->section->levelid} {$this->section->sectionname}",
+            'teacher_id' => $teacher->id, 'status' => 'draft',
+        ]);
+        $quarter = \App\Models\ClassRecord\ClassRecordQuarter::create(['class_record_id' => $classRecord->id, 'quarter' => 1, 'is_locked' => false]);
+        $crStudent = \App\Models\ClassRecord\ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'student_id' => $studentId,
+            'family_name' => 'Reyes', 'given_name' => 'Ana', 'sequence_number' => 1, 'is_active' => true,
+        ]);
+
+        $this->actingAs($this->userWithPermission('students.enrollment.manage'))
+            ->post(route('students.withdraw', $studentId), [
+                'reason' => 'transferred', 'effective_date' => '2026-10-01',
+                'deactivate_class_records' => true, 'revoke_portal_access' => false, 'suspend_workspace' => false,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertFalse($crStudent->fresh()->is_active);
+    }
+
     private function makeStudent(string $lastName, string $firstName): int
     {
         return DB::table('students')->insertGetId([
