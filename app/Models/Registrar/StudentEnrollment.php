@@ -94,6 +94,7 @@ class StudentEnrollment extends Model
             'transferred_out' => 'Transferred Out',
             'on_leave'        => 'On Leave',
             'completed'       => 'Completed',
+            'withdrawn'       => 'Withdrawn',
             default           => ucfirst($this->status),
         };
     }
