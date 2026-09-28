@@ -13,6 +13,7 @@ import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTabs from '@/Components/AppTabs.vue'
+import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 
@@ -241,7 +242,7 @@ const visibleFields = computed(() => [
   { label: 'Sex', keys: ['sex','gender'] },
   ...(activeTab.value === 'active'
     ? [{ label: 'Grade & Section', keys: [], type: 'section' }]
-    : []),
+    : [{ label: 'Status', keys: [], type: 'enrollment_status' }]),
 ])
 
 const sectionLabel = (student) => {
@@ -249,6 +250,27 @@ const sectionLabel = (student) => {
   const section = student?.current_section_name
   if (!grade && !section) return '—'
   return `${grade ? `Grade ${grade}` : ''}${grade && section ? ' — ' : ''}${section ?? ''}`.trim() || '—'
+}
+
+const ENROLLMENT_STATUS_LABELS = {
+  dropped: 'Dropped',
+  transferred_out: 'Transferred Out',
+  on_leave: 'On Leave',
+  completed: 'Completed',
+  withdrawn: 'Withdrawn',
+}
+const ENROLLMENT_STATUS_COLORS = {
+  dropped: 'red',
+  transferred_out: 'amber',
+  on_leave: 'blue',
+  completed: 'slate',
+  withdrawn: 'purple',
+}
+function inactiveStatusLabel(student) {
+  return ENROLLMENT_STATUS_LABELS[student?.current_enrollment_status] ?? 'No Enrollment Record'
+}
+function inactiveStatusColor(student) {
+  return ENROLLMENT_STATUS_COLORS[student?.current_enrollment_status] ?? 'slate'
 }
 
 const getFieldValue = (student, keys) => {
@@ -512,6 +534,9 @@ const confirmCrop = async () => {
             <span v-if="vf.type === 'age'">{{ getAge(student, vf.keys) }}</span>
             <span v-else-if="vf.type === 'name'" class="font-medium text-slate-800">{{ formatName(student) }}</span>
             <span v-else-if="vf.type === 'section'">{{ sectionLabel(student) }}</span>
+            <span v-else-if="vf.type === 'enrollment_status'">
+              <AppBadge :color="inactiveStatusColor(student)">{{ inactiveStatusLabel(student) }}</AppBadge>
+            </span>
             <span v-else-if="vf.type === 'email'">
               <span v-if="!emailOf(student)" class="text-slate-400">—</span>
               <span v-else-if="isOfficialEmail(student)">{{ emailOf(student) }}</span>
@@ -541,6 +566,9 @@ const confirmCrop = async () => {
                 <div class="text-xs mt-0.5" :class="!emailOf(student) ? 'text-slate-400' : (isOfficialEmail(student) ? 'text-slate-500' : 'text-warning-600')">{{ emailOf(student) ?? 'No email' }}</div>
                 <div class="text-xs text-slate-500">Age: {{ getAge(student, ['birthday','birthdate','dob']) }} · Sex: {{ getFieldValue(student, ['sex','gender']) }}</div>
                 <div v-if="activeTab === 'active'" class="text-xs text-slate-500">{{ sectionLabel(student) }}</div>
+                <div v-else class="mt-1">
+                  <AppBadge :color="inactiveStatusColor(student)">{{ inactiveStatusLabel(student) }}</AppBadge>
+                </div>
               </div>
               <div class="flex items-center gap-1">
                 <AppIconButton label="View" @click="openView(student)">
