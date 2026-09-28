@@ -53,6 +53,13 @@ class AuthController extends Controller
                 ->first();
 
             if ($student) {
+                if ($student->status === 'Withdrawn') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'This account is no longer active.',
+                    ], 403);
+                }
+
                 $this->startSession($student, $email);
 
                 return response()->json([

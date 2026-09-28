@@ -168,6 +168,33 @@ class WithdrawStudentTest extends TestCase
         $this->assertFalse($crStudent->fresh()->is_active);
     }
 
+    public function test_revoke_portal_access_flag_deactivates_credential_and_deletes_tokens(): void
+    {
+        $studentId = $this->makeStudent('Reyes', 'Ana');
+        StudentEnrollment::create([
+            'student_id' => $studentId, 'school_year_id' => $this->schoolYear->id,
+            'section_id' => $this->section->id, 'grade_level' => 7, 'enrollment_type' => 'returning',
+            'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
+        $credential = \App\Models\StudentCredential::create([
+            'student_id' => $studentId, 'email' => 'ana@crc.pshs.edu.ph',
+            'password' => 'irrelevant', 'status' => 'active',
+        ]);
+        $student = \App\Models\Student::find($studentId);
+        $student->createToken('test-device', ['mobile']);
+        $this->assertSame(1, $student->tokens()->count());
+
+        $this->actingAs($this->userWithPermission('students.enrollment.manage'))
+            ->post(route('students.withdraw', $studentId), [
+                'reason' => 'transferred', 'effective_date' => '2026-10-01',
+                'deactivate_class_records' => false, 'revoke_portal_access' => true, 'suspend_workspace' => false,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('inactive', $credential->fresh()->status);
+        $this->assertSame(0, $student->fresh()->tokens()->count());
+    }
+
     private function makeStudent(string $lastName, string $firstName): int
     {
         return DB::table('students')->insertGetId([
