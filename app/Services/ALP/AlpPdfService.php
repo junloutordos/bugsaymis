@@ -6,20 +6,27 @@ use App\Models\ALP\AlpActivity;
 use App\Models\ALP\AlpAttendance;
 use App\Models\ALP\AlpDocument;
 use App\Models\ALP\AlpMembership;
+use App\Models\ALP\AlpOfficer;
 use App\Models\ALP\AlpProgramCycle;
 use App\Models\ALP\AlpReport;
 use App\Models\ALP\AlpSession;
+use App\Models\DigitalSignature;
 use App\Models\FacultyLoading\Designation;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
 use App\Services\ALP\AlpNameFormatter;
+use App\Services\DigitalSignatureService;
 use Carbon\Carbon;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class AlpPdfService
 {
+    public function __construct(private DigitalSignatureService $signatureService) {}
+
+
     /**
      * One dedicated Blade view per official PSHS-00-F-DSA-XX form, matched
      * field-for-field against the controlled document. Replaces the old
@@ -50,6 +57,8 @@ class AlpPdfService
             'document' => $document,
             'cycle' => $cycle,
             'signatories' => $this->resolveSignatories($cycle),
+            'signatureImages' => $this->resolveSignatureImages($cycle),
+            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $cycle->id),
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
         ])->render(), in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true));
     }
@@ -63,6 +72,8 @@ class AlpPdfService
             'cycle' => $membership->cycle,
             'activity' => $activity,
             'signatories' => $this->resolveSignatories($membership->cycle),
+            'signatureImages' => $this->resolveSignatureImages($membership->cycle),
+            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $membership->cycle->id),
             'formCode' => 'PSHS-00-F-DSA-31-Ver02-Rev0',
         ])->render());
     }
@@ -95,6 +106,8 @@ class AlpPdfService
             'records' => $records,
             'month' => $start,
             'signatories' => $this->resolveSignatories($cycle),
+            'signatureImages' => $this->resolveSignatureImages($cycle),
+            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $cycle->id),
             'formCode' => 'PSHS-00-F-DSA-33-Ver02-Rev0',
         ])->render());
     }
@@ -113,13 +126,14 @@ class AlpPdfService
     {
         $cycle->loadMissing($this->cycleRelations());
         $signatories = $this->resolveSignatories($cycle);
+        $signatureImages = $this->resolveSignatureImages($cycle);
 
         // Package order must follow the PSHS numeric form sequence, not
         // creation order — form_code strings ("PSHS-00-F-DSA-24" .. "-32")
         // sort correctly as plain strings since every code in range has the
         // same digit width.
         $sections = $cycle->documents->sortBy('form_code')
-            ->map(function ($document) use ($cycle, $signatories) {
+            ->map(function ($document) use ($cycle, $signatories, $signatureImages) {
                 $view = self::DOCUMENT_VIEWS[$document->document_type] ?? null;
                 if (! $view) {
                     return null; // e.g. parent_consent, which is printed per-member instead.
@@ -128,6 +142,7 @@ class AlpPdfService
                     'document' => $document,
                     'cycle' => $cycle,
                     'signatories' => $signatories,
+                    'signatureImages' => $signatureImages,
                     'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
                 ])->renderSections();
 
@@ -140,7 +155,9 @@ class AlpPdfService
             ->filter()
             ->values();
 
-        return $this->render(view('alp.forms._bundle', compact('cycle', 'sections'))->render());
+        $verifyQrSvg = $this->verifyQrSvgBase64('alp-cycle', $cycle->id);
+
+        return $this->render(view('alp.forms._bundle', compact('cycle', 'sections', 'verifyQrSvg'))->render());
     }
 
     private const REPORT_VIEWS = [
@@ -165,6 +182,15 @@ class AlpPdfService
             'report' => $report,
             'cycle' => $report->cycle,
             'signatories' => $this->resolveSignatories($report->cycle),
+            // Every report role (adviser/coordinator/dsa_chief) is one of the
+            // cycle's own accreditation signatories, not a signer specific to
+            // this report — so the image shown here is the same cycle-level
+            // one the accreditation package shows, and the QR verifies the
+            // same accreditation chain. The report's own approval still gets
+            // its own DigitalSignature (signReportApproval()) for the
+            // separate alp-report verify page, just not printed here.
+            'signatureImages' => $this->resolveSignatureImages($report->cycle),
+            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $report->cycle->id),
             'formCode' => $this->formCode($report->form_code, $report->version_no, $report->revision_no),
         ])->render());
     }
@@ -172,7 +198,9 @@ class AlpPdfService
     public function certificate(AlpMembership $membership): string
     {
         $membership->loadMissing(['student', 'cycle.program', 'cycle.schoolYear', 'cycle.adviser', 'cycle.coordinator']);
-        $html = view('alp.certificate', compact('membership'))->render();
+        $signatureImages = $this->resolveSignatureImages($membership->cycle);
+        $verifyQrSvg = $this->verifyQrSvgBase64('alp-cycle', $membership->cycle->id);
+        $html = view('alp.certificate', compact('membership', 'signatureImages', 'verifyQrSvg'))->render();
 
         return $this->render($html, true);
     }
@@ -294,6 +322,64 @@ class AlpPdfService
             'dsa_chief' => AlpNameFormatter::format($dsaChief?->name, $dsaChief),
             'campus_director' => AlpNameFormatter::format($campusDirector?->name, $campusDirector),
         ];
+    }
+
+    /**
+     * Resolves each of resolveSignatories()'s 5 roles to the signature image
+     * actually captured at signing time, so printed forms show a real
+     * signature instead of a blank line wherever that role holder has an
+     * e-signature on file and has actually signed for THIS cycle.
+     *
+     * Deliberately does not fall back to "whoever currently holds the role"
+     * for dsa_chief/campus_director — those are resolved by CURRENT
+     * designation/role holder (see dsaChiefHolder()/campusDirector() above),
+     * which can drift from who actually signed a given historical cycle. If
+     * the current holder isn't the one the DigitalSignature record names,
+     * no image is shown rather than risk attributing someone else's
+     * signature to the name printed on the form.
+     */
+    public function resolveSignatureImages(AlpProgramCycle $cycle): array
+    {
+        $cycle->loadMissing(['adviser', 'coordinator', 'officers']);
+
+        $cycleSignatures = DigitalSignature::where('signable_type', AlpProgramCycle::class)
+            ->where('signable_id', $cycle->id)
+            ->with('signer:id,electronic_signature')
+            ->get()
+            ->keyBy(fn (DigitalSignature $sig) => $sig->metadata['stage'] ?? null);
+
+        $registrarOfficer = $cycle->officers->whereNotNull('certified_at')->sortByDesc('certified_at')->first();
+        $registrarSignature = $registrarOfficer
+            ? DigitalSignature::where('signable_type', AlpOfficer::class)
+                ->where('signable_id', $registrarOfficer->id)
+                ->with('signer:id,electronic_signature')
+                ->get()
+                ->first(fn (DigitalSignature $sig) => ($sig->metadata['stage'] ?? null) === 'registrar_certification')
+            : null;
+
+        $imageFor = function (?DigitalSignature $sig, ?User $expectedSigner) {
+            if (! $sig || ! $sig->signer || ! $expectedSigner || (int) $sig->signer_id !== (int) $expectedSigner->id) {
+                return null;
+            }
+
+            return $this->signatureService->getImageDataUriFromPath($sig->signer->electronic_signature);
+        };
+
+        return [
+            'adviser' => $imageFor($cycleSignatures->get('adviser_submission'), $cycle->adviser),
+            'coordinator' => $imageFor($cycleSignatures->get('alp_coordinator'), $cycle->coordinator),
+            'dsa_chief' => $imageFor($cycleSignatures->get('acid_student_affairs'), $this->dsaChiefHolder()),
+            'campus_director' => $imageFor($cycleSignatures->get('campus_director'), $this->campusDirector()),
+            'registrar' => $imageFor($registrarSignature, $registrarOfficer?->certifier),
+        ];
+    }
+
+    /** Base64 SVG QR code linking to the public multi-stage verification page for this cycle's accreditation signatures. */
+    private function verifyQrSvgBase64(string $type, int $id): string
+    {
+        $url = route('document.verify.doc', ['type' => $type, 'id' => $id]);
+
+        return base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url));
     }
 
     /** The pinned Campus Registrar signatory — several accounts hold the Registrar role, so it is looked up by configured email. */

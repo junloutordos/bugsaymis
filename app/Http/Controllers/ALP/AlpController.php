@@ -405,6 +405,9 @@ class AlpController extends Controller
             'certified_at' => $data['status'] === 'certified' ? now() : null,
             'certification_remarks' => $data['remarks'] ?? null,
         ]);
+        if ($data['status'] === 'certified') {
+            $this->workflow->signOfficerCertification($officer, $request->user());
+        }
         $this->workflow->log($cycle, $request->user(), 'officer_'.$data['status'], $officer, ['remarks' => $data['remarks'] ?? null]);
 
         return back()->with('success', 'Officer certification updated.');
@@ -495,6 +498,7 @@ class AlpController extends Controller
             $this->workflow->verifyPinWhenConfigured($request->user(), $data['pin'] ?? null);
             $activity->update(['status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now()]);
             $this->snapshots->recordApproval($activity, 'acid_student_affairs', 1, 'approved', $request->user(), $data['remarks'] ?? '');
+            $this->workflow->signActivityApproval($activity, $request->user());
             $this->ams->syncApprovedActivity($activity);
         } elseif ($action === 'return') {
             abort_unless($activity->status === 'submitted', 422);
@@ -605,6 +609,7 @@ class AlpController extends Controller
         $this->workflow->verifyPinWhenConfigured($request->user(), $data['pin'] ?? null);
         $report->update(['status' => 'approved', 'reviewed_by' => $request->user()->id, 'approved_at' => now()]);
         $this->snapshots->recordApproval($report, 'alp_report_review', 1, 'approved', $request->user(), $data['remarks'] ?? '');
+        $this->workflow->signReportApproval($report, $request->user());
 
         return back()->with('success', 'ALP report approved.');
     }

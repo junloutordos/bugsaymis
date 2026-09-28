@@ -12,6 +12,12 @@
     <div class="cover-rule"></div>
     <p class="cover-house">{{ strtoupper($cycle->program->name) }}</p>
     <p>Accreditation Documents</p>
+    @if(!empty($verifyQrSvg))
+    <div class="cover-verify">
+        <img src="data:image/svg+xml;base64,{{ $verifyQrSvg }}" alt="Verify">
+        <span>Digitally signed — scan to verify every stage's signature</span>
+    </div>
+    @endif
 </div>
 @foreach($sections as $section)
     <pagebreak orientation="{{ $section['landscape'] ? 'L' : 'P' }}" />

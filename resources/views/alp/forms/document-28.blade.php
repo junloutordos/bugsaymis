@@ -31,6 +31,7 @@
         'name' => $signatories['registrar'] ?? null,
         'role' => 'Campus Registrar',
         'date' => $signatories['registrar_certified_at'] ?? true,
+        'signature' => $signatureImages['registrar'] ?? null,
     ]],
 ]])
 @endsection

@@ -6,6 +6,14 @@
 </head>
 <body>
 @yield('content')
-<div class="form-footer">{{ $formCode ?? '' }} 05/08/2026</div>
+<div class="form-footer">
+    <span>{{ $formCode ?? '' }} 05/08/2026</span>
+    @if(!empty($verifyQrSvg))
+    <span class="verify-stamp">
+        <img src="data:image/svg+xml;base64,{{ $verifyQrSvg }}" alt="Verify">
+        <span>Scan to verify signatures</span>
+    </span>
+    @endif
+</div>
 </body>
 </html>

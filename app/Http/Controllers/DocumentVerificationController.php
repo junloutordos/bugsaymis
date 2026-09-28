@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ALP\AlpActivity;
+use App\Models\ALP\AlpOfficer;
+use App\Models\ALP\AlpProgramCycle;
+use App\Models\ALP\AlpReport;
 use App\Models\DigitalSignature;
 use App\Models\FacilityRequest;
 use App\Models\HR\LeaveApplication;
@@ -405,5 +409,9 @@ class DocumentVerificationController extends Controller
         'gatepass'     => ['class' => null,                      'signable_type' => 'App\Models\GatePass',     'label' => 'Gate Pass',            'title_field' => null],
         'leave'        => ['class' => LeaveApplication::class,   'signable_type' => LeaveApplication::class,   'label' => 'Leave Application',    'title_field' => null],
         'messengerial' => ['class' => MessengerialRequest::class, 'signable_type' => MessengerialRequest::class,'label' => 'Messengerial Request', 'title_field' => 'purpose'],
+        'alp-cycle'    => ['class' => AlpProgramCycle::class,     'signable_type' => AlpProgramCycle::class,    'label' => 'ALP Accreditation',    'title_field' => null],
+        'alp-officer'  => ['class' => AlpOfficer::class,          'signable_type' => AlpOfficer::class,         'label' => 'ALP Officer Certification', 'title_field' => 'position'],
+        'alp-report'   => ['class' => AlpReport::class,           'signable_type' => AlpReport::class,          'label' => 'ALP Report',           'title_field' => 'report_type'],
+        'alp-activity' => ['class' => AlpActivity::class,         'signable_type' => AlpActivity::class,        'label' => 'ALP Activity',         'title_field' => 'title'],
     ];
 }

@@ -34,11 +34,11 @@
 @include('alp.forms._signatures', ['rows' => [
     [
         ['action' => 'Prepared by:', 'name' => $signatories['president'] ?? null, 'role' => 'ALP President'],
-        ['action' => 'Approved by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser'],
+        ['action' => 'Approved by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'signature' => $signatureImages['adviser'] ?? null],
     ],
     [
-        ['action' => 'Recommended by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator'],
-        ['action' => 'Noted by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief'],
+        ['action' => 'Recommended by:', 'name' => $signatories['coordinator'] ?? null, 'role' => 'ALP Coordinator', 'signature' => $signatureImages['coordinator'] ?? null],
+        ['action' => 'Noted by:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief', 'signature' => $signatureImages['dsa_chief'] ?? null],
     ],
 ]])
 

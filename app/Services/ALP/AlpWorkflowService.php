@@ -2,8 +2,11 @@
 
 namespace App\Services\ALP;
 
+use App\Models\ALP\AlpActivity;
 use App\Models\ALP\AlpActivityLog;
+use App\Models\ALP\AlpOfficer;
 use App\Models\ALP\AlpProgramCycle;
+use App\Models\ALP\AlpReport;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
 use App\Services\NotificationService;
@@ -107,6 +110,50 @@ class AlpWorkflowService
             'subject_id' => $subject->id ?? null,
             'metadata' => array_filter($metadata, fn ($value) => $value !== null),
         ]);
+    }
+
+    /**
+     * The three PIN-gated ALP approvals that historically only verified the
+     * PIN without ever recording a DigitalSignature — unlike transition(),
+     * which has signed every cycle-level step since the module's first
+     * commit. Stage keys mirror transition()'s own ('alp_coordinator',
+     * 'acid_student_affairs', 'campus_director') so AlpPdfService can resolve
+     * a signer's image the same way regardless of which action produced it.
+     */
+    public function signOfficerCertification(AlpOfficer $officer, User $actor): void
+    {
+        $this->signatures->sign(
+            $actor,
+            AlpOfficer::class,
+            $officer->id,
+            "ALP Officer Certification - {$officer->position}",
+            json_encode([$officer->id, $officer->alp_program_cycle_id, $officer->registrar_status, $officer->certified_at?->toISOString()]),
+            ['stage' => 'registrar_certification'],
+        );
+    }
+
+    public function signActivityApproval(AlpActivity $activity, User $actor): void
+    {
+        $this->signatures->sign(
+            $actor,
+            AlpActivity::class,
+            $activity->id,
+            "ALP Activity Approval - {$activity->title}",
+            json_encode([$activity->id, $activity->alp_program_cycle_id, $activity->status, $activity->approved_at?->toISOString()]),
+            ['stage' => 'activity_approval'],
+        );
+    }
+
+    public function signReportApproval(AlpReport $report, User $actor): void
+    {
+        $this->signatures->sign(
+            $actor,
+            AlpReport::class,
+            $report->id,
+            "ALP Report Approval - {$report->report_type}",
+            json_encode([$report->id, $report->alp_program_cycle_id, $report->status, $report->approved_at?->toISOString()]),
+            ['stage' => 'report_review'],
+        );
     }
 
     public function verifyPinWhenConfigured(User $actor, ?string $pin): void
