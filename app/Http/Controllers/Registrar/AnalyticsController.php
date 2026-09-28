@@ -8,13 +8,17 @@ use App\Models\FacultyLoading\Section;
 use App\Models\Registrar\StudentAcademicStanding;
 use App\Models\Registrar\StudentAnnualGrade;
 use App\Models\Registrar\StudentEnrollment;
+use App\Services\Registrar\GeographicAnalyticsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AnalyticsController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, GeographicAnalyticsService $geoService): Response
     {
         $this->authorize('students.analytics.view');
 
@@ -22,7 +26,7 @@ class AnalyticsController extends Controller
         $schoolYearId = (int) $request->input('school_year_id', $currentId);
         $schoolYears  = SchoolYear::orderByDesc('start_date')->get(['id', 'name', 'is_current']);
 
-        // ── Enrollment stats ───────────────────────────────────────────────────
+        // ── Enrollment stats (all 6 statuses, per grade) ────────────────────────
         $enrollmentByGrade = StudentEnrollment::where('school_year_id', $schoolYearId)
             ->selectRaw('grade_level, status, COUNT(*) as count')
             ->groupBy('grade_level', 'status')
@@ -36,12 +40,21 @@ class AnalyticsController extends Controller
             'enrolled'    => $enrollmentByGrade->get($g, collect())->get('enrolled', 0),
             'dropped'     => $enrollmentByGrade->get($g, collect())->get('dropped', 0),
             'transferred' => $enrollmentByGrade->get($g, collect())->get('transferred_out', 0),
+            'on_leave'    => $enrollmentByGrade->get($g, collect())->get('on_leave', 0),
+            'completed'   => $enrollmentByGrade->get($g, collect())->get('completed', 0),
+            'withdrawn'   => $enrollmentByGrade->get($g, collect())->get('withdrawn', 0),
             'total'       => $enrollmentByGrade->get($g, collect())->sum(),
         ])->values();
 
-        $totalEnrolled   = $enrollmentSummary->sum('enrolled');
-        $totalDropped    = $enrollmentSummary->sum('dropped');
-        $totalTransferred = $enrollmentSummary->sum('transferred');
+        $totals = [
+            'enrolled'    => $enrollmentSummary->sum('enrolled'),
+            'dropped'     => $enrollmentSummary->sum('dropped'),
+            'transferred' => $enrollmentSummary->sum('transferred'),
+            'on_leave'    => $enrollmentSummary->sum('on_leave'),
+            'completed'   => $enrollmentSummary->sum('completed'),
+            'withdrawn'   => $enrollmentSummary->sum('withdrawn'),
+        ];
+        $totals['total'] = array_sum($totals);
 
         // ── Section utilisation ────────────────────────────────────────────────
         $sections = Section::where('school_year_id', $schoolYearId)
@@ -104,21 +117,71 @@ class AnalyticsController extends Controller
             ->map->count()
             ->toArray();
 
+        // ── Demographics: sex distribution ──────────────────────────────────────
+        $sexDist = DB::table('student_enrollments as se')
+            ->join('students as s', 's.id', '=', 'se.student_id')
+            ->where('se.school_year_id', $schoolYearId)
+            ->where('se.status', 'enrolled')
+            ->selectRaw("COALESCE(NULLIF(TRIM(s.sex), ''), 'Unspecified') as sex, COUNT(*) as count")
+            ->groupBy('sex')
+            ->pluck('count', 'sex');
+
+        // ── Demographics: average age per grade level ───────────────────────────
+        $ageByGrade = DB::table('student_enrollments as se')
+            ->join('students as s', 's.id', '=', 'se.student_id')
+            ->where('se.school_year_id', $schoolYearId)
+            ->where('se.status', 'enrolled')
+            ->whereNotNull('s.birthday')
+            ->select('se.grade_level', 's.birthday')
+            ->get()
+            ->groupBy('grade_level')
+            ->map(fn ($rows) => round(
+                $rows->avg(fn ($r) => Carbon::parse($r->birthday)->diffInYears(now())),
+                1
+            ));
+
+        // ── Demographics: enrollment type breakdown ─────────────────────────────
+        $enrollmentTypeDist = StudentEnrollment::where('school_year_id', $schoolYearId)
+            ->where('status', 'enrolled')
+            ->selectRaw('enrollment_type, COUNT(*) as count')
+            ->groupBy('enrollment_type')
+            ->pluck('count', 'enrollment_type');
+
+        // ── Pending placement (enrolled, no section yet) ────────────────────────
+        $pendingPlacementCount = StudentEnrollment::where('school_year_id', $schoolYearId)
+            ->where('status', 'enrolled')
+            ->whereNull('section_id')
+            ->count();
+
+        // ── Geographic origin (national province view) ──────────────────────────
+        $geographic = $geoService->provinceCounts($schoolYearId);
+
         return Inertia::render('Registrar/Analytics/Index', [
-            'schoolYears'        => $schoolYears,
-            'selectedSchoolYear' => $schoolYearId,
-            'totals' => [
-                'enrolled'    => $totalEnrolled,
-                'dropped'     => $totalDropped,
-                'transferred' => $totalTransferred,
-                'total'       => $totalEnrolled + $totalDropped + $totalTransferred,
-            ],
-            'enrollmentByGrade' => $enrollmentSummary,
-            'sectionStats'      => $sectionStats,
-            'standingDist'      => $standingDist,
-            'honorsDist'        => $honorsDist,
-            'atRisk'            => $atRisk,
-            'gwaBuckets'        => $gwaBuckets,
+            'schoolYears'           => $schoolYears,
+            'selectedSchoolYear'    => $schoolYearId,
+            'totals'                => $totals,
+            'enrollmentByGrade'     => $enrollmentSummary,
+            'sectionStats'          => $sectionStats,
+            'standingDist'          => $standingDist,
+            'honorsDist'            => $honorsDist,
+            'atRisk'                => $atRisk,
+            'gwaBuckets'            => $gwaBuckets,
+            'sexDist'               => $sexDist,
+            'ageByGrade'            => $ageByGrade,
+            'enrollmentTypeDist'    => $enrollmentTypeDist,
+            'statusMix'             => collect($totals)->except('total'),
+            'pendingPlacementCount' => $pendingPlacementCount,
+            'geographic'            => $geographic,
         ]);
+    }
+
+    public function geographicCities(Request $request, string $provinceCode, GeographicAnalyticsService $geoService): JsonResponse
+    {
+        $this->authorize('students.analytics.view');
+
+        $schoolYearId = (int) $request->input('school_year_id',
+            SchoolYear::where('is_current', true)->value('id'));
+
+        return response()->json($geoService->cityCounts($schoolYearId, $provinceCode));
     }
 }

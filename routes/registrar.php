@@ -217,6 +217,10 @@ Route::middleware(['auth'])->group(function () {
         ->name('registrar.analytics.index')
         ->middleware('permission:students.analytics.view');
 
+    Route::get('/registrar/analytics/geographic/{provinceCode}', [AnalyticsController::class, 'geographicCities'])
+        ->name('registrar.analytics.geographic-cities')
+        ->middleware('permission:students.analytics.view');
+
     // ── Student Year-End Clearance ───────────────────────────────────────────
 
     Route::get('/student-clearance', [ClearanceController::class, 'index'])
