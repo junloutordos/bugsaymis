@@ -113,9 +113,12 @@ class AnalyticsGeographicDetailTest extends TestCase
             ->get(route('registrar.analytics.caraga-breakdown', ['school_year_id' => $schoolYear->id]));
 
         $response->assertOk()->assertJson([
-            ['name' => 'Agusan Del Norte', 'total' => 1, 'cities' => [
-                ['code' => '160202000', 'name' => 'City of Butuan', 'count' => 1],
-            ]],
+            'caraga' => [
+                ['name' => 'Agusan Del Norte', 'total' => 1, 'cities' => [
+                    ['code' => '160202000', 'name' => 'City of Butuan', 'count' => 1],
+                ]],
+            ],
+            'other' => [],
         ]);
     }
 

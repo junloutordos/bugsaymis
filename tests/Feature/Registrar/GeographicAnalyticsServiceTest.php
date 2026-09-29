@@ -183,19 +183,24 @@ class GeographicAnalyticsServiceTest extends TestCase
         $this->assertSame('12 Rizal St., Brgy. Poblacion, Butuan City, Agusn Del Norte', $byName['Balaba, Bert']['address']);
     }
 
-    public function test_caraga_breakdown_groups_cities_by_province_across_the_whole_region(): void
+    public function test_caraga_breakdown_groups_cities_by_province_and_lists_other_provinces_separately(): void
     {
         DB::table('psgc_provinces')->insert([
             ['code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province'],
             ['code' => '166700000', 'name' => 'Surigao Del Norte', 'region_code' => '160000000', 'type' => 'province'],
-            // A province outside Caraga must never appear in the breakdown.
+            // Outside Caraga — must land in "other", not "caraga".
             ['code' => '063000000', 'name' => 'Iloilo', 'region_code' => '060000000', 'type' => 'province'],
+            // Outside Caraga with zero matched students — must not appear at all.
+            ['code' => '045500000', 'name' => 'Quezon', 'region_code' => '040000000', 'type' => 'province'],
         ]);
         DB::table('psgc_cities')->insert([
             ['code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000'],
             // No student matches this one — must still appear, at count 0.
             ['code' => '160201000', 'name' => 'Buenavista', 'province_code' => '160200000', 'region_code' => '160000000'],
             ['code' => '166724000', 'name' => 'City of Surigao', 'province_code' => '166700000', 'region_code' => '160000000'],
+            ['code' => '063022000', 'name' => 'City of Iloilo', 'province_code' => '063000000', 'region_code' => '060000000'],
+            // No student matches this one either — in "other", zero-count cities are omitted.
+            ['code' => '063001000', 'name' => 'Ajuy', 'province_code' => '063000000', 'region_code' => '060000000'],
         ]);
 
         $schoolYear = SchoolYear::create([
@@ -208,8 +213,9 @@ class GeographicAnalyticsServiceTest extends TestCase
             $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']),
         ];
         $surigaoStudent = $this->makeStudent(['province' => 'Surigao Del Norte', 'municipal' => 'Surigao City']);
+        $iloiloStudent  = $this->makeStudent(['province' => 'Iloilo', 'municipal' => 'City of Iloilo']);
 
-        foreach ([...$butuanStudents, $surigaoStudent] as $studentId) {
+        foreach ([...$butuanStudents, $surigaoStudent, $iloiloStudent] as $studentId) {
             StudentEnrollment::create([
                 'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
                 'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
@@ -219,7 +225,7 @@ class GeographicAnalyticsServiceTest extends TestCase
 
         $result = (new GeographicAnalyticsService())->caragaBreakdown($schoolYear->id);
 
-        $byProvince = collect($result)->keyBy('name');
+        $byProvince = collect($result['caraga'])->keyBy('name');
         $this->assertSame(['Agusan Del Norte', 'Surigao Del Norte'], $byProvince->keys()->all());
 
         $agusan = $byProvince['Agusan Del Norte'];
@@ -232,6 +238,14 @@ class GeographicAnalyticsServiceTest extends TestCase
         $surigao = $byProvince['Surigao Del Norte'];
         $this->assertSame(1, $surigao['total']);
         $this->assertSame([['code' => '166724000', 'name' => 'City of Surigao', 'count' => 1]], $surigao['cities']);
+
+        // "other" only includes provinces outside Caraga with at least one
+        // matched student (Quezon has none, so it never appears), and only
+        // their non-zero cities (Ajuy stays hidden, unlike Caraga's Buenavista).
+        $other = collect($result['other'])->keyBy('name');
+        $this->assertSame(['Iloilo'], $other->keys()->all());
+        $this->assertSame(1, $other['Iloilo']['total']);
+        $this->assertSame([['code' => '063022000', 'name' => 'City of Iloilo', 'count' => 1]], $other['Iloilo']['cities']);
     }
 
     private function makeStudent(array $overrides = []): int

@@ -95,42 +95,63 @@ class GeographicAnalyticsService
     private const CARAGA_REGION_CODE = '160000000';
 
     /**
-     * Every city/municipality in the Caraga region with its student count,
-     * grouped by province — the map's "at a glance" regional overlay, so
-     * staff don't have to drill into each of Caraga's 5 provinces one at a
-     * time. Reuses cityCounts()'s own matching logic per province.
+     * The map's "at a glance" overlay: every city/municipality in the Caraga
+     * region (PSHS-CRC's home region — including zero-count municipalities,
+     * so a gap in local recruitment is visible rather than just missing)
+     * grouped by province, plus a second list of every OTHER province with
+     * at least one matched student, so the panel isn't blind to scholars
+     * from outside Caraga. "Other" provinces only list their non-zero
+     * cities — listing every zero-count municipality nationwide would be
+     * ~1,600 rows of noise with no local-recruitment purpose to serve.
      */
     public function caragaBreakdown(int $schoolYearId): array
     {
-        $provinces = DB::table('psgc_provinces')
+        $caragaProvinces = DB::table('psgc_provinces')
             ->where('region_code', self::CARAGA_REGION_CODE)
             ->get(['code', 'name']);
 
-        return $provinces->map(function ($province) use ($schoolYearId) {
-            // cityCounts() only returns cities with at least one matched
-            // student — this overlay lists every city in the province, so a
-            // municipality with zero enrolled scholars still shows (at 0)
-            // rather than silently disappearing from the list.
-            $matched = collect($this->cityCounts($schoolYearId, $province->code)['cities'])->keyBy('code');
+        $caraga = $caragaProvinces
+            ->map(fn ($province) => $this->fullProvinceBreakdown($schoolYearId, $province->code, $province->name))
+            ->values()
+            ->all();
 
-            $cities = DB::table('psgc_cities')
-                ->where('province_code', $province->code)
-                ->get(['code', 'name'])
-                ->map(fn ($c) => [
-                    'code'  => $c->code,
-                    'name'  => $c->name,
-                    'count' => $matched->get($c->code)['count'] ?? 0,
-                ])
-                ->sortByDesc('count')
-                ->values();
+        $caragaCodes = $caragaProvinces->pluck('code')->all();
+        $other = collect($this->provinceCounts($schoolYearId)['provinces'])
+            ->reject(fn ($p) => in_array($p['code'], $caragaCodes, true))
+            ->map(function ($p) use ($schoolYearId) {
+                $cities = collect($this->cityCounts($schoolYearId, $p['code'])['cities'])->sortByDesc('count')->values();
 
-            return [
-                'code'   => $province->code,
-                'name'   => $province->name,
-                'cities' => $cities->all(),
-                'total'  => $cities->sum('count'),
-            ];
-        })->values()->all();
+                return ['code' => $p['code'], 'name' => $p['name'], 'cities' => $cities->all(), 'total' => $p['count']];
+            })
+            ->sortByDesc('total')
+            ->values()
+            ->all();
+
+        return ['caraga' => $caraga, 'other' => $other];
+    }
+
+    /** Every city in a province with its count, including zero-count cities — see caragaBreakdown(). */
+    private function fullProvinceBreakdown(int $schoolYearId, string $provinceCode, string $provinceName): array
+    {
+        $matched = collect($this->cityCounts($schoolYearId, $provinceCode)['cities'])->keyBy('code');
+
+        $cities = DB::table('psgc_cities')
+            ->where('province_code', $provinceCode)
+            ->get(['code', 'name'])
+            ->map(fn ($c) => [
+                'code'  => $c->code,
+                'name'  => $c->name,
+                'count' => $matched->get($c->code)['count'] ?? 0,
+            ])
+            ->sortByDesc('count')
+            ->values();
+
+        return [
+            'code'   => $provinceCode,
+            'name'   => $provinceName,
+            'cities' => $cities->all(),
+            'total'  => $cities->sum('count'),
+        ];
     }
 
     /**

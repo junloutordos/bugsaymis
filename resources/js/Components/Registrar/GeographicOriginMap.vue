@@ -297,7 +297,7 @@ watch(() => props.geographic, () => {
 
 // ── Caraga region overlay (PSHS-CRC's home region, always visible) ─────────
 
-const caragaBreakdown = ref([])
+const caragaBreakdown = ref({ caraga: [], other: [] })
 
 async function fetchCaragaBreakdown() {
   try {
@@ -306,7 +306,7 @@ async function fetchCaragaBreakdown() {
     })
     caragaBreakdown.value = data
   } catch {
-    caragaBreakdown.value = []
+    caragaBreakdown.value = { caraga: [], other: [] }
   }
 }
 
@@ -377,11 +377,11 @@ watch(() => props.schoolYearId, fetchCaragaBreakdown)
         top of the map itself.
       -->
       <div
-        v-if="caragaBreakdown.length"
+        v-if="caragaBreakdown.caraga.length || caragaBreakdown.other.length"
         class="absolute top-2 right-2 bottom-2 w-64 overflow-y-auto rounded-xl bg-white/70 backdrop-blur-md ring-1 ring-white/60 shadow-lg p-3 z-[1000]"
       >
         <p class="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-2">Caraga Region</p>
-        <div v-for="province in caragaBreakdown" :key="province.code" class="mb-3 last:mb-0">
+        <div v-for="province in caragaBreakdown.caraga" :key="province.code" class="mb-3 last:mb-0">
           <p class="text-xs font-semibold text-slate-800 flex items-center justify-between">
             <span>{{ province.name }}</span>
             <span class="text-slate-500 font-normal">{{ province.total }}</span>
@@ -394,6 +394,27 @@ watch(() => props.schoolYearId, fetchCaragaBreakdown)
             <li v-if="!province.cities.length" class="text-xs text-slate-400 italic">No matched cities</li>
           </ul>
         </div>
+
+        <!-- Outside Caraga: only provinces/cities with at least one matched
+             student — listing every zero-count municipality nationwide would
+             be ~1,600 rows of noise with no local-recruitment purpose here. -->
+        <template v-if="caragaBreakdown.other.length">
+          <p class="text-xs font-semibold text-slate-700 uppercase tracking-wide mt-4 mb-2 pt-3 border-t border-slate-300/50">
+            Other Provinces
+          </p>
+          <div v-for="province in caragaBreakdown.other" :key="province.code" class="mb-3 last:mb-0">
+            <p class="text-xs font-semibold text-slate-800 flex items-center justify-between">
+              <span>{{ province.name }}</span>
+              <span class="text-slate-500 font-normal">{{ province.total }}</span>
+            </p>
+            <ul class="mt-1 space-y-0.5">
+              <li v-for="city in province.cities" :key="city.code" class="flex items-center justify-between text-xs text-slate-600">
+                <span class="truncate">{{ city.name }}</span>
+                <span class="text-slate-500 shrink-0 ml-2">{{ city.count }}</span>
+              </li>
+            </ul>
+          </div>
+        </template>
       </div>
     </div>
   </div>
