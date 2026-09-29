@@ -34,6 +34,24 @@ class FetchPhBoundariesCommand extends Command
         '160000000', '170000000', '190000000',
     ];
 
+    // Independent Highly Urbanized Cities — administratively separate from
+    // their geographic province — that the free faeldon/philippines-json-maps
+    // dataset omits entirely from its province-grouped municipality files
+    // (confirmed empirically 2026-09-29: absent from Agusan del Norte, Iloilo,
+    // Negros Occidental, South Cotabato, Misamis Oriental's files; "component"
+    // cities like Cabadbaran/Digos/Silay are unaffected and fetch normally).
+    // Patched in separately from OpenStreetMap via Nominatim so they render as
+    // filled polygons like every other city, not just a marker.
+    private const MISSING_HUCS = [
+        '160202000' => 'Butuan City, Philippines',
+        '063022000' => 'Iloilo City, Philippines',
+        '064501000' => 'Bacolod City, Philippines',
+        '126303000' => 'General Santos City, Philippines',
+        '104305000' => 'Cagayan de Oro City, Philippines',
+    ];
+
+    private const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
+
     public function handle(): int
     {
         $outputDir = public_path('data/ph-boundaries');
@@ -103,6 +121,24 @@ class FetchPhBoundariesCommand extends Command
             }
             unset($cityFeature);
 
+            $matchedCodes = collect($cityFeatures)->pluck('properties.our_code')->filter()->all();
+            foreach (self::MISSING_HUCS as $hucCode => $hucQuery) {
+                if (in_array($hucCode, $matchedCodes, true)) {
+                    continue; // already present this run — dataset caught up
+                }
+                if (! DB::table('psgc_cities')->where('code', $hucCode)->where('province_code', $ourCode)->exists()) {
+                    continue; // this HUC doesn't belong to this province
+                }
+
+                $feature = $this->fetchHucPolygon($hucCode, $hucQuery);
+                if ($feature) {
+                    $cityFeatures[] = $feature;
+                    $this->info("    patched in missing HUC boundary: {$hucQuery}");
+                } else {
+                    $this->warn("    could not fetch HUC boundary from Nominatim: {$hucQuery}");
+                }
+            }
+
             File::put("{$outputDir}/cities/{$ourCode}.geojson", json_encode([
                 'type'     => 'FeatureCollection',
                 'features' => $cityFeatures,
@@ -114,6 +150,46 @@ class FetchPhBoundariesCommand extends Command
         $this->info('Done. Commit public/data/ph-boundaries/ to git — these are static assets, not fetched live at runtime.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Fetches a single city's real administrative boundary from Nominatim
+     * (OpenStreetMap) and wraps it as a GeoJSON Feature matching the shape
+     * the frontend already expects (adm3_en + our_code). Nominatim's usage
+     * policy caps this at ~1 request/second — acceptable here since this
+     * command runs occasionally/manually, never at request-time.
+     */
+    private function fetchHucPolygon(string $cityCode, string $query): ?array
+    {
+        usleep(1_100_000);
+
+        $response = Http::withHeaders([
+            'User-Agent' => 'BugSayMis-CRCMIS/1.0 (Registrar Analytics boundary data one-time fetch; PSHS-CRC)',
+        ])->timeout(30)->get(self::NOMINATIM_URL, [
+            'q'               => $query,
+            'format'          => 'jsonv2',
+            'polygon_geojson' => 1,
+            'limit'           => 1,
+        ]);
+
+        if (! $response->ok()) {
+            return null;
+        }
+
+        $geometry = $response->json('0.geojson');
+        if (! $geometry || ! in_array($geometry['type'] ?? null, ['Polygon', 'MultiPolygon'], true)) {
+            return null;
+        }
+
+        return [
+            'type'       => 'Feature',
+            'properties' => [
+                'adm3_en'  => DB::table('psgc_cities')->where('code', $cityCode)->value('name'),
+                'our_code' => $cityCode,
+                'source'   => 'nominatim',
+            ],
+            'geometry' => $geometry,
+        ];
     }
 
     /** GitHub's raw content CDN occasionally 404s a valid path under rapid sequential requests — one retry after a short pause clears it. */
