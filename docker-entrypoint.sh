@@ -10,7 +10,14 @@ set -e
 # See CLAUDE.md → "Migration discipline (blue-green)".
 if [ "$1" = "migrate" ]; then
     php /var/www/artisan migrate --force
-    exit $?
+    MIGRATE_EXIT=$?
+    if [ "$MIGRATE_EXIT" = "0" ]; then
+        # Fire-and-forget: queues mail only (no SMTP calls made here), and the
+        # command itself catches every exception internally — this can never
+        # fail the deploy. See app/Console/Commands/NotifyVersionRelease.php.
+        php /var/www/artisan app:notify-version-release || true
+    fi
+    exit $MIGRATE_EXIT
 fi
 
 # ── Secrets Manager: fetch Google Drive credentials ───────────────────────────
