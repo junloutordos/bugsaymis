@@ -225,6 +225,10 @@ Route::middleware(['auth'])->group(function () {
         ->name('registrar.analytics.geographic-students')
         ->middleware('permission:students.analytics.view');
 
+    Route::get('/registrar/analytics/caraga-breakdown', [AnalyticsController::class, 'caragaBreakdown'])
+        ->name('registrar.analytics.caraga-breakdown')
+        ->middleware('permission:students.analytics.view');
+
     Route::get('/registrar/analytics/unidentifiable-addresses', [AnalyticsController::class, 'unidentifiableAddresses'])
         ->name('registrar.analytics.unidentifiable-addresses')
         ->middleware('permission:students.analytics.view');

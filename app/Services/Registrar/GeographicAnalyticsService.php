@@ -91,6 +91,48 @@ class GeographicAnalyticsService
         return ['cities' => array_values($byCode), 'unmatched_count' => $unmatchedCount];
     }
 
+    /** PSGC region code for Caraga — PSHS-CRC's home region. */
+    private const CARAGA_REGION_CODE = '160000000';
+
+    /**
+     * Every city/municipality in the Caraga region with its student count,
+     * grouped by province — the map's "at a glance" regional overlay, so
+     * staff don't have to drill into each of Caraga's 5 provinces one at a
+     * time. Reuses cityCounts()'s own matching logic per province.
+     */
+    public function caragaBreakdown(int $schoolYearId): array
+    {
+        $provinces = DB::table('psgc_provinces')
+            ->where('region_code', self::CARAGA_REGION_CODE)
+            ->get(['code', 'name']);
+
+        return $provinces->map(function ($province) use ($schoolYearId) {
+            // cityCounts() only returns cities with at least one matched
+            // student — this overlay lists every city in the province, so a
+            // municipality with zero enrolled scholars still shows (at 0)
+            // rather than silently disappearing from the list.
+            $matched = collect($this->cityCounts($schoolYearId, $province->code)['cities'])->keyBy('code');
+
+            $cities = DB::table('psgc_cities')
+                ->where('province_code', $province->code)
+                ->get(['code', 'name'])
+                ->map(fn ($c) => [
+                    'code'  => $c->code,
+                    'name'  => $c->name,
+                    'count' => $matched->get($c->code)['count'] ?? 0,
+                ])
+                ->sortByDesc('count')
+                ->values();
+
+            return [
+                'code'   => $province->code,
+                'name'   => $province->name,
+                'cities' => $cities->all(),
+                'total'  => $cities->sum('count'),
+            ];
+        })->values()->all();
+    }
+
     /**
      * Name/grade/section of every enrolled student matched to a given
      * city/municipality, for the map's hover-preview and click-through modal.

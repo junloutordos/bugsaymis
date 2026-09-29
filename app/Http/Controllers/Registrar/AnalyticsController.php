@@ -207,6 +207,16 @@ class AnalyticsController extends Controller
         return response()->json($geoService->studentsInCity($schoolYearId, $provinceCode, $cityCode));
     }
 
+    public function caragaBreakdown(Request $request, GeographicAnalyticsService $geoService): JsonResponse
+    {
+        $this->authorize('students.analytics.view');
+
+        $schoolYearId = (int) $request->input('school_year_id',
+            SchoolYear::where('is_current', true)->value('id'));
+
+        return response()->json($geoService->caragaBreakdown($schoolYearId));
+    }
+
     public function unidentifiableAddresses(Request $request, GeographicAnalyticsService $geoService): JsonResponse
     {
         $this->authorize('students.analytics.view');

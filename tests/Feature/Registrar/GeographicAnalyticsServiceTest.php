@@ -183,6 +183,57 @@ class GeographicAnalyticsServiceTest extends TestCase
         $this->assertSame('12 Rizal St., Brgy. Poblacion, Butuan City, Agusn Del Norte', $byName['Balaba, Bert']['address']);
     }
 
+    public function test_caraga_breakdown_groups_cities_by_province_across_the_whole_region(): void
+    {
+        DB::table('psgc_provinces')->insert([
+            ['code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province'],
+            ['code' => '166700000', 'name' => 'Surigao Del Norte', 'region_code' => '160000000', 'type' => 'province'],
+            // A province outside Caraga must never appear in the breakdown.
+            ['code' => '063000000', 'name' => 'Iloilo', 'region_code' => '060000000', 'type' => 'province'],
+        ]);
+        DB::table('psgc_cities')->insert([
+            ['code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000'],
+            // No student matches this one — must still appear, at count 0.
+            ['code' => '160201000', 'name' => 'Buenavista', 'province_code' => '160200000', 'region_code' => '160000000'],
+            ['code' => '166724000', 'name' => 'City of Surigao', 'province_code' => '166700000', 'region_code' => '160000000'],
+        ]);
+
+        $schoolYear = SchoolYear::create([
+            'name' => '2026-2027', 'start_date' => '2026-07-01', 'end_date' => '2027-06-30',
+            'is_current' => true, 'status' => 'active',
+        ]);
+
+        $butuanStudents = [
+            $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']),
+            $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']),
+        ];
+        $surigaoStudent = $this->makeStudent(['province' => 'Surigao Del Norte', 'municipal' => 'Surigao City']);
+
+        foreach ([...$butuanStudents, $surigaoStudent] as $studentId) {
+            StudentEnrollment::create([
+                'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
+                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+            ]);
+        }
+
+        $result = (new GeographicAnalyticsService())->caragaBreakdown($schoolYear->id);
+
+        $byProvince = collect($result)->keyBy('name');
+        $this->assertSame(['Agusan Del Norte', 'Surigao Del Norte'], $byProvince->keys()->all());
+
+        $agusan = $byProvince['Agusan Del Norte'];
+        $this->assertSame(2, $agusan['total']);
+        $this->assertSame([
+            ['code' => '160202000', 'name' => 'City of Butuan', 'count' => 2],
+            ['code' => '160201000', 'name' => 'Buenavista', 'count' => 0],
+        ], $agusan['cities']);
+
+        $surigao = $byProvince['Surigao Del Norte'];
+        $this->assertSame(1, $surigao['total']);
+        $this->assertSame([['code' => '166724000', 'name' => 'City of Surigao', 'count' => 1]], $surigao['cities']);
+    }
+
     private function makeStudent(array $overrides = []): int
     {
         return DB::table('students')->insertGetId(array_merge([

@@ -19,18 +19,40 @@ const props = defineProps({
 const mapEl = ref(null)
 let map = null
 let geoLayer = null
+let markerLayer = null // cities with no boundary polygon (see MISSING_BOUNDARY_CENTROIDS)
 
-// Color buckets: 0 / 1-5 / 6-20 / 21-50 / 51+ students (blue scale).
+// Color buckets: 0 / 1-2 / 3-10 / 11-30 / 31+ students (blue scale). Most
+// municipalities in a given province have single-digit counts, so the old
+// 1-5 bucket (a pale near-white blue) was visually indistinguishable from
+// the 0 bucket — a province with several non-zero cities looked like it
+// "only" had the one city with a large count. The 1-2 bucket is now a
+// clearly blue shade so any non-zero city reads as visibly different.
 const BUCKETS = [
   { max: 0,        color: '#f1f5f9' },
-  { max: 5,        color: '#bfdbfe' },
-  { max: 20,       color: '#60a5fa' },
-  { max: 50,       color: '#2563eb' },
+  { max: 2,        color: '#93c5fd' },
+  { max: 10,       color: '#60a5fa' },
+  { max: 30,       color: '#2563eb' },
   { max: Infinity, color: '#1e40af' },
 ]
 
 function colorFor(count) {
   return (BUCKETS.find(b => count <= b.max) ?? BUCKETS[BUCKETS.length - 1]).color
+}
+
+// The free boundary dataset (faeldon/philippines-json-maps) has no polygon
+// at all for several independent Highly Urbanized Cities — they're
+// administratively separate from their geographic province, and this
+// dataset's province-grouped municipality files simply omit them (verified:
+// missing from Agusan del Norte, Iloilo, Negros Occidental, South Cotabato,
+// Misamis Oriental's files; component cities like Cabadbaran/Digos/Silay are
+// unaffected). A matched city with real counts but no polygon gets a marker
+// at its approximate centroid instead of silently disappearing from the map.
+const MISSING_BOUNDARY_CENTROIDS = {
+  '160202000': [8.9475, 125.5406],   // City of Butuan
+  '063022000': [10.7202, 122.5621],  // City of Iloilo
+  '064501000': [10.6713, 122.9511],  // City of Bacolod
+  '126303000': [6.1164, 125.1716],   // City of General Santos
+  '104305000': [8.4822, 124.6472],   // City of Cagayan De Oro
 }
 
 const provinceCounts = computed(() => {
@@ -84,6 +106,7 @@ function toggleCamera() {
 // ── National / province layers ──────────────────────────────────────────────
 
 async function loadNationalLayer() {
+  if (markerLayer) { map.removeLayer(markerLayer); markerLayer = null }
   const res = await fetch('/data/ph-boundaries/provinces.geojson')
   const geojson = await res.json()
   // Only features the fetch command matched to our psgc_provinces carry
@@ -126,9 +149,40 @@ async function drillIntoProvince(code, name) {
       onHover: (cityCode, cityName, count, layer) => previewCityStudents(code, cityCode, cityName, count, layer),
       fitBoundsAfter: true,
     })
+
+    // Any matched city with a known centroid but no polygon in the geojson
+    // (independent HUCs the free boundary dataset omits — see
+    // MISSING_BOUNDARY_CENTROIDS) still needs to be visible on the map.
+    const codesWithPolygons = new Set(geojson.features.map(f => f.properties.our_code))
+    renderMissingBoundaryMarkers(countsRes.data.cities, codesWithPolygons, code)
   } finally {
     loadingDrilldown.value = false
   }
+}
+
+function renderMissingBoundaryMarkers(cities, codesWithPolygons, provinceCode) {
+  if (markerLayer) map.removeLayer(markerLayer)
+  markerLayer = L.layerGroup()
+
+  for (const city of cities) {
+    if (codesWithPolygons.has(city.code)) continue
+    const centroid = MISSING_BOUNDARY_CENTROIDS[city.code]
+    if (!centroid) continue // unknown gap — nothing we can place on the map for it
+
+    const marker = L.circleMarker(centroid, {
+      radius:      10,
+      fillColor:   colorFor(city.count),
+      fillOpacity: 0.9,
+      color:       '#ffffff',
+      weight:      2,
+    })
+    marker.bindTooltip(`${city.name}: ${city.count} student${city.count === 1 ? '' : 's'} (no boundary data)`, { sticky: true })
+    marker.on('click', () => openCityModal(provinceCode, city.code, city.name))
+    marker.on('mouseover', () => previewCityStudents(provinceCode, city.code, city.name, city.count, marker))
+    markerLayer.addLayer(marker)
+  }
+
+  markerLayer.addTo(map)
 }
 
 function backToNational() {
@@ -232,6 +286,7 @@ onMounted(() => {
     attribution: '&copy; OpenStreetMap contributors',
   }).addTo(map)
   loadNationalLayer()
+  fetchCaragaBreakdown()
 })
 
 onBeforeUnmount(() => { if (map) map.remove() })
@@ -239,6 +294,23 @@ onBeforeUnmount(() => { if (map) map.remove() })
 watch(() => props.geographic, () => {
   if (viewMode.value === 'national') loadNationalLayer()
 })
+
+// ── Caraga region overlay (PSHS-CRC's home region, always visible) ─────────
+
+const caragaBreakdown = ref([])
+
+async function fetchCaragaBreakdown() {
+  try {
+    const { data } = await axios.get(route('registrar.analytics.caraga-breakdown'), {
+      params: { school_year_id: props.schoolYearId },
+    })
+    caragaBreakdown.value = data
+  } catch {
+    caragaBreakdown.value = []
+  }
+}
+
+watch(() => props.schoolYearId, fetchCaragaBreakdown)
 </script>
 
 <template>
@@ -280,7 +352,50 @@ watch(() => props.geographic, () => {
         </AppIconButton>
       </div>
     </div>
-    <div ref="mapEl" class="w-full rounded-lg overflow-hidden border border-slate-200" :class="isExpanded ? 'flex-1' : 'h-96'"></div>
+    <!--
+      Leaflet adds its own classes (`leaflet-container`, `leaflet-touch`, …)
+      directly to the element it's initialized on via classList — imperative
+      DOM mutations Vue doesn't know about. If Vue's reactive `:class` lived
+      on that same element, every re-render would overwrite `className`
+      wholesale and wipe those out. That's exactly what broke fullscreen: it
+      stripped `leaflet-container`, which silently defeats leaflet.css's
+      `.leaflet-container .leaflet-tile { max-width: none !important }` rule
+      — Tailwind's Preflight `img { max-width: 100% }` took over instead, and
+      every tile image collapsed to 0 width (confirmed live: tiles loaded
+      200 OK, rendered at computed width:0). Fix: reactive sizing classes go
+      on this wrapper; the ref="mapEl" node Leaflet owns keeps a static class
+      that never changes, so Vue never touches its className after mount.
+    -->
+    <div class="relative rounded-lg overflow-hidden border border-slate-200" :class="isExpanded ? 'flex-1' : 'h-96'">
+      <div ref="mapEl" class="w-full h-full"></div>
+
+      <!--
+        Caraga region overlay: always-visible glass card, PSHS-CRC's home
+        region. z-[1000] because it shares this `isolate`-trapped stacking
+        context with Leaflet's own internal panes (zoom control tops out at
+        z-index 1000 — see leaflet.css), so it needs to clear that to stay on
+        top of the map itself.
+      -->
+      <div
+        v-if="caragaBreakdown.length"
+        class="absolute top-2 right-2 bottom-2 w-64 overflow-y-auto rounded-xl bg-white/70 backdrop-blur-md ring-1 ring-white/60 shadow-lg p-3 z-[1000]"
+      >
+        <p class="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-2">Caraga Region</p>
+        <div v-for="province in caragaBreakdown" :key="province.code" class="mb-3 last:mb-0">
+          <p class="text-xs font-semibold text-slate-800 flex items-center justify-between">
+            <span>{{ province.name }}</span>
+            <span class="text-slate-500 font-normal">{{ province.total }}</span>
+          </p>
+          <ul class="mt-1 space-y-0.5">
+            <li v-for="city in province.cities" :key="city.code" class="flex items-center justify-between text-xs text-slate-600">
+              <span class="truncate">{{ city.name }}</span>
+              <span class="text-slate-500 shrink-0 ml-2">{{ city.count }}</span>
+            </li>
+            <li v-if="!province.cities.length" class="text-xs text-slate-400 italic">No matched cities</li>
+          </ul>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Backdrop when expanded (kept below AppModal's z-40/z-50 on purpose, so a

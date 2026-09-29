@@ -92,6 +92,33 @@ class AnalyticsGeographicDetailTest extends TestCase
         $response->assertJsonCount(1);
     }
 
+    public function test_caraga_breakdown_endpoint_returns_grouped_cities(): void
+    {
+        DB::table('psgc_provinces')->insert([
+            'code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province',
+        ]);
+        DB::table('psgc_cities')->insert([
+            'code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000',
+        ]);
+
+        $schoolYear = $this->makeSchoolYear();
+        $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']);
+        StudentEnrollment::create([
+            'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
+            'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+            'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
+
+        $response = $this->actingAs($this->userWithPermission('students.analytics.view'))
+            ->get(route('registrar.analytics.caraga-breakdown', ['school_year_id' => $schoolYear->id]));
+
+        $response->assertOk()->assertJson([
+            ['name' => 'Agusan Del Norte', 'total' => 1, 'cities' => [
+                ['code' => '160202000', 'name' => 'City of Butuan', 'count' => 1],
+            ]],
+        ]);
+    }
+
     private function makeSchoolYear(): SchoolYear
     {
         return SchoolYear::create([
