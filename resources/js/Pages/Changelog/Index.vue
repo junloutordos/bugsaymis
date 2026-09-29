@@ -5,20 +5,14 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import { CHANGE_GROUPS } from '@/Constants/changelogGroups'
 import {
-  RocketLaunchIcon, WrenchScrewdriverIcon, SparklesIcon,
   MagnifyingGlassIcon, PrinterIcon, ClockIcon, TagIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   versions: { type: Array, default: () => [] },
 })
-
-const CHANGE_GROUPS = [
-  { key: 'features', label: 'Features', icon: RocketLaunchIcon, dot: 'bg-indigo-500' },
-  { key: 'fixes', label: 'Fixes', icon: WrenchScrewdriverIcon, dot: 'bg-slate-400' },
-  { key: 'improvements', label: 'Improvements', icon: SparklesIcon, dot: 'bg-slate-300' },
-]
 
 const search = ref('')
 const activeGroup = ref('all') // all | features | fixes | improvements
