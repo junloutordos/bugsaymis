@@ -55,6 +55,15 @@ class CSMFeedbackController extends Controller
         return count($vals) ? round(array_sum($vals) / count($vals), 2) : null;
     }
 
+    // 6 = N/A on the SQD Likert scale. Exported as a blank cell (not the raw
+    // 6) so a plain Excel AVERAGE() over the raw SQD columns skips it the
+    // same way the app's own "Avg SQD" column already does — otherwise a
+    // reviewer recomputing from the raw export could get a rating above 5.
+    private function exportSqd(?int $val): ?int
+    {
+        return $val === 6 ? null : $val;
+    }
+
     private function adjectival(?float $avg): string
     {
         if ($avg === null) return '—';
@@ -331,8 +340,9 @@ class CSMFeedbackController extends Controller
                 $r->office_availed,
                 is_array($r->service_availed) ? implode(', ', $r->service_availed) : $r->service_availed,
                 $r->cc1, $r->cc2, $r->cc3,
-                $r->sqd0, $r->sqd1, $r->sqd2, $r->sqd3, $r->sqd4,
-                $r->sqd5, $r->sqd6, $r->sqd7, $r->sqd8,
+                $this->exportSqd($r->sqd0), $this->exportSqd($r->sqd1), $this->exportSqd($r->sqd2),
+                $this->exportSqd($r->sqd3), $this->exportSqd($r->sqd4), $this->exportSqd($r->sqd5),
+                $this->exportSqd($r->sqd6), $this->exportSqd($r->sqd7), $this->exportSqd($r->sqd8),
                 $avg,
                 $this->adjectival($avg),
                 $r->suggestions,
