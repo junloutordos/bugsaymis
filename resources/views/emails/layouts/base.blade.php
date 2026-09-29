@@ -42,6 +42,14 @@
         .callout-amber{background:#fffbeb;border-left:4px solid #f59e0b;color:#78350f}
         .callout-red{background:#fef2f2;border-left:4px solid #ef4444;color:#7f1d1d}
         .callout-title{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+        .change-group{margin:18px 0 4px}
+        .change-group-title{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin:0 0 8px}
+        .change-list{list-style:none;margin:0;padding:0}
+        .change-item{font-size:14px;color:#475569;line-height:1.55;margin:0 0 8px;padding-left:16px;position:relative}
+        .change-item:last-child{margin-bottom:0}
+        .change-dot-blue,.change-dot-slate{display:inline-block;width:6px;height:6px;border-radius:50%;position:absolute;left:0;top:6px}
+        .change-dot-blue{background:#0867DB}
+        .change-dot-slate{background:#cbd5e1}
         .rating-grid{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
         .rating-grid th{background:#f8fafc;color:#64748b;font-weight:600;padding:8px 6px;text-align:center;border:1px solid #e2e8f0;font-size:11px;text-transform:uppercase}
         .rating-grid td{padding:9px 6px;text-align:center;border:1px solid #e2e8f0;color:#334155}
@@ -72,7 +80,7 @@
 
     {{-- Masthead --}}
     <div class="logo-bar">
-        <img src="https://mis.crc.pshs.edu.ph/images/atlas-logo-full.png" alt="Atlas — PSHS-CRC MIS" class="logo-img" height="28">
+        <img src="{{ $message->embed(public_path('images/atlas-logo-full.png')) }}" alt="Atlas — PSHS-CRC MIS" class="logo-img" height="28">
         <span class="logo-sub">Philippine Science High School – Caraga Region Campus</span>
     </div>
 
