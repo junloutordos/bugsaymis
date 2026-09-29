@@ -56,9 +56,14 @@ class AnalyticsController extends Controller
         ];
         $totals['total'] = array_sum($totals);
 
-        // ── Section utilisation ────────────────────────────────────────────────
+        // ── Section utilisation (regular homeroom sections only) ────────────────
+        // Elective (`ELEC-...`) and science-core lab (`SCI-...`) sections share
+        // the same `sections` table but aren't homeroom sections with a fixed
+        // roster/capacity in the same sense — excluded from this card.
         $sections = Section::where('school_year_id', $schoolYearId)
             ->where('is_active', true)
+            ->where('sectionname', 'not like', 'ELEC-%')
+            ->where('sectionname', 'not like', 'SCI-%')
             ->get(['id', 'sectionname', 'levelid', 'capacity']);
 
         $enrolledPerSection = StudentEnrollment::where('school_year_id', $schoolYearId)
@@ -127,18 +132,25 @@ class AnalyticsController extends Controller
             ->pluck('count', 'sex');
 
         // ── Demographics: average age per grade level ───────────────────────────
+        // Guards against placeholder dates (e.g. '0000-00-00' from legacy
+        // imports) that Carbon parses into a nonsense multi-century age and
+        // silently wreck the average for that grade — excluded via a sane
+        // bounds check rather than a special case for the one literal value.
         $ageByGrade = DB::table('student_enrollments as se')
             ->join('students as s', 's.id', '=', 'se.student_id')
             ->where('se.school_year_id', $schoolYearId)
             ->where('se.status', 'enrolled')
             ->whereNotNull('s.birthday')
+            ->where('s.birthday', '<>', '0000-00-00')
             ->select('se.grade_level', 's.birthday')
             ->get()
+            ->map(fn ($r) => (object) [
+                'grade_level' => $r->grade_level,
+                'age'         => Carbon::parse($r->birthday)->diffInYears(now()),
+            ])
+            ->filter(fn ($r) => $r->age >= 5 && $r->age <= 30)
             ->groupBy('grade_level')
-            ->map(fn ($rows) => round(
-                $rows->avg(fn ($r) => Carbon::parse($r->birthday)->diffInYears(now())),
-                1
-            ));
+            ->map(fn ($rows) => round($rows->avg('age'), 1));
 
         // ── Demographics: enrollment type breakdown ─────────────────────────────
         $enrollmentTypeDist = StudentEnrollment::where('school_year_id', $schoolYearId)
@@ -183,5 +195,25 @@ class AnalyticsController extends Controller
             SchoolYear::where('is_current', true)->value('id'));
 
         return response()->json($geoService->cityCounts($schoolYearId, $provinceCode));
+    }
+
+    public function geographicStudents(Request $request, string $provinceCode, string $cityCode, GeographicAnalyticsService $geoService): JsonResponse
+    {
+        $this->authorize('students.analytics.view');
+
+        $schoolYearId = (int) $request->input('school_year_id',
+            SchoolYear::where('is_current', true)->value('id'));
+
+        return response()->json($geoService->studentsInCity($schoolYearId, $provinceCode, $cityCode));
+    }
+
+    public function unidentifiableAddresses(Request $request, GeographicAnalyticsService $geoService): JsonResponse
+    {
+        $this->authorize('students.analytics.view');
+
+        $schoolYearId = (int) $request->input('school_year_id',
+            SchoolYear::where('is_current', true)->value('id'));
+
+        return response()->json($geoService->unidentifiableAddresses($schoolYearId));
     }
 }

@@ -22,65 +22,193 @@ class GeographicAnalyticsService
             ->where('se.status', 'enrolled')
             ->whereNotNull('s.province')
             ->where('s.province', '<>', '')
-            ->selectRaw('UPPER(TRIM(s.province)) as province_key, COUNT(*) as count')
-            ->groupBy('province_key')
-            ->pluck('count', 'province_key');
+            ->selectRaw('s.province, COUNT(*) as count')
+            ->groupBy('s.province')
+            ->get();
 
         $provinces = DB::table('psgc_provinces')
-            ->selectRaw('code, name, UPPER(TRIM(name)) as name_key')
-            ->get()
-            ->keyBy('name_key');
+            ->get(['code', 'name'])
+            ->keyBy(fn ($p) => $this->coreKey($p->name));
 
-        $matched = [];
+        $byCode = [];
         $unmatchedCount = 0;
 
-        foreach ($raw as $key => $count) {
-            $province = $provinces->get($key);
+        foreach ($raw as $row) {
+            $province = $provinces->get($this->coreKey($row->province));
             if ($province) {
-                $matched[] = ['code' => $province->code, 'name' => $province->name, 'count' => $count];
+                $byCode[$province->code] ??= ['code' => $province->code, 'name' => $province->name, 'count' => 0];
+                $byCode[$province->code]['count'] += $row->count;
             } else {
-                $unmatchedCount += $count;
+                $unmatchedCount += $row->count;
             }
         }
 
-        return ['provinces' => $matched, 'unmatched_count' => $unmatchedCount];
+        return ['provinces' => array_values($byCode), 'unmatched_count' => $unmatchedCount];
     }
 
     /**
      * Student counts by city/municipality of origin within a single province,
-     * for the drill-down view. Same name-matching approach as provinceCounts().
+     * for the drill-down view. Same core-key matching approach as
+     * provinceCounts() — see coreKey() for why exact-match isn't enough here.
      */
     public function cityCounts(int $schoolYearId, string $provinceCode): array
     {
-        $raw = DB::table('student_enrollments as se')
+        $provinceName = DB::table('psgc_provinces')->where('code', $provinceCode)->value('name');
+        if (! $provinceName) {
+            return ['cities' => [], 'unmatched_count' => 0];
+        }
+        $provinceKey = $this->coreKey($provinceName);
+
+        $rows = DB::table('student_enrollments as se')
             ->join('students as s', 's.id', '=', 'se.student_id')
             ->where('se.school_year_id', $schoolYearId)
             ->where('se.status', 'enrolled')
-            ->whereRaw('UPPER(TRIM(s.province)) = (SELECT UPPER(TRIM(name)) FROM psgc_provinces WHERE code = ?)', [$provinceCode])
-            ->whereNotNull('s.municipal')
-            ->where('s.municipal', '<>', '')
-            ->selectRaw('UPPER(TRIM(s.municipal)) as city_key, COUNT(*) as count')
-            ->groupBy('city_key')
-            ->pluck('count', 'city_key');
+            ->whereNotNull('s.province')
+            ->where('s.province', '<>', '')
+            ->select('s.province', 's.municipal')
+            ->get()
+            ->filter(fn ($r) => $this->coreKey($r->province) === $provinceKey);
 
         $cities = DB::table('psgc_cities')
             ->where('province_code', $provinceCode)
-            ->selectRaw('code, name, UPPER(TRIM(name)) as name_key')
-            ->get()
-            ->keyBy('name_key');
+            ->get(['code', 'name'])
+            ->keyBy(fn ($c) => $this->coreKey($c->name));
 
-        $matched = [];
+        $byCode = [];
         $unmatchedCount = 0;
 
-        foreach ($raw as $key => $count) {
-            $city = $cities->get($key);
+        foreach ($rows as $row) {
+            $muniKey = $this->coreKey($row->municipal ?? '');
+            $city = $muniKey !== '' ? $cities->get($muniKey) : null;
             if ($city) {
-                $matched[] = ['code' => $city->code, 'name' => $city->name, 'count' => $count];
+                $byCode[$city->code] ??= ['code' => $city->code, 'name' => $city->name, 'count' => 0];
+                $byCode[$city->code]['count']++;
             } else {
-                $unmatchedCount += $count;
+                $unmatchedCount++;
             }
         }
 
-        return ['cities' => $matched, 'unmatched_count' => $unmatchedCount];
+        return ['cities' => array_values($byCode), 'unmatched_count' => $unmatchedCount];
+    }
+
+    /**
+     * Name/grade/section of every enrolled student matched to a given
+     * city/municipality, for the map's hover-preview and click-through modal.
+     */
+    public function studentsInCity(int $schoolYearId, string $provinceCode, string $cityCode): array
+    {
+        $provinceName = DB::table('psgc_provinces')->where('code', $provinceCode)->value('name');
+        $cityName     = DB::table('psgc_cities')->where('code', $cityCode)->value('name');
+        if (! $provinceName || ! $cityName) {
+            return [];
+        }
+        $provinceKey = $this->coreKey($provinceName);
+        $cityKey     = $this->coreKey($cityName);
+
+        return DB::table('student_enrollments as se')
+            ->join('students as s', 's.id', '=', 'se.student_id')
+            ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id')
+            ->where('se.school_year_id', $schoolYearId)
+            ->where('se.status', 'enrolled')
+            ->whereNotNull('s.province')
+            ->where('s.province', '<>', '')
+            ->select('s.firstname', 's.lastname', 's.middlename', 's.province', 's.municipal', 'se.grade_level', 'sec.sectionname')
+            ->get()
+            ->filter(fn ($r) => $this->coreKey($r->province) === $provinceKey
+                && $this->coreKey($r->municipal ?? '') === $cityKey)
+            ->map(fn ($r) => [
+                'name'    => $this->fullName($r->lastname, $r->firstname, $r->middlename),
+                'grade'   => $r->grade_level,
+                'section' => $r->sectionname,
+            ])
+            ->sortBy('name')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Every enrolled student whose address doesn't fully resolve to a known
+     * city — either the province text itself didn't match anything, or the
+     * province matched but the municipality text didn't match a city within
+     * it. Surfaced so staff can go fix the underlying student records rather
+     * than the map silently dropping them into an opaque "unmatched" count.
+     */
+    public function unidentifiableAddresses(int $schoolYearId): array
+    {
+        $provincesByKey = DB::table('psgc_provinces')
+            ->get(['code', 'name'])
+            ->keyBy(fn ($p) => $this->coreKey($p->name));
+
+        $cityKeysByProvinceCode = [];
+        foreach (DB::table('psgc_cities')->get(['name', 'province_code']) as $city) {
+            $cityKeysByProvinceCode[$city->province_code][$this->coreKey($city->name)] = true;
+        }
+
+        $rows = DB::table('student_enrollments as se')
+            ->join('students as s', 's.id', '=', 'se.student_id')
+            ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id')
+            ->where('se.school_year_id', $schoolYearId)
+            ->where('se.status', 'enrolled')
+            ->select('s.firstname', 's.lastname', 's.middlename', 's.province', 's.municipal', 'se.grade_level', 'sec.sectionname')
+            ->get();
+
+        $result = [];
+
+        foreach ($rows as $row) {
+            $provinceRaw = trim((string) $row->province);
+            $province    = $provinceRaw !== '' ? $provincesByKey->get($this->coreKey($provinceRaw)) : null;
+
+            $resolved = false;
+            if ($province) {
+                $cityKey  = $this->coreKey($row->municipal ?? '');
+                $resolved = $cityKey !== '' && isset($cityKeysByProvinceCode[$province->code][$cityKey]);
+            }
+
+            if (! $resolved) {
+                $result[] = [
+                    'name'           => $this->fullName($row->lastname, $row->firstname, $row->middlename),
+                    'grade'          => $row->grade_level,
+                    'section'        => $row->sectionname,
+                    'province_text'  => $row->province,
+                    'municipal_text' => $row->municipal,
+                ];
+            }
+        }
+
+        usort($result, fn ($a, $b) => $a['name'] <=> $b['name']);
+
+        return $result;
+    }
+
+    private function fullName(string $lastname, string $firstname, ?string $middlename): string
+    {
+        $middle = $middlename ? " {$middlename}" : '';
+
+        return trim("{$lastname}, {$firstname}{$middle}");
+    }
+
+    /**
+     * Reduces a free-text place name to a comparable core key, so both sides
+     * of the match agree regardless of formatting noise. Handles the two
+     * real-data gaps found in this dataset:
+     *   - PSGC stores cities as "City of X" while legacy/imported student
+     *     records use "X City", "X CITY (CAPITAL)", or bare "X".
+     *   - Congressional-district / capital qualifiers in parentheses
+     *     ("(Capital)", "(1st)", "(Municipality)") and stray whitespace
+     *     (including tab characters, which SQL's TRIM() does not strip).
+     */
+    private function coreKey(?string $raw): string
+    {
+        $s = preg_replace('/\([^)]*\)/', '', (string) $raw);
+        $s = preg_replace('/\s+/', ' ', $s);
+        $s = strtoupper(trim($s));
+
+        if (str_starts_with($s, 'CITY OF ')) {
+            $s = substr($s, 8);
+        } elseif (str_ends_with($s, ' CITY')) {
+            $s = substr($s, 0, -5);
+        }
+
+        return trim($s);
     }
 }

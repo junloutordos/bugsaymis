@@ -70,6 +70,113 @@ class GeographicAnalyticsServiceTest extends TestCase
         $this->assertSame(0, $result['unmatched_count']);
     }
 
+    public function test_city_counts_matches_legacy_name_format_variants(): void
+    {
+        // psgc_cities stores the PSGC-official "City of X" form; legacy/imported
+        // student records use "X City", "X CITY (CAPITAL)", or even bare "X" —
+        // all of these must resolve to the same city (real prod pattern: 524 of
+        // 681 enrolled students failed to match before this normalization).
+        DB::table('psgc_provinces')->insert([
+            'code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province',
+        ]);
+        DB::table('psgc_cities')->insert([
+            'code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000',
+        ]);
+
+        $schoolYear = SchoolYear::create([
+            'name' => '2026-2027', 'start_date' => '2026-07-01', 'end_date' => '2027-06-30',
+            'is_current' => true, 'status' => 'active',
+        ]);
+
+        $variants = [
+            'Butuan City',
+            "BUTUAN CITY (CAPITAL)",
+            "\tButuan City", // stray leading tab seen in real data
+            'Butuan',        // bare, no "City" qualifier at all
+        ];
+        foreach ($variants as $municipal) {
+            $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => $municipal]);
+            StudentEnrollment::create([
+                'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
+                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+            ]);
+        }
+
+        $result = (new GeographicAnalyticsService())->cityCounts($schoolYear->id, '160200000');
+
+        $this->assertSame([['code' => '160202000', 'name' => 'City of Butuan', 'count' => 4]], $result['cities']);
+        $this->assertSame(0, $result['unmatched_count']);
+    }
+
+    public function test_students_in_city_returns_name_grade_and_section(): void
+    {
+        DB::table('psgc_provinces')->insert([
+            'code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province',
+        ]);
+        DB::table('psgc_cities')->insert([
+            'code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000',
+        ]);
+
+        $schoolYear = SchoolYear::create([
+            'name' => '2026-2027', 'start_date' => '2026-07-01', 'end_date' => '2027-06-30',
+            'is_current' => true, 'status' => 'active',
+        ]);
+
+        $section = \App\Models\FacultyLoading\Section::create([
+            'levelid' => 7, 'sectionname' => 'Aquamarine', 'syid' => $schoolYear->id,
+            'school_year_id' => $schoolYear->id, 'capacity' => 35, 'is_active' => true,
+        ]);
+
+        $studentId = $this->makeStudent([
+            'firstname' => 'Juan', 'lastname' => 'Dela Cruz',
+            'province' => 'Agusan Del Norte', 'municipal' => 'Butuan City (Capital)',
+        ]);
+        StudentEnrollment::create([
+            'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
+            'section_id' => $section->id, 'grade_level' => 7, 'enrollment_type' => 'new',
+            'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
+
+        $result = (new GeographicAnalyticsService())->studentsInCity($schoolYear->id, '160200000', '160202000');
+
+        $this->assertSame([[
+            'name' => 'Dela Cruz, Juan', 'grade' => 7, 'section' => 'Aquamarine',
+        ]], $result);
+    }
+
+    public function test_unidentifiable_addresses_covers_province_and_city_level_failures(): void
+    {
+        DB::table('psgc_provinces')->insert([
+            'code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province',
+        ]);
+        DB::table('psgc_cities')->insert([
+            'code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000',
+        ]);
+
+        $schoolYear = SchoolYear::create([
+            'name' => '2026-2027', 'start_date' => '2026-07-01', 'end_date' => '2027-06-30',
+            'is_current' => true, 'status' => 'active',
+        ]);
+
+        $goodProvinceAndCity = $this->makeStudent(['firstname' => 'Good', 'lastname' => 'One', 'province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']);
+        $badProvince         = $this->makeStudent(['firstname' => 'Bert', 'lastname' => 'Balaba', 'province' => 'Agusn Del Norte', 'municipal' => 'Butuan City']);
+        $badCity             = $this->makeStudent(['firstname' => 'Zab', 'lastname' => 'Cahilog', 'province' => 'Agusan Del Norte', 'municipal' => 'Bituan']);
+
+        foreach ([$goodProvinceAndCity, $badProvince, $badCity] as $studentId) {
+            StudentEnrollment::create([
+                'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
+                'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+                'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+            ]);
+        }
+
+        $result = (new GeographicAnalyticsService())->unidentifiableAddresses($schoolYear->id);
+
+        $names = collect($result)->pluck('name')->sort()->values()->all();
+        $this->assertSame(['Balaba, Bert', 'Cahilog, Zab'], $names);
+    }
+
     private function makeStudent(array $overrides = []): int
     {
         return DB::table('students')->insertGetId(array_merge([
