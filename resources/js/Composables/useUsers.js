@@ -1,8 +1,9 @@
 import { ref, computed } from "vue"
-import { router } from "@inertiajs/vue3"
+import { router, usePage } from "@inertiajs/vue3"
 import Swal from "sweetalert2"
 
 export function useUsers(props) {
+  const page = usePage()
   const usersList = ref(props.users || [])
   const rolesList = ref(props.roles || [])
   const divisionsList = ref(props.divisions || []) // ✅ make it reactive
@@ -162,7 +163,7 @@ export function useUsers(props) {
         router.post("/hr/employees", payload, {
           onSuccess: async () => {
             closeModal()
-            await Swal.fire("Success", "The employee has been added successfully", "success")
+            await Swal.fire("Success", page.props.flash?.success || "The employee has been added successfully", "success")
             window.location.reload()
           },
           onError: async (errors) => {
@@ -175,7 +176,7 @@ export function useUsers(props) {
       router.post("/users", payload, {
         onSuccess: async () => {
           closeModal()
-          await Swal.fire("Success", "The user has been added successfully", "success")
+          await Swal.fire("Success", page.props.flash?.success || "The user has been added successfully", "success")
           window.location.reload()
         },
         onError: async (errors) => {
