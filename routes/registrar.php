@@ -217,6 +217,12 @@ Route::middleware(['auth'])->group(function () {
         ->name('registrar.analytics.index')
         ->middleware('permission:students.analytics.view');
 
+    // Registered BEFORE the /geographic/{provinceCode} wildcard below — otherwise
+    // "print" gets swallowed as a province code and matches that route instead.
+    Route::get('/registrar/analytics/geographic/print', [AnalyticsController::class, 'printGeographicBreakdown'])
+        ->name('registrar.analytics.geographic-print')
+        ->middleware('permission:students.analytics.view');
+
     Route::get('/registrar/analytics/geographic/{provinceCode}', [AnalyticsController::class, 'geographicCities'])
         ->name('registrar.analytics.geographic-cities')
         ->middleware('permission:students.analytics.view');

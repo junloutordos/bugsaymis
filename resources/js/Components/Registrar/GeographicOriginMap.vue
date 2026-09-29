@@ -8,7 +8,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import {
   ArrowUturnLeftIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon,
-  GlobeAsiaAustraliaIcon, ExclamationTriangleIcon,
+  GlobeAsiaAustraliaIcon, ExclamationTriangleIcon, PrinterIcon, MagnifyingGlassIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -311,6 +311,29 @@ async function fetchCaragaBreakdown() {
 }
 
 watch(() => props.schoolYearId, fetchCaragaBreakdown)
+
+// Client-side filter — data's already loaded, no need to round-trip the server.
+// A province name match keeps all its cities; otherwise only its matching cities.
+const overlaySearch = ref('')
+
+function filterProvinces(provinces, query) {
+  const q = query.trim().toLowerCase()
+  if (!q) return provinces
+  return provinces
+    .map(p => {
+      const provinceMatches = p.name.toLowerCase().includes(q)
+      const cities = provinceMatches ? p.cities : p.cities.filter(c => c.name.toLowerCase().includes(q))
+      return (provinceMatches || cities.length) ? { ...p, cities } : null
+    })
+    .filter(Boolean)
+}
+
+const filteredCaraga = computed(() => filterProvinces(caragaBreakdown.value.caraga, overlaySearch.value))
+const filteredOther = computed(() => filterProvinces(caragaBreakdown.value.other, overlaySearch.value))
+
+const printBreakdownUrl = computed(() => route('registrar.analytics.geographic-print', {
+  school_year_id: props.schoolYearId,
+}))
 </script>
 
 <template>
@@ -322,10 +345,15 @@ watch(() => props.schoolYearId, fetchCaragaBreakdown)
     same top-level stacking context, and Leaflet wins — the modal renders,
     just invisible behind the map. `isolate` traps all of that inside this
     wrapper so nothing here can ever paint above a sibling modal.
+
+    Fullscreen z-index is z-[45]: AdminLayout's sidebar is `z-40` (sticky on
+    desktop), so z-30 here let it paint over the map's left edge. z-45 clears
+    the sidebar while staying below AppModal's z-50, so a modal opened while
+    the map is fullscreen still wins.
   -->
   <div
     class="bg-white isolate"
-    :class="isExpanded ? 'fixed inset-3 z-30 flex flex-col rounded-2xl shadow-xl ring-1 ring-slate-200/70 p-4' : ''"
+    :class="isExpanded ? 'fixed inset-3 z-[45] flex flex-col rounded-2xl shadow-xl ring-1 ring-slate-200/70 p-4' : ''"
   >
     <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
       <p class="text-sm text-slate-600">
@@ -374,35 +402,41 @@ watch(() => props.schoolYearId, fetchCaragaBreakdown)
         region. z-[1000] because it shares this `isolate`-trapped stacking
         context with Leaflet's own internal panes (zoom control tops out at
         z-index 1000 — see leaflet.css), so it needs to clear that to stay on
-        top of the map itself.
+        top of the map itself. Height is proportional to width (aspect-[3/4])
+        rather than stretching to fill the whole map — capped at the map's
+        own height so it never overflows a short viewport. Header (title,
+        print, search) is a sticky flex item so it stays visible while the
+        list below it scrolls.
       -->
       <div
         v-if="caragaBreakdown.caraga.length || caragaBreakdown.other.length"
-        class="absolute top-2 right-2 bottom-2 w-64 overflow-y-auto rounded-xl bg-white/70 backdrop-blur-md ring-1 ring-white/60 shadow-lg p-3 z-[1000]"
+        class="absolute top-2 right-2 w-64 aspect-[3/4] max-h-[calc(100%-1rem)] flex flex-col overflow-hidden rounded-xl bg-white/70 backdrop-blur-md ring-1 ring-white/60 shadow-lg z-[1000]"
       >
-        <p class="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-2">Caraga Region</p>
-        <div v-for="province in caragaBreakdown.caraga" :key="province.code" class="mb-3 last:mb-0">
-          <p class="text-xs font-semibold text-slate-800 flex items-center justify-between">
-            <span>{{ province.name }}</span>
-            <span class="text-slate-500 font-normal">{{ province.total }}</span>
-          </p>
-          <ul class="mt-1 space-y-0.5">
-            <li v-for="city in province.cities" :key="city.code" class="flex items-center justify-between text-xs text-slate-600">
-              <span class="truncate">{{ city.name }}</span>
-              <span class="text-slate-500 shrink-0 ml-2">{{ city.count }}</span>
-            </li>
-            <li v-if="!province.cities.length" class="text-xs text-slate-400 italic">No matched cities</li>
-          </ul>
+        <div class="shrink-0 p-3 pb-2 border-b border-slate-300/40">
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Caraga Region</p>
+            <a :href="printBreakdownUrl" target="_blank"
+              class="text-slate-500 hover:text-slate-700" title="Print this list">
+              <PrinterIcon class="w-4 h-4" />
+            </a>
+          </div>
+          <div class="relative">
+            <MagnifyingGlassIcon class="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              v-model="overlaySearch"
+              type="text"
+              placeholder="Search province or city…"
+              class="w-full pl-7 pr-2 py-1 text-xs rounded-lg border border-slate-200 bg-white/80 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
         </div>
 
-        <!-- Outside Caraga: only provinces/cities with at least one matched
-             student — listing every zero-count municipality nationwide would
-             be ~1,600 rows of noise with no local-recruitment purpose here. -->
-        <template v-if="caragaBreakdown.other.length">
-          <p class="text-xs font-semibold text-slate-700 uppercase tracking-wide mt-4 mb-2 pt-3 border-t border-slate-300/50">
-            Other Provinces
+        <div class="overflow-y-auto p-3 pt-2 flex-1">
+          <p v-if="!filteredCaraga.length && !filteredOther.length" class="text-xs text-slate-400 italic text-center py-4">
+            No matches for "{{ overlaySearch }}"
           </p>
-          <div v-for="province in caragaBreakdown.other" :key="province.code" class="mb-3 last:mb-0">
+
+          <div v-for="province in filteredCaraga" :key="province.code" class="mb-3 last:mb-0">
             <p class="text-xs font-semibold text-slate-800 flex items-center justify-between">
               <span>{{ province.name }}</span>
               <span class="text-slate-500 font-normal">{{ province.total }}</span>
@@ -412,16 +446,40 @@ watch(() => props.schoolYearId, fetchCaragaBreakdown)
                 <span class="truncate">{{ city.name }}</span>
                 <span class="text-slate-500 shrink-0 ml-2">{{ city.count }}</span>
               </li>
+              <li v-if="!province.cities.length" class="text-xs text-slate-400 italic">No matched cities</li>
             </ul>
           </div>
-        </template>
+
+          <!-- Outside Caraga: only provinces/cities with at least one matched
+               student — listing every zero-count municipality nationwide would
+               be ~1,600 rows of noise with no local-recruitment purpose here. -->
+          <template v-if="filteredOther.length">
+            <p class="text-xs font-semibold text-slate-700 uppercase tracking-wide mt-4 mb-2 pt-3 border-t border-slate-300/50">
+              Other Provinces
+            </p>
+            <div v-for="province in filteredOther" :key="province.code" class="mb-3 last:mb-0">
+              <p class="text-xs font-semibold text-slate-800 flex items-center justify-between">
+                <span>{{ province.name }}</span>
+                <span class="text-slate-500 font-normal">{{ province.total }}</span>
+              </p>
+              <ul class="mt-1 space-y-0.5">
+                <li v-for="city in province.cities" :key="city.code" class="flex items-center justify-between text-xs text-slate-600">
+                  <span class="truncate">{{ city.name }}</span>
+                  <span class="text-slate-500 shrink-0 ml-2">{{ city.count }}</span>
+                </li>
+              </ul>
+            </div>
+          </template>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Backdrop when expanded (kept below AppModal's z-40/z-50 on purpose, so a
-       modal opened while the map is fullscreen always stacks above it) -->
-  <div v-if="isExpanded" class="fixed inset-0 bg-slate-900/40 z-20" @click="toggleExpand" />
+  <!-- Backdrop when expanded: z-[44] clears the sidebar's z-40 (so it dims
+       too, not just the page content) while staying below both the map
+       itself (z-[45]) and AppModal's z-50, so a modal opened while the map
+       is fullscreen always stacks above it. -->
+  <div v-if="isExpanded" class="fixed inset-0 bg-slate-900/40 z-[44]" @click="toggleExpand" />
 
   <!-- City students modal -->
   <AppModal

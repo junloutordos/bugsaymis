@@ -122,6 +122,39 @@ class AnalyticsGeographicDetailTest extends TestCase
         ]);
     }
 
+    public function test_print_geographic_breakdown_renders_inertia_page_with_breakdown_and_permission_gate(): void
+    {
+        DB::table('psgc_provinces')->insert([
+            'code' => '160200000', 'name' => 'Agusan Del Norte', 'region_code' => '160000000', 'type' => 'province',
+        ]);
+        DB::table('psgc_cities')->insert([
+            'code' => '160202000', 'name' => 'City of Butuan', 'province_code' => '160200000', 'region_code' => '160000000',
+        ]);
+
+        $schoolYear = $this->makeSchoolYear();
+        $studentId = $this->makeStudent(['province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']);
+        StudentEnrollment::create([
+            'student_id' => $studentId, 'school_year_id' => $schoolYear->id,
+            'section_id' => null, 'grade_level' => 7, 'enrollment_type' => 'new',
+            'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
+
+        $response = $this->actingAs($this->userWithPermission('students.analytics.view'))
+            ->get(route('registrar.analytics.geographic-print', ['school_year_id' => $schoolYear->id]));
+
+        $response->assertOk();
+        $response->assertInertia(fn ($page) => $page
+            ->component('Registrar/Analytics/PrintGeographicBreakdown')
+            ->where('schoolYearName', '2026-2027')
+            ->where('breakdown.caraga.0.name', 'Agusan Del Norte')
+            ->where('breakdown.caraga.0.cities.0.name', 'City of Butuan')
+        );
+
+        $forbidden = $this->actingAs(User::factory()->create(['email_verified_at' => now()]))
+            ->get(route('registrar.analytics.geographic-print', ['school_year_id' => $schoolYear->id]));
+        $forbidden->assertForbidden();
+    }
+
     private function makeSchoolYear(): SchoolYear
     {
         return SchoolYear::create([

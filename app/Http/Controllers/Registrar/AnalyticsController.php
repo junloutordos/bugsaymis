@@ -226,4 +226,20 @@ class AnalyticsController extends Controller
 
         return response()->json($geoService->unidentifiableAddresses($schoolYearId));
     }
+
+    /** Printable version of the map's Caraga/Other Provinces overlay — same header/footer letterhead as the WFH accomplishment print. */
+    public function printGeographicBreakdown(Request $request, GeographicAnalyticsService $geoService): Response
+    {
+        $this->authorize('students.analytics.view');
+
+        $schoolYearId = (int) $request->input('school_year_id',
+            SchoolYear::where('is_current', true)->value('id'));
+        $schoolYear = SchoolYear::find($schoolYearId);
+
+        return Inertia::render('Registrar/Analytics/PrintGeographicBreakdown', [
+            'breakdown'      => $geoService->caragaBreakdown($schoolYearId),
+            'schoolYearName' => $schoolYear?->name,
+            'generatedBy'    => auth()->user()->name,
+        ]);
+    }
 }
