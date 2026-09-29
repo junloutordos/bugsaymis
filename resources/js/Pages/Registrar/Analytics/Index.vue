@@ -74,18 +74,32 @@ const enrollmentChartOptions = {
 }
 
 // ── Section utilisation: bar chart ──────────────────────────────────────────
+// 28px per row keeps each bar/label legible regardless of how many sections
+// the school year has (was a fixed h-64 that crushed 23+ rows into ~11px each).
+const sectionChartHeight = computed(() => `${Math.max(256, props.sectionStats.length * 28)}px`)
+
 const sectionChartData = computed(() => ({
   labels: props.sectionStats.map(s => `Gr.${s.grade} ${s.name}`),
   datasets: [{
-    label:           '% of capacity',
+    label:           '% of 30-scholar standard',
     data:            props.sectionStats.map(s => s.pct),
     backgroundColor: props.sectionStats.map(s => s.pct >= 95 ? STATUS.danger : s.pct >= 80 ? STATUS.warning : BRAND),
   }],
 }))
 const sectionChartOptions = {
   indexAxis: 'y',
-  plugins: { legend: { display: false } },
-  scales: { x: { beginAtZero: true, max: 110 } },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      callbacks: {
+        label: (ctx) => {
+          const s = props.sectionStats[ctx.dataIndex]
+          return `${s.enrolled} / 30 scholars (${s.pct}%)`
+        },
+      },
+    },
+  },
+  scales: { x: { beginAtZero: true, max: 110, ticks: { callback: (v) => `${v}%` } } },
 }
 
 // ── Demographics: sex donut ──────────────────────────────────────────────────
@@ -214,10 +228,17 @@ const honorsChartData = computed(() => {
           <div class="h-64"><Bar :data="enrollmentChartData" :options="enrollmentChartOptions" /></div>
         </AppCard>
 
-        <AppCard title="Section Utilisation">
-          <div class="h-64">
-            <Bar v-if="sectionStats.length" :data="sectionChartData" :options="sectionChartOptions" />
-            <div v-else class="flex items-center justify-center h-full text-slate-300 text-sm">No sections found for this school year.</div>
+        <!-- Section utilisation: card height matches the Enrollment card (h-64)
+             so the two stay aligned in the row; the chart itself keeps its
+             28px-per-section row height inside that box and scrolls when a
+             school year has more sections than fit (23+ sections made a
+             non-scrolling fixed box unreadable). -->
+        <AppCard title="Section Utilisation (% of 30-scholar standard)">
+          <div class="h-64 overflow-y-auto">
+            <div :style="{ height: sectionChartHeight }">
+              <Bar v-if="sectionStats.length" :data="sectionChartData" :options="sectionChartOptions" />
+              <div v-else class="flex items-center justify-center h-full text-slate-300 text-sm">No sections found for this school year.</div>
+            </div>
           </div>
         </AppCard>
       </div>

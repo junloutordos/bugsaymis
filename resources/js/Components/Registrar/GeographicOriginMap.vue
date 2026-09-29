@@ -21,22 +21,46 @@ let map = null
 let geoLayer = null
 let markerLayer = null // cities with no boundary polygon (see MISSING_BOUNDARY_CENTROIDS)
 
-// Color buckets: 0 / 1-2 / 3-10 / 11-30 / 31+ students (blue scale). Most
-// municipalities in a given province have single-digit counts, so the old
-// 1-5 bucket (a pale near-white blue) was visually indistinguishable from
-// the 0 bucket — a province with several non-zero cities looked like it
-// "only" had the one city with a large count. The 1-2 bucket is now a
-// clearly blue shade so any non-zero city reads as visibly different.
-const BUCKETS = [
+// Color buckets: 0 / 1-2 / 3-10 / 11-30 / 31+ students. Most municipalities
+// in a given province have single-digit counts, so the old 1-5 bucket (a
+// pale near-white blue) was visually indistinguishable from the 0 bucket —
+// a province with several non-zero cities looked like it "only" had the one
+// city with a large count. The 1-2 bucket is now a clearly-colored shade so
+// any non-zero city reads as visibly different.
+//
+// Two scales share the same thresholds/zero-color: blue for Caraga (the
+// campus's own region — PSHS-CRC), yellow/amber for every other province,
+// so the national view reads "home region vs. everywhere else" at a glance.
+const BLUE_BUCKETS = [
   { max: 0,        color: '#f1f5f9' },
   { max: 2,        color: '#93c5fd' },
   { max: 10,       color: '#60a5fa' },
   { max: 30,       color: '#2563eb' },
   { max: Infinity, color: '#1e40af' },
 ]
+const YELLOW_BUCKETS = [
+  { max: 0,        color: '#f1f5f9' },
+  { max: 2,        color: '#fde68a' },
+  { max: 10,       color: '#fbbf24' },
+  { max: 30,       color: '#d97706' },
+  { max: Infinity, color: '#92400e' },
+]
 
-function colorFor(count) {
-  return (BUCKETS.find(b => count <= b.max) ?? BUCKETS[BUCKETS.length - 1]).color
+// The 5 Caraga Region provinces (region_code 160000000 in psgc_provinces),
+// by their PSGC code as carried on each province feature's `our_code`.
+const CARAGA_PROVINCE_CODES = new Set([
+  '160200000', // Agusan del Norte
+  '160300000', // Agusan del Sur
+  '166700000', // Surigao del Norte
+  '166800000', // Surigao del Sur
+  '168500000', // Dinagat Islands
+])
+
+function colorFor(count, provinceCode = null) {
+  const buckets = (provinceCode !== null && !CARAGA_PROVINCE_CODES.has(provinceCode))
+    ? YELLOW_BUCKETS
+    : BLUE_BUCKETS
+  return (buckets.find(b => count <= b.max) ?? buckets[buckets.length - 1]).color
 }
 
 // The free boundary dataset (faeldon/philippines-json-maps) has no polygon
@@ -119,6 +143,7 @@ async function loadNationalLayer() {
     countOf: code => provinceCounts.value[code] ?? 0,
     onClick: (code, name) => drillIntoProvince(code, name),
     fitBoundsAfter: false,
+    shadeByRegion: true, // national view: blue = Caraga, yellow = everywhere else
   })
   focusMindanao()
 }
@@ -191,7 +216,7 @@ function backToNational() {
   loadNationalLayer()
 }
 
-function renderLayer(geojson, { codeOf, nameOf, countOf, onClick, onHover, fitBoundsAfter }) {
+function renderLayer(geojson, { codeOf, nameOf, countOf, onClick, onHover, fitBoundsAfter, shadeByRegion = false }) {
   if (geoLayer) map.removeLayer(geoLayer)
 
   if (geojson.features.length === 0) {
@@ -200,12 +225,15 @@ function renderLayer(geojson, { codeOf, nameOf, countOf, onClick, onHover, fitBo
   }
 
   geoLayer = L.geoJSON(geojson, {
-    style: (feature) => ({
-      fillColor:   colorFor(countOf(codeOf(feature))),
-      fillOpacity: 0.85,
-      color:       '#ffffff',
-      weight:      1,
-    }),
+    style: (feature) => {
+      const code = codeOf(feature)
+      return {
+        fillColor:   colorFor(countOf(code), shadeByRegion ? code : null),
+        fillOpacity: 0.85,
+        color:       '#ffffff',
+        weight:      1,
+      }
+    },
     onEachFeature: (feature, layer) => {
       const code  = codeOf(feature)
       const name  = nameOf(feature)
@@ -359,9 +387,14 @@ const printBreakdownUrl = computed(() => route('registrar.analytics.geographic-p
       <p class="text-sm text-slate-600">
         <span v-if="viewMode === 'province'">Showing cities/municipalities in <strong>{{ activeProvince?.name }}</strong></span>
         <span v-else>Showing all provinces nationwide</span>
-        <span v-if="geographic?.unmatched_count" class="ml-2 text-xs text-amber-600">
+        <button
+          v-if="geographic?.unmatched_count"
+          type="button"
+          @click="openUnidentifiableModal"
+          class="ml-2 text-xs text-amber-600 hover:text-amber-800 hover:underline"
+        >
           ({{ geographic.unmatched_count }} student address{{ geographic.unmatched_count === 1 ? '' : 'es' }} could not be matched to a province)
-        </span>
+        </button>
       </p>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" @click="openUnidentifiableModal"

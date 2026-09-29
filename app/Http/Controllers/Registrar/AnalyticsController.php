@@ -72,15 +72,19 @@ class AnalyticsController extends Controller
             ->groupBy('section_id')
             ->pluck('count', 'section_id');
 
+        // Standard homeroom section size for this chart's % of capacity — PSHS
+        // sections are sized at 30 scholars regardless of what each section's own
+        // `capacity` column stores (dev data has stray 35/45 values); that column
+        // is left untouched since other features (rosters, etc.) still read it.
+        $standardSectionSize = 30;
+
         $sectionStats = $sections->map(fn ($s) => [
             'id'        => $s->id,
             'name'      => $s->sectionname,
             'grade'     => $s->levelid,
             'capacity'  => $s->capacity,
             'enrolled'  => $enrolledPerSection->get($s->id, 0),
-            'pct'       => $s->capacity > 0
-                ? round($enrolledPerSection->get($s->id, 0) / $s->capacity * 100)
-                : 0,
+            'pct'       => round($enrolledPerSection->get($s->id, 0) / $standardSectionSize * 100),
         ])->sortBy(['grade', 'name'])->values();
 
         // ── Academic standing distribution ─────────────────────────────────────
