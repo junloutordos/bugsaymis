@@ -9,13 +9,14 @@ class AppVersion extends Model
 {
     use HasNoticeAcknowledgments;
 
-    protected $fillable = ['version', 'date', 'remarks', 'changes', 'is_current', 'is_visible'];
+    protected $fillable = ['version', 'date', 'remarks', 'changes', 'is_current', 'is_visible', 'announced_at'];
 
     protected $casts = [
         'is_current' => 'boolean',
         'is_visible' => 'boolean',
         'date' => 'date:Y-m-d',
         'changes' => 'array',
+        'announced_at' => 'datetime',
     ];
 
     /**
