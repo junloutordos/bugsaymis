@@ -112,7 +112,7 @@ class GeographicAnalyticsService
             ->where('se.status', 'enrolled')
             ->whereNotNull('s.province')
             ->where('s.province', '<>', '')
-            ->select('s.firstname', 's.lastname', 's.middlename', 's.province', 's.municipal', 'se.grade_level', 'sec.sectionname')
+            ->select('s.firstname', 's.lastname', 's.middlename', 's.houseno', 's.barangay', 's.municipal', 's.province', 'se.grade_level', 'sec.sectionname')
             ->get()
             ->filter(fn ($r) => $this->coreKey($r->province) === $provinceKey
                 && $this->coreKey($r->municipal ?? '') === $cityKey)
@@ -120,6 +120,7 @@ class GeographicAnalyticsService
                 'name'    => $this->fullName($r->lastname, $r->firstname, $r->middlename),
                 'grade'   => $r->grade_level,
                 'section' => $r->sectionname,
+                'address' => $this->formatAddress($r),
             ])
             ->sortBy('name')
             ->values()
@@ -149,7 +150,7 @@ class GeographicAnalyticsService
             ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id')
             ->where('se.school_year_id', $schoolYearId)
             ->where('se.status', 'enrolled')
-            ->select('s.firstname', 's.lastname', 's.middlename', 's.province', 's.municipal', 'se.grade_level', 'sec.sectionname')
+            ->select('s.firstname', 's.lastname', 's.middlename', 's.houseno', 's.barangay', 's.municipal', 's.province', 'se.grade_level', 'sec.sectionname')
             ->get();
 
         $result = [];
@@ -169,6 +170,7 @@ class GeographicAnalyticsService
                     'name'           => $this->fullName($row->lastname, $row->firstname, $row->middlename),
                     'grade'          => $row->grade_level,
                     'section'        => $row->sectionname,
+                    'address'        => $this->formatAddress($row),
                     'province_text'  => $row->province,
                     'municipal_text' => $row->municipal,
                 ];
@@ -185,6 +187,17 @@ class GeographicAnalyticsService
         $middle = $middlename ? " {$middlename}" : '';
 
         return trim("{$lastname}, {$firstname}{$middle}");
+    }
+
+    /** Same house-no/barangay/municipality/province builder as StudentController::idCard(). */
+    private function formatAddress(object $row): string
+    {
+        return implode(', ', array_filter([
+            $row->houseno ?? null,
+            filled($row->barangay ?? '') ? 'Brgy. '.$row->barangay : null,
+            $row->municipal ?? null,
+            $row->province ?? null,
+        ], fn ($v) => filled($v)));
     }
 
     /**

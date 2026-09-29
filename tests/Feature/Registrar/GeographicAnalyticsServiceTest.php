@@ -130,6 +130,7 @@ class GeographicAnalyticsServiceTest extends TestCase
 
         $studentId = $this->makeStudent([
             'firstname' => 'Juan', 'lastname' => 'Dela Cruz',
+            'houseno' => '885A Lauraville Subd.', 'barangay' => 'Limaha',
             'province' => 'Agusan Del Norte', 'municipal' => 'Butuan City (Capital)',
         ]);
         StudentEnrollment::create([
@@ -142,6 +143,7 @@ class GeographicAnalyticsServiceTest extends TestCase
 
         $this->assertSame([[
             'name' => 'Dela Cruz, Juan', 'grade' => 7, 'section' => 'Aquamarine',
+            'address' => '885A Lauraville Subd., Brgy. Limaha, Butuan City (Capital), Agusan Del Norte',
         ]], $result);
     }
 
@@ -160,7 +162,10 @@ class GeographicAnalyticsServiceTest extends TestCase
         ]);
 
         $goodProvinceAndCity = $this->makeStudent(['firstname' => 'Good', 'lastname' => 'One', 'province' => 'Agusan Del Norte', 'municipal' => 'Butuan City']);
-        $badProvince         = $this->makeStudent(['firstname' => 'Bert', 'lastname' => 'Balaba', 'province' => 'Agusn Del Norte', 'municipal' => 'Butuan City']);
+        $badProvince         = $this->makeStudent([
+            'firstname' => 'Bert', 'lastname' => 'Balaba', 'houseno' => '12 Rizal St.', 'barangay' => 'Poblacion',
+            'province' => 'Agusn Del Norte', 'municipal' => 'Butuan City',
+        ]);
         $badCity             = $this->makeStudent(['firstname' => 'Zab', 'lastname' => 'Cahilog', 'province' => 'Agusan Del Norte', 'municipal' => 'Bituan']);
 
         foreach ([$goodProvinceAndCity, $badProvince, $badCity] as $studentId) {
@@ -173,8 +178,9 @@ class GeographicAnalyticsServiceTest extends TestCase
 
         $result = (new GeographicAnalyticsService())->unidentifiableAddresses($schoolYear->id);
 
-        $names = collect($result)->pluck('name')->sort()->values()->all();
-        $this->assertSame(['Balaba, Bert', 'Cahilog, Zab'], $names);
+        $byName = collect($result)->keyBy('name');
+        $this->assertSame(['Balaba, Bert', 'Cahilog, Zab'], $byName->keys()->sort()->values()->all());
+        $this->assertSame('12 Rizal St., Brgy. Poblacion, Butuan City, Agusn Del Norte', $byName['Balaba, Bert']['address']);
     }
 
     private function makeStudent(array $overrides = []): int

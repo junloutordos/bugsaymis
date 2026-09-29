@@ -20,13 +20,13 @@ const mapEl = ref(null)
 let map = null
 let geoLayer = null
 
-// Color buckets: 0 / 1-5 / 6-20 / 21-50 / 51+ students.
+// Color buckets: 0 / 1-5 / 6-20 / 21-50 / 51+ students (blue scale).
 const BUCKETS = [
   { max: 0,        color: '#f1f5f9' },
-  { max: 5,        color: '#c7d2fe' },
-  { max: 20,       color: '#818cf8' },
-  { max: 50,       color: '#4f46e5' },
-  { max: Infinity, color: '#3730a3' },
+  { max: 5,        color: '#bfdbfe' },
+  { max: 20,       color: '#60a5fa' },
+  { max: 50,       color: '#2563eb' },
+  { max: Infinity, color: '#1e40af' },
 ]
 
 function colorFor(count) {
@@ -242,9 +242,18 @@ watch(() => props.geographic, () => {
 </script>
 
 <template>
+  <!--
+    `isolate` is load-bearing: Leaflet sets its own internal z-index values up
+    to 1000 (zoom controls) / 700 (popups) / 650 (tooltips) — see leaflet.css.
+    Without a stacking context boundary here, those values compete directly
+    against the AppModal instances below (teleported to <body>, z-50) in the
+    same top-level stacking context, and Leaflet wins — the modal renders,
+    just invisible behind the map. `isolate` traps all of that inside this
+    wrapper so nothing here can ever paint above a sibling modal.
+  -->
   <div
-    class="bg-white"
-    :class="isExpanded ? 'fixed inset-3 z-50 flex flex-col rounded-2xl shadow-xl ring-1 ring-slate-200/70 p-4' : ''"
+    class="bg-white isolate"
+    :class="isExpanded ? 'fixed inset-3 z-30 flex flex-col rounded-2xl shadow-xl ring-1 ring-slate-200/70 p-4' : ''"
   >
     <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
       <p class="text-sm text-slate-600">
@@ -274,8 +283,9 @@ watch(() => props.geographic, () => {
     <div ref="mapEl" class="w-full rounded-lg overflow-hidden border border-slate-200" :class="isExpanded ? 'flex-1' : 'h-96'"></div>
   </div>
 
-  <!-- Backdrop when expanded -->
-  <div v-if="isExpanded" class="fixed inset-0 bg-slate-900/40 z-40" @click="toggleExpand" />
+  <!-- Backdrop when expanded (kept below AppModal's z-40/z-50 on purpose, so a
+       modal opened while the map is fullscreen always stacks above it) -->
+  <div v-if="isExpanded" class="fixed inset-0 bg-slate-900/40 z-20" @click="toggleExpand" />
 
   <!-- City students modal -->
   <AppModal
@@ -291,14 +301,16 @@ watch(() => props.geographic, () => {
         <tr class="text-xs font-semibold text-slate-500 uppercase tracking-wide text-left border-b border-slate-100">
           <th class="py-2 pr-3">Name</th>
           <th class="py-2 pr-3">Grade</th>
-          <th class="py-2">Section</th>
+          <th class="py-2 pr-3">Section</th>
+          <th class="py-2">Address</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(s, i) in cityModal.students" :key="i" class="border-b border-slate-50">
           <td class="py-1.5 pr-3">{{ s.name }}</td>
           <td class="py-1.5 pr-3">{{ s.grade }}</td>
-          <td class="py-1.5">{{ s.section ?? '—' }}</td>
+          <td class="py-1.5 pr-3">{{ s.section ?? '—' }}</td>
+          <td class="py-1.5 text-slate-500">{{ s.address || '—' }}</td>
         </tr>
       </tbody>
     </table>
@@ -322,6 +334,7 @@ watch(() => props.geographic, () => {
           <th class="py-2 pr-3">Name</th>
           <th class="py-2 pr-3">Grade</th>
           <th class="py-2 pr-3">Section</th>
+          <th class="py-2 pr-3">Address</th>
           <th class="py-2 pr-3">Province (as entered)</th>
           <th class="py-2">Municipal/City (as entered)</th>
         </tr>
@@ -331,6 +344,7 @@ watch(() => props.geographic, () => {
           <td class="py-1.5 pr-3">{{ s.name }}</td>
           <td class="py-1.5 pr-3">{{ s.grade }}</td>
           <td class="py-1.5 pr-3">{{ s.section ?? '—' }}</td>
+          <td class="py-1.5 pr-3 text-slate-500">{{ s.address || '—' }}</td>
           <td class="py-1.5 pr-3 text-amber-700">{{ s.province_text || '—' }}</td>
           <td class="py-1.5 text-amber-700">{{ s.municipal_text || '—' }}</td>
         </tr>
