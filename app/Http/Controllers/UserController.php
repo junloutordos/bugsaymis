@@ -184,7 +184,7 @@ class UserController extends Controller
      * Store a new employee created by HR (minimal fields).
      * Allows HR to add employee records without assigning system credentials/roles.
      */
-    public function employeesStore(Request $request)
+    public function employeesStore(Request $request, WorkspaceProvisioningService $provisioning)
     {
         $data = $request->validate([
             'name'           => 'required|string|max:255',
@@ -197,11 +197,12 @@ class UserController extends Controller
             'emp_category'   => 'nullable|in:Plantilla Teaching,Plantilla Non-Teaching,COS Teaching,COS Non Teaching',
         ]);
 
-        // Generate a placeholder email and password so the user record satisfies existing schema
-        $placeholder = 'employee+' . time() . '+' . bin2hex(random_bytes(4)) . '@local';
-        $data['email'] = $placeholder;
-        // Assign a random password; model will hash via cast
-        $data['password'] = bin2hex(random_bytes(10));
+        // Placeholder — overwritten below once the Workspace account is created.
+        $data['email'] = 'pending-'.Str::uuid().'@crc.pshs.edu.ph';
+
+        // Login is Google SSO only (see Auth\GoogleAuthController) — this
+        // password is never used to sign in, same throwaway pattern as there.
+        $data['password'] = Hash::make(Str::random(16));
 
         // role_id and badge_id are intentionally left null; System Administrator will assign them later
         $data['role_id'] = null;
@@ -213,7 +214,13 @@ class UserController extends Controller
             $user->update(['employee_no' => 'pshscrc13-00' . $user->id]);
         }
 
-        return redirect()->route('hr.employees.index')->with('success', 'Employee record created. Please ask System Administrator to assign system credentials.');
+        $provisioned = $provisioning->provisionEmployee($user->id);
+
+        $message = $provisioned
+            ? "Employee created. Google account: {$provisioned['email']} — temporary password: {$provisioned['temp_password']} (shown once, share directly with the employee, not by email)."
+            : 'Employee created, but the Google account could not be auto-created — set their email manually and try again from Workspace Sync.';
+
+        return redirect()->route('hr.employees.index')->with('success', $message);
     }
 
     /**
