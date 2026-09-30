@@ -65,9 +65,14 @@ function getQueue() {
         endEarly('This recording was closed by the server, so the audio after that point could not be saved. What was saved is being processed.')
         return 'keep'
       }
-      if (err.code === 'max_duration' && status.value === 'recording') stop()
-      else errorMessage.value = err.message
-      return undefined
+      if (err.code === 'max_duration' && status.value === 'recording') {
+        stop()
+        return undefined
+      }
+      // Any other rejection means the server will not accept this audio: say so NOW (not after the meeting has
+      // "finished" with nothing saved) and keep the chunk on disk instead of discarding the only copy.
+      endEarly(`The audio could not be uploaded (${err.message}). Recording was stopped so you can try again.`)
+      return 'keep'
     },
     upload: async (item) => {
       const audio_base64 = await blobToDataUri(item.blob)

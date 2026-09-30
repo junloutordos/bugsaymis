@@ -167,4 +167,27 @@ class MeetingRecordingTest extends TestCase
         $this->assertNull($done->gaps);
         $this->assertSame('interrupted', $done->ended_reason);
     }
+
+    /** Regression (found in production): a real MediaRecorder blob's data URL carries a codecs parameter. */
+    public function test_store_chunk_accepts_the_data_url_a_real_browser_produces(): void
+    {
+        $m = $this->started();
+        $browserUrl = 'data:audio/webm;codecs=opus;base64,'.base64_encode('opus-bytes');
+
+        $chunk = $this->svc()->storeChunk($m, 0, $browserUrl, 30000);
+
+        $this->assertSame(strlen('opus-bytes'), $chunk->bytes);
+        $this->assertSame('opus-bytes', Storage::disk('s3')->get($this->svc()->chunkKey($m, 0)));
+    }
+
+    public function test_store_chunk_accepts_a_bare_base64_string_and_still_rejects_garbage(): void
+    {
+        $m = $this->started();
+
+        $this->svc()->storeChunk($m, 0, base64_encode('no-prefix'), 1000);
+        $this->assertSame('no-prefix', Storage::disk('s3')->get($this->svc()->chunkKey($m, 0)));
+
+        $this->expectException(MeetingRecordingException::class);
+        $this->svc()->storeChunk($m, 1, 'data:audio/webm;codecs=opus;base64,***not base64***', 1000);
+    }
 }

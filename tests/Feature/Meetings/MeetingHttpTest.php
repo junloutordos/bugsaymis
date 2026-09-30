@@ -153,4 +153,16 @@ class MeetingHttpTest extends TestCase
         $this->actingAs($org)->get(route('meetings.show', $m->id))->assertInertia(fn ($p) => $p
             ->has('segments', 1)->where('segments.0.speaker', 'Dir. Reyes')->where('segments.0.text', 'Hello'));
     }
+
+    public function test_the_chunk_endpoint_accepts_a_browser_style_data_url_with_codecs(): void
+    {
+        Storage::fake('s3');
+        $u = User::factory()->create();
+        $id = $this->begin($u);
+
+        $this->actingAs($u)->postJson(route('meetings.chunks.store', $id), [
+            'seq' => 0, 'duration_ms' => 30000,
+            'audio_base64' => 'data:audio/webm;codecs=opus;base64,'.base64_encode('opus-bytes'),
+        ])->assertOk();
+    }
 }

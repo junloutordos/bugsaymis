@@ -67,7 +67,9 @@ class MeetingRecordingService
             throw new MeetingRecordingException('not_recording', 'This meeting is no longer recording.');
         }
 
-        $binary = base64_decode(preg_replace('#^data:[^;]+;base64,#', '', $audioBase64), true);
+        // FileReader data URLs carry the blob's full MIME type, which for MediaRecorder includes parameters
+        // ("data:audio/webm;codecs=opus;base64,…"). Strip everything up to the ";base64," marker, not just a bare type.
+        $binary = base64_decode(preg_replace('#^data:[^,]*?;base64,#', '', $audioBase64), true);
         if ($binary === false || $binary === '' || strlen($binary) > self::MAX_CHUNK_BYTES) {
             throw new MeetingRecordingException('invalid_audio', 'The audio chunk is invalid or too large.');
         }
