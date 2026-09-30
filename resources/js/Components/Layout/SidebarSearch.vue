@@ -11,6 +11,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'expand'])
 const input = ref(null)
+const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
 const focus = async () => {
   if (props.collapsed) {
@@ -55,6 +56,10 @@ defineExpose({ focus })
         class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-9 text-sm text-slate-700 placeholder-slate-400 transition-colors focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
         @input="emit('update:modelValue', $event.target.value)"
         @keydown.esc.prevent="clear" />
+      <kbd
+        v-if="!modelValue"
+        class="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-400 md:inline-flex"
+        aria-hidden="true">{{ shortcut }}</kbd>
       <button
         v-if="modelValue"
         type="button"
