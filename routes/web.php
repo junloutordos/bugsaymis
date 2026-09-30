@@ -3100,6 +3100,7 @@ require __DIR__.'/homeroom-attendance.php';
 require __DIR__.'/cid.php';
 require __DIR__.'/administration.php';
 require __DIR__.'/science-lab.php';
+require __DIR__.'/meetings.php';
 require __DIR__.'/discipline.php';
 require __DIR__.'/residence-hall.php';
 require __DIR__.'/alp.php';

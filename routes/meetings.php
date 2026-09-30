@@ -1,0 +1,28 @@
+<?php
+
+use App\Http\Controllers\Meetings\MeetingAudioController;
+use App\Http\Controllers\Meetings\MeetingChunkController;
+use App\Http\Controllers\Meetings\MeetingController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Meeting Recorder & Minutes
+|--------------------------------------------------------------------------
+| Literal segments are declared BEFORE the {meeting} wildcard. Authorization is
+| MeetingPolicy (organizer / participants / Administrator), not permission strings.
+*/
+
+Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(function () {
+    Route::get('/', [MeetingController::class, 'index'])->name('index');
+    Route::get('/active', [MeetingController::class, 'active'])->name('active');
+    Route::get('/participants/search', [MeetingController::class, 'searchParticipants'])->name('participants.search');
+    Route::post('/', [MeetingController::class, 'store'])->name('store');
+
+    Route::prefix('{meeting}')->whereNumber('meeting')->group(function () {
+        Route::get('/', [MeetingController::class, 'show'])->name('show');
+        Route::post('/chunks', [MeetingChunkController::class, 'store'])->middleware('throttle:20,1,meeting-chunks')->name('chunks.store');
+        Route::post('/finish', [MeetingChunkController::class, 'finish'])->name('finish');
+        Route::get('/audio', [MeetingAudioController::class, 'show'])->name('audio');
+    });
+});
