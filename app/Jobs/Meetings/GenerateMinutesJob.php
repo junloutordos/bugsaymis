@@ -47,6 +47,6 @@ class GenerateMinutesJob implements ShouldQueue
             'audio_purge_after' => $meeting->audio_purge_after
                 ?? now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString(),
         ]);
-        MeetingStatusChanged::dispatch($meeting->fresh());
+        MeetingStatusChanged::safely($meeting->fresh());
     }
 }

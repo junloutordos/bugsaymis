@@ -34,16 +34,24 @@ class TranscribeMeetingJob implements ShouldQueue
             return;
         }
 
+        // Transcript already ingested by an earlier run that crashed before queueing the minutes job.
+        if ($meeting->stage === 'minutes' && ! $meeting->transcribe_job_name) {
+            GenerateMinutesJob::dispatch($meeting->id);
+
+            return;
+        }
+
         if (! $meeting->transcribe_job_name) {
             $name = $svc->start($meeting);
             $meeting->update(['transcribe_job_name' => $name, 'stage' => 'transcribing']);
-            MeetingStatusChanged::dispatch($meeting->fresh());
+            MeetingStatusChanged::safely($meeting->fresh());
             $this->release(30);
 
             return;
         }
 
-        $state = $svc->poll($meeting->transcribe_job_name);
+        $jobName = $meeting->transcribe_job_name;
+        $state = $svc->poll($jobName);
 
         if (in_array($state['status'], ['QUEUED', 'IN_PROGRESS'], true)) {
             $this->release(30);
@@ -52,7 +60,7 @@ class TranscribeMeetingJob implements ShouldQueue
         }
 
         if ($state['status'] === 'FAILED') {
-            $svc->delete($meeting->transcribe_job_name);
+            $svc->delete($jobName);
             $this->markFailed($meeting, 'Transcription failed: '.($state['failure'] ?: 'unknown error').'.');
 
             return;
@@ -60,25 +68,26 @@ class TranscribeMeetingJob implements ShouldQueue
 
         $segments = $svc->parse($svc->fetchTranscript($state['uri']));
 
+        // One transaction: transcript + the fact that it has been ingested (job name cleared, stage advanced),
+        // so a retry can never poll an AWS job we already deleted, and silence never reaches Bedrock.
         DB::transaction(function () use ($meeting, $segments) {
             $meeting->segments()->delete();
             foreach ($segments as $s) {
                 $meeting->segments()->create($s);
             }
+            $meeting->update($segments === []
+                ? [
+                    'transcribe_job_name' => null, 'status' => Meeting::STATUS_READY, 'stage' => null,
+                    'audio_purge_after' => Meeting::unapprovedPurgeDate(),
+                ]
+                : ['transcribe_job_name' => null, 'stage' => 'minutes']);
         });
-        $svc->delete($meeting->transcribe_job_name);
+        $svc->delete($jobName);
 
-        if ($segments === []) {
-            // Silence: nothing to summarize — never call Bedrock.
-            $meeting->update([
-                'status' => Meeting::STATUS_READY, 'stage' => null,
-                'audio_purge_after' => now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString(),
-            ]);
-        } else {
-            $meeting->update(['stage' => 'minutes']);
+        if ($segments !== []) {
             GenerateMinutesJob::dispatch($meeting->id);
         }
-        MeetingStatusChanged::dispatch($meeting->fresh());
+        MeetingStatusChanged::safely($meeting->fresh());
     }
 
     public function failed(\Throwable $e): void
@@ -91,7 +100,12 @@ class TranscribeMeetingJob implements ShouldQueue
 
     private function markFailed(Meeting $meeting, string $message): void
     {
-        $meeting->update(['status' => Meeting::STATUS_FAILED, 'stage' => null, 'error_message' => $message]);
-        MeetingStatusChanged::dispatch($meeting->fresh());
+        $meeting->update([
+            'status' => Meeting::STATUS_FAILED,
+            'stage' => null,
+            'error_message' => $message,
+            'audio_purge_after' => $meeting->audio_purge_after?->toDateString() ?? Meeting::unapprovedPurgeDate(),
+        ]);
+        MeetingStatusChanged::safely($meeting->fresh());
     }
 }

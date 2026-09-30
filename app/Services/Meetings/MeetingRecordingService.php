@@ -77,8 +77,12 @@ class MeetingRecordingService
             throw new MeetingRecordingException('max_duration', 'The 4-hour recording limit was reached.');
         }
 
+        // s3 is configured with 'throw' => false: put() returns false on failure. Acknowledging a chunk that was
+        // not stored would make the client delete its only copy.
         $key = $this->chunkKey($meeting, $seq);
-        Storage::disk('s3')->put($key, $binary);
+        if (Storage::disk('s3')->put($key, $binary) !== true) {
+            throw new MeetingRecordingException('storage_failed', 'The audio could not be saved. Please retry.');
+        }
 
         $chunk = MeetingAudioChunk::updateOrCreate(
             ['meeting_id' => $meeting->id, 'seq' => $seq],
@@ -88,6 +92,21 @@ class MeetingRecordingService
         $meeting->update(['last_chunk_at' => now(), 'chunk_count' => $meeting->chunks()->count()]);
 
         return $chunk;
+    }
+
+    /** Client heartbeat: a paused or offline-but-alive recorder must not look abandoned to the stale sweep. */
+    public function touch(Meeting $meeting): void
+    {
+        $alive = Meeting::whereKey($meeting->id)->where('status', Meeting::STATUS_RECORDING)->update(['last_chunk_at' => now()]);
+        if (! $alive) {
+            throw new MeetingRecordingException('not_recording', 'This meeting is no longer recording.');
+        }
+    }
+
+    /** Conditional update: exactly one of several racing callers (client /finish, stale sweep, second tab) wins. */
+    private function claim(Meeting $meeting, array $attributes): bool
+    {
+        return Meeting::whereKey($meeting->id)->where('status', Meeting::STATUS_RECORDING)->update($attributes) === 1;
     }
 
     public function finish(Meeting $meeting, ?int $expectedChunks = null, string $reason = 'user_stop'): Meeting
@@ -110,29 +129,33 @@ class MeetingRecordingService
             return $this->fail($meeting, $reason, 'The first audio segment is missing, so the recording cannot be processed.', $gaps);
         }
 
-        $meeting->update([
+        $won = $this->claim($meeting, [
             'status' => Meeting::STATUS_PROCESSING,
             'stage' => 'stitching',
             'ended_at' => now(),
             'ended_reason' => $reason,
             'duration_ms' => (int) $meeting->chunks()->sum('duration_ms'),
-            'gaps' => $gaps ?: null,
+            'gaps' => $gaps ? json_encode($gaps) : null,
+            'updated_at' => now(),
         ]);
-
-        FinalizeMeetingJob::dispatch($meeting->id);
+        if ($won) {
+            FinalizeMeetingJob::dispatch($meeting->id);
+        }
 
         return $meeting->refresh();
     }
 
     private function fail(Meeting $meeting, string $reason, string $message, ?array $gaps = null): Meeting
     {
-        $meeting->update([
+        $this->claim($meeting, [
             'status' => Meeting::STATUS_FAILED,
             'stage' => null,
             'ended_at' => now(),
             'ended_reason' => $reason,
-            'gaps' => $gaps,
+            'gaps' => $gaps ? json_encode($gaps) : null,
             'error_message' => $message,
+            'audio_purge_after' => Meeting::unapprovedPurgeDate(),
+            'updated_at' => now(),
         ]);
 
         return $meeting->refresh();

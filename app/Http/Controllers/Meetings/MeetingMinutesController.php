@@ -18,6 +18,11 @@ class MeetingMinutesController extends Controller
         return $meeting->minutes()->firstOrFail();
     }
 
+    private function notProcessing(Meeting $meeting): void
+    {
+        abort_if($meeting->status === Meeting::STATUS_PROCESSING, 409, 'The minutes are being drafted. Try again when processing finishes.');
+    }
+
     private function draftOrFail(Meeting $meeting): MeetingMinutes
     {
         $minutes = $this->latest($meeting);
@@ -29,6 +34,7 @@ class MeetingMinutesController extends Controller
     public function update(Request $request, Meeting $meeting, MeetingMinutesService $svc)
     {
         $this->authorize('manage', $meeting);
+        $this->notProcessing($meeting);
         $minutes = $this->draftOrFail($meeting);
 
         $data = $request->validate([
@@ -89,6 +95,7 @@ class MeetingMinutesController extends Controller
     public function approve(Request $request, Meeting $meeting)
     {
         $this->authorize('manage', $meeting);
+        $this->notProcessing($meeting);
         $minutes = $this->draftOrFail($meeting);
 
         $minutes->update(['status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now()]);
@@ -102,6 +109,7 @@ class MeetingMinutesController extends Controller
     public function revise(Request $request, Meeting $meeting)
     {
         $this->authorize('manage', $meeting);
+        $this->notProcessing($meeting);
         $current = $this->latest($meeting);
         abort_unless($current->isApproved(), 409, 'Only approved minutes can be revised.');
 

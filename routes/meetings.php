@@ -25,6 +25,7 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
         Route::get('/', [MeetingController::class, 'show'])->name('show');
         Route::post('/chunks', [MeetingChunkController::class, 'store'])->middleware('throttle:20,1,meeting-chunks')->name('chunks.store');
         Route::post('/finish', [MeetingChunkController::class, 'finish'])->name('finish');
+        Route::post('/heartbeat', [MeetingChunkController::class, 'heartbeat'])->middleware('throttle:10,1,meeting-heartbeat')->name('heartbeat');
         Route::get('/audio', [MeetingAudioController::class, 'show'])->name('audio');
         Route::get('/export/pdf', [MeetingExportController::class, 'pdf'])->name('export.pdf');
         Route::get('/export/docx', [MeetingExportController::class, 'docx'])->name('export.docx');

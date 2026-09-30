@@ -34,7 +34,8 @@ function load() {
 }
 // Reload the form whenever the server sends new minutes, then clear the dirty flag AFTER the deep
 // watcher below has seen the reload (flush: 'post'), so a fresh load never looks like an edit.
-watch(() => props.minutes, () => { load(); queueMicrotask(() => { dirty.value = false }) }, { immediate: true })
+// Never replace the form while there are unsaved edits (an Echo/Done-toggle reload would silently discard them).
+watch(() => props.minutes, () => { if (dirty.value) return; load(); queueMicrotask(() => { dirty.value = false }) }, { immediate: true })
 watch(form, () => { dirty.value = true }, { deep: true, flush: 'post' })
 dirty.value = false
 
@@ -49,6 +50,7 @@ const ownerOptions = computed(() => {
   return opts
 })
 
+// Returns true only when the server accepted the edits.
 async function save() {
   saving.value = true; error.value = ''
   try {
@@ -57,19 +59,25 @@ async function save() {
       agenda_items: form.value.agenda_items,
       decisions: form.value.decisions,
       next_meeting: form.value.next_meeting || null,
-      action_items: form.value.action_items.map((a) => ({ task: a.task, owner_id: a.owner_id, owner_name: a.owner_name, due_date: a.due_date || null, source_ms: a.source_ms })),
+      action_items: form.value.action_items
+        .filter((a) => (a.task || '').trim() !== '')
+        .map((a) => ({ task: a.task.trim(), owner_id: a.owner_id, owner_name: a.owner_name, due_date: a.due_date || null, source_ms: a.source_ms })),
     })
+    dirty.value = false // accepted: let the reloaded minutes replace the form
     router.reload({ only: ['minutes', 'revisions'], preserveScroll: true })
+    return true
   } catch (e) {
-    error.value = e.response?.data?.message || 'Could not save.'
+    error.value = e.response?.data?.message || 'Could not save. Check the highlighted fields and try again.'
+    return false
   } finally { saving.value = false }
 }
 
 const post = (name) => axios.post(route(name, props.meeting.id)).then(() => router.reload({ preserveScroll: true })).catch((e) => { error.value = e.response?.data?.message || 'Request failed.' })
 const regenerate = () => { if (confirm('Regenerate the minutes from the transcript? Your edits to this draft will be replaced.')) post('meetings.minutes.regenerate') }
-const approve = async () => { if (dirty.value) await save(); if (confirm('Approve these minutes? They will be locked. You can start a new revision later.')) post('meetings.minutes.approve') }
+const approve = async () => { if (dirty.value && !(await save())) return; if (confirm('Approve these minutes? They will be locked. You can start a new revision later.')) post('meetings.minutes.approve') }
 const revise = () => post('meetings.minutes.revise')
-const toggle = (a) => axios.patch(route('meetings.action-items.toggle', [props.meeting.id, a.id])).then(() => router.reload({ only: ['minutes'], preserveScroll: true }))
+// Update the checkbox from the response — reloading the minutes prop would overwrite unsaved edits.
+const toggle = (a) => axios.patch(route('meetings.action-items.toggle', [props.meeting.id, a.id])).then(({ data }) => { a.done = data.done })
 
 const stamp = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 const dt = (d) => new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })

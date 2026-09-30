@@ -30,20 +30,23 @@ export function createChunkQueue({
         const next = pending[0]
         await next.persisted
         let attempt = 0
+        let keepOnDisk = false
         for (;;) {
           try {
             await upload(next)
             break
           } catch (err) {
             if (err && err.permanent) {
-              onPermanent(err)
+              // The handler may answer 'keep': stop retrying in memory but leave the chunk in the
+              // store, so a rejected chunk (e.g. meeting closed underneath us) is never destroyed.
+              keepOnDisk = onPermanent(err, next) === 'keep'
               break
             }
             await sleep(delays[Math.min(attempt++, delays.length - 1)])
           }
         }
         pending.shift()
-        await store.remove(next.key).catch(() => {})
+        if (!keepOnDisk) await store.remove(next.key).catch(() => {})
         notify()
       }
     } finally {

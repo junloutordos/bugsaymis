@@ -118,14 +118,34 @@ class MeetingMinutesServiceTest extends TestCase
         $this->assertNull($out['action_items'][0]['due_date']);
     }
 
-    public function test_second_generation_creates_the_next_revision(): void
+    public function test_regenerating_overwrites_the_current_draft_instead_of_stacking_drafts(): void
     {
         $m = $this->meetingWithSpeech();
-        $this->fakeBedrock(['summary' => 'one']);
-        app(MeetingMinutesService::class)->generate($m);
-        $this->fakeBedrock(['summary' => 'two']);
+        $this->fakeBedrock(['summary' => 'one', 'action_items' => [['task' => 'Old task']]]);
+        $first = app(MeetingMinutesService::class)->generate($m);
+        $this->fakeBedrock(['summary' => 'two', 'action_items' => [['task' => 'New task']]]);
         $second = app(MeetingMinutesService::class)->generate($m->fresh());
 
-        $this->assertSame(2, $second->revision);
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame(1, $second->revision);
+        $this->assertSame('two', $second->fresh()->content['summary']);
+        $this->assertSame(['New task'], $second->actionItems()->pluck('task')->all());
+        $this->assertSame(1, $m->minutes()->count());
+    }
+
+    public function test_generate_never_touches_a_meeting_whose_latest_minutes_are_approved(): void
+    {
+        $m = $this->meetingWithSpeech();
+        \App\Models\Meetings\MeetingMinutes::create(['meeting_id' => $m->id, 'revision' => 1, 'status' => 'approved', 'generated_by' => 'ai',
+            'content' => ['summary' => 'approved text', 'agenda_items' => [], 'decisions' => [], 'next_meeting' => null]]);
+        $factory = Mockery::mock(DynaBedrockClientFactory::class);
+        $factory->shouldNotReceive('make');
+        $this->app->instance(DynaBedrockClientFactory::class, $factory);
+
+        $result = app(MeetingMinutesService::class)->generate($m);
+
+        $this->assertNull($result);
+        $this->assertSame(1, $m->minutes()->count());
+        $this->assertSame('approved text', $m->minutes()->first()->content['summary']);
     }
 }

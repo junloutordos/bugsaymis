@@ -23,12 +23,29 @@ class MeetingChunkController extends Controller
         try {
             $service->storeChunk($meeting, $data['seq'], $data['audio_base64'], $data['duration_ms']);
         } catch (MeetingRecordingException $e) {
-            $status = in_array($e->reason, ['not_recording', 'active_exists'], true) ? 409 : 422;
+            $status = match ($e->reason) {
+                'not_recording', 'active_exists' => 409,
+                'storage_failed' => 503,          // transient: the client keeps the chunk and retries
+                default => 422,
+            };
 
             return response()->json(['message' => $e->getMessage(), 'code' => $e->reason], $status);
         }
 
         return response()->json(['ok' => true, 'seq' => $data['seq']]);
+    }
+
+    public function heartbeat(Request $request, Meeting $meeting, MeetingRecordingService $service)
+    {
+        $this->authorize('manage', $meeting);
+
+        try {
+            $service->touch($meeting);
+        } catch (MeetingRecordingException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => $e->reason], 409);
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     public function finish(Request $request, Meeting $meeting, MeetingRecordingService $service)

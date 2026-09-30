@@ -41,8 +41,8 @@ TXT;
     /** @return MeetingMinutes|null null when there is nothing to summarize */
     public function generate(Meeting $meeting): ?MeetingMinutes
     {
-        if (! $meeting->segments()->exists()) {
-            return null;
+        if (! $meeting->segments()->exists() || $meeting->minutes()->first()?->isApproved()) {
+            return null; // nothing to summarize, or the signed-off minutes must never be displaced
         }
 
         $attendees = $meeting->attendees()->orderBy('name')->pluck('name')->implode(', ');
@@ -80,11 +80,23 @@ TXT;
         unset($data['action_items']);
 
         return DB::transaction(function () use ($meeting, $data, $actions) {
-            $revision = ((int) $meeting->minutes()->max('revision')) + 1;
-            $minutes = MeetingMinutes::create([
-                'meeting_id' => $meeting->id, 'revision' => $revision, 'status' => 'draft',
-                'content' => $data, 'generated_by' => 'ai',
-            ]);
+            $latest = MeetingMinutes::where('meeting_id', $meeting->id)->orderByDesc('revision')->lockForUpdate()->first();
+            if ($latest?->isApproved()) {
+                return null; // approved while the model was thinking
+            }
+
+            // Regenerate replaces the current draft (spec §6) rather than stacking drafts; revision numbers
+            // only advance when an approved revision is deliberately revised.
+            if ($latest) {
+                $latest->update(['content' => $data, 'generated_by' => 'ai']);
+                $latest->actionItems()->delete();
+                $minutes = $latest;
+            } else {
+                $minutes = MeetingMinutes::create([
+                    'meeting_id' => $meeting->id, 'revision' => 1, 'status' => 'draft',
+                    'content' => $data, 'generated_by' => 'ai',
+                ]);
+            }
             $this->storeActionItems($meeting, $minutes, $actions);
 
             return $minutes;

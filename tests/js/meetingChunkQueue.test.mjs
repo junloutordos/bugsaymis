@@ -75,3 +75,18 @@ test('hydrate re-queues chunks left over from a previous page load, oldest seq f
   await q.idle()
   assert.deepEqual(sent, [0, 1, 2])
 })
+
+test('a permanent-error handler can ask to keep the chunk in the store (never destroy the only copy)', async () => {
+  const store = memoryStore()
+  const seen = []
+  const q = createChunkQueue({
+    store, sleep: noSleep,
+    onPermanent: (e, it) => { seen.push(it.seq); return 'keep' },
+    upload: async () => { const e = new Error('closed'); e.permanent = true; e.code = 'not_recording'; throw e },
+  })
+  q.push(item(0)); q.push(item(1))
+  await q.idle()
+  assert.deepEqual(seen, [0, 1])
+  assert.equal(q.pending, 0)     // no longer retried in memory...
+  assert.equal(store.m.size, 2)  // ...but still on disk for recovery
+})

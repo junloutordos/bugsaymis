@@ -70,6 +70,12 @@ class Meeting extends Model
         return $this->hasMany(MeetingActionItem::class);
     }
 
+    /** Audio of a meeting whose minutes were never approved (or that failed) is deleted after this many days. */
+    public static function unapprovedPurgeDate(): string
+    {
+        return now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString();
+    }
+
     /** Organizer, listed participants, and Administrators. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {

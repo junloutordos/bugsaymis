@@ -4,6 +4,8 @@ import { createChunkQueue } from './meetingChunkQueue'
 import { chunkStore } from './chunkStore'
 
 const CHUNK_MS = 30000
+const HEARTBEAT_MS = 60000
+const LOCK_NAME = 'crc-meeting-recorder'
 const MIME = 'audio/webm;codecs=opus'
 
 // Module-level state: the widget lives in AdminLayout and survives Inertia navigation, and any
@@ -29,6 +31,8 @@ let activeMs = 0
 let lastTickAt = 0
 let lastChunkActiveMs = 0
 let queue = null
+let heartbeatTimer = null
+let releaseLock = null
 
 const isSupported = () =>
   typeof window !== 'undefined' && !!window.MediaRecorder && MediaRecorder.isTypeSupported(MIME)
@@ -53,8 +57,15 @@ function getQueue() {
     store: chunkStore,
     onChange: ({ pending }) => { pendingChunks.value = pending },
     onPermanent: (err) => {
+      if (err.code === 'not_recording') {
+        // The server closed this meeting (e.g. it was idle too long). Keep every unsent chunk on disk and
+        // tell the user — never keep showing "Recording" while audio is being discarded.
+        endEarly('This recording was closed by the server, so the audio after that point could not be saved. What was saved is being processed.')
+        return 'keep'
+      }
       if (err.code === 'max_duration' && status.value === 'recording') stop()
       else errorMessage.value = err.message
+      return undefined
     },
     upload: async (item) => {
       const audio_base64 = await blobToDataUri(item.blob)
@@ -90,6 +101,14 @@ function tick() {
 function startTimers() {
   lastTickAt = performance.now()
   tickTimer = setInterval(tick, 250)
+  // A paused or briefly-offline recorder produces no chunks; the heartbeat tells the server it is still alive
+  // so the stale-recording sweep does not close the meeting mid-break.
+  heartbeatTimer = setInterval(() => {
+    if (!meetingId.value || !['recording', 'paused'].includes(status.value)) return
+    axios.post(route('meetings.heartbeat', meetingId.value)).catch((e) => {
+      if (e.response?.status === 409) endEarly('This recording was closed by the server. What was saved is being processed.')
+    })
+  }, HEARTBEAT_MS)
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)()
     analyser = audioCtx.createAnalyser()
@@ -108,6 +127,7 @@ function startTimers() {
 function stopTimers() {
   clearInterval(tickTimer)
   clearInterval(levelTimer)
+  clearInterval(heartbeatTimer)
   level.value = 0
   try { audioCtx?.close() } catch (e) { /* ignore */ }
   audioCtx = null
@@ -126,12 +146,49 @@ const guard = (e) => {
   }
 }
 
+// One recorder per browser: other tabs must not mistake a live recording for an orphan after a reload.
+function holdRecorderLock() {
+  try {
+    navigator.locks?.request(LOCK_NAME, () => new Promise((resolve) => { releaseLock = resolve }))
+  } catch (e) { /* Web Locks unavailable: fall back to no cross-tab protection */ }
+}
+function freeRecorderLock() {
+  releaseLock?.()
+  releaseLock = null
+}
+
 function releaseMedia() {
   stream?.getTracks().forEach((t) => t.stop())
   stream = null
   try { wakeLock?.release() } catch (e) { /* ignore */ }
   wakeLock = null
   document.removeEventListener('visibilitychange', onVisibility)
+  freeRecorderLock()
+}
+
+// Stop everything that is running, whatever state we were in. Safe to call more than once.
+function teardown() {
+  stopTimers()
+  releaseMedia()
+  window.removeEventListener('beforeunload', guard)
+  try { if (recorder && recorder.state !== 'inactive') recorder.stop() } catch (e) { /* already stopped */ }
+}
+
+// The recording cannot continue (mic lost, recorder error, server closed the meeting): finish what was
+// captured, then show WHY — instead of leaving a card that says "Recording" over a dead recorder.
+let ending = false
+async function endEarly(message) {
+  if (ending || !recorder || !['recording', 'paused'].includes(status.value)) return
+  ending = true
+  try {
+    await stop()
+  } finally {
+    teardown()
+    justFinishedId.value = null // show the explanation, not a cheerful "Recording saved"
+    errorMessage.value = message
+    status.value = 'error'
+    ending = false
+  }
 }
 
 function fail(message) {
@@ -179,10 +236,14 @@ async function start(details) {
     const mySeq = seq++ // assigned synchronously so stop() always knows the final count
     q.push({ key: `${meetingId.value}:${mySeq}`, meetingId: meetingId.value, seq: mySeq, blob: ev.data, durationMs })
   }
-  recorder.onerror = () => fail('The recorder stopped unexpectedly. Your audio so far is saved.')
+  recorder.onerror = () => endEarly('The recorder stopped unexpectedly. Your audio so far was saved and is being processed.')
+  stream.getAudioTracks().forEach((t) => {
+    t.addEventListener('ended', () => endEarly('The microphone was disconnected. Your audio up to that point was saved and is being processed.'))
+  })
   recorder.start(CHUNK_MS)
 
   status.value = 'recording'
+  holdRecorderLock()
   startTimers()
   acquireWakeLock()
   document.addEventListener('visibilitychange', onVisibility)
@@ -247,6 +308,12 @@ async function stop() {
 // the user finish the orphaned meeting (the server also auto-closes it after 10 idle minutes).
 async function recover() {
   if (status.value !== 'idle') return
+  try {
+    if (navigator.locks) {
+      const free = await navigator.locks.request(LOCK_NAME, { ifAvailable: true }, (lock) => !!lock)
+      if (!free) return // another tab is recording right now — its meeting is not an orphan
+    }
+  } catch (e) { /* no Web Locks: fall through */ }
   try {
     const { data } = await axios.get(route('meetings.active'))
     unfinished.value = data.meeting
