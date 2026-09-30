@@ -10,14 +10,7 @@ set -e
 # See CLAUDE.md → "Migration discipline (blue-green)".
 if [ "$1" = "migrate" ]; then
     php /var/www/artisan migrate --force
-    MIGRATE_EXIT=$?
-    if [ "$MIGRATE_EXIT" = "0" ]; then
-        # Fire-and-forget: queues mail only (no SMTP calls made here), and the
-        # command itself catches every exception internally — this can never
-        # fail the deploy. See app/Console/Commands/NotifyVersionRelease.php.
-        php /var/www/artisan app:notify-version-release || true
-    fi
-    exit $MIGRATE_EXIT
+    exit $?
 fi
 
 # ── Secrets Manager: fetch Google Drive credentials ───────────────────────────
@@ -85,6 +78,17 @@ if [ "$1" = "worker" ]; then
     # Tell any previous (draining) worker to finish its current job and exit so
     # it stops running OLD code. The fresh worker below picks up the new code.
     php /var/www/artisan queue:restart || true
+
+    # Runs here — NOT in the pre-deploy `migrate` task above — on purpose. This
+    # is the queue CONSUMER's own boot: enqueuing here guarantees the code that
+    # enqueues app:notify-version-release's mail and the code that's about to
+    # consume it from the 'bulk' queue are the same (new) image. Enqueuing
+    # earlier, from the migrate task, races the OLD (not-yet-rolled) worker —
+    # it can dequeue a job referencing a Mailable class that doesn't exist in
+    # its currently-loaded code and fail permanently (bulk queue is --tries=1).
+    # Confirmed in production 2026-09-30: 157/157 jobs failed this way.
+    php /var/www/artisan app:notify-version-release || true
+
     exec /usr/bin/supervisord -c /etc/supervisor/conf.d/bugsaymis-worker.conf
 fi
 
