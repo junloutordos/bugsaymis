@@ -165,6 +165,11 @@ class FinalizeMeetingJob implements ShouldQueue
             throw new \RuntimeException('Could not join the uploaded files: '.$e->getMessage(), 0, $e);
         }
 
+        // Guard against a join that silently dropped audio: the joined length must match the sum of the parts.
+        if (abs($total - $offset) > max(2000, (int) ($offset * 0.05))) {
+            throw new \RuntimeException("Joined audio is {$total} ms but its parts add up to {$offset} ms (meeting {$meeting->id}).");
+        }
+
         return [$joined, 'm4a', $total, array_values($files)];
     }
 

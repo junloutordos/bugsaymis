@@ -33,7 +33,7 @@ class FinalizeUploadTest extends TestCase
         $upload = app(MeetingUploadService::class);
         $m = $upload->start($u, [
             'title' => 'Multi', 'consent' => true,
-            'files' => collect($files)->map(fn ($pieces, $i) => ['name' => "f{$i}.mp3", 'size' => 10, 'recorded_at' => '2026-10-01T0'.$i.':00:00Z'])->values()->all(),
+            'files' => collect($files)->map(fn ($pieces, $i) => ['name' => "f{$i}.mp3", 'size' => strlen(implode('', $files[$i])), 'recorded_at' => '2026-10-01T0'.$i.':00:00Z'])->values()->all(),
         ]);
         $seq = 0;
         foreach ($files as $index => $pieces) {
@@ -104,5 +104,28 @@ class FinalizeUploadTest extends TestCase
 
         $m->refresh();
         $this->assertTrue($m->uploadOrderDiffers());
+    }
+
+    public function test_a_timeout_or_runtime_failure_is_retried_not_reported_as_a_bad_file(): void
+    {
+        $m = $this->processingUpload([0 => ['AAAA']]);
+        $this->fake->runtimeFailure = true;
+
+        try {
+            (new FinalizeMeetingJob($m->id))->handle();
+            $this->fail('the job must rethrow so the queue retries it');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('processing', $m->fresh()->status);
+            $this->assertNull($m->fresh()->error_message);
+        }
+    }
+
+    public function test_joined_audio_that_does_not_match_the_parts_is_not_accepted(): void
+    {
+        $m = $this->processingUpload([0 => ['AAAA'], 1 => ['BBBB']]);
+        $this->fake->concatDriftMs = -4000;   // e.g. later parts silently dropped by a bad join
+
+        $this->expectException(\RuntimeException::class);
+        (new FinalizeMeetingJob($m->id))->handle();
     }
 }

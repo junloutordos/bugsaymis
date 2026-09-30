@@ -8,9 +8,7 @@ use Symfony\Component\Process\Process;
 /** ffmpeg/ffprobe wrapper. Queue/CLI only: FPM disables proc_open. */
 class AudioNormalizer
 {
-    private const TIMEOUT = 900;
-
-    public function __construct(private string $ffmpeg = 'ffmpeg', private string $ffprobe = 'ffprobe') {}
+    public function __construct(private string $ffmpeg = 'ffmpeg', private string $ffprobe = 'ffprobe', private float $timeout = 900) {}
 
     public function available(): bool
     {
@@ -27,7 +25,7 @@ class AudioNormalizer
     /** Converts any audio/video file to mono AAC m4a; returns the duration in ms. */
     public function normalize(string $inPath, string $outPath): int
     {
-        $this->run([$this->ffmpeg, '-nostdin', '-y', '-v', 'error', '-i', $inPath, '-vn', '-ac', '1', '-c:a', 'aac',
+        $this->run([$this->ffmpeg, '-nostdin', '-y', '-v', 'error', '-i', $inPath, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'aac',
             '-b:a', '48k', '-movflags', '+faststart', '-f', 'mp4', $outPath]);
 
         return $this->durationMs($outPath);
@@ -81,12 +79,9 @@ class AudioNormalizer
     private function run(array $command): string
     {
         $p = new Process($command);
-        $p->setTimeout(self::TIMEOUT);
-        try {
-            $p->run();
-        } catch (\Throwable $e) {
-            throw new AudioNormalizeException($e->getMessage(), 0, $e);
-        }
+        $p->setTimeout($this->timeout);
+        // A timeout or a failure to start ffmpeg is NOT an unreadable file: let it propagate so the queue retries.
+        $p->run();
         if (! $p->isSuccessful()) {
             throw new AudioNormalizeException(trim($p->getErrorOutput()) ?: 'ffmpeg failed.');
         }

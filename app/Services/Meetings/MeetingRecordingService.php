@@ -152,8 +152,7 @@ class MeetingRecordingService
         $gaps = array_values(array_diff(range(0, max($expected, max($seqs) + 1) - 1), $seqs));
 
         if ($meeting->source === 'upload') {
-            $filesWithParts = $meeting->chunks()->distinct()->count('file_index');
-            if ($gaps !== [] || $filesWithParts !== count($meeting->upload_files ?? [])) {
+            if ($gaps !== [] || ! $this->uploadIsComplete($meeting)) {
                 return $this->fail($meeting, $reason, 'The upload was incomplete, so nothing was processed. Please upload the files again.', $gaps ?: null);
             }
         }
@@ -177,6 +176,28 @@ class MeetingRecordingService
         }
 
         return $meeting->refresh();
+    }
+
+    /**
+     * Every declared file must have arrived byte-for-byte (sum of its pieces == the size the browser declared) with no
+     * missing seq. This is the only completeness signal that does not depend on the client: the stale sweep finishes
+     * with no expected count, and a tab closed mid-file leaves a gap-free but truncated run of pieces.
+     */
+    public function uploadIsComplete(Meeting $meeting): bool
+    {
+        $seqs = $meeting->chunks()->orderBy('seq')->pluck('seq')->all();
+        if ($seqs === [] || array_diff(range(0, max($seqs)), $seqs) !== []) {
+            return false;
+        }
+
+        $received = $meeting->chunks()->selectRaw('file_index, SUM(bytes) as total')->groupBy('file_index')->pluck('total', 'file_index');
+        foreach ($meeting->upload_files ?? [] as $file) {
+            if ((int) ($received[$file['index']] ?? 0) !== (int) $file['size']) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function fail(Meeting $meeting, string $reason, string $message, ?array $gaps = null): Meeting

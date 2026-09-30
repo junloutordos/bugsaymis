@@ -85,4 +85,31 @@ class AudioNormalizerTest extends TestCase
     {
         $this->assertNull($this->n->creationTime($this->tone('a.wav', 'pcm_s16le')));
     }
+
+    public function test_files_with_different_sample_rates_join_without_losing_audio(): void
+    {
+        $a = $this->make('a44.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100:duration=2', '-c:a', 'pcm_s16le']);
+        $b = $this->make('b16.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=16000:duration=3', '-c:a', 'pcm_s16le']);
+        $this->n->normalize($a, "{$this->dir}/a.m4a");
+        $this->n->normalize($b, "{$this->dir}/b.m4a");
+
+        $ms = $this->n->concat(["{$this->dir}/a.m4a", "{$this->dir}/b.m4a"], "{$this->dir}/joined.m4a");
+
+        $this->assertEqualsWithDelta(5000, $ms, 300);
+    }
+
+    public function test_a_timeout_is_not_reported_as_an_unreadable_file(): void
+    {
+        $slow = new AudioNormalizer('ffmpeg', 'ffprobe', 0.001);
+        $in = $this->tone('t.wav', 'pcm_s16le');
+
+        try {
+            $slow->normalize($in, "{$this->dir}/o.m4a");
+            $this->fail('expected a timeout');
+        } catch (AudioNormalizeException $e) {
+            $this->fail('a timeout must not be an AudioNormalizeException: '.$e->getMessage());
+        } catch (\Symfony\Component\Process\Exception\ProcessTimedOutException $e) {
+            $this->assertTrue(true);
+        }
+    }
 }

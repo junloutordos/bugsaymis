@@ -9,6 +9,10 @@ use Carbon\CarbonImmutable;
 class FakeAudioNormalizer extends AudioNormalizer
 {
     public bool $isAvailable = true;
+    /** Simulates a timeout / runtime failure (not an unreadable file). */
+    public bool $runtimeFailure = false;
+    /** Makes concat() report a length that does not match the parts. */
+    public int $concatDriftMs = 0;
     /** @var array<string,string> input content => ISO creation time */
     public array $creationTimes = [];
     /** @var array<string,int> output path => ms */
@@ -21,6 +25,9 @@ class FakeAudioNormalizer extends AudioNormalizer
 
     public function normalize(string $inPath, string $outPath): int
     {
+        if ($this->runtimeFailure) {
+            throw new \RuntimeException('process timed out');
+        }
         $content = (string) file_get_contents($inPath);
         if (str_starts_with($content, 'BAD')) {
             throw new AudioNormalizeException('not audio');
@@ -34,7 +41,7 @@ class FakeAudioNormalizer extends AudioNormalizer
     {
         file_put_contents($outPath, implode('+', array_map('file_get_contents', $m4aPaths)));
 
-        return $this->durations[$outPath] = array_sum(array_map(fn ($p) => $this->durations[$p] ?? 0, $m4aPaths));
+        return $this->durations[$outPath] = array_sum(array_map(fn ($p) => $this->durations[$p] ?? 0, $m4aPaths)) + $this->concatDriftMs;
     }
 
     public function creationTime(string $path): ?CarbonImmutable

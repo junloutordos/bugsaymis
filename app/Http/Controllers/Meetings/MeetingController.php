@@ -143,6 +143,8 @@ class MeetingController extends Controller
     {
         $this->authorize('manage', $meeting);
         abort_unless($meeting->status === Meeting::STATUS_FAILED, 409, 'Only failed meetings can be retried.');
+        // An upload whose pieces never all arrived must not be processed as if it were complete.
+        abort_if($meeting->isUpload() && ! $meeting->audio_s3_key && ! app(MeetingRecordingService::class)->uploadIsComplete($meeting), 409, 'The upload was incomplete. Please upload the files again.');
 
         if ($meeting->audio_s3_key) {
             $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null]);

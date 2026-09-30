@@ -131,6 +131,8 @@ async function submit() {
     await axios.post(route('meetings.finish', id), { expected_chunks: parts.length })
   } catch (e) {
     error.value = e.response?.data?.message || 'The upload was interrupted. Please try again.'
+    // Close the half-sent upload now (the server fails it as incomplete) so "Upload & process" works again at once.
+    axios.post(route('meetings.finish', id), { expected_chunks: parts.length }).catch(() => {})
     busy.value = false
     return
   }

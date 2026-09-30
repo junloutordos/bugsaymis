@@ -130,4 +130,39 @@ class MeetingUploadHttpTest extends TestCase
         $this->assertStringContainsString('incomplete', $m->error_message);
         Queue::assertNotPushed(FinalizeMeetingJob::class);
     }
+
+    public function test_sweep_fails_an_upload_cut_off_inside_a_file(): void
+    {
+        Storage::fake('s3');
+        Queue::fake();
+        $u = User::factory()->create();
+        $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload(['files' => [
+            ['name' => 'a.mp3', 'size' => 6, 'recorded_at' => '2026-10-01T01:00:00Z'],
+        ]]))->json('id');
+        // only half of the file arrived, then the tab was closed: the stale sweep finishes with no client count
+        $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), $this->part(0, 0, 'aaa'))->assertOk();
+
+        app(\App\Services\Meetings\MeetingRecordingService::class)->finish(Meeting::find($id), null, 'interrupted');
+
+        $m = Meeting::find($id);
+        $this->assertSame('failed', $m->status);
+        $this->assertStringContainsString('incomplete', $m->error_message);
+        Queue::assertNotPushed(FinalizeMeetingJob::class);
+    }
+
+    public function test_retry_is_refused_for_an_incomplete_upload(): void
+    {
+        Storage::fake('s3');
+        Queue::fake();
+        $u = User::factory()->create();
+        $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->json('id');
+        $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), $this->part(0, 0, 'aaa'))->assertOk();
+        $this->actingAs($u)->postJson(route('meetings.finish', $id), ['expected_chunks' => 1])->assertOk();
+        $this->assertSame('failed', Meeting::find($id)->status);
+
+        $this->actingAs($u)->post(route('meetings.retry', $id))->assertStatus(409);
+
+        $this->assertSame('failed', Meeting::find($id)->status);
+        Queue::assertNotPushed(FinalizeMeetingJob::class);
+    }
 }
