@@ -131,6 +131,42 @@ class StudentIndexTest extends TestCase
         $this->assertContains($onLeave, $ids);
     }
 
+    public function test_enrolled_student_without_a_section_is_excluded_from_active(): void
+    {
+        $placed = $this->makeStudent(['lastname' => 'Placed']);
+        StudentEnrollment::create([
+            'student_id' => $placed, 'school_year_id' => $this->currentSY->id,
+            'section_id' => $this->sectionA->id, 'grade_level' => 7,
+            'enrollment_type' => 'returning', 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
+
+        $pendingPlacement = $this->makeStudent(['lastname' => 'Pending']);
+        StudentEnrollment::create([
+            'student_id' => $pendingPlacement, 'school_year_id' => $this->currentSY->id,
+            'section_id' => null, 'grade_level' => 7,
+            'enrollment_type' => 'new', 'status' => 'enrolled', 'enrollment_date' => '2026-07-20',
+        ]);
+
+        $activeResponse = $this->actingAs($this->adminUser())
+            ->get(route('students.index', ['tab' => 'active']));
+        $activeIds = collect($activeResponse->viewData('page')['props']['students']['data'])->pluck('id')->all();
+
+        $this->assertContains($placed, $activeIds);
+        $this->assertNotContains($pendingPlacement, $activeIds);
+        $this->assertSame(1, $activeResponse->viewData('page')['props']['tab_counts']['active']);
+
+        $inactiveResponse = $this->actingAs($this->adminUser())
+            ->get(route('students.index', ['tab' => 'inactive']));
+        $inactiveIds = collect($inactiveResponse->viewData('page')['props']['students']['data'])->pluck('id')->all();
+        $inactiveStudent = collect($inactiveResponse->viewData('page')['props']['students']['data'])
+            ->firstWhere('id', $pendingPlacement);
+
+        $this->assertContains($pendingPlacement, $inactiveIds);
+        $this->assertNotContains($placed, $inactiveIds);
+        $this->assertSame('enrolled', $inactiveStudent->current_enrollment_status);
+        $this->assertNull($inactiveStudent->current_section_id);
+    }
+
     public function test_search_matches_across_name_email_and_lrn(): void
     {
         $target = $this->makeStudent([

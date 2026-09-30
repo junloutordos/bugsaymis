@@ -376,13 +376,22 @@ class StudentController extends Controller
         return back()->with('success', 'Student withdrawn.');
     }
 
-    /** Applies the enrolled/not-enrolled split shared by index(), its tab counts, and export(). */
+    /**
+     * Applies the active/inactive split shared by index(), its tab counts, and
+     * export(). "Active" means actually placed — enrolled AND assigned a
+     * section — not just an 'enrolled' status row. A student who is enrolled
+     * but has no section yet is a Pending Placement case (tracked on the
+     * Registrar module's dedicated page) and falls under "inactive" here,
+     * distinguished from a real withdrawal by its own status badge.
+     */
     private function applyEnrollmentStatus($query, string $status): void
     {
         if ($status === 'active') {
-            $query->where('se.status', 'enrolled');
+            $query->where('se.status', 'enrolled')->whereNotNull('se.section_id');
         } elseif ($status === 'inactive') {
-            $query->where(fn ($q) => $q->whereNull('se.id')->orWhere('se.status', '<>', 'enrolled'));
+            $query->where(fn ($q) => $q->whereNull('se.id')
+                ->orWhere('se.status', '<>', 'enrolled')
+                ->orWhereNull('se.section_id'));
         }
         // 'all' => no constraint
     }

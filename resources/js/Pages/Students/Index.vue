@@ -301,10 +301,20 @@ const ENROLLMENT_STATUS_COLORS = {
   completed: 'slate',
   withdrawn: 'purple',
 }
+// A student can land on the Inactive tab while their raw enrollment status
+// is still 'enrolled' — they just have no section assigned yet (see
+// StudentController::applyEnrollmentStatus()). Distinguish that from an
+// actual withdrawal/drop rather than falling through to "No Enrollment
+// Record", which would be wrong — they do have one.
+function isPendingPlacement(student) {
+  return student?.current_enrollment_status === 'enrolled' && !student?.current_section_id
+}
 function inactiveStatusLabel(student) {
+  if (isPendingPlacement(student)) return 'Pending Placement'
   return ENROLLMENT_STATUS_LABELS[student?.current_enrollment_status] ?? 'No Enrollment Record'
 }
 function inactiveStatusColor(student) {
+  if (isPendingPlacement(student)) return 'orange'
   return ENROLLMENT_STATUS_COLORS[student?.current_enrollment_status] ?? 'slate'
 }
 
