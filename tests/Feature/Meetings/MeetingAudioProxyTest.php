@@ -42,6 +42,21 @@ class MeetingAudioProxyTest extends TestCase
         $this->actingAs($u)->get(route('meetings.audio', $m->id), ['Range' => 'bytes=50-60'])->assertStatus(416);
     }
 
+    public function test_m4a_meetings_are_served_as_audio_mp4_and_are_cacheable(): void
+    {
+        $u = User::factory()->create();
+        Storage::fake('s3');
+        Storage::disk('s3')->put('meetings/9/audio.m4a', '0123456789');
+        $m = Meeting::create(['organizer_id' => $u->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now(),
+            'audio_s3_key' => 'meetings/9/audio.m4a', 'audio_format' => 'm4a']);
+
+        $r = $this->actingAs($u)->get(route('meetings.audio', $m->id));
+
+        $r->assertOk()->assertHeader('Content-Type', 'audio/mp4');
+        $this->assertStringContainsString('max-age=3600', $r->headers->get('Cache-Control'));
+        $this->assertStringNotContainsString('no-store', $r->headers->get('Cache-Control'));
+    }
+
     public function test_non_participants_get_403_and_purged_audio_gets_404(): void
     {
         $u = User::factory()->create();

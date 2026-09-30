@@ -69,7 +69,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
 
       <div v-if="meeting.has_audio" class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recording</p>
-        <MeetingAudioPlayer ref="player" :src="route('meetings.audio', meeting.id)" :duration-ms="meeting.duration_ms" @time="currentMs = $event" />
+        <MeetingAudioPlayer ref="player" :src="route('meetings.audio', meeting.id)" :duration-ms="meeting.duration_ms" :format="meeting.audio_format" @time="currentMs = $event" />
         <p v-if="meeting.audio_purge_after" class="mt-2 text-xs text-slate-500">Audio is kept until {{ new Date(meeting.audio_purge_after).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }}; the transcript and minutes are kept.</p>
       </div>
       <div v-else-if="meeting.status === 'ready'" class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">The audio for this meeting has been deleted according to the retention policy.</div>

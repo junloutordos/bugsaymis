@@ -22,7 +22,7 @@ class MeetingAudioStreamer
             'Content-Type' => $mime,
             'Accept-Ranges' => 'bytes',
             'Content-Length' => $end - $start + 1,
-            'Cache-Control' => 'private, no-store',
+            'Cache-Control' => 'private, max-age=3600',
         ];
         if ($partial) {
             $headers['Content-Range'] = "bytes {$start}-{$end}/{$size}";

@@ -106,6 +106,7 @@ class MeetingController extends Controller
                 'gaps' => $meeting->gaps,
                 'error_message' => $meeting->error_message,
                 'has_audio' => (bool) $meeting->audio_s3_key,
+                'audio_format' => $meeting->audio_format,
                 'audio_purge_after' => $meeting->audio_purge_after?->toDateString(),
                 'speaker_names' => $meeting->speaker_names ?? (object) [],
                 'organizer' => ['id' => $meeting->organizer_id, 'name' => $meeting->organizer?->name],

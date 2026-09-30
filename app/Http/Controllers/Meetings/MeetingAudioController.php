@@ -21,6 +21,6 @@ class MeetingAudioController extends Controller
             MeetingAccessLog::create(['meeting_id' => $meeting->id, 'user_id' => $request->user()->id, 'action' => 'audio']);
         }
 
-        return $streamer->respond($meeting->audio_s3_key, $range);
+        return $streamer->respond($meeting->audio_s3_key, $range, $meeting->audioMime());
     }
 }
