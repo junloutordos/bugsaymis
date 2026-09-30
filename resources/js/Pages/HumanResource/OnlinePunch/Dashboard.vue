@@ -99,16 +99,16 @@
               <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div class="rounded-full border-4 transition-colors duration-150"
                      :class="guideReady ? 'border-emerald-400' : 'border-white/60'"
-                     style="width:65%;aspect-ratio:3/4;" />
+                     style="width:80%;aspect-ratio:3/4;" />
               </div>
 
               <!-- Challenge overlay: big, hard-to-miss instruction + countdown -->
               <div v-if="stage === 'challenge' || stage === 'capturing'"
                    class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/75 text-white text-center px-6 gap-3">
                 <div class="text-5xl" :class="{ 'animate-bounce': stage === 'challenge' }">
-                  {{ challengeType === 'blink' ? '👁️' : '↔️' }}
+                  {{ challengeType === 'nod' ? '↕️' : '↔️' }}
                 </div>
-                <p class="text-base font-semibold leading-snug">{{ challengeInstruction }}</p>
+                <p class="text-lg font-semibold leading-snug">{{ challengeInstruction }}</p>
                 <p v-if="stage === 'challenge'" class="text-4xl font-bold tabular-nums">
                   {{ countdown > 0 ? countdown : 'Now!' }}
                 </p>
@@ -120,7 +120,7 @@
               </div>
 
               <!-- Guidance text (positioning stage only) -->
-              <div v-if="stage === 'positioning'" class="absolute bottom-0 inset-x-0 bg-black/60 text-white text-xs text-center py-2 px-2">
+              <div v-if="stage === 'positioning'" class="absolute bottom-0 inset-x-0 bg-black/60 text-white text-sm text-center py-3 px-3">
                 {{ guidanceMessage }}
               </div>
             </div>
@@ -459,7 +459,7 @@ async function beginChallenge() {
     challengeType.value = data.challenge_type
     challengeInstruction.value = data.instruction
 
-    countdown.value = 5
+    countdown.value = 3
     while (countdown.value > 0) {
       await new Promise(resolve => setTimeout(resolve, 800))
       countdown.value--

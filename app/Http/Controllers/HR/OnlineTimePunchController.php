@@ -142,7 +142,13 @@ class OnlineTimePunchController extends Controller
         return $request->header('CF-Connecting-IP') ?: $request->ip();
     }
 
-    /** A location rejection must read as a location rejection, not a face-match failure. */
+    /**
+     * Each failure_reason gets its own copy so a user can actually tell what
+     * to fix — a missed liveness prompt, bad lighting, or a genuine identity
+     * mismatch each call for a different corrective action, and lumping them
+     * all into one "face match failed" message (the old behavior) made every
+     * failure look like the same problem.
+     */
     private function rejectionMessage(OnlineTimePunch $punch): string
     {
         return match ($punch->failure_reason) {
@@ -151,6 +157,12 @@ class OnlineTimePunchController extends Controller
                 . ' from campus. Online punches are only allowed on campus.',
             'no_location_permission' => 'Punch rejected — location access is required to punch.',
             'location_too_coarse' => 'Punch rejected — your device could not provide a precise enough location. Use a phone with GPS, or punch from the campus network.',
+            'liveness_challenge_failed' => 'Punch rejected — we couldn\'t confirm the head movement. Please follow the on-screen prompt closely and try again.',
+            'no_face_detected' => 'Punch rejected — no face was detected. Make sure your face is clearly visible in the oval and try again.',
+            'multiple_faces' => 'Punch rejected — more than one face was detected. Make sure you\'re alone in frame.',
+            'poor_image_quality' => 'Punch rejected — the photo was too dark, blurry, or low quality. Move to a well-lit area, hold the device steady, and try again.',
+            'inconsistent_face_frames' => 'Punch rejected — please hold still during the check and try again.',
+            'challenge_invalid_or_expired', 'challenge_timeout', 'invalid_frame_sequence' => 'Punch rejected — the check took too long or was interrupted. Please try again.',
             default => 'Punch was rejected — face match failed. Please try again or use another method.',
         };
     }

@@ -24,12 +24,13 @@ class FaceRecognitionService
     private const LOCKOUT_FAILURE_COUNT = 5;
     public const MAX_PUNCH_ATTEMPTS = 3;
 
-    private const CHALLENGE_TYPES = ['turn_head', 'blink'];
+    private const CHALLENGE_TYPES = ['turn_head', 'nod'];
     private const CHALLENGE_TTL_SECONDS = 30;
     private const CHALLENGE_MIN_FRAMES = 4;
     private const CHALLENGE_MAX_FRAMES = 7;
     private const CHALLENGE_MAX_WINDOW_MS = 4000;
     private const CHALLENGE_TURN_HEAD_MIN_YAW_RANGE = 12.0;
+    private const CHALLENGE_NOD_MIN_PITCH_RANGE = 12.0;
     private const QUALITY_MIN_BRIGHTNESS = 35.0;
     private const QUALITY_MIN_SHARPNESS = 35.0;
     private const MAX_BBOX_AREA_RATIO = 1.6;
@@ -125,7 +126,7 @@ class FaceRecognitionService
     // ─── Liveness Challenge ─────────────────────────────────────────────────────
 
     /**
-     * Issue a random challenge (head turn or blink) as a short-lived signed
+     * Issue a random challenge (head turn or nod) as a short-lived signed
      * token. The token carries its own state (user, type, issue time) so no
      * extra table is needed for this ephemeral session — it's validated on
      * submission and expires quickly to prevent pre-recorded replay.
@@ -146,7 +147,7 @@ class FaceRecognitionService
             'challenge_type'  => $type,
             'instruction'     => $type === 'turn_head'
                 ? 'Slowly turn your head to one side, then back to center.'
-                : 'Blink your eyes naturally while looking at the camera.',
+                : 'Slowly nod your head up and down.',
         ];
     }
 
@@ -159,7 +160,7 @@ class FaceRecognitionService
      * is blocked account-wide by an AWS Organizations Service Control Policy outside
      * our control. Instead this runs a DIY challenge-response check: the client
      * captures a short burst of frames while performing a randomly-issued challenge
-     * (head turn or blink), and this method verifies the Pose/EyesOpen sequence
+     * (head turn or nod), and this method verifies the Pose sequence
      * actually moved the way the challenge demanded, on top of the existing
      * DetectFaces quality gate + CompareFaces identity match. This is meaningfully
      * harder to spoof than a single static photo, but is not depth-sensor-grade
@@ -489,31 +490,24 @@ class FaceRecognitionService
     }
 
     /**
-     * Check the Pose/EyesOpen sequence against what the issued challenge demands.
-     * A static photo cannot produce either pattern, unlike genuine low-confidence
-     * identity matches where some leniency makes sense.
+     * Check the Pose sequence against what the issued challenge demands. Both
+     * challenge types resolve to a continuous-range check on a Pose axis
+     * (Yaw for turn_head, Pitch for nod) rather than a discrete per-frame
+     * boolean pattern — a static photo cannot produce a wide range on either
+     * axis, and unlike a boolean flag (e.g. Rekognition's EyesOpen), a range
+     * check degrades gracefully if a frame or two is noisy/misclassified.
      */
     private function evaluateChallenge(string $challengeType, array $faceDetails): array
     {
-        if ($challengeType === 'turn_head') {
-            $yaws = array_map(fn ($f) => $f['Pose']['Yaw'] ?? 0.0, $faceDetails);
-            $range = max($yaws) - min($yaws);
+        $axis = $challengeType === 'turn_head' ? 'Yaw' : 'Pitch';
+        $minRange = $challengeType === 'turn_head'
+            ? self::CHALLENGE_TURN_HEAD_MIN_YAW_RANGE
+            : self::CHALLENGE_NOD_MIN_PITCH_RANGE;
 
-            return ['pass' => $range >= self::CHALLENGE_TURN_HEAD_MIN_YAW_RANGE, 'confidence' => round($range, 2)];
-        }
+        $values = array_map(fn ($f) => $f['Pose'][$axis] ?? 0.0, $faceDetails);
+        $range = max($values) - min($values);
 
-        // blink: look for a closed-eye frame with open frames on both sides.
-        $eyesOpen = array_map(fn ($f) => (bool) ($f['EyesOpen']['Value'] ?? true), $faceDetails);
-        $count = count($eyesOpen);
-
-        for ($i = 1; $i < $count - 1; $i++) {
-            if ($eyesOpen[$i - 1] === true && $eyesOpen[$i] === false && $eyesOpen[$i + 1] === true) {
-                $closedConfidence = $faceDetails[$i]['EyesOpen']['Confidence'] ?? 0.0;
-                return ['pass' => true, 'confidence' => round($closedConfidence, 2)];
-            }
-        }
-
-        return ['pass' => false, 'confidence' => 0.0];
+        return ['pass' => $range >= $minRange, 'confidence' => round($range, 2)];
     }
 
     private function savePunch(
