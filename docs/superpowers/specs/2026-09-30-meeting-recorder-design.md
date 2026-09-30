@@ -11,7 +11,10 @@ approve, and print as an official document.
 Decisions already made by the product owner:
 - **Who records:** any employee (Parent/Student accounts excluded).
 - **Language:** mixed English / Filipino (Taglish).
-- **Audio retention:** delete audio 90 days after minutes are approved; transcript + minutes are kept.
+- **Audio retention:** delete audio 90 days after minutes are approved, or 30 days after the meeting is
+  ready if never approved; transcript + minutes are kept.
+- **Exports:** PDF and Word (.docx) both ship in Phase 3.
+- **Bedrock region:** sending transcript text (not audio) to Bedrock `us-east-1` is accepted.
 - **Live captions:** not needed. Transcription runs after the meeting ends.
 - **Release scope:** Phases 1–3 (recorder + storage, transcription, minutes + print).
 
@@ -29,7 +32,7 @@ mobile-native app recording, cross-meeting search/analytics, voice-print speaker
 - Amazon Transcribe answers read-only calls from account 971422671747 in `ap-southeast-1`
   (`list-transcription-jobs` OK). **Not yet verified:** that `StartTranscriptionJob` is not SCP-denied,
   and Filipino/Taglish quality. This is Task 0 of the plan (see §9).
-- mPDF is installed; `phpoffice/phpword` is **not**. Word export would add a dependency (see §8).
+- mPDF is installed; `phpoffice/phpword` is **not** and will be added in Phase 3 for Word export.
 
 ## 3. Architecture
 
@@ -129,8 +132,8 @@ existing office-document letterhead pattern from `ITJobRequestPdfService`/ALP), 
 attendees present, agenda + discussion, decisions, action-items table, signature blocks (Secretary /
 Presiding officer), optional transcript appendix (toggle). Navy on white, no purple/gradient
 template look. Browser-print of the minutes page uses the same content.
-**Word (.docx):** requires adding `phpoffice/phpword`; proposed as an optional add in Phase 3 — the
-owner confirms at plan review (PDF is the committed deliverable).
+**Word (.docx):** `MeetingDocxService` using `phpoffice/phpword` (new composer dependency, approved),
+same content/sections as the PDF, generated to `sys_get_temp_dir()` and streamed, never stored.
 
 ## 7. Data model (all additive; blue-green safe)
 
@@ -159,7 +162,8 @@ Keys: all S3 keys under `meetings/{id}/…`, private, `Storage::disk('s3')` only
   in-app notification that they were listed on a recorded meeting; recording state is always visible
   in the widget. Access is audit-logged. Retention job enforces the 90-day rule (§ below).
 - Retention: `audio_purge_after = approved_at + 90 days`; meetings never approved purge audio at
-  ready + 180 days (my default; owner may change). Scheduled command deletes S3 audio + chunks and
+  ready + 30 days (owner decision). Approving later recomputes the date to approved_at + 90 days
+  only if the audio still exists. Scheduled command deletes S3 audio + chunks and
   nulls `audio_s3_key`; transcript and minutes remain.
 - Region note: audio and transcript stay in `ap-southeast-1` until minutes generation, where the
   **transcript text** (not audio) is sent to Bedrock in `us-east-1`. Task 0 checks whether an
@@ -180,7 +184,7 @@ ffmpeg availability in the container; check ap-region Bedrock profile. **Result 
 - **Phase 2 — Transcription:** finalize + transcribe jobs, segment parsing, transcript viewer with
   audio sync and speaker rename, status broadcasting, failure/retry handling.
 - **Phase 3 — Minutes & print:** Bedrock minutes service, editor, approval/revisioning, action items,
-  PDF, retention command + schedule, (optional) docx.
+  PDF, Word export, retention command + schedule.
 
 Each phase ships independently and is deployed only when the owner says so. Blue-green rule: every
 migration is additive; no destructive change.
@@ -196,7 +200,7 @@ migration is additive; no destructive change.
   offline→online chunk flush, stop→processing→ready), plus screenshot check of widget placement.
 - End-to-end: one real 3–5 min Taglish recording through the full pipeline in dev before any deploy.
 
-## 11. Open items for the owner
-1. Word (.docx) export: add `phpoffice/phpword` (yes/no).
-2. Unapproved-meeting audio retention: 180 days after ready (default) — change?
-3. Task 0 outcome may require switching the transcription engine (§5).
+## 11. Resolved / remaining
+Resolved by owner 2026-09-30: Word export yes; unapproved audio purged 30 days after ready;
+Bedrock `us-east-1` transcript text accepted.
+Remaining: Task 0 outcome may require switching the transcription engine (§5).
