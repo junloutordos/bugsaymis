@@ -68,12 +68,16 @@ class TranscribeMeetingJob implements ShouldQueue
         });
         $svc->delete($meeting->transcribe_job_name);
 
-        // Phase 2 ends here; Task 15 hands off to GenerateMinutesJob when there is speech.
-        $meeting->update([
-            'status' => Meeting::STATUS_READY,
-            'stage' => null,
-            'audio_purge_after' => now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString(),
-        ]);
+        if ($segments === []) {
+            // Silence: nothing to summarize — never call Bedrock.
+            $meeting->update([
+                'status' => Meeting::STATUS_READY, 'stage' => null,
+                'audio_purge_after' => now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString(),
+            ]);
+        } else {
+            $meeting->update(['stage' => 'minutes']);
+            GenerateMinutesJob::dispatch($meeting->id);
+        }
         MeetingStatusChanged::dispatch($meeting->fresh());
     }
 

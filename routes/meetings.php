@@ -3,6 +3,7 @@
 use App\Http\Controllers\Meetings\MeetingAudioController;
 use App\Http\Controllers\Meetings\MeetingChunkController;
 use App\Http\Controllers\Meetings\MeetingController;
+use App\Http\Controllers\Meetings\MeetingMinutesController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -26,5 +27,10 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
         Route::get('/audio', [MeetingAudioController::class, 'show'])->name('audio');
         Route::post('/retry', [MeetingController::class, 'retry'])->name('retry');
         Route::patch('/speakers', [MeetingController::class, 'updateSpeaker'])->name('speakers.update');
+        Route::patch('/minutes', [MeetingMinutesController::class, 'update'])->name('minutes.update');
+        Route::post('/minutes/regenerate', [MeetingMinutesController::class, 'regenerate'])->name('minutes.regenerate');
+        Route::post('/minutes/approve', [MeetingMinutesController::class, 'approve'])->name('minutes.approve');
+        Route::post('/minutes/revise', [MeetingMinutesController::class, 'revise'])->name('minutes.revise');
+        Route::patch('/action-items/{item}/done', [MeetingMinutesController::class, 'toggleActionItem'])->whereNumber('item')->name('action-items.toggle');
     });
 });

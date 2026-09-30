@@ -117,6 +117,21 @@ class MeetingController extends Controller
                 'speaker' => $meeting->speakerLabel($s->speaker_label),
                 'start_ms' => $s->start_ms, 'end_ms' => $s->end_ms, 'text' => $s->text,
             ])->values(),
+            'minutes' => ($latest = $meeting->minutes()->with(['actionItems.owner:id,name'])->first()) ? [
+                'id' => $latest->id,
+                'revision' => $latest->revision,
+                'status' => $latest->status,
+                'content' => $latest->content,
+                'generated_by' => $latest->generated_by,
+                'approved_at' => $latest->approved_at?->toIso8601String(),
+                'approved_by_name' => $latest->approved_by ? User::whereKey($latest->approved_by)->value('name') : null,
+                'action_items' => $latest->actionItems->map(fn ($a) => [
+                    'id' => $a->id, 'task' => $a->task, 'owner_id' => $a->owner_id, 'owner_name' => $a->owner_name,
+                    'owner' => $a->owner?->name ?? $a->owner_name, 'due_date' => $a->due_date?->toDateString(),
+                    'done' => (bool) $a->done_at, 'source_ms' => $a->source_ms,
+                ])->values(),
+            ] : null,
+            'revisions' => $meeting->minutes()->get(['revision', 'status', 'approved_at'])->values(),
         ]);
     }
 
