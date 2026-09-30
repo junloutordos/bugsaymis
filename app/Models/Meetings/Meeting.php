@@ -19,7 +19,7 @@ class Meeting extends Model
     protected $fillable = [
         'organizer_id', 'title', 'agenda', 'venue', 'language_mode', 'status', 'stage',
         'started_at', 'ended_at', 'ended_reason', 'last_chunk_at', 'duration_ms', 'chunk_count',
-        'gaps', 'audio_s3_key', 'audio_purge_after', 'consent_attested_at',
+        'gaps', 'audio_s3_key', 'audio_format', 'upload_files', 'source', 'audio_purge_after', 'consent_attested_at',
         'transcribe_job_name', 'speaker_names', 'error_message',
     ];
 
@@ -30,6 +30,7 @@ class Meeting extends Model
         'consent_attested_at' => 'datetime',
         'audio_purge_after' => 'date',
         'gaps' => 'array',
+        'upload_files' => 'array',
         'speaker_names' => 'array',
         'duration_ms' => 'integer',
         'chunk_count' => 'integer',
@@ -74,6 +75,32 @@ class Meeting extends Model
     public static function unapprovedPurgeDate(): string
     {
         return now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString();
+    }
+
+    public function isUpload(): bool
+    {
+        return $this->source === 'upload';
+    }
+
+    /** Rows created before normalisation have a null format and hold raw MediaRecorder WebM. */
+    public function audioMime(): string
+    {
+        return $this->audio_format === 'm4a' ? 'audio/mp4' : 'audio/webm';
+    }
+
+    /**
+     * True when every uploaded file carries an embedded creation time and sorting by it would give a different
+     * order from the one the uploader confirmed. Advisory only — the order is never changed silently.
+     */
+    public function uploadOrderDiffers(): bool
+    {
+        $files = collect($this->upload_files ?? []);
+        if ($files->count() < 2 || $files->contains(fn ($f) => empty($f['creation_time']))) {
+            return false;
+        }
+        $byTime = $files->sortBy(fn ($f) => strtotime($f['creation_time']))->pluck('index')->values()->all();
+
+        return $byTime !== $files->pluck('index')->values()->all();
     }
 
     /** Organizer, listed participants, and Administrators. */
