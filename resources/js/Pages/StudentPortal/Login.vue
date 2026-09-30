@@ -2,48 +2,17 @@
 import { ref } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import { AcademicCapIcon } from '@heroicons/vue/24/outline'
-import { auth, provider, signInWithPopup } from '@/firebase'
-import axios from 'axios'
 
 const flash      = usePage().props.flash ?? {}
 const isLoading  = ref(false)
 const errorMsg   = ref('')
 
-const OFFICIAL_DOMAIN = '@crc.pshs.edu.ph'
-
-async function googleLogin() {
+// Full-page redirect to Google (server-side OAuth); the callback returns to the
+// dashboard, or to the link page on first sign-in.
+function googleLogin() {
     if (isLoading.value) return
-    errorMsg.value = ''
-
-    try {
-        isLoading.value = true
-
-        const { user } = await signInWithPopup(auth, provider)
-
-        if (!user.email?.toLowerCase().endsWith(OFFICIAL_DOMAIN)) {
-            errorMsg.value = 'Only official PSHS-CRC accounts (@crc.pshs.edu.ph) are allowed.'
-            return
-        }
-
-        const { data } = await axios.post(route('student-portal.auth.firebase'), {
-            email: user.email,
-            name:  user.displayName,
-            uid:   user.uid,
-        })
-
-        if (!data?.success) {
-            errorMsg.value = data?.message ?? 'Authentication failed. Please try again.'
-            return
-        }
-
-        // Redirect — either to dashboard (already linked) or link page (first time)
-        window.location.href = data.redirect_to
-
-    } catch (err) {
-        errorMsg.value = err.response?.data?.message ?? err.message ?? 'Sign-in failed. Please try again.'
-    } finally {
-        isLoading.value = false
-    }
+    isLoading.value = true
+    window.location.href = '/student-portal/auth/google'
 }
 </script>
 

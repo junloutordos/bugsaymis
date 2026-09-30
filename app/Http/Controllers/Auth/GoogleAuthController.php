@@ -7,17 +7,21 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use App\Models\User;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Hash;
 use Laravel\Socialite\Facades\Socialite;
 
 class GoogleAuthController extends Controller
 {
+    /** Session flag set by the Student Portal so the shared callback hands off to it. */
+    public const CONTEXT_KEY = 'google_oauth_context';
+    public const CONTEXT_STUDENT_PORTAL = 'student-portal';
+
     /**
      * Redirect to Google OAuth (server-side, no popup).
      */
     public function redirect()
     {
+        session()->forget(self::CONTEXT_KEY);
+
         return Socialite::driver('google')
             ->with(['hd' => 'crc.pshs.edu.ph'])
             ->redirect();
@@ -39,24 +43,29 @@ class GoogleAuthController extends Controller
         }
 
         $email = strtolower(trim($googleUser->getEmail() ?? ''));
+        $isStudentPortal = session()->pull(self::CONTEXT_KEY) === self::CONTEXT_STUDENT_PORTAL;
+        $failRoute = $isStudentPortal ? 'student-portal.login' : 'login';
 
-        // Enforce PSHS-CRC domain
-        if (! str_ends_with($email, '@crc.pshs.edu.ph')) {
-            $this->securityLog('warning', 'Socialite login rejected: non-PSHS domain', ['email' => $email, 'ip' => $ip]);
-            return redirect()->route('login')
+        // Enforce PSHS-CRC domain, and that Google has verified the address
+        if (! str_ends_with($email, '@crc.pshs.edu.ph') || empty($googleUser->user['email_verified'])) {
+            $this->securityLog('warning', 'Socialite login rejected: non-PSHS domain or unverified email', ['email' => $email, 'ip' => $ip]);
+            return redirect()->route($failRoute)
                 ->with('error', 'Only official PSHS-CRC accounts (@crc.pshs.edu.ph) are allowed.');
         }
 
-        // Find or create user
+        if ($isStudentPortal) {
+            return app(\App\Http\Controllers\StudentPortal\AuthController::class)
+                ->handleGoogleIdentity($email, (string) $googleUser->getName());
+        }
+
+        // User must already exist — admin pre-creates accounts. Never auto-create:
+        // students also hold @crc.pshs.edu.ph addresses and must not gain a users row.
         $user = User::where('email', $email)->first();
 
         if (! $user) {
-            $user = User::create([
-                'name'         => $googleUser->getName(),
-                'email'        => $email,
-                'password'     => Hash::make(Str::random(16)),
-                'account_type' => 'employee',
-            ]);
+            $this->securityLog('warning', 'Socialite login rejected: account not found', ['email' => $email, 'ip' => $ip]);
+            return redirect()->route('login')
+                ->with('error', 'Account not found. Contact MIS administrator.');
         }
 
         // Defense-in-depth: students/parents must only reach /student-portal
@@ -84,64 +93,6 @@ class GoogleAuthController extends Controller
         $role = $user->role ?? 'staff';
 
         return redirect($this->getRedirectPath($role));
-    }
-
-    /**
-     * Firebase popup callback — called by the frontend after Firebase signs in.
-     * Security: enforces @crc.pshs.edu.ph domain, blocks inactive accounts,
-     * and does NOT create accounts (admin must pre-create users).
-     */
-    public function login(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email',
-            'name'  => 'required|string',
-            'uid'   => 'required|string',
-        ]);
-
-        $email = strtolower(trim($request->email));
-
-        $ip = request()->ip();
-
-        // Enforce PSHS-CRC domain
-        if (! str_ends_with($email, '@crc.pshs.edu.ph')) {
-            $this->securityLog('warning', 'Google login rejected: non-PSHS domain', ['email' => $email, 'ip' => $ip]);
-            return response()->json(['success' => false, 'message' => 'Only official PSHS-CRC accounts are allowed.'], 403);
-        }
-
-        // User must already exist — no auto-creation via this endpoint
-        $user = User::where('email', $email)->first();
-
-        if (! $user) {
-            $this->securityLog('warning', 'Google login rejected: account not found', ['email' => $email, 'ip' => $ip]);
-            return response()->json(['success' => false, 'message' => 'Account not found. Contact MIS administrator.'], 403);
-        }
-
-        // Defense-in-depth: students/parents must only reach /student-portal
-        // and AtlasGo — never the main Atlas web app.
-        if (in_array($user->account_type, ['student', 'parent'], true)) {
-            $this->securityLog('warning', 'Google login rejected: student/parent account_type', ['email' => $email, 'ip' => $ip]);
-            return response()->json(['success' => false, 'message' => 'Student and parent accounts must use the Student Portal or the AtlasGo app.'], 403);
-        }
-
-        if (isset($user->status) && $user->status !== 'active') {
-            $this->securityLog('warning', 'Google login rejected: inactive account', ['email' => $email, 'ip' => $ip]);
-            return response()->json(['success' => false, 'message' => 'Unable to log in. Contact MIS administrator.'], 403);
-        }
-
-        Auth::login($user, true);
-        $this->securityLog('info', 'Google login success', ['email' => $email, 'ip' => $ip, 'role' => $user->role ?? 'staff']);
-
-        $this->flagSignatureSetupPrompt($user);
-        $this->flagEmployeeIdSetupPrompt($user);
-
-        $role         = $user->role ?? 'staff';
-        $redirectPath = $this->getRedirectPath($role);
-
-        return response()->json([
-            'success'     => true,
-            'redirect_to' => $redirectPath,
-        ]);
     }
 
     /**

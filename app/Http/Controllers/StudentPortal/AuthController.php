@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\StudentPortal;
 
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Controller;
 use App\Services\StudentAttendance\StudentGoogleLinkGuard;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
@@ -21,27 +23,24 @@ class AuthController extends Controller
     }
 
     /**
-     * POST /student-portal/auth/firebase
-     * Called by the frontend after Firebase signInWithPopup succeeds.
-     * Body: { email, name, uid }
+     * GET /student-portal/auth/google
+     * Starts server-side Google OAuth; the shared /auth/google/callback hands
+     * the verified identity back to handleGoogleIdentity() via a session flag.
      */
-    public function handleFirebaseAuth(Request $request): JsonResponse
+    public function redirectToGoogle()
     {
-        $request->validate([
-            'email' => ['required', 'email'],
-            'name'  => ['required', 'string'],
-            'uid'   => ['required', 'string'],
-        ]);
+        session()->put(GoogleAuthController::CONTEXT_KEY, GoogleAuthController::CONTEXT_STUDENT_PORTAL);
 
-        $email = strtolower(trim($request->email));
+        return Socialite::driver('google')
+            ->with(['hd' => 'crc.pshs.edu.ph'])
+            ->redirect();
+    }
 
-        if (! str_ends_with($email, '@crc.pshs.edu.ph')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Only official PSHS-CRC accounts (@crc.pshs.edu.ph) are allowed.',
-            ], 403);
-        }
-
+    /**
+     * Called with a Google-verified, domain-checked identity.
+     */
+    public function handleGoogleIdentity(string $email, string $name): RedirectResponse
+    {
         // Check if already linked to a student record
         $link = DB::table('student_google_links')
             ->where('google_email', $email)
@@ -54,18 +53,13 @@ class AuthController extends Controller
 
             if ($student) {
                 if ($student->status === 'Withdrawn') {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'This account is no longer active.',
-                    ], 403);
+                    return redirect()->route('student-portal.login')
+                        ->with('error', 'This account is no longer active.');
                 }
 
                 $this->startSession($student, $email);
 
-                return response()->json([
-                    'success'     => true,
-                    'redirect_to' => route('student-portal.dashboard'),
-                ]);
+                return redirect()->route('student-portal.dashboard');
             }
 
             // Stale link — delete and ask to re-link
@@ -74,13 +68,9 @@ class AuthController extends Controller
 
         // First time — store Google info in session and send to link page
         session()->put('student_portal_google_email', $email);
-        session()->put('student_portal_google_name', $request->name);
+        session()->put('student_portal_google_name', $name);
 
-        return response()->json([
-            'success'    => true,
-            'needs_link' => true,
-            'redirect_to'=> route('student-portal.link'),
-        ]);
+        return redirect()->route('student-portal.link');
     }
 
     public function showLink()
