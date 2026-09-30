@@ -22,6 +22,11 @@ const clock = computed(() => {
   const sec = String(s % 60).padStart(2, '0')
   return `${h}:${m}:${sec}`
 })
+const shortClock = computed(() => (clock.value.startsWith('00:') ? clock.value.slice(3) : clock.value))
+function onBadgeClick() {
+  // Idle → open the start dialog. While recording / showing a card, the card is already on screen.
+  if (!active.value && !r.unfinished.value && r.status.value !== 'starting' && r.status.value !== 'error') showStart.value = true
+}
 // five bars share the live level with a fixed shape so it reads as a waveform
 const bars = computed(() => [0.5, 0.8, 1, 0.7, 0.45].map((k) => 4 + Math.round(r.level.value * 22 * k)))
 
@@ -42,20 +47,28 @@ onMounted(() => { if (canRecord.value) r.recover() })
 
 <template>
   <div v-if="canRecord" class="print:hidden">
-    <!-- Idle tab, docked on the left edge (SOS owns the right edge) -->
-    <button
-      v-if="!active && r.status.value !== 'error' && !r.unfinished.value && !r.justFinishedId.value"
-      type="button"
-      class="fixed left-0 md:left-60 top-1/2 z-40 flex -translate-y-1/2 items-center gap-1.5 rounded-r-xl bg-indigo-700 py-2.5 pl-2 pr-3 text-white shadow-lg transition hover:bg-indigo-800 hover:pl-3 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-      aria-label="Record a meeting"
-      title="Record a meeting"
-      @click="showStart = true"
-    >
-      <MicrophoneIcon class="h-5 w-5" />
-    </button>
+    <!-- Right-edge badge, stacked directly under the SOS button and built the same way (clip shape, pulsing glow,
+         hover-expand). While recording it becomes the live indicator; the controls pop out to its left. -->
+    <div class="fixed right-0 top-[calc(50%+4rem)] z-40">
+      <button
+        type="button"
+        class="rec-clip group relative flex w-10 flex-col items-center justify-center gap-2 rounded-l-2xl bg-gradient-to-b from-indigo-500 via-indigo-600 to-indigo-700 py-5 text-white shadow-lg shadow-indigo-900/30 ring-1 ring-white/10 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:w-16 hover:py-7 hover:shadow-xl hover:shadow-indigo-900/40 focus:outline-none focus-visible:w-16 focus-visible:py-7 focus-visible:ring-2 focus-visible:ring-indigo-300 motion-reduce:transition-none"
+        :class="active ? 'rec-live' : ''"
+        :aria-label="active ? 'Meeting recording in progress' : 'Record a meeting'"
+        :title="active ? 'Recording in progress' : 'Record a meeting'"
+        @click="onBadgeClick"
+      >
+        <span v-if="active" class="relative flex h-3 w-3 shrink-0" aria-hidden="true">
+          <span v-if="r.status.value === 'recording'" class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
+          <span class="relative inline-flex h-3 w-3 rounded-full" :class="r.status.value === 'recording' ? 'bg-red-500' : 'bg-slate-300'"></span>
+        </span>
+        <MicrophoneIcon v-else class="h-4 w-4 shrink-0 transition-all duration-300 group-hover:h-5 group-hover:w-5" aria-hidden="true" />
+        <span class="rec-vertical-text text-[11px] font-bold tracking-widest tabular-nums transition-all duration-300 group-hover:text-sm">{{ active ? shortClock : 'REC' }}</span>
+      </button>
+    </div>
 
     <!-- Active recording card -->
-    <div v-if="active" class="fixed bottom-4 left-4 md:left-[16rem] z-40 w-64 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl" role="status" aria-live="polite">
+    <div v-if="active" class="rec-pop fixed right-[4.5rem] top-[calc(50%+4rem)] z-40 w-64 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl" role="status" aria-live="polite">
       <div class="flex items-center gap-2">
         <span class="relative flex h-2.5 w-2.5">
           <span v-if="r.status.value === 'recording'" class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60"></span>
@@ -86,7 +99,7 @@ onMounted(() => { if (canRecord.value) r.recover() })
     </div>
 
     <!-- Unfinished recording after a reload -->
-    <div v-if="r.unfinished.value && !active" class="fixed bottom-4 left-4 md:left-[16rem] z-40 w-72 rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-xl">
+    <div v-if="r.unfinished.value && !active" class="rec-pop fixed right-[4.5rem] top-[calc(50%+4rem)] z-40 w-72 rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-xl">
       <div class="flex items-start gap-2 text-sm text-amber-900">
         <ExclamationTriangleIcon class="mt-0.5 h-5 w-5 shrink-0" />
         <div>
@@ -98,7 +111,7 @@ onMounted(() => { if (canRecord.value) r.recover() })
     </div>
 
     <!-- Finished -->
-    <div v-if="r.justFinishedId.value && !active" class="fixed bottom-4 left-4 md:left-[16rem] z-40 w-64 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+    <div v-if="r.justFinishedId.value && !active" class="rec-pop fixed right-[4.5rem] top-[calc(50%+4rem)] z-40 w-64 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
       <button type="button" class="absolute right-2 top-2 text-slate-400 hover:text-slate-600" aria-label="Dismiss" @click="r.dismissFinished()"><XMarkIcon class="h-4 w-4" /></button>
       <div class="flex items-center gap-2 text-sm font-semibold text-slate-900"><CheckCircleIcon class="h-5 w-5 text-emerald-600" /> Recording saved</div>
       <p class="mt-1 text-xs text-slate-600">The transcript and minutes are being prepared.</p>
@@ -106,7 +119,7 @@ onMounted(() => { if (canRecord.value) r.recover() })
     </div>
 
     <!-- Error -->
-    <div v-if="r.status.value === 'error'" class="fixed bottom-4 left-4 md:left-[16rem] z-40 w-72 rounded-2xl border border-red-200 bg-red-50 p-4 shadow-xl">
+    <div v-if="r.status.value === 'error'" class="rec-pop fixed right-[4.5rem] top-[calc(50%+4rem)] z-40 w-72 rounded-2xl border border-red-200 bg-red-50 p-4 shadow-xl">
       <p class="text-sm text-red-800">{{ r.errorMessage.value }}</p>
       <button type="button" class="mt-3 w-full rounded-lg border border-red-200 bg-white py-2 text-sm font-medium text-red-700 hover:bg-red-50" @click="r.dismissError()">Dismiss</button>
     </div>
@@ -122,3 +135,47 @@ onMounted(() => { if (canRecord.value) r.recover() })
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.rec-vertical-text {
+  writing-mode: vertical-rl;
+}
+
+.rec-clip::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(79, 70, 229, 0.45);
+  filter: blur(10px);
+  animation: rec-pulse 2.4s ease-in-out infinite;
+}
+
+/* while recording the glow turns warm and beats faster, like a recording light */
+.rec-live::before {
+  background: rgba(239, 68, 68, 0.5);
+  animation-duration: 1.4s;
+}
+
+@keyframes rec-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.96); }
+  50% { opacity: 0.75; transform: scale(1.06); }
+}
+
+.rec-pop {
+  animation: rec-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes rec-pop {
+  from { opacity: 0; transform: translateX(12px) scale(0.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rec-clip::before,
+  .rec-pop {
+    animation: none;
+  }
+}
+</style>

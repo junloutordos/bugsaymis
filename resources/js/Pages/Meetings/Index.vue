@@ -47,7 +47,7 @@ const fmtDur = (ms) => {
       <div v-if="!filtered.length" class="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
         <MicrophoneIcon class="mx-auto h-10 w-10 text-slate-300" />
         <p class="mt-3 text-sm font-medium text-slate-700">{{ meetings.length ? 'No meetings match your filters.' : 'No meetings yet.' }}</p>
-        <p v-if="!meetings.length" class="mt-1 text-sm text-slate-500">Use the microphone tab on the left edge of any page to record one.</p>
+        <p v-if="!meetings.length" class="mt-1 text-sm text-slate-500">Use the REC button on the right edge of any page, just below the SOS button, to record one.</p>
       </div>
 
       <ul v-else class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
