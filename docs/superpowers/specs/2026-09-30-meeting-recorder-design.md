@@ -30,8 +30,12 @@ mobile-native app recording, cross-meeting search/analytics, voice-print speaker
 - S3 bucket `crcmis-mis-storage` is private → audio is served through an authenticated proxy route.
 - Bedrock (`us-east-1`, Claude) is already wired for Dyna (`DynaBedrockClientFactory`).
 - Amazon Transcribe answers read-only calls from account 971422671747 in `ap-southeast-1`
-  (`list-transcription-jobs` OK). **Not yet verified:** that `StartTranscriptionJob` is not SCP-denied,
-  and Filipino/Taglish quality. This is Task 0 of the plan (see §9).
+  (`list-transcription-jobs` OK). **Task 0 result (2026-09-30):** `StartTranscriptionJob` is permitted
+  (no SCP block). Filipino's language code is **`tl-PH`** (Tagalog); `fil-PH` is rejected. Multi-language
+  identification (`en-US` + `tl-PH`) **works together with speaker diarization**; the output JSON carries
+  `speaker_label` and `language_code` on every item. Synthetic-voice test only — real Taglish accuracy is
+  still unmeasured (quality gate, plan Task 12). Probe resources were deleted.
+- ffmpeg is **not** installed in the dev container (and is not added).
 - mPDF is installed; `phpoffice/phpword` is **not** and will be added in Phase 3 for Word export.
 
 ## 3. Architecture
@@ -78,9 +82,8 @@ Pause/Resume, Stop. Position is verified by screenshot against SOS/chat before f
 
 **Capture.** `MediaRecorder` (`audio/webm;codecs=opus`, ~32 kbps mono, `timeslice` 30 000 ms).
 All chunks come from one recorder session so byte-concatenation yields a valid WebM. Pause/Resume uses
-`recorder.pause()/resume()` (same stream). Safari without WebM support → `audio/mp4` fallback, stitched
-with ffmpeg in the job instead of raw concatenation (ffmpeg availability confirmed in Task 0; if absent,
-Safari is shown a "use Chrome/Edge" notice).
+`recorder.pause()/resume()` (same stream). Browsers where `MediaRecorder.isTypeSupported('audio/webm;codecs=opus')`
+is false get a "use a current Chrome/Edge/Firefox/Safari 18.4+" notice; no ffmpeg fallback (YAGNI).
 
 **Reliability.**
 - Each chunk: `POST meetings/{meeting}/chunks {seq, audio_base64, duration_ms}`; server upserts by
@@ -99,10 +102,9 @@ Safari is shown a "use Chrome/Edge" notice).
 - `FinalizeMeetingJob` downloads chunks to `sys_get_temp_dir()`, concatenates in `seq` order, uploads a
   single `meetings/{id}/audio.webm`, then dispatches `TranscribeMeetingJob`.
 - Transcribe job in `ap-southeast-1`: speaker diarization (max 10), output JSON to our bucket.
-  Language strategy (decided by Task 0 spike, in order of preference):
-  1. multi-language identification with `en-US` + `fil-PH` if diarization is supported alongside it;
-  2. organizer picks primary language (English / Filipino) at start, job uses it;
-  3. fallback engine (Whisper via Bedrock/self-hosted) if quality on a real Taglish sample is poor.
+  Language strategy: multi-language identification with `LanguageOptions = [en-US, tl-PH]` plus
+  diarization (verified accepted by the API). If the real-Taglish quality gate (plan Task 12) fails,
+  fallback is the organizer picking one primary language (`language_mode` = `en-US` | `tl-PH`) at start.
 - The job **polls with `release(30)`** (no long-held worker, no EventBridge dependency); failure sets
   `status=failed` with a retry button.
 - Parsed into `meeting_transcript_segments` (speaker_label, start_ms, end_ms, text, confidence).
@@ -153,9 +155,9 @@ Keys: all S3 keys under `meetings/{id}/…`, private, `Storage::disk('s3')` only
 
 ## 8. Permissions, privacy, security
 
-- Permissions: `meetings.record` (granted to every employee role via a `MeetingPermissionSeeder`
-  following the `LabPermissionSeeder` pattern, plus a guarded release migration if that is how
-  recent modules ship), `meetings.view`, `meetings.manage` (Administrator; all meetings).
+- Authorization (no new permission strings — "any employee" is a status, not a grant): `MeetingPolicy`.
+  Recording requires an employee account (`User::employees()` — excludes Parent/Student). Administrator
+  (`isSuperAdmin()`) sees all meetings. This avoids a seeder that production never auto-runs.
 - Visibility: organizer + listed participants + Administrator. Enforced by a policy on every route
   including the audio proxy and PDF.
 - **Consent & DPA:** consent attestation is stored (`consent_attested_at`); participants get an
@@ -174,9 +176,9 @@ Keys: all S3 keys under `meetings/{id}/…`, private, `Storage::disk('s3')` only
 
 ## 9. Delivery plan
 
-Task 0 (spike, no product code): confirm `StartTranscriptionJob` is permitted; run a real Taglish
-recording through Transcribe (multi-language ID, diarization, fil-PH) and judge quality; confirm
-ffmpeg availability in the container; check ap-region Bedrock profile. **Result can change §5.**
+Task 0 (spike, no product code) — **DONE 2026-09-30**: `StartTranscriptionJob` permitted; multi-language
+ID + diarization + `tl-PH` accepted; ffmpeg absent (dropped); Bedrock stays `us-east-1` (owner accepted).
+Outstanding: judging accuracy on a real Taglish recording = quality gate in Phase 2 (plan Task 12).
 
 - **Phase 1 — Recorder & storage:** migrations, permissions seeder, chunk/finish endpoints, recorder
   composable + widget, meetings list/detail shell, audio proxy, sidebar nav entry (explicit task —
