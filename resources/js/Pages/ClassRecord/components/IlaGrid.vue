@@ -132,8 +132,20 @@ async function addDate() {
       route('class-records.ila.store-date', { classRecord: props.classRecordId, q: props.quarterNumber }),
       { date: newDateInput.value }
     )
-    dates.value.push(data)
+    // firstOrCreate: the date may already exist (returned as-is) — never
+    // duplicate its column, and take its marks from the server, not from
+    // whatever this grid last had in memory.
+    if (!dates.value.some(d => d.id === data.id)) dates.value.push(data)
     dates.value.sort((a, b) => a.date.localeCompare(b.date))
+    for (const key of Object.keys(records.value)) {
+      if (key.endsWith(`_${data.id}`)) delete records.value[key]
+    }
+    const fresh = await axios.get(
+      route('class-records.ila.index', { classRecord: props.classRecordId, q: props.quarterNumber })
+    )
+    for (const [key, status] of Object.entries(fresh.data.records ?? {})) {
+      if (key.endsWith(`_${data.id}`)) records.value[key] = status
+    }
     newDateInput.value = ''
     showAddDate.value  = false
   } catch (err) {

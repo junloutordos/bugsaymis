@@ -369,4 +369,84 @@ class ClassRecordIlaTest extends TestCase
             ->postJson(route('class-records.ila.upsert', ['classRecord' => $record->id, 'q' => 1]), ['records' => []])
             ->assertForbidden();
     }
+
+    // ── Delete → recreate must not resurrect old data ──────────────────────────
+
+    public function test_recreating_a_deleted_date_starts_blank_and_does_not_bring_back_old_marks(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher, $this->makeSection(), $this->makeSubject());
+        $quarter = $this->makeQuarter($record);
+        $student = ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'family_name' => 'Doe', 'given_name' => 'Jane',
+            'sequence_number' => 1, 'is_active' => true,
+        ]);
+        $params = ['classRecord' => $record->id, 'q' => 1];
+
+        $first = $this->actingAs($teacher)
+            ->postJson(route('class-records.ila.store-date', $params), ['date' => '2026-08-03'])
+            ->assertOk()->json('id');
+        $this->actingAs($teacher)
+            ->postJson(route('class-records.ila.upsert', $params), [
+                'records' => [['date_id' => $first, 'student_id' => $student->id, 'status' => 'non_compliant']],
+            ])->assertOk();
+
+        $this->actingAs($teacher)
+            ->deleteJson(route('class-records.ila.destroy-date', $params + ['ilaDate' => $first]))
+            ->assertOk();
+
+        $second = $this->actingAs($teacher)
+            ->postJson(route('class-records.ila.store-date', $params), ['date' => '2026-08-03'])
+            ->assertOk()->json('id');
+
+        $this->assertDatabaseCount('class_record_ila_records', 0);
+        $this->actingAs($teacher)
+            ->getJson(route('class-records.ila.index', $params))
+            ->assertOk()
+            ->assertJsonPath('records', [])
+            ->assertJsonPath('dates.0.id', $second);
+    }
+
+    public function test_deleting_a_graded_date_is_blocked(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher, $this->makeSection(), $this->makeSubject());
+        $quarter = $this->makeQuarter($record);
+        $date = ClassRecordIlaDate::create([
+            'class_record_quarter_id' => $quarter->id, 'date' => '2026-08-03', 'sort_order' => 1, 'is_graded' => true,
+        ]);
+
+        $this->actingAs($teacher)
+            ->deleteJson(route('class-records.ila.destroy-date', ['classRecord' => $record->id, 'q' => 1, 'ilaDate' => $date->id]))
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('class_record_ila_dates', ['id' => $date->id]);
+    }
+
+    public function test_command_does_not_recreate_an_auto_date_the_teacher_removed(): void
+    {
+        $teacher = User::factory()->create();
+        $section = $this->makeSection();
+        $subject = $this->makeSubject();
+        $record = $this->makeRecord($teacher, $section, $subject);
+        $quarter = $this->makeQuarter($record);
+        $this->makeIlpSchedule($teacher, $section, $subject, 'Monday');
+
+        $this->artisan(GenerateIlaDates::class, ['--date' => '2026-08-03'])->assertSuccessful();
+        $date = ClassRecordIlaDate::where('class_record_quarter_id', $quarter->id)->firstOrFail();
+
+        $this->actingAs($teacher)
+            ->deleteJson(route('class-records.ila.destroy-date', ['classRecord' => $record->id, 'q' => 1, 'ilaDate' => $date->id]))
+            ->assertOk();
+
+        $this->artisan(GenerateIlaDates::class, ['--date' => '2026-08-03'])->assertSuccessful();
+        $this->assertDatabaseCount('class_record_ila_dates', 0);
+
+        // Explicitly re-adding lifts the tombstone.
+        $this->actingAs($teacher)
+            ->postJson(route('class-records.ila.store-date', ['classRecord' => $record->id, 'q' => 1]), ['date' => '2026-08-03'])
+            ->assertOk();
+        $this->assertDatabaseCount('class_record_ila_dates', 1);
+        $this->assertDatabaseCount('class_record_ila_removed_dates', 0);
+    }
 }

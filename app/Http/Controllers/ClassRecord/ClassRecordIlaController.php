@@ -236,11 +236,18 @@ class ClassRecordIlaController extends Controller
         $maxOrder = ClassRecordIlaDate::where('class_record_quarter_id', $quarter->id)
             ->max('sort_order') ?? 0;
 
+        // Explicitly re-adding a date the teacher (or cron-suppression) removed
+        // lifts its tombstone. A manually added date starts blank (—) — only
+        // the cron-generated dates carry the "assumed compliant" default.
+        DB::table('class_record_ila_removed_dates')
+            ->where('class_record_quarter_id', $quarter->id)
+            ->where('date', $validated['date'])
+            ->delete();
+
         $date = ClassRecordIlaDate::firstOrCreate(
             ['class_record_quarter_id' => $quarter->id, 'date' => $validated['date']],
             ['sort_order' => $maxOrder + 1, 'is_auto_generated' => false]
         );
-        $date->seedDefaultCompliance();
 
         return response()->json($date);
     }
@@ -256,8 +263,19 @@ class ClassRecordIlaController extends Controller
         $quarter = $this->resolveQuarter($classRecord, $q);
         abort_unless($ilaDate->class_record_quarter_id === $quarter->id, 404);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
+        abort_if($ilaDate->is_graded, 422, 'This ILA date is graded — revert it to non-graded before removing it.');
 
-        $ilaDate->delete();
+        DB::transaction(function () use ($ilaDate, $quarter) {
+            if ($ilaDate->is_auto_generated) {
+                DB::table('class_record_ila_removed_dates')->insertOrIgnore([
+                    'class_record_quarter_id' => $quarter->id,
+                    'date' => $ilaDate->date->toDateString(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+            $ilaDate->delete();
+        });
 
         return response()->json(['message' => 'Date removed.']);
     }

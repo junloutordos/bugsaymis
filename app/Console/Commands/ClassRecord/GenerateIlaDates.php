@@ -9,6 +9,7 @@ use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\ClassSchedule;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class GenerateIlaDates extends Command
 {
@@ -76,6 +77,15 @@ class GenerateIlaDates extends Command
 
             $quarter = $this->activeQuarterFor($classRecord);
             if (! $quarter) {
+                $skipped++;
+                continue;
+            }
+
+            $wasRemoved = DB::table('class_record_ila_removed_dates')
+                ->where('class_record_quarter_id', $quarter->id)
+                ->where('date', $date->toDateString())
+                ->exists();
+            if ($wasRemoved) {
                 $skipped++;
                 continue;
             }
