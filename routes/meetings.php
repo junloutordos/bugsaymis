@@ -3,6 +3,7 @@
 use App\Http\Controllers\Meetings\MeetingAudioController;
 use App\Http\Controllers\Meetings\MeetingChunkController;
 use App\Http\Controllers\Meetings\MeetingController;
+use App\Http\Controllers\Meetings\MeetingExportController;
 use App\Http\Controllers\Meetings\MeetingMinutesController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,7 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
         Route::post('/chunks', [MeetingChunkController::class, 'store'])->middleware('throttle:20,1,meeting-chunks')->name('chunks.store');
         Route::post('/finish', [MeetingChunkController::class, 'finish'])->name('finish');
         Route::get('/audio', [MeetingAudioController::class, 'show'])->name('audio');
+        Route::get('/export/pdf', [MeetingExportController::class, 'pdf'])->name('export.pdf');
         Route::post('/retry', [MeetingController::class, 'retry'])->name('retry');
         Route::patch('/speakers', [MeetingController::class, 'updateSpeaker'])->name('speakers.update');
         Route::patch('/minutes', [MeetingMinutesController::class, 'update'])->name('minutes.update');
