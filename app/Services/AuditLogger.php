@@ -14,10 +14,24 @@ class AuditLogger
             'user_id' => Auth::id(),
             'ip_address' => Request::ip(),
             'user_agent' => Request::header('User-Agent'),
-            'url' => Request::fullUrl(),
+            'url' => self::requestUrl(),
         ], $data);
 
         return AuditLog::create($payload);
+    }
+
+    /**
+     * The audit_logs.url column is a 255-char string, so an over-long URL
+     * makes the insert throw and 500s whatever request was being audited
+     * (a login, in the OAuth callback case). The Google OAuth callback also
+     * carries a single-use code/state in its query string, which has no
+     * business in an audit trail — log only its path.
+     */
+    private static function requestUrl(): string
+    {
+        $url = Request::is('auth/google/callback') ? Request::url() : Request::fullUrl();
+
+        return mb_substr($url, 0, 255);
     }
 
     public static function logModelEvent($model, string $action)
