@@ -4,14 +4,20 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import MeetingAudioPlayer from '@/Components/Meetings/MeetingAudioPlayer.vue'
 import MeetingTranscriptPanel from '@/Components/Meetings/MeetingTranscriptPanel.vue'
+import MeetingMinutesEditor from '@/Components/Meetings/MeetingMinutesEditor.vue'
 import { ArrowLeftIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ meeting: Object, segments: { type: Array, default: () => [] } })
+const props = defineProps({
+  meeting: Object,
+  segments: { type: Array, default: () => [] },
+  minutes: { type: Object, default: null },
+  revisions: { type: Array, default: () => [] },
+})
 
 const player = ref(null)
-const tab = ref('overview')
+const tab = ref(props.minutes ? 'minutes' : 'overview')
 const currentMs = ref(0)
-const TABS = computed(() => [{ key: 'overview', label: 'Overview' }, { key: 'transcript', label: 'Transcript' }])
+const TABS = computed(() => [{ key: 'minutes', label: 'Minutes' }, { key: 'overview', label: 'Overview' }, { key: 'transcript', label: 'Transcript' }])
 const seek = (ms) => player.value?.seek(ms)
 
 const STAGE_TEXT = { stitching: 'Assembling the recording…', transcribing: 'Transcribing the audio…', minutes: 'Drafting the minutes…' }
@@ -68,6 +74,10 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
       <nav class="flex gap-1 border-b border-slate-200" aria-label="Sections">
         <button v-for="t in TABS" :key="t.key" type="button" class="-mb-px border-b-2 px-4 py-2 text-sm font-medium" :class="tab === t.key ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'" @click="tab = t.key">{{ t.label }}</button>
       </nav>
+
+      <section v-show="tab === 'minutes'">
+        <MeetingMinutesEditor :meeting="meeting" :minutes="minutes" :revisions="revisions" @seek="seek" />
+      </section>
 
       <section v-show="tab === 'overview'" class="space-y-5">
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
