@@ -4,10 +4,14 @@ namespace App\Jobs\Meetings;
 
 use App\Events\Meetings\MeetingStatusChanged;
 use App\Models\Meetings\Meeting;
+use App\Services\Meetings\AudioNormalizeException;
+use App\Services\Meetings\AudioNormalizer;
+use App\Services\Meetings\UnreadableUpload;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class FinalizeMeetingJob implements ShouldQueue
@@ -19,6 +23,9 @@ class FinalizeMeetingJob implements ShouldQueue
 
     public function __construct(public int $meetingId) {}
 
+    /** @var string[] temp files removed in finally */
+    private array $temps = [];
+
     public function handle(): void
     {
         // Only one stitcher per meeting: a second copy must never read chunks a first copy is deleting.
@@ -27,7 +34,6 @@ class FinalizeMeetingJob implements ShouldQueue
             return;
         }
 
-        $tmp = null;
         try {
             $meeting = Meeting::find($this->meetingId);
             if (! $meeting || $meeting->status !== Meeting::STATUS_PROCESSING || $meeting->audio_s3_key) {
@@ -38,26 +44,20 @@ class FinalizeMeetingJob implements ShouldQueue
             // throwing. Treat both as errors, and delete the source chunks only after the assembled file is
             // verified — otherwise a transient S3 hiccup would destroy the only copy of the meeting.
             $disk = Storage::disk('s3');
-            $tmp = tempnam(sys_get_temp_dir(), 'mtg');
-            $out = fopen($tmp, 'wb');
             $chunks = $meeting->chunks()->orderBy('seq')->get();
-            $expectedBytes = 0;
-            foreach ($chunks as $chunk) {
-                $data = $disk->get($chunk->s3_key);
-                if (! is_string($data)) {
-                    fclose($out);
-                    throw new \RuntimeException("Could not read audio chunk {$chunk->seq} for meeting {$meeting->id}.");
-                }
-                $expectedBytes += strlen($data);
-                fwrite($out, $data);
-            }
-            fclose($out);
+            $assembled = $this->assemble($disk, $meeting, $chunks);
 
-            $key = "meetings/{$meeting->id}/audio.webm";
-            $in = fopen($tmp, 'rb');
+            $normalizer = app(AudioNormalizer::class);
+            [$finalPath, $format, $durationMs, $uploadFiles] = $meeting->isUpload()
+                ? $this->buildUpload($meeting, $assembled, $normalizer)
+                : $this->buildRecording($assembled[0], $normalizer);
+
+            $key = "meetings/{$meeting->id}/audio.{$format}";
+            $in = fopen($finalPath, 'rb');
             $stored = $disk->put($key, $in);
             fclose($in);
-            if ($stored !== true || $disk->size($key) !== $expectedBytes) {
+            clearstatcache(true, $finalPath);
+            if ($stored !== true || $disk->size($key) !== filesize($finalPath)) {
                 throw new \RuntimeException("Could not upload the assembled audio for meeting {$meeting->id}.");
             }
 
@@ -66,14 +66,80 @@ class FinalizeMeetingJob implements ShouldQueue
             }
             $meeting->chunks()->delete();
 
-            $meeting->update(['audio_s3_key' => $key, 'stage' => 'transcribing']);
+            $update = ['audio_s3_key' => $key, 'audio_format' => $format, 'stage' => 'transcribing'];
+            if ($durationMs !== null) {
+                $update['duration_ms'] = $durationMs;
+            }
+            if ($uploadFiles !== null) {
+                $update['upload_files'] = $uploadFiles;
+            }
+            $meeting->update($update);
             TranscribeMeetingJob::dispatch($meeting->id);
             MeetingStatusChanged::safely($meeting->fresh());
+        } catch (UnreadableUpload $e) {
+            $this->failUpload($e->getMessage());
         } finally {
-            if ($tmp) {
-                @unlink($tmp);
+            foreach ($this->temps as $t) {
+                @unlink($t);
             }
             $lock->release();
+        }
+    }
+
+    /** @return array<int,string> file_index => temp path of the concatenated raw pieces */
+    private function assemble($disk, Meeting $meeting, $chunks): array
+    {
+        $assembled = [];
+        foreach ($chunks->groupBy('file_index')->sortKeys() as $index => $group) {
+            $path = $this->temps[] = tempnam(sys_get_temp_dir(), 'mtg');
+            $out = fopen($path, 'wb');
+            foreach ($group as $chunk) {
+                $data = $disk->get($chunk->s3_key);
+                if (! is_string($data)) {
+                    fclose($out);
+                    throw new \RuntimeException("Could not read audio chunk {$chunk->seq} for meeting {$meeting->id}.");
+                }
+                fwrite($out, $data);
+            }
+            fclose($out);
+            $assembled[(int) $index] = $path;
+        }
+
+        return $assembled;
+    }
+
+    /** @return array{0:string,1:string,2:?int,3:?array} path, format, duration (null = keep client value), upload files */
+    private function buildRecording(string $raw, AudioNormalizer $normalizer): array
+    {
+        if ($normalizer->available()) {
+            try {
+                $out = $this->temps[] = tempnam(sys_get_temp_dir(), 'm4a');
+                $normalizer->normalize($raw, $out);
+
+                return [$out, 'm4a', null, null];
+            } catch (AudioNormalizeException $e) {
+                Log::warning("Meeting {$this->meetingId}: m4a conversion failed, keeping raw WebM: {$e->getMessage()}");
+            }
+        }
+
+        return [$raw, 'webm', null, null];
+    }
+
+    // Replaced in Task 6. Until then an upload cannot exist, so this is never reached.
+    private function buildUpload(Meeting $meeting, array $assembled, AudioNormalizer $normalizer): array
+    {
+        throw new \LogicException('Upload finalisation is added in Task 6.');
+    }
+
+    private function failUpload(string $message): void
+    {
+        Meeting::whereKey($this->meetingId)->update([
+            'status' => Meeting::STATUS_FAILED, 'stage' => null, 'error_message' => $message,
+            'audio_purge_after' => Meeting::unapprovedPurgeDate(), 'updated_at' => now(),
+        ]);
+        $meeting = Meeting::find($this->meetingId);
+        if ($meeting) {
+            MeetingStatusChanged::safely($meeting);
         }
     }
 

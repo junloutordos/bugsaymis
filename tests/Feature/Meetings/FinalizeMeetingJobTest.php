@@ -6,11 +6,13 @@ use App\Events\Meetings\MeetingStatusChanged;
 use App\Jobs\Meetings\FinalizeMeetingJob;
 use App\Models\Meetings\Meeting;
 use App\Models\User;
+use App\Services\Meetings\AudioNormalizer;
 use App\Services\Meetings\MeetingRecordingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\FakeAudioNormalizer;
 use Tests\TestCase;
 
 class FinalizeMeetingJobTest extends TestCase
@@ -42,11 +44,51 @@ class FinalizeMeetingJobTest extends TestCase
         $this->assertSame('processing', $m->status);          // transcription follows
         $this->assertSame('transcribing', $m->stage);
         $this->assertSame("meetings/{$m->id}/audio.webm", $m->audio_s3_key);
+        $this->assertSame('webm', $m->audio_format);
         $this->assertSame('AAABBBCCC', Storage::disk('s3')->get($m->audio_s3_key));
         $this->assertSame(0, $m->chunks()->count());
         Storage::disk('s3')->assertMissing("meetings/{$m->id}/chunks/000000.webm");
         Queue::assertPushed(\App\Jobs\Meetings\TranscribeMeetingJob::class, fn ($j) => $j->meetingId === $m->id);
         Event::assertDispatched(MeetingStatusChanged::class);
+    }
+
+    public function test_recording_is_normalised_to_m4a_when_ffmpeg_works(): void
+    {
+        $this->app->instance(AudioNormalizer::class, new FakeAudioNormalizer());
+        $m = $this->processingMeeting([0 => 'AAA', 1 => 'BBB']);
+
+        (new FinalizeMeetingJob($m->id))->handle();
+
+        $m->refresh();
+        $this->assertSame("meetings/{$m->id}/audio.m4a", $m->audio_s3_key);
+        $this->assertSame('m4a', $m->audio_format);
+        $this->assertSame('M4A(AAABBB)', Storage::disk('s3')->get($m->audio_s3_key));
+        $this->assertSame(0, $m->chunks()->count());
+    }
+
+    public function test_recording_falls_back_to_the_raw_webm_when_ffmpeg_is_unavailable(): void
+    {
+        $fake = new FakeAudioNormalizer();
+        $fake->isAvailable = false;
+        $this->app->instance(AudioNormalizer::class, $fake);
+        $m = $this->processingMeeting([0 => 'AAA', 1 => 'BBB']);
+
+        (new FinalizeMeetingJob($m->id))->handle();
+
+        $m->refresh();
+        $this->assertSame("meetings/{$m->id}/audio.webm", $m->audio_s3_key);
+        $this->assertSame('webm', $m->audio_format);
+        $this->assertSame('AAABBB', Storage::disk('s3')->get($m->audio_s3_key));
+    }
+
+    public function test_recording_falls_back_to_webm_when_the_conversion_fails(): void
+    {
+        $this->app->instance(AudioNormalizer::class, new FakeAudioNormalizer());
+        $m = $this->processingMeeting([0 => 'BAD-bytes']);
+
+        (new FinalizeMeetingJob($m->id))->handle();
+
+        $this->assertSame('webm', $m->fresh()->audio_format);
     }
 
     public function test_ignores_meetings_that_are_not_processing(): void

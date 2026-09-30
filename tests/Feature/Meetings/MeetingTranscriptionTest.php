@@ -103,4 +103,25 @@ class MeetingTranscriptionTest extends TestCase
 
         $this->assertSame(['status' => 'COMPLETED', 'uri' => 'https://x/t.json', 'failure' => null], $this->service($client)->poll('job'));
     }
+
+    public function test_media_format_follows_the_stored_audio_format(): void
+    {
+        $seen = [];
+        $client = Mockery::mock(TranscribeServiceClient::class);
+        $client->shouldReceive('startTranscriptionJob')->twice()->andReturnUsing(function ($p) use (&$seen) {
+            $seen[] = $p['MediaFormat'];
+
+            return new Result([]);
+        });
+        $svc = $this->service($client);
+        $u = User::factory()->create();
+
+        foreach (['m4a', null] as $format) {
+            $m = Meeting::create(['organizer_id' => $u->id, 'title' => 'T', 'started_at' => now(),
+                'audio_s3_key' => 'meetings/1/audio', 'audio_format' => $format]);
+            $svc->start($m);
+        }
+
+        $this->assertSame(['mp4', 'webm'], $seen);
+    }
 }
