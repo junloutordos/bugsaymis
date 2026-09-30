@@ -4,6 +4,7 @@ import axios from 'axios'
 import AppModal from '@/Components/AppModal.vue'
 import { XMarkIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import { listMicrophones, needsPermissionForLabels } from '@/Composables/meetings/micDevices'
+import { canCaptureTabAudio } from '@/Composables/meetings/captureMix'
 
 const props = defineProps({ show: Boolean, busy: Boolean, error: { type: String, default: '' } })
 const emit = defineEmits(['close', 'start'])
@@ -13,6 +14,8 @@ const venue = ref('')
 const agenda = ref('')
 const languageMode = ref('multi')
 const consent = ref(false)
+const captureMeeting = ref(false)
+const canCapture = canCaptureTabAudio()
 const query = ref('')
 const results = ref([])
 const chosen = ref([])
@@ -55,7 +58,7 @@ onBeforeUnmount(() => navigator.mediaDevices?.removeEventListener?.('devicechang
 
 watch(() => props.show, (v) => {
   if (v) {
-    title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi'; consent.value = false; query.value = ''; results.value = []; chosen.value = []
+    title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi'; consent.value = false; captureMeeting.value = false; query.value = ''; results.value = []; chosen.value = []
     deviceId.value = readSavedMic()
     loadMicrophones()
   }
@@ -78,6 +81,7 @@ const submit = () => {
   saveMic(deviceId.value)
   emit('start', {
     deviceId: deviceId.value,
+    captureMeeting: captureMeeting.value && canCapture,
     title: title.value.trim(),
     venue: venue.value.trim() || null,
     agenda: agenda.value.trim() || null,
@@ -125,6 +129,16 @@ const label = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
         </select>
         <p v-if="micNote" class="mt-1 text-xs text-amber-700">{{ micNote }}</p>
       </div>
+      <div v-if="canCapture" class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <label class="flex items-start gap-3">
+          <input v-model="captureMeeting" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span class="text-sm text-slate-700">
+            Also capture the online meeting (Google Meet / Zoom in the browser)
+            <span class="mt-0.5 block text-xs text-slate-500">You will pick the meeting tab and must tick “Also share tab audio”. Use headphones, or your microphone will re-record the other participants from your speakers.</span>
+          </span>
+        </label>
+      </div>
+      <p v-else class="text-xs text-slate-500">To record an online meeting, use Chrome or Edge on a computer, or upload the recording afterwards with “Upload a recording” on the Meetings page.</p>
       <div>
         <label :class="label">Agenda (optional)</label>
         <textarea v-model="agenda" rows="3" :class="input" maxlength="5000" />
