@@ -192,6 +192,7 @@ defineExpose({ rememberScroll })
         :collapsed="collapsed"
         :active="isActive(item.routeName)"
         :badge="getBadge(item)"
+        :tag="item.tag"
       />
 
       <!-- Group with children -->
@@ -252,6 +253,7 @@ defineExpose({ rememberScroll })
                 :icon="child.icon"
                 :active="isActive(child.routeName)"
                 :badge="getBadge(child)"
+                :tag="child.tag"
               />
               <SidebarLink
                 v-else
@@ -306,6 +308,7 @@ defineExpose({ rememberScroll })
             :icon="child.icon"
             :active="isActive(child.routeName)"
             :badge="getBadge(child)"
+                :tag="child.tag"
           />
           <SidebarLink
             v-else

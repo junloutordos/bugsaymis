@@ -81,4 +81,23 @@ class VersionComputationServiceTest extends TestCase
 
         $this->assertSame('2.01.003', $result['version']);
     }
+
+    public function test_the_preview_block_never_affects_the_version_numbers(): void
+    {
+        $this->seedRow('2.10.005', [
+            'features' => array_fill(0, 10, 'f'),
+            'fixes' => array_fill(0, 5, 'x'),
+            'improvements' => [],
+            'preview' => ['label' => 'Preview', 'title' => 'T', 'note' => 'N', 'details' => ['a', 'b', 'c', 'd']],
+        ]);
+
+        $result = (new VersionComputationService())->nextVersion(2, [
+            'features' => ['one'],
+            'fixes' => [],
+            'improvements' => [],
+            'preview' => ['label' => 'Preview', 'title' => 'T2', 'note' => 'N2', 'details' => ['x', 'y']],
+        ]);
+
+        $this->assertSame('2.11.005', $result['version']);
+    }
 }

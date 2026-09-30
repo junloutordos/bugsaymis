@@ -46,7 +46,10 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
       <Link :href="route('meetings.index')" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"><ArrowLeftIcon class="h-4 w-4" /> All meetings</Link>
 
       <header>
-        <h1 class="text-xl font-semibold text-[#0b1f4d]">{{ meeting.title }}</h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-xl font-semibold text-[#0b1f4d]">{{ meeting.title }}</h1>
+          <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300" title="Meetings is in pilot testing">Preview</span>
+        </div>
         <p class="mt-1 text-sm text-slate-500">
           {{ fmtFull(meeting.started_at) }}<template v-if="meeting.venue"> · {{ meeting.venue }}</template>
           <template v-if="meeting.duration_ms"> · {{ fmtDur(meeting.duration_ms) }}</template>

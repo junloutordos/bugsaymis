@@ -93,6 +93,12 @@ const label = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
 <template>
   <AppModal :show="show" title="Record a meeting" subtitle="Audio is transcribed and turned into draft minutes when you stop." size="lg" @close="emit('close')">
     <form class="space-y-4" @submit.prevent="submit">
+      <div class="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2.5">
+        <span class="mt-0.5 inline-flex shrink-0 items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300">Preview</span>
+        <p class="text-xs leading-relaxed text-slate-600">
+          Meetings is in pilot testing. The transcript and minutes are AI-drafted, so review them before use. Audio is deleted 90 days after you approve the minutes (30 days if never approved); the transcript and minutes are kept.
+        </p>
+      </div>
       <div>
         <label :class="label">Meeting title</label>
         <input v-model="title" :class="input" maxlength="200" placeholder="e.g. Faculty Assembly" autofocus />

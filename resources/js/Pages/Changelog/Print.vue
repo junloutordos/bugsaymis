@@ -28,6 +28,13 @@
           <div v-for="entry in versions" :key="entry.version" class="cl-entry">
             <p class="cl-entry-title">v{{ entry.version }} — {{ fmtDate(entry.date) }}</p>
             <p class="cl-entry-remarks">{{ entry.remarks }}</p>
+            <div v-if="entry.changes?.preview?.title" class="cl-preview">
+              <p class="cl-preview-head"><span class="cl-preview-pill">{{ entry.changes.preview.label || 'Preview' }}</span> {{ entry.changes.preview.title }}</p>
+              <p v-if="entry.changes.preview.note" class="cl-preview-note">{{ entry.changes.preview.note }}</p>
+              <ul v-if="entry.changes.preview.details?.length" class="cl-list">
+                <li v-for="(d, i) in entry.changes.preview.details" :key="i">{{ d }}</li>
+              </ul>
+            </div>
 
             <template v-for="group in CHANGE_GROUPS" :key="group.key">
               <template v-if="entry.changes?.[group.key]?.length">
@@ -80,6 +87,10 @@ html, body { margin: 0; padding: 0; background: #fff; }
 .cl-entry { margin-bottom: 14px; }
 .cl-entry-title { font-size: 11pt; font-weight: 700; margin: 0 0 2px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; }
 .cl-entry-remarks { font-size: 9pt; margin: 0 0 4px; color: #333; }
+.cl-preview { border: 1px solid #b8860b; background: #fff8e1; padding: 4px 8px; margin: 2px 0 6px; break-inside: avoid; page-break-inside: avoid; }
+.cl-preview-head { font-size: 9pt; font-weight: 700; margin: 0 0 2px; }
+.cl-preview-pill { font-size: 7pt; letter-spacing: 0.5px; text-transform: uppercase; border: 1px solid #b8860b; padding: 0 4px; margin-right: 4px; }
+.cl-preview-note { font-size: 9pt; margin: 0 0 2px; color: #333; }
 .cl-group-label { font-size: 9pt; font-weight: 700; margin: 6px 0 2px; text-transform: uppercase; letter-spacing: 0.5px; break-inside: avoid; page-break-inside: avoid; page-break-after: avoid; }
 .cl-list { margin: 0 0 4px; padding-left: 16px; list-style: disc; }
 .cl-list li { font-size: 9pt; margin-bottom: 2px; break-inside: avoid; page-break-inside: avoid; }

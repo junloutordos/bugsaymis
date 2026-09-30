@@ -9,6 +9,8 @@ const props = defineProps({
   collapsed: Boolean,
   active:    Boolean,
   badge:     { type: [Number, String], default: 0 },
+  // Small text chip after the label (e.g. "Preview" for a module in pilot testing).
+  tag:       { type: String, default: '' },
   target:    { type: String, default: null },
   // Renders a <button> (opens a modal) instead of a navigation link.
   asButton:  { type: Boolean, default: false },
@@ -54,12 +56,22 @@ const badgeLabel = computed(() => badgeCount.value > 0 ? String(badgeCount.value
     <span v-if="!collapsed" class="flex min-w-0 flex-1 items-center text-left">
       <span class="truncate">{{ label }}</span>
       <span
+        v-if="tag"
+        class="ml-2 inline-flex shrink-0 items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300"
+      >{{ tag }}</span>
+      <span
         v-if="badgeCount > 0"
         class="ml-auto inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none"
         :class="active ? 'bg-indigo-600 text-white' : 'bg-amber-400 text-slate-900'"
       >{{ badgeLabel }}<span class="sr-only"> pending</span></span>
     </span>
     <span v-else-if="label" class="sr-only">{{ label }}</span>
+    <span
+      v-if="collapsed && tag && badgeCount === 0"
+      class="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-400"
+      :title="tag"
+      aria-hidden="true"
+    ></span>
     <span
       v-if="collapsed && badgeCount > 0"
       class="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-400"

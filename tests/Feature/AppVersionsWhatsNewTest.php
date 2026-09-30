@@ -74,4 +74,17 @@ class AppVersionsWhatsNewTest extends TestCase
 
         $response->assertNotFound();
     }
+
+    public function test_the_preview_block_is_shared_with_the_whats_new_modal(): void
+    {
+        $this->makeCurrentVersion(['changes' => [
+            'features' => ['A new thing'], 'fixes' => [], 'improvements' => [],
+            'preview' => ['label' => 'Preview', 'title' => 'Meeting Recorder', 'note' => 'Pilot.', 'details' => ['One']],
+        ]]);
+
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->where('appVersion.unseen.changes.preview.title', 'Meeting Recorder')
+            ->where('appVersion.unseen.changes.preview.details.0', 'One')
+        );
+    }
 }

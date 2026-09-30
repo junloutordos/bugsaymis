@@ -14,7 +14,10 @@ class ReleaseChangelog extends Command
         {remarks : One-line summary of this release}
         {--feature=* : A shipped feature bullet (repeatable)}
         {--fix=* : A shipped fix bullet (repeatable)}
-        {--improvement=* : A shipped improvement bullet (repeatable)}';
+        {--improvement=* : A shipped improvement bullet (repeatable)}
+        {--preview-title= : Marks the release as a Preview/pilot module and names it (requires --preview-note)}
+        {--preview-note= : One-sentence pilot-testing notice shown with the release}
+        {--preview-detail=* : A detail bullet about the preview module (repeatable; not counted in the version)}';
 
     protected $description = 'Curate a new changelog entry and mechanically derive its 2.xx.yyy version number.';
 
@@ -33,7 +36,28 @@ class ReleaseChangelog extends Command
             return self::FAILURE;
         }
 
+        $previewTitle = trim((string) $this->option('preview-title'));
+        $previewNote = trim((string) $this->option('preview-note'));
+        $previewDetails = array_values(array_filter(array_map('trim', $this->option('preview-detail'))));
+
+        if (($previewTitle !== '' || $previewNote !== '' || $previewDetails) && ($previewTitle === '' || $previewNote === '')) {
+            $this->error('A preview needs both --preview-title and --preview-note.');
+
+            return self::FAILURE;
+        }
+
+        // Counted bullets only (features/fixes/improvements) feed the version number; the preview block is
+        // presentation-only and is added after the version is computed.
         $computed = $versions->nextVersion($major, $changes);
+
+        if ($previewTitle !== '') {
+            $changes['preview'] = [
+                'label' => 'Preview',
+                'title' => $previewTitle,
+                'note' => $previewNote,
+                'details' => $previewDetails,
+            ];
+        }
 
         DB::table('app_versions')->update(['is_current' => false]);
         DB::table('app_versions')->insert([

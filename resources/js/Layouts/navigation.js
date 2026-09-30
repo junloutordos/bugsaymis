@@ -2368,5 +2368,6 @@ export const menuItems = [
     routeName: "meetings.index",
     href: route("meetings.index"),
     icon: MicrophoneIcon,
+    tag: "Preview",
   },
 ];

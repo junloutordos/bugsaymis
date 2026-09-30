@@ -42,6 +42,12 @@
         .callout-amber{background:#fffbeb;border-left:4px solid #f59e0b;color:#78350f}
         .callout-red{background:#fef2f2;border-left:4px solid #ef4444;color:#7f1d1d}
         .callout-title{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+        .preview-callout{margin:18px 0 6px;padding:14px 16px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px}
+        .preview-pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;padding:2px 8px;margin:0 0 8px}
+        .preview-title{font-size:15px;font-weight:700;color:#0f172a;margin:0 0 4px}
+        .preview-note{font-size:14px;color:#475569;line-height:1.55;margin:0 0 8px}
+        .preview-list{margin:0;padding:0 0 0 18px}
+        .preview-list li{font-size:14px;color:#475569;line-height:1.55;margin:0 0 4px}
         .change-group{margin:18px 0 4px}
         .change-group-title{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin:0 0 8px}
         .change-list{list-style:none;margin:0;padding:0}

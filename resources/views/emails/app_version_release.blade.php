@@ -7,6 +7,20 @@
 <p class="greeting">Hi {{ $employee->name }},</p>
 <p class="lead">{{ $version->remarks }}</p>
 
+@php $preview = $version->changes['preview'] ?? null; @endphp
+@if($preview && !empty($preview['title']))
+<div class="preview-callout">
+    <span class="preview-pill">{{ $preview['label'] ?? 'Preview' }}</span>
+    <p class="preview-title">{{ $preview['title'] }}</p>
+    @if(!empty($preview['note']))<p class="preview-note">{{ $preview['note'] }}</p>@endif
+    @if(!empty($preview['details']))
+    <ul class="preview-list">
+        @foreach($preview['details'] as $detail)<li>{{ $detail }}</li>@endforeach
+    </ul>
+    @endif
+</div>
+@endif
+
 @php
     $groups = [
         ['key' => 'features', 'label' => 'Features', 'dot' => 'change-dot-blue'],

@@ -64,6 +64,7 @@ onMounted(() => { if (canRecord.value) r.recover() })
         </span>
         <MicrophoneIcon v-else class="h-4 w-4 shrink-0 transition-all duration-300 group-hover:h-5 group-hover:w-5" aria-hidden="true" />
         <span class="rec-vertical-text text-[11px] font-bold tracking-widest tabular-nums transition-all duration-300 group-hover:text-sm">{{ active ? shortClock : 'REC' }}</span>
+        <span class="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-1.5 py-px text-[8px] font-extrabold uppercase leading-tight tracking-wider text-slate-900 shadow ring-1 ring-white/60">Preview</span>
       </button>
     </div>
 

@@ -5,6 +5,7 @@ import axios from 'axios'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { CHANGE_GROUPS } from '@/Constants/changelogGroups'
+import PreviewNotice from '@/Components/Changelog/PreviewNotice.vue'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 
 const page = usePage()
@@ -88,6 +89,8 @@ function dismiss() {
 
     <div class="px-6 py-5">
       <p class="text-base font-medium leading-relaxed text-slate-800">{{ entry?.remarks }}</p>
+
+      <PreviewNotice class="mt-4" :preview="entry?.changes?.preview" />
 
       <div v-if="groups.length" class="mt-4 flex flex-wrap gap-2">
         <span

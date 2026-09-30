@@ -70,4 +70,43 @@ class AppVersionReleaseMailTest extends TestCase
 
         $this->assertStringNotContainsString('Improvements', $html);
     }
+
+    public function test_a_release_with_a_preview_block_renders_the_preview_callout_in_the_email(): void
+    {
+        $version = $this->makeVersion();
+        $version->update(['changes' => array_merge($version->changes, ['preview' => [
+            'label' => 'Preview',
+            'title' => 'Meeting Recorder & Minutes',
+            'note' => 'This module is in pilot testing.',
+            'details' => ['Record from the REC button.', 'Audio is kept 90 days after approval.'],
+        ]])]);
+
+        $html = (new AppVersionReleaseMail($version->fresh(), User::factory()->create()))->render();
+
+        $this->assertStringContainsString('Preview', $html);
+        $this->assertStringContainsString('Meeting Recorder &amp; Minutes', $html);   // escaped
+        $this->assertStringContainsString('This module is in pilot testing.', $html);
+        $this->assertStringContainsString('Record from the REC button.', $html);
+        $this->assertStringContainsString('Audio is kept 90 days after approval.', $html);
+    }
+
+    public function test_preview_text_is_escaped_in_the_email(): void
+    {
+        $version = $this->makeVersion();
+        $version->update(['changes' => array_merge($version->changes, ['preview' => [
+            'label' => 'Preview', 'title' => '<script>x</script>', 'note' => 'n', 'details' => [],
+        ]])]);
+
+        $html = (new AppVersionReleaseMail($version->fresh(), User::factory()->create()))->render();
+
+        $this->assertStringNotContainsString('<script>x</script>', $html);
+    }
+
+    public function test_a_release_without_a_preview_block_renders_no_preview_callout(): void
+    {
+        $html = (new AppVersionReleaseMail($this->makeVersion(), User::factory()->create()))->render();
+
+        $this->assertStringNotContainsString('pilot testing', strtolower($html));
+        $this->assertStringNotContainsString('class="preview-callout"', $html); // the CSS rule name is in every email; the element is not
+    }
 }

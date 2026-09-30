@@ -33,6 +33,10 @@ const fmtDur = (ms) => {
   <Head title="Meetings" />
   <AdminLayout title="Meetings">
     <div class="mx-auto max-w-5xl space-y-4">
+      <div class="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5">
+        <span class="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300">Preview</span>
+        <p class="text-sm text-slate-600">Meetings is in pilot testing. Please use <span class="font-medium text-slate-700">Help ▸ Report an error</span> to tell MIS about any problem.</p>
+      </div>
       <div class="flex flex-wrap items-center gap-3">
         <div class="relative min-w-[220px] flex-1">
           <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />

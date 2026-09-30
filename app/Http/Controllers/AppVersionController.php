@@ -27,9 +27,16 @@ class AppVersionController extends Controller
             'changes.improvements.*' => 'string|max:300',
         ]);
 
+        // The edit form only knows the three bullet lists. A release's Preview notice is curated at release time
+        // and is not editable here, so carry the stored one over instead of silently erasing it.
+        $changes = $validated['changes'] ?? null;
+        if ($changes !== null && isset($appVersion->changes['preview'])) {
+            $changes['preview'] = $appVersion->changes['preview'];
+        }
+
         $appVersion->update([
             'remarks' => $validated['remarks'],
-            'changes' => $validated['changes'] ?? null,
+            'changes' => $changes,
         ]);
 
         Cache::forget('app.version');

@@ -6,6 +6,7 @@ import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { CHANGE_GROUPS } from '@/Constants/changelogGroups'
+import PreviewNotice from '@/Components/Changelog/PreviewNotice.vue'
 import {
   MagnifyingGlassIcon, PrinterIcon, ClockIcon, TagIcon,
 } from '@heroicons/vue/24/outline'
@@ -163,6 +164,7 @@ onMounted(async () => {
             </span>
           </div>
           <p class="mb-3 text-sm text-slate-600">{{ entry.remarks }}</p>
+          <PreviewNotice class="mb-3" :preview="entry.changes?.preview" />
 
           <div v-for="group in CHANGE_GROUPS" :key="group.key">
             <template v-if="(activeGroup === 'all' || activeGroup === group.key) && visibleBullets(entry, group.key).length">
