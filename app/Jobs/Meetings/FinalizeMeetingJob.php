@@ -125,10 +125,47 @@ class FinalizeMeetingJob implements ShouldQueue
         return [$raw, 'webm', null, null];
     }
 
-    // Replaced in Task 6. Until then an upload cannot exist, so this is never reached.
+    /** @return array{0:string,1:string,2:int,3:array} */
     private function buildUpload(Meeting $meeting, array $assembled, AudioNormalizer $normalizer): array
     {
-        throw new \LogicException('Upload finalisation is added in Task 6.');
+        if (! $normalizer->available()) {
+            // Not the user's fault: let the queue retry (and surface in failed_jobs) instead of failing the meeting.
+            throw new \RuntimeException('ffmpeg is not available on this worker.');
+        }
+
+        $files = $meeting->upload_files ?? [];
+        $outputs = [];
+        $offset = 0;
+        foreach ($assembled as $index => $raw) {
+            $name = $files[$index]['name'] ?? "file {$index}";
+            $creation = $normalizer->creationTime($raw);   // read from the original, before conversion drops tags
+            try {
+                $out = $this->temps[] = tempnam(sys_get_temp_dir(), 'm4a');
+                $ms = $normalizer->normalize($raw, $out);
+            } catch (AudioNormalizeException $e) {
+                throw new UnreadableUpload("“{$name}” could not be read as audio. Check the file and upload again.", 0, $e);
+            }
+            $files[$index] = array_merge($files[$index] ?? [], [
+                'start_ms' => $offset,
+                'duration_ms' => $ms,
+                'creation_time' => $creation?->toIso8601String(),
+            ]);
+            $offset += $ms;
+            $outputs[] = $out;
+        }
+
+        if (count($outputs) === 1) {
+            return [$outputs[0], 'm4a', $offset, array_values($files)];
+        }
+
+        $joined = $this->temps[] = tempnam(sys_get_temp_dir(), 'm4a');
+        try {
+            $total = $normalizer->concat($outputs, $joined);
+        } catch (AudioNormalizeException $e) {
+            throw new \RuntimeException('Could not join the uploaded files: '.$e->getMessage(), 0, $e);
+        }
+
+        return [$joined, 'm4a', $total, array_values($files)];
     }
 
     private function failUpload(string $message): void
