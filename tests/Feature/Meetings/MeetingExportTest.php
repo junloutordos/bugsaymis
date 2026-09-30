@@ -68,4 +68,47 @@ class MeetingExportTest extends TestCase
         $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now()]);
         $this->actingAs($org)->get(route('meetings.export.pdf', $m->id))->assertNotFound();
     }
+
+    public function test_docx_is_a_valid_document_with_the_minutes_content(): void
+    {
+        [, $m, $min] = $this->build();
+        $path = app(\App\Services\Meetings\MeetingDocxService::class)->render($m, $min, true);
+
+        try {
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($path) === true);
+            $xml = $zip->getFromName('word/document.xml');
+            $zip->close();
+            $this->assertStringContainsString('MINUTES OF THE MEETING', $xml);
+            $this->assertStringContainsString('Budget Review', $xml);
+            $this->assertStringContainsString('Prepare report', $xml);
+            $this->assertStringContainsString('Please prepare the report.', $xml); // transcript appendix
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_docx_escapes_markup_in_text(): void
+    {
+        [, $m, $min] = $this->build('approved', '<b>bold</b> & <script>x</script>');
+        $path = app(\App\Services\Meetings\MeetingDocxService::class)->render($m, $min, false);
+
+        $zip = new \ZipArchive();
+        $zip->open($path);
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($path);
+
+        $this->assertStringNotContainsString('<script>', $xml);
+        $this->assertStringContainsString('&lt;script&gt;', $xml);
+    }
+
+    public function test_docx_endpoint_downloads_for_participants_only(): void
+    {
+        [$org, $m] = $this->build();
+        $this->actingAs(User::factory()->create())->get(route('meetings.export.docx', $m->id))->assertForbidden();
+        $r = $this->actingAs($org)->get(route('meetings.export.docx', $m->id));
+        $r->assertOk();
+        $this->assertStringContainsString('wordprocessingml', $r->headers->get('Content-Type'));
+    }
 }

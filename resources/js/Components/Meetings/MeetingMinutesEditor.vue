@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
-import { CheckBadgeIcon, PlusIcon, TrashIcon, SparklesIcon, ArrowUturnLeftIcon, PlayIcon } from '@heroicons/vue/24/outline'
+import { CheckBadgeIcon, PlusIcon, TrashIcon, SparklesIcon, ArrowUturnLeftIcon, PlayIcon, PrinterIcon, DocumentArrowDownIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   meeting: { type: Object, required: true },
@@ -11,6 +11,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['seek'])
 
+const includeTranscript = ref(false)
+const exportQuery = computed(() => (includeTranscript.value ? '?transcript=1' : ''))
 const approved = computed(() => props.minutes?.status === 'approved')
 const canEdit = computed(() => props.meeting.can_manage && !approved.value)
 
@@ -88,6 +90,11 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
     </div>
 
     <template v-else-if="form">
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        <label class="flex items-center gap-1.5 text-xs text-slate-600"><input v-model="includeTranscript" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Include transcript</label>
+        <a :href="route('meetings.export.pdf', meeting.id) + exportQuery" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><PrinterIcon class="h-4 w-4" /> Print / PDF</a>
+        <a :href="route('meetings.export.docx', meeting.id) + exportQuery" download class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><DocumentArrowDownIcon class="h-4 w-4" /> Word</a>
+      </div>
       <div class="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm" :class="approved ? 'border border-emerald-200 bg-emerald-50 text-emerald-900' : 'border border-amber-200 bg-amber-50 text-amber-900'">
         <CheckBadgeIcon v-if="approved" class="h-5 w-5" />
         <span v-if="approved">Approved{{ minutes.approved_by_name ? ' by ' + minutes.approved_by_name : '' }} on {{ dt(minutes.approved_at) }} · Revision {{ minutes.revision }}</span>
