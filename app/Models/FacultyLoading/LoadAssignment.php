@@ -34,6 +34,16 @@ class LoadAssignment extends Model
         'section_id'   => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        static::updated(function (self $assignment) {
+            if ($assignment->wasChanged('section_id')) {
+                app(\App\Services\ClassRecord\ClassRecordLoadSyncService::class)
+                    ->syncSectionChange($assignment, $assignment->getOriginal('section_id'));
+            }
+        });
+    }
+
     // ── Relationships ────────────────────────────────────────────────────────
 
     public function facultyLoad(): BelongsTo
