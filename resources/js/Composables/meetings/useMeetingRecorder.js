@@ -1,0 +1,277 @@
+import { ref } from 'vue'
+import axios from 'axios'
+import { createChunkQueue } from './meetingChunkQueue'
+import { chunkStore } from './chunkStore'
+
+const CHUNK_MS = 30000
+const MIME = 'audio/webm;codecs=opus'
+
+// Module-level state: the widget lives in AdminLayout and survives Inertia navigation, and any
+// component may read the same recorder.
+const status = ref('idle') // idle | starting | recording | paused | finishing | error
+const meetingId = ref(null)
+const elapsedMs = ref(0)
+const level = ref(0)
+const pendingChunks = ref(0)
+const errorMessage = ref('')
+const unfinished = ref(null)
+const justFinishedId = ref(null)
+
+let recorder = null
+let stream = null
+let audioCtx = null
+let analyser = null
+let levelTimer = null
+let tickTimer = null
+let wakeLock = null
+let seq = 0
+let activeMs = 0
+let lastTickAt = 0
+let lastChunkActiveMs = 0
+let queue = null
+
+const isSupported = () =>
+  typeof window !== 'undefined' && !!window.MediaRecorder && MediaRecorder.isTypeSupported(MIME)
+
+const blobToDataUri = (blob) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(blob)
+  })
+
+function micMessage(e) {
+  if (e?.name === 'NotAllowedError') return 'Microphone access was blocked. Allow it in the browser address bar, then try again.'
+  if (e?.name === 'NotFoundError') return 'No microphone was found. Connect one and try again.'
+  return 'The microphone could not be started.'
+}
+
+function getQueue() {
+  if (queue) return queue
+  queue = createChunkQueue({
+    store: chunkStore,
+    onChange: ({ pending }) => { pendingChunks.value = pending },
+    onPermanent: (err) => {
+      if (err.code === 'max_duration' && status.value === 'recording') stop()
+      else errorMessage.value = err.message
+    },
+    upload: async (item) => {
+      const audio_base64 = await blobToDataUri(item.blob)
+      try {
+        await axios.post(route('meetings.chunks.store', item.meetingId), {
+          seq: item.seq,
+          duration_ms: item.durationMs,
+          audio_base64, // base64 JSON — Cloudflare WAF blocks multipart uploads
+        })
+      } catch (e) {
+        const s = e.response?.status
+        const transient = !s || s >= 500 || [401, 408, 419, 429].includes(s)
+        if (!transient) {
+          const err = new Error(e.response?.data?.message || 'Upload rejected')
+          err.permanent = true
+          err.code = e.response?.data?.code
+          throw err
+        }
+        throw e
+      }
+    },
+  })
+  return queue
+}
+
+function tick() {
+  const now = performance.now()
+  if (status.value === 'recording') activeMs += now - lastTickAt
+  lastTickAt = now
+  elapsedMs.value = activeMs
+}
+
+function startTimers() {
+  lastTickAt = performance.now()
+  tickTimer = setInterval(tick, 250)
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+    analyser = audioCtx.createAnalyser()
+    analyser.fftSize = 512
+    audioCtx.createMediaStreamSource(stream).connect(analyser)
+    const buf = new Uint8Array(analyser.fftSize)
+    levelTimer = setInterval(() => {
+      analyser.getByteTimeDomainData(buf)
+      let sum = 0
+      for (const v of buf) sum += ((v - 128) / 128) ** 2
+      level.value = status.value === 'recording' ? Math.min(1, Math.sqrt(sum / buf.length) * 4) : 0
+    }, 100)
+  } catch (e) { /* the level meter is cosmetic */ }
+}
+
+function stopTimers() {
+  clearInterval(tickTimer)
+  clearInterval(levelTimer)
+  level.value = 0
+  try { audioCtx?.close() } catch (e) { /* ignore */ }
+  audioCtx = null
+}
+
+async function acquireWakeLock() {
+  try { wakeLock = await navigator.wakeLock?.request('screen') } catch (e) { /* best effort */ }
+}
+const onVisibility = () => {
+  if (document.visibilityState === 'visible' && (status.value === 'recording' || status.value === 'paused')) acquireWakeLock()
+}
+const guard = (e) => {
+  if (['recording', 'paused', 'finishing'].includes(status.value) || pendingChunks.value > 0) {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+}
+
+function releaseMedia() {
+  stream?.getTracks().forEach((t) => t.stop())
+  stream = null
+  try { wakeLock?.release() } catch (e) { /* ignore */ }
+  wakeLock = null
+  document.removeEventListener('visibilitychange', onVisibility)
+}
+
+function fail(message) {
+  errorMessage.value = message
+  status.value = 'error'
+}
+
+async function start(details) {
+  errorMessage.value = ''
+  justFinishedId.value = null
+  if (!isSupported()) {
+    fail('This browser cannot record audio. Please use a current Chrome, Edge, Firefox, or Safari 18.4+.')
+    return false
+  }
+  status.value = 'starting'
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    })
+  } catch (e) {
+    fail(micMessage(e))
+    return false
+  }
+  try {
+    const { data } = await axios.post(route('meetings.store'), { ...details, consent: true })
+    meetingId.value = data.id
+  } catch (e) {
+    releaseMedia()
+    fail(e.response?.data?.message || 'Could not start the meeting.')
+    return false
+  }
+
+  seq = 0
+  activeMs = 0
+  lastChunkActiveMs = 0
+  elapsedMs.value = 0
+  const q = getQueue()
+
+  recorder = new MediaRecorder(stream, { mimeType: MIME, audioBitsPerSecond: 32000 })
+  recorder.ondataavailable = (ev) => {
+    if (!ev.data || !ev.data.size) return
+    tick()
+    const durationMs = Math.round(activeMs - lastChunkActiveMs)
+    lastChunkActiveMs = activeMs
+    const mySeq = seq++ // assigned synchronously so stop() always knows the final count
+    q.push({ key: `${meetingId.value}:${mySeq}`, meetingId: meetingId.value, seq: mySeq, blob: ev.data, durationMs })
+  }
+  recorder.onerror = () => fail('The recorder stopped unexpectedly. Your audio so far is saved.')
+  recorder.start(CHUNK_MS)
+
+  status.value = 'recording'
+  startTimers()
+  acquireWakeLock()
+  document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('beforeunload', guard)
+  return true
+}
+
+function pause() {
+  if (status.value !== 'recording') return
+  tick()
+  recorder.pause()
+  status.value = 'paused'
+}
+
+function resume() {
+  if (status.value !== 'paused') return
+  recorder.resume()
+  lastTickAt = performance.now()
+  status.value = 'recording'
+}
+
+async function postFinish(id, expected) {
+  const delays = [0, 2000, 5000]
+  for (const d of delays) {
+    if (d) await new Promise((r) => setTimeout(r, d))
+    try {
+      await axios.post(route('meetings.finish', id), expected == null ? {} : { expected_chunks: expected })
+      return true
+    } catch (e) { /* retry */ }
+  }
+  return false
+}
+
+async function stop() {
+  if (!recorder || status.value === 'finishing') return null
+  tick()
+  status.value = 'finishing'
+  await new Promise((resolve) => {
+    if (recorder.state === 'inactive') return resolve()
+    recorder.onstop = resolve
+    recorder.stop()
+  })
+  stopTimers()
+  releaseMedia()
+  await getQueue().idle()
+
+  const id = meetingId.value
+  const ok = await postFinish(id, seq)
+  window.removeEventListener('beforeunload', guard)
+  if (!ok) {
+    fail('Your audio is saved, but the meeting could not be finalized. It will be processed automatically in a few minutes.')
+    return null
+  }
+  justFinishedId.value = id
+  recorder = null
+  meetingId.value = null
+  status.value = 'idle'
+  return id
+}
+
+// After a full page reload the MediaRecorder is gone. Flush any chunks left in IndexedDB, then let
+// the user finish the orphaned meeting (the server also auto-closes it after 10 idle minutes).
+async function recover() {
+  if (status.value !== 'idle') return
+  try {
+    const { data } = await axios.get(route('meetings.active'))
+    unfinished.value = data.meeting
+  } catch (e) { /* not fatal */ }
+  try { await getQueue().hydrate() } catch (e) { /* not fatal */ }
+}
+
+async function finishUnfinished() {
+  if (!unfinished.value) return
+  await getQueue().idle()
+  const ok = await postFinish(unfinished.value.id, null)
+  if (ok) {
+    justFinishedId.value = unfinished.value.id
+    unfinished.value = null
+  } else {
+    errorMessage.value = 'Could not finish the recording. Try again in a moment.'
+  }
+}
+
+const dismissFinished = () => { justFinishedId.value = null }
+const dismissError = () => { errorMessage.value = ''; if (status.value === 'error') status.value = 'idle' }
+
+export function useMeetingRecorder() {
+  return {
+    status, meetingId, elapsedMs, level, pendingChunks, errorMessage, unfinished, justFinishedId,
+    isSupported, start, pause, resume, stop, recover, finishUnfinished, dismissFinished, dismissError,
+  }
+}
