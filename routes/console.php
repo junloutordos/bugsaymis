@@ -83,3 +83,6 @@ Schedule::command('sos:process-escalations')->everyMinute()->withoutOverlapping(
 
 // ── Meetings: close abandoned recordings (tab closed / crash) so their audio still gets processed ──
 Schedule::command('meetings:close-stale')->everyFiveMinutes()->withoutOverlapping();
+
+// ── Meetings: delete audio past its retention date (transcripts + minutes are kept) ──
+Schedule::command('meetings:purge-audio')->dailyAt('02:00')->withoutOverlapping();
