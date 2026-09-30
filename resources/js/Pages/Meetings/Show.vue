@@ -3,13 +3,16 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import MeetingAudioPlayer from '@/Components/Meetings/MeetingAudioPlayer.vue'
+import MeetingTranscriptPanel from '@/Components/Meetings/MeetingTranscriptPanel.vue'
 import { ArrowLeftIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ meeting: Object })
+const props = defineProps({ meeting: Object, segments: { type: Array, default: () => [] } })
 
 const player = ref(null)
 const tab = ref('overview')
-const TABS = computed(() => [{ key: 'overview', label: 'Overview' }])
+const currentMs = ref(0)
+const TABS = computed(() => [{ key: 'overview', label: 'Overview' }, { key: 'transcript', label: 'Transcript' }])
+const seek = (ms) => player.value?.seek(ms)
 
 const STAGE_TEXT = { stitching: 'Assembling the recording…', transcribing: 'Transcribing the audio…', minutes: 'Drafting the minutes…' }
 const processing = computed(() => props.meeting.status === 'processing')
@@ -57,7 +60,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
 
       <div v-if="meeting.has_audio" class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recording</p>
-        <MeetingAudioPlayer ref="player" :src="route('meetings.audio', meeting.id)" :duration-ms="meeting.duration_ms" />
+        <MeetingAudioPlayer ref="player" :src="route('meetings.audio', meeting.id)" :duration-ms="meeting.duration_ms" @time="currentMs = $event" />
         <p v-if="meeting.audio_purge_after" class="mt-2 text-xs text-slate-500">Audio is kept until {{ new Date(meeting.audio_purge_after).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }}; the transcript and minutes are kept.</p>
       </div>
       <div v-else-if="meeting.status === 'ready'" class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">The audio for this meeting has been deleted according to the retention policy.</div>
@@ -77,6 +80,10 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
             <p class="whitespace-pre-line text-sm text-slate-700">{{ meeting.agenda }}</p>
           </template>
         </div>
+      </section>
+
+      <section v-show="tab === 'transcript'">
+        <MeetingTranscriptPanel :meeting="meeting" :segments="segments" :current-ms="currentMs" @seek="seek" />
       </section>
     </div>
   </AdminLayout>
