@@ -84,12 +84,6 @@ export const menuItems = [
     icon: HomeIcon,
   },
   {
-    label: "Meetings",
-    routeName: "meetings.index",
-    href: route("meetings.index"),
-    icon: MicrophoneIcon,
-  },
-  {
     label: "SOS Emergency",
     icon: ExclamationTriangleIcon,
     permissions: ["sos.respond", "sos.manage"],
@@ -2364,5 +2358,15 @@ export const menuItems = [
     icon: ClockIcon,
     roles: [],
     permissions: [],
+  },
+  {
+    type: "section",
+    label: "Tools",
+  },
+  {
+    label: "Meetings",
+    routeName: "meetings.index",
+    href: route("meetings.index"),
+    icon: MicrophoneIcon,
   },
 ];
