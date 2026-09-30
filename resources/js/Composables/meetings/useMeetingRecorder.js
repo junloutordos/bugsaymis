@@ -3,6 +3,7 @@ import axios from 'axios'
 import { createChunkQueue } from './meetingChunkQueue'
 import { chunkStore } from './chunkStore'
 import { audioConstraints } from './micDevices'
+import { mixStreams, tabMessage } from './captureMix'
 
 const CHUNK_MS = 30000
 const HEARTBEAT_MS = 60000
@@ -19,9 +20,13 @@ const pendingChunks = ref(0)
 const errorMessage = ref('')
 const unfinished = ref(null)
 const justFinishedId = ref(null)
+const tabNotice = ref('')
 
 let recorder = null
 let stream = null
+let tabStream = null
+let mixCtx = null
+let recordStream = null
 let audioCtx = null
 let analyser = null
 let levelTimer = null
@@ -120,7 +125,7 @@ function startTimers() {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)()
     analyser = audioCtx.createAnalyser()
     analyser.fftSize = 512
-    audioCtx.createMediaStreamSource(stream).connect(analyser)
+    audioCtx.createMediaStreamSource(recordStream || stream).connect(analyser)
     const buf = new Uint8Array(analyser.fftSize)
     levelTimer = setInterval(() => {
       analyser.getByteTimeDomainData(buf)
@@ -165,6 +170,11 @@ function freeRecorderLock() {
 }
 
 function releaseMedia() {
+  tabStream?.getTracks().forEach((t) => t.stop())
+  tabStream = null
+  try { mixCtx?.close() } catch (e) { /* ignore */ }
+  mixCtx = null
+  recordStream = null
   stream?.getTracks().forEach((t) => t.stop())
   stream = null
   try { wakeLock?.release() } catch (e) { /* ignore */ }
@@ -203,19 +213,48 @@ function fail(message) {
   status.value = 'error'
 }
 
-async function start({ deviceId = '', ...details }) {
+async function start({ deviceId = '', captureMeeting = false, ...details }) {
   errorMessage.value = ''
+  tabNotice.value = ''
   justFinishedId.value = null
   if (!isSupported()) {
     fail('This browser cannot record audio. Please use a current Chrome, Edge, Firefox, or Safari 18.4+.')
     return false
   }
   status.value = 'starting'
+
+  // getDisplayMedia needs a fresh user gesture, so it must come BEFORE the (possibly slow) microphone prompt.
+  if (captureMeeting) {
+    try {
+      tabStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, selfBrowserSurface: 'exclude' })
+    } catch (e) {
+      fail(tabMessage(e))
+      return false
+    }
+    if (!tabStream.getAudioTracks().length) {
+      releaseMedia()
+      fail('No audio was shared. Choose the meeting tab and tick "Also share tab audio" in the browser dialog.')
+      return false
+    }
+  }
+
   try {
     stream = await navigator.mediaDevices.getUserMedia(audioConstraints(deviceId))
   } catch (e) {
+    releaseMedia()
     fail(micMessage(e))
     return false
+  }
+
+  recordStream = stream
+  if (captureMeeting) {
+    mixCtx = new (window.AudioContext || window.webkitAudioContext)()
+    await mixCtx.resume?.()
+    recordStream = mixStreams(mixCtx, stream, tabStream)
+    // The share ended (user clicked "Stop sharing" / closed the tab): keep recording the microphone.
+    tabStream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => {
+      tabNotice.value = 'Sharing of the meeting audio stopped. Only your microphone is being recorded now.'
+    }))
   }
   try {
     const { data } = await axios.post(route('meetings.store'), { ...details, consent: true })
@@ -232,7 +271,7 @@ async function start({ deviceId = '', ...details }) {
   elapsedMs.value = 0
   const q = getQueue()
 
-  recorder = new MediaRecorder(stream, { mimeType: MIME, audioBitsPerSecond: 32000 })
+  recorder = new MediaRecorder(recordStream, { mimeType: MIME, audioBitsPerSecond: captureMeeting ? 48000 : 32000 })
   recorder.ondataavailable = (ev) => {
     if (!ev.data || !ev.data.size) return
     tick()
@@ -343,7 +382,7 @@ const dismissError = () => { errorMessage.value = ''; if (status.value === 'erro
 
 export function useMeetingRecorder() {
   return {
-    status, meetingId, elapsedMs, level, pendingChunks, errorMessage, unfinished, justFinishedId,
+    status, meetingId, elapsedMs, level, pendingChunks, errorMessage, unfinished, justFinishedId, tabNotice,
     isSupported, start, pause, resume, stop, recover, finishUnfinished, dismissFinished, dismissError,
   }
 }

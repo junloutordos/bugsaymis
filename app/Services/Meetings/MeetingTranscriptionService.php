@@ -21,7 +21,7 @@ class MeetingTranscriptionService
         $params = [
             'TranscriptionJobName' => $name,
             'Media' => ['MediaFileUri' => 's3://'.config('filesystems.disks.s3.bucket').'/'.$meeting->audio_s3_key],
-            'MediaFormat' => 'webm',
+            'MediaFormat' => $meeting->audio_format === 'm4a' ? 'mp4' : 'webm',
             'Settings' => ['ShowSpeakerLabels' => true, 'MaxSpeakerLabels' => 10],
         ];
 

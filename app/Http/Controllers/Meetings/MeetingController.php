@@ -39,7 +39,7 @@ class MeetingController extends Controller
     public function active(Request $request)
     {
         $m = Meeting::where('organizer_id', $request->user()->id)
-            ->where('status', Meeting::STATUS_RECORDING)->latest('id')->first();
+            ->where('source', 'recording')->where('status', Meeting::STATUS_RECORDING)->latest('id')->first();
 
         return response()->json(['meeting' => $m ? [
             'id' => $m->id, 'title' => $m->title, 'chunk_count' => $m->chunk_count,
@@ -106,6 +106,10 @@ class MeetingController extends Controller
                 'gaps' => $meeting->gaps,
                 'error_message' => $meeting->error_message,
                 'has_audio' => (bool) $meeting->audio_s3_key,
+                'audio_format' => $meeting->audio_format,
+                'source' => $meeting->source,
+                'upload_files' => $meeting->upload_files ?? [],
+                'upload_order_warning' => $meeting->uploadOrderDiffers(),
                 'audio_purge_after' => $meeting->audio_purge_after?->toDateString(),
                 'speaker_names' => $meeting->speaker_names ?? (object) [],
                 'organizer' => ['id' => $meeting->organizer_id, 'name' => $meeting->organizer?->name],
@@ -139,6 +143,8 @@ class MeetingController extends Controller
     {
         $this->authorize('manage', $meeting);
         abort_unless($meeting->status === Meeting::STATUS_FAILED, 409, 'Only failed meetings can be retried.');
+        // An upload whose pieces never all arrived must not be processed as if it were complete.
+        abort_if($meeting->isUpload() && ! $meeting->audio_s3_key && ! app(MeetingRecordingService::class)->uploadIsComplete($meeting), 409, 'The upload was incomplete. Please upload the files again.');
 
         if ($meeting->audio_s3_key) {
             $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null]);

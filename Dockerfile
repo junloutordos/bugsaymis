@@ -17,6 +17,9 @@ RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
+# Static ffmpeg/ffprobe for meeting audio normalisation (queue worker only; FPM has proc_open disabled).
+COPY --from=mwader/static-ffmpeg:7.1 /ffmpeg /ffprobe /usr/local/bin/
+
 WORKDIR /var/www
 
 COPY . .
