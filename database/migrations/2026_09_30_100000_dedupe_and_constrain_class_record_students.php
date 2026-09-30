@@ -36,8 +36,8 @@ return new class extends Migration
      * "keeper", merges every later duplicate's scores/attendance into it
      * (fill a still-ungraded keeper cell; on a real conflict a non-zero
      * score beats a zero placeholder; a genuine both-non-zero disagreement
-     * is left untouched for a human to resolve), then deactivates the
-     * duplicate. Never deletes anything. Idempotent — a no-op wherever no
+     * is left untouched for a human to resolve), then deactivates and
+     * detaches (student_id = NULL) the duplicate. Never deletes anything. Idempotent — a no-op wherever no
      * duplicates exist.
      */
     private function mergeDuplicateRosterRows(): void
@@ -62,7 +62,14 @@ return new class extends Migration
                 $this->mergeScores($keeper->id, $loser->id);
                 $this->mergeAttendance($keeper->id, $loser->id);
 
-                DB::table('class_record_students')->where('id', $loser->id)->update(['is_active' => false]);
+                // Deactivate AND detach: the unique index below counts inactive
+                // rows too, so a duplicate still pointing at the student would
+                // make it unbuildable. NULLs never collide in a unique index,
+                // and every score/attendance row stays on the (kept) loser.
+                DB::table('class_record_students')->where('id', $loser->id)->update([
+                    'is_active' => false,
+                    'student_id' => null,
+                ]);
             }
         }
     }
