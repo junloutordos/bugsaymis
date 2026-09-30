@@ -161,14 +161,11 @@ use App\Http\Controllers\LibraryKioskController;
 |--------------------------------------------------------------------------
                         routeName: "library.statistics.report",
                         href: '#',
-| Google login route that accepts Firebase-authenticated users.
-| Email domain is enforced via middleware (pshs.email).
+| Google login (server-side Socialite OAuth). The shared callback also serves
+| the Student Portal via a session flag.
 */
-Route::post('/google/login', [GoogleAuthController::class, 'login'])->name('google.login');
-
-// Socialite OAuth (server-side, no popup)
-Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
-Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.google');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->middleware('throttle:20,1')->name('auth.google.callback');
 
 /*
 |--------------------------------------------------------------------------
@@ -3003,7 +3000,7 @@ Route::get('/verify/doc/{type}/{id}', [\App\Http\Controllers\DocumentVerificatio
 Route::prefix('student-portal')->name('student-portal.')->group(function () {
     Route::get('/',        [\App\Http\Controllers\StudentPortal\AuthController::class, 'showLogin'])->name('login');
     Route::get('/login',   [\App\Http\Controllers\StudentPortal\AuthController::class, 'showLogin'])->name('login.page');
-    Route::post('/auth/firebase', [\App\Http\Controllers\StudentPortal\AuthController::class, 'handleFirebaseAuth'])->name('auth.firebase');
+    Route::get('/auth/google', [\App\Http\Controllers\StudentPortal\AuthController::class, 'redirectToGoogle'])->middleware('throttle:20,1')->name('auth.google');
     Route::post('/logout', [\App\Http\Controllers\StudentPortal\AuthController::class, 'logout'])->name('logout');
 
     // Requires Google auth (session has google_email) but not yet linked

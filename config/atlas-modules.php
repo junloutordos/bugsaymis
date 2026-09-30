@@ -310,7 +310,7 @@ return [
             'key'           => 'student_portal',
             'name'          => 'Student Portal',
             'category'      => 'student_services',
-            'description'   => 'Self-service portal for students — Firebase @crc.pshs.edu.ph auth, PISAY ID one-time link, 10 form sections including profile and RH application.',
+            'description'   => 'Self-service portal for students — Google (@crc.pshs.edu.ph) sign-in, PISAY ID one-time link, 10 form sections including profile and RH application.',
             'route_name'    => null,
             'primary_table' => 'student_mobile_links',
             'activity_col'  => 'created_at',
