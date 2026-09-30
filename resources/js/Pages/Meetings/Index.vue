@@ -2,12 +2,14 @@
 import { ref, computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
-import { MicrophoneIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import MeetingUploadModal from '@/Components/Meetings/MeetingUploadModal.vue'
+import { MicrophoneIcon, MagnifyingGlassIcon, ArrowUpTrayIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({ meetings: Array })
 
 const query = ref('')
 const statusFilter = ref('all')
+const showUpload = ref(false)
 
 const STATUS = {
   recording: { label: 'Recording', cls: 'bg-red-50 text-red-700' },
@@ -46,6 +48,9 @@ const fmtDur = (ms) => {
           <option value="all">All statuses</option>
           <option v-for="(s, k) in STATUS" :key="k" :value="k">{{ s.label }}</option>
         </select>
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="showUpload = true">
+          <ArrowUpTrayIcon class="h-4 w-4" /> Upload a recording
+        </button>
       </div>
 
       <div v-if="!filtered.length" class="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
@@ -71,5 +76,6 @@ const fmtDur = (ms) => {
         </li>
       </ul>
     </div>
+    <MeetingUploadModal :show="showUpload" @close="showUpload = false" />
   </AdminLayout>
 </template>

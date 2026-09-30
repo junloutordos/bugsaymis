@@ -165,4 +165,20 @@ class MeetingHttpTest extends TestCase
             'audio_base64' => 'data:audio/webm;codecs=opus;base64,'.base64_encode('opus-bytes'),
         ])->assertOk();
     }
+
+    public function test_show_exposes_upload_parts_and_order_warning(): void
+    {
+        $u = User::factory()->create();
+        $m = Meeting::create(['organizer_id' => $u->id, 'title' => 'U', 'status' => 'ready', 'started_at' => now(), 'source' => 'upload',
+            'upload_files' => [
+                ['index' => 0, 'name' => 'a.mp3', 'creation_time' => '2026-10-01T10:00:00+00:00', 'start_ms' => 0, 'duration_ms' => 1000],
+                ['index' => 1, 'name' => 'b.mp3', 'creation_time' => '2026-10-01T09:00:00+00:00', 'start_ms' => 1000, 'duration_ms' => 1000],
+            ]]);
+        $m->participants()->create(['user_id' => $u->id]);
+
+        $this->actingAs($u)->get(route('meetings.show', $m->id))
+            ->assertInertia(fn ($page) => $page->where('meeting.source', 'upload')
+                ->where('meeting.upload_order_warning', true)
+                ->where('meeting.upload_files.1.name', 'b.mp3'));
+    }
 }

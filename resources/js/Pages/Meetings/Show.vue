@@ -49,6 +49,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
         <div class="flex flex-wrap items-center gap-2.5">
           <h1 class="text-xl font-semibold text-[#0b1f4d]">{{ meeting.title }}</h1>
           <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300" title="Meetings is in pilot testing">Preview</span>
+          <span v-if="meeting.source === 'upload'" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Uploaded recording</span>
         </div>
         <p class="mt-1 text-sm text-slate-500">
           {{ fmtFull(meeting.started_at) }}<template v-if="meeting.venue"> · {{ meeting.venue }}</template>
@@ -67,10 +68,18 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
       <div v-if="meeting.ended_reason === 'interrupted'" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Recording ended unexpectedly; the audio that was received was processed.</div>
       <div v-if="meeting.gaps?.length" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Some audio segments ({{ meeting.gaps.length }}) were lost in transit, so parts of the meeting may be missing.</div>
 
+      <div v-if="meeting.upload_order_warning" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">The recording dates stored inside some files suggest a different order from the one you chose. Check that the parts below are in the right order; upload again if they are not.</div>
+
       <div v-if="meeting.has_audio" class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recording</p>
         <MeetingAudioPlayer ref="player" :src="route('meetings.audio', meeting.id)" :duration-ms="meeting.duration_ms" :format="meeting.audio_format" @time="currentMs = $event" />
         <p v-if="meeting.audio_purge_after" class="mt-2 text-xs text-slate-500">Audio is kept until {{ new Date(meeting.audio_purge_after).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }}; the transcript and minutes are kept.</p>
+        <ol v-if="meeting.source === 'upload' && meeting.upload_files.length > 1" class="mt-3 space-y-1 text-xs text-slate-600">
+          <li v-for="f in meeting.upload_files" :key="f.index">
+            <button type="button" class="text-indigo-700 hover:underline" @click="seek(f.start_ms || 0)">Part {{ f.index + 1 }}</button>
+            — {{ f.name }} · {{ new Date(f.recorded_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }}
+          </li>
+        </ol>
       </div>
       <div v-else-if="meeting.status === 'ready'" class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">The audio for this meeting has been deleted according to the retention policy.</div>
 
