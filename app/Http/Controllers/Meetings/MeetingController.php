@@ -39,7 +39,7 @@ class MeetingController extends Controller
     public function active(Request $request)
     {
         $m = Meeting::where('organizer_id', $request->user()->id)
-            ->where('status', Meeting::STATUS_RECORDING)->latest('id')->first();
+            ->where('source', 'recording')->where('status', Meeting::STATUS_RECORDING)->latest('id')->first();
 
         return response()->json(['meeting' => $m ? [
             'id' => $m->id, 'title' => $m->title, 'chunk_count' => $m->chunk_count,

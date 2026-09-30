@@ -18,7 +18,7 @@ class MeetingRecordingService
 
     public function start(User $organizer, array $data): Meeting
     {
-        if (Meeting::where('organizer_id', $organizer->id)->where('status', Meeting::STATUS_RECORDING)->exists()) {
+        if (Meeting::where('organizer_id', $organizer->id)->where('source', 'recording')->where('status', Meeting::STATUS_RECORDING)->exists()) {
             throw new MeetingRecordingException('active_exists', 'You already have a recording in progress.');
         }
 
@@ -56,6 +56,33 @@ class MeetingRecordingService
         return $meeting;
     }
 
+    /** Used by uploads; start() keeps its own transactional participant block untouched. */
+    public function attachParticipants(Meeting $meeting, User $organizer, array $participantIds): void
+    {
+        $ids = collect($participantIds)->push($organizer->id)->unique()->values();
+        foreach ($ids as $id) {
+            MeetingParticipant::create(['meeting_id' => $meeting->id, 'user_id' => $id]);
+        }
+
+        // Data Privacy Act: everyone listed is told they are on a recorded meeting.
+        User::whereIn('id', $meeting->participants()->where('user_id', '!=', $organizer->id)->pluck('user_id'))
+            ->get()
+            ->each(fn (User $u) => $u->notify(new RequestStatusNotification(
+                'Meeting Recording',
+                $meeting->title,
+                'You were listed as a participant in a recorded meeting',
+                url("/meetings/{$meeting->id}"),
+            )));
+    }
+
+    /** FileReader data URLs carry the blob's full MIME type incl. parameters ("data:audio/webm;codecs=opus;base64,…"). */
+    public static function decodeBase64(string $audioBase64): ?string
+    {
+        $binary = base64_decode(preg_replace('#^data:[^,]*?;base64,#', '', $audioBase64), true);
+
+        return ($binary === false || $binary === '') ? null : $binary;
+    }
+
     public function chunkKey(Meeting $meeting, int $seq): string
     {
         return sprintf('meetings/%d/chunks/%06d.webm', $meeting->id, $seq);
@@ -67,10 +94,8 @@ class MeetingRecordingService
             throw new MeetingRecordingException('not_recording', 'This meeting is no longer recording.');
         }
 
-        // FileReader data URLs carry the blob's full MIME type, which for MediaRecorder includes parameters
-        // ("data:audio/webm;codecs=opus;base64,…"). Strip everything up to the ";base64," marker, not just a bare type.
-        $binary = base64_decode(preg_replace('#^data:[^,]*?;base64,#', '', $audioBase64), true);
-        if ($binary === false || $binary === '' || strlen($binary) > self::MAX_CHUNK_BYTES) {
+        $binary = self::decodeBase64($audioBase64);
+        if ($binary === null || strlen($binary) > self::MAX_CHUNK_BYTES) {
             throw new MeetingRecordingException('invalid_audio', 'The audio chunk is invalid or too large.');
         }
 
@@ -125,6 +150,13 @@ class MeetingRecordingService
 
         $expected = $expectedChunks ?? (max($seqs) + 1);
         $gaps = array_values(array_diff(range(0, max($expected, max($seqs) + 1) - 1), $seqs));
+
+        if ($meeting->source === 'upload') {
+            $filesWithParts = $meeting->chunks()->distinct()->count('file_index');
+            if ($gaps !== [] || $filesWithParts !== count($meeting->upload_files ?? [])) {
+                return $this->fail($meeting, $reason, 'The upload was incomplete, so nothing was processed. Please upload the files again.', $gaps ?: null);
+            }
+        }
 
         // Chunk 0 carries the WebM header; without it the stitched file cannot be decoded.
         if (in_array(0, $gaps, true)) {

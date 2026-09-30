@@ -5,6 +5,7 @@ use App\Http\Controllers\Meetings\MeetingChunkController;
 use App\Http\Controllers\Meetings\MeetingController;
 use App\Http\Controllers\Meetings\MeetingExportController;
 use App\Http\Controllers\Meetings\MeetingMinutesController;
+use App\Http\Controllers\Meetings\MeetingUploadController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,10 +21,12 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
     Route::get('/active', [MeetingController::class, 'active'])->name('active');
     Route::get('/participants/search', [MeetingController::class, 'searchParticipants'])->name('participants.search');
     Route::post('/', [MeetingController::class, 'store'])->name('store');
+    Route::post('/uploads', [MeetingUploadController::class, 'store'])->name('uploads.store');
 
     Route::prefix('{meeting}')->whereNumber('meeting')->group(function () {
         Route::get('/', [MeetingController::class, 'show'])->name('show');
         Route::post('/chunks', [MeetingChunkController::class, 'store'])->middleware('throttle:20,1,meeting-chunks')->name('chunks.store');
+        Route::post('/upload-parts', [MeetingUploadController::class, 'storePart'])->middleware('throttle:40,1,meeting-upload-parts')->name('upload-parts.store');
         Route::post('/finish', [MeetingChunkController::class, 'finish'])->name('finish');
         Route::post('/heartbeat', [MeetingChunkController::class, 'heartbeat'])->middleware('throttle:10,1,meeting-heartbeat')->name('heartbeat');
         Route::get('/audio', [MeetingAudioController::class, 'show'])->name('audio');
