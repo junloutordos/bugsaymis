@@ -16,7 +16,7 @@
 - Files are NEVER sent as multipart: base64 JSON only (Cloudflare WAF blocks multipart). Pieces are **3 MB raw** (`3 * 1024 * 1024`), server accepts ≤ **4 MiB** decoded per piece.
 - S3: `Storage::disk('s3')` only; it is configured `'throw' => false` — every `put/get/delete/size` result must be checked (`put(...) !== true`, `get` is string, etc.). Never delete source parts before the output is verified.
 - Upload limits: **20 files, 500 MB total (524 288 000 bytes), 4 h decoded**. Accepted extensions: `.mp3 .wav .m4a .aac .mp4 .mov .webm .ogg .flac .mkv`.
-- m4a output: `ffmpeg -nostdin -y -v error -i IN -vn -ac 1 -c:a aac -b:a 48k -movflags +faststart -f mp4 OUT`. Transcribe `MediaFormat`: `mp4` for m4a, `webm` for legacy.
+- m4a output: `ffmpeg -nostdin -y -v error -i IN -vn -ac 1 -ar 16000 -c:a aac -b:a 48k -movflags +faststart -f mp4 OUT`. Transcribe `MediaFormat`: `mp4` for m4a, `webm` for legacy.
 - `ffmpeg`/`proc_open` run only inside queue jobs or artisan commands (FPM `disable_functions` includes `proc_open`; web requests must never call the normaliser).
 - Audio response header: `Cache-Control: private, max-age=3600` (NOT `no-store`).
 - Migrations are additive and resumable (`Schema::hasColumn` guards) with a `down()`.

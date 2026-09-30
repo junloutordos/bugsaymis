@@ -33,7 +33,7 @@ request with a larger range) is the evidence.
 `FinalizeMeetingJob` already assembles ordered parts into a temp file. A new step transcodes that file:
 
 ```
-ffmpeg -i in -vn -ac 1 -c:a aac -b:a 48k -movflags +faststart out.m4a
+ffmpeg -i in -vn -ac 1 -ar 16000 -c:a aac -b:a 48k -movflags +faststart out.m4a
 ```
 
 - New `App\Services\Meetings\AudioNormalizer` (wraps Symfony `Process`, 900 s timeout, `ffprobe` for duration).
