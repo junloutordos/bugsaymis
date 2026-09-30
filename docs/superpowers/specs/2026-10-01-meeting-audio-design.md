@@ -85,24 +85,37 @@ dialog (title, **date held**, venue, agenda, language mode, participants, consen
 
 - Accepted: `.mp3 .wav .m4a .aac .mp4 .mov .webm .ogg .flac .mkv`; video files have audio extracted (`-vn`).
   Client pre-check on extension; the server decides by ffprobe (must contain an audio stream).
-- Max 500 MB, max 4 h decoded (same cap as recording).
+- **Multiple files per meeting** (a meeting recorded in several sittings): up to 20 files, 500 MB total, 4 h total
+  decoded. Files are joined into ONE audio track in **recording-time order**:
+  - Client shows the picked files as an ordered list with a detected timestamp each. Detection order:
+    (1) a date-time embedded in the file name (Zoom `GMT20261001-013000_Recording…`, `2026-10-01 09.30.00`,
+    `YYYYMMDD_HHMMSS`), (2) the file's `lastModified`. The list is sorted ascending by it; the user may correct any
+    timestamp or move a file up/down before uploading (the confirmed order is what is sent).
+  - Server re-checks with ffprobe `creation_time` tag when present and, only when it disagrees with the client by
+    more than 1 minute, shows a warning on the Show page (order is never silently changed).
+  - Each file is normalised separately, then joined with `ffmpeg -f concat -c copy` (all outputs share identical
+    codec params). No silence is inserted between files; per-file offsets are stored in `meetings.upload_files`
+    (JSON: name, recorded_at, start_ms, duration_ms) and Show lists "Part 1 — name — 09:30" so a reader can tell
+    where each sitting starts. `started_at` defaults to the earliest `recorded_at`.
 - Transport (Cloudflare WAF): client slices the file into **3 MB** pieces, each sent as base64 in a JSON body to
   `POST meetings/{id}/upload-parts` (`seq`, `audio_base64`); ≈ 4 MB JSON, under `client_max_body_size 20M` /
   `post_max_size`. Sequential, resumable retries per piece, progress bar. Throttle `40,1`.
 - Server: new meeting `source = 'upload'`, `status = 'recording'` (meaning "receiving parts") reusing
-  `meeting_audio_chunks` rows (`s3_key = meetings/{id}/parts/{seq}.bin`); `POST meetings/{id}/finish` (existing)
+  `meeting_audio_chunks` rows (`s3_key = meetings/{id}/parts/{seq}.bin`). `seq` is global and increasing across the
+  files in confirmed order; a new `file_index` column records which file a piece belongs to; `POST meetings/{id}/finish` (existing)
   claims it and dispatches `FinalizeMeetingJob`, which concatenates → `AudioNormalizer` → same path as recordings.
 - `started_at` = user-entered date held; `MeetingRecordingService::start` guard "one active recording" counts only
   `source = 'recording'`; uploads have their own guard (one in-flight upload per user). `meetings.active` (orphan
   recovery of the recorder widget) filters `source = 'recording'`.
 - Stale sweep already closes an abandoned upload after 10 idle minutes (parts refresh `last_chunk_at`).
 - Retention, access logging, policy, participants notification: unchanged (shared with recordings).
-- Show page: "Uploaded recording" badge with the original file name (`source_filename`).
+- Show page: "Uploaded recording" badge listing the parts (`upload_files`).
 
 ### 2.4 Schema (additive migration, blue-green safe)
 
-`meetings`: `source` varchar(10) default `'recording'`, `audio_format` varchar(10) nullable, `source_filename`
-varchar(255) nullable. Old code ignores them; `down()` drops them.
+`meetings`: `source` varchar(10) default `'recording'`, `audio_format` varchar(10) nullable, `upload_files` json
+nullable (replaces the single `source_filename`). `meeting_audio_chunks`: `file_index` smallint unsigned default 0.
+Old code ignores them; `down()` drops them.
 
 ## 3. Testing
 
@@ -113,7 +126,9 @@ varchar(255) nullable. Old code ignores them; `down()` drops them.
 - Streamer/controller: m4a mime, `max-age`, ranges unchanged.
 - Upload: part validation (browser-shaped data URL, size, seq), gap/chunk-0 handling, guard isolation from recording,
   `meetings.active` ignores uploads.
-- JS (`node --test`): part slicing + resumable queue.
+- Multi-file: 3 files supplied out of order → sorted by detected timestamp; user reorder honoured; concat yields the
+  summed duration and correct `upload_files` offsets; one undecodable file fails the whole upload with its name.
+- JS (`node --test`): part slicing + resumable queue; filename/lastModified timestamp detection and sorting.
 - Browser (manual, owner): iPhone playback of a new recording; desktop Chrome mixed mic+Meet tab recording ≥ 10 min
   with the MIS tab in the background (verifies background-tab throttling does not drop chunks); real Taglish quality.
 
