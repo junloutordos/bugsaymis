@@ -136,16 +136,16 @@ const records = computed(() => props.data.classRecords || [])
 <template>
   <div class="space-y-5">
     <!-- CID KPI tiles — replace the generic dashboard stat cards for faculty -->
-    <section class="dash-section grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" style="--stagger: 1">
+    <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
       <div
         v-for="(kpi, index) in kpis"
         :key="kpi.label"
-        class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+        class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="text-xs font-semibold uppercase text-slate-500">{{ kpi.label }}</p>
-            <p class="mt-2 text-3xl font-bold tracking-normal text-slate-900 tabular-nums">
+            <p class="text-sm font-medium text-slate-600">{{ kpi.label }}</p>
+            <p class="mt-2 font-heading text-3xl font-semibold text-indigo-900 tabular-nums">
               {{ index === 0 ? fmtUnits(animatedValues[index] ?? kpi.value) : (kpi.display) }}
             </p>
             <p class="mt-1 truncate text-xs text-slate-500">{{ kpi.sub }}</p>
@@ -164,26 +164,25 @@ const records = computed(() => props.data.classRecords || [])
     </section>
 
     <!-- Analytics row: load distribution · assessment activity · attendance -->
-    <section class="dash-section grid grid-cols-1 gap-5 lg:grid-cols-3" style="--stagger: 2">
+    <section class="grid grid-cols-1 gap-5 lg:grid-cols-3">
       <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
             <ChartPieIcon class="h-4 w-4 text-indigo-600" />
           </span>
           <div class="min-w-0">
-            <h2 class="font-heading text-sm font-semibold text-slate-900">Load Distribution</h2>
-            <p class="truncate text-xs text-slate-500">Units by assignment type</p>
+            <h2 class="font-heading text-sm font-semibold text-indigo-900">Load Distribution</h2>
           </div>
         </div>
         <div class="p-4">
           <div v-if="loadRows.length" class="relative h-56">
             <Doughnut :data="loadChartData" :options="loadChartOptions" />
             <div class="pointer-events-none absolute inset-x-0 top-[42%] -translate-y-1/2 text-center">
-              <p class="text-2xl font-bold text-slate-900 tabular-nums">{{ fmtUnits(totalUnits) }}</p>
+              <p class="text-2xl font-bold text-indigo-900 tabular-nums">{{ fmtUnits(totalUnits) }}</p>
               <p class="text-xs text-slate-500">total units</p>
             </div>
           </div>
-          <p v-else class="flex h-56 items-center justify-center text-center text-sm text-slate-400">
+          <p v-else class="flex h-56 items-center justify-center text-center text-sm text-slate-500">
             No load assignments recorded yet.
           </p>
         </div>
@@ -195,15 +194,14 @@ const records = computed(() => props.data.classRecords || [])
             <ClipboardDocumentListIcon class="h-4 w-4 text-indigo-600" />
           </span>
           <div class="min-w-0">
-            <h2 class="font-heading text-sm font-semibold text-slate-900">Assessment Activity</h2>
-            <p class="truncate text-xs text-slate-500">Assessments logged per quarter</p>
+            <h2 class="font-heading text-sm font-semibold text-indigo-900">Assessment Activity</h2>
           </div>
         </div>
         <div class="p-4">
           <div v-if="hasAssessments" class="h-56">
             <Bar :data="quarterChartData" :options="quarterChartOptions" />
           </div>
-          <p v-else class="flex h-56 items-center justify-center text-center text-sm text-slate-400">
+          <p v-else class="flex h-56 items-center justify-center text-center text-sm text-slate-500">
             No assessments logged yet this school year.
           </p>
         </div>
@@ -215,8 +213,7 @@ const records = computed(() => props.data.classRecords || [])
             <CalendarDaysIcon class="h-4 w-4 text-indigo-600" />
           </span>
           <div class="min-w-0">
-            <h2 class="font-heading text-sm font-semibold text-slate-900">My Attendance</h2>
-            <p class="truncate text-xs text-slate-500">Classroom tap-ins this week</p>
+            <h2 class="font-heading text-sm font-semibold text-indigo-900">My Attendance</h2>
           </div>
         </div>
         <div class="flex h-56 flex-col justify-center gap-2.5 p-4">
@@ -225,7 +222,7 @@ const records = computed(() => props.data.classRecords || [])
             :key="day.date"
             class="flex items-center gap-3"
           >
-            <span class="w-9 shrink-0 text-xs font-semibold uppercase text-slate-500">{{ day.label }}</span>
+            <span class="w-9 shrink-0 text-xs font-semibold text-slate-600">{{ day.label }}</span>
             <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
               <div
                 class="h-full rounded-full transition-all"
@@ -235,7 +232,7 @@ const records = computed(() => props.data.classRecords || [])
             </div>
             <span
               class="w-14 shrink-0 text-right text-xs font-medium"
-              :class="day.present ? 'text-indigo-600' : (day.is_past ? 'text-slate-400' : 'text-slate-300')"
+              :class="day.present ? 'text-indigo-600' : (day.is_past ? 'text-slate-500' : 'text-slate-300')"
             >
               {{ day.present ? 'Present' : (day.is_past ? 'No tap' : '—') }}
             </span>
@@ -245,33 +242,32 @@ const records = computed(() => props.data.classRecords || [])
     </section>
 
     <!-- Today's schedule + class-record completion -->
-    <section class="dash-section grid grid-cols-1 gap-5 lg:grid-cols-2" style="--stagger: 3">
+    <section class="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
             <ClockIcon class="h-4 w-4 text-indigo-600" />
           </span>
           <div class="min-w-0">
-            <h2 class="font-heading text-sm font-semibold text-slate-900">Today's Classes</h2>
-            <p class="truncate text-xs text-slate-500">{{ todayLabel }} teaching schedule</p>
+            <h2 class="font-heading text-sm font-semibold text-indigo-900">Today's Classes</h2>
           </div>
         </div>
         <div v-if="schedule.length" class="divide-y divide-slate-100">
           <div v-for="cls in schedule" :key="cls.id" class="flex items-center gap-3 px-4 py-3">
             <div class="w-20 shrink-0 text-right">
-              <p class="text-sm font-semibold text-slate-900 tabular-nums">{{ cls.start || '—' }}</p>
-              <p class="text-xs text-slate-400 tabular-nums">{{ cls.end || '' }}</p>
+              <p class="text-sm font-semibold text-indigo-900 tabular-nums">{{ cls.start || '—' }}</p>
+              <p class="text-xs text-slate-500 tabular-nums">{{ cls.end || '' }}</p>
             </div>
             <span class="h-8 w-px shrink-0 bg-slate-100" />
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold text-slate-900">{{ cls.title }}</p>
+              <p class="truncate text-sm font-semibold text-indigo-900">{{ cls.title }}</p>
               <p class="truncate text-xs text-slate-500">
                 {{ [cls.section, cls.room].filter(Boolean).join(' · ') || '—' }}
               </p>
             </div>
           </div>
         </div>
-        <p v-else class="px-4 py-14 text-center text-sm text-slate-400">
+        <p v-else class="px-4 py-14 text-center text-sm text-slate-500">
           No classes scheduled today.
         </p>
       </div>
@@ -283,8 +279,7 @@ const records = computed(() => props.data.classRecords || [])
               <CheckBadgeIcon class="h-4 w-4 text-indigo-600" />
             </span>
             <div class="min-w-0">
-              <h2 class="font-heading text-sm font-semibold text-slate-900">My Class Records</h2>
-              <p class="truncate text-xs text-slate-500">Checking status this school year</p>
+              <h2 class="font-heading text-sm font-semibold text-indigo-900">My Class Records</h2>
             </div>
           </div>
           <span class="shrink-0 text-xs font-semibold text-slate-500 tabular-nums">{{ completionPct }}%</span>
@@ -304,7 +299,7 @@ const records = computed(() => props.data.classRecords || [])
               class="group flex items-center gap-3 px-4 py-2.5 transition hover:bg-slate-50"
             >
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-medium text-slate-900">{{ rec.subject }}</p>
+                <p class="truncate text-sm font-medium text-indigo-900">{{ rec.subject }}</p>
                 <p class="truncate text-xs text-slate-500">{{ rec.section }}</p>
               </div>
               <span
@@ -319,7 +314,7 @@ const records = computed(() => props.data.classRecords || [])
             </Link>
           </div>
         </div>
-        <p v-else class="px-4 py-14 text-center text-sm text-slate-400">
+        <p v-else class="px-4 py-14 text-center text-sm text-slate-500">
           No class records for the current school year.
         </p>
       </div>

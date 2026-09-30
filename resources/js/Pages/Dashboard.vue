@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Head, Link, usePage } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -76,7 +76,11 @@ const profileLine = computed(() => {
   return pieces.length ? pieces.join(' · ') : 'Personal workspace'
 })
 
+const photoFailed = ref(false)
 const photoUrl = computed(() => storageUrl(authUser.value?.profile_picture))
+
+// The hero shows the first three; the card lists the rest
+const moreLinks = computed(() => props.quickLinks.slice(3))
 
 const flattenedActions = computed(() => {
   const approvals = (props.approvalTabs || []).flatMap(tab =>
@@ -276,14 +280,14 @@ function statusClass(status) {
 
   <AdminLayout title="Dashboard">
     <div class="space-y-5">
-      <section class="dash-section relative overflow-hidden rounded-2xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6" style="--stagger: 0">
-        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-100" aria-hidden="true"></div>
+      <section class="relative overflow-hidden rounded-2xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex min-w-0 items-center gap-4">
             <img
-              v-if="photoUrl"
+              v-if="photoUrl && !photoFailed"
               :src="photoUrl"
               alt=""
+              @error="photoFailed = true"
               class="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-indigo-100"
             />
             <div
@@ -293,8 +297,8 @@ function statusClass(status) {
               {{ initials }}
             </div>
             <div class="min-w-0">
-              <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">{{ today }}</span>
-              <h1 class="mt-1.5 truncate font-heading text-xl font-semibold text-slate-900 sm:text-2xl">
+              <p class="text-sm text-slate-600">{{ today }}</p>
+              <h1 class="mt-0.5 truncate font-heading text-xl font-semibold text-indigo-900 sm:text-2xl">
                 {{ greeting }}, {{ greetingName }}
               </h1>
               <p class="mt-1 truncate text-sm text-slate-500">{{ profileLine }}</p>
@@ -310,7 +314,7 @@ function statusClass(status) {
               size="md"
               title="Online Time Punch"
               aria-label="Online Time Punch"
-              class="!bg-indigo-50 !px-2.5 !text-indigo-600 hover:!bg-indigo-100 hover:-translate-y-0.5"
+              class="!bg-indigo-50 !px-2.5 !text-indigo-600 hover:!bg-indigo-100"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
                 <line x1="10" y1="2" x2="14" y2="2" />
@@ -323,7 +327,7 @@ function statusClass(status) {
               v-for="link in quickLinks.slice(0, 3)"
               :key="link.label"
               :href="link.url"
-              class="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:-translate-y-0.5 hover:bg-indigo-100 hover:shadow-sm"
+              class="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100"
             >
               {{ link.label }}
               <ChevronRightIcon class="h-4 w-4" />
@@ -335,17 +339,17 @@ function statusClass(status) {
       <!-- Faculty see CID analytics in place of the generic stat cards -->
       <FacultyCidPanel v-if="faculty" :data="faculty" />
 
-      <section v-else class="dash-section grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" style="--stagger: 1">
+      <section v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <div
           v-for="(card, index) in summaryCards"
           :key="card.label"
-          class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
         >
           <div class="flex items-start justify-between gap-3">
             <div>
-              <p class="text-xs font-semibold uppercase text-slate-500">{{ card.label }}</p>
-              <p class="mt-2 text-3xl font-bold tracking-normal text-slate-900 tabular-nums">{{ Number(animatedValues[index] ?? card.value).toLocaleString() }}</p>
-              <p class="mt-1 text-xs text-slate-500">{{ card.sub }}</p>
+              <p class="text-sm font-medium text-slate-600">{{ card.label }}</p>
+              <p class="mt-2 font-heading text-3xl font-semibold text-indigo-900 tabular-nums">{{ Number(animatedValues[index] ?? card.value).toLocaleString() }}</p>
+              <p class="mt-1 text-xs text-slate-600">{{ card.sub }}</p>
             </div>
             <div class="rounded-lg p-2" :class="toneClass(card.tone, 'icon')">
               <component :is="card.icon" class="h-5 w-5" />
@@ -356,15 +360,14 @@ function statusClass(status) {
 
       <section class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.65fr)]">
         <div class="space-y-5">
-          <div class="dash-section rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" style="--stagger: 2">
+          <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                   <InboxStackIcon class="h-4 w-4 text-indigo-600" />
                 </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-slate-900">Needs Action</h2>
-                  <p class="truncate text-xs text-slate-500">Approvals, routed documents, acknowledgments, and evaluations assigned to you</p>
+                  <h2 class="font-heading text-sm font-semibold text-indigo-900">Needs Action</h2>
                 </div>
               </div>
               <Link v-if="approvalTabs.length" :href="route('approvals.inbox')" class="hidden shrink-0 text-sm font-medium text-indigo-600 hover:text-indigo-800 sm:inline">
@@ -377,39 +380,38 @@ function statusClass(status) {
                 v-for="item in flattenedActions"
                 :key="item.id"
                 :href="item.url"
-                class="group flex gap-3 px-4 py-3 transition hover:bg-slate-50"
+                class="group flex gap-3 px-4 py-3 transition hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
               >
                 <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" :class="toneClass(item.tone, 'icon')">
                   <component :is="item.icon" class="h-4 w-4" />
                 </span>
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                    <p class="truncate text-sm font-semibold text-slate-900">{{ item.title }}</p>
-                    <span class="shrink-0 text-xs text-slate-400">{{ item.date ? formatDate(item.date) : '' }}</span>
+                    <p class="truncate text-sm font-semibold text-indigo-900">{{ item.title }}</p>
+                    <span class="shrink-0 text-xs text-slate-500">{{ item.date ? formatDate(item.date) : '' }}</span>
                   </div>
-                  <p class="mt-0.5 text-xs font-medium uppercase text-slate-500">{{ item.label }}</p>
+                  <p class="mt-0.5 text-xs font-medium text-slate-600">{{ item.label }}</p>
                   <p class="mt-1 truncate text-sm text-slate-500">{{ item.meta }}</p>
                 </div>
-                <ChevronRightIcon class="mt-3 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-400" />
+                <ChevronRightIcon class="mt-3 h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-indigo-400" />
               </Link>
             </div>
 
             <div v-else class="flex flex-col items-center justify-center px-4 py-14 text-center">
               <CheckCircleIcon class="h-10 w-10 text-emerald-500" />
-              <p class="mt-3 text-sm font-semibold text-slate-800">Nothing needs your action right now.</p>
+              <p class="mt-3 text-sm font-semibold text-indigo-900">Nothing needs your action right now.</p>
               <p class="mt-1 max-w-md text-sm text-slate-500">New approvals, routed documents, acknowledgments, and activity evaluations will appear here.</p>
             </div>
           </div>
 
-          <div class="dash-section rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" style="--stagger: 3">
+          <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                   <ClockIcon class="h-4 w-4 text-indigo-600" />
                 </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-slate-900">My Requests</h2>
-                  <p class="truncate text-xs text-slate-500">Recent requests you filed or own across modules</p>
+                  <h2 class="font-heading text-sm font-semibold text-indigo-900">My Requests</h2>
                 </div>
               </div>
             </div>
@@ -428,18 +430,18 @@ function statusClass(status) {
                 <tbody class="divide-y divide-slate-100">
                   <tr v-for="request in myRequests" :key="`${request.module}-${request.reference}`" class="hover:bg-slate-50">
                     <td class="max-w-[280px] px-4 py-3">
-                      <Link :href="request.url" class="block truncate font-medium text-slate-900 hover:text-indigo-700">
+                      <Link :href="request.url" class="block truncate font-medium text-indigo-900 hover:text-indigo-700">
                         {{ request.title }}
                       </Link>
                     </td>
                     <td class="px-4 py-3 text-slate-500">{{ request.module }}</td>
                     <td class="px-4 py-3 text-slate-500">{{ request.reference }}</td>
                     <td class="px-4 py-3">
-                      <span class="inline-flex rounded-full border px-2 py-0.5 text-xs font-medium" :class="statusClass(request.status)">
+                      <span class="inline-flex rounded-full border px-2 py-0.5 text-xs font-medium capitalize" :class="statusClass(request.status)">
                         {{ request.status }}
                       </span>
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-400">{{ formatDateTime(request.updated_at) }}</td>
+                    <td class="px-4 py-3 text-right text-slate-500">{{ formatDateTime(request.updated_at) }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -450,15 +452,14 @@ function statusClass(status) {
         </div>
 
         <aside class="space-y-5">
-          <div class="dash-section rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" style="--stagger: 2">
+          <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <div class="mb-3 flex items-center justify-between">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                   <CalendarDaysIcon class="h-4 w-4 text-indigo-600" />
                 </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-slate-900">My Calendar</h2>
-                  <p class="truncate text-xs text-slate-500">Upcoming personal dates and due items</p>
+                  <h2 class="font-heading text-sm font-semibold text-indigo-900">My Calendar</h2>
                 </div>
               </div>
             </div>
@@ -467,7 +468,7 @@ function statusClass(status) {
             </div>
 
             <div class="mt-4 space-y-2">
-              <p class="text-xs font-semibold uppercase text-slate-500">Next Up</p>
+              <p class="text-sm font-semibold text-indigo-900">Next up</p>
               <Link
                 v-for="event in nextEvents"
                 :key="event.id"
@@ -476,25 +477,24 @@ function statusClass(status) {
               >
                 <span class="h-2.5 w-2.5 shrink-0 rounded-full" :class="toneClass(event.type === 'overdue' ? 'danger' : event.type === 'document' ? 'warning' : event.type === 'activity' ? 'success' : 'indigo', 'dot')" />
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-medium text-slate-800">{{ event.title }}</p>
-                  <p class="text-xs text-slate-400">{{ formatDate(event.start) }}</p>
+                  <p class="truncate text-sm font-medium text-indigo-900">{{ event.title }}</p>
+                  <p class="text-xs text-slate-500">{{ formatDate(event.start) }}</p>
                 </div>
               </Link>
-              <p v-if="!nextEvents.length" class="rounded-lg border border-slate-100 px-3 py-4 text-center text-sm text-slate-400">
+              <p v-if="!nextEvents.length" class="rounded-lg border border-slate-100 px-3 py-4 text-center text-sm text-slate-500">
                 No upcoming calendar items.
               </p>
             </div>
           </div>
 
-          <div class="dash-section rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" style="--stagger: 3">
+          <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                   <BellAlertIcon class="h-4 w-4 text-indigo-600" />
                 </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-slate-900">Notifications</h2>
-                  <p class="truncate text-xs text-slate-500">Latest alerts addressed to you</p>
+                  <h2 class="font-heading text-sm font-semibold text-indigo-900">Notifications</h2>
                 </div>
               </div>
             </div>
@@ -510,12 +510,12 @@ function statusClass(status) {
                 <span class="mt-2 h-2 w-2 shrink-0 rounded-full" :class="notification.read_at ? 'bg-slate-200' : 'bg-indigo-500'" />
                 <div class="min-w-0 flex-1">
                   <div class="flex items-start justify-between gap-3">
-                    <p class="truncate text-sm font-semibold text-slate-900">
+                    <p class="truncate text-sm font-semibold text-indigo-900">
                       {{ notification.reference_no || notification.request_type }}
                     </p>
-                    <span class="shrink-0 text-xs text-slate-400">{{ timeAgo(notification.created_at) }}</span>
+                    <span class="shrink-0 text-xs text-slate-500">{{ timeAgo(notification.created_at) }}</span>
                   </div>
-                  <p class="mt-0.5 text-xs font-medium uppercase text-slate-500">{{ notification.request_type }}</p>
+                  <p class="mt-0.5 text-xs font-medium text-slate-600">{{ notification.request_type }}</p>
                   <p class="mt-1 truncate text-sm text-indigo-700">{{ notification.status }}</p>
                   <p v-if="notification.remarks" class="mt-0.5 truncate text-xs text-slate-500">{{ notification.remarks }}</p>
                 </div>
@@ -525,14 +525,14 @@ function statusClass(status) {
             <EmptyState v-else title="No notifications yet." />
           </div>
 
-          <div v-if="announcements.length" class="dash-section rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" style="--stagger: 4">
+          <div v-if="announcements.length" class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                   <MegaphoneIcon class="h-4 w-4 text-indigo-600" />
                 </span>
                 <div class="min-w-0">
-                  <h2 class="flex items-center gap-2 font-heading text-sm font-semibold text-slate-900">
+                  <h2 class="flex items-center gap-2 font-heading text-sm font-semibold text-indigo-900">
                     Announcements
                     <span
                       v-if="unreadAnnouncementCount > 0"
@@ -541,7 +541,6 @@ function statusClass(status) {
                       {{ unreadAnnouncementCount }}
                     </span>
                   </h2>
-                  <p class="truncate text-xs text-slate-500">Latest campus announcements for you</p>
                 </div>
               </div>
               <Link :href="route('announcements.index')" class="shrink-0 text-xs font-medium text-indigo-600 hover:text-indigo-700">
@@ -560,7 +559,7 @@ function statusClass(status) {
                   <component :is="a.has_poster ? PhotoIcon : MegaphoneIcon" class="h-4 w-4 text-indigo-600" />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-semibold text-slate-900">{{ a.title }}</p>
+                  <p class="truncate text-sm font-semibold text-indigo-900">{{ a.title }}</p>
                   <p class="mt-0.5 text-xs text-slate-500">{{ timeAgo(a.published_at) }}</p>
                 </div>
                 <span v-if="!a.is_read" class="mt-2 h-2 w-2 shrink-0 rounded-full bg-indigo-500" />
@@ -568,37 +567,36 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div class="dash-section rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70" style="--stagger: 5">
+          <div v-if="moreLinks.length" class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                 <UserCircleIcon class="h-4 w-4 text-indigo-600" />
               </span>
               <div class="min-w-0">
-                <h2 class="font-heading text-sm font-semibold text-slate-900">Quick Links</h2>
-                <p class="truncate text-xs text-slate-500">Common places based on your role and workload</p>
+                <h2 class="font-heading text-sm font-semibold text-indigo-900">Quick Links</h2>
               </div>
             </div>
             <div class="grid grid-cols-1 gap-2 p-4">
               <Link
-                v-for="link in quickLinks"
+                v-for="link in moreLinks"
                 :key="link.label"
                 :href="link.url"
-                class="group flex items-center gap-3 rounded-lg bg-indigo-50/60 p-3 text-indigo-700 transition hover:-translate-y-0.5 hover:bg-indigo-50 hover:shadow-sm"
+                class="group flex items-center gap-3 rounded-lg bg-indigo-50/60 p-3 text-indigo-700 transition hover:bg-indigo-50"
               >
                 <UserCircleIcon class="h-5 w-5 shrink-0 text-indigo-500" />
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-sm font-semibold">{{ link.label }}</p>
                   <p class="truncate text-xs text-indigo-700/70">{{ link.description }}</p>
                 </div>
-                <ChevronRightIcon class="h-4 w-4 shrink-0 opacity-60 transition group-hover:translate-x-0.5" />
+                <ChevronRightIcon class="h-4 w-4 shrink-0 opacity-60 transition" />
               </Link>
             </div>
           </div>
 
           <div
             v-if="(summary.overdue_documents ?? 0) > 0"
-            class="dash-section rounded-2xl border border-danger-100 bg-danger-50 p-4 text-danger-700"
-            style="--stagger: 6"
+            class="rounded-2xl border border-danger-100 bg-danger-50 p-4 text-danger-700"
+           
           >
             <div class="flex gap-3">
               <ExclamationTriangleIcon class="h-5 w-5 shrink-0" />
