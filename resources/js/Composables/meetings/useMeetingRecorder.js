@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import axios from 'axios'
 import { createChunkQueue } from './meetingChunkQueue'
 import { chunkStore } from './chunkStore'
+import { audioConstraints } from './micDevices'
 
 const CHUNK_MS = 30000
 const HEARTBEAT_MS = 60000
@@ -48,6 +49,7 @@ const blobToDataUri = (blob) =>
 function micMessage(e) {
   if (e?.name === 'NotAllowedError') return 'Microphone access was blocked. Allow it in the browser address bar, then try again.'
   if (e?.name === 'NotFoundError') return 'No microphone was found. Connect one and try again.'
+  if (e?.name === 'OverconstrainedError') return 'The selected microphone is no longer available. Choose another one and try again.'
   return 'The microphone could not be started.'
 }
 
@@ -196,7 +198,7 @@ function fail(message) {
   status.value = 'error'
 }
 
-async function start(details) {
+async function start({ deviceId = '', ...details }) {
   errorMessage.value = ''
   justFinishedId.value = null
   if (!isSupported()) {
@@ -205,9 +207,7 @@ async function start(details) {
   }
   status.value = 'starting'
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    })
+    stream = await navigator.mediaDevices.getUserMedia(audioConstraints(deviceId))
   } catch (e) {
     fail(micMessage(e))
     return false

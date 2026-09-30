@@ -1,8 +1,9 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
 import axios from 'axios'
 import AppModal from '@/Components/AppModal.vue'
 import { XMarkIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
+import { listMicrophones, needsPermissionForLabels } from '@/Composables/meetings/micDevices'
 
 const props = defineProps({ show: Boolean, busy: Boolean, error: { type: String, default: '' } })
 const emit = defineEmits(['close', 'start'])
@@ -17,8 +18,47 @@ const results = ref([])
 const chosen = ref([])
 let searchTimer = null
 
+// ── Microphone picker ───────────────────────────────────────────────────────────────────────────
+const MIC_KEY = 'crc-meeting-mic'
+const microphones = ref([])
+const deviceId = ref('') // '' = system default
+const micNote = ref('')
+
+const readSavedMic = () => { try { return localStorage.getItem(MIC_KEY) || '' } catch (e) { return '' } }
+const saveMic = (id) => { try { localStorage.setItem(MIC_KEY, id) } catch (e) { /* private window */ } }
+
+async function loadMicrophones() {
+  micNote.value = ''
+  if (!navigator.mediaDevices?.enumerateDevices) return
+  try {
+    let devices = await navigator.mediaDevices.enumerateDevices()
+    if (needsPermissionForLabels(devices)) {
+      // Browsers hide microphone names until permission is granted: ask once so the list is readable.
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true })
+      s.getTracks().forEach((t) => t.stop())
+      devices = await navigator.mediaDevices.enumerateDevices()
+    }
+    microphones.value = listMicrophones(devices)
+    const saved = readSavedMic()
+    if (!microphones.value.some((m) => m.id === deviceId.value)) {
+      deviceId.value = microphones.value.some((m) => m.id === saved) ? saved : ''
+    }
+    if (!microphones.value.length) micNote.value = 'No microphone was found. Connect one to record.'
+  } catch (e) {
+    micNote.value = 'Microphone access is blocked. Allow it in the browser address bar to choose a microphone.'
+  }
+}
+
+const onDeviceChange = () => { if (props.show) loadMicrophones() }
+navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange)
+onBeforeUnmount(() => navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange))
+
 watch(() => props.show, (v) => {
-  if (v) { title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi'; consent.value = false; query.value = ''; results.value = []; chosen.value = [] }
+  if (v) {
+    title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi'; consent.value = false; query.value = ''; results.value = []; chosen.value = []
+    deviceId.value = readSavedMic()
+    loadMicrophones()
+  }
 })
 
 watch(query, (q) => {
@@ -35,7 +75,9 @@ const remove = (id) => { chosen.value = chosen.value.filter((c) => c.id !== id) 
 
 const submit = () => {
   if (!title.value.trim() || !consent.value) return
+  saveMic(deviceId.value)
   emit('start', {
+    deviceId: deviceId.value,
     title: title.value.trim(),
     venue: venue.value.trim() || null,
     agenda: agenda.value.trim() || null,
@@ -68,6 +110,14 @@ const label = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
             <option value="tl-PH">Filipino only</option>
           </select>
         </div>
+      </div>
+      <div>
+        <label :class="label">Microphone</label>
+        <select v-model="deviceId" :class="input" :disabled="!microphones.length">
+          <option value="">System default</option>
+          <option v-for="m in microphones" :key="m.id" :value="m.id">{{ m.label }}</option>
+        </select>
+        <p v-if="micNote" class="mt-1 text-xs text-amber-700">{{ micNote }}</p>
       </div>
       <div>
         <label :class="label">Agenda (optional)</label>
