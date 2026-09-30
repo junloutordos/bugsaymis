@@ -212,67 +212,91 @@ class ClassRecordRosterTest extends TestCase
 
     public function test_dedupe_migration_survives_duplicate_rows_including_already_deactivated_ones(): void
     {
-        [$teacher, $schoolYear, $option] = $this->baseRecords();
-        $section = $this->section($schoolYear, 11, 'Electron');
-        $subject = $this->subject($schoolYear, 'MATH11', 'Mathematics 5', 'lecture', 11);
-        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, $section);
-        $studentA = $this->enrolledStudent($schoolYear, $section, 11, 'ALPHA', 'ANA');
-        $studentB = $this->enrolledStudent($schoolYear, $section, 11, 'BETA', 'BEN');
-        $quarter = ClassRecordQuarter::create(['class_record_id' => $record->id, 'quarter' => 1, 'is_locked' => false]);
+        // Runs on its own throwaway in-memory SQLite database: the migration's
+        // index DDL would implicitly commit on the shared MySQL test schema and
+        // corrupt Laravel's transaction bookkeeping for every later test.
+        config(['database.connections.dedupe_probe' => [
+            'driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => false,
+        ]]);
+        DB::purge('dedupe_probe');
+        $original = DB::getDefaultConnection();
+        DB::setDefaultConnection('dedupe_probe');
 
-        // DDL below implicitly commits, so RefreshDatabase's rollback can no
-        // longer clean this test's fixtures — delete exactly what it created.
-        $this->beforeApplicationDestroyed(function () use ($record, $studentA, $studentB, $section, $subject, $option, $schoolYear, $teacher) {
-            DB::table('class_records')->where('id', $record->id)->delete(); // cascades quarters + roster
-            DB::table('student_enrollments')->whereIn('student_id', [$studentA, $studentB])->delete();
-            DB::table('students')->whereIn('id', [$studentA, $studentB])->delete();
-            DB::table('sections')->where('id', $section->id)->delete();
-            DB::table('subjects')->where('id', $subject->id)->delete();
-            DB::table('grading_options')->where('id', $option->id)->delete();
-            DB::table('school_years')->where('id', $schoolYear->id)->delete();
-            DB::table('users')->where('id', $teacher->id)->delete();
-        });
+        try {
+            Schema::create('class_record_students', function ($t) {
+                $t->id();
+                $t->unsignedBigInteger('class_record_quarter_id');
+                $t->unsignedInteger('student_id')->nullable();
+                $t->boolean('is_active')->default(true);
+                $t->timestamps();
+                // The pre-fix schema: a plain, non-unique index.
+                $t->index(['class_record_quarter_id', 'student_id'], 'crstud_quarter_student_idx');
+            });
+            Schema::create('class_record_scores', function ($t) {
+                $t->id();
+                $t->unsignedBigInteger('class_record_student_id');
+                $t->unsignedBigInteger('class_record_assessment_id');
+                $t->decimal('score', 8, 2)->nullable();
+                $t->timestamps();
+            });
+            Schema::create('class_record_attendance_records', function ($t) {
+                $t->id();
+                $t->unsignedBigInteger('class_record_attendance_date_id');
+                $t->unsignedBigInteger('class_record_student_id');
+                $t->string('status')->nullable();
+                $t->boolean('synced_from_homeroom')->default(false);
+                $t->boolean('incomplete_uniform')->default(false);
+                $t->timestamps();
+            });
 
-        // Roll back to the pre-fix schema (plain index), as production was.
-        $migration = require database_path('migrations/2026_09_30_100000_dedupe_and_constrain_class_record_students.php');
-        $migration->down();
+            $row = fn (int $studentId, bool $active) => DB::table('class_record_students')->insertGetId([
+                'class_record_quarter_id' => 1, 'student_id' => $studentId, 'is_active' => $active,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
 
-        $row = fn (int $studentId, int $seq, bool $active) => DB::table('class_record_students')->insertGetId([
-            'class_record_quarter_id' => $quarter->id, 'student_id' => $studentId,
-            'family_name' => 'X', 'given_name' => 'Y', 'sex' => 'F',
-            'sequence_number' => $seq, 'is_active' => $active,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+            // A: two active duplicates.  B: keeper active + loser already
+            // deactivated but still pointing at the student (a partly-run earlier
+            // attempt) — the state that broke the first production deploy.
+            $keeperA = $row(10, true);
+            $loserA = $row(10, true);
+            $keeperB = $row(20, true);
+            $loserB = $row(20, false);
+            DB::table('class_record_scores')->insert([
+                'class_record_student_id' => $loserA, 'class_record_assessment_id' => 5, 'score' => 9,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
 
-        // A: two active duplicates.  B: keeper active + loser already
-        // deactivated but still pointing at the student (a partly-run earlier
-        // attempt) — the state that broke the first production deploy.
-        $keeperA = $row($studentA, 1, true);
-        $loserA = $row($studentA, 2, true);
-        $keeperB = $row($studentB, 3, true);
-        $loserB = $row($studentB, 4, false);
+            // Resume from the half-applied state the failed run left: old plain
+            // index already dropped, unique index not yet built.
+            Schema::table('class_record_students', fn ($t) => $t->dropIndex('crstud_quarter_student_idx'));
 
-        // The failed production run had already dropped the old plain index
-        // before the unique add errored, so resume from that half-applied state.
-        Schema::table('class_record_students', fn ($table) => $table->dropIndex('crstud_quarter_student_idx'));
+            $migration = require database_path('migrations/2026_09_30_100000_dedupe_and_constrain_class_record_students.php');
+            $migration->up();
 
-        $migration->up();
+            $this->assertSame(4, DB::table('class_record_students')->count(), 'no roster row may be deleted');
+            foreach ([$keeperA, $keeperB] as $id) {
+                $kept = DB::table('class_record_students')->find($id);
+                $this->assertSame(1, (int) $kept->is_active);
+                $this->assertNotNull($kept->student_id);
+            }
+            foreach ([$loserA, $loserB] as $id) {
+                $lost = DB::table('class_record_students')->find($id);
+                $this->assertSame(0, (int) $lost->is_active);
+                $this->assertNull($lost->student_id);
+            }
+            // The loser's score was merged onto the keeper, not lost.
+            $this->assertSame(
+                9.0,
+                (float) DB::table('class_record_scores')->where('class_record_student_id', $keeperA)->value('score'),
+            );
 
-        $this->assertSame(4, DB::table('class_record_students')->count(), 'no roster row may be deleted');
-        foreach ([$keeperA, $keeperB] as $id) {
-            $kept = DB::table('class_record_students')->find($id);
-            $this->assertSame(1, (int) $kept->is_active);
-            $this->assertNotNull($kept->student_id);
+            // The unique index is in force, and re-running the migration is a no-op.
+            $migration->up();
+            $this->expectException(QueryException::class);
+            $row(10, true);
+        } finally {
+            DB::setDefaultConnection($original);
         }
-        foreach ([$loserA, $loserB] as $id) {
-            $lost = DB::table('class_record_students')->find($id);
-            $this->assertSame(0, (int) $lost->is_active);
-            $this->assertNull($lost->student_id);
-        }
-
-        // The unique index is in force again.
-        $this->expectException(QueryException::class);
-        $row($studentA, 5, true);
     }
 
     public function test_upsert_merges_onto_the_winner_when_it_loses_a_concurrent_insert_race(): void
