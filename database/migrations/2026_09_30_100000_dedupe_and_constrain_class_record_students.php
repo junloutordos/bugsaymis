@@ -11,9 +11,20 @@ return new class extends Migration
     {
         $this->mergeDuplicateRosterRows();
 
-        Schema::table('class_record_students', function (Blueprint $table) {
-            $table->dropIndex('crstud_quarter_student_idx');
-            $table->unique(['class_record_quarter_id', 'student_id'], 'crstud_quarter_student_unique');
+        // MySQL runs the drop and the add as separate DDL statements that
+        // auto-commit, so a failure between them leaves the old index gone.
+        // Check first so a re-run resumes cleanly instead of failing on a
+        // half-applied earlier attempt.
+        $dropOldIndex = Schema::hasIndex('class_record_students', 'crstud_quarter_student_idx');
+        $addUnique = ! Schema::hasIndex('class_record_students', 'crstud_quarter_student_unique');
+
+        Schema::table('class_record_students', function (Blueprint $table) use ($dropOldIndex, $addUnique) {
+            if ($dropOldIndex) {
+                $table->dropIndex('crstud_quarter_student_idx');
+            }
+            if ($addUnique) {
+                $table->unique(['class_record_quarter_id', 'student_id'], 'crstud_quarter_student_unique');
+            }
         });
     }
 

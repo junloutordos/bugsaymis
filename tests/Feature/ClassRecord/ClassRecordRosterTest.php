@@ -19,6 +19,7 @@ use Database\Seeders\StanineLookupSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ClassRecordRosterTest extends TestCase
@@ -250,6 +251,10 @@ class ClassRecordRosterTest extends TestCase
         $loserA = $row($studentA, 2, true);
         $keeperB = $row($studentB, 3, true);
         $loserB = $row($studentB, 4, false);
+
+        // The failed production run had already dropped the old plain index
+        // before the unique add errored, so resume from that half-applied state.
+        Schema::table('class_record_students', fn ($table) => $table->dropIndex('crstud_quarter_student_idx'));
 
         $migration->up();
 
