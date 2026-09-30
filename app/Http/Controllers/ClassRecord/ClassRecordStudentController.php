@@ -8,6 +8,7 @@ use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\ClassRecord\ClassRecordStudent;
 use App\Models\Student;
 use App\Services\ClassRecord\ClassRecordRosterService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -369,7 +370,30 @@ class ClassRecordStudentController extends Controller
 
                 $row->sequence_number = $item['sequence_number'];
                 $row->is_active = true;
-                $row->save();
+
+                $wasNew = ! $row->exists;
+
+                try {
+                    $row->save();
+                } catch (QueryException $e) {
+                    // Lost a race with a concurrent save on this same quarter
+                    // (e.g. a co-teacher on a shared record saving at the same
+                    // moment) that linked this student first — the unique
+                    // index on (class_record_quarter_id, student_id) is what
+                    // just caught it. Merge onto their row instead of
+                    // failing the whole request or, worse, creating a second
+                    // active row for the same student.
+                    if (! $wasNew || ! $studentId || ! $this->isDuplicateRosterEntry($e)) {
+                        throw $e;
+                    }
+
+                    $row = ClassRecordStudent::where('class_record_quarter_id', $quarter->id)
+                        ->where('student_id', $studentId)
+                        ->firstOrFail();
+                    $row->sequence_number = $item['sequence_number'];
+                    $row->is_active = true;
+                    $row->save();
+                }
 
                 $keptIds[] = $row->id;
                 $saved[] = $row;
@@ -431,6 +455,12 @@ class ClassRecordStudentController extends Controller
         $request->merge(['students' => $validated['rows']]);
 
         return $this->upsert($request, $classRecord, $q);
+    }
+
+    private function isDuplicateRosterEntry(QueryException $e): bool
+    {
+        return $e->getCode() === '23000'
+            && str_contains($e->getMessage(), 'crstud_quarter_student_unique');
     }
 
     private function normalizeSex(?string $sex): string

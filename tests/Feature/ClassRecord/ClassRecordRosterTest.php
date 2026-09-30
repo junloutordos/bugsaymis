@@ -16,6 +16,7 @@ use App\Models\Registrar\StudentEnrollment;
 use App\Models\User;
 use App\Services\Registrar\StudentTranscriptService;
 use Database\Seeders\StanineLookupSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -171,6 +172,108 @@ class ClassRecordRosterTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('students');
+    }
+
+    public function test_the_database_rejects_two_active_rows_for_the_same_student_in_one_quarter(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $section = $this->section($schoolYear, 11, 'Electron');
+        $subject = $this->subject($schoolYear, 'MATH11', 'Mathematics 5', 'lecture', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, $section);
+        $studentId = $this->enrolledStudent($schoolYear, $section, 11, 'ALPHA', 'ANA');
+        $quarter = ClassRecordQuarter::create([
+            'class_record_id' => $record->id,
+            'quarter' => 1,
+            'is_locked' => false,
+        ]);
+        ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id,
+            'student_id' => $studentId,
+            'family_name' => 'ALPHA',
+            'given_name' => 'ANA',
+            'sex' => 'F',
+            'sequence_number' => 1,
+            'is_active' => true,
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id,
+            'student_id' => $studentId,
+            'family_name' => 'ALPHA',
+            'given_name' => 'ANA',
+            'sex' => 'F',
+            'sequence_number' => 2,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_upsert_merges_onto_the_winner_when_it_loses_a_concurrent_insert_race(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $section = $this->section($schoolYear, 11, 'Electron');
+        $subject = $this->subject($schoolYear, 'MATH11', 'Mathematics 5', 'lecture', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, $section);
+        $studentId = $this->enrolledStudent($schoolYear, $section, 11, 'ALPHA', 'ANA');
+        $quarter = ClassRecordQuarter::create([
+            'class_record_id' => $record->id,
+            'quarter' => 1,
+            'is_locked' => false,
+        ]);
+
+        // Simulate another request's transaction committing a roster row for
+        // this exact student in this exact quarter the instant before ours
+        // tries to insert its own — the race the controller must survive
+        // without creating a second active row for the same student.
+        $winnerId = null;
+        ClassRecordStudent::creating(function () use (&$winnerId, $quarter, $studentId) {
+            if ($winnerId === null) {
+                $winnerId = DB::table('class_record_students')->insertGetId([
+                    'class_record_quarter_id' => $quarter->id,
+                    'student_id' => $studentId,
+                    'family_name' => 'ALPHA',
+                    'given_name' => 'ANA',
+                    'sex' => 'F',
+                    'sequence_number' => 9,
+                    'is_active' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        try {
+            $this->actingAs($teacher)
+                ->postJson(route('class-records.students.upsert', [
+                    'classRecord' => $record->id,
+                    'q' => 1,
+                ]), [
+                    'students' => [[
+                        'student_id' => $studentId,
+                        'family_name' => 'ALPHA',
+                        'given_name' => 'ANA',
+                        'middle_initial' => null,
+                        'sex' => 'F',
+                        'sequence_number' => 1,
+                    ]],
+                ])
+                ->assertOk();
+        } finally {
+            ClassRecordStudent::flushEventListeners();
+        }
+
+        $this->assertSame(1, ClassRecordStudent::where('class_record_quarter_id', $quarter->id)
+            ->where('student_id', $studentId)
+            ->where('is_active', true)
+            ->count());
+
+        $this->assertDatabaseHas('class_record_students', [
+            'id' => $winnerId,
+            'student_id' => $studentId,
+            'sequence_number' => 1,
+            'is_active' => true,
+        ]);
     }
 
     public function test_science_core_class_record_can_be_created_without_a_section(): void
