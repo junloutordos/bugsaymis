@@ -80,3 +80,6 @@ Schedule::command('sos:process-escalations')->everyMinute()->withoutOverlapping(
 
 // NOTE: no pulse:trim schedule — the command does not exist. Pulse trims old
 // entries itself from the pulse:work daemon (per pulse.storage.trim.keep).
+
+// ── Meetings: close abandoned recordings (tab closed / crash) so their audio still gets processed ──
+Schedule::command('meetings:close-stale')->everyFiveMinutes()->withoutOverlapping();
