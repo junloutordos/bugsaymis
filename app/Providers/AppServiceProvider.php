@@ -101,6 +101,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Meetings\Meeting::class, \App\Policies\MeetingPolicy::class);
+
         // ── Password Policy ───────────────────────────────────────────────────
         // Enforce: min 10 chars, at least 1 letter, 1 number, 1 symbol
         Password::defaults(fn () =>

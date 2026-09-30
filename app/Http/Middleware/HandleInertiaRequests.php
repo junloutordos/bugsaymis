@@ -400,6 +400,7 @@ class HandleInertiaRequests extends Middleware
                 }
             },
             'atlasGoVersion' => config('atlasgo.mobile_version'),
+            'canRecordMeetings' => fn () => $request->user()?->can('record', \App\Models\Meetings\Meeting::class) ?? false,
             'sosConfig' => [
                 'holdConfirmSeconds' => config('sos.hold_confirm_seconds'),
                 'countdownSeconds'   => config('sos.countdown_seconds'),
