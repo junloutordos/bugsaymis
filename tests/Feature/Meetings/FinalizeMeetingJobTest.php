@@ -39,13 +39,13 @@ class FinalizeMeetingJobTest extends TestCase
         (new FinalizeMeetingJob($m->id))->handle();
 
         $m->refresh();
-        $this->assertSame('ready', $m->status);
-        $this->assertNull($m->stage);
+        $this->assertSame('processing', $m->status);          // transcription follows
+        $this->assertSame('transcribing', $m->stage);
         $this->assertSame("meetings/{$m->id}/audio.webm", $m->audio_s3_key);
         $this->assertSame('AAABBBCCC', Storage::disk('s3')->get($m->audio_s3_key));
         $this->assertSame(0, $m->chunks()->count());
         Storage::disk('s3')->assertMissing("meetings/{$m->id}/chunks/000000.webm");
-        $this->assertTrue($m->audio_purge_after->isSameDay(now()->addDays(30)));
+        Queue::assertPushed(\App\Jobs\Meetings\TranscribeMeetingJob::class, fn ($j) => $j->meetingId === $m->id);
         Event::assertDispatched(MeetingStatusChanged::class);
     }
 

@@ -102,4 +102,55 @@ class MeetingHttpTest extends TestCase
         $this->actingAs($u)->getJson(route('meetings.participants.search', ['q' => 'Maria']))
             ->assertOk()->assertJsonCount(1)->assertJsonPath('0.name', 'Maria Santos');
     }
+
+    public function test_retry_restarts_transcription_for_a_failed_meeting_with_audio(): void
+    {
+        Queue::fake();
+        $org = User::factory()->create();
+        $guest = User::factory()->create();
+        $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'failed', 'started_at' => now(),
+            'audio_s3_key' => 'meetings/1/audio.webm', 'transcribe_job_name' => 'old', 'error_message' => 'x']);
+        $m->participants()->create(['user_id' => $guest->id]);
+
+        $this->actingAs($guest)->post(route('meetings.retry', $m->id))->assertForbidden();
+        $this->actingAs($org)->post(route('meetings.retry', $m->id))->assertRedirect();
+
+        $m->refresh();
+        $this->assertSame('processing', $m->status);
+        $this->assertNull($m->transcribe_job_name);
+        $this->assertNull($m->error_message);
+        Queue::assertPushed(\App\Jobs\Meetings\TranscribeMeetingJob::class);
+    }
+
+    public function test_retry_is_refused_unless_the_meeting_failed(): void
+    {
+        $org = User::factory()->create();
+        $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now(), 'audio_s3_key' => 'k']);
+
+        $this->actingAs($org)->post(route('meetings.retry', $m->id))->assertStatus(409);
+    }
+
+    public function test_organizer_can_rename_and_clear_a_speaker_and_labels_are_validated(): void
+    {
+        $org = User::factory()->create();
+        $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now()]);
+
+        $this->actingAs($org)->patch(route('meetings.speakers.update', $m->id), ['label' => 'spk_1', 'name' => '  Dir. Reyes '])->assertRedirect();
+        $this->assertSame(['spk_1' => 'Dir. Reyes'], $m->fresh()->speaker_names);
+
+        $this->actingAs($org)->patch(route('meetings.speakers.update', $m->id), ['label' => 'spk_1', 'name' => ''])->assertRedirect();
+        $this->assertNull($m->fresh()->speaker_names);
+
+        $this->actingAs($org)->patchJson(route('meetings.speakers.update', $m->id), ['label' => 'evil', 'name' => 'x'])->assertStatus(422);
+    }
+
+    public function test_show_lists_transcript_segments_with_resolved_speaker_names(): void
+    {
+        $org = User::factory()->create();
+        $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now(), 'speaker_names' => ['spk_0' => 'Dir. Reyes']]);
+        $m->segments()->create(['idx' => 0, 'speaker_label' => 'spk_0', 'start_ms' => 0, 'end_ms' => 1000, 'text' => 'Hello']);
+
+        $this->actingAs($org)->get(route('meetings.show', $m->id))->assertInertia(fn ($p) => $p
+            ->has('segments', 1)->where('segments.0.speaker', 'Dir. Reyes')->where('segments.0.text', 'Hello'));
+    }
 }

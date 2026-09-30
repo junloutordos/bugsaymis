@@ -46,13 +46,8 @@ class FinalizeMeetingJob implements ShouldQueue
             }
             $meeting->chunks()->delete();
 
-            // Phase 1 ends here; Task 11 replaces this with a hand-off to TranscribeMeetingJob.
-            $meeting->update([
-                'audio_s3_key' => $key,
-                'status' => Meeting::STATUS_READY,
-                'stage' => null,
-                'audio_purge_after' => now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString(),
-            ]);
+            $meeting->update(['audio_s3_key' => $key, 'stage' => 'transcribing']);
+            TranscribeMeetingJob::dispatch($meeting->id);
         } finally {
             @unlink($tmp);
         }

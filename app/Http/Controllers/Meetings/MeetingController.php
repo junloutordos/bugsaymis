@@ -112,6 +112,48 @@ class MeetingController extends Controller
                 'participants' => $meeting->attendees->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values(),
                 'can_manage' => $request->user()->can('manage', $meeting),
             ],
+            'segments' => $meeting->segments()->get()->map(fn ($s) => [
+                'id' => $s->id, 'idx' => $s->idx, 'speaker_label' => $s->speaker_label,
+                'speaker' => $meeting->speakerLabel($s->speaker_label),
+                'start_ms' => $s->start_ms, 'end_ms' => $s->end_ms, 'text' => $s->text,
+            ])->values(),
         ]);
+    }
+
+    public function retry(Request $request, Meeting $meeting)
+    {
+        $this->authorize('manage', $meeting);
+        abort_unless($meeting->status === Meeting::STATUS_FAILED, 409, 'Only failed meetings can be retried.');
+
+        if ($meeting->audio_s3_key) {
+            $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null]);
+            \App\Jobs\Meetings\TranscribeMeetingJob::dispatch($meeting->id);
+        } elseif ($meeting->chunks()->exists()) {
+            $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'stitching', 'error_message' => null]);
+            \App\Jobs\Meetings\FinalizeMeetingJob::dispatch($meeting->id);
+        } else {
+            abort(409, 'There is no audio to process.');
+        }
+
+        return back()->with('success', 'Processing restarted.');
+    }
+
+    public function updateSpeaker(Request $request, Meeting $meeting)
+    {
+        $this->authorize('manage', $meeting);
+        $data = $request->validate([
+            'label' => ['required', 'regex:/^spk_\d{1,2}$/'],
+            'name' => 'nullable|string|max:100',
+        ]);
+
+        $names = $meeting->speaker_names ?? [];
+        if (trim((string) ($data['name'] ?? '')) === '') {
+            unset($names[$data['label']]);
+        } else {
+            $names[$data['label']] = trim($data['name']);
+        }
+        $meeting->update(['speaker_names' => $names ?: null]);
+
+        return back()->with('success', 'Speaker updated.');
     }
 }
