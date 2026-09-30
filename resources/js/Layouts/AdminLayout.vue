@@ -22,6 +22,7 @@ import EssentialInfoSetupModal from '@/Components/Layout/EssentialInfoSetupModal
 import ErrorReportModal from '@/Components/ErrorReportModal.vue'
 import AppLoadingOverlay from '@/Components/AppLoadingOverlay.vue'
 import SosFloatingButton from '@/Components/Sos/SosFloatingButton.vue'
+import MeetingRecorderWidget from '@/Components/Meetings/MeetingRecorderWidget.vue'
 import PageSkeleton from '@/Components/PageSkeleton.vue';
 import NoticeQueueModal from '@/Components/Notices/NoticeQueueModal.vue'
 import EmergencyBorderOverlay from '@/Components/Sos/EmergencyBorderOverlay.vue'
@@ -502,6 +503,8 @@ const sidebarSearchResultCount = computed(() =>
   <AppLoadingOverlay />
 
   <SosFloatingButton trigger-route="sos.trigger" @triggered="onSosTriggered" />
+
+  <MeetingRecorderWidget />
 
   <NoticeQueueModal ref="noticeQueueModal" />
 
