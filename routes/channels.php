@@ -58,3 +58,9 @@ Broadcast::channel('sos-responders', function ($user) {
 Broadcast::channel('emergency-alerts', function (\App\Models\User $user) {
     return true;
 });
+
+Broadcast::channel('meeting.{meetingId}', function ($user, int $meetingId) {
+    $meeting = \App\Models\Meetings\Meeting::find($meetingId);
+
+    return $meeting && $user->can('view', $meeting);
+});

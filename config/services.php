@@ -93,6 +93,10 @@ return [
         'device_id' => env('SMS_GATE_DEVICE_ID'),
     ],
 
+    'transcribe' => [
+        'region' => env('TRANSCRIBE_REGION', 'ap-southeast-1'),
+    ],
+
     'bedrock' => [
         'region' => env('BEDROCK_REGION', 'us-east-1'),
         // Cross-region inference profile ID for Claude Sonnet 5, e.g. 'us.anthropic.claude-sonnet-5-...-v1:0'

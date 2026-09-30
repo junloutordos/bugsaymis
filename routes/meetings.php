@@ -1,0 +1,40 @@
+<?php
+
+use App\Http\Controllers\Meetings\MeetingAudioController;
+use App\Http\Controllers\Meetings\MeetingChunkController;
+use App\Http\Controllers\Meetings\MeetingController;
+use App\Http\Controllers\Meetings\MeetingExportController;
+use App\Http\Controllers\Meetings\MeetingMinutesController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Meeting Recorder & Minutes
+|--------------------------------------------------------------------------
+| Literal segments are declared BEFORE the {meeting} wildcard. Authorization is
+| MeetingPolicy (organizer / participants / Administrator), not permission strings.
+*/
+
+Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(function () {
+    Route::get('/', [MeetingController::class, 'index'])->name('index');
+    Route::get('/active', [MeetingController::class, 'active'])->name('active');
+    Route::get('/participants/search', [MeetingController::class, 'searchParticipants'])->name('participants.search');
+    Route::post('/', [MeetingController::class, 'store'])->name('store');
+
+    Route::prefix('{meeting}')->whereNumber('meeting')->group(function () {
+        Route::get('/', [MeetingController::class, 'show'])->name('show');
+        Route::post('/chunks', [MeetingChunkController::class, 'store'])->middleware('throttle:20,1,meeting-chunks')->name('chunks.store');
+        Route::post('/finish', [MeetingChunkController::class, 'finish'])->name('finish');
+        Route::post('/heartbeat', [MeetingChunkController::class, 'heartbeat'])->middleware('throttle:10,1,meeting-heartbeat')->name('heartbeat');
+        Route::get('/audio', [MeetingAudioController::class, 'show'])->name('audio');
+        Route::get('/export/pdf', [MeetingExportController::class, 'pdf'])->name('export.pdf');
+        Route::get('/export/docx', [MeetingExportController::class, 'docx'])->name('export.docx');
+        Route::post('/retry', [MeetingController::class, 'retry'])->name('retry');
+        Route::patch('/speakers', [MeetingController::class, 'updateSpeaker'])->name('speakers.update');
+        Route::patch('/minutes', [MeetingMinutesController::class, 'update'])->name('minutes.update');
+        Route::post('/minutes/regenerate', [MeetingMinutesController::class, 'regenerate'])->name('minutes.regenerate');
+        Route::post('/minutes/approve', [MeetingMinutesController::class, 'approve'])->name('minutes.approve');
+        Route::post('/minutes/revise', [MeetingMinutesController::class, 'revise'])->name('minutes.revise');
+        Route::patch('/action-items/{item}/done', [MeetingMinutesController::class, 'toggleActionItem'])->whereNumber('item')->name('action-items.toggle');
+    });
+});

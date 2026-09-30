@@ -34,7 +34,7 @@ mobile-native app recording, cross-meeting search/analytics, voice-print speaker
   (no SCP block). Filipino's language code is **`tl-PH`** (Tagalog); `fil-PH` is rejected. Multi-language
   identification (`en-US` + `tl-PH`) **works together with speaker diarization**; the output JSON carries
   `speaker_label` and `language_code` on every item. Synthetic-voice test only — real Taglish accuracy is
-  still unmeasured (quality gate, plan Task 12). Probe resources were deleted.
+  still unmeasured (quality gate, plan Task 13). Probe resources were deleted.
 - ffmpeg is **not** installed in the dev container (and is not added).
 - mPDF is installed; `phpoffice/phpword` is **not** and will be added in Phase 3 for Word export.
 
@@ -90,7 +90,7 @@ is false get a "use a current Chrome/Edge/Firefox/Safari 18.4+" notice; no ffmpe
   `(meeting_id, seq)` so retries are safe.
 - Unsent chunks persist in IndexedDB and retry with backoff; UI shows "N chunks pending" if offline.
 - Screen Wake Lock during recording; `beforeunload` guard; if the tab is closed, the server marks
-  the meeting `interrupted` after 10 min without chunks and still processes what it has.
+  the recording (`ended_reason = interrupted`) after 10 min without chunks and still processes what it has.
 - `POST meetings/{meeting}/finish {expected_chunks}` → `FinalizeMeetingJob` verifies all seq present;
   gaps are recorded (`gaps` JSON) and shown to the user rather than silently ignored.
 - Mic permission denied / no device / device unplugged are distinct, actionable UI states.
@@ -103,7 +103,7 @@ is false get a "use a current Chrome/Edge/Firefox/Safari 18.4+" notice; no ffmpe
   single `meetings/{id}/audio.webm`, then dispatches `TranscribeMeetingJob`.
 - Transcribe job in `ap-southeast-1`: speaker diarization (max 10), output JSON to our bucket.
   Language strategy: multi-language identification with `LanguageOptions = [en-US, tl-PH]` plus
-  diarization (verified accepted by the API). If the real-Taglish quality gate (plan Task 12) fails,
+  diarization (verified accepted by the API). If the real-Taglish quality gate (plan Task 13) fails,
   fallback is the organizer picking one primary language (`language_mode` = `en-US` | `tl-PH`) at start.
 - The job **polls with `release(30)`** (no long-held worker, no EventBridge dependency); failure sets
   `status=failed` with a retry button.
@@ -140,15 +140,16 @@ same content/sections as the PDF, generated to `sys_get_temp_dir()` and streamed
 ## 7. Data model (all additive; blue-green safe)
 
 - `meetings`: id, organizer_id (users), title, agenda, venue, language_mode, status
-  (`recording|interrupted|processing|ready|failed`), started_at, ended_at, duration_ms, chunk_count,
+  (`recording|processing|ready|failed`), stage (`stitching|transcribing|minutes`), started_at, ended_at,
+  ended_reason (`user_stop|interrupted`), last_chunk_at, duration_ms, chunk_count,
   gaps (json), audio_s3_key, audio_purge_after (date), consent_attested_at, transcribe_job_name,
-  error_message, timestamps.
-- `meeting_participants`: meeting_id, user_id, speaker_label (nullable), attended (bool).
+  speaker_names (json map `spk_0` → display name), error_message, timestamps.
+- `meeting_participants`: meeting_id, user_id.
 - `meeting_audio_chunks`: meeting_id, seq, s3_key, bytes, duration_ms; unique (meeting_id, seq).
 - `meeting_transcript_segments`: meeting_id, idx, speaker_label, start_ms, end_ms, text, confidence.
 - `meeting_minutes`: meeting_id, revision, status (`draft|approved`), content (json), generated_by
   (`ai|user`), approved_by, approved_at.
-- `meeting_action_items`: meeting_id, minutes_id, task, owner_id, due_date, done_at, source_ms.
+- `meeting_action_items`: meeting_id, minutes_id, task, owner_id, owner_name, due_date, done_at, source_ms.
 - `meeting_access_logs`: meeting_id, user_id, action (`view|audio|export`), created_at — DPA audit trail.
 
 Keys: all S3 keys under `meetings/{id}/…`, private, `Storage::disk('s3')` only.
@@ -178,7 +179,7 @@ Keys: all S3 keys under `meetings/{id}/…`, private, `Storage::disk('s3')` only
 
 Task 0 (spike, no product code) — **DONE 2026-09-30**: `StartTranscriptionJob` permitted; multi-language
 ID + diarization + `tl-PH` accepted; ffmpeg absent (dropped); Bedrock stays `us-east-1` (owner accepted).
-Outstanding: judging accuracy on a real Taglish recording = quality gate in Phase 2 (plan Task 12).
+Outstanding: judging accuracy on a real Taglish recording = quality gate in Phase 2 (plan Task 13).
 
 - **Phase 1 — Recorder & storage:** migrations, permissions seeder, chunk/finish endpoints, recorder
   composable + widget, meetings list/detail shell, audio proxy, sidebar nav entry (explicit task —

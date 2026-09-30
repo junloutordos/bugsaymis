@@ -18,6 +18,7 @@ import {
   DocumentCheckIcon,
   Cog6ToothIcon,
   ExclamationTriangleIcon,
+  MicrophoneIcon,
   UserGroupIcon,
   ChartBarIcon,
   CloudArrowUpIcon,
@@ -81,6 +82,12 @@ export const menuItems = [
     routeName: "dashboard",
     href: route("dashboard"),
     icon: HomeIcon,
+  },
+  {
+    label: "Meetings",
+    routeName: "meetings.index",
+    href: route("meetings.index"),
+    icon: MicrophoneIcon,
   },
   {
     label: "SOS Emergency",

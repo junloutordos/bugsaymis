@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Models\Meetings;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Meeting extends Model
+{
+    public const STATUS_RECORDING = 'recording';
+    public const STATUS_PROCESSING = 'processing';
+    public const STATUS_READY = 'ready';
+    public const STATUS_FAILED = 'failed';
+
+    protected $fillable = [
+        'organizer_id', 'title', 'agenda', 'venue', 'language_mode', 'status', 'stage',
+        'started_at', 'ended_at', 'ended_reason', 'last_chunk_at', 'duration_ms', 'chunk_count',
+        'gaps', 'audio_s3_key', 'audio_purge_after', 'consent_attested_at',
+        'transcribe_job_name', 'speaker_names', 'error_message',
+    ];
+
+    protected $casts = [
+        'started_at' => 'datetime',
+        'ended_at' => 'datetime',
+        'last_chunk_at' => 'datetime',
+        'consent_attested_at' => 'datetime',
+        'audio_purge_after' => 'date',
+        'gaps' => 'array',
+        'speaker_names' => 'array',
+        'duration_ms' => 'integer',
+        'chunk_count' => 'integer',
+    ];
+
+    public function organizer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'organizer_id');
+    }
+
+    public function participants(): HasMany
+    {
+        return $this->hasMany(MeetingParticipant::class);
+    }
+
+    public function attendees(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'meeting_participants', 'meeting_id', 'user_id');
+    }
+
+    public function chunks(): HasMany
+    {
+        return $this->hasMany(MeetingAudioChunk::class);
+    }
+
+    public function segments(): HasMany
+    {
+        return $this->hasMany(MeetingTranscriptSegment::class)->orderBy('idx');
+    }
+
+    public function minutes(): HasMany
+    {
+        return $this->hasMany(MeetingMinutes::class)->orderByDesc('revision');
+    }
+
+    public function actionItems(): HasMany
+    {
+        return $this->hasMany(MeetingActionItem::class);
+    }
+
+    /** Audio of a meeting whose minutes were never approved (or that failed) is deleted after this many days. */
+    public static function unapprovedPurgeDate(): string
+    {
+        return now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString();
+    }
+
+    /** Organizer, listed participants, and Administrators. */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isSuperAdmin()) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $q) use ($user) {
+            $q->where('organizer_id', $user->id)
+                ->orWhereHas('participants', fn (Builder $p) => $p->where('user_id', $user->id));
+        });
+    }
+
+    /** "spk_1" → renamed label if set, else "Speaker 2". */
+    public function speakerLabel(?string $raw): string
+    {
+        $raw = $raw ?: 'spk_0';
+        $names = $this->speaker_names ?? [];
+        if (! empty($names[$raw])) {
+            return $names[$raw];
+        }
+
+        return 'Speaker '.(((int) preg_replace('/\D/', '', $raw)) + 1);
+    }
+}
