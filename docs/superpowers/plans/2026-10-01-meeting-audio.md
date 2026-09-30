@@ -1643,8 +1643,7 @@ const ZOOM_GMT = /GMT(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/
 const GENERIC = /(\d{4})[-_.]?(\d{2})[-_.]?(\d{2})[ T_.-]+(\d{2})[-_.:]?(\d{2})[-_.:]?(\d{2})/
 
 const valid = (y, mo, d, h, mi, s, date) =>
-  y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && h < 24 && mi < 60 && s < 60 &&
-  date.getMonth?.() !== undefined && !Number.isNaN(date.getTime())
+  y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && h < 24 && mi < 60 && s < 60 && !Number.isNaN(date.getTime())
 
 export function detectRecordedAt(name, lastModified) {
   const z = ZOOM_GMT.exec(name)
@@ -1691,7 +1690,6 @@ export const toLocalInput = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-$
 export const fromLocalInput = (s) => new Date(s)
 ```
 
-Note: `valid()` has an odd `date.getMonth?.()` clause — drop it: `!Number.isNaN(date.getTime())` alone. (Write the final file without that clause.)
 
 `uploadParts.js`:
 
