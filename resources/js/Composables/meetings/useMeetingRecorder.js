@@ -4,6 +4,7 @@ import { createChunkQueue } from './meetingChunkQueue'
 import { chunkStore } from './chunkStore'
 import { audioConstraints } from './micDevices'
 import { mixStreams, tabMessage } from './captureMix'
+import { createIdleGuard } from './idleGuard'
 
 const CHUNK_MS = 30000
 const HEARTBEAT_MS = 60000
@@ -21,6 +22,8 @@ const errorMessage = ref('')
 const unfinished = ref(null)
 const justFinishedId = ref(null)
 const tabNotice = ref('')
+const idlePrompt = ref(false)
+const idleNotice = ref('')
 
 let recorder = null
 let stream = null
@@ -32,6 +35,7 @@ let analyser = null
 let levelTimer = null
 let tickTimer = null
 let wakeLock = null
+let idleGuard = null
 let seq = 0
 let activeMs = 0
 let lastTickAt = 0
@@ -132,11 +136,16 @@ function startTimers() {
       let sum = 0
       for (const v of buf) sum += ((v - 128) / 128) ** 2
       level.value = status.value === 'recording' ? Math.min(1, Math.sqrt(sum / buf.length) * 4) : 0
+      const verdict = idleGuard ? idleGuard.feed(level.value, status.value === 'recording') : 'ok'
+      idlePrompt.value = verdict === 'prompt'
+      if (verdict === 'stop') idleStop()
     }, 100)
   } catch (e) { /* the level meter is cosmetic */ }
 }
 
 function stopTimers() {
+  idleGuard = null
+  idlePrompt.value = false
   clearInterval(tickTimer)
   clearInterval(levelTimer)
   clearInterval(heartbeatTimer)
@@ -286,6 +295,15 @@ async function start({ deviceId = '', captureMeeting = false, ...details }) {
   })
   recorder.start(CHUNK_MS)
 
+  // "Still recording?" after a long silence. Starts with the defaults; the admin-configured values replace them
+  // as soon as they arrive (non-blocking, so a slow response never delays the recording).
+  idleNotice.value = ''
+  idlePrompt.value = false
+  idleGuard = createIdleGuard({ idleMs: 15 * 60000, graceMs: 2 * 60000 })
+  axios.get(route('meetings.quota'))
+    .then(({ data }) => { if (idleGuard) idleGuard = createIdleGuard({ idleMs: data.idle_minutes * 60000, graceMs: data.idle_grace_minutes * 60000 }) })
+    .catch(() => { /* keep the defaults */ })
+
   status.value = 'recording'
   holdRecorderLock()
   startTimers()
@@ -377,12 +395,24 @@ async function finishUnfinished() {
   }
 }
 
-const dismissFinished = () => { justFinishedId.value = null }
+const dismissFinished = () => { justFinishedId.value = null; idleNotice.value = '' }
+
+async function idleStop() {
+  idleGuard = null
+  idlePrompt.value = false
+  const id = await stop()
+  if (id) idleNotice.value = 'The recording stopped automatically after a long silence. Everything recorded so far was saved.'
+}
+
+function confirmStillHere() {
+  idleGuard?.confirm()
+  idlePrompt.value = false
+}
 const dismissError = () => { errorMessage.value = ''; if (status.value === 'error') status.value = 'idle' }
 
 export function useMeetingRecorder() {
   return {
-    status, meetingId, elapsedMs, level, pendingChunks, errorMessage, unfinished, justFinishedId, tabNotice,
+    status, meetingId, elapsedMs, level, pendingChunks, errorMessage, unfinished, justFinishedId, tabNotice, idlePrompt, idleNotice, confirmStillHere,
     isSupported, start, pause, resume, stop, recover, finishUnfinished, dismissFinished, dismissError,
   }
 }
