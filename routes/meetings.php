@@ -7,6 +7,7 @@ use App\Http\Controllers\Meetings\MeetingExportController;
 use App\Http\Controllers\Meetings\MeetingMinutesController;
 use App\Http\Controllers\Meetings\MeetingQuotaController;
 use App\Http\Controllers\Meetings\MeetingUploadController;
+use App\Http\Controllers\Meetings\MeetingUsageController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,6 +23,8 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
     Route::get('/active', [MeetingController::class, 'active'])->name('active');
     Route::get('/participants/search', [MeetingController::class, 'searchParticipants'])->name('participants.search');
     Route::post('/', [MeetingController::class, 'store'])->name('store');
+    Route::get('/usage', [MeetingUsageController::class, 'index'])->middleware('permission:meetings.usage.view|meetings.settings.manage')->name('usage');
+    Route::patch('/settings', [MeetingUsageController::class, 'update'])->middleware('permission:meetings.settings.manage')->name('settings.update');
     Route::get('/quota', [MeetingQuotaController::class, 'show'])->name('quota');
     Route::post('/uploads', [MeetingUploadController::class, 'store'])->name('uploads.store');
 
