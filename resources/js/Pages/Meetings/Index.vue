@@ -16,6 +16,7 @@ const STATUS = {
   processing: { label: 'Processing', cls: 'bg-amber-50 text-amber-700' },
   ready: { label: 'Ready', cls: 'bg-emerald-50 text-emerald-700' },
   failed: { label: 'Failed', cls: 'bg-slate-100 text-slate-700' },
+  pending: { label: 'Awaiting confirmation', cls: 'bg-sky-50 text-sky-700' },
 }
 
 const filtered = computed(() =>

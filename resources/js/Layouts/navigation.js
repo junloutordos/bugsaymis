@@ -2370,4 +2370,11 @@ export const menuItems = [
     icon: MicrophoneIcon,
     tag: "Preview",
   },
+  {
+    label: "Meeting usage",
+    routeName: "meetings.usage",
+    href: route("meetings.usage"),
+    icon: ChartBarIcon,
+    permissions: ["meetings.usage.view", "meetings.settings.manage"],
+  },
 ];

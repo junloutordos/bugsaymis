@@ -21,6 +21,8 @@ const TABS = computed(() => [{ key: 'minutes', label: 'Minutes' }, { key: 'overv
 const seek = (ms) => player.value?.seek(ms)
 
 const STAGE_TEXT = { stitching: 'Assembling the recording…', transcribing: 'Transcribing the audio…', minutes: 'Drafting the minutes…' }
+const transcribe = () => router.post(route('meetings.transcribe', props.meeting.id), {}, { preserveScroll: true })
+const fmtDay = (d) => new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 const processing = computed(() => props.meeting.status === 'processing')
 
 const fmtFull = (d) => new Date(d).toLocaleString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -63,6 +65,13 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
       </div>
       <div v-else-if="meeting.status === 'failed'" class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
         <ExclamationTriangleIcon class="mt-0.5 h-5 w-5 shrink-0" /> {{ meeting.error_message || 'Processing failed.' }}
+      </div>
+      <div v-else-if="meeting.status === 'pending'" class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-4 text-sm text-sky-900">
+        <p class="font-semibold">Transcription needs your confirmation</p>
+        <p class="mt-1">This recording is about {{ fmtDur(meeting.duration_ms || 0) }}. Transcribing it uses about {{ meeting.billable_minutes }} of the campus's monthly minutes (≈ ₱{{ meeting.estimated_cost_php }}).
+          <template v-if="meeting.audio_purge_after">If you do nothing, the audio is deleted on {{ fmtDay(meeting.audio_purge_after) }}.</template></p>
+        <p v-if="meeting.quota_note" class="mt-1 text-amber-800">{{ meeting.quota_note }}</p>
+        <button v-if="meeting.can_confirm" type="button" class="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="transcribe">Transcribe now</button>
       </div>
       <div v-else-if="meeting.status === 'recording'" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">This meeting is being recorded.</div>
       <div v-if="meeting.ended_reason === 'interrupted'" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Recording ended unexpectedly; the audio that was received was processed.</div>
