@@ -78,4 +78,27 @@ class DTRServiceLunchWindowTest extends TestCase
 
         $this->assertSame(10.0, (float) $r['late']);
     }
+
+    public function test_pm_typo_lunch_with_no_valid_replacement_is_not_charged_against_a_guessed_window(): void
+    {
+        // 22:50-23:50 is really a 10:50-11:50 lunch typed on the wrong AM/PM half.
+        $r = $this->compute('07:30', '16:30', '22:50', '23:50', ['07:25', '10:55', '11:50', '16:35']);
+
+        $this->assertSame(0.0, (float) $r['late']);
+        $this->assertSame(0.0, (float) $r['undertime']);
+    }
+
+    public function test_afternoon_only_shift_is_late_against_its_scheduled_time_in(): void
+    {
+        $r = $this->compute('13:00', '16:00', null, null, ['13:06', '16:02']);
+
+        $this->assertSame(6.0, (float) $r['late']);
+    }
+
+    public function test_afternoon_only_shift_with_a_stray_lunch_entry_is_late_against_time_in(): void
+    {
+        $r = $this->compute('13:00', '16:00', '12:00', '13:00', ['13:14', '16:02']);
+
+        $this->assertSame(14.0, (float) $r['late']);
+    }
 }
