@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Head, useForm, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
@@ -8,7 +8,11 @@ import AppTextarea from '@/Components/AppTextarea.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppButton from '@/Components/AppButton.vue'
 import StudentSearchInput from '@/Components/StudentSearchInput.vue'
-import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, PaperClipIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import {
+  DISCIPLINE_FILE_ACCEPT, DISCIPLINE_MAX_FILES, DISCIPLINE_MAX_TOTAL,
+  prepareDisciplineFile, readAsDataUri, formatSize, annexLabel,
+} from '@/Composables/useDisciplineFiles.js'
 
 const props = defineProps({ offenses: Array })
 
@@ -22,10 +26,38 @@ const form = useForm({
   place: '',
   other_witnesses: '',
   narrative: '',
-  attachments_note: '',
   interventions_done: '',
   is_bullying: false,
+  files: [],
 })
+
+// Picked files kept as File objects for preview; encoded to base64 JSON on submit (Cloudflare blocks multipart)
+const picked = ref([])
+const fileError = ref('')
+const fileInput = ref(null)
+
+const preparing = ref(false)
+async function onPick(e) {
+  fileError.value = ''
+  preparing.value = true
+  try {
+    for (const f of Array.from(e.target.files || [])) {
+      if (picked.value.length >= DISCIPLINE_MAX_FILES) { fileError.value = `You can attach up to ${DISCIPLINE_MAX_FILES} files. Add more from the case page after filing.`; break }
+      const { file, error } = await prepareDisciplineFile(f)
+      if (error) { fileError.value = error; continue }
+      if (picked.value.reduce((n, x) => n + x.file.size, 0) + file.size > DISCIPLINE_MAX_TOTAL) { fileError.value = 'Total attachment size must not exceed 14 MB.'; continue }
+      picked.value.push({ file, caption: '', url: file.type.startsWith('image/') ? URL.createObjectURL(file) : null })
+    }
+  } finally {
+    preparing.value = false
+    if (fileInput.value) fileInput.value.value = ''
+  }
+}
+function removePicked(i) {
+  const [x] = picked.value.splice(i, 1)
+  if (x?.url) URL.revokeObjectURL(x.url)
+  fileError.value = ''
+}
 
 const offensesByLevel = computed(() => {
   const g = { 1: [], 2: [], 3: [] }
@@ -38,7 +70,17 @@ function onOffenseChange() {
   if (o) form.offense_level = o.level
 }
 
-function submit() {
+async function submit() {
+  if (picked.value.some(x => !x.caption.trim())) {
+    fileError.value = 'Describe each attachment (caption) so it can be identified in the printed report.'
+    return
+  }
+  try {
+    form.files = await Promise.all(picked.value.map(async x => ({ name: x.file.name, caption: x.caption.trim(), data: await readAsDataUri(x.file) })))
+  } catch {
+    fileError.value = 'Could not read one of the selected files. Remove it and try again.'
+    return
+  }
   form.post(route('discipline.cases.store'), { preserveScroll: true })
 }
 </script>
@@ -108,12 +150,35 @@ function submit() {
           />
 
           <div>
-            <AppTextarea
-              v-model="form.attachments_note"
-              :rows="2"
-              label="Attachments (enumerate pictures/documents, if any)"
-            />
-            <p class="text-xs text-slate-400 mt-1">You can upload the actual files after filing, from the case page.</p>
+            <div class="flex items-center justify-between">
+              <label class="block text-xs font-medium text-slate-600">Attach photos / files</label>
+              <label class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 cursor-pointer">
+                <PaperClipIcon class="w-4 h-4" /> {{ preparing ? 'Preparing…' : 'Add files' }}
+                <input ref="fileInput" type="file" multiple :accept="DISCIPLINE_FILE_ACCEPT" class="hidden" :disabled="preparing" @change="onPick" />
+              </label>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Up to {{ DISCIPLINE_MAX_FILES }} files, 5 MB each (JPG, PNG, WEBP, HEIC, PDF, DOCX, XLSX). Photos are optimised automatically. Each file becomes an Annex in the printed report. You can cite it in your narrative (e.g. “see Annex A”).</p>
+            <ul v-if="picked.length" class="mt-2 space-y-2">
+              <li v-for="(x, i) in picked" :key="i" class="rounded-lg border border-slate-200 px-3 py-2 text-sm space-y-2">
+                <div class="flex items-center gap-3">
+                  <span class="shrink-0 rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">Annex {{ annexLabel(i + 1) }}</span>
+                  <img v-if="x.url" :src="x.url" alt="" class="w-10 h-10 rounded object-cover" />
+                  <PaperClipIcon v-else class="w-5 h-5 text-slate-400" />
+                  <span class="flex-1 truncate text-slate-700">{{ x.file.name }}</span>
+                  <span class="text-xs text-slate-400">{{ formatSize(x.file.size) }}</span>
+                  <button type="button" class="text-slate-400 hover:text-rose-600" aria-label="Remove file" @click="removePicked(i)">
+                    <XMarkIcon class="w-4 h-4" />
+                  </button>
+                </div>
+                <input v-model="x.caption" type="text" maxlength="255" required
+                       placeholder="What does this show? (required) e.g. Broken window, photographed 10:40 AM"
+                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </li>
+            </ul>
+            <p v-if="fileError || form.errors.files" class="text-xs text-rose-600 mt-1">{{ fileError || form.errors.files }}</p>
+            <template v-for="(msg, key) in form.errors" :key="key">
+              <p v-if="String(key).startsWith('files.')" class="text-xs text-rose-600 mt-1">{{ msg }}</p>
+            </template>
           </div>
 
           <AppTextarea

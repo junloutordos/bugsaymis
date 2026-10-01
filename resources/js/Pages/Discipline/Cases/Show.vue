@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -11,6 +11,7 @@ import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
+import { DISCIPLINE_FILE_ACCEPT, prepareDisciplineFile, readAsDataUri, formatSize } from '@/Composables/useDisciplineFiles.js'
 import {
   ArrowLeftIcon, PrinterIcon, PaperClipIcon, TrashIcon, CheckCircleIcon,
 } from '@heroicons/vue/24/outline'
@@ -20,10 +21,11 @@ const props = defineProps({
   student: Object,
   offenses: Array,
   canManage: Boolean,
+  canEditAttachments: Boolean,
   hasPin: Boolean,
 })
 
-const c = ref(props.case)
+const c = computed(() => props.case)
 
 const statusColor = (s) => ({
   filed: 'amber',
@@ -93,28 +95,60 @@ async function cancelCase() {
 
 // ── Attachments (base64 → JSON, Cloudflare-safe) ──────────────────────────────
 const uploading = ref(false)
+const preparing = ref(false)
+const uploadError = ref('')
 const fileInput = ref(null)
+const pending = ref([]) // [{ file, caption }]
+
 async function onFile(e) {
-  const file = e.target.files?.[0]
-  if (!file) return
-  uploading.value = true
+  uploadError.value = ''
+  preparing.value = true
   try {
-    const dataUri = await new Promise((resolve, reject) => {
-      const r = new FileReader()
-      r.onload = () => resolve(r.result)
-      r.onerror = reject
-      r.readAsDataURL(file)
-    })
-    await axios.post(route('discipline.cases.attachments.store', c.value.id), {
-      file_base64: dataUri, file_name: file.name,
-    })
-    router.reload({ only: ['case'] })
-  } catch (err) {
-    alert(err?.response?.data?.message || 'Upload failed.')
+    for (const f of Array.from(e.target.files || [])) {
+      const { file, error } = await prepareDisciplineFile(f)
+      if (error) { uploadError.value = error; continue }
+      pending.value.push({ file, caption: '' })
+    }
   } finally {
-    uploading.value = false
+    preparing.value = false
     if (fileInput.value) fileInput.value.value = ''
   }
+}
+
+async function uploadPending() {
+  if (pending.value.some(x => !x.caption.trim())) {
+    uploadError.value = 'Describe each attachment (caption) so it can be identified in the printed report.'
+    return
+  }
+  uploadError.value = ''
+  uploading.value = true
+  try {
+    for (const x of [...pending.value]) {
+      try {
+        await axios.post(route('discipline.cases.attachments.store', c.value.id), {
+          file_base64: await readAsDataUri(x.file), file_name: x.file.name, caption: x.caption.trim(),
+        })
+        pending.value = pending.value.filter(p => p !== x)
+      } catch (err) {
+        const d = err?.response?.data
+        uploadError.value = d?.errors?.file_base64?.[0] || d?.errors?.caption?.[0] || d?.message || `Upload failed for "${x.file.name}".`
+        break
+      }
+    }
+    router.reload({ only: ['case'] })
+  } finally {
+    uploading.value = false
+  }
+}
+
+const editingId = ref(null)
+const editCaption = ref('')
+function startEdit(a) { editingId.value = a.id; editCaption.value = a.caption || '' }
+function saveCaption(a) {
+  if (!editCaption.value.trim()) return
+  router.put(route('discipline.cases.attachments.update', [c.value.id, a.id]), { caption: editCaption.value.trim() }, {
+    preserveScroll: true, onSuccess: () => { editingId.value = null },
+  })
 }
 async function deleteAttachment(a) {
   const ok = await confirmDelete('Remove this attachment?')
@@ -289,17 +323,40 @@ function printPdf() {
       <!-- Attachments -->
       <AppCard title="Attachments">
         <template #header>
-          <label class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 cursor-pointer">
-            <PaperClipIcon class="w-4 h-4" /> {{ uploading ? 'Uploading…' : 'Upload' }}
-            <input ref="fileInput" type="file" class="hidden" @change="onFile" :disabled="uploading" />
+          <label v-if="canEditAttachments" class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 cursor-pointer">
+            <PaperClipIcon class="w-4 h-4" /> {{ uploading ? 'Uploading…' : preparing ? 'Preparing…' : 'Add file' }}
+            <input ref="fileInput" type="file" multiple :accept="DISCIPLINE_FILE_ACCEPT" class="hidden" @change="onFile" :disabled="uploading || preparing" />
           </label>
         </template>
+        <p v-if="uploadError" class="text-xs text-rose-600 mb-2">{{ uploadError }}</p>
+        <div v-if="pending.length" class="mb-3 space-y-2">
+          <div v-for="(x, i) in pending" :key="i" class="rounded-lg border border-slate-200 p-2 space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <span class="truncate text-slate-700">{{ x.file.name }} <span class="text-xs text-slate-400">{{ formatSize(x.file.size) }}</span></span>
+              <button type="button" class="text-xs text-slate-400 hover:text-rose-600" @click="pending.splice(i, 1)">Remove</button>
+            </div>
+            <input v-model="x.caption" type="text" maxlength="255" placeholder="What does this show? (required)"
+                   class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <AppButton :loading="uploading" @click="uploadPending">Upload {{ pending.length }} file{{ pending.length > 1 ? 's' : '' }}</AppButton>
+        </div>
         <ul v-if="c.attachments?.length" class="space-y-2">
-          <li v-for="a in c.attachments" :key="a.id" class="flex items-center justify-between text-sm border-b border-slate-50 pb-2 last:border-0">
-            <a :href="route('discipline.cases.attachments.show', [c.id, a.id])" target="_blank" class="text-indigo-600 hover:underline">{{ a.file_name }}</a>
-            <AppIconButton label="Remove attachment" variant="danger" size="sm" @click="deleteAttachment(a)">
+          <li v-for="a in c.attachments" :key="a.id" class="flex flex-wrap items-center justify-between text-sm border-b border-slate-50 pb-2 last:border-0">
+            <a :href="route('discipline.cases.attachments.show', [c.id, a.id])" target="_blank" class="flex items-center gap-3 text-indigo-600 hover:underline min-w-0">
+              <img v-if="a.mime_type?.startsWith('image/')" :src="route('discipline.cases.attachments.show', [c.id, a.id])" alt="" class="w-10 h-10 rounded object-cover shrink-0" loading="lazy" />
+              <span class="shrink-0 rounded bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">Annex {{ a.annex_label }}</span>
+              <span class="truncate">{{ a.caption || a.file_name }}</span>
+            </a>
+            <button v-if="canEditAttachments && editingId !== a.id" type="button" class="text-xs text-slate-400 hover:text-indigo-600 ml-2" @click="startEdit(a)">Edit caption</button>
+            <AppIconButton v-if="canEditAttachments" label="Remove attachment" variant="danger" size="sm" @click="deleteAttachment(a)">
               <TrashIcon class="w-4 h-4" />
             </AppIconButton>
+            <div v-if="editingId === a.id" class="w-full mt-2 flex gap-2">
+              <input v-model="editCaption" type="text" maxlength="255" @keyup.enter="saveCaption(a)"
+                     class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <AppButton size="sm" @click="saveCaption(a)">Save</AppButton>
+              <AppButton size="sm" variant="secondary" @click="editingId = null">Cancel</AppButton>
+            </div>
           </li>
         </ul>
         <p v-else class="text-sm text-slate-400">No attachments.</p>

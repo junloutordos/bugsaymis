@@ -11,6 +11,8 @@ class DisciplineCaseAttachment extends Model
     protected $fillable = [
         'discipline_case_id',
         'file_name',
+        'annex_label',
+        'caption',
         'file_path',
         'mime_type',
         'file_size',

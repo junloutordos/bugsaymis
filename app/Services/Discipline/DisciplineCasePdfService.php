@@ -5,6 +5,8 @@ namespace App\Services\Discipline;
 use App\Models\Discipline\DisciplineCase;
 use App\Models\DigitalSignature;
 use App\Services\DigitalSignatureService;
+use App\Services\Discipline\AnnexImagePreparer;
+use Illuminate\Support\Facades\Storage;
 use Mpdf\Mpdf;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -17,6 +19,8 @@ class DisciplineCasePdfService
     public function __construct(
         private StudentResolver $students,
         private DigitalSignatureService $sig,
+        private DisciplineAttachmentService $attachmentService,
+        private AnnexImagePreparer $imagePreparer,
     ) {}
 
     public function stream(DisciplineCase $case): StreamedResponse
@@ -31,6 +35,32 @@ class DisciplineCasePdfService
             'Content-Disposition' => 'inline; filename="' . $filename . '"',
             'Content-Length'      => strlen($pdfBytes),
         ]);
+    }
+
+    /** @return array<int, array{label:string,caption:string,file_name:string,uploaded_at:?string,image:?string}> */
+    private function buildAnnexes(DisciplineCase $case): array
+    {
+        $this->attachmentService->ensureLabels($case);
+        $case->load('attachments');
+
+        return $case->attachments->map(function ($a) {
+            $image = null;
+            if (str_starts_with((string) $a->mime_type, 'image/')) {
+                try {
+                    $image = $this->imagePreparer->toJpegDataUri(Storage::disk('s3')->get($a->file_path));
+                } catch (\Throwable $e) {
+                    logger()->warning('Annex image skipped in PDF', ['attachment' => $a->id, 'error' => $e->getMessage()]);
+                }
+            }
+
+            return [
+                'label'       => $a->annex_label,
+                'caption'     => (string) $a->caption,
+                'file_name'   => $a->file_name,
+                'uploaded_at' => $a->created_at?->format('F j, Y g:i A'),
+                'image'       => $image,
+            ];
+        })->all();
     }
 
     private function buildPdfBytes(DisciplineCase $case): string
@@ -68,7 +98,10 @@ class DisciplineCasePdfService
             $documentQr = base64_encode($this->sig->generateQrSvg($digitalSigs->first()->verification_token, 110));
         }
 
+        $annexes = $this->buildAnnexes($case);
+
         $html = view('discipline.anecdotal-report', [
+            'annexes'      => $annexes,
             'case'         => $case,
             'student'      => $student,
             'receivedSig'  => $receivedSig,

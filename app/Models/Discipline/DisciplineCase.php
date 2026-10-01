@@ -85,7 +85,7 @@ class DisciplineCase extends Model
 
     public function attachments(): HasMany
     {
-        return $this->hasMany(DisciplineCaseAttachment::class);
+        return $this->hasMany(DisciplineCaseAttachment::class)->orderBy('id');
     }
 
     public function interventions(): HasMany
