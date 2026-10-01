@@ -298,15 +298,15 @@ class DTRService
             ),
             'time_in_pm' => $this->arrivalSummary(
                 $actual,
-                $schedule->getLunchEnd($date)
-                    ? Carbon::parse($date . ' ' . $schedule->getLunchEnd($date))
+                $this->lunchEnd($date, $schedule)
+                    ? Carbon::parse($date . ' ' . $this->lunchEnd($date, $schedule))
                     : Carbon::parse($date)->startOfDay()->addMinutes($breakMinutes + 30),
                 0 // no grace on returning from lunch
             ),
             'time_out_am' => $this->departureSummary(
                 $actual,
-                $schedule->getLunchStart($date)
-                    ? Carbon::parse($date . ' ' . $schedule->getLunchStart($date))
+                $this->lunchStart($date, $schedule)
+                    ? Carbon::parse($date . ' ' . $this->lunchStart($date, $schedule))
                     : Carbon::parse($date)->startOfDay()->addMinutes($breakMinutes - 30)
             ),
             'time_out_pm' => $this->departureSummary(
@@ -1000,6 +1000,85 @@ class DTRService
         return [$timeInAm, $timeOutAm, $timeInPm, $timeOutPm];
     }
 
+    /** @var array<string, ?array{0: string, 1: string}> */
+    private array $lunchWindowCache = [];
+
+    private function lunchStart(string $dateStr, ?EmployeeSchedule $schedule): ?string
+    {
+        return $this->lunchWindow($dateStr, $schedule)[0] ?? null;
+    }
+
+    private function lunchEnd(string $dateStr, ?EmployeeSchedule $schedule): ?string
+    {
+        return $this->lunchWindow($dateStr, $schedule)[1] ?? null;
+    }
+
+    /**
+     * The approved lunch window [start, end] ("H:i:s") for a date, or null when
+     * none can be trusted (callers then use the shift-midpoint ±30 min rule).
+     *
+     * The schedule's own lunch is used only if it is sane — both ends set,
+     * end after start, at most 3 h, and inside the shift. A malformed entry
+     * (e.g. an AM/PM typo like 12:00–01:46) would otherwise charge hundreds of
+     * minutes of late/undertime. In that case, or when the schedule has no
+     * lunch, the faculty member's teacher_official_times lunch for that
+     * weekday is the fallback.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private function lunchWindow(string $dateStr, ?EmployeeSchedule $schedule): ?array
+    {
+        if (! $schedule || $schedule->isOvernightShift($dateStr)) {
+            return null;
+        }
+
+        $key = ($schedule->id ?? spl_object_id($schedule)) . '|' . $schedule->user_id . '|' . $dateStr;
+        if (array_key_exists($key, $this->lunchWindowCache)) {
+            return $this->lunchWindowCache[$key];
+        }
+
+        $in  = $schedule->getTimeIn($dateStr);
+        $out = $schedule->getTimeOut($dateStr);
+
+        $window = null;
+        $candidate = [$schedule->getLunchStart($dateStr), $schedule->getLunchEnd($dateStr)];
+        if ($this->isSaneLunch($candidate[0], $candidate[1], $in, $out)) {
+            $window = $candidate;
+        } elseif ($schedule->user_id) {
+            $official = \App\Models\FacultyLoading\TeacherOfficialTime::where('user_id', $schedule->user_id)
+                ->where('day_of_week', Carbon::parse($dateStr)->format('l'))
+                ->first();
+            if ($official && $this->isSaneLunch($official->lunch_start, $official->lunch_end, $in, $out)) {
+                $window = [$official->lunch_start, $official->lunch_end];
+            }
+        }
+
+        return $this->lunchWindowCache[$key] = $window;
+    }
+
+    private function isSaneLunch(?string $start, ?string $end, ?string $in, ?string $out): bool
+    {
+        if (! $start || ! $end) {
+            return false;
+        }
+
+        $s = $this->timeStrToMinutes($start);
+        $e = $this->timeStrToMinutes($end);
+        if ($e <= $s || $e - $s > 180) {
+            return false;
+        }
+
+        if ($in && $out) {
+            $i = $this->timeStrToMinutes($in);
+            $o = $this->timeStrToMinutes($out);
+            if ($o > $i && ($s < $i || $e > $o)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * Noon break midpoint in minutes from midnight.
      * Used to:
@@ -1020,8 +1099,8 @@ class DTRService
 
         if ($schedule) {
             // If explicit lunch times are configured, return their midpoint
-            $lunchStart = $schedule->getLunchStart($dateStr);
-            $lunchEnd   = $schedule->getLunchEnd($dateStr);
+            $lunchStart = $this->lunchStart($dateStr, $schedule);
+            $lunchEnd   = $this->lunchEnd($dateStr, $schedule);
             if ($lunchStart && $lunchEnd) {
                 return intdiv(
                     $this->timeStrToMinutes($lunchStart) + $this->timeStrToMinutes($lunchEnd),
@@ -1054,8 +1133,8 @@ class DTRService
             return 60;
         }
 
-        $lunchStart = $schedule->getLunchStart($dateStr);
-        $lunchEnd   = $schedule->getLunchEnd($dateStr);
+        $lunchStart = $this->lunchStart($dateStr, $schedule);
+        $lunchEnd   = $this->lunchEnd($dateStr, $schedule);
 
         if ($lunchStart && $lunchEnd) {
             $duration = $this->timeStrToMinutes($lunchEnd) - $this->timeStrToMinutes($lunchStart);
@@ -1183,7 +1262,7 @@ class DTRService
         // otherwise fall back to break midpoint + 30 min (e.g. 12:30+30 = 13:00).
         // Skip for overnight shifts — they have no lunch break.
         if ($timeInPm && (! $schedule || ! $schedule->isOvernightShift($dateStr))) {
-            $configuredLunchEnd = $schedule->getLunchEnd($dateStr);
+            $configuredLunchEnd = $this->lunchEnd($dateStr, $schedule);
             $lunchEnd = $configuredLunchEnd
                 ? Carbon::parse($dateStr . ' ' . $configuredLunchEnd)
                 : Carbon::parse($dateStr)->startOfDay()->addMinutes($breakMinutes + 30);
@@ -1220,7 +1299,7 @@ class DTRService
         // otherwise fall back to break midpoint − 30 min (e.g. 12:30−30 = 12:00).
         // Skip for overnight shifts — they have no lunch break.
         if ($timeOutAm && (! $schedule || ! $schedule->isOvernightShift($dateStr))) {
-            $configuredLunchStart = $schedule->getLunchStart($dateStr);
+            $configuredLunchStart = $this->lunchStart($dateStr, $schedule);
             $lunchStart = $configuredLunchStart
                 ? Carbon::parse($dateStr . ' ' . $configuredLunchStart)
                 : Carbon::parse($dateStr)->startOfDay()->addMinutes($breakMinutes - 30);
