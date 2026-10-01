@@ -464,6 +464,7 @@ function formatSg(user) {
                 <th :class="TH">Name</th>
                 <th :class="TH">Sex</th>
                 <th v-if="!isEmployeesPage" :class="TH">Email</th>
+                <th v-if="!isEmployeesPage" :class="TH">Biometric ID</th>
                 <th v-if="isEmployeesPage" :class="TH">Emp. No.</th>
                 <th :class="TH">Position</th>
                 <th :class="TH">Division</th>
@@ -490,6 +491,7 @@ function formatSg(user) {
                   </div>
                 </td>
                 <td v-if="!isEmployeesPage" :class="TD">{{ user.email }}</td>
+                <td v-if="!isEmployeesPage" :class="TD_MONO">{{ user.badge_id ?? '—' }}</td>
                 <td v-if="isEmployeesPage" :class="TD_MONO">{{ user.employee_idno_new ?? '—' }}</td>
                 <td :class="TD">{{ user.position ?? '—' }}</td>
                 <td class="px-4 py-3 text-xs text-slate-700">{{ user.division?.division_name ?? '—' }}</td>
@@ -554,7 +556,7 @@ function formatSg(user) {
                 </td>
               </tr>
               <tr v-if="displayedUsers.length === 0">
-                <td :colspan="isEmployeesPage ? 9 : 9" class="py-16 text-center text-slate-400 text-sm">
+                <td :colspan="isEmployeesPage ? 9 : 10" class="py-16 text-center text-slate-400 text-sm">
                   No employees found matching the selected filters.
                 </td>
               </tr>
