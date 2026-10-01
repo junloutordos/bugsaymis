@@ -22,6 +22,7 @@ const props = defineProps({
   schoolYear:           { type: Object, default: null },
   canManageExamWindows: { type: Boolean, default: false },
   examWindows:          { type: Array, default: () => [] },
+  quarterCalendar:      { type: Array, default: () => [] },
 })
 
 const selectedSection = ref(props.sectionId)
@@ -88,6 +89,43 @@ const examWindowForm = ref(
   })
 )
 const savingExamWindow = ref(null)
+
+// ── Quarter calendar (admin-only) — drives which quarter ILA dates are generated into ──
+const quarterCalForm = ref(
+  [1, 2, 3, 4].map(q => {
+    const existing = props.quarterCalendar.find(r => r.quarter === q)
+    return { quarter: q, start_date: existing?.start_date ?? '', end_date: existing?.end_date ?? '', id: existing?.id ?? null }
+  })
+)
+const savingQuarterCal = ref(null)
+
+async function saveQuarterCal(row) {
+  savingQuarterCal.value = row.quarter
+  try {
+    const { data } = await axios.put(route('school-year-quarters.upsert'), {
+      school_year_id: props.schoolYear.id, quarter: row.quarter,
+      start_date: row.start_date || null, end_date: row.end_date || null,
+    })
+    row.id = data.data.id
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message, showConfirmButton: false, timer: 2000 })
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message ?? 'Failed to save quarter dates.', 'error')
+  } finally {
+    savingQuarterCal.value = null
+  }
+}
+
+async function clearQuarterCal(row) {
+  savingQuarterCal.value = row.quarter
+  try {
+    await axios.delete(route('school-year-quarters.destroy', row.id))
+    row.id = null; row.start_date = ''; row.end_date = ''
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message ?? 'Failed to clear quarter dates.', 'error')
+  } finally {
+    savingQuarterCal.value = null
+  }
+}
 
 async function saveExamWindow(row) {
   if (!row.start_date || !row.end_date) return
@@ -164,7 +202,7 @@ function remainingColor(remaining) {
         subtitle="Section-wide view of plotted assessments against the daily and weekly WAT limits.">
         <template #actions>
           <AppButton v-if="canManageExamWindows" variant="secondary" @click="showExamWindows = !showExamWindows">
-            <Cog6ToothIcon class="w-4 h-4" /> Quarter Exam Windows
+            <Cog6ToothIcon class="w-4 h-4" /> Quarter Dates &amp; Exam Windows
           </AppButton>
           <AppButton v-if="canReview" variant="secondary" @click="router.get(route('class-records.wat.review', { week: selectedWeek }))">
             <ClipboardDocumentCheckIcon class="w-4 h-4" /> Review All Sections
@@ -199,6 +237,35 @@ function remainingColor(remaining) {
                 Save
               </AppButton>
               <AppButton v-if="row.id" size="sm" variant="secondary" @click="clearExamWindow(row)">Clear</AppButton>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quarter calendar (admin-only) -->
+      <div v-if="canManageExamWindows && showExamWindows" class="bg-white rounded-xl border border-slate-100 p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-800">Quarter Calendar — SY {{ schoolYear?.name }}</h3>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Decides which quarter auto-generated ILA dates go into. Leave a side blank if it isn't known yet; a quarter with no end date stays open until the next quarter's start date is set.
+          </p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div v-for="row in quarterCalForm" :key="row.quarter" class="rounded-lg border border-slate-200 p-3 space-y-2">
+            <p class="text-xs font-semibold text-slate-700">Quarter {{ row.quarter }}</p>
+            <div class="flex items-center gap-1">
+              <input v-model="row.start_date" type="date"
+                class="w-full rounded border border-slate-200 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-400" />
+              <span class="text-slate-300 text-xs">–</span>
+              <input v-model="row.end_date" type="date"
+                class="w-full rounded border border-slate-200 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-400" />
+            </div>
+            <div class="flex gap-1.5">
+              <AppButton size="sm" :loading="savingQuarterCal === row.quarter"
+                :disabled="!row.start_date && !row.end_date" @click="saveQuarterCal(row)">
+                Save
+              </AppButton>
+              <AppButton v-if="row.id" size="sm" variant="secondary" @click="clearQuarterCal(row)">Clear</AppButton>
             </div>
           </div>
         </div>

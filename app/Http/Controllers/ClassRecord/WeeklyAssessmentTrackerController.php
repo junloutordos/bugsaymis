@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ClassRecord;
 use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\QuarterExamWindow;
+use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\ClassRecord\WatReview;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\Designation;
@@ -80,6 +81,9 @@ class WeeklyAssessmentTrackerController extends Controller
             'canManageExamWindows' => $isAdmin,
             'examWindows' => $isAdmin
                 ? QuarterExamWindow::where('school_year_id', $sy->id)->orderBy('quarter')->get()
+                : [],
+            'quarterCalendar' => $isAdmin
+                ? SchoolYearQuarter::where('school_year_id', $sy->id)->orderBy('quarter')->get()
                 : [],
         ]);
     }

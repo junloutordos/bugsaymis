@@ -2811,6 +2811,8 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::get('/quarter-exam-windows',                          [\App\Http\Controllers\ClassRecord\QuarterExamWindowController::class, 'index'])->name('quarter-exam-windows.index');
     Route::put('/quarter-exam-windows',                          [\App\Http\Controllers\ClassRecord\QuarterExamWindowController::class, 'upsert'])->name('quarter-exam-windows.upsert');
     Route::delete('/quarter-exam-windows/{quarterExamWindow}',    [\App\Http\Controllers\ClassRecord\QuarterExamWindowController::class, 'destroy'])->name('quarter-exam-windows.destroy');
+    Route::put('/school-year-quarters',                          [\App\Http\Controllers\ClassRecord\SchoolYearQuarterController::class, 'upsert'])->name('school-year-quarters.upsert');
+    Route::delete('/school-year-quarters/{schoolYearQuarter}',   [\App\Http\Controllers\ClassRecord\SchoolYearQuarterController::class, 'destroy'])->name('school-year-quarters.destroy');
 
     // Teaching load pre-fill (must be before {classRecord} route)
     Route::get('/class-records/my-teaching-load', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'myTeachingLoad'])->name('class-records.my-teaching-load');

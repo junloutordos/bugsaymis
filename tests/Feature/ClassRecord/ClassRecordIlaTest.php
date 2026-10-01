@@ -179,6 +179,134 @@ class ClassRecordIlaTest extends TestCase
         $this->assertDatabaseCount('class_record_ila_dates', 0);
     }
 
+    // ── Quarter calendar resolution ────────────────────────────────────────────
+
+    private function setCalendar(array $rows): void
+    {
+        foreach ($rows as $q => [$start, $end]) {
+            \App\Models\ClassRecord\SchoolYearQuarter::create([
+                'school_year_id' => $this->sy->id, 'quarter' => $q, 'start_date' => $start, 'end_date' => $end,
+            ]);
+        }
+    }
+
+    private function recordWithMonday(): array
+    {
+        $teacher = User::factory()->create();
+        $section = $this->makeSection();
+        $subject = $this->makeSubject();
+        $record = $this->makeRecord($teacher, $section, $subject);
+        $this->makeIlpSchedule($teacher, $section, $subject, 'Monday');
+
+        return $record->id ? [$record] : [];
+    }
+
+    public function test_calendar_routes_dates_to_the_quarter_they_fall_in_even_with_two_unlocked_quarters(): void
+    {
+        [$record] = $this->recordWithMonday();
+        $q1 = $this->makeQuarter($record, 1);
+        $q2 = $this->makeQuarter($record, 2); // both unlocked — used to be skipped as ambiguous
+        $this->setCalendar([1 => [null, '2026-09-30'], 2 => ['2026-10-05', '2026-12-18']]);
+
+        $this->artisan(GenerateIlaDates::class, ['--date' => '2026-09-28'])->assertSuccessful(); // Monday
+        $this->artisan(GenerateIlaDates::class, ['--date' => '2026-10-05'])->assertSuccessful(); // Monday
+
+        $this->assertDatabaseHas('class_record_ila_dates', ['class_record_quarter_id' => $q1->id, 'date' => '2026-09-28']);
+        $this->assertDatabaseHas('class_record_ila_dates', ['class_record_quarter_id' => $q2->id, 'date' => '2026-10-05']);
+        $this->assertDatabaseMissing('class_record_ila_dates', ['class_record_quarter_id' => $q1->id, 'date' => '2026-10-05']);
+    }
+
+    public function test_calendar_creates_the_target_quarter_row_when_missing(): void
+    {
+        [$record] = $this->recordWithMonday();
+        $this->makeQuarter($record, 1);
+        $this->setCalendar([1 => [null, '2026-09-30'], 2 => ['2026-10-05', null]]);
+
+        $this->artisan(GenerateIlaDates::class, ['--date' => '2026-10-05'])->assertSuccessful();
+
+        $q2 = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', 2)->first();
+        $this->assertNotNull($q2);
+        $this->assertDatabaseHas('class_record_ila_dates', ['class_record_quarter_id' => $q2->id, 'date' => '2026-10-05']);
+    }
+
+    public function test_calendar_skips_dates_in_a_gap_between_quarters(): void
+    {
+        [$record] = $this->recordWithMonday();
+        $this->makeQuarter($record, 1);
+        $this->setCalendar([1 => [null, '2026-09-30'], 2 => ['2026-10-12', null]]);
+
+        $this->artisan(GenerateIlaDates::class, ['--date' => '2026-10-05'])->assertSuccessful(); // break week
+
+        $this->assertDatabaseCount('class_record_ila_dates', 0);
+    }
+
+    public function test_calendar_skips_when_target_quarter_is_locked(): void
+    {
+        [$record] = $this->recordWithMonday();
+        $this->makeQuarter($record, 2, locked: true);
+        $this->setCalendar([2 => ['2026-10-05', null]]);
+
+        $this->artisan(GenerateIlaDates::class, ['--date' => '2026-10-05'])->assertSuccessful();
+
+        $this->assertDatabaseCount('class_record_ila_dates', 0);
+    }
+
+    public function test_calendar_resolves_all_four_quarters(): void
+    {
+        [$record] = $this->recordWithMonday();
+        $this->setCalendar([
+            1 => ['2026-08-03', '2026-09-30'], 2 => ['2026-10-05', '2026-12-18'],
+            3 => ['2027-01-04', '2027-03-12'], 4 => ['2027-03-15', '2027-05-28'],
+        ]);
+
+        foreach ([['2026-08-10', 1], ['2026-10-12', 2], ['2027-01-11', 3], ['2027-03-22', 4]] as [$date, $q]) {
+            $this->artisan(GenerateIlaDates::class, ['--date' => $date])->assertSuccessful();
+            $quarter = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $q)->firstOrFail();
+            $this->assertDatabaseHas('class_record_ila_dates', ['class_record_quarter_id' => $quarter->id, 'date' => $date]);
+        }
+    }
+
+    public function test_fix_command_moves_untouched_auto_dates_and_skips_teacher_edited_ones(): void
+    {
+        [$record] = $this->recordWithMonday();
+        $q1 = $this->makeQuarter($record, 1);
+        $q2 = $this->makeQuarter($record, 2);
+        $this->setCalendar([1 => [null, '2026-09-30'], 2 => ['2026-10-05', null]]);
+        $untouched = ClassRecordIlaDate::create(['class_record_quarter_id' => $q1->id, 'date' => '2026-10-05', 'sort_order' => 1, 'is_auto_generated' => true]);
+        $edited = ClassRecordIlaDate::create(['class_record_quarter_id' => $q1->id, 'date' => '2026-10-12', 'sort_order' => 2, 'is_auto_generated' => true, 'title' => 'Lab work']);
+        $correct = ClassRecordIlaDate::create(['class_record_quarter_id' => $q1->id, 'date' => '2026-09-28', 'sort_order' => 3, 'is_auto_generated' => true]);
+
+        $this->artisan('class-record:fix-ila-quarters')->assertSuccessful(); // dry run
+        $this->assertEquals($q1->id, $untouched->fresh()->class_record_quarter_id);
+
+        $this->artisan('class-record:fix-ila-quarters', ['--commit' => true])->assertSuccessful();
+
+        $this->assertEquals($q2->id, $untouched->fresh()->class_record_quarter_id);
+        $this->assertEquals($q1->id, $edited->fresh()->class_record_quarter_id);
+        $this->assertEquals($q1->id, $correct->fresh()->class_record_quarter_id);
+    }
+
+    public function test_only_admins_can_set_the_quarter_calendar(): void
+    {
+        $payload = ['school_year_id' => $this->sy->id, 'quarter' => 2, 'start_date' => '2026-10-05'];
+
+        $this->actingAs(User::factory()->create())
+            ->putJson(route('school-year-quarters.upsert'), $payload)->assertForbidden();
+
+        $permission = \App\Models\Permission::firstOrCreate(['name' => 'class-records.admin'], ['module' => 'Class Records', 'description' => 'Admin']);
+        $role = \App\Models\Role::create(['name' => 'CRAdmin_'.uniqid()]);
+        $role->permissions()->attach($permission->id);
+        $admin = User::factory()->create();
+        $admin->roles()->attach($role->id);
+
+        $this->actingAs($admin->fresh())->putJson(route('school-year-quarters.upsert'), $payload)->assertOk();
+        $this->assertDatabaseHas('school_year_quarters', ['school_year_id' => $this->sy->id, 'quarter' => 2, 'start_date' => '2026-10-05']);
+
+        $this->actingAs($admin->fresh())
+            ->putJson(route('school-year-quarters.upsert'), ['school_year_id' => $this->sy->id, 'quarter' => 3])
+            ->assertStatus(422); // needs at least one date
+    }
+
     // ── Controller endpoints ───────────────────────────────────────────────────
 
     public function test_teacher_can_mark_and_save_ila_status(): void

@@ -5,6 +5,7 @@ namespace App\Console\Commands\ClassRecord;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordIlaDate;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\ClassSchedule;
 use Carbon\Carbon;
@@ -42,7 +43,7 @@ class GenerateIlaDates extends Command
             $totalSkipped += $skipped;
         }
 
-        $this->info("ILA dates generated across {$dates->count()} day(s): {$totalCreated} class record(s) processed, {$totalSkipped} skipped (no class record yet or ambiguous active quarter).");
+        $this->info("ILA dates generated across {$dates->count()} day(s): {$totalCreated} class record(s) processed, {$totalSkipped} skipped (no class record, no matching quarter, or locked quarter).");
 
         return self::SUCCESS;
     }
@@ -75,7 +76,7 @@ class GenerateIlaDates extends Command
                 continue;
             }
 
-            $quarter = $this->activeQuarterFor($classRecord);
+            $quarter = $this->quarterFor($classRecord, $date);
             if (! $quarter) {
                 $skipped++;
                 continue;
@@ -105,10 +106,33 @@ class GenerateIlaDates extends Command
     }
 
     /**
-     * The single unlocked quarter for this class record — the one currently
-     * in progress. If no quarters exist yet (teacher hasn't opened the record)
-     * or more than one is unlocked at once, there's nothing safe to target.
+     * The quarter this date belongs to, from the school-year quarter calendar.
+     * The quarter row is created on demand (they're otherwise made lazily when a
+     * teacher first opens a tab) and a locked quarter is never written to.
+     * With no calendar configured for the school year, falls back to the single
+     * unlocked quarter — the pre-calendar behavior.
      */
+    private function quarterFor(ClassRecord $classRecord, Carbon $date): ?ClassRecordQuarter
+    {
+        $syId = (int) $classRecord->school_year_id;
+
+        if (! SchoolYearQuarter::hasCalendar($syId)) {
+            return $this->activeQuarterFor($classRecord);
+        }
+
+        $number = SchoolYearQuarter::quarterForDate($syId, $date->toDateString());
+        if (! $number) {
+            return null;
+        }
+
+        $quarter = ClassRecordQuarter::firstOrCreate(
+            ['class_record_id' => $classRecord->id, 'quarter' => $number],
+            ['is_locked' => false]
+        );
+
+        return $quarter->is_locked ? null : $quarter;
+    }
+
     private function activeQuarterFor(ClassRecord $classRecord): ?ClassRecordQuarter
     {
         $quarters = ClassRecordQuarter::where('class_record_id', $classRecord->id)->get();
