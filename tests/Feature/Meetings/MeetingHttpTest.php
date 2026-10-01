@@ -7,11 +7,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\CreatesMeetingUsers;
 use Tests\TestCase;
 
 class MeetingHttpTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesMeetingUsers, RefreshDatabase;
 
     private function begin(User $u, array $extra = []): int
     {
@@ -23,14 +24,14 @@ class MeetingHttpTest extends TestCase
 
     public function test_store_requires_consent_and_title(): void
     {
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $this->actingAs($u)->postJson(route('meetings.store'), ['title' => 'X'])->assertStatus(422);
         $this->actingAs($u)->postJson(route('meetings.store'), ['consent' => true])->assertStatus(422);
     }
 
     public function test_second_active_recording_returns_409_with_code(): void
     {
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $this->begin($u);
         $this->actingAs($u)->postJson(route('meetings.store'), ['title' => 'B', 'consent' => true])
             ->assertStatus(409)->assertJsonPath('code', 'active_exists');
@@ -40,7 +41,7 @@ class MeetingHttpTest extends TestCase
     {
         Storage::fake('s3');
         Queue::fake();
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->begin($u);
         $audio = 'data:audio/webm;base64,'.base64_encode('abc');
 
@@ -54,8 +55,8 @@ class MeetingHttpTest extends TestCase
     public function test_only_the_organizer_can_upload_chunks(): void
     {
         Storage::fake('s3');
-        $organizer = User::factory()->create();
-        $guest = User::factory()->create();
+        $organizer = $this->recorder();
+        $guest = $this->recorder();
         $id = $this->begin($organizer, ['participant_ids' => [$guest->id]]);
 
         $this->actingAs($guest)->postJson(route('meetings.chunks.store', $id), [
@@ -65,9 +66,9 @@ class MeetingHttpTest extends TestCase
 
     public function test_show_is_visible_to_participants_but_not_to_other_employees(): void
     {
-        $organizer = User::factory()->create();
-        $guest = User::factory()->create();
-        $stranger = User::factory()->create();
+        $organizer = $this->recorder();
+        $guest = $this->recorder();
+        $stranger = $this->recorder();
         $id = $this->begin($organizer, ['participant_ids' => [$guest->id]]);
 
         $this->actingAs($guest)->get(route('meetings.show', $id))->assertOk();
@@ -76,8 +77,8 @@ class MeetingHttpTest extends TestCase
 
     public function test_index_lists_only_visible_meetings(): void
     {
-        $organizer = User::factory()->create();
-        $stranger = User::factory()->create();
+        $organizer = $this->recorder();
+        $stranger = $this->recorder();
         $this->begin($organizer);
 
         $this->actingAs($organizer)->get(route('meetings.index'))->assertOk()
@@ -88,7 +89,7 @@ class MeetingHttpTest extends TestCase
 
     public function test_active_returns_the_recording_meeting(): void
     {
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $this->actingAs($u)->getJson(route('meetings.active'))->assertOk()->assertJsonPath('meeting', null);
         $id = $this->begin($u);
         $this->actingAs($u)->getJson(route('meetings.active'))->assertJsonPath('meeting.id', $id);
@@ -106,8 +107,8 @@ class MeetingHttpTest extends TestCase
     public function test_retry_restarts_transcription_for_a_failed_meeting_with_audio(): void
     {
         Queue::fake();
-        $org = User::factory()->create();
-        $guest = User::factory()->create();
+        $org = $this->recorder();
+        $guest = $this->recorder();
         $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'failed', 'started_at' => now(),
             'audio_s3_key' => 'meetings/1/audio.webm', 'transcribe_job_name' => 'old', 'error_message' => 'x']);
         $m->participants()->create(['user_id' => $guest->id]);
@@ -124,7 +125,7 @@ class MeetingHttpTest extends TestCase
 
     public function test_retry_is_refused_unless_the_meeting_failed(): void
     {
-        $org = User::factory()->create();
+        $org = $this->recorder();
         $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now(), 'audio_s3_key' => 'k']);
 
         $this->actingAs($org)->post(route('meetings.retry', $m->id))->assertStatus(409);
@@ -132,7 +133,7 @@ class MeetingHttpTest extends TestCase
 
     public function test_organizer_can_rename_and_clear_a_speaker_and_labels_are_validated(): void
     {
-        $org = User::factory()->create();
+        $org = $this->recorder();
         $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now()]);
 
         $this->actingAs($org)->patch(route('meetings.speakers.update', $m->id), ['label' => 'spk_1', 'name' => '  Dir. Reyes '])->assertRedirect();
@@ -146,7 +147,7 @@ class MeetingHttpTest extends TestCase
 
     public function test_show_lists_transcript_segments_with_resolved_speaker_names(): void
     {
-        $org = User::factory()->create();
+        $org = $this->recorder();
         $m = Meeting::create(['organizer_id' => $org->id, 'title' => 'T', 'status' => 'ready', 'started_at' => now(), 'speaker_names' => ['spk_0' => 'Dir. Reyes']]);
         $m->segments()->create(['idx' => 0, 'speaker_label' => 'spk_0', 'start_ms' => 0, 'end_ms' => 1000, 'text' => 'Hello']);
 
@@ -157,7 +158,7 @@ class MeetingHttpTest extends TestCase
     public function test_the_chunk_endpoint_accepts_a_browser_style_data_url_with_codecs(): void
     {
         Storage::fake('s3');
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->begin($u);
 
         $this->actingAs($u)->postJson(route('meetings.chunks.store', $id), [
@@ -168,7 +169,7 @@ class MeetingHttpTest extends TestCase
 
     public function test_show_exposes_upload_parts_and_order_warning(): void
     {
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $m = Meeting::create(['organizer_id' => $u->id, 'title' => 'U', 'status' => 'ready', 'started_at' => now(), 'source' => 'upload',
             'upload_files' => [
                 ['index' => 0, 'name' => 'a.mp3', 'creation_time' => '2026-10-01T10:00:00+00:00', 'start_ms' => 0, 'duration_ms' => 1000],
@@ -180,5 +181,14 @@ class MeetingHttpTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('meeting.source', 'upload')
                 ->where('meeting.upload_order_warning', true)
                 ->where('meeting.upload_files.1.name', 'b.mp3'));
+    }
+
+    public function test_index_tells_the_page_whether_the_user_can_record(): void
+    {
+        $this->actingAs($this->recorder())->get(route('meetings.index'))
+            ->assertInertia(fn ($p) => $p->where('can_record', true));
+        $this->actingAs(User::factory()->create())->get(route('meetings.index'))
+            ->assertInertia(fn ($p) => $p->where('can_record', false));
+        $this->actingAs(User::factory()->create())->postJson(route('meetings.store'), ['title' => 'X', 'consent' => true])->assertForbidden();
     }
 }

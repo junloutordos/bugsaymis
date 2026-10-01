@@ -7,14 +7,10 @@ use App\Models\User;
 
 class MeetingPolicy
 {
-    /** "Any employee" — mirrors User::scopeEmployees() without a query (roles are eager-loaded for the session user). */
+    /** Recording and uploading are limited to roles holding `meetings.record` (Administrator bypasses). */
     public function record(User $user): bool
     {
-        if ($user->account_type !== null) {
-            return $user->account_type === 'employee';
-        }
-
-        return ! $user->roles->contains(fn ($r) => in_array($r->name, ['Student', 'Parent'], true));
+        return $user->hasPermission('meetings.record');
     }
 
     public function view(User $user, Meeting $meeting): bool

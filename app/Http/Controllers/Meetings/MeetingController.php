@@ -33,7 +33,7 @@ class MeetingController extends Controller
                 'is_mine' => $m->organizer_id === $request->user()->id,
             ]);
 
-        return Inertia::render('Meetings/Index', ['meetings' => $meetings]);
+        return Inertia::render('Meetings/Index', ['meetings' => $meetings, 'can_record' => $request->user()->can('record', Meeting::class)]);
     }
 
     public function active(Request $request)

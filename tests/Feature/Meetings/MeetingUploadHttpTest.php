@@ -4,15 +4,15 @@ namespace Tests\Feature\Meetings;
 
 use App\Jobs\Meetings\FinalizeMeetingJob;
 use App\Models\Meetings\Meeting;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\CreatesMeetingUsers;
 use Tests\TestCase;
 
 class MeetingUploadHttpTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesMeetingUsers, RefreshDatabase;
 
     private function payload(array $extra = []): array
     {
@@ -32,7 +32,7 @@ class MeetingUploadHttpTest extends TestCase
 
     public function test_start_creates_an_upload_meeting_with_the_confirmed_file_order(): void
     {
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->assertCreated()->json('id');
 
         $m = Meeting::findOrFail($id);
@@ -47,7 +47,7 @@ class MeetingUploadHttpTest extends TestCase
 
     public function test_validation_rejects_bad_files(): void
     {
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload(['files' => []]))->assertStatus(422);
         $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload(['consent' => false]))->assertStatus(422);
         $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload(['files' => [['name' => 'notes.txt', 'size' => 5, 'recorded_at' => '2026-10-01T01:00:00Z']]]))->assertStatus(422);
@@ -62,13 +62,13 @@ class MeetingUploadHttpTest extends TestCase
             ['name' => 'a.wav', 'size' => 300_000_000, 'recorded_at' => '2026-10-01T01:00:00Z'],
             ['name' => 'b.wav', 'size' => 300_000_000, 'recorded_at' => '2026-10-01T02:00:00Z'],
         ];
-        $this->actingAs(User::factory()->create())->postJson(route('meetings.uploads.store'), $this->payload(['files' => $files]))
+        $this->actingAs($this->recorder())->postJson(route('meetings.uploads.store'), $this->payload(['files' => $files]))
             ->assertStatus(422)->assertJsonPath('code', 'too_large');
     }
 
     public function test_second_inflight_upload_is_blocked_but_a_recording_is_independent(): void
     {
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->assertCreated();
         $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->assertStatus(409)->assertJsonPath('code', 'active_exists');
         // a live recording is still allowed, and the recorder's orphan check ignores uploads
@@ -80,7 +80,7 @@ class MeetingUploadHttpTest extends TestCase
     {
         Storage::fake('s3');
         Queue::fake();
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->json('id');
 
         $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), $this->part(0, 0, 'aaa'))->assertOk();
@@ -97,20 +97,20 @@ class MeetingUploadHttpTest extends TestCase
     public function test_part_validation_and_ownership(): void
     {
         Storage::fake('s3');
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->json('id');
 
         $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), $this->part(5, 0))->assertStatus(422)->assertJsonPath('code', 'invalid_part');
         $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), ['file_index' => 0, 'seq' => 0, 'audio_base64' => '!!!'])->assertStatus(422)->assertJsonPath('code', 'invalid_audio');
         $big = $this->part(0, 0, str_repeat('a', 4 * 1024 * 1024 + 1));
         $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), $big)->assertStatus(422);
-        $this->actingAs(User::factory()->create())->postJson(route('meetings.upload-parts.store', $id), $this->part(0, 0))->assertForbidden();
+        $this->actingAs($this->recorder())->postJson(route('meetings.upload-parts.store', $id), $this->part(0, 0))->assertForbidden();
     }
 
     public function test_recording_chunks_cannot_be_posted_to_the_upload_endpoint(): void
     {
         Storage::fake('s3');
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $rec = $this->actingAs($u)->postJson(route('meetings.store'), ['title' => 'Live', 'consent' => true])->json('id');
         $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $rec), $this->part(0, 0))->assertStatus(409);
     }
@@ -119,7 +119,7 @@ class MeetingUploadHttpTest extends TestCase
     {
         Storage::fake('s3');
         Queue::fake();
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->json('id');
         // file 1 never arrives
         $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), $this->part(0, 0))->assertOk();
@@ -135,7 +135,7 @@ class MeetingUploadHttpTest extends TestCase
     {
         Storage::fake('s3');
         Queue::fake();
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload(['files' => [
             ['name' => 'a.mp3', 'size' => 6, 'recorded_at' => '2026-10-01T01:00:00Z'],
         ]]))->json('id');
@@ -154,7 +154,7 @@ class MeetingUploadHttpTest extends TestCase
     {
         Storage::fake('s3');
         Queue::fake();
-        $u = User::factory()->create();
+        $u = $this->recorder();
         $id = $this->actingAs($u)->postJson(route('meetings.uploads.store'), $this->payload())->json('id');
         $this->actingAs($u)->postJson(route('meetings.upload-parts.store', $id), $this->part(0, 0, 'aaa'))->assertOk();
         $this->actingAs($u)->postJson(route('meetings.finish', $id), ['expected_chunks' => 1])->assertOk();
