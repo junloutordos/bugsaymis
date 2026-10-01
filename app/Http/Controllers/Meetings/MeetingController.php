@@ -22,6 +22,7 @@ class MeetingController extends Controller
     public function index(Request $request)
     {
         $meetings = Meeting::visibleTo($request->user())
+            ->when($request->boolean('archived'), fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->with('organizer:id,name')
             ->withCount('participants')
             ->orderByDesc('started_at')
@@ -37,9 +38,10 @@ class MeetingController extends Controller
                 'organizer' => $m->organizer?->name,
                 'participants_count' => $m->participants_count,
                 'is_mine' => $m->organizer_id === $request->user()->id,
+                'archived_at' => $m->archived_at?->toIso8601String(),
             ]);
 
-        return Inertia::render('Meetings/Index', ['meetings' => $meetings, 'can_record' => $request->user()->can('record', Meeting::class)]);
+        return Inertia::render('Meetings/Index', ['meetings' => $meetings, 'can_record' => $request->user()->can('record', Meeting::class), 'showing_archived' => $request->boolean('archived')]);
     }
 
     public function active(Request $request)
@@ -113,6 +115,7 @@ class MeetingController extends Controller
                 'error_message' => $meeting->error_message,
                 'has_audio' => (bool) $meeting->audio_s3_key,
                 'audio_format' => $meeting->audio_format,
+                'archived_at' => $meeting->archived_at?->toIso8601String(),
                 'billable_minutes' => $meeting->billable_minutes,
                 'estimated_cost_php' => (int) round(max(0, (int) $meeting->billable_minutes) * config('meetings.usd_per_minute') * config('meetings.php_per_usd')),
                 'can_confirm' => $this->canConfirm($request->user(), $meeting, $quotaNote),
@@ -177,6 +180,29 @@ class MeetingController extends Controller
         }
 
         return back()->with('success', 'Processing restarted.');
+    }
+
+    public function archive(Request $request, Meeting $meeting)
+    {
+        $this->authorize('manage', $meeting);
+        abort_unless(in_array($meeting->status, [Meeting::STATUS_READY, Meeting::STATUS_FAILED, Meeting::STATUS_PENDING], true), 409, 'A meeting that is recording or processing cannot be deleted yet.');
+        abort_if($meeting->isArchived(), 409, 'This meeting is already deleted.');
+
+        $meeting->update(['archived_at' => now(), 'archived_by' => $request->user()->id]);
+        MeetingAccessLog::create(['meeting_id' => $meeting->id, 'user_id' => $request->user()->id, 'action' => 'archive']);
+
+        return redirect()->route('meetings.index')->with('success', 'Meeting moved to the archive.');
+    }
+
+    public function restore(Request $request, Meeting $meeting)
+    {
+        $this->authorize('manage', $meeting);
+        abort_unless($meeting->isArchived(), 409, 'This meeting is not in the archive.');
+
+        $meeting->update(['archived_at' => null, 'archived_by' => null]);
+        MeetingAccessLog::create(['meeting_id' => $meeting->id, 'user_id' => $request->user()->id, 'action' => 'restore']);
+
+        return back()->with('success', 'Meeting restored.');
     }
 
     public function transcribe(Request $request, Meeting $meeting, MeetingQuotaService $quota)
