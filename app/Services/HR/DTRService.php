@@ -1137,6 +1137,27 @@ class DTRService
         return $this->lunchWindowCache[$key] = $window;
     }
 
+    /**
+     * True when the schedule carries a lunch entry that cannot be trusted
+     * (malformed) and no valid official-time lunch exists to replace it.
+     * Lunch-based late/undertime is then skipped rather than charged against a
+     * guessed window — the typo'd value (e.g. 22:50-23:50) almost always means
+     * a morning lunch, so the midpoint guess would charge phantom minutes.
+     * A schedule with simply no lunch entry still uses the midpoint rule.
+     */
+    private function lunchUnverifiable(string $dateStr, ?EmployeeSchedule $schedule): bool
+    {
+        if ($this->legacyLunch || ! $schedule || $schedule->isOvernightShift($dateStr)) {
+            return false;
+        }
+
+        if ($this->lunchWindow($dateStr, $schedule) !== null) {
+            return false;
+        }
+
+        return (bool) ($schedule->getLunchStart($dateStr) || $schedule->getLunchEnd($dateStr));
+    }
+
     private function isSaneLunch(?string $start, ?string $end, ?string $in, ?string $out): bool
     {
         if (! $start || ! $end) {
@@ -1342,7 +1363,19 @@ class DTRService
         // If lunch_end is configured in the schedule, use it directly;
         // otherwise fall back to break midpoint + 30 min (e.g. 12:30+30 = 13:00).
         // Skip for overnight shifts — they have no lunch break.
-        if ($timeInPm && (! $schedule || ! $schedule->isOvernightShift($dateStr))) {
+        $scheduledIn = $schedule->getTimeIn($dateStr);
+        $afternoonShift = $scheduledIn && $this->timeStrToMinutes($scheduledIn) >= 720;
+
+        if ($timeInPm && ! $timeInAm && $afternoonShift) {
+            // Afternoon-only shift: the first punch is the shift arrival, not a
+            // return from lunch — compare it to the scheduled time-in.
+            $expected = Carbon::parse($dateStr . ' ' . $scheduledIn);
+            $actual   = Carbon::parse($dateStr . ' ' . $this->floorToMinute($timeInPm));
+            if ($actual->gt($expected)) {
+                $late += $expected->diffInMinutes($actual, true);
+            }
+        } elseif ($timeInPm && (! $schedule || ! $schedule->isOvernightShift($dateStr))
+            && ! $this->lunchUnverifiable($dateStr, $schedule)) {
             $configuredLunchEnd = $this->lunchEnd($dateStr, $schedule);
             $lunchEnd = $configuredLunchEnd
                 ? Carbon::parse($dateStr . ' ' . $configuredLunchEnd)
@@ -1379,7 +1412,8 @@ class DTRService
         // If lunch_start is configured in the schedule, use it directly;
         // otherwise fall back to break midpoint − 30 min (e.g. 12:30−30 = 12:00).
         // Skip for overnight shifts — they have no lunch break.
-        if ($timeOutAm && (! $schedule || ! $schedule->isOvernightShift($dateStr))) {
+        if ($timeOutAm && (! $schedule || ! $schedule->isOvernightShift($dateStr))
+            && ! $this->lunchUnverifiable($dateStr, $schedule)) {
             $configuredLunchStart = $this->lunchStart($dateStr, $schedule);
             $lunchStart = $configuredLunchStart
                 ? Carbon::parse($dateStr . ' ' . $configuredLunchStart)
