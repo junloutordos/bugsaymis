@@ -128,4 +128,27 @@ class FinalizeUploadTest extends TestCase
         $this->expectException(\RuntimeException::class);
         (new FinalizeMeetingJob($m->id))->handle();
     }
+
+    public function test_a_silent_upload_is_marked_ready_without_transcription(): void
+    {
+        $m = $this->processingUpload([0 => ['AAAA']]);
+        $this->fake->maxVolumeDb = -80.0;
+
+        (new FinalizeMeetingJob($m->id))->handle();
+
+        $this->assertSame('ready', $m->fresh()->status);
+        Queue::assertNotPushed(TranscribeMeetingJob::class);
+    }
+
+    public function test_a_long_upload_waits_for_confirmation_and_stores_billable_minutes(): void
+    {
+        $m = $this->processingUpload([0 => [str_repeat('A', 90)]]);
+        $this->fake->durationScale = 60000;                 // 1 input byte = 1 minute of audio → 90 minutes
+
+        (new FinalizeMeetingJob($m->id))->handle();
+
+        $m->refresh();
+        $this->assertSame('pending', $m->status);
+        $this->assertSame(90, $m->billable_minutes);
+    }
 }

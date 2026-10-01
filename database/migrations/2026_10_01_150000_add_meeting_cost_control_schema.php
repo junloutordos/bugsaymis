@@ -23,6 +23,9 @@ return new class extends Migration
             }
         }
 
+        // 'awaiting_confirmation' (21 chars) does not fit the original string(16); widening is safe for old code.
+        Schema::table('meetings', fn (Blueprint $t) => $t->string('stage', 32)->nullable()->change());
+
         if (! Schema::hasTable('meeting_settings')) {
             Schema::create('meeting_settings', function (Blueprint $t) {
                 $t->unsignedTinyInteger('id')->primary();

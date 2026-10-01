@@ -6,6 +6,7 @@ use App\Events\Meetings\MeetingStatusChanged;
 use App\Models\Meetings\Meeting;
 use App\Services\Meetings\AudioNormalizeException;
 use App\Services\Meetings\AudioNormalizer;
+use App\Services\Meetings\MeetingTranscriptionGate;
 use App\Services\Meetings\UnreadableUpload;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -73,8 +74,16 @@ class FinalizeMeetingJob implements ShouldQueue
             if ($uploadFiles !== null) {
                 $update['upload_files'] = $uploadFiles;
             }
+            $update['billable_minutes'] = max(1, (int) ceil(($durationMs ?? (int) $meeting->duration_ms) / 60000));
             $meeting->update($update);
-            TranscribeMeetingJob::dispatch($meeting->id);
+
+            // Silence is only measurable on the converted file; a raw-WebM fallback is never judged silent.
+            $db = $format === 'm4a' ? $normalizer->maxVolumeDb($finalPath) : null;
+            $silent = $db !== null && $db < config('meetings.silence_max_volume_db');
+            if ($db !== null) {
+                Log::info("Meeting {$meeting->id}: max volume {$db} dB".($silent ? ' (silent)' : ''));
+            }
+            app(MeetingTranscriptionGate::class)->route($meeting->fresh(), $silent);
             MeetingStatusChanged::safely($meeting->fresh());
         } catch (UnreadableUpload $e) {
             $this->failUpload($e->getMessage());
