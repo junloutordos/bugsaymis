@@ -28,6 +28,7 @@ Route::middleware(['web', 'auth', 'verified'])
             Route::post('/cases', [DisciplineCaseController::class, 'store'])->name('cases.store');
             Route::get('/cases/students/search', [DisciplineCaseController::class, 'searchStudents'])->name('cases.students.search');
             Route::post('/cases/{case}/attachments', [DisciplineCaseController::class, 'uploadAttachment'])->name('cases.attachments.store');
+            Route::put('/cases/{case}/attachments/{attachment}', [DisciplineCaseController::class, 'updateAttachment'])->name('cases.attachments.update');
             Route::delete('/cases/{case}/attachments/{attachment}', [DisciplineCaseController::class, 'deleteAttachment'])->name('cases.attachments.destroy');
         });
 

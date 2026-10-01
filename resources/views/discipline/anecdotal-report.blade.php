@@ -102,7 +102,14 @@
         <tr>
             <td colspan="2">
                 <span class="label">Attachments (enumerate attached pictures or documents, if any)</span>
-                <div class="value">{!! nl2br(e($case->attachments_note)) !!}</div>
+                <div class="value">
+                    @foreach($annexes as $ax)
+                        <div>Annex {{ $ax['label'] }} &ndash; {{ $ax['caption'] ?: $ax['file_name'] }}</div>
+                    @endforeach
+                    @if(trim((string) $case->attachments_note) !== '')
+                        {!! nl2br(e($case->attachments_note)) !!}
+                    @endif
+                </div>
             </td>
         </tr>
         <tr>
@@ -177,5 +184,33 @@
     @endif
 
     <div class="footer-code center">PSHS-00-F-SDO-01-Ver02-Rev0-02/01/20</div>
+
+    @foreach($annexes as $ax)
+        <pagebreak />
+        <div class="center">
+            <div class="org">PHILIPPINE SCIENCE HIGH SCHOOL SYSTEM &ndash; CARAGA REGION CAMPUS</div>
+            <div class="case-no">Anecdotal Report &middot; Case No. {{ $case->case_no }}</div>
+            <h1 class="title" style="margin-top:14px;">ANNEX {{ $ax['label'] }}</h1>
+        </div>
+        <table class="form">
+            <tr><td>
+                <span class="label">Description</span>
+                <span class="value">{{ $ax['caption'] ?: '—' }}</span>
+            </td></tr>
+        </table>
+        @if($ax['image'])
+            <div class="center" style="margin-top:12px;">
+                <img src="{{ $ax['image'] }}" style="max-width:100%; max-height:560px;">
+            </div>
+        @else
+            <div style="margin-top:12px; border:1px dashed #888; padding:18px; font-size:10px; color:#444;" class="center">
+                File not reproduced in this printout: {{ $ax['file_name'] }}<br>
+                The original is on file in the CRCMIS under this case.
+            </div>
+        @endif
+        <div style="margin-top:8px; font-size:8px; color:#666;">
+            {{ $ax['file_name'] }}@if($ax['uploaded_at']) &middot; uploaded {{ $ax['uploaded_at'] }}@endif
+        </div>
+    @endforeach
 </body>
 </html>

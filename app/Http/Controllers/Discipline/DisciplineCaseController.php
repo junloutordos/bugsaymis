@@ -10,6 +10,7 @@ use App\Models\Discipline\DisciplineIntervention;
 use App\Models\Discipline\DisciplineOffense;
 use App\Models\DigitalSignature;
 use App\Models\User;
+use App\Services\Discipline\DisciplineAttachmentService;
 use App\Services\Discipline\DisciplineCasePdfService;
 use App\Services\Discipline\StudentResolver;
 use App\Services\DigitalSignatureService;
@@ -27,6 +28,7 @@ class DisciplineCaseController extends Controller
         private SnapshotService $snapshots,
         private DisciplineCasePdfService $pdfService,
         private StudentResolver $students,
+        private DisciplineAttachmentService $attachments,
         private DigitalSignatureService $sigService,
     ) {}
 
@@ -94,7 +96,14 @@ class DisciplineCaseController extends Controller
             'attachments_note'   => ['nullable', 'string', 'max:2000'],
             'interventions_done' => ['nullable', 'string'],
             'is_bullying'        => ['nullable', 'boolean'],
+            'files'              => ['nullable', 'array', 'max:' . DisciplineAttachmentService::MAX_FILES_PER_REQUEST],
+            'files.*.name'       => ['required', 'string', 'max:255'],
+            'files.*.data'       => ['required', 'string'],
+            'files.*.caption'    => ['required', 'string', 'max:255'],
         ]);
+        $files = $validated['files'] ?? [];
+        unset($validated['files']);
+        $this->attachments->validateBatch($files);
 
         if (empty($validated['offense_id']) && empty($validated['nature_of_offense'])) {
             return back()->withErrors(['nature_of_offense' => 'Select an offense or describe its nature.']);
@@ -107,7 +116,7 @@ class DisciplineCaseController extends Controller
 
         $student = $this->students->resolve((int) $validated['student_id']);
 
-        $case = DB::transaction(function () use ($validated, $user, $student) {
+        $case = DB::transaction(function () use ($validated, $user, $student, $files) {
             $case = DisciplineCase::create(array_merge($validated, [
                 'is_bullying'             => (bool) ($validated['is_bullying'] ?? false),
                 'case_no'                 => $this->generateCaseNo(),
@@ -128,6 +137,10 @@ class DisciplineCaseController extends Controller
                 remarks:    'Anecdotal Report filed.',
             );
 
+            foreach ($files as $f) {
+                $this->attachments->store($case, $user, $f['data'], $f['name'], $f['caption'], 'files');
+            }
+
             return $case;
         });
 
@@ -141,6 +154,7 @@ class DisciplineCaseController extends Controller
     public function show(Request $request, DisciplineCase $case)
     {
         $user = $request->user();
+        $this->attachments->ensureLabels($case);
         $case->load([
             'filer:id,name', 'receiver:id,name', 'resolver:id,name', 'offense',
             'attachments', 'interventions.imposer:id,name', 'approvalSnapshots',
@@ -153,6 +167,8 @@ class DisciplineCaseController extends Controller
                 ->orderBy('level')->orderBy('sort_order')
                 ->get(['id', 'code', 'category', 'level', 'title', 'default_sanction']),
             'canManage' => $user->hasPermission('discipline.manage'),
+            'canEditAttachments' => ($user->hasPermission('discipline.manage') || $case->filer_id === $user->id)
+                && ! in_array($case->status, ['resolved', 'dismissed', 'cancelled'], true),
             'hasPin'    => ! empty($user->signature_pin),
         ]);
     }
@@ -314,38 +330,37 @@ class DisciplineCaseController extends Controller
     }
 
     /* ===================== ATTACHMENTS ===================== */
+    private function authorizeAttachmentChange(Request $request, DisciplineCase $case): void
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('discipline.manage') || $case->filer_id === $user->id, 403);
+        abort_if(in_array($case->status, ['resolved', 'dismissed', 'cancelled'], true), 422, 'This case is closed; attachments can no longer be changed.');
+    }
+
     public function uploadAttachment(Request $request, DisciplineCase $case)
     {
+        $this->authorizeAttachmentChange($request, $case);
+
         $validated = $request->validate([
             'file_base64' => ['required', 'string'],
             'file_name'   => ['required', 'string', 'max:255'],
+            'caption'     => ['required', 'string', 'max:255'],
         ]);
 
-        if (! preg_match('/^data:(.*?);base64,(.*)$/s', $validated['file_base64'], $m)) {
-            return response()->json(['message' => 'Invalid file payload.'], 422);
-        }
-
-        $mime = $m[1] ?: 'application/octet-stream';
-        $data = base64_decode($m[2], true);
-        if ($data === false) {
-            return response()->json(['message' => 'Could not decode file.'], 422);
-        }
-
-        $ext = pathinfo($validated['file_name'], PATHINFO_EXTENSION) ?: 'bin';
-        $key = "discipline/{$case->id}/" . uniqid('att_') . '.' . $ext;
-
-        Storage::disk('s3')->put($key, $data);
-
-        $attachment = DisciplineCaseAttachment::create([
-            'discipline_case_id' => $case->id,
-            'file_name'          => $validated['file_name'],
-            'file_path'          => $key,
-            'mime_type'          => $mime,
-            'file_size'          => strlen($data),
-            'uploaded_by'        => $request->user()->id,
-        ]);
+        $attachment = $this->attachments->store($case, $request->user(), $validated['file_base64'], $validated['file_name'], $validated['caption']);
 
         return response()->json(['message' => 'Attachment uploaded.', 'attachment' => $attachment]);
+    }
+
+    public function updateAttachment(Request $request, DisciplineCase $case, DisciplineCaseAttachment $attachment)
+    {
+        abort_unless($attachment->discipline_case_id === $case->id, 404);
+        $this->authorizeAttachmentChange($request, $case);
+
+        $validated = $request->validate(['caption' => ['required', 'string', 'max:255']]);
+        $attachment->update(['caption' => trim($validated['caption'])]);
+
+        return back()->with('success', 'Caption updated.');
     }
 
     public function downloadAttachment(DisciplineCase $case, DisciplineCaseAttachment $attachment)
@@ -356,15 +371,24 @@ class DisciplineCaseController extends Controller
             abort(404, 'File not found.');
         }
 
+        // Content type comes from the server-side allow-list by extension, never from the stored client value.
+        $ext = strtolower(pathinfo($attachment->file_path, PATHINFO_EXTENSION));
+        $type = DisciplineAttachmentService::ALLOWED[$ext] ?? 'application/octet-stream';
+        $inline = str_starts_with($type, 'image/') || $type === 'application/pdf';
+        $name = str_replace(['"', "\r", "\n", '\\'], '_', $attachment->file_name);
+
         return response(Storage::disk('s3')->get($attachment->file_path), 200, [
-            'Content-Type'        => $attachment->mime_type ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="' . $attachment->file_name . '"',
+            'Content-Type'           => $type,
+            'Content-Disposition'    => ($inline ? 'inline' : 'attachment') . '; filename="' . $name . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
         ]);
     }
 
-    public function deleteAttachment(DisciplineCase $case, DisciplineCaseAttachment $attachment)
+    public function deleteAttachment(Request $request, DisciplineCase $case, DisciplineCaseAttachment $attachment)
     {
         abort_unless($attachment->discipline_case_id === $case->id, 404);
+        $this->authorizeAttachmentChange($request, $case);
 
         try {
             Storage::disk('s3')->delete($attachment->file_path);
