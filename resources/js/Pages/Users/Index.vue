@@ -87,6 +87,7 @@ const allFiltered = computed(() => {
     return (
       (u.name || '').toLowerCase().includes(q) ||
       (u.email || '').toLowerCase().includes(q) ||
+      (!isEmployeesPage && (u.badge_id || '').toString().toLowerCase().includes(q)) ||
       (u.position || '').toLowerCase().includes(q) ||
       (u.emp_category || '').toLowerCase().includes(q) ||
       (u.division?.division_name || '').toLowerCase().includes(q)
@@ -384,7 +385,7 @@ function formatSg(user) {
         <AppInput
           v-model="searchQuery"
           label="Search"
-          placeholder="Name, position, email..."
+          :placeholder="isEmployeesPage ? 'Name, position, email...' : 'Name, position, email, biometric ID...'"
           class="min-w-[180px] flex-1"
         />
 
