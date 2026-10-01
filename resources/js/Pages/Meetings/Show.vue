@@ -2,10 +2,11 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import AppModal from '@/Components/AppModal.vue'
 import MeetingAudioPlayer from '@/Components/Meetings/MeetingAudioPlayer.vue'
 import MeetingTranscriptPanel from '@/Components/Meetings/MeetingTranscriptPanel.vue'
 import MeetingMinutesEditor from '@/Components/Meetings/MeetingMinutesEditor.vue'
-import { ArrowLeftIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, ExclamationTriangleIcon, ArrowPathIcon, TrashIcon, ArchiveBoxIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   meeting: Object,
@@ -21,6 +22,10 @@ const TABS = computed(() => [{ key: 'minutes', label: 'Minutes' }, { key: 'overv
 const seek = (ms) => player.value?.seek(ms)
 
 const STAGE_TEXT = { stitching: 'Assembling the recording…', transcribing: 'Transcribing the audio…', minutes: 'Drafting the minutes…' }
+const showDelete = ref(false)
+const canDelete = computed(() => props.meeting.can_manage && !props.meeting.archived_at && ['ready', 'failed', 'pending'].includes(props.meeting.status))
+const archive = () => router.post(route('meetings.archive', props.meeting.id), {}, { onFinish: () => { showDelete.value = false } })
+const restore = () => router.post(route('meetings.restore', props.meeting.id), {}, { preserveScroll: true })
 const transcribe = () => router.post(route('meetings.transcribe', props.meeting.id), {}, { preserveScroll: true })
 const fmtDay = (d) => new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 const processing = computed(() => props.meeting.status === 'processing')
@@ -52,6 +57,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
           <h1 class="text-xl font-semibold text-[#0b1f4d]">{{ meeting.title }}</h1>
           <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300" title="Meetings is in pilot testing">Preview</span>
           <span v-if="meeting.source === 'upload'" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Uploaded recording</span>
+          <button v-if="canDelete" type="button" class="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-red-200 hover:text-red-700" @click="showDelete = true"><TrashIcon class="h-4 w-4" /> Delete</button>
         </div>
         <p class="mt-1 text-sm text-slate-500">
           {{ fmtFull(meeting.started_at) }}<template v-if="meeting.venue"> · {{ meeting.venue }}</template>
@@ -59,6 +65,11 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
           · Organized by {{ meeting.organizer.name }}
         </p>
       </header>
+
+      <div v-if="meeting.archived_at" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+        <span class="inline-flex items-center gap-2"><ArchiveBoxIcon class="h-5 w-5 text-slate-400" /> This meeting is in the archive.</span>
+        <button v-if="meeting.can_manage" type="button" class="font-medium text-indigo-700 hover:underline" @click="restore">Restore</button>
+      </div>
 
       <div v-if="processing" class="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <ArrowPathIcon class="h-5 w-5 animate-spin" /> {{ STAGE_TEXT[meeting.stage] || 'Processing…' }} This page updates automatically.
@@ -117,5 +128,12 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
         <MeetingTranscriptPanel :meeting="meeting" :segments="segments" :current-ms="currentMs" @seek="seek" />
       </section>
     </div>
+    <AppModal :show="showDelete" title="Delete this meeting?" size="sm" @close="showDelete = false">
+      <p class="text-sm text-slate-600">The meeting moves to the archive. It is not erased — the transcript and minutes are kept, and you or an Administrator can restore it from the Archived list. The audio is still deleted on its usual retention date.</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" @click="showDelete = false">Cancel</button>
+        <button type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700" @click="archive">Delete</button>
+      </div>
+    </AppModal>
   </AdminLayout>
 </template>
