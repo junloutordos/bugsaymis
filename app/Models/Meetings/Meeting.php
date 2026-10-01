@@ -15,12 +15,14 @@ class Meeting extends Model
     public const STATUS_PROCESSING = 'processing';
     public const STATUS_READY = 'ready';
     public const STATUS_FAILED = 'failed';
+    public const STATUS_PENDING = 'pending';
 
     protected $fillable = [
         'organizer_id', 'title', 'agenda', 'venue', 'language_mode', 'status', 'stage',
         'started_at', 'ended_at', 'ended_reason', 'last_chunk_at', 'duration_ms', 'chunk_count',
         'gaps', 'audio_s3_key', 'audio_format', 'upload_files', 'source', 'audio_purge_after', 'consent_attested_at',
         'transcribe_job_name', 'speaker_names', 'error_message',
+        'billable_minutes', 'charged_minutes', 'transcribe_started_at', 'max_duration_ms', 'archived_at', 'archived_by',
     ];
 
     protected $casts = [
@@ -34,6 +36,11 @@ class Meeting extends Model
         'speaker_names' => 'array',
         'duration_ms' => 'integer',
         'chunk_count' => 'integer',
+        'transcribe_started_at' => 'datetime',
+        'archived_at' => 'datetime',
+        'billable_minutes' => 'integer',
+        'charged_minutes' => 'integer',
+        'max_duration_ms' => 'integer',
     ];
 
     public function organizer(): BelongsTo
@@ -75,6 +82,11 @@ class Meeting extends Model
     public static function unapprovedPurgeDate(): string
     {
         return now()->addDays(config('meetings.audio_retention_days_unapproved'))->toDateString();
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
     }
 
     public function isUpload(): bool
