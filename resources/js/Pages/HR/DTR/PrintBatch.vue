@@ -117,7 +117,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, nextTick, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 
 const props = defineProps({
@@ -276,7 +276,14 @@ function empPosition(user) {
   return user.employeeProfile?.position ?? user.position ?? ''
 }
 
-onMounted(() => setTimeout(() => window.print(), 600))
+// Large batches (100+ employees) take well over 600ms to lay out; printing
+// before layout settles gives Chrome a blank preview. Wait for fonts and two
+// frames after the DOM has rendered.
+onMounted(async () => {
+  await nextTick()
+  if (document.fonts?.ready) await document.fonts.ready
+  requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
+})
 </script>
 
 <style>
@@ -361,6 +368,11 @@ html, body { margin: 0; padding: 0; background: #fff; }
   .employee-page:last-child { page-break-after: auto; }
 
   .copy-pair { gap: 4mm; }
-  .dtr-card  { border-color: #000; }
+  .dtr-card  {
+    border-color: #000;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
 </style>
