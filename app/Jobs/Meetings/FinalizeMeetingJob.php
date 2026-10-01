@@ -37,7 +37,17 @@ class FinalizeMeetingJob implements ShouldQueue
 
         try {
             $meeting = Meeting::find($this->meetingId);
-            if (! $meeting || $meeting->status !== Meeting::STATUS_PROCESSING || $meeting->audio_s3_key) {
+            if (! $meeting || $meeting->status !== Meeting::STATUS_PROCESSING) {
+                return;
+            }
+            if ($meeting->audio_s3_key) {
+                // An earlier run stored the audio but failed before the transcription gate finished: continue from there
+                // instead of leaving the meeting in "processing" forever.
+                if ($meeting->stage === 'transcribing' && ! $meeting->transcribe_job_name) {
+                    app(MeetingTranscriptionGate::class)->route($meeting->fresh(), false);
+                    MeetingStatusChanged::safely($meeting->fresh());
+                }
+
                 return;
             }
 
@@ -123,9 +133,10 @@ class FinalizeMeetingJob implements ShouldQueue
         if ($normalizer->available()) {
             try {
                 $out = $this->temps[] = tempnam(sys_get_temp_dir(), 'm4a');
-                $normalizer->normalize($raw, $out);
+                // Bill by the length the server measured, never by the duration the browser claims.
+                $ms = $normalizer->normalize($raw, $out);
 
-                return [$out, 'm4a', null, null];
+                return [$out, 'm4a', $ms, null];
             } catch (AudioNormalizeException $e) {
                 Log::warning("Meeting {$this->meetingId}: m4a conversion failed, keeping raw WebM: {$e->getMessage()}");
             }

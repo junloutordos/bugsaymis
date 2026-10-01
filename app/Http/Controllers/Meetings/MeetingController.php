@@ -88,7 +88,7 @@ class MeetingController extends Controller
             return response()->json(['message' => $e->getMessage(), 'code' => $e->reason], 409);
         }
 
-        return response()->json(['id' => $meeting->id], 201);
+        return response()->json(['id' => $meeting->id, 'max_duration_ms' => $meeting->max_duration_ms], 201);
     }
 
     public function show(Request $request, Meeting $meeting)
@@ -170,7 +170,10 @@ class MeetingController extends Controller
             } catch (MeetingQuotaException $e) {
                 abort(409, $e->getMessage());
             }
-            $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null]);
+            $won = Meeting::whereKey($meeting->id)->where('status', Meeting::STATUS_FAILED)->update([
+                'status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null, 'updated_at' => now(),
+            ]);
+            abort_unless($won === 1, 409, 'This meeting is already being processed.');
             TranscribeMeetingJob::dispatch($meeting->id);
         } elseif ($meeting->chunks()->exists()) {
             $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'stitching', 'error_message' => null]);
@@ -216,10 +219,12 @@ class MeetingController extends Controller
             abort(409, $e->getMessage());
         }
 
-        $meeting->update([
+        // Claim the meeting with a conditional update so a double click (or two tabs) starts exactly one job.
+        $won = Meeting::whereKey($meeting->id)->where('status', Meeting::STATUS_PENDING)->update([
             'status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'audio_purge_after' => null,
-            'error_message' => null, 'transcribe_job_name' => null,
+            'error_message' => null, 'transcribe_job_name' => null, 'updated_at' => now(),
         ]);
+        abort_unless($won === 1, 409, 'This meeting is already being transcribed.');
         TranscribeMeetingJob::dispatch($meeting->id);
         MeetingStatusChanged::safely($meeting->fresh());
 

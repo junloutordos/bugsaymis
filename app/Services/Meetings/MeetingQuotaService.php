@@ -63,22 +63,32 @@ class MeetingQuotaService
         if ($minutes > $s->per_meeting_max_minutes) {
             throw new MeetingQuotaException('per_meeting', "This meeting is {$minutes} minutes, over the {$s->per_meeting_max_minutes}-minute limit per meeting. Ask an administrator to approve it.");
         }
-        $userLeft = $s->user_monthly_minutes - $this->usedInMonth($meeting->organizer_id);
+        $own = $this->ownCharge($meeting);   // a repeated confirm/retry must not count the meeting against itself
+        $userLeft = $s->user_monthly_minutes - ($this->usedInMonth($meeting->organizer_id) - $own);
         if ($minutes > $userLeft) {
             throw new MeetingQuotaException('user_quota', 'Your monthly transcription allowance is not enough for this meeting ('.max(0, $userLeft)." minutes left, {$minutes} needed). Ask an administrator to approve it.");
         }
-        $campusLeft = $s->campus_monthly_minutes - $this->usedInMonth();
+        $campusLeft = $s->campus_monthly_minutes - ($this->usedInMonth() - $own);
         if ($minutes > $campusLeft) {
             throw new MeetingQuotaException('campus_quota', 'The campus transcription budget for this month is used up. Ask an administrator to approve it.');
         }
     }
 
+    private function ownCharge(Meeting $meeting): int
+    {
+        return (int) Meeting::whereKey($meeting->id)->where('charged_minutes', '>', 0)
+            ->whereBetween('transcribe_started_at', [now()->startOfMonth(), now()->endOfMonth()])
+            ->sum('charged_minutes');
+    }
+
     /** Atomic: serialised on the settings row so simultaneous confirmations cannot overshoot the cap. */
     public function charge(Meeting $meeting, bool $override = false): void
     {
+        MeetingSetting::current();   // create the row OUTSIDE the transaction
         DB::transaction(function () use ($meeting, $override) {
-            MeetingSetting::current();                                  // make sure the row exists
-            MeetingSetting::whereKey(1)->lockForUpdate()->first();      // serialise concurrent charges
+            // The locking read must be the FIRST statement. A plain read first would fix the REPEATABLE READ snapshot,
+            // and the usage SUM below would then not see a charge another transaction committed while we waited.
+            MeetingSetting::whereKey(1)->lockForUpdate()->first();
             $this->check($meeting, $override);
             Meeting::whereKey($meeting->id)->update([
                 'charged_minutes' => max(1, (int) $meeting->billable_minutes),
@@ -86,7 +96,11 @@ class MeetingQuotaService
             ]);
         });
         $meeting->refresh();
-        $this->alert();
+        try {
+            $this->alert();                  // a failed notification must never undo or hide a successful charge
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** A failed Transcribe job is not billed, so its minutes go back to the budget. */
@@ -109,16 +123,26 @@ class MeetingQuotaService
             if (! $alert->wasRecentlyCreated) {
                 continue;
             }
-            $managers = User::whereHas('roles', fn ($r) => $r->where('name', 'Administrator')
-                ->orWhereHas('permissions', fn ($p) => $p->where('name', 'meetings.settings.manage')))->get();
-            foreach ($managers as $m) {
-                $m->notify(new RequestStatusNotification(
-                    'Meetings budget',
-                    'Transcription usage',
-                    "Campus usage reached {$threshold}% ({$used} of {$cap} minutes) this month",
-                    url('/meetings/usage'),
-                ));
+            try {
+                $this->notifyManagers($threshold, $used, $cap);
+            } catch (\Throwable $e) {
+                $alert->delete();            // forget it, so the next charge tries again
+                report($e);
             }
+        }
+    }
+
+    private function notifyManagers(int $threshold, int $used, int $cap): void
+    {
+        $managers = User::whereHas('roles', fn ($r) => $r->where('name', 'Administrator')
+            ->orWhereHas('permissions', fn ($p) => $p->where('name', 'meetings.settings.manage')))->get();
+        foreach ($managers as $m) {
+            $m->notify(new RequestStatusNotification(
+                'Meetings budget',
+                'Transcription usage',
+                "Campus usage reached {$threshold}% ({$used} of {$cap} minutes) this month",
+                url('/meetings/usage'),
+            ));
         }
     }
 }

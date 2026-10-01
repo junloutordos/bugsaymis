@@ -134,4 +134,31 @@ class MeetingQuotaServiceTest extends TestCase
         $this->quota->charge($this->meeting($plain, 20), true);             // 104 % — the 100 % alert
         Notification::assertSentToTimes($admin, RequestStatusNotification::class, 2);
     }
+
+    public function test_a_failing_alert_never_breaks_the_charge_and_is_retried_later(): void
+    {
+        MeetingSetting::current()->update(['campus_monthly_minutes' => 100, 'user_monthly_minutes' => 1000, 'per_meeting_max_minutes' => 240]);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'Administrator'])->id);
+        $this->mock(\Illuminate\Contracts\Notifications\Dispatcher::class, fn ($m) => $m->shouldReceive('send')->andThrow(new \RuntimeException('redis down')));
+        $m = $this->meeting($this->recorder(), 90);
+
+        $this->quota->charge($m);                                           // must not throw
+
+        $this->assertSame(90, $m->fresh()->charged_minutes);
+        $this->assertSame(0, \App\Models\Meetings\MeetingUsageAlert::count());   // forgotten, so the next charge tries again
+    }
+
+    public function test_a_meeting_does_not_count_its_own_charge_against_the_quota(): void
+    {
+        MeetingSetting::current()->update(['user_monthly_minutes' => 60, 'campus_monthly_minutes' => 60]);
+        $u = $this->recorder();
+        $m = $this->meeting($u, 50);
+
+        $this->quota->charge($m);
+        $this->quota->charge($m);        // a double confirm / retry must be idempotent, not "50 + 50 > 60"
+
+        $this->assertSame(50, $m->fresh()->charged_minutes);
+        $this->assertSame(50, $this->quota->usedInMonth());
+    }
 }

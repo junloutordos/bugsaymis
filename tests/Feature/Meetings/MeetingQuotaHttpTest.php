@@ -80,4 +80,12 @@ class MeetingQuotaHttpTest extends TestCase
 
         $this->actingAs(\App\Models\User::factory()->create())->getJson(route('meetings.quota'))->assertJsonPath('can_record', false);
     }
+
+    public function test_recording_start_returns_the_time_limit_so_the_client_can_warn_and_stop(): void
+    {
+        MeetingSetting::current()->update(['user_monthly_minutes' => 12]);
+
+        $this->actingAs($this->recorder())->postJson(route('meetings.store'), ['title' => 'X', 'consent' => true])
+            ->assertCreated()->assertJsonPath('max_duration_ms', 720000);
+    }
 }

@@ -5,6 +5,7 @@ import { chunkStore } from './chunkStore'
 import { audioConstraints } from './micDevices'
 import { mixStreams, tabMessage } from './captureMix'
 import { createIdleGuard } from './idleGuard'
+import { limitStatus } from './recordingLimit'
 
 const CHUNK_MS = 30000
 const HEARTBEAT_MS = 60000
@@ -23,7 +24,8 @@ const unfinished = ref(null)
 const justFinishedId = ref(null)
 const tabNotice = ref('')
 const idlePrompt = ref(false)
-const idleNotice = ref('')
+const endNotice = ref('')
+const limitNotice = ref('')
 
 let recorder = null
 let stream = null
@@ -36,6 +38,7 @@ let levelTimer = null
 let tickTimer = null
 let wakeLock = null
 let idleGuard = null
+let limitMs = null
 let seq = 0
 let activeMs = 0
 let lastTickAt = 0
@@ -75,7 +78,7 @@ function getQueue() {
         return 'keep'
       }
       if (err.code === 'max_duration' && status.value === 'recording') {
-        stop()
+        limitStop()
         return undefined
       }
       // Any other rejection means the server will not accept this audio: say so NOW (not after the meeting has
@@ -112,6 +115,11 @@ function tick() {
   if (status.value === 'recording') activeMs += now - lastTickAt
   lastTickAt = now
   elapsedMs.value = activeMs
+  if (status.value === 'recording') {
+    const v = limitStatus(activeMs, limitMs)
+    limitNotice.value = v === 'warn' ? 'This recording will stop in about a minute because it reaches its time limit.' : ''
+    if (v === 'stop') limitStop()
+  }
 }
 
 function startTimers() {
@@ -127,6 +135,7 @@ function startTimers() {
   }, HEARTBEAT_MS)
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+    audioCtx.resume?.()
     analyser = audioCtx.createAnalyser()
     analyser.fftSize = 512
     audioCtx.createMediaStreamSource(recordStream || stream).connect(analyser)
@@ -136,7 +145,9 @@ function startTimers() {
       let sum = 0
       for (const v of buf) sum += ((v - 128) / 128) ** 2
       level.value = status.value === 'recording' ? Math.min(1, Math.sqrt(sum / buf.length) * 4) : 0
-      const verdict = idleGuard ? idleGuard.feed(level.value, status.value === 'recording') : 'ok'
+      // A suspended audio context reads as flat silence: never let that stop a real meeting.
+      const meterRunning = audioCtx?.state === 'running'
+      const verdict = idleGuard ? idleGuard.feed(level.value, status.value === 'recording' && meterRunning) : 'ok'
       idlePrompt.value = verdict === 'prompt'
       if (verdict === 'stop') idleStop()
     }, 100)
@@ -144,6 +155,7 @@ function startTimers() {
 }
 
 function stopTimers() {
+  limitNotice.value = ''
   idleGuard = null
   idlePrompt.value = false
   clearInterval(tickTimer)
@@ -268,6 +280,7 @@ async function start({ deviceId = '', captureMeeting = false, ...details }) {
   try {
     const { data } = await axios.post(route('meetings.store'), { ...details, consent: true })
     meetingId.value = data.id
+    limitMs = data.max_duration_ms || null
   } catch (e) {
     releaseMedia()
     fail(e.response?.data?.message || 'Could not start the meeting.')
@@ -297,7 +310,7 @@ async function start({ deviceId = '', captureMeeting = false, ...details }) {
 
   // "Still recording?" after a long silence. Starts with the defaults; the admin-configured values replace them
   // as soon as they arrive (non-blocking, so a slow response never delays the recording).
-  idleNotice.value = ''
+  endNotice.value = ''
   idlePrompt.value = false
   idleGuard = createIdleGuard({ idleMs: 15 * 60000, graceMs: 2 * 60000 })
   axios.get(route('meetings.quota'))
@@ -395,13 +408,19 @@ async function finishUnfinished() {
   }
 }
 
-const dismissFinished = () => { justFinishedId.value = null; idleNotice.value = '' }
+const dismissFinished = () => { justFinishedId.value = null; endNotice.value = '' }
+
+async function limitStop() {
+  limitMs = null
+  const id = await stop()
+  if (id) endNotice.value = 'The recording stopped because it reached its time limit. Everything recorded up to then was saved.'
+}
 
 async function idleStop() {
   idleGuard = null
   idlePrompt.value = false
   const id = await stop()
-  if (id) idleNotice.value = 'The recording stopped automatically after a long silence. Everything recorded so far was saved.'
+  if (id) endNotice.value = 'The recording stopped automatically after a long silence. Everything recorded so far was saved.'
 }
 
 function confirmStillHere() {
@@ -412,7 +431,7 @@ const dismissError = () => { errorMessage.value = ''; if (status.value === 'erro
 
 export function useMeetingRecorder() {
   return {
-    status, meetingId, elapsedMs, level, pendingChunks, errorMessage, unfinished, justFinishedId, tabNotice, idlePrompt, idleNotice, confirmStillHere,
+    status, meetingId, elapsedMs, level, pendingChunks, errorMessage, unfinished, justFinishedId, tabNotice, idlePrompt, endNotice, limitNotice, confirmStillHere,
     isSupported, start, pause, resume, stop, recover, finishUnfinished, dismissFinished, dismissError,
   }
 }
