@@ -67,6 +67,7 @@ const retry = () => router.post(route('meetings.retry', props.meeting.id), {}, {
         There is no transcript.
         <button v-if="meeting.can_manage" class="font-medium text-indigo-700 hover:underline" @click="retry">Retry processing</button>
       </p>
+      <p v-else-if="meeting.status === 'pending'" class="text-sm text-slate-500">The transcript will appear after you confirm transcription.</p>
       <p v-else class="text-sm text-slate-500">The transcript will appear here when processing finishes.</p>
     </div>
 

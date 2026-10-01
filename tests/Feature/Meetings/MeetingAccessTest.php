@@ -6,11 +6,12 @@ use App\Models\Meetings\Meeting;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\CreatesMeetingUsers;
 use Tests\TestCase;
 
 class MeetingAccessTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesMeetingUsers, RefreshDatabase;
 
     private function meeting(User $organizer, array $participants = []): Meeting
     {
@@ -22,31 +23,34 @@ class MeetingAccessTest extends TestCase
         return $m;
     }
 
-    public function test_employees_can_record_but_students_and_parents_cannot(): void
+    public function test_only_users_with_the_record_permission_can_record(): void
     {
-        $employee = User::factory()->create();
-        $student = User::factory()->create();
-        $student->roles()->attach(Role::firstOrCreate(['name' => 'Student'])->id);
-        $parent = User::factory()->create();
-        $parent->roles()->attach(Role::firstOrCreate(['name' => 'Parent'])->id);
+        $plain = User::factory()->create();
+        $recorder = $this->recorder();
 
-        $this->assertTrue($employee->can('record', Meeting::class));
-        $this->assertFalse($student->can('record', Meeting::class));
-        $this->assertFalse($parent->can('record', Meeting::class));
+        $this->assertFalse($plain->can('record', Meeting::class));
+        $this->assertTrue($recorder->can('record', Meeting::class));
     }
 
-    public function test_record_ability_matches_the_employees_scope(): void
+    public function test_administrator_can_record_and_students_cannot(): void
     {
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'Administrator'])->id);
         $student = User::factory()->create();
         $student->roles()->attach(Role::firstOrCreate(['name' => 'Student'])->id);
-        $employee = User::factory()->create();
 
-        foreach ([$student, $employee] as $u) {
-            $this->assertSame(
-                User::employees()->whereKey($u->id)->exists(),
-                $u->fresh()->can('record', Meeting::class)
-            );
-        }
+        $this->assertTrue($admin->can('record', Meeting::class));
+        $this->assertFalse($student->can('record', Meeting::class));
+    }
+
+    public function test_a_listed_participant_without_the_permission_can_still_view(): void
+    {
+        $organizer = $this->recorder();
+        $participant = User::factory()->create();
+        $m = $this->meeting($organizer, [$participant]);
+
+        $this->assertTrue($participant->can('view', $m));
+        $this->assertFalse($participant->can('record', Meeting::class));
     }
 
     public function test_view_and_manage_matrix(): void

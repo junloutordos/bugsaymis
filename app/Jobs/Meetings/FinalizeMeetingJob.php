@@ -6,6 +6,7 @@ use App\Events\Meetings\MeetingStatusChanged;
 use App\Models\Meetings\Meeting;
 use App\Services\Meetings\AudioNormalizeException;
 use App\Services\Meetings\AudioNormalizer;
+use App\Services\Meetings\MeetingTranscriptionGate;
 use App\Services\Meetings\UnreadableUpload;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -36,7 +37,17 @@ class FinalizeMeetingJob implements ShouldQueue
 
         try {
             $meeting = Meeting::find($this->meetingId);
-            if (! $meeting || $meeting->status !== Meeting::STATUS_PROCESSING || $meeting->audio_s3_key) {
+            if (! $meeting || $meeting->status !== Meeting::STATUS_PROCESSING) {
+                return;
+            }
+            if ($meeting->audio_s3_key) {
+                // An earlier run stored the audio but failed before the transcription gate finished: continue from there
+                // instead of leaving the meeting in "processing" forever.
+                if ($meeting->stage === 'transcribing' && ! $meeting->transcribe_job_name) {
+                    app(MeetingTranscriptionGate::class)->route($meeting->fresh(), false);
+                    MeetingStatusChanged::safely($meeting->fresh());
+                }
+
                 return;
             }
 
@@ -73,8 +84,16 @@ class FinalizeMeetingJob implements ShouldQueue
             if ($uploadFiles !== null) {
                 $update['upload_files'] = $uploadFiles;
             }
+            $update['billable_minutes'] = max(1, (int) ceil(($durationMs ?? (int) $meeting->duration_ms) / 60000));
             $meeting->update($update);
-            TranscribeMeetingJob::dispatch($meeting->id);
+
+            // Silence is only measurable on the converted file; a raw-WebM fallback is never judged silent.
+            $db = $format === 'm4a' ? $normalizer->maxVolumeDb($finalPath) : null;
+            $silent = $db !== null && $db < config('meetings.silence_max_volume_db');
+            if ($db !== null) {
+                Log::info("Meeting {$meeting->id}: max volume {$db} dB".($silent ? ' (silent)' : ''));
+            }
+            app(MeetingTranscriptionGate::class)->route($meeting->fresh(), $silent);
             MeetingStatusChanged::safely($meeting->fresh());
         } catch (UnreadableUpload $e) {
             $this->failUpload($e->getMessage());
@@ -114,9 +133,10 @@ class FinalizeMeetingJob implements ShouldQueue
         if ($normalizer->available()) {
             try {
                 $out = $this->temps[] = tempnam(sys_get_temp_dir(), 'm4a');
-                $normalizer->normalize($raw, $out);
+                // Bill by the length the server measured, never by the duration the browser claims.
+                $ms = $normalizer->normalize($raw, $out);
 
-                return [$out, 'm4a', null, null];
+                return [$out, 'm4a', $ms, null];
             } catch (AudioNormalizeException $e) {
                 Log::warning("Meeting {$this->meetingId}: m4a conversion failed, keeping raw WebM: {$e->getMessage()}");
             }

@@ -128,4 +128,37 @@ class FinalizeMeetingJobTest extends TestCase
         $this->assertSame('interrupted', $stale->fresh()->ended_reason);
         $this->assertSame('recording', $live->fresh()->status);
     }
+
+    public function test_a_rerun_after_a_crash_between_storing_the_audio_and_the_gate_picks_up_where_it_stopped(): void
+    {
+        Queue::fake();
+        Storage::fake('s3');
+        $m = Meeting::create(['organizer_id' => User::factory()->create()->id, 'title' => 'T', 'status' => 'processing', 'stage' => 'transcribing',
+            'started_at' => now(), 'duration_ms' => 30000, 'billable_minutes' => 1, 'audio_s3_key' => 'meetings/1/audio.m4a', 'audio_format' => 'm4a']);
+
+        (new FinalizeMeetingJob($m->id))->handle();
+
+        Queue::assertPushed(\App\Jobs\Meetings\TranscribeMeetingJob::class, fn ($j) => $j->meetingId === $m->id);
+        $this->assertSame(1, $m->fresh()->charged_minutes);
+    }
+
+    public function test_a_recording_is_billed_by_the_measured_audio_length_not_the_clients_claim(): void
+    {
+        $fake = new FakeAudioNormalizer();
+        $fake->durationScale = 60000;                                  // 1 input byte = 1 minute of audio
+        $this->app->instance(AudioNormalizer::class, $fake);
+        Storage::fake('s3');
+        Queue::fake();
+        $svc = app(MeetingRecordingService::class);
+        $m = $svc->start(User::factory()->create(), ['title' => 'T']);
+        $svc->storeChunk($m, 0, base64_encode(str_repeat('A', 90)), 0);   // a tampered client says 0 ms
+        $svc->finish($m, 1);
+
+        (new FinalizeMeetingJob($m->id))->handle();
+
+        $m->refresh();
+        $this->assertSame(90, $m->billable_minutes);
+        $this->assertSame(5400000, $m->duration_ms);
+        $this->assertSame('pending', $m->status);                      // 90 min > the 60-min automatic limit
+    }
 }

@@ -112,4 +112,14 @@ class AudioNormalizerTest extends TestCase
             $this->assertTrue(true);
         }
     }
+
+    public function test_max_volume_separates_silence_from_a_tone(): void
+    {
+        $silent = $this->make('silent.wav', ['-f', 'lavfi', '-i', 'anullsrc=r=16000:cl=mono', '-t', '2', '-c:a', 'pcm_s16le']);
+        $tone = $this->tone('tone.wav', 'pcm_s16le');
+
+        $this->assertLessThan(-50, $this->n->maxVolumeDb($silent));
+        $this->assertGreaterThan(-30, $this->n->maxVolumeDb($tone));
+        $this->assertNull($this->n->maxVolumeDb("{$this->dir}/missing.wav"));
+    }
 }

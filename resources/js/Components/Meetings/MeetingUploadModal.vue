@@ -20,6 +20,8 @@ const agenda = ref('')
 const languageMode = ref('multi')
 const consent = ref(false)
 const entries = ref([])
+const quota = ref(null)
+const noQuota = computed(() => quota.value && quota.value.allowed_minutes <= 0)
 const fileError = ref('')
 const query = ref('')
 const results = ref([])
@@ -39,6 +41,7 @@ watch(() => props.show, (v) => {
   title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi'; consent.value = false
   entries.value = []; fileError.value = ''; query.value = ''; results.value = []; chosen.value = []
   error.value = ''; busy.value = false; progress.value = { done: 0, total: 0 }
+  axios.get(route('meetings.quota')).then(({ data }) => { quota.value = data }).catch(() => {})
 })
 
 function onPick(ev) {
@@ -229,11 +232,15 @@ const label = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
         <div class="h-2 rounded-full bg-slate-100"><div class="h-2 rounded-full bg-indigo-600 transition-all" :style="{ width: pct + '%' }" /></div>
         <p class="text-xs text-slate-600">Uploading… {{ pct }}% — keep this tab open.</p>
       </div>
+      <p v-if="quota" class="text-xs" :class="noQuota ? 'text-red-700' : 'text-slate-500'">
+        <template v-if="noQuota">The monthly transcription allowance is used up. Ask an administrator for more minutes.</template>
+        <template v-else>You can use up to {{ quota.allowed_minutes }} minutes for this meeting ({{ quota.remaining.user }} left for you this month, {{ quota.remaining.campus }} left for the campus).</template>
+      </p>
       <p v-if="error" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50" :disabled="busy" @click="emit('close')">Cancel</button>
-        <button type="submit" :disabled="!canSubmit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        <button type="submit" :disabled="!canSubmit || noQuota" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
           {{ busy ? 'Uploading…' : 'Upload & process' }}
         </button>
       </div>

@@ -9,6 +9,9 @@ use Carbon\CarbonImmutable;
 class FakeAudioNormalizer extends AudioNormalizer
 {
     public bool $isAvailable = true;
+    /** Milliseconds of audio the fake reports per input byte. */
+    public int $durationScale = 1000;
+    public ?float $maxVolumeDb = -10.0;
     /** Simulates a timeout / runtime failure (not an unreadable file). */
     public bool $runtimeFailure = false;
     /** Makes concat() report a length that does not match the parts. */
@@ -34,7 +37,7 @@ class FakeAudioNormalizer extends AudioNormalizer
         }
         file_put_contents($outPath, "M4A({$content})");
 
-        return $this->durations[$outPath] = strlen($content) * 1000;
+        return $this->durations[$outPath] = strlen($content) * $this->durationScale;
     }
 
     public function concat(array $m4aPaths, string $outPath): int
@@ -42,6 +45,11 @@ class FakeAudioNormalizer extends AudioNormalizer
         file_put_contents($outPath, implode('+', array_map('file_get_contents', $m4aPaths)));
 
         return $this->durations[$outPath] = array_sum(array_map(fn ($p) => $this->durations[$p] ?? 0, $m4aPaths)) + $this->concatDriftMs;
+    }
+
+    public function maxVolumeDb(string $path): ?float
+    {
+        return $this->maxVolumeDb;
     }
 
     public function creationTime(string $path): ?CarbonImmutable

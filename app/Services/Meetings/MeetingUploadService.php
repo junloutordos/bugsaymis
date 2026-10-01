@@ -22,6 +22,10 @@ class MeetingUploadService
             throw new MeetingRecordingException('active_exists', 'You already have an upload in progress. Wait for it to finish, or try again in 10 minutes.');
         }
 
+        if (app(MeetingQuotaService::class)->allowedMinutes($organizer) <= 0) {
+            throw new MeetingRecordingException('quota_exhausted', 'The monthly transcription allowance is used up, so a recording cannot be uploaded. Ask an administrator for more minutes.');
+        }
+
         $tz = config('app.timezone');
         $files = collect($data['files'])->values()->map(fn ($f, $i) => [
             'index' => $i,

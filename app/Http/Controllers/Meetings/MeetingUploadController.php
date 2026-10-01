@@ -62,7 +62,7 @@ class MeetingUploadController extends Controller
     private function error(MeetingRecordingException $e)
     {
         $status = match ($e->reason) {
-            'not_recording', 'active_exists' => 409,
+            'not_recording', 'active_exists', 'quota_exhausted' => 409,
             'storage_failed' => 503,          // transient: the client retries
             default => 422,
         };

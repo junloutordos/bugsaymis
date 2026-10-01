@@ -5,7 +5,9 @@ use App\Http\Controllers\Meetings\MeetingChunkController;
 use App\Http\Controllers\Meetings\MeetingController;
 use App\Http\Controllers\Meetings\MeetingExportController;
 use App\Http\Controllers\Meetings\MeetingMinutesController;
+use App\Http\Controllers\Meetings\MeetingQuotaController;
 use App\Http\Controllers\Meetings\MeetingUploadController;
+use App\Http\Controllers\Meetings\MeetingUsageController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,6 +23,9 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
     Route::get('/active', [MeetingController::class, 'active'])->name('active');
     Route::get('/participants/search', [MeetingController::class, 'searchParticipants'])->name('participants.search');
     Route::post('/', [MeetingController::class, 'store'])->name('store');
+    Route::get('/usage', [MeetingUsageController::class, 'index'])->middleware('permission:meetings.usage.view|meetings.settings.manage')->name('usage');
+    Route::patch('/settings', [MeetingUsageController::class, 'update'])->middleware('permission:meetings.settings.manage')->name('settings.update');
+    Route::get('/quota', [MeetingQuotaController::class, 'show'])->name('quota');
     Route::post('/uploads', [MeetingUploadController::class, 'store'])->name('uploads.store');
 
     Route::prefix('{meeting}')->whereNumber('meeting')->group(function () {
@@ -32,6 +37,9 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
         Route::get('/audio', [MeetingAudioController::class, 'show'])->name('audio');
         Route::get('/export/pdf', [MeetingExportController::class, 'pdf'])->name('export.pdf');
         Route::get('/export/docx', [MeetingExportController::class, 'docx'])->name('export.docx');
+        Route::post('/archive', [MeetingController::class, 'archive'])->name('archive');
+        Route::post('/restore', [MeetingController::class, 'restore'])->name('restore');
+        Route::post('/transcribe', [MeetingController::class, 'transcribe'])->name('transcribe');
         Route::post('/retry', [MeetingController::class, 'retry'])->name('retry');
         Route::patch('/speakers', [MeetingController::class, 'updateSpeaker'])->name('speakers.update');
         Route::patch('/minutes', [MeetingMinutesController::class, 'update'])->name('minutes.update');

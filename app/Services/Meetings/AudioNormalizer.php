@@ -59,6 +59,22 @@ class AudioNormalizer
         }
     }
 
+    /** Loudest sample in dB (e.g. -3.2); null when it cannot be measured. Silence is well below -50. */
+    public function maxVolumeDb(string $path): ?float
+    {
+        try {
+            $p = new Process([$this->ffmpeg, '-nostdin', '-v', 'info', '-i', $path, '-af', 'volumedetect', '-vn', '-f', 'null', '-']);
+            $p->setTimeout($this->timeout);
+            $p->run();
+
+            return preg_match('/max_volume:\s*(-?[\d.]+|-inf)\s*dB/', $p->getErrorOutput(), $m)
+                ? ($m[1] === '-inf' ? -120.0 : (float) $m[1])
+                : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     private function durationMs(string $path): int
     {
         $seconds = (float) ($this->probe($path)['format']['duration'] ?? 0);

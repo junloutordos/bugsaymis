@@ -3,10 +3,16 @@
 namespace App\Http\Controllers\Meetings;
 
 use App\Http\Controllers\Controller;
+use App\Events\Meetings\MeetingStatusChanged;
+use App\Jobs\Meetings\FinalizeMeetingJob;
+use App\Jobs\Meetings\GenerateMinutesJob;
+use App\Jobs\Meetings\TranscribeMeetingJob;
 use App\Models\Meetings\Meeting;
 use App\Models\Meetings\MeetingAccessLog;
 use App\Models\User;
 use App\Services\Meetings\MeetingRecordingException;
+use App\Services\Meetings\MeetingQuotaException;
+use App\Services\Meetings\MeetingQuotaService;
 use App\Services\Meetings\MeetingRecordingService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,6 +22,7 @@ class MeetingController extends Controller
     public function index(Request $request)
     {
         $meetings = Meeting::visibleTo($request->user())
+            ->when($request->boolean('archived'), fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->with('organizer:id,name')
             ->withCount('participants')
             ->orderByDesc('started_at')
@@ -31,9 +38,10 @@ class MeetingController extends Controller
                 'organizer' => $m->organizer?->name,
                 'participants_count' => $m->participants_count,
                 'is_mine' => $m->organizer_id === $request->user()->id,
+                'archived_at' => $m->archived_at?->toIso8601String(),
             ]);
 
-        return Inertia::render('Meetings/Index', ['meetings' => $meetings]);
+        return Inertia::render('Meetings/Index', ['meetings' => $meetings, 'can_record' => $request->user()->can('record', Meeting::class), 'showing_archived' => $request->boolean('archived')]);
     }
 
     public function active(Request $request)
@@ -80,7 +88,7 @@ class MeetingController extends Controller
             return response()->json(['message' => $e->getMessage(), 'code' => $e->reason], 409);
         }
 
-        return response()->json(['id' => $meeting->id], 201);
+        return response()->json(['id' => $meeting->id, 'max_duration_ms' => $meeting->max_duration_ms], 201);
     }
 
     public function show(Request $request, Meeting $meeting)
@@ -107,6 +115,11 @@ class MeetingController extends Controller
                 'error_message' => $meeting->error_message,
                 'has_audio' => (bool) $meeting->audio_s3_key,
                 'audio_format' => $meeting->audio_format,
+                'archived_at' => $meeting->archived_at?->toIso8601String(),
+                'billable_minutes' => $meeting->billable_minutes,
+                'estimated_cost_php' => (int) round(max(0, (int) $meeting->billable_minutes) * config('meetings.usd_per_minute') * config('meetings.php_per_usd')),
+                'can_confirm' => $this->canConfirm($request->user(), $meeting, $quotaNote),
+                'quota_note' => $quotaNote,
                 'source' => $meeting->source,
                 'upload_files' => $meeting->upload_files ?? [],
                 'upload_order_warning' => $meeting->uploadOrderDiffers(),
@@ -146,17 +159,94 @@ class MeetingController extends Controller
         // An upload whose pieces never all arrived must not be processed as if it were complete.
         abort_if($meeting->isUpload() && ! $meeting->audio_s3_key && ! app(MeetingRecordingService::class)->uploadIsComplete($meeting), 409, 'The upload was incomplete. Please upload the files again.');
 
-        if ($meeting->audio_s3_key) {
-            $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null]);
-            \App\Jobs\Meetings\TranscribeMeetingJob::dispatch($meeting->id);
+        if ($meeting->audio_s3_key && $meeting->segments()->exists()) {
+            // The transcript was already paid for: only the minutes draft is missing.
+            $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'minutes', 'error_message' => null]);
+            GenerateMinutesJob::dispatch($meeting->id);
+        } elseif ($meeting->audio_s3_key) {
+            $quota = app(MeetingQuotaService::class);
+            try {
+                $quota->charge($meeting, $quota->overrides($request->user()));
+            } catch (MeetingQuotaException $e) {
+                abort(409, $e->getMessage());
+            }
+            $won = Meeting::whereKey($meeting->id)->where('status', Meeting::STATUS_FAILED)->update([
+                'status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null, 'updated_at' => now(),
+            ]);
+            abort_unless($won === 1, 409, 'This meeting is already being processed.');
+            TranscribeMeetingJob::dispatch($meeting->id);
         } elseif ($meeting->chunks()->exists()) {
             $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'stitching', 'error_message' => null]);
-            \App\Jobs\Meetings\FinalizeMeetingJob::dispatch($meeting->id);
+            FinalizeMeetingJob::dispatch($meeting->id);
         } else {
             abort(409, 'There is no audio to process.');
         }
 
         return back()->with('success', 'Processing restarted.');
+    }
+
+    public function archive(Request $request, Meeting $meeting)
+    {
+        $this->authorize('manage', $meeting);
+        abort_unless(in_array($meeting->status, [Meeting::STATUS_READY, Meeting::STATUS_FAILED, Meeting::STATUS_PENDING], true), 409, 'A meeting that is recording or processing cannot be deleted yet.');
+        abort_if($meeting->isArchived(), 409, 'This meeting is already deleted.');
+
+        $meeting->update(['archived_at' => now(), 'archived_by' => $request->user()->id]);
+        MeetingAccessLog::create(['meeting_id' => $meeting->id, 'user_id' => $request->user()->id, 'action' => 'archive']);
+
+        return redirect()->route('meetings.index')->with('success', 'Meeting moved to the archive.');
+    }
+
+    public function restore(Request $request, Meeting $meeting)
+    {
+        $this->authorize('manage', $meeting);
+        abort_unless($meeting->isArchived(), 409, 'This meeting is not in the archive.');
+
+        $meeting->update(['archived_at' => null, 'archived_by' => null]);
+        MeetingAccessLog::create(['meeting_id' => $meeting->id, 'user_id' => $request->user()->id, 'action' => 'restore']);
+
+        return back()->with('success', 'Meeting restored.');
+    }
+
+    public function transcribe(Request $request, Meeting $meeting, MeetingQuotaService $quota)
+    {
+        $this->authorize('manage', $meeting);
+        abort_unless($meeting->status === Meeting::STATUS_PENDING && $meeting->audio_s3_key, 409, 'This meeting is not waiting for confirmation.');
+
+        try {
+            $quota->charge($meeting, $quota->overrides($request->user()));
+        } catch (MeetingQuotaException $e) {
+            abort(409, $e->getMessage());
+        }
+
+        // Claim the meeting with a conditional update so a double click (or two tabs) starts exactly one job.
+        $won = Meeting::whereKey($meeting->id)->where('status', Meeting::STATUS_PENDING)->update([
+            'status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'audio_purge_after' => null,
+            'error_message' => null, 'transcribe_job_name' => null, 'updated_at' => now(),
+        ]);
+        abort_unless($won === 1, 409, 'This meeting is already being transcribed.');
+        TranscribeMeetingJob::dispatch($meeting->id);
+        MeetingStatusChanged::safely($meeting->fresh());
+
+        return back()->with('success', 'Transcription started.');
+    }
+
+    private function canConfirm(User $user, Meeting $meeting, ?string &$note): bool
+    {
+        $note = null;
+        if ($meeting->status !== Meeting::STATUS_PENDING || ! $user->can('manage', $meeting)) {
+            return false;
+        }
+        $quota = app(MeetingQuotaService::class);
+        try {
+            $quota->check($meeting, $quota->overrides($user));
+
+            return true;
+        } catch (MeetingQuotaException $e) {
+            $note = $e->getMessage();
+
+            return false;
+        }
     }
 
     public function updateSpeaker(Request $request, Meeting $meeting)
