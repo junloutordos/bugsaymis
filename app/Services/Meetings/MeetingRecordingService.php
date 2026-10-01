@@ -22,7 +22,12 @@ class MeetingRecordingService
             throw new MeetingRecordingException('active_exists', 'You already have a recording in progress.');
         }
 
-        $meeting = DB::transaction(function () use ($organizer, $data) {
+        $allowed = app(MeetingQuotaService::class)->allowedMinutes($organizer);
+        if ($allowed <= 0) {
+            throw new MeetingRecordingException('quota_exhausted', 'The monthly transcription allowance is used up, so a new recording cannot be started. Ask an administrator for more minutes.');
+        }
+
+        $meeting = DB::transaction(function () use ($organizer, $data, $allowed) {
             $meeting = Meeting::create([
                 'organizer_id' => $organizer->id,
                 'title' => $data['title'],
@@ -33,6 +38,7 @@ class MeetingRecordingService
                 'started_at' => now(),
                 'last_chunk_at' => now(),
                 'consent_attested_at' => now(),
+                'max_duration_ms' => $allowed * 60000,
             ]);
 
             $ids = collect($data['participant_ids'] ?? [])->push($organizer->id)->unique()->values();
@@ -100,8 +106,8 @@ class MeetingRecordingService
         }
 
         $already = (int) $meeting->chunks()->where('seq', '!=', $seq)->sum('duration_ms');
-        if ($already + $durationMs > self::MAX_DURATION_MS) {
-            throw new MeetingRecordingException('max_duration', 'The 4-hour recording limit was reached.');
+        if ($already + $durationMs > ($meeting->max_duration_ms ?? self::MAX_DURATION_MS)) {
+            throw new MeetingRecordingException('max_duration', 'The time limit for this recording was reached.');
         }
 
         // s3 is configured with 'throw' => false: put() returns false on failure. Acknowledging a chunk that was
