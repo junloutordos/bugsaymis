@@ -96,9 +96,24 @@ class EmployeeScheduleController extends Controller
             $lunchStart = $entry['lunch_start'] ?? null;
             $lunchEnd   = $entry['lunch_end'] ?? null;
 
+            if (($lunchStart xor $lunchEnd)) {
+                throw ValidationException::withMessages([
+                    "daily_schedules.{$day}.lunch_end" => "Provide both lunch start and lunch end on {$day}, or leave both blank.",
+                ]);
+            }
+
             if ($lunchStart && $lunchEnd && $lunchEnd <= $lunchStart) {
                 throw ValidationException::withMessages([
                     "daily_schedules.{$day}.lunch_end" => "Lunch end time must be after lunch start time on {$day}.",
+                ]);
+            }
+
+            $in  = $entry['time_in'] ?? null;
+            $out = $entry['time_out'] ?? null;
+            if ($lunchStart && $lunchEnd && $in && $out && $out > $in
+                && ($lunchStart < $in || $lunchEnd > $out)) {
+                throw ValidationException::withMessages([
+                    "daily_schedules.{$day}.lunch_start" => "Lunch must fall within the work hours on {$day}.",
                 ]);
             }
         }
