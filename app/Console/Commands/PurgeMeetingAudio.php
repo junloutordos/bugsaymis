@@ -32,7 +32,11 @@ class PurgeMeetingAudio extends Command
                     }
 
                     $m->chunks()->delete();
-                    $m->update(['audio_s3_key' => null, 'audio_purge_after' => null]);
+                    $update = ['audio_s3_key' => null, 'audio_purge_after' => null];
+                    if ($m->status === Meeting::STATUS_PENDING) {
+                        $update += ['status' => Meeting::STATUS_FAILED, 'stage' => null, 'error_message' => 'Not transcribed in time; the audio was deleted.'];
+                    }
+                    $m->update($update);
                     $count++;
                 } catch (\Throwable $e) {
                     $this->error("Meeting #{$m->id}: {$e->getMessage()}"); // key kept, so tomorrow's run retries

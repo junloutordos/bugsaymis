@@ -3,10 +3,16 @@
 namespace App\Http\Controllers\Meetings;
 
 use App\Http\Controllers\Controller;
+use App\Events\Meetings\MeetingStatusChanged;
+use App\Jobs\Meetings\FinalizeMeetingJob;
+use App\Jobs\Meetings\GenerateMinutesJob;
+use App\Jobs\Meetings\TranscribeMeetingJob;
 use App\Models\Meetings\Meeting;
 use App\Models\Meetings\MeetingAccessLog;
 use App\Models\User;
 use App\Services\Meetings\MeetingRecordingException;
+use App\Services\Meetings\MeetingQuotaException;
+use App\Services\Meetings\MeetingQuotaService;
 use App\Services\Meetings\MeetingRecordingService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -107,6 +113,10 @@ class MeetingController extends Controller
                 'error_message' => $meeting->error_message,
                 'has_audio' => (bool) $meeting->audio_s3_key,
                 'audio_format' => $meeting->audio_format,
+                'billable_minutes' => $meeting->billable_minutes,
+                'estimated_cost_php' => (int) round(max(0, (int) $meeting->billable_minutes) * config('meetings.usd_per_minute') * config('meetings.php_per_usd')),
+                'can_confirm' => $this->canConfirm($request->user(), $meeting, $quotaNote),
+                'quota_note' => $quotaNote,
                 'source' => $meeting->source,
                 'upload_files' => $meeting->upload_files ?? [],
                 'upload_order_warning' => $meeting->uploadOrderDiffers(),
@@ -146,17 +156,66 @@ class MeetingController extends Controller
         // An upload whose pieces never all arrived must not be processed as if it were complete.
         abort_if($meeting->isUpload() && ! $meeting->audio_s3_key && ! app(MeetingRecordingService::class)->uploadIsComplete($meeting), 409, 'The upload was incomplete. Please upload the files again.');
 
-        if ($meeting->audio_s3_key) {
+        if ($meeting->audio_s3_key && $meeting->segments()->exists()) {
+            // The transcript was already paid for: only the minutes draft is missing.
+            $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'minutes', 'error_message' => null]);
+            GenerateMinutesJob::dispatch($meeting->id);
+        } elseif ($meeting->audio_s3_key) {
+            $quota = app(MeetingQuotaService::class);
+            try {
+                $quota->charge($meeting, $quota->overrides($request->user()));
+            } catch (MeetingQuotaException $e) {
+                abort(409, $e->getMessage());
+            }
             $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'error_message' => null, 'transcribe_job_name' => null]);
-            \App\Jobs\Meetings\TranscribeMeetingJob::dispatch($meeting->id);
+            TranscribeMeetingJob::dispatch($meeting->id);
         } elseif ($meeting->chunks()->exists()) {
             $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'stitching', 'error_message' => null]);
-            \App\Jobs\Meetings\FinalizeMeetingJob::dispatch($meeting->id);
+            FinalizeMeetingJob::dispatch($meeting->id);
         } else {
             abort(409, 'There is no audio to process.');
         }
 
         return back()->with('success', 'Processing restarted.');
+    }
+
+    public function transcribe(Request $request, Meeting $meeting, MeetingQuotaService $quota)
+    {
+        $this->authorize('manage', $meeting);
+        abort_unless($meeting->status === Meeting::STATUS_PENDING && $meeting->audio_s3_key, 409, 'This meeting is not waiting for confirmation.');
+
+        try {
+            $quota->charge($meeting, $quota->overrides($request->user()));
+        } catch (MeetingQuotaException $e) {
+            abort(409, $e->getMessage());
+        }
+
+        $meeting->update([
+            'status' => Meeting::STATUS_PROCESSING, 'stage' => 'transcribing', 'audio_purge_after' => null,
+            'error_message' => null, 'transcribe_job_name' => null,
+        ]);
+        TranscribeMeetingJob::dispatch($meeting->id);
+        MeetingStatusChanged::safely($meeting->fresh());
+
+        return back()->with('success', 'Transcription started.');
+    }
+
+    private function canConfirm(User $user, Meeting $meeting, ?string &$note): bool
+    {
+        $note = null;
+        if ($meeting->status !== Meeting::STATUS_PENDING || ! $user->can('manage', $meeting)) {
+            return false;
+        }
+        $quota = app(MeetingQuotaService::class);
+        try {
+            $quota->check($meeting, $quota->overrides($user));
+
+            return true;
+        } catch (MeetingQuotaException $e) {
+            $note = $e->getMessage();
+
+            return false;
+        }
     }
 
     public function updateSpeaker(Request $request, Meeting $meeting)

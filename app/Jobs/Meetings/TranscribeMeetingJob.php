@@ -100,6 +100,8 @@ class TranscribeMeetingJob implements ShouldQueue
 
     private function markFailed(Meeting $meeting, string $message): void
     {
+        // A failed Transcribe job is not billed: give its minutes back to the budget.
+        app(\App\Services\Meetings\MeetingQuotaService::class)->release($meeting);
         $meeting->update([
             'status' => Meeting::STATUS_FAILED,
             'stage' => null,
