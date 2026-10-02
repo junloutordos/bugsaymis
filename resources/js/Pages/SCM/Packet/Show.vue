@@ -62,6 +62,9 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
             <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="act('submit')">Submit packet</button>
             <button v-if="abilities.check" :class="primary" :disabled="busy" @click="act('check')">Mark as checked</button>
             <button v-if="abilities.lock" :class="primary" :disabled="busy" @click="act('lock')">Lock packet</button>
+            <a :href="route('scm.packets.pdf', packet.id)" target="_blank" :class="ghost">Print packet (PDF)</a>
+            <a v-if="tab" :href="route('scm.packets.pdf', [packet.id, tab])" target="_blank" :class="ghost">Print this document</a>
+            <a :href="route('scm.packets.xlsx', packet.id)" :class="ghost">Download Excel</a>
           </div>
         </div>
 

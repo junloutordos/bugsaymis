@@ -28,6 +28,16 @@ class ExportController extends Controller
         ]);
     }
 
+    public function xlsx(Request $request, ScmPacket $packet, \App\Services\SCM\ScmExcelService $excel)
+    {
+        $vm = $this->viewModel($request, $packet);
+        $path = $excel->build($vm);
+
+        return response()->download($path, $this->filename($vm, 'workbook').'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
     private function viewModel(Request $request, ScmPacket $packet): array
     {
         abort_unless($this->access->canViewSection($request->user(), $packet->section_id), 403);

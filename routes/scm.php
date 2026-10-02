@@ -46,5 +46,6 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
     Route::middleware('permission:scm.packet.view|scm.packet.view-all')->group(function () {
         Route::get('/packets/{packet}/pdf/{docKey?}', [ExportController::class, 'pdf'])
             ->where('docKey', implode('|', ScmDocuments::ORDER))->name('packets.pdf');
+        Route::get('/packets/{packet}/xlsx', [ExportController::class, 'xlsx'])->name('packets.xlsx');
     });
 });
