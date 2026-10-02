@@ -1002,6 +1002,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::post('/{document}/complete',          [\App\Http\Controllers\DocumentTrackingController::class, 'complete'])->name('complete');
         Route::post('/{document}/annotate',          [\App\Http\Controllers\DocumentTrackingController::class, 'annotate'])->name('annotate');
         Route::get('/{document}/scan/{attachment}',  [\App\Http\Controllers\DocumentTrackingController::class, 'viewScan'])->name('scan');
+        Route::get('/{document}/routing-slip',       [\App\Http\Controllers\DocumentTrackingController::class, 'routingSlipPdf'])->name('routing-slip.pdf');
+        Route::post('/{document}/routing-slip',      [\App\Http\Controllers\DocumentTrackingController::class, 'recordSlip'])->name('routing-slip.store');
     });
 
     // Messengerial CRUD routes (any authenticated user may create; controller enforces edit/delete rules)
@@ -2829,6 +2831,7 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::post('/class-records/{classRecord}/restore', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'restore'])->name('class-records.restore');
     Route::post('/class-records/{classRecord}/submit',  [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'submit'])->name('class-records.submit');
     Route::post('/class-records/{classRecord}/check',   [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'check'])->name('class-records.check');
+    Route::post('/class-records/{classRecord}/check-auh', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'checkAsUnitHead'])->name('class-records.check-auh');
 
     // Quarter management
     Route::get('/class-records/{classRecord}/quarters/{q}',        [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'show'])->name('class-records.quarters.show');
@@ -3099,9 +3102,9 @@ require __DIR__.'/supply.php';
 require __DIR__.'/property.php';
 require __DIR__.'/registrar.php';
 require __DIR__.'/homeroom-attendance.php';
+require __DIR__.'/scm.php';
 require __DIR__.'/cid.php';
 require __DIR__.'/administration.php';
-require __DIR__.'/scm.php';
 require __DIR__.'/science-lab.php';
 require __DIR__.'/meetings.php';
 require __DIR__.'/discipline.php';

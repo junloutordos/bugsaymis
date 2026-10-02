@@ -11,7 +11,9 @@ use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
+use App\Models\Office;
 use App\Models\User;
+use App\Services\ClassRecord\ClassRecordSignoffService;
 use App\Services\ClassRecord\GradingOptionScopeService;
 use App\Services\DigitalSignatureService;
 use App\Services\NotificationService;
@@ -26,6 +28,7 @@ class ClassRecordController extends Controller
     public function __construct(
         private readonly GradingOptionScopeService $optionScope,
         private readonly DigitalSignatureService $signatures,
+        private readonly ClassRecordSignoffService $signoff,
     ) {
     }
 
@@ -737,32 +740,43 @@ class ClassRecordController extends Controller
 
     // ── POST /class-records/{classRecord}/submit ──────────────────────────────
 
-    public function submit(ClassRecord $classRecord): JsonResponse
+    public function submit(Request $request, ClassRecord $classRecord): JsonResponse
     {
         abort_unless($classRecord->canEdit(Auth::user()), 403);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
         abort_if($classRecord->status !== 'draft', 422, 'Only draft records can be submitted.');
 
-        $classRecord->update([
-            'status' => 'submitted',
-            'submitted_at' => now(),
-        ]);
+        $request->validate(['pin' => 'nullable|string']);
+        $this->signoff->submit($classRecord, Auth::user(), $request->input('pin'));
+
+        $this->notifyUnitHead($classRecord);
 
         return response()->json(['message' => 'Class record submitted for checking.']);
     }
 
+    // ── POST /class-records/{classRecord}/check-auh ───────────────────────────
+
+    public function checkAsUnitHead(Request $request, ClassRecord $classRecord): JsonResponse
+    {
+        abort_unless($this->signoff->canAuhCheck($classRecord, Auth::user()), 403, 'You cannot check this class record as Academic Unit Head.');
+
+        $request->validate(['pin' => 'nullable|string']);
+        $this->signoff->auhCheck($classRecord, Auth::user(), $request->input('pin'));
+
+        $this->notifyCidChiefs($classRecord);
+
+        return response()->json(['message' => 'Checked as Academic Unit Head. Forwarded to the CID Chief.']);
+    }
+
     // ── POST /class-records/{classRecord}/check ───────────────────────────────
 
-    public function check(ClassRecord $classRecord): JsonResponse
+    public function check(Request $request, ClassRecord $classRecord): JsonResponse
     {
-        abort_unless($this->isAdmin(), 403, 'Only administrators can mark a record as checked.');
-        abort_if($classRecord->status !== 'submitted', 422, 'Record must be submitted first.');
+        abort_if($classRecord->status !== 'submitted' && $this->isAdmin(), 422, 'Record must be submitted first.');
+        abort_unless($this->signoff->canFinalCheck($classRecord, Auth::user()), 403, 'You cannot mark this class record as checked.');
 
-        $classRecord->update([
-            'status' => 'checked',
-            'checked_at' => now(),
-            'checked_by_id' => Auth::id(),
-        ]);
+        $request->validate(['pin' => 'nullable|string']);
+        $this->signoff->finalCheck($classRecord, Auth::user(), $request->input('pin'));
 
         $classRecord->load('teacher', 'coTeachers.user');
         $checker = Auth::user();
@@ -786,5 +800,38 @@ class ClassRecordController extends Controller
         }
 
         return response()->json(['message' => 'Class record marked as checked.']);
+    }
+
+    private function notifyUnitHead(ClassRecord $classRecord): void
+    {
+        $classRecord->loadMissing('teacher');
+        $officeId = $classRecord->teacher?->office_id;       // column, NOT the ->office relation (shadowed on User)
+        $headId = $officeId ? Office::whereKey($officeId)->value('unit_head') : null;
+        $head = $headId ? User::find($headId) : null;
+        if (! $head || $head->id === Auth::id()) {
+            return;
+        }
+
+        NotificationService::notifyUser(
+            user: $head,
+            requestType: 'Class Record',
+            referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
+            newStatus: 'Submitted — awaiting your check',
+            url: route('class-records.page.show', $classRecord),
+        );
+    }
+
+    private function notifyCidChiefs(ClassRecord $classRecord): void
+    {
+        User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
+            ->where('status', '<>', 'inactive')
+            ->get()
+            ->each(fn (User $chief) => NotificationService::notifyUser(
+                user: $chief,
+                requestType: 'Class Record',
+                referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
+                newStatus: 'Checked by Academic Unit Head — awaiting your check',
+                url: route('class-records.page.show', $classRecord),
+            ));
     }
 }

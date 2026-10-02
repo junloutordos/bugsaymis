@@ -10,6 +10,7 @@ use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Quiz\Quiz;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
+use App\Services\ClassRecord\ClassRecordSignoffService;
 use App\Services\ClassRecord\GradingOptionScopeService;
 use App\Services\ClassRecord\WatRuleService;
 use App\Services\DigitalSignatureService;
@@ -22,6 +23,7 @@ class ClassRecordPageController extends Controller
     public function __construct(
         private readonly GradingOptionScopeService $optionScope,
         private readonly ClassRecordMonitorScopeService $monitorScope,
+        private readonly ClassRecordSignoffService $signoff,
     ) {
     }
 
@@ -280,6 +282,12 @@ class ClassRecordPageController extends Controller
             'classRecord' => $classRecord,
             'isAdmin' => $this->isAdmin(),
             'isMonitorView' => $isMonitorView,
+            'hasPin' => ! empty($user->signature_pin),
+            'signoff' => [
+                'stage' => $this->signoff->stage($classRecord),
+                'canAuhCheck' => $this->signoff->canAuhCheck($classRecord, $user),
+                'canFinalCheck' => $this->signoff->canFinalCheck($classRecord, $user),
+            ],
             'gradingOptions' => $classRecord->subject
                 ? $this->optionScope->selectableForSubject($classRecord->subject, Auth::user())
                 : GradingOption::with('categories')

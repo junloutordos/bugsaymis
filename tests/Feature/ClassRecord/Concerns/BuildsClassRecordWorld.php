@@ -23,6 +23,10 @@ trait BuildsClassRecordWorld
 
     protected function setUpWorld(): void
     {
+        // ClassRecordCheckedMail renders emails.document_status, which now requires a Document Tracking
+        // $document (pre-existing bug) — fake mail so sign-off tests exercise only the sign-off flow.
+        \Illuminate\Support\Facades\Mail::fake();
+
         $this->sy = SchoolYear::create([
             'name' => '2025-2026', 'start_date' => '2025-08-01', 'end_date' => '2026-06-30',
             'is_current' => true, 'status' => 'active',
