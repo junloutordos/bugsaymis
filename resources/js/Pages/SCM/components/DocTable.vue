@@ -1,0 +1,46 @@
+<script setup>
+defineProps({ tables: { type: Array, required: true } })
+
+const th = 'px-3 py-2 text-xs font-semibold text-slate-500 uppercase tracking-wide'
+const align = (c) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')
+
+function fmt(type, v) {
+  if (v === null || v === undefined || v === '') return ''
+  if (typeof v === 'boolean') return v ? '✓' : ''
+  if (typeof v === 'string') return v
+  switch (type) {
+    case 'g3': return v.toFixed(3)
+    case 'g2':
+    case 'pts': return v.toFixed(2)
+    case 'pct': return `${(v * 100).toFixed(1)}%`
+    default: return String(v)
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <div v-for="(t, ti) in tables" :key="ti" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div v-if="t.title" class="border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">{{ t.title }}</div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm" :class="t.dense ? 'text-xs' : ''">
+          <thead class="border-b border-slate-200"><tr>
+            <th v-for="c in t.columns" :key="c.key" :class="[th, align(c), t.dense ? '!px-1 !py-1' : '']">{{ c.label }}</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-for="(r, ri) in t.rows" :key="ri" :class="r._heading ? 'bg-slate-50' : ''">
+              <td v-if="r._heading" :colspan="t.columns.length" class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{{ r._heading }}</td>
+              <template v-else>
+                <td v-for="c in t.columns" :key="c.key" :class="['text-slate-800', align(c), t.dense ? 'px-1 py-1' : 'px-3 py-2']">{{ fmt(c.type, r[c.key]) }}</td>
+              </template>
+            </tr>
+            <tr v-if="!t.rows.length"><td :colspan="t.columns.length" class="px-3 py-6 text-center text-slate-400">None</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul v-if="t.notes?.length" class="space-y-0.5 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+        <li v-for="(n, ni) in t.notes" :key="ni">{{ n }}</li>
+      </ul>
+    </div>
+  </div>
+</template>

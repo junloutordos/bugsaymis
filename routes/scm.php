@@ -21,4 +21,13 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::put('/rules', [SettingsController::class, 'updateRules'])->name('rules.update');
         Route::put('/signatories', [SettingsController::class, 'updateSignatories'])->name('signatories.update');
     });
+
+    Route::middleware('permission:scm.packet.view|scm.packet.view-all')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SCM\CommandCenterController::class, 'index'])->name('index');
+        Route::post('/packets', [\App\Http\Controllers\SCM\PacketController::class, 'store'])->name('packets.store');
+        Route::get('/packets/{packet}', [\App\Http\Controllers\SCM\PacketController::class, 'show'])->name('packets.show');
+        Route::post('/packets/{packet}/submit', [\App\Http\Controllers\SCM\PacketController::class, 'submit'])->name('packets.submit');
+        Route::post('/packets/{packet}/check', [\App\Http\Controllers\SCM\PacketController::class, 'check'])->name('packets.check');
+        Route::post('/packets/{packet}/lock', [\App\Http\Controllers\SCM\PacketController::class, 'lock'])->name('packets.lock');
+    });
 });

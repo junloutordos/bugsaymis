@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Http\Controllers\SCM;
+
+use App\Http\Controllers\Controller;
+use App\Models\SCM\ScmPacket;
+use App\Models\User;
+use App\Services\SCM\ScmAccess;
+use App\Services\SCM\ScmDataCollector;
+use App\Services\SCM\ScmDocuments;
+use App\Services\SCM\ScmDocumentTables;
+use App\Services\SCM\ScmPacketService;
+use DomainException;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+class PacketController extends Controller
+{
+    public function __construct(
+        private ScmAccess $access,
+        private ScmPacketService $packets,
+    ) {
+    }
+
+    public function store(Request $request, ScmDataCollector $collector)
+    {
+        $data = $request->validate([
+            'section_id' => ['required', 'integer', 'exists:sections,id'],
+            'school_year_id' => ['required', 'integer', 'exists:school_years,id'],
+            'quarter' => ['required', 'integer', 'between:1,4'],
+        ]);
+        $user = $request->user();
+        abort_unless(
+            $user->isSuperAdmin() || $user->hasPermission('scm.packet.check') || $this->access->canEditSection($user, $data['section_id']),
+            403,
+        );
+
+        try {
+            $collector->collect(new ScmPacket($data));          // dry run: surfaces a missing subject group / quarter dates before saving
+        } catch (DomainException $e) {
+            throw ValidationException::withMessages(['packet' => $e->getMessage()]);
+        }
+
+        $packet = $this->packets->generate($data['section_id'], $data['school_year_id'], $data['quarter']);
+
+        return redirect()->route('scm.packets.show', $packet);
+    }
+
+    public function show(Request $request, ScmPacket $packet)
+    {
+        $user = $request->user();
+        abort_unless($this->access->canViewSection($user, $packet->section_id), 403);
+
+        $blocked = null;
+        $viewModel = null;
+        try {
+            $viewModel = $this->packets->viewModel($packet);
+        } catch (DomainException $e) {
+            $blocked = $e->getMessage();
+        }
+
+        if ($viewModel && ! $this->can($user, 'scm.guidance.context')) {
+            $viewModel['context'] = array_map(fn ($c) => ['guidance' => []] + $c, $viewModel['context']);
+        }
+
+        return Inertia::render('SCM/Packet/Show', [
+            'packet' => $packet->only(['id', 'status', 'section_id', 'quarter', 'school_year_id', 'snapshot_at', 'submitted_at', 'checked_at', 'locked_at']),
+            'viewModel' => $viewModel,
+            'blocked' => $blocked,
+            'abilities' => $this->abilities($user, $packet),
+            'docOrder' => $viewModel ? array_values(array_filter(ScmDocuments::ORDER, fn ($k) => isset($viewModel['documents'][$k]))) : [],
+            'docTitles' => ScmDocuments::TITLES,
+            'tables' => $viewModel ? ScmDocumentTables::forViewModel($viewModel) : [],
+        ]);
+    }
+
+    public function submit(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->abilities($request->user(), $packet)['submit'], 403);
+        $this->packets->submit($packet, $request->user()->id);
+
+        return back()->with('success', 'Packet submitted. Its numbers are now frozen.');
+    }
+
+    public function check(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id), 403);
+        $this->packets->check($packet, $request->user()->id);
+
+        return back()->with('success', 'Packet checked.');
+    }
+
+    public function lock(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->can($request->user(), 'scm.packet.lock') && $this->access->canViewSection($request->user(), $packet->section_id), 403);
+        $this->packets->lock($packet, $request->user()->id);
+
+        return back()->with('success', 'Packet locked.');
+    }
+
+    private function can(User $user, string $permission): bool
+    {
+        return $user->isSuperAdmin() || $user->hasPermission($permission);
+    }
+
+    /** @return array{edit:bool,submit:bool,check:bool,lock:bool,unlock:bool,return:bool,settings:bool} */
+    private function abilities(User $user, ScmPacket $packet): array
+    {
+        $draft = $packet->status === 'draft';
+        $own = $this->access->canEditSection($user, $packet->section_id);
+
+        return [
+            'edit' => $draft && $own,
+            'submit' => $draft && $own && $this->can($user, 'scm.packet.submit'),
+            'check' => $packet->status === 'submitted' && $this->can($user, 'scm.packet.check'),
+            'lock' => $packet->status === 'checked' && $this->can($user, 'scm.packet.lock'),
+            'unlock' => $packet->status === 'locked' && $this->can($user, 'scm.packet.unlock'),
+            'return' => in_array($packet->status, ['submitted', 'checked'], true) && $this->can($user, 'scm.packet.check'),
+            'settings' => $this->can($user, 'scm.config.manage'),
+        ];
+    }
+}

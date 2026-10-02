@@ -1632,6 +1632,31 @@ export const menuItems = [
   },
 
   {
+    label: "SCM Documents",
+    icon: DocumentChartBarIcon,
+    roles: [],
+    permissions: ["scm.packet.view", "scm.packet.view-all", "scm.config.manage"],
+    children: [
+      {
+        label: "Packets",
+        routeName: "scm.index",
+        href: route("scm.index"),
+        icon: DocumentChartBarIcon,
+        roles: [],
+        permissions: ["scm.packet.view", "scm.packet.view-all"],
+      },
+      {
+        label: "Settings",
+        routeName: "scm.settings.index",
+        href: route("scm.settings.index"),
+        icon: Cog6ToothIcon,
+        roles: [],
+        permissions: ["scm.config.manage"],
+      },
+    ],
+  },
+
+  {
     label: "Quiz",
     icon: PuzzlePieceIcon,
     roles: ["Administrator", "Faculty", "Staff", "MIS", "HR"],
