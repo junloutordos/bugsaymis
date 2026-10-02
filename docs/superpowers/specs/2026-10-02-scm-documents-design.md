@@ -27,7 +27,7 @@ Source templates (reference only, `~/Downloads/SCM Documents/`): five workbooks,
 
 ## 3. Computation rules (verified from template formulas)
 - Grade scale: 1.0 best. SMCT average = `TRUNC(Σ(grade×weight)/Σweight, 3)` over the grade level's SMCT subject group. GWA = `TRUNC(Σ(grade×weight)/Σweight, 3)` over all subjects; displayed `TRUNC(GWA, 2)`. Weights are units.
-- Director's List: GWA ≤ threshold (default 2.25) AND unexcused absences ≤ max (default 7). Split by `students.schocat` (City / Regional Scholar) and `students.dormer` (Extern / Intern).
+- Director's List: `trunc(GWA, 2)` ≤ 1.50 AND unexcused points ≤ 7, listed alphabetically per sex (verified against the Grade 11 workbook: GWAs 1.45 … 1.50 are listed, 1.52 is not). "Meeting the Standard" is GWA ≤ 2.25 with ≤ 7 unexcused points; "lower than standard" (GWA or SMCT) is > 2.25. Split by `students.schocat` (City / Regional Scholar) and `students.dormer` (Extern / Intern).
 - Low grade: any subject grade numerically ≥ threshold (default 2.75; the template says "2.75 or below" meaning performance, on a scale where 1.0 is best). Direction is configurable and confirmed in §11.
 - Standing: VLOOKUP on total unexcused (absences + cutting + tardies weighting per template, tardy = 0.2, cutting/absence = 1.0 as in SoUACT): 0–7 Good Standing, 8–12 Probationary, 13+ Termination (admin-editable).
 - Perfect attendance = no deduction in any month of the quarter.
@@ -37,7 +37,7 @@ Source templates (reference only, `~/Downloads/SCM Documents/`): five workbooks,
 ## 4. Data model (additive migrations only, nullable/new tables)
 - `scm_packets`: `id`, `section_id`, `school_year_id`, `quarter`, `status` (draft|submitted|checked|locked), `snapshot` (longText JSON, set on submit), `submitted_by/at`, `checked_by/at`, `locked_by/at`, unique(section_id, school_year_id, quarter).
 - `scm_subject_groups`: `id`, `school_year_id`, `level_id`, `strand` nullable, `kind` (smct|gwa), `label`. `scm_subject_group_items`: `group_id`, `subject_code`/`label`, `weight`, `sort`. Effective per school year; copy-forward action.
-- `scm_standing_rules`: `school_year_id`, `key`, `value` (directors_list_gwa, directors_list_max_unexcused, low_grade_threshold, smct_low_threshold, probation_at, termination_at, tardy_weight).
+- `scm_standing_rules`: `school_year_id` (null = global), `key`, `value` (`directors_list_gwa` 1.50, `standard_gwa` 2.25, `max_unexcused` 7, `low_grade_threshold` 2.75, `probation_at` 8, `termination_at` 13). Tardy/cutting/absence weights come from the existing homeroom `AttendanceSetting`.
 - `scm_character_ratings`: `packet_id`, `student_id`, `trait` (A–G), `indicator` (1–7), `rating` (E|VG|NI); computed counts/MODE derived, not stored.
 - `scm_narratives`: `packet_id`, `student_id`, `subject_code` nullable, `kind` (low_grade|anecdotal|smct_gwa), `fields` JSON (observable_signs, reasons, actions_student/teacher/adviser/life_coach/dorm_manager, problem, narrative, status).
 - `scm_signatories`: `role_key`, `user_id` nullable, `display_name`, `title`, `sort`, effective-dated. Names snapshotted into `scm_packets.snapshot` on lock. Adviser resolved from section homeroom adviser.
@@ -83,7 +83,13 @@ Controllers thin, return `Inertia::render`, authorize via middleware/`$this->aut
 3. Behavior: Anecdotal Report, Academic & Behavior Summary, Character Rating, combined packet PDF, Excel export.
 4. Review workflow polish: Coordinator matrix, check/lock/unlock, audit log.
 
+## 10a. Guidance data (added after review)
+`guidance_consultations.requestor_id` holds `students.id` when `consultation_type` is `student` or `referred`; session reports link via `consultation_id`. Only metadata (date, type, referral category, status, session-report-exists) is read, shown as workspace context behind `scm.guidance.context`, and never printed or exported. `concern`, `description`, `intervention`, `counselor_notes` and `difficulties_presented` are never read. Advisers may cite a referral in their own narrative via an "Insert" helper.
+
+## 10b. Implementation notes that supersede earlier wording
+Roster = `student_enrollments` via the homeroom `RosterService` (not `section_students`); adviser scope = `AdvisoryScheduleScopeService` (a grade-wide coordinator can view but not edit); one generic table spec (`ScmDocumentTables`) feeds the screen, PDF and Excel. See the implementation plan's "Deviations" list.
+
 ## 11. Open items to confirm during implementation
-- Exact low-grade threshold wording (template says "2.75 or below"; scale is inverted, so confirm direction with Registrar).
+- RESOLVED by the user: a low grade is a numeric grade above 2.75 (2.76 up to 5.0); the 7-unexcused cap applies to both the Director's List and Meeting the Standard.
 - Whether `students.schocat` codes map cleanly to City/Regional for all rows (derive via `shortScholarCode`).
 - Source of "underlying reasons" for tardies/absences beyond admission-slip `reason` / record `remarks`.

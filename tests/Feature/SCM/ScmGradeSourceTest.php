@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Feature\SCM;
+
+use App\Models\ClassRecord\StanineLookup;
+use App\Services\ClassRecord\GradeComputationService;
+use App\Services\SCM\ScmGradeSource;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ScmGradeSourceTest extends TestCase
+{
+    use BuildsScmWorld, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->buildScmWorld(7);
+    }
+
+    private function ge(float $pct): float
+    {
+        return app(GradeComputationService::class)
+            ->lookupGradeEquivalent($pct, StanineLookup::orderByDesc('percentage')->get())['gradeEquivalent'];
+    }
+
+    public function test_quarter_grade_matches_the_grader_for_the_score_percentage(): void
+    {
+        $item = $this->addSubjectItem('MATH 1', 'math 1');
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->enrollScm($sid);
+        $this->makeScmClassRecord('Math 1', [$sid => 90]);
+
+        $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
+
+        $this->assertSame($this->ge(90.0), $out[$sid]['MATH 1']['grade']);
+        $this->assertSame('Math 1', $out[$sid]['MATH 1']['subject']);
+        $this->assertFalse($out[$sid]['MATH 1']['compliance']);
+    }
+
+    public function test_student_with_no_scores_gets_null_not_a_failing_grade(): void
+    {
+        $item = $this->addSubjectItem('MATH 1', 'math 1');
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->makeScmClassRecord('Math 1', [$sid => null]);
+
+        $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
+
+        $this->assertArrayHasKey('MATH 1', $out[$sid]);
+        $this->assertNull($out[$sid]['MATH 1']['grade']);
+    }
+
+    public function test_compliance_option_is_flagged_and_has_no_numeric_grade(): void
+    {
+        $item = $this->addSubjectItem('VAL ED 1', 'val ed');
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->makeScmClassRecord('Val Ed 1', [$sid => 80], true);
+
+        $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
+
+        $this->assertTrue($out[$sid]['VAL ED 1']['compliance']);
+        $this->assertNull($out[$sid]['VAL ED 1']['grade']);
+    }
+
+    public function test_multi_pattern_slot_matches_whichever_subject_the_student_took(): void
+    {
+        $item = $this->addSubjectItem('SCIENCE CORE', 'biology|chemistry|physics');
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->makeScmClassRecord('Chemistry 3', [$sid => 88]);
+
+        $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
+
+        $this->assertSame('Chemistry 3', $out[$sid]['SCIENCE CORE']['subject']);
+    }
+
+    public function test_rolling_running_grade_and_previous_quarter_in_details(): void
+    {
+        $item = $this->addSubjectItem('MATH 1', 'math 1');
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $record = $this->makeScmClassRecord('Math 1', [$sid => 90]);
+        $this->makeScmClassRecord('Math 1', [$sid => 60], false, 100, 2, $record);
+
+        $g1 = $this->ge(90.0);
+        $g2 = $this->ge(60.0);
+        $running2 = floor((($g2 * 2 / 3) + ($g1 / 3)) * 1000) / 1000;
+
+        $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 2, [$item]);
+        $this->assertSame($running2, $out[$sid]['MATH 1']['grade']);
+        $this->assertSame($record->id, $out[$sid]['MATH 1']['class_record_id']);
+
+        $details = app(ScmGradeSource::class)->lowGradeDetails($record->id, $sid, 2);
+        $this->assertSame($g1, $details['previous']);
+        $this->assertSame('Written Work (100%)', $details['breakdown'][0]['label']);
+        $this->assertSame('60/100', $details['breakdown'][0]['score']);
+        $this->assertEqualsWithDelta(0.6, $details['breakdown'][0]['weighted'], 0.0001);
+    }
+}

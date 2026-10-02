@@ -1,0 +1,315 @@
+<?php
+
+namespace App\Services\SCM;
+
+class ScmDocumentTables
+{
+    public static function forViewModel(array $vm): array
+    {
+        $out = [];
+        foreach (ScmDocuments::ORDER as $key) {
+            if (isset($vm['documents'][$key])) {
+                $out[$key] = self::build($key, $vm['documents'][$key], $vm['meta']);
+            }
+        }
+
+        return $out;
+    }
+
+    public static function build(string $key, array $doc, array $meta): array
+    {
+        return match ($key) {
+            'class_profile' => self::classProfile($doc),
+            'attendance_graph' => self::attendanceGraph($doc),
+            'attendance_infraction' => self::attendanceInfraction($doc),
+            'attendance_summary' => self::attendanceSummary($doc),
+            'unexcused_summary' => self::unexcusedSummary($doc),
+            'grading_sheet' => self::gradingSheet($doc),
+            'directors_list' => self::directorsList($doc),
+            'low_grade_summary' => self::lowGradeSummary($doc),
+            'low_grade_report' => self::lowGradeReport($doc),
+            'smct_gwa_summary' => self::smctGwaSummary($doc),
+            'anecdotal_report' => self::anecdotalReport($doc),
+            'academic_behavior_summary' => self::academicBehaviorSummary($doc),
+            'character_rating' => self::characterRating($doc),
+            default => [],
+        };
+    }
+
+    public static function format(string $type, mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+        if (is_bool($value)) {
+            return $value ? '✓' : '';
+        }
+        if (is_string($value)) {
+            return $value;
+        }
+
+        return match ($type) {
+            'g3' => number_format($value, 3, '.', ''),
+            'g2', 'pts' => number_format($value, 2, '.', ''),
+            'pct' => number_format($value * 100, 1, '.', '').'%',
+            default => (string) $value,
+        };
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    private static function col(string $key, string $label, string $type = 'text', ?string $align = null): array
+    {
+        return ['key' => $key, 'label' => $label, 'type' => $type, 'align' => $align ?? ($type === 'text' ? 'left' : 'right')];
+    }
+
+    private static function table(array $columns, array $rows, ?string $title = null, array $notes = [], bool $dense = false): array
+    {
+        return ['title' => $title, 'columns' => $columns, 'rows' => $rows, 'notes' => $notes, 'dense' => $dense];
+    }
+
+    /** @param callable(array):array $map */
+    private static function sexRows(array $males, array $females, callable $map): array
+    {
+        return [
+            ...($males ? [['_heading' => 'MALE']] : []), ...array_map($map, $males),
+            ...($females ? [['_heading' => 'FEMALE']] : []), ...array_map($map, $females),
+        ];
+    }
+
+    // ── per document ────────────────────────────────────────────────────────
+
+    private static function classProfile(array $doc): array
+    {
+        $rows = array_map(fn ($r) => $r['kind'] === 'heading'
+            ? ['_heading' => $r['label']]
+            : ['label' => str_repeat("\u{00A0}", $r['level'] * 3).$r['label'], 'male' => $r['male'], 'female' => $r['female'], 'total' => $r['total'], 'pct' => $r['pct']],
+            $doc['rows']);
+        $notes = array_values(array_filter(array_map(fn ($r) => $r['kind'] === 'row' ? ($r['note'] ?? null) : null, $doc['rows'])));
+
+        return [self::table(
+            [self::col('label', 'Area'), self::col('male', 'Male', 'int'), self::col('female', 'Female', 'int'), self::col('total', 'Total', 'int'), self::col('pct', '%', 'pct')],
+            $rows, null,
+            array_merge(["No. of students in class: {$doc['total']} ({$doc['male_total']} male, {$doc['female_total']} female)"], $notes),
+        )];
+    }
+
+    private static function attendanceGraph(array $doc): array
+    {
+        $cols = [self::col('month', 'Month'), ...array_map(fn ($s) => self::col($s, $s, 'int'), array_keys($doc['series']))];
+        $rows = [];
+        foreach ($doc['months'] as $i => $month) {
+            $row = ['month' => $month];
+            foreach ($doc['series'] as $name => $values) {
+                $row[$name] = $values[$i] ?? 0;
+            }
+            $rows[] = $row;
+        }
+
+        return [self::table($cols, $rows, null, [
+            'Perfect Attendance = number of students with perfect attendance',
+            'Tardies / Cutting Class / Absences = number of students with at least one such incident that month',
+        ])];
+    }
+
+    private static function attendanceInfraction(array $doc): array
+    {
+        $tables = [self::table(
+            [self::col('label', 'Infraction'), self::col('students', 'No. of students', 'int'), self::col('pct', 'Percentage', 'pct')],
+            array_map(fn ($s) => ['label' => $s['label'], 'students' => $s['students'], 'pct' => $s['pct']], $doc['summary']),
+            'Attendance infractions',
+        )];
+        foreach (['tardies' => 'Unexcused tardies', 'absences' => 'Unexcused absences', 'cutting' => 'Unexcused cutting class'] as $k => $title) {
+            $tables[] = self::table(
+                [self::col('reason', 'Reason'), self::col('count', 'No. of responses / frequency', 'int'), self::col('pct', 'Percentage', 'pct')],
+                array_map(fn ($r) => ['reason' => $r['reason'], 'count' => $r['count'], 'pct' => $r['pct']], $doc['reasons'][$k]['rows']),
+                "Underlying reasons — {$title}", ["Total responses: {$doc['reasons'][$k]['total']}"],
+            );
+        }
+
+        return $tables;
+    }
+
+    private static function attendanceSummary(array $doc): array
+    {
+        $cols = [self::col('no', '#', 'int', 'center'), self::col('name', 'Name')];
+        foreach ($doc['months'] as $m) {
+            $cols[] = self::col("m_{$m['key']}", $m['label'], 'text', 'center');
+        }
+        array_push($cols, self::col('T', 'T', 'int'), self::col('CC', 'CC', 'int'), self::col('A', 'A', 'int'), self::col('perfect', 'Perfect', 'text', 'center'));
+
+        $map = function (array $r) use ($doc): array {
+            $row = ['no' => $r['no'], 'name' => $r['name'], 'T' => $r['totals']['T'], 'CC' => $r['totals']['CC'], 'A' => $r['totals']['A'], 'perfect' => $r['perfect']];
+            foreach ($doc['months'] as $m) {
+                $c = $r['months'][$m['key']];
+                $row["m_{$m['key']}"] = $c['perfect'] ? '✓' : trim(implode(' ', array_filter([$c['T'] ? "T{$c['T']}" : '', $c['CC'] ? "CC{$c['CC']}" : '', $c['A'] ? "A{$c['A']}" : ''])));
+            }
+
+            return $row;
+        };
+
+        $sumCols = [self::col('code', 'Code', 'text')];
+        foreach (['M' => 'Male', 'F' => 'Female'] as $sex => $label) {
+            foreach ($doc['months'] as $m) {
+                $sumCols[] = self::col("{$sex}_{$m['key']}", "{$label} {$m['label']}", 'int');
+            }
+            $sumCols[] = self::col("{$sex}_Q", "{$label} Quarter", 'int');
+        }
+        $sumRows = [];
+        foreach (['T', 'ET', 'UT', 'CC', 'ECC', 'UCC', 'A', 'EA', 'UA', 'perfect'] as $code) {
+            $row = ['code' => $code === 'perfect' ? 'Perfect attendance' : $code];
+            foreach (['M', 'F'] as $sex) {
+                foreach ($doc['months'] as $m) {
+                    $row["{$sex}_{$m['key']}"] = $doc['summary'][$sex][$code][$m['key']];
+                }
+                $row["{$sex}_Q"] = $doc['summary'][$sex][$code]['Q'];
+            }
+            $sumRows[] = $row;
+        }
+
+        return [
+            self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), 'Summary of attendance and punctuality',
+                ['T = tardy, CC = cutting class, A = absence. A check mark means no incident that month.']),
+            self::table($sumCols, $sumRows, 'Number of students with T / CC / A',
+                ['E = excused, U = unexcused (ET, UT, ECC, UCC, EA, UA). Counts are students, not incidents.']),
+        ];
+    }
+
+    private static function unexcusedSummary(array $doc): array
+    {
+        $cols = [self::col('no', '#', 'int', 'center'), self::col('name', 'Name')];
+        foreach ($doc['months'] as $m) {
+            $cols[] = self::col("m_{$m['key']}", $m['label'], 'pts');
+        }
+        array_push($cols, self::col('total', 'Total', 'pts'), self::col('remark', 'Remarks'));
+
+        $map = function (array $r) use ($doc): array {
+            $row = ['no' => $r['no'], 'name' => $r['name'], 'total' => $r['total'], 'remark' => $r['remark']];
+            foreach ($doc['months'] as $m) {
+                $row["m_{$m['key']}"] = $r['months'][$m['key']];
+            }
+
+            return $row;
+        };
+
+        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null,
+            array_map(fn ($l) => "{$l['range']}: {$l['remark']}", $doc['legend']))];
+    }
+
+    private static function gradingSheet(array $doc): array
+    {
+        $cols = [self::col('no', '#', 'int', 'center'), self::col('name', 'Name')];
+        foreach ($doc['columns'] as $i => $label) {
+            $cols[] = self::col("s{$i}", $label, 'g3');
+        }
+        array_push($cols, self::col('smct', 'SMCT average', 'g3'), self::col('gwa', 'GWA', 'g3'), self::col('trunc', 'TRUNC', 'g2'));
+
+        $map = function (array $r) use ($doc): array {
+            $row = ['no' => $r['no'], 'name' => $r['name'], 'smct' => $r['smct'], 'gwa' => $r['gwa'], 'trunc' => $r['trunc']];
+            foreach ($doc['columns'] as $i => $label) {
+                $cell = $r['cells'][$label];
+                $row["s{$i}"] = $cell['compliance'] ? 'Comp' : $cell['grade'];
+            }
+
+            return $row;
+        };
+
+        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null,
+            ['SMCT subjects: '.implode(', ', $doc['smct_labels']).'. Blank = grade not yet available (INC). Comp = compliance-graded subject, excluded from SMCT and GWA.'])];
+    }
+
+    private static function directorsList(array $doc): array
+    {
+        $map = fn (array $r) => ['no' => $r['no'], 'name' => $r['name'], 'scholar' => $r['scholar'], 'average' => $r['average']];
+
+        return [self::table(
+            [self::col('no', '#', 'int', 'center'), self::col('name', 'Name of students'), self::col('scholar', 'Regional / City'), self::col('average', 'Average', 'g2')],
+            self::sexRows($doc['males'], $doc['females'], $map), null, [$doc['footer']],
+        )];
+    }
+
+    private static function lowGradeSummary(array $doc): array
+    {
+        return [self::table(
+            [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('subject', 'Subject'), self::col('units', 'Units', 'g2'),
+                self::col('grade', 'Grade', 'g3'), self::col('smct', 'SMCT ave', 'g3'), self::col('gwa', 'GWA', 'g3'), self::col('total_units', 'Total units', 'g2')],
+            $doc['rows'], null, [$doc['none'] ? 'None' : $doc['footer']],
+        )];
+    }
+
+    private static function smctGwaSummary(array $doc): array
+    {
+        $rows = array_map(fn ($r) => [
+            'name' => $r['name'], 'sex' => $r['sex'],
+            'subjects' => implode('; ', array_map(fn ($s) => "{$s['subject']} ({$s['units']}u) ".number_format($s['grade'], 2), $r['subjects'])),
+            'smct' => $r['smct'], 'gwa' => $r['gwa'], 'problem' => $r['problem'],
+            'actions_adviser' => $r['actions_adviser'], 'actions_teacher' => $r['actions_teacher'],
+        ], $doc['rows']);
+
+        return [self::table(
+            [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('subjects', 'Subject / units / grade'), self::col('smct', 'SMCT ave', 'g3'),
+                self::col('gwa', 'GWA', 'g3'), self::col('problem', 'Problem'), self::col('actions_adviser', 'Actions by the adviser'), self::col('actions_teacher', 'Actions by the subject teacher')],
+            $rows, null, [$doc['none'] ? 'None' : $doc['footer']],
+        )];
+    }
+
+    private static function lowGradeReport(array $doc): array
+    {
+        $tables = [];
+        foreach ($doc['entries'] as $e) {
+            $prev = $e['previous_grade'] === null ? '' : ', previous '.number_format($e['previous_grade'], 3);
+            $tables[] = self::table(
+                [self::col('label', 'Grade breakdown'), self::col('score', 'Score', 'text'), self::col('weighted', 'Weighted', 'g3')],
+                array_map(fn ($b) => ['label' => $b['label'], 'score' => $b['score'], 'weighted' => $b['weighted']], $e['breakdown']),
+                "{$e['name']} — {$e['subject']} (present ".number_format((float) $e['present_grade'], 3)."{$prev})",
+            );
+        }
+
+        return $tables;
+    }
+
+    private static function anecdotalReport(array $doc): array
+    {
+        return [self::table(
+            [self::col('name', 'Name'), self::col('smct', 'SMCT ave', 'g3'), self::col('gwa', 'GWA', 'g3'), self::col('narrative', 'Narrative'), self::col('status', 'Status')],
+            array_map(fn ($r) => ['name' => $r['name'], 'smct' => $r['smct'], 'gwa' => $r['gwa'], 'narrative' => $r['narrative'], 'status' => $r['status']], $doc['rows']),
+            null, $doc['none'] ? ['NONE'] : [],
+        )];
+    }
+
+    private static function academicBehaviorSummary(array $doc): array
+    {
+        return [self::table(
+            [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('nature', 'Nature of offense'), self::col('frequency', 'Frequency', 'int'),
+                self::col('actions', 'Action(s) taken'), self::col('status', 'Status')],
+            $doc['rows'], null, [$doc['footer'], $doc['note']],
+        )];
+    }
+
+    private static function characterRating(array $doc): array
+    {
+        $cols = [self::col('no', '#', 'int', 'center'), self::col('name', 'Name')];
+        foreach ($doc['traits'] as $t) {
+            for ($i = 1; $i <= 7; $i++) {
+                $cols[] = self::col("{$t['code']}{$i}", "{$t['code']}{$i}", 'text', 'center');
+            }
+            $cols[] = self::col("{$t['code']}_mode", $t['code'], 'text', 'center');
+        }
+        array_push($cols, self::col('E', 'E', 'int'), self::col('VG', 'VG', 'int'), self::col('NI', 'NI', 'int'), self::col('overall', 'Overall', 'text', 'center'));
+
+        $map = function (array $r) use ($doc): array {
+            $row = ['no' => $r['no'], 'name' => $r['name'], 'E' => $r['summary']['E'], 'VG' => $r['summary']['VG'], 'NI' => $r['summary']['NI'], 'overall' => $r['summary']['mode']];
+            foreach ($doc['traits'] as $t) {
+                foreach ($r['traits'][$t['code']]['ratings'] as $i => $rating) {
+                    $row[$t['code'].($i + 1)] = $rating;
+                }
+                $row["{$t['code']}_mode"] = $r['traits'][$t['code']]['mode'];
+            }
+
+            return $row;
+        };
+
+        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null,
+            array_map(fn ($t) => "{$t['code']} — {$t['name']}", $doc['traits']), true)];
+    }
+}

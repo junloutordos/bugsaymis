@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers\SCM;
+
+use App\Http\Controllers\Controller;
+use App\Models\SCM\ScmCharacterRating;
+use App\Models\SCM\ScmPacket;
+use App\Services\HomeroomAttendance\RosterService;
+use App\Services\SCM\Documents\BehaviorDocuments;
+use App\Services\SCM\ScmAccess;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class CharacterRatingController extends Controller
+{
+    public function __construct(
+        private ScmAccess $access,
+        private RosterService $roster,
+        private BehaviorDocuments $behavior,
+    ) {
+    }
+
+    public function upsert(Request $request, ScmPacket $packet)
+    {
+        $this->guard($request, $packet);
+        $data = $request->validate([
+            'student_id' => ['required', 'integer'],
+            'ratings' => ['required', 'array'],
+            'ratings.*' => ['array', 'max:7'],
+            'ratings.*.*' => ['nullable', Rule::in(['E', 'VG', 'NI'])],
+        ]);
+        $this->assertOnRoster($packet, [$data['student_id']]);
+
+        $codes = array_column(BehaviorDocuments::TRAITS, 'code');
+        foreach (array_keys($data['ratings']) as $trait) {
+            abort_unless(in_array($trait, $codes, true), 422, "Unknown trait {$trait}.");
+        }
+
+        DB::transaction(function () use ($packet, $data) {
+            foreach ($data['ratings'] as $trait => $cells) {
+                foreach (array_pad(array_values($cells), 7, null) as $i => $rating) {
+                    $key = ['packet_id' => $packet->id, 'student_id' => $data['student_id'], 'trait' => $trait, 'indicator' => $i + 1];
+                    $rating === null
+                        ? ScmCharacterRating::where($key)->delete()
+                        : ScmCharacterRating::updateOrCreate($key, ['rating' => $rating]);
+                }
+            }
+        });
+
+        $map = [];
+        foreach (ScmCharacterRating::where('packet_id', $packet->id)->where('student_id', $data['student_id'])->get() as $r) {
+            $map[$r->student_id][$r->trait] ??= array_fill(0, 7, null);
+            $map[$r->student_id][$r->trait][$r->indicator - 1] = $r->rating;
+        }
+        $row = $this->behavior->characterRating(['students' => [['id' => $data['student_id'], 'sex' => 'M', 'name' => '']]], $map)['males'][0];
+
+        return response()->json(['ok' => true, 'traits' => $row['traits'], 'summary' => $row['summary'], 'complete' => $row['complete']]);
+    }
+
+    public function fill(Request $request, ScmPacket $packet)
+    {
+        $this->guard($request, $packet);
+        $data = $request->validate([
+            'rating' => ['required', Rule::in(['E', 'VG', 'NI'])],
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => ['integer'],
+            'only_blank' => ['sometimes', 'boolean'],       // true: never overwrite a rating that is already set
+        ]);
+        $ids = array_values(array_unique($data['student_ids']));
+        $this->assertOnRoster($packet, $ids);
+
+        $now = now();
+        $rows = [];
+        foreach ($ids as $sid) {
+            foreach (BehaviorDocuments::TRAITS as $t) {
+                for ($i = 1; $i <= 7; $i++) {
+                    $rows[] = ['packet_id' => $packet->id, 'student_id' => $sid, 'trait' => $t['code'], 'indicator' => $i,
+                        'rating' => $data['rating'], 'created_at' => $now, 'updated_at' => $now];
+                }
+            }
+        }
+        $onlyBlank = $request->boolean('only_blank');
+        DB::transaction(function () use ($rows, $onlyBlank) {
+            foreach (array_chunk($rows, 500) as $chunk) {
+                $onlyBlank
+                    ? ScmCharacterRating::insertOrIgnore($chunk)
+                    : ScmCharacterRating::upsert($chunk, ['packet_id', 'student_id', 'trait', 'indicator'], ['rating', 'updated_at']);
+            }
+        });
+
+        return response()->json(['ok' => true, 'count' => count($rows)]);
+    }
+
+    private function guard(Request $request, ScmPacket $packet): void
+    {
+        abort_unless($this->access->canEditSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_if($packet->isFrozen(), 422, 'This packet is frozen and can no longer be edited.');
+    }
+
+    /** @param list<int> $studentIds */
+    private function assertOnRoster(ScmPacket $packet, array $studentIds): void
+    {
+        $roster = $this->roster->studentsForSection($packet->section_id, $packet->school_year_id)->pluck('id')->map(fn ($i) => (int) $i)->all();
+        abort_unless(array_diff(array_map('intval', $studentIds), $roster) === [], 422, "A student is not on this section's roster.");
+    }
+}

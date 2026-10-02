@@ -1,0 +1,129 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { Head, Link, router } from '@inertiajs/vue3'
+import axios from 'axios'
+import AdminLayout from '@/Layouts/AdminLayout.vue'
+import StatusStepper from './../components/StatusStepper.vue'
+import DocTable from './../components/DocTable.vue'
+import AttendanceChart from './../components/AttendanceChart.vue'
+import NarrativeSection from './../components/NarrativeSection.vue'
+import CharacterGrid from './../components/CharacterGrid.vue'
+import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
+
+const props = defineProps({
+  packet: Object, viewModel: Object, blocked: String, abilities: Object, docOrder: Array, docTitles: Object, tables: Object,
+})
+
+const primary = 'bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50'
+const ghost = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50'
+
+const tab = ref(props.docOrder[0] || null)
+const meta = computed(() => props.viewModel?.meta)
+const doc = computed(() => (tab.value ? props.viewModel.documents[tab.value] : null))
+const tabTables = computed(() => (tab.value ? props.tables?.[tab.value] ?? [] : []))
+const frozen = computed(() => props.packet.status !== 'draft')
+const busy = ref(false)
+
+const missing = ref([])
+const reasonFor = ref(null)      // 'unlock' | 'return'
+const reason = ref('')
+const reasonError = ref('')
+
+async function submitPacket(acknowledge = false) {
+  busy.value = true
+  try {
+    await axios.post(route('scm.packets.submit', props.packet.id), { acknowledge_incomplete: acknowledge })
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    if (e.response?.status === 422 && e.response.data?.missing) missing.value = e.response.data.missing
+    else reasonError.value = e.response?.data?.message || 'Could not submit the packet.'
+  } finally { busy.value = false }
+}
+async function sendReason() {
+  reasonError.value = ''
+  try {
+    await axios.post(route(`scm.packets.${reasonFor.value}`, props.packet.id), { reason: reason.value })
+    reasonFor.value = null; reason.value = ''
+    router.reload({ preserveScroll: true })
+  } catch (e) { reasonError.value = e.response?.data?.errors?.reason?.[0] || e.response?.data?.message || 'Failed.' }
+}
+
+function act(name) {
+  busy.value = true
+  router.post(route(`scm.packets.${name}`, props.packet.id), {}, { preserveScroll: true, onFinish: () => (busy.value = false) })
+}
+const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
+</script>
+
+<template>
+  <Head :title="`SCM — ${meta?.section ?? 'Packet'}`" />
+  <AdminLayout title="SCM Documents">
+    <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+      <Link :href="route('scm.index', { school_year_id: packet.school_year_id, quarter: packet.quarter })" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
+        <ArrowLeftIcon class="h-4 w-4" /> Command Center
+      </Link>
+
+      <div v-if="blocked" class="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+        <div class="font-medium">This packet cannot be built yet</div>
+        <p class="mt-1">{{ blocked }}</p>
+        <Link v-if="abilities.settings" :href="route('scm.settings.index')" class="mt-2 inline-block text-indigo-700 underline">Open SCM Settings</Link>
+      </div>
+
+      <template v-else>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 class="text-xl font-semibold text-slate-900">Grade {{ meta.level }} – {{ meta.section }}</h1>
+            <p class="text-sm text-slate-500">{{ meta.quarter_label }} · S.Y. {{ meta.school_year }} · Adviser: {{ meta.adviser || '—' }}</p>
+          </div>
+          <StatusStepper :status="packet.status" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <p class="text-sm" :class="frozen ? 'text-slate-600' : 'text-emerald-700'">
+            <template v-if="frozen">Frozen snapshot · submitted {{ when(packet.submitted_at) }}</template>
+            <template v-else>Live data — numbers refresh each time you open this page. Submitting freezes them.</template>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="submitPacket(false)">Submit packet</button>
+            <button v-if="abilities.check" :class="primary" :disabled="busy" @click="act('check')">Mark as checked</button>
+            <button v-if="abilities.lock" :class="primary" :disabled="busy" @click="act('lock')">Lock packet</button>
+            <button v-if="abilities.return" :class="ghost" @click="reasonFor = 'return'">Return to adviser</button>
+            <button v-if="abilities.unlock" :class="ghost" @click="reasonFor = 'unlock'">Unlock</button>
+            <a :href="route('scm.packets.pdf', packet.id)" target="_blank" :class="ghost">Print packet (PDF)</a>
+            <a v-if="tab" :href="route('scm.packets.pdf', [packet.id, tab])" target="_blank" :class="ghost">Print this document</a>
+            <a :href="route('scm.packets.xlsx', packet.id)" :class="ghost">Download Excel</a>
+          </div>
+        </div>
+
+        <div v-if="missing.length" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <div class="font-medium">{{ missing.length }} item(s) are still missing</div>
+          <ul class="mt-1 list-disc pl-5"><li v-for="m in missing.slice(0, 8)" :key="m">{{ m }}</li><li v-if="missing.length > 8">…and {{ missing.length - 8 }} more</li></ul>
+          <div class="mt-3 flex gap-2">
+            <button :class="ghost" @click="missing = []">Keep editing</button>
+            <button :class="primary" @click="submitPacket(true); missing = []">Submit anyway</button>
+          </div>
+        </div>
+        <div v-if="reasonFor" class="rounded-xl border border-slate-200 bg-white p-4">
+          <label class="text-sm font-medium text-slate-700">Reason ({{ reasonFor === 'unlock' ? 'recorded in the audit log' : 'sent to the adviser' }})</label>
+          <textarea v-model="reason" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p v-if="reasonError" class="mt-1 text-sm text-red-600">{{ reasonError }}</p>
+          <div class="mt-2 flex gap-2"><button :class="ghost" @click="reasonFor = null">Cancel</button><button :class="primary" :disabled="!reason.trim()" @click="sendReason">Confirm</button></div>
+        </div>
+
+        <nav class="flex gap-1 overflow-x-auto border-b border-slate-200">
+          <button v-for="k in docOrder" :key="k" class="-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium"
+            :class="tab === k ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'"
+            @click="tab = k">{{ docTitles[k] }}</button>
+        </nav>
+
+        <AttendanceChart v-if="tab === 'attendance_graph'" :months="doc.months" :series="doc.series" />
+        <DocTable v-if="!['attendance_graph', 'character_rating'].includes(tab)" :tables="tabTables" />
+
+        <NarrativeSection v-if="['low_grade_report', 'smct_gwa_summary', 'anecdotal_report'].includes(tab)"
+          :tab="tab" :doc="doc" :packet-id="packet.id" :editable="abilities.edit"
+          :narratives="viewModel.narratives" :context="viewModel.context" />
+        <CharacterGrid v-if="tab === 'character_rating'" :key="packet.id" :packet-id="packet.id" :doc="doc" :editable="abilities.edit" />
+      </template>
+    </div>
+  </AdminLayout>
+</template>

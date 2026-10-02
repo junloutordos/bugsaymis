@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Services\SCM;
+
+use App\Models\SCM\ScmPacket;
+use App\Models\SCM\ScmSignatory;
+use App\Services\AuditLogger;
+use App\Services\SCM\Documents\AcademicDocuments;
+use App\Services\SCM\Documents\AttendanceDocuments;
+use App\Services\SCM\Documents\BehaviorDocuments;
+use Illuminate\Support\Facades\DB;
+
+class ScmPacketService
+{
+    public function __construct(
+        private ScmDataCollector $collector,
+        private AttendanceDocuments $attendance,
+        private AcademicDocuments $academic,
+        private BehaviorDocuments $behavior,
+    ) {
+    }
+
+    public function generate(int $sectionId, int $schoolYearId, int $quarter): ScmPacket
+    {
+        return ScmPacket::firstOrCreate(
+            ['section_id' => $sectionId, 'school_year_id' => $schoolYearId, 'quarter' => $quarter],
+            ['status' => 'draft'],
+        );
+    }
+
+    public function viewModel(ScmPacket $packet): array
+    {
+        if ($packet->isFrozen() && is_array($packet->snapshot)) {
+            return $packet->snapshot;
+        }
+
+        return $this->buildLive($packet);
+    }
+
+    public function buildLive(ScmPacket $packet): array
+    {
+        $data = $this->collector->collect($packet);
+        $rules = ScmRules::forSchoolYear($packet->school_year_id);
+        $rosterIds = array_column($data['students'], 'id');
+
+        $narratives = [];
+        foreach ($packet->narratives()->whereIn('student_id', $rosterIds)->get() as $n) {
+            $narratives["{$n->student_id}|{$n->kind}|{$n->subject_key}"] = $n->fields;
+        }
+
+        $ratings = [];
+        foreach ($packet->characterRatings()->whereIn('student_id', $rosterIds)->get() as $r) {
+            $ratings[$r->student_id][$r->trait] ??= array_fill(0, 7, null);
+            $ratings[$r->student_id][$r->trait][$r->indicator - 1] = $r->rating;
+        }
+
+        $documents = [
+            'class_profile' => $this->attendance->classProfile($data, $rules),
+            'attendance_graph' => $this->attendance->attendanceGraph($data),
+            'attendance_infraction' => $this->attendance->attendanceInfraction($data),
+            'attendance_summary' => $this->attendance->attendanceSummary($data),
+            'unexcused_summary' => $this->attendance->unexcusedSummary($data, $rules),
+            'grading_sheet' => $this->academic->gradingSheet($data),
+            'directors_list' => $this->academic->directorsList($data, $rules),
+            'low_grade_summary' => $this->academic->lowGradeSummary($data, $rules),
+            'low_grade_report' => $this->academic->lowGradeReport($data, $rules, $narratives),
+            'smct_gwa_summary' => $this->academic->smctGwaSummary($data, $rules, $narratives),
+            'anecdotal_report' => $this->behavior->anecdotalReport($data, $rules, $narratives),
+            'academic_behavior_summary' => $this->behavior->academicBehaviorSummary($data),
+            'character_rating' => $this->behavior->characterRating($data, $ratings),
+        ];
+
+        return [
+            'meta' => $data['meta'] + ['rules' => $rules->all()],
+            'roster' => array_map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'sex' => $s['sex'], 'scholar' => $s['scholar']], $data['students']),
+            'documents' => $documents,
+            'signatories' => ScmSignatory::orderBy('sort')->get()
+                ->map(fn ($s) => ['role_key' => $s->role_key, 'name' => $s->display_name, 'title' => $s->title])->all(),
+            'narratives' => $narratives,
+            'ratings' => $ratings,
+            'context' => collect($data['students'])->mapWithKeys(fn ($s) => [$s['id'] => $s['context'] + ['guidance' => $s['guidance']]])->all(),
+        ];
+    }
+
+    public function submit(ScmPacket $p, int $userId): ScmPacket
+    {
+        abort_unless($p->status === 'draft', 422, 'Only a draft packet can be submitted.');
+        $snapshot = $this->buildLive($p);
+
+        return $this->move($p, 'submit', 'submitted', [
+            'snapshot' => $snapshot, 'snapshot_at' => now(), 'submitted_by' => $userId, 'submitted_at' => now(),
+        ], $userId);
+    }
+
+    public function check(ScmPacket $p, int $userId): ScmPacket
+    {
+        abort_unless($p->status === 'submitted', 422, 'Only a submitted packet can be checked.');
+
+        return $this->move($p, 'check', 'checked', ['checked_by' => $userId, 'checked_at' => now()], $userId);
+    }
+
+    public function lock(ScmPacket $p, int $userId): ScmPacket
+    {
+        abort_unless($p->status === 'checked', 422, 'Only a checked packet can be locked.');
+
+        return $this->move($p, 'lock', 'locked', ['locked_by' => $userId, 'locked_at' => now()], $userId);
+    }
+
+    public function unlock(ScmPacket $p, int $userId, string $reason): ScmPacket
+    {
+        abort_unless($p->status === 'locked', 422, 'Only a locked packet can be unlocked.');
+
+        return $this->move($p, 'unlock', 'draft', $this->clearedStamps(), $userId, $reason);
+    }
+
+    public function returnToDraft(ScmPacket $p, int $userId, string $reason): ScmPacket
+    {
+        abort_unless(in_array($p->status, ['submitted', 'checked'], true), 422, 'Only a submitted or checked packet can be returned.');
+
+        return $this->move($p, 'return', 'draft', $this->clearedStamps(), $userId, $reason);
+    }
+
+    private function clearedStamps(): array
+    {
+        return [
+            'snapshot' => null, 'snapshot_at' => null, 'submitted_by' => null, 'submitted_at' => null,
+            'checked_by' => null, 'checked_at' => null, 'locked_by' => null, 'locked_at' => null,
+        ];
+    }
+
+    private function move(ScmPacket $p, string $action, string $to, array $stamps, int $userId, ?string $reason = null): ScmPacket
+    {
+        DB::transaction(function () use ($p, $action, $to, $stamps, $userId, $reason) {
+            $from = $p->status;
+            $p->update($stamps + ['status' => $to]);
+            AuditLogger::log([
+                'user_id' => $userId, 'action' => "scm.packet.{$action}",
+                'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
+                'new_values' => array_filter(['from' => $from, 'to' => $to, 'reason' => $reason]),
+            ]);
+        });
+
+        return $p->fresh();
+    }
+}
