@@ -1,0 +1,227 @@
+<?php
+
+namespace Tests\Feature\ClassRecord;
+
+use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\ClassRecordTeacher;
+use App\Models\DigitalSignature;
+use App\Models\Office;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\ClassRecord\Concerns\BuildsClassRecordWorld;
+use Tests\TestCase;
+
+class ClassRecordSignoffTest extends TestCase
+{
+    use BuildsClassRecordWorld;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpWorld();
+    }
+
+    public function test_auh_check_columns_exist_and_default_to_null(): void
+    {
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumns('class_records', ['auh_checked_at', 'auh_checked_by_id']));
+        $record = $this->makeRecord(User::factory()->create());
+
+        $this->assertNull($record->fresh()->auh_checked_at);
+        $this->assertNull($record->fresh()->auh_checked_by_id);
+    }
+
+    private function pinUser(string $pin = '123456'): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['signature_pin' => $pin])->save();   // 'hashed' cast
+
+        return $user->fresh();
+    }
+
+    private function stages(ClassRecord $record): array
+    {
+        return DigitalSignature::where('signable_type', ClassRecord::class)
+            ->where('signable_id', $record->id)->orderBy('id')->get()->pluck('metadata.stage')->all();
+    }
+
+    public function test_teacher_submit_signs_and_moves_to_submitted(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+
+        $record->refresh();
+        $this->assertSame('submitted', $record->status);
+        $this->assertNotNull($record->submitted_at);
+        $this->assertSame(['teacher_submission'], $this->stages($record));
+    }
+
+    public function test_wrong_or_missing_pin_returns_422_and_changes_nothing(): void
+    {
+        $teacher = $this->pinUser('123456');
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertStatus(422);
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id), ['pin' => '000000'])->assertStatus(422);
+
+        $this->assertSame('draft', $record->fresh()->status);
+        $this->assertSame([], $this->stages($record));
+
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id), ['pin' => '123456'])->assertOk();
+        $this->assertSame('submitted', $record->fresh()->status);
+    }
+
+    public function test_unit_head_checks_then_cid_chief_finalizes(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $cid = $this->cidChief();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+        $record->update(['submitted_at' => now()]);
+
+        // CID Chief cannot finalize before the AUH has checked.
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertForbidden();
+
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+        $record->refresh();
+        $this->assertNotNull($record->auh_checked_at);
+        $this->assertSame($auh->id, (int) $record->auh_checked_by_id);
+        $this->assertSame('submitted', $record->status);
+
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertOk();
+        $record->refresh();
+        $this->assertSame('checked', $record->status);
+        $this->assertSame($cid->id, (int) $record->checked_by_id);
+        $this->assertSame(['auh_check', 'cid_chief_check'], $this->stages($record));
+    }
+
+    public function test_auh_outside_the_unit_and_a_second_auh_check_are_rejected(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $otherTeacher = User::factory()->create();
+        $strangerAuh = $this->unitHeadFor($otherTeacher);   // heads a different unit
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->actingAs($strangerAuh)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+    }
+
+    public function test_a_teacher_cannot_check_their_own_record_as_auh_or_cid_chief(): void
+    {
+        $auhTeacher = User::factory()->create();
+        $office = Office::create(['name' => 'Unit '.uniqid(), 'unit_head' => $auhTeacher->id]);
+        $auhTeacher->forceFill(['office_id' => $office->id])->save();
+        $record = $this->makeRecord($auhTeacher, status: 'submitted');
+
+        $this->actingAs($auhTeacher)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+
+        $cidTeacher = $this->cidChief();
+        $own = $this->makeRecord($cidTeacher, status: 'submitted');
+        $own->update(['auh_checked_at' => now()]);
+        $this->actingAs($cidTeacher)->postJson(route('class-records.check', $own->id))->assertForbidden();
+    }
+
+    public function test_auh_on_a_shared_record_is_checked_against_every_co_teacher(): void
+    {
+        $primary = User::factory()->create();
+        $coTeacher = User::factory()->create();
+        $auh = $this->unitHeadFor($coTeacher);              // only the co-teacher is in this unit
+        $record = $this->makeRecord($primary, status: 'submitted');
+        ClassRecordTeacher::create([
+            'class_record_id' => $record->id, 'user_id' => $coTeacher->id, 'subject_id' => $record->subject_id,
+        ]);
+
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+    }
+
+    public function test_admin_can_finalize_without_the_auh_stage(): void
+    {
+        $teacher = User::factory()->create();
+        $admin = $this->adminUser();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->actingAs($admin)->postJson(route('class-records.check', $record->id))->assertOk();
+
+        $record->refresh();
+        $this->assertSame('checked', $record->status);
+        $this->assertNull($record->auh_checked_at);
+        $sig = DigitalSignature::where('signable_type', ClassRecord::class)->where('signable_id', $record->id)->first();
+        $this->assertSame('admin', $sig->metadata['acting_as'] ?? null);
+    }
+
+    public function test_admin_check_on_a_draft_record_is_422(): void
+    {
+        $record = $this->makeRecord(User::factory()->create());
+
+        $this->actingAs($this->adminUser())->postJson(route('class-records.check', $record->id))->assertStatus(422);
+    }
+
+    public function test_page_exposes_signoff_state_for_the_viewer(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->actingAs($auh)->get(route('class-records.page.show', $record->id))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('signoff.stage', 'awaiting_auh')
+                ->where('signoff.canAuhCheck', true)
+                ->where('signoff.canFinalCheck', false)
+                ->where('hasPin', false));
+    }
+
+    public function test_an_admin_or_cid_chief_heading_an_unrelated_office_cannot_auh_check_outside_their_unit(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $admin = $this->adminUser();
+        Office::create(['name' => 'Admin Unit '.uniqid(), 'unit_head' => $admin->id]);
+        $this->actingAs($admin)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+
+        $cid = $this->cidChief();
+        Office::create(['name' => 'CID Unit '.uniqid(), 'unit_head' => $cid->id]);
+        $this->actingAs($cid)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+    }
+
+    public function test_a_cid_chief_who_did_the_auh_check_cannot_also_do_the_final_check(): void
+    {
+        $teacher = User::factory()->create();
+        $cid = $this->cidChief();
+        $office = Office::create(['name' => 'Unit '.uniqid(), 'unit_head' => $cid->id]);
+        $teacher->forceFill(['office_id' => $office->id])->save();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->actingAs($cid)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertForbidden();
+        $this->assertSame('submitted', $record->fresh()->status);
+    }
+
+    public function test_a_stale_second_check_is_rejected_and_signs_only_once(): void
+    {
+        $teacher = User::factory()->create();
+        $admin = $this->adminUser();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+        $service = app(\App\Services\ClassRecord\ClassRecordSignoffService::class);
+
+        $first = ClassRecord::find($record->id);
+        $second = ClassRecord::find($record->id);   // both loaded while still 'submitted' — a double-click / retry
+
+        $service->finalCheck($first, $admin, null);
+        try {
+            $service->finalCheck($second, $admin, null);
+            $this->fail('The second check should have been rejected.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(409, $e->getStatusCode());
+        }
+
+        $this->assertSame(['cid_chief_check'], $this->stages($record));
+    }
+}

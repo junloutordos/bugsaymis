@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Services\ClassRecord;
+
+use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\DigitalSignature;
+use App\Models\Office;
+use App\Models\User;
+use App\Services\DigitalSignatureService;
+use App\Services\PersonNameFormatter;
+use Illuminate\Support\Carbon;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
+
+/**
+ * Footer shown under the grid on every class-record export (PDF/print and
+ * Excel): signatories with stage dates, the two template certifications, and
+ * the legend + activity list. One builder feeds both writers so they cannot
+ * drift apart. Unsigned stages resolve a name from the current holder
+ * (teacher / unit head of the teacher's office / CID Chief role) and leave the
+ * signature line and dates blank.
+ */
+class ClassRecordFooterBuilder
+{
+    public const CERTIFICATIONS = [
+        'I certify that the grade breakdown used in this class record is based from the BOT approved Curriculum Guide.',
+        'I certify that this class record has been checked to ascertain the correctness of the sequence of names of students, the grade breakdown, and the formula in order to generate the correct grades of students.',
+    ];
+
+    public function __construct(
+        private readonly DigitalSignatureService $signatures,
+        private readonly PersonNameFormatter $names,
+    ) {}
+
+    public function build(ClassRecord $record, ClassRecordQuarter $quarter): array
+    {
+        // Always the full teacher row: callers (e.g. the PDF controller) may have eager-loaded a
+        // column-restricted `teacher:id,name,position`, which has no office_id or titles.
+        $teacher = $record->teacher_id ? User::find($record->teacher_id) : null;
+        $sigs = DigitalSignature::where('signable_type', ClassRecord::class)
+            ->where('signable_id', $record->id)
+            ->with('signer')
+            ->orderBy('signed_at')
+            ->get()
+            ->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
+
+        $teacherSig = $sigs->get(ClassRecordSignoffService::STAGE_TEACHER);
+        $auhSig = $sigs->get(ClassRecordSignoffService::STAGE_AUH);
+        $cidSig = $sigs->get(ClassRecordSignoffService::STAGE_CID);
+
+        $auhHolder = $this->unitHeadOf($teacher);
+        $cidHolder = User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
+            ->where('status', '<>', 'inactive')->first();
+
+        $signatories = [
+            $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, [
+                ['Date submitted:', $record->submitted_at],
+            ]),
+            $this->row('auh', 'Checked by:', 'Academic Unit Head', $auhSig, $auhHolder, [
+                ['Date received:', $record->submitted_at],
+                ['Date checked:', $record->auh_checked_at],
+            ]),
+            $this->row('cid', 'Checked by:', 'Curriculum and Instruction Division Chief', $cidSig, $cidHolder, [
+                ['Date received:', $record->auh_checked_at],
+                ['Date checked:', $record->checked_at],
+            ]),
+        ];
+
+        $url = route('document.verify.doc', ['type' => 'class-record', 'id' => $record->id]);
+
+        return [
+            'signatories' => $signatories,
+            'certifications' => self::CERTIFICATIONS,
+            'legend' => $this->legend($record, $quarter),
+            'verify_url' => $url,
+            'qr_svg_base64' => base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url)),
+            'has_signature' => $sigs->isNotEmpty(),
+        ];
+    }
+
+    private function row(string $key, string $label, string $position, ?DigitalSignature $sig, ?User $fallback, array $dates): array
+    {
+        $person = $sig?->signer ?? $fallback;
+
+        return [
+            'key' => $key,
+            'label' => $label,
+            'name' => $person ? mb_strtoupper($this->names->formal($person)) : '',
+            'position' => $position,
+            'signed' => $sig !== null,
+            'signature_uri' => $sig?->signer ? $this->signatures->getSignatureDataUri($sig->signer) : null,
+            'signed_at' => $sig?->signed_at?->timezone('Asia/Manila')->format('F j, Y'),
+            'dates' => array_map(fn ($d) => [
+                'label' => $d[0],
+                'value' => $d[1] instanceof Carbon ? $d[1]->timezone('Asia/Manila')->format('F j, Y') : '',
+            ], $dates),
+        ];
+    }
+
+    /** The unit head of the Office the teacher belongs to (users.office_id — the ->office relation is shadowed on User). */
+    private function unitHeadOf(?User $teacher): ?User
+    {
+        $officeId = $teacher?->office_id;
+        $headId = $officeId ? Office::whereKey($officeId)->value('unit_head') : null;
+
+        return $headId ? User::find($headId) : null;
+    }
+
+    private function legend(ClassRecord $record, ClassRecordQuarter $quarter): array
+    {
+        $quarter->loadMissing(['assessments.dates', 'gradingOption.categories']);
+        $record->loadMissing('gradingOption.categories');
+        $option = $quarter->gradingOption ?? $record->gradingOption;
+
+        $abbreviations = [];
+        $activities = [];
+        foreach ($option?->leafCategories() ?? [] as $category) {
+            $assessments = $quarter->assessments
+                ->where('grading_category_id', $category->id)
+                ->sortBy('assessment_number')
+                ->values();
+
+            $n = $assessments->count();
+            $abbreviations[] = [
+                'abbr' => $category->code.($n > 1 ? implode(',', range(1, $n)) : ''),
+                'meaning' => $category->name,
+            ];
+            foreach ($assessments as $a) {
+                $activities[] = [
+                    'label' => $category->code.$a->assessment_number,
+                    'title' => (string) $a->title,
+                    'date' => $a->activityDateStrings()->implode(', '),
+                ];
+            }
+        }
+
+        $fixed = [['T', 'Total'], ['%', 'Percent'], ['W%', 'Weighted Percentage']];
+        if (! $option?->isComplianceMode()) {
+            array_push($fixed, ['TW%', 'Total Weighted Percentage'], ['GE', 'General Equivalent'], ['AE', 'Adjectival Equivalent']);
+        }
+        foreach ($fixed as [$abbr, $meaning]) {
+            $abbreviations[] = ['abbr' => $abbr, 'meaning' => $meaning];
+        }
+
+        return ['abbreviations' => $abbreviations, 'activities' => $activities];
+    }
+}
