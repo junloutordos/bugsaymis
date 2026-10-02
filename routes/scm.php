@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\SCM\CharacterRatingController;
+use App\Http\Controllers\SCM\ExportController;
 use App\Http\Controllers\SCM\NarrativeController;
 use App\Http\Controllers\SCM\SettingsController;
+use App\Services\SCM\ScmDocuments;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -39,5 +41,10 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
     Route::middleware('permission:scm.character.edit')->group(function () {
         Route::put('/packets/{packet}/character-ratings', [CharacterRatingController::class, 'upsert'])->name('packets.ratings.upsert');
         Route::post('/packets/{packet}/character-ratings/fill', [CharacterRatingController::class, 'fill'])->name('packets.ratings.fill');
+    });
+
+    Route::middleware('permission:scm.packet.view|scm.packet.view-all')->group(function () {
+        Route::get('/packets/{packet}/pdf/{docKey?}', [ExportController::class, 'pdf'])
+            ->where('docKey', implode('|', ScmDocuments::ORDER))->name('packets.pdf');
     });
 });

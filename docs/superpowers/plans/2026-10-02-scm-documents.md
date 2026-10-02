@@ -6549,9 +6549,9 @@ Route (inside the `scm.` group, with `use App\Http\Controllers\SCM\ExportControl
     .notes { font-size: 7pt; color: #374151; margin-top: 1.5mm; }
     table.sig { width: 100%; margin-top: 8mm; page-break-inside: avoid; }
     table.sig td { vertical-align: top; padding: 0 3mm; }
-    .sig .line { border-top: 0.5pt solid #000; margin-top: 9mm; padding-top: 0.8mm; font-weight: bold; text-transform: uppercase; font-size: 8pt; }
-    .sig .role { font-size: 7.5pt; color: #374151; }
-    .sig .lbl { font-size: 7.5pt; margin-top: 3mm; font-weight: bold; }
+    .sigline { border-top: 0.5pt solid #000; margin-top: 9mm; padding-top: 0.8mm; font-weight: bold; text-transform: uppercase; font-size: 8pt; }
+    .sigrole { font-size: 7.5pt; color: #374151; }
+    .siglbl { font-size: 7.5pt; margin-top: 3mm; font-weight: bold; }
     .box { border: 0.4pt solid #333; padding: 1.5mm 2mm; margin-top: 1.5mm; font-size: 7.5pt; }
     .box b { font-size: 7pt; text-transform: uppercase; }
   </style>
@@ -6618,16 +6618,16 @@ Route (inside the `scm.` group, with `use App\Http\Controllers\SCM\ExportControl
 ```blade
 @if (! empty($blocks['prepared']['name']) || ! empty($blocks['checked']))
   <table class="sig">
-    <tr><td colspan="3"><div class="lbl">Prepared by:</div></td></tr>
+    <tr><td colspan="3"><div class="siglbl">Prepared by:</div></td></tr>
     <tr>
-      <td width="33%"><div class="line">{{ $blocks['prepared']['name'] }}</div><div class="role">{{ $blocks['prepared']['title'] }}</div></td>
+      <td width="33%"><div style="height:9mm;font-size:1pt;">&nbsp;</div><div class="sigline">{{ $blocks['prepared']['name'] }}</div><div class="sigrole">{{ $blocks['prepared']['title'] }}</div></td>
       <td></td><td></td>
     </tr>
     @if (! empty($blocks['checked']))
-      <tr><td colspan="3"><div class="lbl">Checked by:</div></td></tr>
+      <tr><td colspan="3"><div class="siglbl">Checked by:</div></td></tr>
       @foreach ($blocks['checked'] as $row)
         <tr>
-          @foreach ($row as $p)<td width="33%"><div class="line">{{ $p['name'] }}</div><div class="role">{{ $p['title'] }}</div></td>@endforeach
+          @foreach ($row as $p)<td width="33%"><div style="height:9mm;font-size:1pt;">&nbsp;</div><div class="sigline">{{ $p['name'] }}</div><div class="sigrole">{{ $p['title'] }}</div></td>@endforeach
           @for ($i = count($row); $i < 3; $i++)<td></td>@endfor
         </tr>
       @endforeach
@@ -6643,7 +6643,7 @@ Route (inside the `scm.` group, with `use App\Http\Controllers\SCM\ExportControl
   $months = $doc['months'];
   $series = $doc['series'];
   $palette = ['Perfect Attendance' => '#111827', 'Tardies' => '#6b7280', 'Cutting Class' => '#9ca3af', 'Absences' => '#d1d5db'];
-  $max = max(1, ...array_map(fn ($v) => max($v ?: [0]), $series));
+  $max = max(1, ...array_values(array_map(fn ($v) => max($v ?: [0]), $series)));
   $w = 640; $h = 250; $padL = 34; $padB = 30; $padT = 12; $padR = 8;
   $plotW = $w - $padL - $padR; $plotH = $h - $padB - $padT;
   $groupW = $plotW / max(1, count($months));
@@ -6710,7 +6710,7 @@ Route (inside the `scm.` group, with `use App\Http\Controllers\SCM\ExportControl
     </tr></tbody>
   </table>
   <table class="sig"><tr>
-    @foreach (['Subject Teacher', 'Adviser', 'Life Coach', 'Dorm Manager'] as $role)<td width="25%"><div class="line">&nbsp;</div><div class="role">{{ $role }}</div></td>@endforeach
+    @foreach (['Subject Teacher', 'Adviser', 'Life Coach', 'Dorm Manager'] as $role)<td width="25%"><div style="height:9mm;font-size:1pt;">&nbsp;</div><div class="sigline">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div><div class="sigrole">{{ $role }}</div></td>@endforeach
   </tr></table>
 @empty
   <p class="c" style="margin-top:8mm;">NONE</p>
