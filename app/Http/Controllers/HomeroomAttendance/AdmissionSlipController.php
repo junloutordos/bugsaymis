@@ -5,6 +5,7 @@ namespace App\Http\Controllers\HomeroomAttendance;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\Section;
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Services\HomeroomAttendance\AdmissionSlipDocumentStore;
 use App\Services\HomeroomAttendance\AdmissionSlipPdfService;
 use App\Services\HomeroomAttendance\AdmissionSlipService;
@@ -50,8 +51,26 @@ class AdmissionSlipController extends Controller
                 ->get()
             : collect();
 
+        $requests = $sectionId
+            ? AdmissionSlipRequest::pending()->where('section_id', $sectionId)->with('student')->oldest()->get()
+                ->map(fn (AdmissionSlipRequest $r) => [
+                    'id' => $r->id,
+                    'student_name' => $r->student ? trim("{$r->student->lastname}, {$r->student->firstname}") : 'Unknown Student',
+                    'reason' => $r->reason,
+                    'attachment_type' => $r->attachment_type,
+                    'attachment_type_label' => AdmissionSlip::ATTACHMENT_TYPE_LABELS[$r->attachment_type] ?? null,
+                    'document_url' => $r->supporting_document_path ? route('homeroom-attendance.admission-slip-requests.document', $r) : null,
+                    'created_at' => $r->created_at?->toDateString(),
+                    'items' => collect($r->items)->map(fn ($i) => [
+                        'date' => $i['date'],
+                        'label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$i['infraction_type']] ?? $i['infraction_type'],
+                    ])->values(),
+                ])->values()
+            : collect();
+
         return Inertia::render('HomeroomAttendance/AdmissionSlips/Index', [
             'sections'  => $sections,
+            'requests'  => $requests,
             'sectionId' => $sectionId,
             'pending'   => $pending->map(fn ($item) => [
                 ...$item,
