@@ -65,6 +65,22 @@ class ClassRecordIlaController extends Controller
             ->firstOrFail();
     }
 
+    /**
+     * ILA is "assumed complied-with unless marked otherwise": any blank cell
+     * on an ungraded date is filled with Compliant before the grid or PDF is
+     * read (late roster additions, dates generated into an empty roster,
+     * dates from before the default shipped). Never touches a locked quarter
+     * or a past school year — historical records stay exactly as they were.
+     */
+    private function fillDefaultCompliance(ClassRecord $classRecord, ClassRecordQuarter $quarter): void
+    {
+        if ($quarter->is_locked || ! $classRecord->isCurrentSchoolYear()) {
+            return;
+        }
+
+        ClassRecordIlaDate::seedMissingForQuarter($quarter->id);
+    }
+
     // ── GET /class-records/{cr}/quarters/{q}/ila ──────────────────────────────
 
     public function index(ClassRecord $classRecord, int $q): JsonResponse
@@ -73,6 +89,7 @@ class ClassRecordIlaController extends Controller
         $this->assertIlpSubject($classRecord);
 
         $quarter = $this->resolveQuarter($classRecord, $q);
+        $this->fillDefaultCompliance($classRecord, $quarter);
 
         $dates = ClassRecordIlaDate::where('class_record_quarter_id', $quarter->id)
             ->orderBy('date')
@@ -110,6 +127,7 @@ class ClassRecordIlaController extends Controller
         $this->assertIlpSubject($classRecord);
 
         $quarter = $this->resolveQuarter($classRecord, $q);
+        $this->fillDefaultCompliance($classRecord, $quarter);
         $classRecord->loadMissing('teacher:id,name');
 
         $data = $this->pdfService->buildPrintData($quarter);
@@ -237,8 +255,8 @@ class ClassRecordIlaController extends Controller
             ->max('sort_order') ?? 0;
 
         // Explicitly re-adding a date the teacher (or cron-suppression) removed
-        // lifts its tombstone. A manually added date starts blank (—) — only
-        // the cron-generated dates carry the "assumed compliant" default.
+        // lifts its tombstone. A manually added date defaults to Compliant for
+        // every active student, same as a cron-generated one.
         DB::table('class_record_ila_removed_dates')
             ->where('class_record_quarter_id', $quarter->id)
             ->where('date', $validated['date'])
@@ -248,6 +266,7 @@ class ClassRecordIlaController extends Controller
             ['class_record_quarter_id' => $quarter->id, 'date' => $validated['date']],
             ['sort_order' => $maxOrder + 1, 'is_auto_generated' => false]
         );
+        $date->seedDefaultCompliance();
 
         return response()->json($date);
     }

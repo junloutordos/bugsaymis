@@ -500,7 +500,7 @@ class ClassRecordIlaTest extends TestCase
 
     // ── Delete → recreate must not resurrect old data ──────────────────────────
 
-    public function test_recreating_a_deleted_date_starts_blank_and_does_not_bring_back_old_marks(): void
+    public function test_recreating_a_deleted_date_defaults_to_compliant_and_does_not_bring_back_old_marks(): void
     {
         $teacher = User::factory()->create();
         $record = $this->makeRecord($teacher, $this->makeSection(), $this->makeSubject());
@@ -527,12 +527,81 @@ class ClassRecordIlaTest extends TestCase
             ->postJson(route('class-records.ila.store-date', $params), ['date' => '2026-08-03'])
             ->assertOk()->json('id');
 
-        $this->assertDatabaseCount('class_record_ila_records', 0);
+        // Fresh Compliant default — the old non_compliant mark is gone.
+        $this->assertDatabaseCount('class_record_ila_records', 1);
+        $this->assertDatabaseHas('class_record_ila_records', [
+            'class_record_ila_date_id' => $second, 'class_record_student_id' => $student->id, 'status' => 'compliant',
+        ]);
         $this->actingAs($teacher)
             ->getJson(route('class-records.ila.index', $params))
             ->assertOk()
-            ->assertJsonPath('records', [])
+            ->assertJsonPath("records.{$student->id}_{$second}", 'compliant')
             ->assertJsonPath('dates.0.id', $second);
+    }
+
+    // ── Default Compliant: manual dates + read-time gap fill ───────────────────
+
+    private function makeStudent(ClassRecordQuarter $quarter, string $name, bool $active = true): ClassRecordStudent
+    {
+        return ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'family_name' => $name, 'given_name' => 'X',
+            'sequence_number' => 1, 'is_active' => $active,
+        ]);
+    }
+
+    public function test_a_manually_added_date_defaults_every_active_student_to_compliant(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher, $this->makeSection(), $this->makeSubject());
+        $quarter = $this->makeQuarter($record);
+        $a = $this->makeStudent($quarter, 'Aa');
+        $inactive = $this->makeStudent($quarter, 'Zz', active: false);
+
+        $id = $this->actingAs($teacher)
+            ->postJson(route('class-records.ila.store-date', ['classRecord' => $record->id, 'q' => 1]), ['date' => '2026-08-04'])
+            ->assertOk()->json('id');
+
+        $this->assertDatabaseHas('class_record_ila_records', ['class_record_ila_date_id' => $id, 'class_record_student_id' => $a->id, 'status' => 'compliant']);
+        $this->assertDatabaseMissing('class_record_ila_records', ['class_record_student_id' => $inactive->id]);
+    }
+
+    public function test_reading_the_grid_fills_blanks_for_late_students_without_overwriting_marks(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher, $this->makeSection(), $this->makeSubject());
+        $quarter = $this->makeQuarter($record);
+        $date = ClassRecordIlaDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-03', 'sort_order' => 1, 'is_auto_generated' => true]);
+        $early = $this->makeStudent($quarter, 'Early');
+        $date->records()->create(['class_record_student_id' => $early->id, 'status' => 'non_compliant']);
+        $late = $this->makeStudent($quarter, 'Late');   // joined after the date was generated
+
+        $this->actingAs($teacher)
+            ->getJson(route('class-records.ila.index', ['classRecord' => $record->id, 'q' => 1]))
+            ->assertOk()
+            ->assertJsonPath("records.{$late->id}_{$date->id}", 'compliant')
+            ->assertJsonPath("records.{$early->id}_{$date->id}", 'non_compliant');
+    }
+
+    public function test_reading_the_grid_skips_graded_dates_locked_quarters_and_past_school_years(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher, $this->makeSection(), $this->makeSubject());
+        $quarter = $this->makeQuarter($record);
+        $graded = ClassRecordIlaDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-03', 'sort_order' => 1, 'is_graded' => true]);
+        $this->makeStudent($quarter, 'Aa');
+
+        $this->actingAs($teacher)->getJson(route('class-records.ila.index', ['classRecord' => $record->id, 'q' => 1]))->assertOk();
+        $this->assertDatabaseCount('class_record_ila_records', 0);          // graded date untouched
+
+        $quarter->update(['is_locked' => true, 'locked_at' => now()]);
+        $graded->update(['is_graded' => false]);
+        $this->actingAs($teacher)->getJson(route('class-records.ila.index', ['classRecord' => $record->id, 'q' => 1]))->assertOk();
+        $this->assertDatabaseCount('class_record_ila_records', 0);          // locked quarter untouched
+
+        $quarter->update(['is_locked' => false]);
+        $this->sy->update(['is_current' => false]);
+        $this->actingAs($teacher)->getJson(route('class-records.ila.index', ['classRecord' => $record->id, 'q' => 1]))->assertOk();
+        $this->assertDatabaseCount('class_record_ila_records', 0);          // past school year untouched
     }
 
     public function test_deleting_a_graded_date_is_blocked(): void
