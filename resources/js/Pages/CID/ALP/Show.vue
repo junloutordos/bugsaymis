@@ -23,6 +23,7 @@ const props = defineProps({
   cycle: Object, checklist: Array, yearEndDeficiencies: Array,
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
   hasPin: Boolean, integrationLinks: Array, riskChecklistItems: Array,
+  letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) },
 })
 
 const tabs = [
@@ -109,7 +110,9 @@ const saveOfficer = () => officerForm.post(route('alp.officers.store', props.cyc
 const certify = (officer, status) => postAction(route('alp.officers.certify', [props.cycle.id, officer.id]), { status, remarks: status === 'returned' ? window.prompt('Return remarks:') : null, pin: transitionForm.pin })
 
 const documentDrafts = ref(Object.fromEntries(props.cycle.documents.map(doc => [doc.id, jsonClone(doc.content)])))
-const saveDocument = (doc, status) => router.put(route('alp.documents.update', [props.cycle.id, doc.id]), { content: documentDrafts.value[doc.id], status }, { preserveScroll: true })
+const docLimits = (doc) => Object.fromEntries((props.letterSectionFields[doc.document_type] || []).map(field => [field, props.letterSectionLimit]))
+const docOverLimit = (doc) => Object.entries(docLimits(doc)).some(([field, max]) => [...String(documentDrafts.value[doc.id]?.[field] ?? '')].length > max)
+const saveDocument = (doc, status) => docOverLimit(doc) ? null : router.put(route('alp.documents.update', [props.cycle.id, doc.id]), { content: documentDrafts.value[doc.id], status }, { preserveScroll: true })
 
 const activityForm = useForm({ title: '', activity_type: 'regular', start_date: '', start_time: '', end_date: '', end_time: '', learning_outcomes: '', target_participants: '', venue: '', is_off_campus: false, budget_amount: '', resources_needed: '', risk_level: 'low', risk_data: { hazards: [], controls: [], emergency_plan: '', responsible_person: '' }, consent_required: true })
 const saveActivity = () => activityForm.post(route('alp.activities.store', props.cycle.id), { preserveScroll: true, onSuccess: () => activityForm.reset() })
@@ -316,12 +319,12 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
               <div><p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">{{ doc.form_code }}</p><h2 class="font-heading text-sm font-semibold text-slate-900">{{ label(doc.document_type) }}</h2><p class="text-xs text-slate-500">Version {{ doc.version_no }} · Revision {{ doc.revision_no }}</p></div>
               <AppBadge :color="statusColor(doc.status)">{{ label(doc.status) }}</AppBadge>
             </div>
-            <div class="mt-4"><ControlledFormEditor v-model="documentDrafts[doc.id]" :disabled="!abilities.manage || !['draft', 'returned'].includes(cycle.status)" :checklists="doc.document_type === 'risk_plan' ? { hazards: riskChecklistItems } : {}" /></div>
+            <div class="mt-4"><ControlledFormEditor v-model="documentDrafts[doc.id]" :disabled="!abilities.manage || !['draft', 'returned'].includes(cycle.status)" :checklists="doc.document_type === 'risk_plan' ? { hazards: riskChecklistItems } : {}" :limits="docLimits(doc)" /></div>
             <p v-if="doc.document_type === 'parent_consent'" class="mt-3 text-xs text-slate-500">The Parent Consent Form is printed per member with their name pre-filled. Generate it from the Members &amp; Officers tab.</p>
             <div class="mt-4 flex flex-wrap gap-2">
               <AppButton v-if="doc.document_type === 'parent_consent'" size="sm" variant="secondary" @click="activeTab = 'members'">Go to Members tab</AppButton>
               <AppButton v-else as="a" :href="route('alp.documents.pdf', [cycle.id, doc.id])" target="_blank" variant="secondary" size="sm">Preview PDF</AppButton>
-              <template v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)"><AppButton variant="secondary" size="sm" @click="saveDocument(doc, 'draft')">Save draft</AppButton><AppButton size="sm" @click="saveDocument(doc, 'submitted')">Mark submitted</AppButton></template>
+              <template v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)"><AppButton variant="secondary" size="sm" :disabled="docOverLimit(doc)" @click="saveDocument(doc, 'draft')">Save draft</AppButton><AppButton size="sm" :disabled="docOverLimit(doc)" @click="saveDocument(doc, 'submitted')">Mark submitted</AppButton><p v-if="docOverLimit(doc)" class="basis-full text-xs text-red-600">A section exceeds {{ letterSectionLimit }} characters. Shorten it before saving.</p></template>
             </div>
           </AppCard>
         </div>

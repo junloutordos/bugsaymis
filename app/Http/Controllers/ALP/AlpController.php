@@ -184,6 +184,8 @@ class AlpController extends Controller
             'financialSummary' => $balances,
             'attendanceSummary' => $attendanceSummary,
             'riskChecklistItems' => AlpComplianceService::RISK_CHECKLIST_ITEMS,
+            'letterSectionLimit' => AlpComplianceService::LETTER_SECTION_MAX_CHARS,
+            'letterSectionFields' => AlpComplianceService::LETTER_SECTION_FIELDS,
             'abilities' => [
                 'manage' => $this->access->canManage($request->user(), $cycle),
                 'coordinate' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $request->user()->id,
@@ -418,7 +420,10 @@ class AlpController extends Controller
         $this->access->authorizeManage($request->user(), $cycle);
         abort_unless($document->alp_program_cycle_id === $cycle->id, 404);
         abort_if(! in_array($cycle->status, ['draft', 'returned'], true), 422, 'Documents are locked while the package is under review.');
-        $data = $request->validate(['content' => 'required|array', 'status' => 'required|in:draft,submitted']);
+        $limitRules = collect(AlpComplianceService::LETTER_SECTION_FIELDS[$document->document_type] ?? [])
+            ->mapWithKeys(fn ($field) => ["content.$field" => 'nullable|string|max:'.AlpComplianceService::LETTER_SECTION_MAX_CHARS])
+            ->all();
+        $data = $request->validate(['content' => 'required|array', 'status' => 'required|in:draft,submitted'] + $limitRules);
         $document->update([
             ...$data, 'prepared_by' => $request->user()->id,
             'submitted_at' => $data['status'] === 'submitted' ? now() : null,

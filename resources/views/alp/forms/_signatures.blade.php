@@ -10,6 +10,9 @@
     ALP President/Treasurer, who are students without signing accounts) and
     the original three blank lines print instead, unchanged.
 
+    $rowGap (int px, optional) — overrides the space above every row (default 26 for the first row, 8 after).
+    $gapLines (int, optional, default 3) — blank lines left for a wet signature when no image is on file.
+
     Each row renders as its own <table> (rather than one shared table with all
     rows as <tr>s) — mPDF's table auto-layout infers column widths across
     every row of a single table, and mixing a 1-cell 100%-wide row with
@@ -17,7 +20,7 @@
     table's font to reconcile the mismatched grid.
 --}}
 @foreach(($rows ?? []) as $row)
-<table class="sig-table" style="margin-top: {{ $loop->first ? 26 : 8 }}px">
+<table class="sig-table" style="margin-top: {{ $loop->first ? ($rowGap ?? 26) : ($rowGap ?? 8) }}px">
     <tr>
         @foreach($row as $cell)
         <td style="width: {{ (int) floor(100 / count($row)) }}%">
@@ -25,7 +28,7 @@
             @if(!empty($cell['signature']))
                 <div class="sig-image-wrap"><img src="{{ $cell['signature'] }}" class="sig-img" alt="Signature"></div>
             @else
-                @include('alp.forms._gap', ['lines' => 3])
+                @include('alp.forms._gap', ['lines' => $gapLines ?? 3])
             @endif
             @if(!empty($cell['name']))<div class="sig-name">{{ $cell['name'] }}</div>@endif
             <div class="sig-role">{{ $cell['role'] }}</div>

@@ -42,6 +42,15 @@ class AlpComplianceService
         'Hazardous substances (cleaning supplies, art materials, etc.)',
     ];
 
+    /** Hard cap (characters, spaces included) per narrative section of the DSA-24 / DSA-26 letters. */
+    public const LETTER_SECTION_MAX_CHARS = 400;
+
+    /** Narrative fields of each letter that carry LETTER_SECTION_MAX_CHARS, keyed by document type. */
+    public const LETTER_SECTION_FIELDS = [
+        'application' => ['background', 'purpose', 'membership_information', 'commitment', 'closing'],
+        'adviser_acceptance' => ['introduction', 'purpose', 'closing'],
+    ];
+
     private function defaultContent(string $type): array
     {
         return match ($type) {

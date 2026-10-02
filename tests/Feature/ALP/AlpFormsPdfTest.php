@@ -91,6 +91,42 @@ class AlpFormsPdfTest extends TestCase
         }
     }
 
+    public function test_letter_sections_are_capped_at_400_characters_on_save(): void
+    {
+        $user = $this->alpUser();
+        [$cycle] = $this->makeCycle();
+
+        foreach (['application' => 'membership_information', 'adviser_acceptance' => 'introduction'] as $type => $field) {
+            $document = $cycle->documents->firstWhere('document_type', $type);
+            $url = route('alp.documents.update', [$cycle, $document]);
+
+            $this->actingAs($user)->put($url, ['content' => [$field => str_repeat('a', 401)], 'status' => 'draft'])
+                ->assertSessionHasErrors("content.$field");
+
+            $this->actingAs($user)->put($url, ['content' => [$field => str_repeat('é', 400)], 'status' => 'draft'])
+                ->assertSessionHasNoErrors();
+            $this->assertSame(400, mb_strlen($document->fresh()->content[$field]));
+        }
+    }
+
+    public function test_full_length_letters_render_as_single_page_pdfs(): void
+    {
+        $user = $this->alpUser();
+        [$cycle] = $this->makeCycle();
+        $cycle->update(['adviser_id' => User::factory()->create(['name' => 'Maria Elena Santos-Villanueva'])->id, 'coordinator_id' => User::factory()->create(['name' => 'Juan Dela Cruz'])->id]);
+        $cycle = $cycle->fresh();
+        $text = trim(str_repeat('The Alternative Learning Program advances scholarship and service. ', 7));
+        $text = mb_substr($text, 0, 400);
+
+        foreach (AlpComplianceService::LETTER_SECTION_FIELDS as $type => $fields) {
+            $document = $cycle->documents->firstWhere('document_type', $type);
+            $document->update(['content' => array_fill_keys($fields, $text)]);
+            $response = $this->actingAs($user)->get(route('alp.documents.pdf', [$cycle, $document]));
+            $response->assertOk();
+            $this->assertSame(1, preg_match_all('/\/Type\s*\/Page[^s]/', $response->getContent()), "$type should fit on one page");
+        }
+    }
+
     public function test_parent_consent_form_prints_per_member_with_the_official_control_number(): void
     {
         $user = $this->alpUser();
