@@ -96,4 +96,52 @@ class ClassRecordIlaDate extends Model
 
         DB::table('class_record_ila_records')->insertOrIgnore($rows);
     }
+
+    /**
+     * Fills every gap in a quarter's ungraded ILA dates with the "compliant"
+     * default, in one pass: a student added to the roster after a date was
+     * generated, a date generated while the roster was still empty, and dates
+     * that pre-date the default all otherwise read as blank. Only ever
+     * inserts — an existing status (compliant or non_compliant) is never
+     * touched, and the unique key plus insertOrIgnore() make concurrent calls
+     * safe. Graded dates are skipped: their scores were seeded when graded.
+     */
+    public static function seedMissingForQuarter(int $quarterId): void
+    {
+        $dateIds = static::where('class_record_quarter_id', $quarterId)
+            ->where('is_graded', false)
+            ->pluck('id');
+        $studentIds = ClassRecordStudent::where('class_record_quarter_id', $quarterId)
+            ->where('is_active', true)
+            ->pluck('id');
+
+        if ($dateIds->isEmpty() || $studentIds->isEmpty()) {
+            return;
+        }
+
+        $existing = ClassRecordIlaRecord::whereIn('class_record_ila_date_id', $dateIds)
+            ->whereIn('class_record_student_id', $studentIds)
+            ->get(['class_record_ila_date_id', 'class_record_student_id'])
+            ->mapWithKeys(fn ($r) => ["{$r->class_record_ila_date_id}_{$r->class_record_student_id}" => true]);
+
+        $now = now();
+        $rows = [];
+        foreach ($dateIds as $dateId) {
+            foreach ($studentIds as $studentId) {
+                if (! $existing->has("{$dateId}_{$studentId}")) {
+                    $rows[] = [
+                        'class_record_ila_date_id' => $dateId,
+                        'class_record_student_id' => $studentId,
+                        'status' => 'compliant',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+            }
+        }
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('class_record_ila_records')->insertOrIgnore($chunk);
+        }
+    }
 }
