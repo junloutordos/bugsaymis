@@ -5,6 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import StatusStepper from './../components/StatusStepper.vue'
 import DocTable from './../components/DocTable.vue'
 import AttendanceChart from './../components/AttendanceChart.vue'
+import NarrativeSection from './../components/NarrativeSection.vue'
 import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -72,7 +73,10 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
         <AttendanceChart v-if="tab === 'attendance_graph'" :months="doc.months" :series="doc.series" />
         <DocTable v-if="tab !== 'attendance_graph'" :tables="tabTables" />
 
-        <!-- editors: Task 13 (narratives) and Task 14 (character ratings) replace this line -->
+        <NarrativeSection v-if="['low_grade_report', 'smct_gwa_summary', 'anecdotal_report'].includes(tab)"
+          :tab="tab" :doc="doc" :packet-id="packet.id" :editable="abilities.edit"
+          :narratives="viewModel.narratives" :context="viewModel.context" />
+        <!-- character-rating grid: Task 14 -->
       </template>
     </div>
   </AdminLayout>

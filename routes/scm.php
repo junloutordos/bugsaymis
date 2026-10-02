@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SCM\NarrativeController;
 use App\Http\Controllers\SCM\SettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,4 +31,7 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::post('/packets/{packet}/check', [\App\Http\Controllers\SCM\PacketController::class, 'check'])->name('packets.check');
         Route::post('/packets/{packet}/lock', [\App\Http\Controllers\SCM\PacketController::class, 'lock'])->name('packets.lock');
     });
+
+    Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])
+        ->middleware('permission:scm.packet.edit')->name('packets.narratives.upsert');
 });
