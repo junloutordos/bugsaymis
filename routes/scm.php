@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SCM\CharacterRatingController;
 use App\Http\Controllers\SCM\NarrativeController;
 use App\Http\Controllers\SCM\SettingsController;
 use Illuminate\Support\Facades\Route;
@@ -34,4 +35,9 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
 
     Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])
         ->middleware('permission:scm.packet.edit')->name('packets.narratives.upsert');
+
+    Route::middleware('permission:scm.character.edit')->group(function () {
+        Route::put('/packets/{packet}/character-ratings', [CharacterRatingController::class, 'upsert'])->name('packets.ratings.upsert');
+        Route::post('/packets/{packet}/character-ratings/fill', [CharacterRatingController::class, 'fill'])->name('packets.ratings.fill');
+    });
 });

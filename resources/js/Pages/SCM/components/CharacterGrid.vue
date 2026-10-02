@@ -1,0 +1,112 @@
+<script setup>
+import { reactive } from 'vue'
+import axios from 'axios'
+
+const props = defineProps({ packetId: Number, doc: Object, editable: Boolean })
+
+const CYCLE = [null, 'VG', 'E', 'NI']
+const cellClass = { VG: 'bg-indigo-50 text-indigo-700', E: 'bg-emerald-50 text-emerald-700', NI: 'bg-amber-50 text-amber-700' }
+const people = [
+  ...props.doc.males.map((r) => ({ ...r, sex: 'M' })),
+  ...props.doc.females.map((r) => ({ ...r, sex: 'F' })),
+]
+
+const grid = reactive({})
+const summaries = reactive({})
+const state = reactive({})
+const timers = {}
+const error = reactive({ message: '' })
+
+for (const r of people) {
+  grid[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, [...r.traits[t.code].ratings]]))
+  summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])), summary: r.summary }
+}
+
+function cycle(sid, trait, i) {
+  if (!props.editable) return
+  const cur = grid[sid][trait][i]
+  grid[sid][trait][i] = CYCLE[(CYCLE.indexOf(cur) + 1) % CYCLE.length]
+  queue(sid)
+}
+function queue(sid) {
+  state[sid] = 'dirty'
+  clearTimeout(timers[sid])
+  timers[sid] = setTimeout(() => save(sid), 600)
+}
+async function save(sid) {
+  state[sid] = 'saving'
+  try {
+    const { data } = await axios.put(route('scm.packets.ratings.upsert', props.packetId), { student_id: sid, ratings: grid[sid] })
+    summaries[sid] = { traits: Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, v.mode])), summary: data.summary }
+    state[sid] = 'saved'
+    error.message = ''
+  } catch (e) {
+    state[sid] = 'error'
+    error.message = e.response?.data?.message || 'A rating could not be saved. Check your connection and retry.'
+  }
+}
+async function fillVG(ids) {
+  try {
+    await axios.post(route('scm.packets.ratings.fill', props.packetId), { rating: 'VG', student_ids: ids })
+    for (const sid of ids) {
+      for (const t of props.doc.traits) grid[sid][t.code] = Array(7).fill('VG')
+      summaries[sid] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, 'VG'])), summary: { E: 0, VG: 7, NI: 0, mode: 'VG' } }
+      state[sid] = 'saved'
+    }
+    error.message = ''
+  } catch (e) {
+    error.message = e.response?.data?.message || 'Could not fill the ratings. Try again.'
+  }
+}
+const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓', error: 'failed — click a cell to retry' }
+</script>
+
+<template>
+  <section class="space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-sm font-semibold text-slate-700">Character rating <span class="font-normal text-slate-500">— click a cell to cycle · → VG → E → NI → blank</span></h2>
+      <button v-if="editable" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+        @click="fillVG(people.map((p) => p.student_id))">Set everyone to VG</button>
+    </div>
+    <p v-if="error.message" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ error.message }}</p>
+
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="min-w-full text-xs">
+        <thead class="border-b border-slate-200 bg-slate-50">
+          <tr>
+            <th class="sticky left-0 z-10 min-w-[11rem] bg-slate-50 px-3 py-2 text-left font-semibold uppercase tracking-wide text-slate-500">Name</th>
+            <th v-for="t in doc.traits" :key="t.code" colspan="8" class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" :title="t.name">{{ t.code }} · {{ t.name }}</th>
+            <th class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" colspan="4">Summary</th>
+            <th class="w-24 px-2 py-2" />
+          </tr>
+        </thead>
+        <tbody>
+          <template v-for="(p, idx) in people" :key="p.student_id">
+            <tr v-if="idx === 0 || people[idx - 1].sex !== p.sex" class="bg-slate-100">
+              <td :colspan="1 + 8 * 7 + 4 + 1" class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{{ p.sex === 'M' ? 'Male' : 'Female' }}</td>
+            </tr>
+            <tr class="border-t border-slate-100">
+              <td class="sticky left-0 z-10 bg-white px-3 py-1.5 font-medium text-slate-800">{{ p.name }}</td>
+              <template v-for="t in doc.traits" :key="t.code">
+                <td v-for="i in 7" :key="i" class="p-0.5 text-center" :class="i === 1 ? 'border-l border-slate-200' : ''">
+                  <button class="h-6 w-6 rounded text-[11px] font-semibold" :class="cellClass[grid[p.student_id][t.code][i - 1]] || 'text-slate-300'"
+                    :disabled="!editable" @click="cycle(p.student_id, t.code, i - 1)">{{ grid[p.student_id][t.code][i - 1] || '·' }}</button>
+                </td>
+                <td class="px-1 text-center font-semibold text-slate-700">{{ summaries[p.student_id].traits[t.code] || '' }}</td>
+              </template>
+              <td class="border-l border-slate-200 px-1 text-center">{{ summaries[p.student_id].summary.E }}</td>
+              <td class="px-1 text-center">{{ summaries[p.student_id].summary.VG }}</td>
+              <td class="px-1 text-center">{{ summaries[p.student_id].summary.NI }}</td>
+              <td class="px-2 text-center font-semibold text-slate-800">{{ summaries[p.student_id].summary.mode || '' }}</td>
+              <td class="px-2 text-right">
+                <span v-if="state[p.student_id]" class="mr-2" :class="state[p.student_id] === 'error' ? 'text-red-600' : 'text-slate-400'">{{ stateLabel[state[p.student_id]] }}</span>
+                <button v-if="editable" class="text-indigo-700 hover:underline" @click="fillVG([p.student_id])">All VG</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. The overall rating is the most frequent rating (ties resolve E, then VG, then NI).</p>
+  </section>
+</template>

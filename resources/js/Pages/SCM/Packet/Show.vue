@@ -6,6 +6,7 @@ import StatusStepper from './../components/StatusStepper.vue'
 import DocTable from './../components/DocTable.vue'
 import AttendanceChart from './../components/AttendanceChart.vue'
 import NarrativeSection from './../components/NarrativeSection.vue'
+import CharacterGrid from './../components/CharacterGrid.vue'
 import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -71,12 +72,12 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
         </nav>
 
         <AttendanceChart v-if="tab === 'attendance_graph'" :months="doc.months" :series="doc.series" />
-        <DocTable v-if="tab !== 'attendance_graph'" :tables="tabTables" />
+        <DocTable v-if="!['attendance_graph', 'character_rating'].includes(tab)" :tables="tabTables" />
 
         <NarrativeSection v-if="['low_grade_report', 'smct_gwa_summary', 'anecdotal_report'].includes(tab)"
           :tab="tab" :doc="doc" :packet-id="packet.id" :editable="abilities.edit"
           :narratives="viewModel.narratives" :context="viewModel.context" />
-        <!-- character-rating grid: Task 14 -->
+        <CharacterGrid v-if="tab === 'character_rating'" :key="packet.id" :packet-id="packet.id" :doc="doc" :editable="abilities.edit" />
       </template>
     </div>
   </AdminLayout>
