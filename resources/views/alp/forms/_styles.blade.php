@@ -17,6 +17,16 @@ table.plain td, table.plain th { border: none; padding: 2px 0; vertical-align: t
 .form-header .period-line { margin-top: 3px; font-size: 9pt; color: #000000; font-weight: bold; }
 .form-header .extra-line { margin-top: 1px; font-size: 9pt; }
 
+.form-header.grid { margin-bottom: 0; padding-bottom: 0; line-height: 1.25; }
+.form-header.grid .system, .form-header.grid .campus { font-size: 9.5pt; letter-spacing: 0; }
+.form-header.grid .program-line, .form-header.grid .title-line, .form-header.grid .period-line { margin: 0; font-size: 9.5pt; font-weight: normal; }
+/* Single-spaced like the annotated official forms: 1 blank line = 1 text line. */
+p.grid-line { margin: 0; line-height: 1.25; }
+p.body-justify { margin: 0; line-height: 1.25; text-align: justify; }
+.letter .blank-line { line-height: 1.25; }
+.letter .sig-image-wrap { height: 32px; }
+.letter .sig-img { max-height: 30px; }
+
 .field-line { margin: 3px 0; }
 .field-line .fill { border-bottom: 0.6px solid #000000; display: inline-block; min-width: 160px; padding: 0 4px; }
 .section-label { font-style: italic; margin: 8px 0 2px; color: #000000; }

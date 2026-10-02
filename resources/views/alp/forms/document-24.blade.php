@@ -3,26 +3,26 @@
     $content = $document->content ?? [];
 @endphp
 @section('content')
+<div class="letter">
 @include('alp.forms._header', [
     'title' => 'APPLICATION LETTER FOR RECOGNITION',
     'periodLine' => 'S.Y. '.$cycle->schoolYear->name,
+    'grid' => true,
 ])
 
-<p class="field-line">Date: <span class="fill">{{ data_get($content, 'date') ?: now()->format('F j, Y') }}</span></p>
-@include('alp.forms._gap', ['lines' => 4])
-<p><strong>{{ $signatories['coordinator'] ?? '' }}</strong><br>ALP Coordinator</p>
-@include('alp.forms._gap', ['lines' => 4])
-<p>Greetings of integrity, excellence, and service!</p>
+<p class="grid-line">Date: <span class="fill">{{ data_get($content, 'date') ?: now()->format('F j, Y') }}</span></p>
+@include('alp.forms._gap', ['lines' => 1])
+<p class="grid-line"><strong>{{ $signatories['coordinator'] ?? '' }}</strong><br>ALP Coordinator</p>
+@include('alp.forms._gap', ['lines' => 1])
+<p class="grid-line">Greetings of integrity, excellence, and service!</p>
+@include('alp.forms._gap', ['lines' => 1])
+@foreach(['background', 'purpose', 'membership_information', 'commitment', 'closing'] as $field)
+<p class="body-justify">{{ data_get($content, $field) }}</p>
+@include('alp.forms._gap', ['lines' => 1])
+@endforeach
+<p class="grid-line">Respectfully,</p>
 
-<p>{{ data_get($content, 'background') }}</p>
-<p>{{ data_get($content, 'purpose') }}</p>
-<p>{{ data_get($content, 'membership_information') }}</p>
-<p>{{ data_get($content, 'commitment') }}</p>
-<p>{{ data_get($content, 'closing') }}</p>
-
-<p style="margin-top:10px">Respectfully,</p>
-
-@include('alp.forms._signatures', ['rows' => [
+@include('alp.forms._signatures', ['gapLines' => 2, 'rowGap' => 4, 'rows' => [
     [['action' => '', 'name' => $signatories['president'] ?? null, 'role' => 'ALP President']],
     [
         ['action' => 'Prepared by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'signature' => $signatureImages['adviser'] ?? null],
@@ -33,4 +33,5 @@
         ['action' => 'Approved by:', 'name' => $signatories['campus_director'] ?? null, 'role' => 'Campus Director', 'signature' => $signatureImages['campus_director'] ?? null],
     ],
 ]])
+</div>
 @endsection

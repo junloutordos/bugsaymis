@@ -46,6 +46,15 @@ class AlpPdfService
     /** Official forms printed on landscape sheets (DSA-27 and DSA-29). */
     private const LANDSCAPE_DOCUMENT_TYPES = ['officers', 'class_list'];
 
+    /**
+     * Letters whose five/three 400-character justified sections plus the
+     * six-name signature block must still fit one sheet in DejaVu Sans, so
+     * they print with 12mm top / 15mm bottom margins instead of 25.4mm.
+     */
+    private const COMPACT_MARGIN_DOCUMENT_TYPES = ['application', 'adviser_acceptance'];
+    private const COMPACT_MARGIN_TOP_MM = 12;
+    private const COMPACT_MARGIN_BOTTOM_MM = 15;
+
     public function document(AlpDocument $document): string
     {
         $document->loadMissing($this->cycleRelations('cycle'));
@@ -60,7 +69,7 @@ class AlpPdfService
             'signatureImages' => $this->resolveSignatureImages($cycle),
             'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $cycle->id),
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
-        ])->render(), in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true));
+        ])->render(), in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true), in_array($document->document_type, self::COMPACT_MARGIN_DOCUMENT_TYPES, true));
     }
 
     public function consentForm(AlpMembership $membership, ?AlpActivity $activity = null): string
@@ -150,6 +159,7 @@ class AlpPdfService
                     'html' => $rendered['content'] ?? '',
                     'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
                     'landscape' => in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true),
+                    'compactMargins' => in_array($document->document_type, self::COMPACT_MARGIN_DOCUMENT_TYPES, true),
                 ];
             })
             ->filter()
@@ -221,11 +231,13 @@ class AlpPdfService
         return $this->render(view('alp.attendance', compact('session'))->render(), true);
     }
 
-    private function render(string $html, bool $landscape = false): string
+    private function render(string $html, bool $landscape = false, bool $compactMargins = false): string
     {
+        $topMargin = $compactMargins ? self::COMPACT_MARGIN_TOP_MM : 25.4;
+        $bottomMargin = $compactMargins ? self::COMPACT_MARGIN_BOTTOM_MM : 25.4;
         $mpdf = new Mpdf([
             'format' => 'A4'.($landscape ? '-L' : ''),
-            'margin_left' => 25.4, 'margin_right' => 25.4, 'margin_top' => 25.4, 'margin_bottom' => 25.4,
+            'margin_left' => 25.4, 'margin_right' => 25.4, 'margin_top' => $topMargin, 'margin_bottom' => $bottomMargin,
             'tempDir' => sys_get_temp_dir(),
         ]);
         // Disabled: mPDF's default table auto-shrink silently shrank the whole
@@ -314,6 +326,7 @@ class AlpPdfService
         return [
             'adviser' => AlpNameFormatter::format($cycle->adviser?->name, $cycle->adviser),
             'adviser_surname' => AlpNameFormatter::surname($cycle->adviser?->name),
+            'adviser_designation' => $cycle->adviser?->position ?: 'ALP Adviser',
             'coordinator' => AlpNameFormatter::format($cycle->coordinator?->name, $cycle->coordinator),
             'president' => AlpNameFormatter::format($president?->membership?->student?->full_name),
             'treasurer' => AlpNameFormatter::format($treasurer?->membership?->student?->full_name),

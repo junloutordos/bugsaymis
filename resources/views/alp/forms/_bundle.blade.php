@@ -20,7 +20,7 @@
     @endif
 </div>
 @foreach($sections as $section)
-    <pagebreak orientation="{{ $section['landscape'] ? 'L' : 'P' }}" />
+    <pagebreak orientation="{{ $section['landscape'] ? 'L' : 'P' }}" margin-top="{{ !empty($section['compactMargins']) ? 12 : 25.4 }}mm" margin-bottom="{{ !empty($section['compactMargins']) ? 15 : 25.4 }}mm" />
     <htmlpagefooter name="footer{{ $loop->index }}">
         <div class="form-footer-inline">{{ $section['formCode'] }} 05/08/2026</div>
     </htmlpagefooter>

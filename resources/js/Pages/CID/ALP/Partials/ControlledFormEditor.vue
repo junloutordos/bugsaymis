@@ -12,12 +12,19 @@ const props = defineProps({
   // add/remove-textarea list, for form fields that are a fixed checklist on
   // the official document (e.g. PSHS-00-F-DSA-32's 15-item hazard list).
   checklists: { type: Object, default: () => ({}) },
+  // Maps a top-level text key to its hard character cap (e.g. { background: 400 }).
+  // Capped fields show a live used/remaining counter and refuse input past the cap.
+  limits: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['update:modelValue'])
 const toggleChecklistItem = (key, item, checked) => {
   const current = props.modelValue[key] || []
   update(key, checked ? [...current, item] : current.filter((existing) => existing !== item))
 }
+
+const charCount = (value) => [...String(value ?? '')].length
+const clamp = (key, value) => props.limits[key] ? [...String(value)].slice(0, props.limits[key]).join('') : value
+const remaining = (key, value) => props.limits[key] - charCount(value)
 
 const title = (key) => String(key).replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())
 const update = (key, value) => emit('update:modelValue', { ...props.modelValue, [key]: value })
@@ -99,13 +106,22 @@ const removeArrayItem = (key, items, index) => update(key, items.filter((_, item
           Add {{ title(key).toLowerCase() }} entry
         </AppButton>
       </div>
-      <AppTextarea
-        v-else
-        :model-value="value"
-        :disabled="disabled"
-        :rows="String(value || '').length > 80 ? 4 : 2"
-        @update:model-value="update(key, $event)"
-      />
+      <template v-else>
+        <AppTextarea
+          :model-value="value"
+          :disabled="disabled"
+          :rows="limits[key] ? 5 : String(value || '').length > 80 ? 4 : 2"
+          @update:model-value="update(key, clamp(key, $event))"
+        />
+        <p
+          v-if="limits[key]"
+          :class="['mt-1 text-right text-xs tabular-nums', remaining(key, value) <= 0 ? 'font-semibold text-red-600' : remaining(key, value) <= 40 ? 'text-amber-600' : 'text-slate-500']"
+          aria-live="polite"
+        >
+          {{ charCount(value) }} / {{ limits[key] }} characters · {{ Math.max(0, remaining(key, value)) }} remaining
+          <span v-if="remaining(key, value) < 0"> · {{ -remaining(key, value) }} over, shorten to save</span>
+        </p>
+      </template>
     </div>
   </div>
 </template>
