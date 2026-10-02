@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\StudentAttendance\Api\AdmissionSlipApiController;
 use App\Http\Controllers\StudentAttendance\Api\AttendanceApiController;
 use App\Http\Controllers\StudentAttendance\Api\AuthController;
 use App\Http\Controllers\StudentAttendance\Api\GoogleAuthController;
@@ -171,6 +172,18 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
                 Route::get('/profile-update', [StudentProfileChangeRequestApiController::class, 'show'])->name('profile-update.show');
                 Route::post('/profile-update', [StudentProfileChangeRequestApiController::class, 'store'])->name('profile-update.store')
                     ->middleware('throttle:6,1');
+
+                // Class Admission Slips — needs-slip list, student requests, issued slips.
+                // Distinct throttle prefix: bare throttle:N,M keys only by user id (see sos routes above).
+                Route::get('/admission-slips', [AdmissionSlipApiController::class, 'index'])->name('admission-slips.index');
+                Route::post('/admission-slips/requests', [AdmissionSlipApiController::class, 'store'])->name('admission-slips.requests.store')
+                    ->middleware('throttle:6,1,slip-request');
+                Route::delete('/admission-slips/requests/{id}', [AdmissionSlipApiController::class, 'destroy'])->name('admission-slips.requests.destroy')
+                    ->whereNumber('id')->middleware('throttle:20,1,slip-cancel');
+                Route::get('/admission-slips/requests/{id}/document', [AdmissionSlipApiController::class, 'requestDocument'])->name('admission-slips.requests.document')
+                    ->whereNumber('id');
+                Route::get('/admission-slips/{slip}/pdf', [AdmissionSlipApiController::class, 'slipPdf'])->name('admission-slips.pdf')
+                    ->whereNumber('slip');
             });
         });
     });
