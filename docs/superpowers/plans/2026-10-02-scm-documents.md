@@ -2130,8 +2130,8 @@ class ScmDataCollectorTest extends TestCase
     {
         $this->addSubjectItem('MATH 1', 'math 1', 1.0, true, 1);
         $this->addSubjectItem('ENGLISH 1', 'english 1', 1.0, false, 2);
-        $girl = $this->makeScmStudent('ZETA', 'Zed', 'F', ['schocat' => 'Regional Scholar', 'dormer' => 'Intern']);
-        $boy = $this->makeScmStudent('ALPHA', 'Al', 'M', ['schocat' => 'City Scholar']);
+        $girl = $this->makeScmStudent('ZETA', 'Zed', 'F', ['schocat' => 'Regional', 'dormer' => 'Intern']);
+        $boy = $this->makeScmStudent('ALPHA', 'Al', 'M', ['schocat' => 'City']);
         $gone = $this->makeScmStudent('GONE', 'Gil', 'M');
         foreach ([$girl, $boy] as $id) {
             $this->enrollScm($id);
@@ -6316,8 +6316,8 @@ class ScmPdfTest extends TestCase
         parent::setUp();
         $this->buildScmWorld(7);
         $this->addSubjectItem('MATH 1', 'math 1', 1.0, true);
-        $a = $this->makeScmStudent('PEÑA', 'Joaquín', 'M', ['schocat' => 'City Scholar']);   // non-ASCII on purpose
-        $b = $this->makeScmStudent('BRAVO', 'Bea', 'F', ['schocat' => 'Regional Scholar']);
+        $a = $this->makeScmStudent('PEÑA', 'Joaquín', 'M', ['schocat' => 'City']);   // non-ASCII on purpose
+        $b = $this->makeScmStudent('BRAVO', 'Bea', 'F', ['schocat' => 'Regional']);
         $this->enrollScm($a);
         $this->enrollScm($b);
         $this->makeScmClassRecord('Math 1', [$a => 95, $b => 45]);                          // b has a low grade
@@ -6769,7 +6769,7 @@ class ScmExcelTest extends TestCase
         parent::setUp();
         $this->buildScmWorld(7);
         $this->addSubjectItem('MATH 1', 'math 1', 1.0, true);
-        $a = $this->makeScmStudent('ALPHA', 'Al', 'M', ['schocat' => 'City Scholar']);
+        $a = $this->makeScmStudent('ALPHA', 'Al', 'M', ['schocat' => 'City']);
         $b = $this->makeScmStudent('BRAVO', 'Bea', 'F');
         $this->enrollScm($a);
         $this->enrollScm($b);
