@@ -208,6 +208,11 @@ class AuthController extends Controller
                 'notify_push'      => true,
             ]);
         } elseif ($user instanceof Student) {
+            // Google-login students have no credential row — the token lives in its own table.
+            \App\Models\StudentDeviceToken::updateOrCreate(
+                ['student_id' => $user->id],
+                ['fcm_token' => $validated['fcm_token']],
+            );
             $user->credential?->update(['fcm_device_token' => $validated['fcm_token']]);
         }
 

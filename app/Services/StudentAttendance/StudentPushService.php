@@ -2,9 +2,9 @@
 
 namespace App\Services\StudentAttendance;
 
-use App\Models\StudentCredential;
+use App\Models\StudentDeviceToken;
 
-/** Thin student-facing wrapper over FcmService — students store their token on student_credentials. */
+/** Thin student-facing wrapper over FcmService — students' tokens live in student_device_tokens (credential token as fallback). */
 class StudentPushService
 {
     public function __construct(private FcmService $fcm)
@@ -14,7 +14,7 @@ class StudentPushService
     /** @return bool false when the student has no registered device token or the send failed */
     public function send(int $studentId, string $title, string $body, array $data = []): bool
     {
-        $token = StudentCredential::where('student_id', $studentId)->value('fcm_device_token');
+        $token = StudentDeviceToken::forStudent($studentId);
         if (! $token) {
             return false;
         }

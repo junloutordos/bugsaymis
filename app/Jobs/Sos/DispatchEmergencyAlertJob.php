@@ -65,7 +65,7 @@ class DispatchEmergencyAlertJob implements ShouldQueue
         }
 
         foreach ($resolved['students'] as $student) {
-            $token = $student->credential?->fcm_device_token;
+            $token = \App\Models\StudentDeviceToken::forStudent((int) $student->id);
             if ($token) {
                 $fcm->send($token, $alert->title, $alert->message, $pushData);
             }
