@@ -1,3 +1,4 @@
+@php $cb = fn ($on) => '<span class="check">'.($on ? '&#9746;' : '&#9744;').'</span>&nbsp;'; @endphp
 <div class="copy">
   <div class="header">
     <div class="system">Philippine Science High School System</div>
@@ -38,9 +39,9 @@
     <tr>
       <td class="col-offense">
         <div class="box-label">Offense:</div>
-        <div class="offense-row"><span class="check">{{ $slip->infraction_type === 'absence' ? '☒' : '☐' }}</span> Absent — @if($slip->infraction_type === 'absence' && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
-        <div class="offense-row"><span class="check">{{ $slip->infraction_type === 'tardy' ? '☒' : '☐' }}</span> Tardy — @if($slip->infraction_type === 'tardy' && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
-        <div class="offense-row"><span class="check">{{ in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']) ? '☒' : '☐' }}</span> Cutting — @if(in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']) && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
+        <div class="offense-row">{!! $cb($slip->infraction_type === 'absence') !!} Absent — @if($slip->infraction_type === 'absence' && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
+        <div class="offense-row">{!! $cb($slip->infraction_type === 'tardy') !!} Tardy — @if($slip->infraction_type === 'tardy' && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
+        <div class="offense-row">{!! $cb(in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting'])) !!} Cutting — @if(in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']) && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
 
         <div class="field-line">Inclusive Date/s:
           @php
@@ -73,8 +74,8 @@
       <td class="col-registrar">
         <div class="box-label">For Registrar's Use Only:</div>
         <div class="excused-row">
-          <span><span class="check">{{ $slip->excused_status === 'excused' ? '☒' : '☐' }}</span> Excused</span>
-          <span><span class="check">{{ $slip->excused_status === 'unexcused' ? '☒' : '☐' }}</span> Unexcused</span>
+          <span class="opt">{!! $cb($slip->excused_status === 'excused') !!} Excused</span>
+          <span class="opt">{!! $cb($slip->excused_status === 'unexcused') !!} Unexcused</span>
         </div>
         <table class="sigline-row">
           <tr><td class="sigline-blank-center">{{ $registrarName }}</td></tr>
@@ -89,9 +90,9 @@
 
   <div class="field-line">
     <span class="field-label">Attachments:</span>
-    <span class="check">{{ $slip->attachment_type === 'medical_certificate' ? '☒' : '☐' }}</span> Medical Certificate
+    {!! $cb($slip->attachment_type === 'medical_certificate') !!} Medical Certificate
     &nbsp;&nbsp;&nbsp;
-    <span class="check">{{ $slip->attachment_type === 'parent_letter' ? '☒' : '☐' }}</span> Letter from parent/guardian
+    {!! $cb($slip->attachment_type === 'parent_letter') !!} Letter from parent/guardian
   </div>
   <div class="field-line"><span class="field-label">Reason:</span> {{ $slip->reason ?: '—' }}</div>
 
