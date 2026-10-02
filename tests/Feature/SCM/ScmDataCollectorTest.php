@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\SCM;
 
+use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\HomeroomAttendance\AttendanceDate;
 use App\Models\HomeroomAttendance\AttendanceRecord;
 use App\Models\User;
@@ -61,6 +62,29 @@ class ScmDataCollectorTest extends TestCase
         $this->assertSame('First Quarter', $data['meta']['quarter_label']);
         $this->assertSame('2026-2027', $data['meta']['school_year']);
         $this->assertSame(['MATH 1', 'ENGLISH 1'], array_column($data['subjects'], 'label'));
+    }
+
+    public function test_standing_points_are_school_year_to_date_while_quarter_months_stay_quarter_only(): void
+    {
+        $this->addSubjectItem('MATH 1', 'math 1');
+        SchoolYearQuarter::create(['school_year_id' => $this->sy->id, 'quarter' => 2, 'start_date' => '2026-10-01', 'end_date' => '2026-12-15']);
+        $sid = $this->makeScmStudent('ALPHA', 'Al', 'M');
+        $this->enrollScm($sid);
+        $teacher = User::factory()->create();
+        for ($d = 3; $d <= 11; $d++) {                                                     // nine unexcused absences, all in a Q1 month
+            $day = AttendanceDate::create(['section_id' => $this->section->id, 'school_year_id' => $this->sy->id, 'date' => sprintf('2026-08-%02d', $d), 'taken_by' => $teacher->id]);
+            AttendanceRecord::create(['homeroom_attendance_date_id' => $day->id, 'student_id' => $sid, 'status' => 'absent', 'excused_status' => 'unexcused']);
+        }
+
+        $data = app(ScmDataCollector::class)->collect($this->makeScmPacket(2));
+        $s = $data['students'][0];
+
+        $this->assertSame([], $s['months']);                                               // quarter documents see only Q2 months
+        $this->assertSame(9.0, $s['ytd_months']['2026-08']);
+        $this->assertSame(9.0, $s['unexcused_points']);                                    // SoUACT total / standing are school-year-to-date
+        $this->assertSame('Probationary', $s['standing']);
+        $this->assertSame('2026-07', $data['meta']['ytd_months'][0]['key']);
+        $this->assertSame('2026-12', end($data['meta']['ytd_months'])['key']);
     }
 
     public function test_compliance_slot_is_excluded_from_gwa_for_everyone(): void

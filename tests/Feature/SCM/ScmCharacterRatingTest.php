@@ -100,6 +100,19 @@ class ScmCharacterRatingTest extends TestCase
         $this->assertSame(49, ScmCharacterRating::where('student_id', $this->a)->where('rating', 'NI')->count());    // upsert, no duplicates
     }
 
+    public function test_fill_only_blank_keeps_ratings_that_are_already_set(): void
+    {
+        $this->putRatings(['student_id' => $this->a, 'ratings' => ['A' => ['E', null, null, null, null, null, null]]])->assertOk();
+
+        $this->actingAs($this->adviser)->postJson(route('scm.packets.ratings.fill', $this->packet), [
+            'rating' => 'VG', 'student_ids' => [$this->a], 'only_blank' => true,
+        ])->assertOk();
+
+        $this->assertSame('E', ScmCharacterRating::where(['student_id' => $this->a, 'trait' => 'A', 'indicator' => 1])->value('rating'));
+        $this->assertSame(49, ScmCharacterRating::where('student_id', $this->a)->count());
+        $this->assertSame(48, ScmCharacterRating::where('student_id', $this->a)->where('rating', 'VG')->count());
+    }
+
     public function test_the_ratings_flow_into_the_view_model(): void
     {
         $this->putRatings(['student_id' => $this->a, 'ratings' => $this->grid('E')])->assertOk();

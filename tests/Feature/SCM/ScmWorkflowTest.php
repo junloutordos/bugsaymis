@@ -63,6 +63,19 @@ class ScmWorkflowTest extends TestCase
         $this->assertContains('Character rating — ALPHA, Al X.', $c['items']);
     }
 
+    public function test_students_without_grades_are_reported_as_incomplete(): void
+    {
+        $nograde = $this->makeScmStudent('NOGRADE', 'Nia', 'F');
+        $this->enrollScm($nograde);                                                       // no class-record row at all
+
+        $c = ScmCompleteness::for(app(ScmPacketService::class)->viewModel($this->packet));
+
+        $this->assertSame(1, $c['grades']);
+        $this->assertContains('Grades — NOGRADE, Nia X.', $c['items']);
+        $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet))
+            ->assertStatus(422)->assertJsonFragment(['Grades — NOGRADE, Nia X.']);
+    }
+
     public function test_submit_is_blocked_while_incomplete_unless_acknowledged(): void
     {
         $this->actingAs($this->adviser)->postJson(route('scm.packets.submit', $this->packet))

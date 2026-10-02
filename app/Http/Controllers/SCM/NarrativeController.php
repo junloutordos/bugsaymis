@@ -20,7 +20,7 @@ class NarrativeController extends Controller
     public function upsert(Request $request, ScmPacket $packet)
     {
         $user = $request->user();
-        abort_unless($this->access->canEditSection($user, $packet->section_id), 403);
+        abort_unless($this->access->canEditSection($user, $packet->section_id, $packet->school_year_id), 403);
         abort_if($packet->isFrozen(), 422, 'This packet is frozen and can no longer be edited.');
 
         $data = $request->validate([

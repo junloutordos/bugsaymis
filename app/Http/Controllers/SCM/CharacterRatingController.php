@@ -65,6 +65,7 @@ class CharacterRatingController extends Controller
             'rating' => ['required', Rule::in(['E', 'VG', 'NI'])],
             'student_ids' => ['required', 'array', 'min:1'],
             'student_ids.*' => ['integer'],
+            'only_blank' => ['sometimes', 'boolean'],       // true: never overwrite a rating that is already set
         ]);
         $ids = array_values(array_unique($data['student_ids']));
         $this->assertOnRoster($packet, $ids);
@@ -79,9 +80,12 @@ class CharacterRatingController extends Controller
                 }
             }
         }
-        DB::transaction(function () use ($rows) {
+        $onlyBlank = $request->boolean('only_blank');
+        DB::transaction(function () use ($rows, $onlyBlank) {
             foreach (array_chunk($rows, 500) as $chunk) {
-                ScmCharacterRating::upsert($chunk, ['packet_id', 'student_id', 'trait', 'indicator'], ['rating', 'updated_at']);
+                $onlyBlank
+                    ? ScmCharacterRating::insertOrIgnore($chunk)
+                    : ScmCharacterRating::upsert($chunk, ['packet_id', 'student_id', 'trait', 'indicator'], ['rating', 'updated_at']);
             }
         });
 
@@ -90,7 +94,7 @@ class CharacterRatingController extends Controller
 
     private function guard(Request $request, ScmPacket $packet): void
     {
-        abort_unless($this->access->canEditSection($request->user(), $packet->section_id), 403);
+        abort_unless($this->access->canEditSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
         abort_if($packet->isFrozen(), 422, 'This packet is frozen and can no longer be edited.');
     }
 

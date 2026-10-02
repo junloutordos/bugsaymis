@@ -12,6 +12,7 @@ use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\HomeroomAttendance\RosterService;
 use App\Services\PersonNameFormatter;
 use App\Services\SCM\Documents\AttendanceDocuments;
+use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use DomainException;
 
@@ -46,15 +47,18 @@ class ScmDataCollector
         $items = $group->items;
         $rules = ScmRules::forSchoolYear($schoolYear->id);
 
-        $months = [];
-        foreach (CarbonPeriod::create($window->start_date->copy()->startOfMonth(), '1 month', $window->end_date) as $m) {
-            $months[] = ['key' => $m->format('Y-m'), 'label' => strtoupper($m->format('F'))];
-        }
+        // Standing, the unexcused-points total and the Director's List attendance cap are school-year-to-date
+        // (the SoUACT sheet totals Jul–May); every other attendance document stays on the quarter's months.
+        $yearStart = SchoolYearQuarter::where('school_year_id', $schoolYear->id)->whereNotNull('start_date')->min('start_date');
+        $ytdFrom = ($yearStart && $yearStart < $start) ? Carbon::parse($yearStart) : $window->start_date->copy();
+        $months = $this->monthList($window->start_date, $window->end_date);
+        $ytdMonths = $this->monthList($ytdFrom, $window->end_date);
 
         $roster = $this->roster->studentsForSection($section->id, $schoolYear->id);
         $ids = $roster->pluck('id')->map(fn ($i) => (int) $i)->all();
         $gradeMap = $this->grades->forSection($section->id, $schoolYear->id, $packet->quarter, $items);
-        $attendanceMap = $this->attendance->forSection($section->id, $ids, $start, $end);
+        $attendanceMap = $this->attendance->forSection($section->id, $ids, $ytdFrom->toDateString(), $end);
+        $quarterKeys = array_flip(array_column($months, 'key'));
         $caseMap = $this->discipline->casesFor($ids, $start, $end);
         $contextMap = $this->discipline->contextCounts($ids, $start, $end);
         $guidanceMap = $this->guidance->forStudents($ids, $start, $end);
@@ -97,9 +101,11 @@ class ScmDataCollector
                 }
             }
 
-            $months_ = $attendanceMap[$sid] ?? [];
+            $allMonths = $attendanceMap[$sid] ?? [];
+            $months_ = array_intersect_key($allMonths, $quarterKeys);
+            $ytdPoints = array_map(fn ($m) => $m['points'], $allMonths);
             $totals = AttendanceDocuments::totals(['months' => $months_]);
-            $points = round(array_sum(array_map(fn ($m) => $m['points'], $months_)), 2);
+            $points = round(array_sum($ytdPoints), 2);
             $mi = mb_substr(trim((string) $st->middlename), 0, 1);
             $last = mb_strtoupper(trim((string) $st->lastname));
             $first = trim((string) $st->firstname);
@@ -115,6 +121,7 @@ class ScmDataCollector
                 'smct' => $smct, 'gwa' => $gwa,
                 'gwa_display' => $gwa === null ? null : $this->compute->trunc($gwa, 2),
                 'months' => $months_,
+                'ytd_months' => $ytdPoints,
                 'unexcused_points' => $points,
                 'perfect' => ($totals['ET'] + $totals['UT'] + $totals['ECC'] + $totals['UCC'] + $totals['EA'] + $totals['UA']) === 0,
                 'standing' => $this->compute->standing($points, $rules),
@@ -133,7 +140,7 @@ class ScmDataCollector
                 'section_id' => $section->id, 'section' => (string) $section->sectionname, 'level' => (int) $section->levelid,
                 'school_year' => $schoolYear->name, 'quarter' => $packet->quarter,
                 'quarter_label' => self::QUARTER_LABELS[$packet->quarter] ?? "Quarter {$packet->quarter}",
-                'quarter_start' => $start, 'quarter_end' => $end, 'months' => $months,
+                'quarter_start' => $start, 'quarter_end' => $end, 'months' => $months, 'ytd_months' => $ytdMonths,
                 'adviser' => $this->adviserName($section, $schoolYear),
             ],
             'rules' => $rules->all(),
@@ -144,6 +151,17 @@ class ScmDataCollector
             'students' => $students,
             'reasons' => $this->attendance->reasonsForSection($section->id, $start, $end),
         ];
+    }
+
+    /** @return list<array{key:string,label:string}> every calendar month from $from's month through $to */
+    private function monthList(Carbon $from, Carbon $to): array
+    {
+        $out = [];
+        foreach (CarbonPeriod::create($from->copy()->startOfMonth(), '1 month', $to) as $m) {
+            $out[] = ['key' => $m->format('Y-m'), 'label' => strtoupper($m->format('F'))];
+        }
+
+        return $out;
     }
 
     private function resolveGroup(Section $section, int $schoolYearId): ScmSubjectGroup

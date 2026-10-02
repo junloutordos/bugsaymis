@@ -22,19 +22,19 @@ class ScmGradeSource
     public function forSection(int $sectionId, int $schoolYearId, int $quarter, iterable $items): array
     {
         $items = collect($items);
-        $stanine = StanineLookup::orderByDesc('percentage')->get()->toArray();
         $records = ClassRecord::with('gradingOption.categories')
             ->where('section_id', $sectionId)->where('school_year_id', $schoolYearId)
             ->whereNull('archived_at')->orderBy('id')->get();
 
         $out = [];
         foreach ($records as $record) {
+            $this->records[$record->id] = $record;
             $item = $this->matchItem($items, (string) $record->subject_name);
             if (! $item || ! $record->gradingOption) {
                 continue;
             }
             $compliance = $record->gradingOption->grading_mode === 'compliance';
-            foreach ($this->runningByQuarter($record, $quarter, $stanine) as $studentId => $byQuarter) {
+            foreach ($this->running($record, $quarter) as $studentId => $byQuarter) {
                 // First matching record wins when several fit a multi-pattern slot (documented limitation).
                 $out[$studentId][$item->label] ??= [
                     'grade' => $compliance ? null : ($byQuarter[$quarter] ?? null),
@@ -55,14 +55,12 @@ class ScmGradeSource
      */
     public function lowGradeDetails(int $classRecordId, int $studentId, int $quarter): array
     {
-        $stanine = StanineLookup::orderByDesc('percentage')->get()->toArray();
-        $record = ClassRecord::with('gradingOption.categories')->findOrFail($classRecordId);
-        $running = $this->runningByQuarter($record, $quarter, $stanine, $studentId)[$studentId] ?? [];
+        $record = $this->record($classRecordId);
+        $running = $this->running($record, $quarter)[$studentId] ?? [];
         $previous = $quarter > 1 ? ($running[$quarter - 1] ?? null) : null;
 
         $breakdown = [];
-        $qModel = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $quarter)
-            ->with(['assessments', 'students.scores'])->first();
+        $qModel = $this->quarterModel($record, $quarter);
         $row = $qModel?->students->firstWhere('student_id', $studentId);
         if ($qModel && $row && $record->gradingOption) {
             $scores = $row->scores->mapWithKeys(fn ($s) => [$s->class_record_assessment_id => $s->score !== null ? (float) $s->score : null]);
@@ -105,21 +103,57 @@ class ScmGradeSource
         });
     }
 
+    // One collector run asks about many students of the same class record: load each record, quarter and the
+    // stanine table once per instance instead of once per student.
+    private ?array $stanine = null;
+
+    /** @var array<int, ClassRecord> */
+    private array $records = [];
+
+    private array $running = [];
+
+    private array $quarterModels = [];
+
+    private function stanine(): array
+    {
+        return $this->stanine ??= StanineLookup::orderByDesc('percentage')->get()->toArray();
+    }
+
+    private function record(int $id): ClassRecord
+    {
+        return $this->records[$id] ??= ClassRecord::with('gradingOption.categories')->findOrFail($id);
+    }
+
+    private function running(ClassRecord $record, int $upTo): array
+    {
+        return $this->running["{$record->id}:{$upTo}"] ??= $this->runningByQuarter($record, $upTo);
+    }
+
+    private function quarterModel(ClassRecord $record, int $quarter): ?ClassRecordQuarter
+    {
+        $key = "{$record->id}:{$quarter}";
+        if (! array_key_exists($key, $this->quarterModels)) {
+            $this->quarterModels[$key] = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $quarter)
+                ->with(['assessments', 'students.scores'])->first();
+        }
+
+        return $this->quarterModels[$key];
+    }
+
     /** @return array<int, array<int, ?float>> students.id => quarter => running grade (null = no scores entered) */
-    private function runningByQuarter(ClassRecord $record, int $upTo, array $stanine, ?int $onlyStudentId = null): array
+    private function runningByQuarter(ClassRecord $record, int $upTo): array
     {
         $result = [];
         for ($q = 1; $q <= $upTo; $q++) {
-            $quarter = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $q)
-                ->with(['assessments', 'students.scores'])->first();
+            $quarter = $this->quarterModel($record, $q);
             if (! $quarter) {
                 continue;
             }
             foreach ($quarter->students as $row) {
-                if (! $row->is_active || ($onlyStudentId !== null && (int) $row->student_id !== $onlyStudentId)) {
+                if (! $row->is_active) {
                     continue;
                 }
-                $ge = $this->quarterGE($record, $quarter, $row, $stanine);
+                $ge = $this->quarterGE($record, $quarter, $row, $this->stanine());
                 $prev = $result[$row->student_id][$q - 1] ?? null;
                 $result[$row->student_id][$q] = match (true) {
                     $ge === null => null,

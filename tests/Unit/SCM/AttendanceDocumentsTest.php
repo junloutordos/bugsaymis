@@ -98,6 +98,21 @@ class AttendanceDocumentsTest extends TestCase
         $this->assertSame(1, $s['summary']['M']['perfect']['Q']);                    // s2
     }
 
+    public function test_unexcused_summary_spans_the_school_year_to_date(): void
+    {
+        $data = $this->scmData();
+        $data['meta']['months'] = [['key' => '2026-10', 'label' => 'OCTOBER']];            // a Q2 packet: the quarter has one month…
+        $data['meta']['ytd_months'] = [['key' => '2026-08', 'label' => 'AUGUST'], ['key' => '2026-10', 'label' => 'OCTOBER']];   // …the year has two
+        $data['students'][2]['ytd_months'] = ['2026-08' => 8.0, '2026-10' => 1.0];
+        $data['students'][2]['unexcused_points'] = 9.0;
+
+        $u = $this->docs->unexcusedSummary($data, $this->rules);
+
+        $this->assertSame(['AUGUST', 'OCTOBER'], array_column($u['months'], 'label'));
+        $this->assertSame(['2026-08' => 8.0, '2026-10' => 1.0], $u['females'][0]['months']);
+        $this->assertSame(9.0, $u['females'][0]['total']);
+    }
+
     public function test_unexcused_summary_shows_monthly_points_total_and_standing(): void
     {
         $u = $this->docs->unexcusedSummary($this->scmData(), $this->rules);

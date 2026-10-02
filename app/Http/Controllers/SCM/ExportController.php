@@ -40,7 +40,7 @@ class ExportController extends Controller
 
     private function viewModel(Request $request, ScmPacket $packet): array
     {
-        abort_unless($this->access->canViewSection($request->user(), $packet->section_id), 403);
+        abort_unless($this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
 
         try {
             return $this->packets->viewModel($packet);

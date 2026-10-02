@@ -22,7 +22,7 @@ trait BuildsScmData
         $student = fn (int $id, string $last, string $first, string $sex, ?string $scholar, array $grades, ?float $smct, ?float $gwa, array $months, float $points, bool $perfect, string $standing) => [
             'id' => $id, 'name' => "{$last}, {$first} X.", 'last' => $last, 'first' => $first, 'mi' => 'X', 'sex' => $sex,
             'scholar' => $scholar, 'dormer' => $scholar === 'Regional', 'grades' => $grades, 'smct' => $smct, 'gwa' => $gwa,
-            'gwa_display' => $gwa === null ? null : floor($gwa * 100) / 100, 'months' => $months,
+            'gwa_display' => $gwa === null ? null : floor($gwa * 100) / 100, 'months' => $months, 'ytd_months' => array_map(fn ($m) => $m['points'], $months),
             'unexcused_points' => $points, 'perfect' => $perfect, 'standing' => $standing,
             'cases' => [], 'context' => ['discipline' => 0, 'clinic' => 0], 'guidance' => [], 'low_details' => [],
         ];
@@ -32,6 +32,7 @@ trait BuildsScmData
                 'section_id' => 1, 'section' => 'Opal', 'level' => 7, 'school_year' => '2026-2027', 'quarter' => 1,
                 'quarter_label' => 'First Quarter', 'quarter_start' => '2026-07-01', 'quarter_end' => '2026-09-30',
                 'months' => [['key' => '2026-07', 'label' => 'JULY'], ['key' => '2026-08', 'label' => 'AUGUST'], ['key' => '2026-09', 'label' => 'SEPTEMBER']],
+                'ytd_months' => [['key' => '2026-07', 'label' => 'JULY'], ['key' => '2026-08', 'label' => 'AUGUST'], ['key' => '2026-09', 'label' => 'SEPTEMBER']],
                 'adviser' => 'DOE, JANE',
             ],
             'rules' => [],

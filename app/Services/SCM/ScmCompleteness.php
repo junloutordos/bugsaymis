@@ -4,7 +4,7 @@ namespace App\Services\SCM;
 
 class ScmCompleteness
 {
-    /** @return array{narratives:int,ratings:int,items:list<string>} */
+    /** @return array{narratives:int,ratings:int,grades:int,items:list<string>} */
     public static function for(array $vm): array
     {
         $items = [];
@@ -38,6 +38,15 @@ class ScmCompleteness
             }
         }
 
-        return ['narratives' => $narratives, 'ratings' => $ratings, 'items' => $items];
+        // A student whose GWA is null has no usable grades yet (missing class record or nothing encoded).
+        $grades = 0;
+        foreach (array_merge($docs['grading_sheet']['males'] ?? [], $docs['grading_sheet']['females'] ?? []) as $r) {
+            if ($r['gwa'] === null) {
+                $grades++;
+                $items[] = "Grades — {$r['name']}";
+            }
+        }
+
+        return ['narratives' => $narratives, 'ratings' => $ratings, 'grades' => $grades, 'items' => $items];
     }
 }

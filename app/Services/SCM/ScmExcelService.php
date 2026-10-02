@@ -3,6 +3,7 @@
 namespace App\Services\SCM;
 
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -38,10 +39,10 @@ class ScmExcelService
     private function fill(Worksheet $sheet, string $key, array $tables, array $meta): void
     {
         $row = 1;
-        $sheet->setCellValue([1, $row++], 'PHILIPPINE SCIENCE HIGH SCHOOL SYSTEM — CARAGA REGION CAMPUS, BUTUAN CITY');
-        $sheet->setCellValue([1, $row++], mb_strtoupper(ScmDocuments::TITLES[$key]));
-        $sheet->setCellValue([1, $row++], mb_strtoupper($meta['quarter_label']).' · S.Y. '.$meta['school_year']);
-        $sheet->setCellValue([1, $row], 'GRADE '.$meta['level'].' – '.mb_strtoupper($meta['section']));
+        $this->text($sheet, [1, $row++], 'PHILIPPINE SCIENCE HIGH SCHOOL SYSTEM — CARAGA REGION CAMPUS, BUTUAN CITY');
+        $this->text($sheet, [1, $row++], mb_strtoupper(ScmDocuments::TITLES[$key]));
+        $this->text($sheet, [1, $row++], mb_strtoupper($meta['quarter_label']).' · S.Y. '.$meta['school_year']);
+        $this->text($sheet, [1, $row], 'GRADE '.$meta['level'].' – '.mb_strtoupper($meta['section']));
         $sheet->getStyle('A1:A4')->getFont()->setBold(true);
         $row += 2;
 
@@ -51,13 +52,13 @@ class ScmExcelService
             $widest = max($widest, count($cols));
 
             if (! empty($t['title'])) {
-                $sheet->setCellValue([1, $row], $t['title']);
+                $this->text($sheet, [1, $row], $t['title']);
                 $sheet->getStyle([1, $row])->getFont()->setBold(true);
                 $row++;
             }
 
             foreach ($cols as $i => $c) {
-                $sheet->setCellValue([$i + 1, $row], $c['label']);
+                $this->text($sheet, [$i + 1, $row], $c['label']);
             }
             $header = Coordinate::stringFromColumnIndex(1).$row.':'.Coordinate::stringFromColumnIndex(count($cols)).$row;
             $sheet->getStyle($header)->getFont()->setBold(true);
@@ -68,7 +69,7 @@ class ScmExcelService
 
             foreach ($t['rows'] as $r) {
                 if (isset($r['_heading'])) {
-                    $sheet->setCellValue([1, $row], $r['_heading']);
+                    $this->text($sheet, [1, $row], $r['_heading']);
                     $span = Coordinate::stringFromColumnIndex(1).$row.':'.Coordinate::stringFromColumnIndex(count($cols)).$row;
                     $sheet->mergeCells($span);
                     $sheet->getStyle($span)->getFont()->setBold(true);
@@ -81,7 +82,9 @@ class ScmExcelService
                     $value = $r[$c['key']] ?? null;
                     $cell = $sheet->getCell([$i + 1, $row]);
                     if (is_bool($value)) {
-                        $cell->setValue($value ? '✓' : '');
+                        $cell->setValueExplicit($value ? '✓' : '', DataType::TYPE_STRING);
+                    } elseif (is_string($value)) {
+                        $cell->setValueExplicit($value, DataType::TYPE_STRING);   // never let user text become a formula
                     } elseif ($value !== null) {
                         $cell->setValue($value);
                     }
@@ -99,7 +102,7 @@ class ScmExcelService
             $sheet->getStyle($block)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
             foreach ($t['notes'] ?? [] as $note) {
-                $sheet->setCellValue([1, $row], $note);
+                $this->text($sheet, [1, $row], $note);
                 $sheet->getStyle([1, $row])->getFont()->setItalic(true)->setSize(9);
                 $row++;
             }
@@ -113,5 +116,11 @@ class ScmExcelService
             ->setOrientation(in_array($key, ScmDocuments::LANDSCAPE, true) ? PageSetup::ORIENTATION_LANDSCAPE : PageSetup::ORIENTATION_PORTRAIT)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToPage(true)->setFitToWidth(1)->setFitToHeight(0);
+    }
+
+    /** Writes user/document text as a literal string: PhpSpreadsheet would otherwise treat a leading "=" as a formula. */
+    private function text(Worksheet $sheet, array $coordinate, string $value): void
+    {
+        $sheet->getCell($coordinate)->setValueExplicit($value, DataType::TYPE_STRING);
     }
 }

@@ -2,10 +2,16 @@
 
 namespace App\Services\SCM;
 
+use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\User;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\HomeroomAttendance\RosterService;
 
+/**
+ * Section scope for SCM packets. A packet belongs to a school year, so scope is resolved from THAT year's
+ * academic term (not whatever year is "current" today) — the Q4 meeting often runs after the registrar has
+ * already switched the current school year. Passing no year means the current school year.
+ */
 class ScmAccess
 {
     public function __construct(
@@ -14,7 +20,7 @@ class ScmAccess
     ) {
     }
 
-    public function visibleSectionIds(User $user): ?array
+    public function visibleSectionIds(User $user, ?int $schoolYearId = null): ?array
     {
         if ($user->isSuperAdmin() || $user->hasPermission('scm.packet.view-all')) {
             return null;
@@ -23,25 +29,19 @@ class ScmAccess
             return [];
         }
 
-        return $this->scopedSectionIds($user);
+        $termId = $this->termId($schoolYearId);
+
+        return $termId === null ? [] : array_map('intval', $this->roster->scopedSectionIds($user, $termId));
     }
 
-    public function canViewSection(User $user, int $sectionId): bool
+    public function canViewSection(User $user, int $sectionId, ?int $schoolYearId = null): bool
     {
-        $ids = $this->visibleSectionIds($user);
+        $ids = $this->visibleSectionIds($user, $schoolYearId);
 
         return $ids === null || in_array($sectionId, $ids, true);
     }
 
-    /** Sections the user can see through their advisory assignments (adviser + grade-wide coordinator range). */
-    private function scopedSectionIds(User $user): array
-    {
-        $term = $this->roster->currentAcademicTerm($this->roster->currentSchoolYear());
-
-        return array_map('intval', $this->roster->scopedSectionIds($user, $term->id));
-    }
-
-    public function canEditSection(User $user, int $sectionId): bool
+    public function canEditSection(User $user, int $sectionId, ?int $schoolYearId = null): bool
     {
         if ($user->isSuperAdmin()) {
             return true;
@@ -51,8 +51,17 @@ class ScmAccess
             return false;
         }
 
-        $term = $this->roster->currentAcademicTerm($this->roster->currentSchoolYear());
+        $termId = $this->termId($schoolYearId);
 
-        return in_array($sectionId, $this->scope->directAdvisorySectionIds($user, $term->id), true);
+        return $termId !== null && in_array($sectionId, $this->scope->directAdvisorySectionIds($user, $termId), true);
+    }
+
+    /** The academic term whose advisory assignments define scope for a school year (its current term, else its latest). */
+    private function termId(?int $schoolYearId): ?int
+    {
+        $schoolYearId ??= $this->roster->currentSchoolYear()->id;
+
+        return AcademicTerm::where('school_year_id', $schoolYearId)
+            ->orderByDesc('is_current')->orderByDesc('end_date')->value('id');
     }
 }

@@ -1,6 +1,7 @@
 <script setup>
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import axios from 'axios'
+import { router } from '@inertiajs/vue3'
 
 const props = defineProps({ packetId: Number, doc: Object, editable: Boolean })
 
@@ -17,10 +18,14 @@ const state = reactive({})
 const timers = {}
 const error = reactive({ message: '' })
 
-for (const r of people) {
-  grid[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, [...r.traits[t.code].ratings]]))
-  summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])), summary: r.summary }
+function load() {
+  for (const r of [...props.doc.males, ...props.doc.females]) {
+    grid[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, [...r.traits[t.code].ratings]]))
+    summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])), summary: r.summary }
+  }
 }
+load()
+watch(() => props.doc, load)
 
 function cycle(sid, trait, i) {
   if (!props.editable) return
@@ -45,6 +50,18 @@ async function save(sid) {
     error.message = e.response?.data?.message || 'A rating could not be saved. Check your connection and retry.'
   }
 }
+// Header button: only blank cells are filled — ratings the adviser already entered are never overwritten.
+async function fillBlankVG() {
+  try {
+    await axios.post(route('scm.packets.ratings.fill', props.packetId), {
+      rating: 'VG', student_ids: people.map((p) => p.student_id), only_blank: true,
+    })
+    router.reload({ only: ['viewModel', 'tables'], preserveScroll: true })
+    error.message = ''
+  } catch (e) {
+    error.message = e.response?.data?.message || 'Could not fill the empty cells. Try again.'
+  }
+}
 async function fillVG(ids) {
   try {
     await axios.post(route('scm.packets.ratings.fill', props.packetId), { rating: 'VG', student_ids: ids })
@@ -66,7 +83,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-sm font-semibold text-slate-700">Character rating <span class="font-normal text-slate-500">— click a cell to cycle · → VG → E → NI → blank</span></h2>
       <button v-if="editable" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-        @click="fillVG(people.map((p) => p.student_id))">Set everyone to VG</button>
+        @click="fillBlankVG">Fill empty cells with VG</button>
     </div>
     <p v-if="error.message" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ error.message }}</p>
 

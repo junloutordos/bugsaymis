@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\SCM;
 
+use App\Models\SCM\ScmNarrative;
 use App\Models\SCM\ScmPacket;
 use App\Models\User;
 use App\Services\SCM\ScmDocuments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
@@ -17,13 +19,15 @@ class ScmExcelTest extends TestCase
 
     private ScmPacket $packet;
 
+    private int $bravo;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->buildScmWorld(7);
         $this->addSubjectItem('MATH 1', 'math 1', 1.0, true);
         $a = $this->makeScmStudent('ALPHA', 'Al', 'M', ['schocat' => 'City']);
-        $b = $this->makeScmStudent('BRAVO', 'Bea', 'F');
+        $b = $this->bravo = $this->makeScmStudent('BRAVO', 'Bea', 'F');   // students is non-transactional: never look rows up by name
         $this->enrollScm($a);
         $this->enrollScm($b);
         $this->makeScmClassRecord('Math 1', [$a => 95, $b => 45]);
@@ -72,6 +76,26 @@ class ScmExcelTest extends TestCase
 
         $this->assertStringContainsString('ALPHA', $text);
         $this->assertStringNotContainsString('BRAVO', $text);
+    }
+
+    public function test_text_that_looks_like_a_formula_is_stored_as_text_and_never_crashes_the_export(): void
+    {
+        ScmNarrative::create([
+            'packet_id' => $this->packet->id, 'student_id' => $this->bravo, 'kind' => 'anecdotal', 'subject_key' => '',
+            'fields' => ['narrative' => '=1+1', 'status' => '= see attached'],
+        ]);
+
+        $sheet = $this->load()->getSheetByName('AnecRep');                                // the download must still succeed
+        $types = [];
+        foreach ($sheet->getRowIterator() as $row) {
+            foreach ($row->getCellIterator() as $cell) {
+                if (in_array($cell->getValue(), ['=1+1', '= see attached'], true)) {
+                    $types[$cell->getValue()] = $cell->getDataType();
+                }
+            }
+        }
+
+        $this->assertSame(['=1+1' => DataType::TYPE_STRING, '= see attached' => DataType::TYPE_STRING], $types);
     }
 
     public function test_other_sections_adviser_is_forbidden(): void

@@ -36,7 +36,7 @@ class PacketController extends Controller
         ]);
         $user = $request->user();
         abort_unless(
-            $user->isSuperAdmin() || $user->hasPermission('scm.packet.check') || $this->access->canEditSection($user, $data['section_id']),
+            $user->isSuperAdmin() || $user->hasPermission('scm.packet.check') || $this->access->canEditSection($user, $data['section_id'], $data['school_year_id']),
             403,
         );
 
@@ -54,7 +54,7 @@ class PacketController extends Controller
     public function show(Request $request, ScmPacket $packet)
     {
         $user = $request->user();
-        abort_unless($this->access->canViewSection($user, $packet->section_id), 403);
+        abort_unless($this->access->canViewSection($user, $packet->section_id, $packet->school_year_id), 403);
 
         $blocked = null;
         $viewModel = null;
@@ -107,7 +107,7 @@ class PacketController extends Controller
 
     public function returnToDraft(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id), 403);
+        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
         $this->packets->returnToDraft($packet, $request->user()->id, $data['reason']);
 
@@ -118,10 +118,10 @@ class PacketController extends Controller
 
     public function completeness(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->access->canViewSection($request->user(), $packet->section_id), 403);
+        abort_unless($this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $c = ScmCompleteness::for($this->packets->viewModel($packet));
 
-        return response()->json(['narratives' => $c['narratives'], 'ratings' => $c['ratings']]);
+        return response()->json(['narratives' => $c['narratives'], 'ratings' => $c['ratings'], 'grades' => $c['grades']]);
     }
 
     private function notifyAdviser(ScmPacket $packet, string $reason): void
@@ -141,7 +141,7 @@ class PacketController extends Controller
 
     public function check(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id), 403);
+        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $this->packets->check($packet, $request->user()->id);
 
         return back()->with('success', 'Packet checked.');
@@ -149,7 +149,7 @@ class PacketController extends Controller
 
     public function lock(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->can($request->user(), 'scm.packet.lock') && $this->access->canViewSection($request->user(), $packet->section_id), 403);
+        abort_unless($this->can($request->user(), 'scm.packet.lock') && $this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $this->packets->lock($packet, $request->user()->id);
 
         return back()->with('success', 'Packet locked.');
@@ -164,7 +164,7 @@ class PacketController extends Controller
     private function abilities(User $user, ScmPacket $packet): array
     {
         $draft = $packet->status === 'draft';
-        $own = $this->access->canEditSection($user, $packet->section_id);
+        $own = $this->access->canEditSection($user, $packet->section_id, $packet->school_year_id);
 
         return [
             'edit' => $draft && $own,

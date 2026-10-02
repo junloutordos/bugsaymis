@@ -78,8 +78,8 @@ function generate(s) {
             <span class="flex items-center gap-3">
               <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="chip[s.packet?.status ?? null][1]">{{ chip[s.packet?.status ?? null][0] }}</span>
               <span v-if="s.packet && missing[s.packet.id]" class="text-xs"
-                :class="missing[s.packet.id].narratives + missing[s.packet.id].ratings ? 'text-red-600' : 'text-emerald-600'">
-                {{ missing[s.packet.id].narratives + missing[s.packet.id].ratings ? `${missing[s.packet.id].narratives} narrative(s), ${missing[s.packet.id].ratings} rating(s) missing` : 'Complete' }}
+                :class="missing[s.packet.id].narratives + missing[s.packet.id].ratings + missing[s.packet.id].grades ? 'text-red-600' : 'text-emerald-600'">
+                {{ missing[s.packet.id].narratives + missing[s.packet.id].ratings + missing[s.packet.id].grades ? `${missing[s.packet.id].narratives} narrative(s), ${missing[s.packet.id].ratings} rating(s), ${missing[s.packet.id].grades} without grades` : 'Complete' }}
               </span>
               <Link v-if="s.packet" :href="route('scm.packets.show', s.packet.id)" class="text-sm font-medium text-indigo-700 hover:underline">Open</Link>
               <button v-else-if="s.can_generate" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700" @click="generate(s)">Generate</button>

@@ -22,7 +22,7 @@ class CommandCenterController extends Controller
         abort_unless($sy, 404, 'No school year configured.');
         $quarter = min(4, max(1, $request->integer('quarter', 1)));
 
-        $visible = $access->visibleSectionIds($user);
+        $visible = $access->visibleSectionIds($user, $sy->id);
         $sections = Section::where('school_year_id', $sy->id)->where('is_active', true)
             ->when($visible !== null, fn ($q) => $q->whereIn('id', $visible))
             ->orderBy('levelid')->orderBy('sectionname')->get();
@@ -39,7 +39,7 @@ class CommandCenterController extends Controller
             'sections' => $sections->map(fn ($s) => [
                 'id' => $s->id, 'name' => $s->sectionname, 'level' => (int) $s->levelid,
                 'packet' => ($p = $packets->get($s->id)) ? ['id' => $p->id, 'status' => $p->status] : null,
-                'can_generate' => $canCreateAny || $access->canEditSection($user, $s->id),
+                'can_generate' => $canCreateAny || $access->canEditSection($user, $s->id, $sy->id),
             ])->values(),
         ]);
     }

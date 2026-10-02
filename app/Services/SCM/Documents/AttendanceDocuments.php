@@ -190,11 +190,12 @@ class AttendanceDocuments
 
     public function unexcusedSummary(array $data, ScmRules $rules): array
     {
+        $ytdMonths = $data['meta']['ytd_months'] ?? $data['meta']['months'];
         $rows = ['M' => [], 'F' => []];
         foreach ($data['students'] as $s) {
             $byMonth = [];
-            foreach ($data['meta']['months'] as $m) {
-                $points = (float) ($s['months'][$m['key']]['points'] ?? 0);
+            foreach ($ytdMonths as $m) {
+                $points = (float) ($s['ytd_months'][$m['key']] ?? 0);
                 $byMonth[$m['key']] = $points > 0 ? $points : null;
             }
             $rows[$s['sex']][] = [
@@ -208,7 +209,7 @@ class AttendanceDocuments
         $termination = $rules->get('termination_at');
 
         return [
-            'months' => $data['meta']['months'], 'males' => $rows['M'], 'females' => $rows['F'],
+            'months' => $ytdMonths, 'males' => $rows['M'], 'females' => $rows['F'],
             'legend' => [
                 ['range' => '0 – '.$label($probation - 0.01), 'remark' => 'Good Standing'],
                 ['range' => $label($probation).' – '.$label($termination - 0.01), 'remark' => 'Probationary'],
