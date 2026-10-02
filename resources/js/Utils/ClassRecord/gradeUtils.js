@@ -20,6 +20,15 @@ export function computeCategoryScore(scores, maxScores, weight) {
 }
 
 /**
+ * Truncate (never round) a final grade to 2 decimals per STA-9:
+ * 1.811 → 1.81, 1.856 → 1.85. The epsilon guards float error
+ * (Math.floor(1.15 * 100) is 114). Mirrors GradeComputationService::truncateGrade().
+ */
+export function truncateGrade(value) {
+  return Math.floor(value * 100 + 1e-9) / 100
+}
+
+/**
  * Look up GE and adjectival for a given percentage score (0–100).
  * Clamps to the stanine table range (39–100).
  */
@@ -36,19 +45,19 @@ export function lookupGradeEquivalent(percentageScore, stanineLookup) {
 /**
  * Compute the running (rolling) grade after applying the quarter formula.
  *
- * Q1: finalGrade = currentGE
- * Q2–Q4: finalGrade = floor3((currentGE × 2/3) + (prev × 1/3))
+ * Q1: finalGrade = truncate2(currentGE)
+ * Q2–Q4: finalGrade = truncate2((currentGE × 2/3) + (prev × 1/3))
  *
- * Uses Math.floor to 3dp to match Excel behaviour (not Math.round).
+ * Truncated (not rounded) to 2dp per STA-9.
  */
 export function computeRunningGrade(currentGE, previousGrade, quarter) {
   if (quarter === 1) {
-    return currentGE
+    return truncateGrade(currentGE)
   }
   // Q1 never computed → use 5.0 (Failed) as fallback previous grade
   const prev = (previousGrade === null || previousGrade === undefined) ? 5.0 : previousGrade
   const raw  = (currentGE * 2 / 3) + (prev * 1 / 3)
-  return Math.floor(raw * 1000) / 1000
+  return truncateGrade(raw)
 }
 
 /**
@@ -108,11 +117,11 @@ function ge2Pct(ge, stanineLookup) {
 
 /**
  * Compute the final annual grade from 4 quarterly GEs.
- * Formula: simple average of all 4 quarterly GEs, rounded to 3dp.
+ * Formula: simple average of all 4 quarterly GEs, truncated to 2dp (STA-9).
  * Mirrors GradeComputationService::computeFinalGrade().
  */
 export function computeFinalGrade(q1GE, q2GE, q3GE, q4GE, stanineLookup) {
-  const finalGE = Math.round(((q1GE + q2GE + q3GE + q4GE) / 4) * 1000) / 1000
+  const finalGE = truncateGrade((q1GE + q2GE + q3GE + q4GE) / 4)
   const { adjectivalEquivalent } = lookupGradeEquivalent(
     // Convert GE back to percentage via nearest stanine row for the lookup
     (() => {
@@ -180,7 +189,8 @@ export function fmtPct(val, places = 2) {
   return (val * 100).toFixed(places) + '%'
 }
 
+/** Format a grade for display: truncated (never rounded) to 2 decimals per STA-9. */
 export function fmtGE(val) {
-  if (val === null || val === undefined) return '—'
-  return Number(val).toFixed(3)
+  if (val === null || val === undefined || isNaN(val)) return '—'
+  return truncateGrade(Number(val)).toFixed(2)
 }

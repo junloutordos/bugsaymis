@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Auth;
  * Computes and stores annual grade snapshots for a student from the class record gradebooks.
  *
  * Grade computation uses the existing GradeComputationService and stanine lookup table.
- * Running grades per quarter: Q1 = Q1GE; Q2–Q4 = floor((currentQGE × 2/3) + (prevRunning × 1/3))
+ * Running grades per quarter: Q1 = Q1GE; Q2–Q4 = truncate2((currentQGE × 2/3) + (prevRunning × 1/3)) per STA-9
  * Final grade per subject = average of Q1–Q4 running GEs.
  * GWA = simple average of all final GEs across subjects.
  */
@@ -188,11 +188,11 @@ class StudentTranscriptService
 
             // Apply running-grade rolling formula manually (avoids cross-quarter ID mismatch)
             if ($q === 1 || $runningGEs[$q - 1] === null) {
-                $runningGEs[$q] = $quarterGE;
+                $runningGEs[$q] = $this->grader->truncateGrade($quarterGE);
             } else {
                 $raw = ($quarterGE * (2 / 3)) + ($runningGEs[$q - 1] * (1 / 3));
-                // floor to 3 decimal places (matches GradeComputationService::floorToDecimals)
-                $runningGEs[$q] = floor($raw * 1000) / 1000;
+                // truncate to 2 decimal places (STA-9; matches GradeComputationService::truncateGrade)
+                $runningGEs[$q] = $this->grader->truncateGrade($raw);
             }
         }
 
@@ -264,7 +264,8 @@ class StudentTranscriptService
             'previousQuarterGrades' => [],
         ]);
 
-        return (float) ($result['students'][0]['runningGrade'] ?? 5.0);
+        // Raw (untruncated) quarter GE — truncation is applied once, to the final running grade.
+        return (float) ($result['students'][0]['gradeEquivalent'] ?? 5.0);
     }
 
     /**

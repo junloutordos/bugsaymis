@@ -199,11 +199,39 @@ class GradeComputationServiceTest extends TestCase
     }
 
     /** @test */
+    public function it_truncates_quarter_1_final_grade_to_two_decimals(): void
+    {
+        $result = $this->service->computeRunningGrade(1.856, null, 1, $this->stanine);
+
+        $this->assertSame(1.85, $result['finalGrade']);
+    }
+
+    /** @test */
+    public function truncate_grade_never_rounds_and_survives_float_error(): void
+    {
+        $this->assertSame(1.81, $this->service->truncateGrade(1.811));
+        $this->assertSame(1.85, $this->service->truncateGrade(1.856));
+        $this->assertSame(1.15, $this->service->truncateGrade(1.15));   // floor(1.15*100) is 114 without the epsilon
+        $this->assertSame(2.3,  $this->service->truncateGrade(2.3));
+        $this->assertSame(1.99, $this->service->truncateGrade(1.999));
+        $this->assertSame(1.0,  $this->service->truncateGrade(1.0));
+    }
+
+    /** @test */
+    public function it_truncates_the_annual_final_grade_to_two_decimals(): void
+    {
+        // (1.811 + 1.856 + 1.800 + 1.900) / 4 = 1.84175 → 1.84
+        $result = $this->service->computeFinalGrade(1.811, 1.856, 1.800, 1.900, $this->stanine);
+
+        $this->assertSame(1.84, $result['finalGE']);
+    }
+
+    /** @test */
     public function it_applies_rolling_formula_for_quarter_2(): void
     {
         // Q2: (currentGE × 2/3) + (prevGrade × 1/3)
         // = (1.770 × 2/3) + (1.500 × 1/3)
-        // = 1.180 + 0.500 = 1.680 → floor to 3dp = 1.680
+        // = 1.180 + 0.500 = 1.680 → truncate to 2dp = 1.68
         $result = $this->service->computeRunningGrade(
             currentQuarterGE:     1.770,
             previousRunningGrade: 1.500,
@@ -219,7 +247,7 @@ class GradeComputationServiceTest extends TestCase
     {
         // (2.060 × 2/3) + (1.980 × 1/3)
         // = 1.37333... + 0.66000 = 2.03333...
-        // floor to 3dp → 2.033 (NOT 2.034 which rounding would give)
+        // truncate to 2dp → 2.03 (NOT 2.04 which rounding would give)
         $result = $this->service->computeRunningGrade(
             currentQuarterGE:     2.060,
             previousRunningGrade: 1.980,
@@ -227,9 +255,7 @@ class GradeComputationServiceTest extends TestCase
             stanineLookup:        $this->stanine,
         );
 
-        $this->assertEqualsWithDelta(2.033, $result['finalGrade'], 0.0001);
-        // Explicitly confirm it did NOT round up
-        $this->assertLessThan(2.034, $result['finalGrade']);
+        $this->assertSame(2.03, $result['finalGrade']);
     }
 
     // ── Compliance-mode methods ───────────────────────────────────────────────

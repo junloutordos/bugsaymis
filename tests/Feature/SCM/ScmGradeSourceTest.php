@@ -33,7 +33,7 @@ class ScmGradeSourceTest extends TestCase
 
         $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
 
-        $this->assertSame($this->ge(90.0), $out[$sid]['MATH 1']['grade']);
+        $this->assertSame(app(GradeComputationService::class)->truncateGrade($this->ge(90.0)), $out[$sid]['MATH 1']['grade']);
         $this->assertSame('Math 1', $out[$sid]['MATH 1']['subject']);
         $this->assertFalse($out[$sid]['MATH 1']['compliance']);
     }
@@ -80,9 +80,10 @@ class ScmGradeSourceTest extends TestCase
         $record = $this->makeScmClassRecord('Math 1', [$sid => 90]);
         $this->makeScmClassRecord('Math 1', [$sid => 60], false, 100, 2, $record);
 
-        $g1 = $this->ge(90.0);
-        $g2 = $this->ge(60.0);
-        $running2 = floor((($g2 * 2 / 3) + ($g1 / 3)) * 1000) / 1000;
+        $grader = app(GradeComputationService::class);
+        $g1 = $grader->truncateGrade($this->ge(90.0));          // Q1 running grade, STA-9 truncated
+        $g2 = $this->ge(60.0);                                   // raw Q2 quarter GE
+        $running2 = $grader->truncateGrade(($g2 * 2 / 3) + ($g1 / 3));
 
         $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 2, [$item]);
         $this->assertSame($running2, $out[$sid]['MATH 1']['grade']);

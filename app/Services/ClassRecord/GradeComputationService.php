@@ -97,10 +97,12 @@ class GradeComputationService
     /**
      * Compute the running (cumulative) grade after applying the rolling formula.
      *
-     * Q1: finalGrade = currentQuarterGE
-     * Q2–Q4: finalGrade = floor3((currentQGE × 2/3) + (previousRunning × 1/3))
+     * Q1: finalGrade = truncate2(currentQuarterGE)
+     * Q2–Q4: finalGrade = truncate2((currentQGE × 2/3) + (previousRunning × 1/3))
      *
-     * "floor3" = truncate to 3 decimal places (floor, NOT round) to match Excel behaviour.
+     * Final grades are TRUNCATED (not rounded) to 2 decimal places per STA-9,
+     * e.g. 1.811 → 1.81, 1.856 → 1.85. The previous running grade is already
+     * truncated, so the roll-forward uses the value the teacher sees on screen.
      *
      * @param  float      $currentQuarterGE
      * @param  float|null $previousRunningGrade  null for Q1
@@ -115,14 +117,14 @@ class GradeComputationService
         iterable $stanineLookup
     ): array {
         if ($quarter === 1) {
-            $finalGrade = $currentQuarterGE;
+            $finalGrade = $this->truncateGrade($currentQuarterGE);
         } elseif ($previousRunningGrade === null) {
             // Q1 was never computed — use 5.0 (Failed) as default previous grade
             $raw        = ($currentQuarterGE * (2 / 3)) + (5.0 * (1 / 3));
-            $finalGrade = $this->floorToDecimals($raw, 3);
+            $finalGrade = $this->truncateGrade($raw);
         } else {
             $raw        = ($currentQuarterGE * (2 / 3)) + ($previousRunningGrade * (1 / 3));
-            $finalGrade = $this->floorToDecimals($raw, 3);
+            $finalGrade = $this->truncateGrade($raw);
         }
 
         // Convert the running GE back to a percentage to look up the adjectival
@@ -219,7 +221,7 @@ class GradeComputationService
     /**
      * Compute the final annual grade from 4 quarterly GEs.
      *
-     * Formula: simple average of all 4 quarterly GEs, rounded to 3 decimal places.
+     * Formula: simple average of all 4 quarterly GEs, truncated to 2 decimal places (STA-9).
      * Confirm this formula with the CID Chief / Registrar before shipping.
      *
      * @param  float $q1GE  Quarter 1 grade equivalent
@@ -236,7 +238,7 @@ class GradeComputationService
         float $q4GE,
         iterable $stanineLookup,
     ): array {
-        $finalGE    = round(($q1GE + $q2GE + $q3GE + $q4GE) / 4, 3);
+        $finalGE    = $this->truncateGrade(($q1GE + $q2GE + $q3GE + $q4GE) / 4);
         $adjectival = $this->lookupAdjectivalByGE($finalGE, $stanineLookup);
 
         return [
@@ -248,13 +250,16 @@ class GradeComputationService
     // ── Private helpers ───────────────────────────────────────────────────────
 
     /**
-     * Truncate (floor) to N decimal places — matches Excel FLOOR behaviour.
-     * e.g. floorToDecimals(1.6667, 3) → 1.666 (not 1.667)
+     * Truncate (never round) a final grade to 2 decimal places per STA-9:
+     * 1.811 → 1.81, 1.856 → 1.85.
+     *
+     * The epsilon guards float representation error — floor(1.15 * 100) is 114,
+     * which would wrongly truncate 1.15 to 1.14. Mirrored by truncateGrade()
+     * in resources/js/Utils/ClassRecord/gradeUtils.js.
      */
-    private function floorToDecimals(float $value, int $decimals): float
+    public function truncateGrade(float $value): float
     {
-        $factor = 10 ** $decimals;
-        return floor($value * $factor) / $factor;
+        return floor($value * 100 + 1e-9) / 100;
     }
 
     /**
@@ -263,9 +268,10 @@ class GradeComputationService
      */
     private function lookupAdjectivalByGE(float $ge, iterable $stanineLookup): string
     {
-        $ge = round($ge, 3);
+        // Final grades are truncated to 2dp, so compare against each row's GE truncated the same way.
+        $ge = $this->truncateGrade($ge);
         foreach ($stanineLookup as $row) {
-            $rowGe = round(is_array($row) ? (float) $row['grade_equivalent'] : (float) $row->grade_equivalent, 3);
+            $rowGe = $this->truncateGrade(is_array($row) ? (float) $row['grade_equivalent'] : (float) $row->grade_equivalent);
             if ($rowGe === $ge) {
                 return is_array($row) ? $row['adjectival_equivalent'] : $row->adjectival_equivalent;
             }

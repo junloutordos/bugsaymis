@@ -96,11 +96,11 @@ class StudentReportCardService
         // Grade rows HTML
         $gradeRows = '';
         foreach ($grades as $g) {
-            $q1     = $g->q1_ge    !== null ? number_format((float) $g->q1_ge, 3)    : '—';
-            $q2     = $g->q2_ge    !== null ? number_format((float) $g->q2_ge, 3)    : '—';
-            $q3     = $g->q3_ge    !== null ? number_format((float) $g->q3_ge, 3)    : '—';
-            $q4     = $g->q4_ge    !== null ? number_format((float) $g->q4_ge, 3)    : '—';
-            $final  = $g->final_ge !== null ? number_format((float) $g->final_ge, 3) : '—';
+            $q1     = $g->q1_ge    !== null ? number_format(floor((float) $g->q1_ge * 100 + 1e-9) / 100, 2)    : '—';
+            $q2     = $g->q2_ge    !== null ? number_format(floor((float) $g->q2_ge * 100 + 1e-9) / 100, 2)    : '—';
+            $q3     = $g->q3_ge    !== null ? number_format(floor((float) $g->q3_ge * 100 + 1e-9) / 100, 2)    : '—';
+            $q4     = $g->q4_ge    !== null ? number_format(floor((float) $g->q4_ge * 100 + 1e-9) / 100, 2)    : '—';
+            $final  = $g->final_ge !== null ? number_format(floor((float) $g->final_ge * 100 + 1e-9) / 100, 2) : '—';
             $remark = $g->isPassed() ? 'Passed' : 'Failed';
             $remarkStyle = $g->isPassed() ? 'color:#166534' : 'color:#991b1b;font-weight:bold';
 

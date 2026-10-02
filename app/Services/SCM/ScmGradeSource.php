@@ -157,8 +157,8 @@ class ScmGradeSource
                 $prev = $result[$row->student_id][$q - 1] ?? null;
                 $result[$row->student_id][$q] = match (true) {
                     $ge === null => null,
-                    $q === 1 || $prev === null => $ge,
-                    default => floor((($ge * 2 / 3) + ($prev / 3)) * 1000) / 1000,   // same floor3 as the report card
+                    $q === 1 || $prev === null => $this->grader->truncateGrade($ge),
+                    default => $this->grader->truncateGrade(($ge * 2 / 3) + ($prev / 3)),   // same STA-9 truncation as the class record
                 };
             }
         }
@@ -191,7 +191,7 @@ class ScmGradeSource
             'previousQuarterGrades' => [],
         ]);
 
-        $ge = $result['students'][0]['runningGrade'] ?? null;
+        $ge = $result['students'][0]['gradeEquivalent'] ?? null;   // raw GE; STA-9 truncation is applied to the running grade in running()
 
         return $ge === null ? null : (float) $ge;
     }
