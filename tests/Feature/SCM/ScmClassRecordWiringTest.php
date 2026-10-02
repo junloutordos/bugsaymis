@@ -25,10 +25,14 @@ class ScmClassRecordWiringTest extends TestCase
         $this->buildScmWorld(7);
     }
 
+    /** The Q1 grade SCM reports: the stanine GE, truncated (never rounded) to 2dp per STA-9. */
     private function ge(float $pct): float
     {
-        return app(GradeComputationService::class)
-            ->lookupGradeEquivalent($pct, StanineLookup::orderByDesc('percentage')->get())['gradeEquivalent'];
+        $grader = app(GradeComputationService::class);
+
+        return $grader->truncateGrade(
+            $grader->lookupGradeEquivalent($pct, StanineLookup::orderByDesc('percentage')->get())['gradeEquivalent']
+        );
     }
 
     private function subject(string $name, int $units = 3, array $extra = []): Subject
