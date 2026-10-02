@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted } from 'vue'
+import axios from 'axios'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { Cog6ToothIcon } from '@heroicons/vue/24/outline'
@@ -19,6 +20,14 @@ const groups = computed(() => {
   props.sections.forEach((s) => (by[s.level] ??= []).push(s))
   return Object.entries(by).sort((a, b) => a[0] - b[0])
 })
+const missing = ref({})            // packetId -> {narratives, ratings}
+onMounted(async () => {            // sequential on purpose: each call builds a packet from live data
+  for (const s of props.sections) {
+    if (!s.packet) continue
+    try { missing.value[s.packet.id] = (await axios.get(route('scm.packets.completeness', s.packet.id))).data } catch (e) { /* leave blank */ }
+  }
+})
+
 const progress = computed(() => {
   const total = props.sections.length
   const done = props.sections.filter((s) => ['submitted', 'checked', 'locked'].includes(s.packet?.status)).length
@@ -68,6 +77,10 @@ function generate(s) {
             <span class="font-medium text-slate-900">{{ s.name }}</span>
             <span class="flex items-center gap-3">
               <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="chip[s.packet?.status ?? null][1]">{{ chip[s.packet?.status ?? null][0] }}</span>
+              <span v-if="s.packet && missing[s.packet.id]" class="text-xs"
+                :class="missing[s.packet.id].narratives + missing[s.packet.id].ratings ? 'text-red-600' : 'text-emerald-600'">
+                {{ missing[s.packet.id].narratives + missing[s.packet.id].ratings ? `${missing[s.packet.id].narratives} narrative(s), ${missing[s.packet.id].ratings} rating(s) missing` : 'Complete' }}
+              </span>
               <Link v-if="s.packet" :href="route('scm.packets.show', s.packet.id)" class="text-sm font-medium text-indigo-700 hover:underline">Open</Link>
               <button v-else-if="s.can_generate" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700" @click="generate(s)">Generate</button>
             </span>

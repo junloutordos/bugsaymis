@@ -3,6 +3,7 @@
 use App\Http\Controllers\SCM\CharacterRatingController;
 use App\Http\Controllers\SCM\ExportController;
 use App\Http\Controllers\SCM\NarrativeController;
+use App\Http\Controllers\SCM\PacketController;
 use App\Http\Controllers\SCM\SettingsController;
 use App\Services\SCM\ScmDocuments;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,9 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::post('/packets/{packet}/submit', [\App\Http\Controllers\SCM\PacketController::class, 'submit'])->name('packets.submit');
         Route::post('/packets/{packet}/check', [\App\Http\Controllers\SCM\PacketController::class, 'check'])->name('packets.check');
         Route::post('/packets/{packet}/lock', [\App\Http\Controllers\SCM\PacketController::class, 'lock'])->name('packets.lock');
+        Route::post('/packets/{packet}/unlock', [PacketController::class, 'unlock'])->name('packets.unlock');
+        Route::post('/packets/{packet}/return', [PacketController::class, 'returnToDraft'])->name('packets.return');
+        Route::get('/packets/{packet}/completeness', [PacketController::class, 'completeness'])->name('packets.completeness');
     });
 
     Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])

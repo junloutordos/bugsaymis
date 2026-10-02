@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
+import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import StatusStepper from './../components/StatusStepper.vue'
 import DocTable from './../components/DocTable.vue'
@@ -22,6 +23,30 @@ const doc = computed(() => (tab.value ? props.viewModel.documents[tab.value] : n
 const tabTables = computed(() => (tab.value ? props.tables?.[tab.value] ?? [] : []))
 const frozen = computed(() => props.packet.status !== 'draft')
 const busy = ref(false)
+
+const missing = ref([])
+const reasonFor = ref(null)      // 'unlock' | 'return'
+const reason = ref('')
+const reasonError = ref('')
+
+async function submitPacket(acknowledge = false) {
+  busy.value = true
+  try {
+    await axios.post(route('scm.packets.submit', props.packet.id), { acknowledge_incomplete: acknowledge })
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    if (e.response?.status === 422 && e.response.data?.missing) missing.value = e.response.data.missing
+    else reasonError.value = e.response?.data?.message || 'Could not submit the packet.'
+  } finally { busy.value = false }
+}
+async function sendReason() {
+  reasonError.value = ''
+  try {
+    await axios.post(route(`scm.packets.${reasonFor.value}`, props.packet.id), { reason: reason.value })
+    reasonFor.value = null; reason.value = ''
+    router.reload({ preserveScroll: true })
+  } catch (e) { reasonError.value = e.response?.data?.errors?.reason?.[0] || e.response?.data?.message || 'Failed.' }
+}
 
 function act(name) {
   busy.value = true
@@ -59,13 +84,30 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
             <template v-else>Live data — numbers refresh each time you open this page. Submitting freezes them.</template>
           </p>
           <div class="flex flex-wrap gap-2">
-            <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="act('submit')">Submit packet</button>
+            <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="submitPacket(false)">Submit packet</button>
             <button v-if="abilities.check" :class="primary" :disabled="busy" @click="act('check')">Mark as checked</button>
             <button v-if="abilities.lock" :class="primary" :disabled="busy" @click="act('lock')">Lock packet</button>
+            <button v-if="abilities.return" :class="ghost" @click="reasonFor = 'return'">Return to adviser</button>
+            <button v-if="abilities.unlock" :class="ghost" @click="reasonFor = 'unlock'">Unlock</button>
             <a :href="route('scm.packets.pdf', packet.id)" target="_blank" :class="ghost">Print packet (PDF)</a>
             <a v-if="tab" :href="route('scm.packets.pdf', [packet.id, tab])" target="_blank" :class="ghost">Print this document</a>
             <a :href="route('scm.packets.xlsx', packet.id)" :class="ghost">Download Excel</a>
           </div>
+        </div>
+
+        <div v-if="missing.length" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <div class="font-medium">{{ missing.length }} item(s) are still missing</div>
+          <ul class="mt-1 list-disc pl-5"><li v-for="m in missing.slice(0, 8)" :key="m">{{ m }}</li><li v-if="missing.length > 8">…and {{ missing.length - 8 }} more</li></ul>
+          <div class="mt-3 flex gap-2">
+            <button :class="ghost" @click="missing = []">Keep editing</button>
+            <button :class="primary" @click="submitPacket(true); missing = []">Submit anyway</button>
+          </div>
+        </div>
+        <div v-if="reasonFor" class="rounded-xl border border-slate-200 bg-white p-4">
+          <label class="text-sm font-medium text-slate-700">Reason ({{ reasonFor === 'unlock' ? 'recorded in the audit log' : 'sent to the adviser' }})</label>
+          <textarea v-model="reason" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p v-if="reasonError" class="mt-1 text-sm text-red-600">{{ reasonError }}</p>
+          <div class="mt-2 flex gap-2"><button :class="ghost" @click="reasonFor = null">Cancel</button><button :class="primary" :disabled="!reason.trim()" @click="sendReason">Confirm</button></div>
         </div>
 
         <nav class="flex gap-1 overflow-x-auto border-b border-slate-200">

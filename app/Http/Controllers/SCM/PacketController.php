@@ -5,7 +5,11 @@ namespace App\Http\Controllers\SCM;
 use App\Http\Controllers\Controller;
 use App\Models\SCM\ScmPacket;
 use App\Models\User;
+use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
+use App\Services\HomeroomAttendance\RosterService;
+use App\Services\NotificationService;
 use App\Services\SCM\ScmAccess;
+use App\Services\SCM\ScmCompleteness;
 use App\Services\SCM\ScmDataCollector;
 use App\Services\SCM\ScmDocuments;
 use App\Services\SCM\ScmDocumentTables;
@@ -78,9 +82,61 @@ class PacketController extends Controller
     public function submit(Request $request, ScmPacket $packet)
     {
         abort_unless($this->abilities($request->user(), $packet)['submit'], 403);
+
+        $missing = ScmCompleteness::for($this->packets->buildLive($packet));
+        if ($missing['items'] !== [] && ! $request->boolean('acknowledge_incomplete')) {
+            return response()->json([
+                'message' => 'This packet is missing '.count($missing['items']).' item(s). Complete them, or submit anyway.',
+                'missing' => $missing['items'],
+            ], 422);
+        }
+
         $this->packets->submit($packet, $request->user()->id);
 
-        return back()->with('success', 'Packet submitted. Its numbers are now frozen.');
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet submitted. Its numbers are now frozen.');
+    }
+
+    public function unlock(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->can($request->user(), 'scm.packet.unlock'), 403);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $this->packets->unlock($packet, $request->user()->id, $data['reason']);
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet unlocked and returned to draft.');
+    }
+
+    public function returnToDraft(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id), 403);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $this->packets->returnToDraft($packet, $request->user()->id, $data['reason']);
+
+        $this->notifyAdviser($packet, $data['reason']);
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet returned to the adviser.');
+    }
+
+    public function completeness(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->access->canViewSection($request->user(), $packet->section_id), 403);
+        $c = ScmCompleteness::for($this->packets->viewModel($packet));
+
+        return response()->json(['narratives' => $c['narratives'], 'ratings' => $c['ratings']]);
+    }
+
+    private function notifyAdviser(ScmPacket $packet, string $reason): void
+    {
+        try {
+            $term = app(RosterService::class)->currentAcademicTerm($packet->schoolYear);
+            $adviserId = app(AdvisoryScheduleScopeService::class)->adviserUserIdsBySection($term->id, [$packet->section_id])->get($packet->section_id);
+            $adviser = $adviserId ? User::find($adviserId) : null;
+            $adviser && NotificationService::notifyUser(
+                $adviser, 'SCM Packet', "SCM-{$packet->id}", 'Returned for revision',
+                route('scm.packets.show', $packet), $reason,
+            );
+        } catch (\Throwable) {
+            // a failed notification must never undo the workflow step
+        }
     }
 
     public function check(Request $request, ScmPacket $packet)
