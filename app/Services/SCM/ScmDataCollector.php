@@ -56,7 +56,7 @@ class ScmDataCollector
 
         $roster = $this->roster->studentsForSection($section->id, $schoolYear->id);
         $ids = $roster->pluck('id')->map(fn ($i) => (int) $i)->all();
-        $gradeMap = $this->grades->forSection($section->id, $schoolYear->id, $packet->quarter, $items);
+        $gradeMap = $this->grades->forSection($section->id, $schoolYear->id, $packet->quarter, $items, $ids);
         $attendanceMap = $this->attendance->forSection($section->id, $ids, $ytdFrom->toDateString(), $end);
         $quarterKeys = array_flip(array_column($months, 'key'));
         $caseMap = $this->discipline->casesFor($ids, $start, $end);

@@ -44,11 +44,19 @@ class ScmSubjectSync
             $subs = collect($slot['subjects']);
             $units = $slot['pooled'] === 'sum' ? $subs->sum('credit_units') : $subs->max('credit_units');
             $research = $subs->contains(fn ($s) => str_starts_with(mb_strtolower($s->name), 'stem research'));
+            // Pooled slots also claim the GENERIC prefix, so a class record that is not in the Subjects list
+            // (e.g. "Elective: Computer Science 5") is still covered.
+            $patterns = $subs->pluck('name')->all();
+            if ($key === 'elective') {
+                $patterns[] = 'Elective:';
+            } elseif (str_starts_with($key, 'math:')) {
+                $patterns[] = 'Mathematics '.substr($key, 5).' Level';
+            }
             $out[] = [
                 'slot_key' => $key,
                 'label' => $slot['label'],
                 'subject_ids' => $subs->pluck('id')->map(fn ($i) => (int) $i)->all(),
-                'patterns' => $subs->pluck('name')->implode('|'),
+                'patterns' => implode('|', $patterns),
                 'weight' => $research ? 2.0 : round($units / 3, 1),
                 'in_smct' => $research || $subs->contains(fn ($s) => (bool) $s->is_stem),
             ];
@@ -107,11 +115,16 @@ class ScmSubjectSync
         $ids = $group->items->flatMap(fn ($i) => $i->subject_ids ?? [])->map(fn ($i) => (int) $i)->all();
         $patterns = $group->items->flatMap(fn ($i) => $i->patternList())->map(fn ($p) => mb_strtolower($p))->all();
 
-        return DB::table('class_records')
-            ->join('sections', 'sections.id', '=', 'class_records.section_id')
-            ->where('class_records.school_year_id', $group->school_year_id)->where('sections.levelid', $group->level_id)
-            ->whereNull('class_records.archived_at')
-            ->select('class_records.subject_id', 'class_records.subject_name')->distinct()->get()
+        // The grade's STUDENTS decide which class records matter (pool sections such as ELEC-/SCI- are not tied to a level).
+        $students = DB::table('student_enrollments')->where('school_year_id', $group->school_year_id)
+            ->where('grade_level', $group->level_id)->where('status', 'enrolled')->select('student_id');
+
+        return DB::table('class_records as cr')
+            ->join('class_record_quarters as qq', 'qq.class_record_id', '=', 'cr.id')
+            ->join('class_record_students as crs', 'crs.class_record_quarter_id', '=', 'qq.id')
+            ->whereIn('crs.student_id', $students)
+            ->where('cr.school_year_id', $group->school_year_id)->whereNull('cr.archived_at')
+            ->select('cr.subject_id', 'cr.subject_name')->distinct()->get()
             ->reject(function ($r) use ($ids, $patterns) {
                 if ($r->subject_id !== null && in_array((int) $r->subject_id, $ids, true)) {
                     return true;
