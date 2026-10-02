@@ -175,4 +175,53 @@ class ClassRecordSignoffTest extends TestCase
                 ->where('signoff.canFinalCheck', false)
                 ->where('hasPin', false));
     }
+
+    public function test_an_admin_or_cid_chief_heading_an_unrelated_office_cannot_auh_check_outside_their_unit(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $admin = $this->adminUser();
+        Office::create(['name' => 'Admin Unit '.uniqid(), 'unit_head' => $admin->id]);
+        $this->actingAs($admin)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+
+        $cid = $this->cidChief();
+        Office::create(['name' => 'CID Unit '.uniqid(), 'unit_head' => $cid->id]);
+        $this->actingAs($cid)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+    }
+
+    public function test_a_cid_chief_who_did_the_auh_check_cannot_also_do_the_final_check(): void
+    {
+        $teacher = User::factory()->create();
+        $cid = $this->cidChief();
+        $office = Office::create(['name' => 'Unit '.uniqid(), 'unit_head' => $cid->id]);
+        $teacher->forceFill(['office_id' => $office->id])->save();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->actingAs($cid)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertForbidden();
+        $this->assertSame('submitted', $record->fresh()->status);
+    }
+
+    public function test_a_stale_second_check_is_rejected_and_signs_only_once(): void
+    {
+        $teacher = User::factory()->create();
+        $admin = $this->adminUser();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+        $service = app(\App\Services\ClassRecord\ClassRecordSignoffService::class);
+
+        $first = ClassRecord::find($record->id);
+        $second = ClassRecord::find($record->id);   // both loaded while still 'submitted' — a double-click / retry
+
+        $service->finalCheck($first, $admin, null);
+        try {
+            $service->finalCheck($second, $admin, null);
+            $this->fail('The second check should have been rejected.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(409, $e->getStatusCode());
+        }
+
+        $this->assertSame(['cid_chief_check'], $this->stages($record));
+    }
 }

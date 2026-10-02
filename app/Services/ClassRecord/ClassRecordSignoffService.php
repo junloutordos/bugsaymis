@@ -4,6 +4,7 @@ namespace App\Services\ClassRecord;
 
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\Office;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
 
@@ -24,7 +25,6 @@ class ClassRecordSignoffService
 
     public function __construct(
         private readonly DigitalSignatureService $signatures,
-        private readonly ClassRecordMonitorScopeService $monitorScope,
     ) {}
 
     /** draft | awaiting_auh | awaiting_cid | checked | archived */
@@ -37,13 +37,27 @@ class ClassRecordSignoffService
         };
     }
 
+    /**
+     * Only the head of a unit that covers a teacher on this record. Deliberately NOT
+     * ClassRecordMonitorScopeService::canView(): that is campus-wide for admins and
+     * CID Chiefs, which would let any of them who happens to head some office do the
+     * AUH check on every record.
+     */
     public function canAuhCheck(ClassRecord $record, User $user): bool
     {
-        return $record->status === 'submitted'
-            && $record->auh_checked_at === null
-            && ! in_array((int) $user->id, $record->allTeacherIds(), true)
-            && $this->monitorScope->isUnitHead($user)
-            && $this->monitorScope->canView($user, $record);
+        if ($record->status !== 'submitted' || $record->auh_checked_at !== null) {
+            return false;
+        }
+
+        $teacherIds = $record->allTeacherIds();
+        if (in_array((int) $user->id, $teacherIds, true)) {
+            return false;
+        }
+
+        $officeIds = Office::where('unit_head', $user->id)->pluck('id');
+
+        return $officeIds->isNotEmpty()
+            && User::whereIn('id', $teacherIds)->whereIn('office_id', $officeIds)->exists();
     }
 
     public function canFinalCheck(ClassRecord $record, User $user): bool
@@ -57,6 +71,7 @@ class ClassRecordSignoffService
 
         return $user->hasRole('CID Chief')
             && $record->auh_checked_at !== null
+            && (int) $record->auh_checked_by_id !== (int) $user->id          // never both "Checked by" signatures
             && ! in_array((int) $user->id, $record->allTeacherIds(), true);
     }
 
@@ -64,7 +79,7 @@ class ClassRecordSignoffService
     {
         $this->signatures->assertSigningPin($user, $pin);
 
-        $record->update(['status' => 'submitted', 'submitted_at' => now()]);
+        $this->transition($record, ['status' => 'draft'], ['status' => 'submitted', 'submitted_at' => now()]);
         $this->sign($record, $user, self::STAGE_TEACHER);
     }
 
@@ -72,7 +87,7 @@ class ClassRecordSignoffService
     {
         $this->signatures->assertSigningPin($user, $pin);
 
-        $record->update(['auh_checked_at' => now(), 'auh_checked_by_id' => $user->id]);
+        $this->transition($record, ['status' => 'submitted', 'auh_checked_at' => null], ['auh_checked_at' => now(), 'auh_checked_by_id' => $user->id]);
         $this->sign($record, $user, self::STAGE_AUH);
     }
 
@@ -80,7 +95,7 @@ class ClassRecordSignoffService
     {
         $this->signatures->assertSigningPin($user, $pin);
 
-        $record->update(['status' => 'checked', 'checked_at' => now(), 'checked_by_id' => $user->id]);
+        $this->transition($record, ['status' => 'submitted'], ['status' => 'checked', 'checked_at' => now(), 'checked_by_id' => $user->id]);
 
         $actingAsAdmin = $user->hasPermission('class-records.admin') && ! $user->hasRole('CID Chief');
         $this->sign($record, $user, self::STAGE_CID, $actingAsAdmin ? ['acting_as' => 'admin'] : []);
@@ -105,6 +120,25 @@ class ClassRecordSignoffService
             ])->all();
 
         return json_encode(['record' => $record->id, 'quarters' => $quarters]);
+    }
+
+    /**
+     * Atomic stage change: the update only lands if the record is still in the state the
+     * caller authorized against. A double-click, retry or racing request that loaded the
+     * record earlier gets a 409 instead of signing and notifying a second time.
+     */
+    private function transition(ClassRecord $record, array $expect, array $set): void
+    {
+        $query = ClassRecord::whereKey($record->id);
+        foreach ($expect as $column => $value) {
+            $value === null ? $query->whereNull($column) : $query->where($column, $value);
+        }
+
+        if ($query->update($set) !== 1) {
+            abort(409, 'This class record was just updated by someone else. Refresh the page.');
+        }
+
+        $record->forceFill($set)->syncOriginal();
     }
 
     private function sign(ClassRecord $record, User $user, string $stage, array $extra = []): void

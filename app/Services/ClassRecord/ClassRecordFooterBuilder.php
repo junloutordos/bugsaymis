@@ -34,7 +34,9 @@ class ClassRecordFooterBuilder
 
     public function build(ClassRecord $record, ClassRecordQuarter $quarter): array
     {
-        $record->loadMissing('teacher');
+        // Always the full teacher row: callers (e.g. the PDF controller) may have eager-loaded a
+        // column-restricted `teacher:id,name,position`, which has no office_id or titles.
+        $teacher = $record->teacher_id ? User::find($record->teacher_id) : null;
         $sigs = DigitalSignature::where('signable_type', ClassRecord::class)
             ->where('signable_id', $record->id)
             ->with('signer')
@@ -46,12 +48,12 @@ class ClassRecordFooterBuilder
         $auhSig = $sigs->get(ClassRecordSignoffService::STAGE_AUH);
         $cidSig = $sigs->get(ClassRecordSignoffService::STAGE_CID);
 
-        $auhHolder = $this->unitHeadOf($record->teacher);
+        $auhHolder = $this->unitHeadOf($teacher);
         $cidHolder = User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
             ->where('status', '<>', 'inactive')->first();
 
         $signatories = [
-            $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $record->teacher, [
+            $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, [
                 ['Date submitted:', $record->submitted_at],
             ]),
             $this->row('auh', 'Checked by:', 'Academic Unit Head', $auhSig, $auhHolder, [

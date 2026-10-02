@@ -304,4 +304,20 @@ class ClassRecordFooterTest extends TestCase
         $this->assertStringContainsString('Compliance Rule: Pass threshold 75%', $text);
         $this->assertStringNotContainsString('Approved by:', $text);
     }
+
+    public function test_footer_resolves_unit_head_and_titles_when_the_teacher_relation_is_partially_loaded(): void
+    {
+        $teacher = User::factory()->create(['name' => 'Tess Teacher']);
+        $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher);
+        $quarter = $this->makeQuarter($record);
+
+        // Exactly how ClassRecordQuarterController::exportPdf loads it before the PDF service runs.
+        $record = $record->fresh();
+        $record->load('teacher:id,name,position');
+
+        $f = app(ClassRecordFooterBuilder::class)->build($record, $quarter);
+
+        $this->assertNotSame('', $f['signatories'][1]['name'], 'AUH name must not depend on how the teacher was eager-loaded');
+    }
 }

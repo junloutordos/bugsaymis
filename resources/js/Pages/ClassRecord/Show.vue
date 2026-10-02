@@ -1294,13 +1294,13 @@ async function saveQuarterOption() {
           <AppButton variant="secondary" as="a" :href="route('class-records.export', classRecord.id)">
             <ArrowDownTrayIcon class="h-4 w-4" /> Export All
           </AppButton>
-          <AppButton v-if="classRecord.status === 'draft' && isCurrentSY && !isMonitorView" @click="submitRecord">
+          <AppButton v-if="classRecord.status === 'draft' && isCurrentSY && !isMonitorView" :disabled="signing" @click="submitRecord">
             Submit for Review
           </AppButton>
-          <AppButton v-if="signoff.canAuhCheck" variant="success" @click="checkAsUnitHead">
+          <AppButton v-if="signoff.canAuhCheck" variant="success" :disabled="signing" @click="checkAsUnitHead">
             <CheckCircleIcon class="h-4 w-4" /> Check as Academic Unit Head
           </AppButton>
-          <AppButton v-if="signoff.canFinalCheck" variant="success" @click="checkRecord">
+          <AppButton v-if="signoff.canFinalCheck" variant="success" :disabled="signing" @click="checkRecord">
             <CheckCircleIcon class="h-4 w-4" /> Mark as Checked
           </AppButton>
           <AppBadge v-if="signoff.stage === 'awaiting_auh'" color="amber">Awaiting Academic Unit Head</AppBadge>
