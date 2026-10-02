@@ -4,6 +4,7 @@ import axios from 'axios'
 import Swal from 'sweetalert2'
 import {
   computeStudentGrade,
+  fmtGE,
   computeStudentCompliance,
   adjectivalColor,
 } from '@/Utils/ClassRecord/gradeUtils.js'
@@ -694,11 +695,11 @@ const showRunning = computed(() => props.quarterNumber > 1)
                 {{ computedGrades[student.id].percentScore.toFixed(2) }}%
               </td>
               <td class="border border-slate-200 px-2 py-1 text-center font-bold text-slate-800 bg-indigo-50/50 tabular-nums">
-                {{ computedGrades[student.id].gradeEquivalent.toFixed(3) }}
+                {{ fmtGE(computedGrades[student.id].gradeEquivalent) }}
               </td>
               <template v-if="showRunning">
                 <td class="border border-slate-200 px-2 py-1 text-center font-bold text-slate-800 bg-emerald-50/50 tabular-nums">
-                  {{ computedGrades[student.id].runningGrade.toFixed(3) }}
+                  {{ fmtGE(computedGrades[student.id].runningGrade) }}
                 </td>
                 <td :class="['border border-slate-200 px-2 py-1 text-center text-[11px]', adjectivalColor(computedGrades[student.id].adjectivalEquivalent)]">
                   {{ computedGrades[student.id].adjectivalEquivalent }}
@@ -735,15 +736,15 @@ const showRunning = computed(() => props.quarterNumber > 1)
         </div>
         <div class="bg-indigo-50 rounded-lg p-3 text-center">
           <div class="text-xs text-slate-400">Avg GE</div>
-          <div class="text-lg font-bold text-indigo-700 tabular-nums">{{ classStats.avgGE.toFixed(3) }}</div>
+          <div class="text-lg font-bold text-indigo-700 tabular-nums">{{ fmtGE(classStats.avgGE) }}</div>
         </div>
         <div class="bg-emerald-50 rounded-lg p-3 text-center">
           <div class="text-xs text-slate-400">Best GE</div>
-          <div class="text-lg font-bold text-emerald-700 tabular-nums">{{ classStats.bestGE.toFixed(3) }}</div>
+          <div class="text-lg font-bold text-emerald-700 tabular-nums">{{ fmtGE(classStats.bestGE) }}</div>
         </div>
         <div class="bg-red-50 rounded-lg p-3 text-center">
           <div class="text-xs text-slate-400">Weakest GE</div>
-          <div class="text-lg font-bold text-red-600 tabular-nums">{{ classStats.worstGE.toFixed(3) }}</div>
+          <div class="text-lg font-bold text-red-600 tabular-nums">{{ fmtGE(classStats.worstGE) }}</div>
         </div>
       </div>
       <!-- Adjectival distribution -->

@@ -302,12 +302,12 @@ class ClassRecordExcelService
                 // PHP service uses 'totalWeightedPercentage' and 'percentageScore'
                 $ws->setCellValue(Coordinate::stringFromColumnIndex($twCol).$row, $comp['totalWeightedPercentage']);
                 $ws->setCellValue(Coordinate::stringFromColumnIndex($scoreCol).$row, $comp['percentageScore'] / 100);
-                $ws->setCellValue(Coordinate::stringFromColumnIndex($geCol).$row, $comp['gradeEquivalent']);
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($geCol).$row, $this->grader->truncateGrade($comp['gradeEquivalent']));
                 $ws->setCellValue(Coordinate::stringFromColumnIndex($aeCol).$row, $comp['adjectivalEquivalent']);
 
                 $ws->getStyle(Coordinate::stringFromColumnIndex($twCol).$row)->getNumberFormat()->setFormatCode('0.00%');
                 $ws->getStyle(Coordinate::stringFromColumnIndex($scoreCol).$row)->getNumberFormat()->setFormatCode('0.00%');
-                $ws->getStyle(Coordinate::stringFromColumnIndex($geCol).$row)->getNumberFormat()->setFormatCode('0.000');
+                $ws->getStyle(Coordinate::stringFromColumnIndex($geCol).$row)->getNumberFormat()->setFormatCode('0.00');
 
                 if ($quarter > 1) {
                     $prevGrade = $previousGrades[$sid] ?? null;
@@ -321,7 +321,7 @@ class ClassRecordExcelService
                     $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalGe']).$row, $finalGe);
                     $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalAe']).$row, $finalLookup);
 
-                    $ws->getStyle(Coordinate::stringFromColumnIndex($runCols['finalGe']).$row)->getNumberFormat()->setFormatCode('0.000');
+                    $ws->getStyle(Coordinate::stringFromColumnIndex($runCols['finalGe']).$row)->getNumberFormat()->setFormatCode('0.00');
                 }
 
                 // Color-code the Adjectival cell
@@ -775,9 +775,9 @@ class ClassRecordExcelService
 
     private function stanineAdjectival(float $ge, array $stanine): string
     {
-        $ge = round($ge, 3);
+        $ge = $this->grader->truncateGrade($ge);
         foreach ($stanine as $row) {
-            if (round((float) $row['grade_equivalent'], 3) === $ge) {
+            if ($this->grader->truncateGrade((float) $row['grade_equivalent']) === $ge) {
                 return $row['adjectival_equivalent'];
             }
         }

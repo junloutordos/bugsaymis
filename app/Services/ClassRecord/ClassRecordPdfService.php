@@ -330,8 +330,8 @@ class ClassRecordPdfService
 
                 $twPct = round($grade['totalWeightedPercentage'] * 100, 2).'%';
                 $out .= '<td style="'.$td.' font-weight:bold;">'.$twPct.'</td>';
-                $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['gradeEquivalent'], 3).'</td>';
-                $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['runningGrade'], 3).'</td>';
+                $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($this->grader->truncateGrade($grade['gradeEquivalent']), 2).'</td>';
+                $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['runningGrade'], 2).'</td>';
 
                 $adj = $grade['runningAdjectival'] ?? $grade['adjectivalEquivalent'] ?? '—';
                 $adjColor = $this->adjColor($adj);

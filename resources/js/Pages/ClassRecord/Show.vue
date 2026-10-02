@@ -35,7 +35,7 @@ import AttendanceGrid from './components/AttendanceGrid.vue'
 import IlaGrid from './components/IlaGrid.vue'
 import SectionAssessmentCalendar from './components/SectionAssessmentCalendar.vue'
 import GradingOptionDetails from './components/GradingOptionDetails.vue'
-import { adjectivalColor } from '@/Utils/ClassRecord/gradeUtils.js'
+import { adjectivalColor, fmtGE } from '@/Utils/ClassRecord/gradeUtils.js'
 
 const props = defineProps({
   classRecord:        Object,
@@ -1713,11 +1713,11 @@ async function saveQuarterOption() {
                       </td>
                     </template>
                     <template v-else>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ Number(student.q1GE).toFixed(3) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ Number(student.q2GE).toFixed(3) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ Number(student.q3GE).toFixed(3) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ Number(student.q4GE).toFixed(3) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono font-bold text-slate-800">{{ Number(student.finalGE).toFixed(3) }}</td>
+                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q1GE) }}</td>
+                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q2GE) }}</td>
+                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q3GE) }}</td>
+                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q4GE) }}</td>
+                      <td class="px-3 py-2.5 text-center font-mono font-bold text-slate-800">{{ fmtGE(student.finalGE) }}</td>
                       <td class="px-3 py-2.5 text-sm" :class="adjectivalColor(student.adjectival)">{{ student.adjectival }}</td>
                     </template>
                   </tr>
