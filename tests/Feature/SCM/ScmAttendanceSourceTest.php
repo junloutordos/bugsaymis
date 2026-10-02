@@ -1,0 +1,114 @@
+<?php
+
+namespace Tests\Feature\SCM;
+
+use App\Models\ClassRecord\ClassRecordAttendanceDate;
+use App\Models\ClassRecord\ClassRecordAttendanceRecord;
+use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\HomeroomAttendance\AttendanceDate;
+use App\Models\HomeroomAttendance\AttendanceRecord;
+use App\Models\User;
+use App\Services\SCM\ScmAttendanceSource;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ScmAttendanceSourceTest extends TestCase
+{
+    use BuildsScmWorld, RefreshDatabase;
+
+    private int $sid;
+
+    private User $teacher;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->buildScmWorld(7);
+        $this->teacher = User::factory()->create();
+        $this->sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->enrollScm($this->sid);
+    }
+
+    private function homeroom(string $date, string $status, string $excused = 'n_a', ?string $remarks = null, bool $incUniform = false): void
+    {
+        $day = AttendanceDate::firstOrCreate(
+            ['section_id' => $this->section->id, 'date' => $date],
+            ['school_year_id' => $this->sy->id, 'taken_by' => $this->teacher->id],
+        );
+        AttendanceRecord::create([
+            'homeroom_attendance_date_id' => $day->id, 'student_id' => $this->sid, 'status' => $status,
+            'excused_status' => $excused, 'remarks' => $remarks, 'incomplete_uniform' => $incUniform,
+        ]);
+    }
+
+    /** A subject-level (class record) attendance row for the student; needs a class record from makeScmClassRecord(). */
+    private function subjectRow(string $date, string $status, string $excused): void
+    {
+        $crs = ClassRecordStudent::where('student_id', $this->sid)->firstOrFail();
+        $cad = ClassRecordAttendanceDate::firstOrCreate(
+            ['class_record_quarter_id' => $crs->class_record_quarter_id, 'date' => $date], ['sort_order' => 1],
+        );
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $cad->id, 'class_record_student_id' => $crs->id,
+            'status' => $status, 'excused_status' => $excused,
+        ]);
+    }
+
+    private function forQuarter(): array
+    {
+        return app(ScmAttendanceSource::class)->forSection($this->section->id, [$this->sid], '2026-07-01', '2026-09-30');
+    }
+
+    public function test_tardies_and_absences_are_split_by_excused_status_with_points(): void
+    {
+        $this->homeroom('2026-07-06', 'tardy', 'excused');
+        $this->homeroom('2026-07-07', 'tardy', 'unexcused');
+        $this->homeroom('2026-07-08', 'tardy', 'n_a');                     // n_a counts as unexcused until a slip resolves it
+        $this->homeroom('2026-07-09', 'absent', 'unexcused');
+        $this->homeroom('2026-07-10', 'absent', 'excused');
+        $this->homeroom('2026-07-13', 'present', 'n_a', null, true);       // incomplete uniform
+
+        $this->assertSame(
+            ['ET' => 1, 'UT' => 2, 'ECC' => 0, 'UCC' => 0, 'EA' => 1, 'UA' => 1, 'inc_uniform' => 1, 'points' => 1.4],   // 2×0.2 + 1×1.0
+            $this->forQuarter()[$this->sid]['2026-07'],
+        );
+    }
+
+    public function test_cutting_is_split_by_excused_and_a_suspected_mismatch_counts_once_as_unexcused(): void
+    {
+        $this->makeScmClassRecord('Math 1', [$this->sid => 90]);
+        $this->subjectRow('2026-08-03', 'cut_class', 'excused');           // ECC
+        $this->subjectRow('2026-08-04', 'cut_class', 'n_a');               // UCC
+        $this->subjectRow('2026-08-05', 'absent', 'n_a');                  // subject says absent…
+        $this->homeroom('2026-08-05', 'present');                          // …but homeroom says present → suspected cutting (UCC)
+        $this->subjectRow('2026-08-06', 'absent', 'n_a');                  // genuine absence: homeroom also absent
+        $this->homeroom('2026-08-06', 'absent', 'unexcused');
+
+        $m = $this->forQuarter()[$this->sid]['2026-08'];
+
+        $this->assertSame(1, $m['ECC']);
+        $this->assertSame(2, $m['UCC']);
+        $this->assertSame(1, $m['UA']);
+        $this->assertSame(2.0, $m['points']);                              // 2×0.5 + 1×1.0
+    }
+
+    public function test_records_outside_the_quarter_and_students_without_records_are_ignored(): void
+    {
+        $this->homeroom('2026-11-02', 'absent', 'unexcused');
+
+        $this->assertSame([], $this->forQuarter()[$this->sid] ?? []);
+    }
+
+    public function test_reasons_tally_unexcused_remarks_case_insensitively(): void
+    {
+        $this->homeroom('2026-07-06', 'tardy', 'unexcused', 'Overslept');
+        $this->homeroom('2026-07-07', 'tardy', 'unexcused', 'overslept ');
+        $this->homeroom('2026-07-08', 'tardy', 'excused', 'traffic');      // excused: ignored
+        $this->homeroom('2026-07-09', 'absent', 'unexcused', 'Sick');
+
+        $this->assertSame(
+            ['tardies' => ['overslept' => 2], 'absences' => ['sick' => 1], 'cutting' => []],
+            app(ScmAttendanceSource::class)->reasonsForSection($this->section->id, '2026-07-01', '2026-09-30'),
+        );
+    }
+}
