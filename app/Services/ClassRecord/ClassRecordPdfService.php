@@ -13,7 +13,10 @@ class ClassRecordPdfService
 {
     private const QUARTER_LABELS = ['', 'First', 'Second', 'Third', 'Fourth'];
 
-    public function __construct(private readonly GradeComputationService $grader) {}
+    public function __construct(
+        private readonly GradeComputationService $grader,
+        private readonly ClassRecordFooterBuilder $footer,
+    ) {}
 
     /**
      * Generate a PDF for one quarter. Returns raw PDF bytes.
@@ -351,6 +354,9 @@ class ClassRecordPdfService
 
         $out .= '</tbody></table>';
 
+        // ── Template footer: signatories → certifications → legend ───────────
+        $out .= $this->footerHtml($classRecord, $quarter);
+
         // ── Stanine legend ────────────────────────────────────────────────────
         $out .= $this->buildStanineLegend($stanine);
 
@@ -510,9 +516,19 @@ class ClassRecordPdfService
         $out .= '<span style="color:#dc2626;">'.htmlspecialchars($failLabel).'</span>';
         $out .= '</div>';
 
+        $out .= $this->footerHtml($classRecord, $quarter);
+
         $out .= '</body></html>';
 
         return $out;
+    }
+
+    /** Template footer (signatories, certifications, legend) for a quarter's PDF/print. */
+    public function footerHtml(ClassRecord $classRecord, ClassRecordQuarter $quarter): string
+    {
+        return view('class-record.quarter-footer', [
+            'footer' => $this->footer->build($classRecord, $quarter),
+        ])->render();
     }
 
     private function buildStanineLegend(array $stanine): string

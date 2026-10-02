@@ -140,4 +140,67 @@ class ClassRecordFooterTest extends TestCase
         $this->assertSame([], $f['legend']['activities']);
         $this->assertSame('FA', collect($f['legend']['abbreviations'])->firstWhere('meaning', 'Formative')['abbr']);
     }
+
+    public function test_pdf_footer_html_contains_signatories_certifications_and_legend(): void
+    {
+        $teacher = User::factory()->create(['name' => 'Tess Teacher']);
+        $record = $this->makeRecord($teacher);
+        $quarter = $this->makeQuarter($record);
+
+        $html = app(\App\Services\ClassRecord\ClassRecordPdfService::class)->footerHtml($record->fresh(), $quarter);
+
+        foreach (['Prepared by:', 'Checked by:', 'Subject Teacher', 'Academic Unit Head',
+            'Curriculum and Instruction Division Chief', 'Date submitted:', 'Date received:', 'Date checked:',
+            'BOT approved Curriculum Guide', 'Legend:', 'Total Weighted Percentage'] as $needle) {
+            $this->assertStringContainsString($needle, $html, $needle);
+        }
+        $this->assertStringContainsString('page-break-inside: avoid', $html);
+        $this->assertStringNotContainsString('Scan to verify', $html);   // no signature yet → no QR
+    }
+
+    public function test_pdf_footer_shows_qr_once_something_is_signed(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+        $quarter = $this->makeQuarter($record);
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+
+        $html = app(\App\Services\ClassRecord\ClassRecordPdfService::class)->footerHtml($record->fresh(), $quarter);
+
+        $this->assertStringContainsString('Digitally signed', $html);
+        $this->assertStringContainsString('Scan to verify', $html);
+    }
+
+    public function test_quarter_pdf_renders_with_the_footer_for_an_empty_quarter(): void
+    {
+        $record = $this->makeRecord(User::factory()->create());
+        $this->makeQuarter($record);
+
+        $bytes = app(\App\Services\ClassRecord\ClassRecordPdfService::class)->exportQuarter($record->fresh(), 1);
+
+        $this->assertStringStartsWith('%PDF', $bytes);
+    }
+
+    public function test_compliance_mode_quarter_pdf_renders_with_the_footer(): void
+    {
+        $option = \App\Models\ClassRecord\GradingOption::create([
+            'name' => 'Compliance', 'is_active' => true, 'grading_mode' => 'compliance',
+            'compliance_pass_threshold' => 0.75, 'compliance_pass_label' => 'Completed', 'compliance_fail_label' => 'Not Completed',
+        ]);
+        \App\Models\ClassRecord\GradingCategory::create([
+            'grading_option_id' => $option->id, 'name' => 'Activities', 'code' => 'ACT',
+            'weight' => 1.0, 'max_assessments' => 10, 'sort_order' => 1,
+        ]);
+        $record = $this->makeRecord(User::factory()->create());
+        $record->update(['grading_option_id' => $option->id]);
+        \App\Models\ClassRecord\ClassRecordQuarter::create([
+            'class_record_id' => $record->id, 'grading_option_id' => $option->id, 'quarter' => 1, 'is_locked' => false,
+        ]);
+
+        $pdf = app(\App\Services\ClassRecord\ClassRecordPdfService::class);
+        $this->assertStringStartsWith('%PDF', $pdf->exportQuarter($record->fresh(), 1));
+
+        $html = $pdf->footerHtml($record->fresh(), \App\Models\ClassRecord\ClassRecordQuarter::where('class_record_id', $record->id)->first());
+        $this->assertStringNotContainsString('General Equivalent', $html);   // GE/AE/TW% don't apply to compliance mode
+    }
 }
