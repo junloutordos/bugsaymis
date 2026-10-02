@@ -36,7 +36,7 @@ class PacketController extends Controller
         ]);
         $user = $request->user();
         abort_unless(
-            $user->isSuperAdmin() || $user->hasPermission('scm.packet.check') || $this->access->canEditSection($user, $data['section_id'], $data['school_year_id']),
+            $this->access->canEditSection($user, $data['section_id'], $data['school_year_id']) || $this->access->canCheck($user, $data['section_id'], $data['school_year_id']),
             403,
         );
 
@@ -107,7 +107,7 @@ class PacketController extends Controller
 
     public function returnToDraft(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_unless($this->access->canCheck($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
         $this->packets->returnToDraft($packet, $request->user()->id, $data['reason']);
 
@@ -141,7 +141,7 @@ class PacketController extends Controller
 
     public function check(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->can($request->user(), 'scm.packet.check') && $this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_unless($this->access->canCheck($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $this->packets->check($packet, $request->user()->id);
 
         return back()->with('success', 'Packet checked.');
@@ -149,7 +149,7 @@ class PacketController extends Controller
 
     public function lock(Request $request, ScmPacket $packet)
     {
-        abort_unless($this->can($request->user(), 'scm.packet.lock') && $this->access->canViewSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_unless($this->access->canLock($request->user(), $packet->section_id, $packet->school_year_id), 403);
         $this->packets->lock($packet, $request->user()->id);
 
         return back()->with('success', 'Packet locked.');
@@ -169,10 +169,10 @@ class PacketController extends Controller
         return [
             'edit' => $draft && $own,
             'submit' => $draft && $own && $this->can($user, 'scm.packet.submit'),
-            'check' => $packet->status === 'submitted' && $this->can($user, 'scm.packet.check'),
-            'lock' => $packet->status === 'checked' && $this->can($user, 'scm.packet.lock'),
+            'check' => $packet->status === 'submitted' && $this->access->canCheck($user, $packet->section_id, $packet->school_year_id),
+            'lock' => $packet->status === 'checked' && $this->access->canLock($user, $packet->section_id, $packet->school_year_id),
             'unlock' => $packet->status === 'locked' && $this->can($user, 'scm.packet.unlock'),
-            'return' => in_array($packet->status, ['submitted', 'checked'], true) && $this->can($user, 'scm.packet.check'),
+            'return' => in_array($packet->status, ['submitted', 'checked'], true) && $this->access->canCheck($user, $packet->section_id, $packet->school_year_id),
             'settings' => $this->can($user, 'scm.config.manage'),
         ];
     }

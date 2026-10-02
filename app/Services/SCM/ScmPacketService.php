@@ -3,7 +3,6 @@
 namespace App\Services\SCM;
 
 use App\Models\SCM\ScmPacket;
-use App\Models\SCM\ScmSignatory;
 use App\Services\AuditLogger;
 use App\Services\SCM\Documents\AcademicDocuments;
 use App\Services\SCM\Documents\AttendanceDocuments;
@@ -17,6 +16,7 @@ class ScmPacketService
         private AttendanceDocuments $attendance,
         private AcademicDocuments $academic,
         private BehaviorDocuments $behavior,
+        private ScmSignatoryResolver $signatories,
     ) {
     }
 
@@ -74,8 +74,7 @@ class ScmPacketService
             'meta' => $data['meta'] + ['rules' => $rules->all()],
             'roster' => array_map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'sex' => $s['sex'], 'scholar' => $s['scholar']], $data['students']),
             'documents' => $documents,
-            'signatories' => ScmSignatory::orderBy('sort')->get()
-                ->map(fn ($s) => ['role_key' => $s->role_key, 'name' => $s->display_name, 'title' => $s->title])->all(),
+            'signatories' => $this->signatories->resolve($packet->section_id, $packet->school_year_id),
             'narratives' => $narratives,
             'ratings' => $ratings,
             'context' => collect($data['students'])->mapWithKeys(fn ($s) => [$s['id'] => $s['context'] + ['guidance' => $s['guidance']]])->all(),

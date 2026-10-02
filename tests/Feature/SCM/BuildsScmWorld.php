@@ -11,6 +11,7 @@ use App\Models\ClassRecord\GradingCategory;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\FacultyLoading\AcademicTerm;
+use App\Models\Division;
 use App\Models\FacultyLoading\Designation;
 use App\Models\FacultyLoading\DesignationCategory;
 use App\Models\FacultyLoading\FacultyLoad;
@@ -187,7 +188,7 @@ trait BuildsScmWorld
             'code' => 'HRA-'.uniqid(), 'name' => 'HR Adviser', 'load_units' => 3,
             'assignment_type' => 'admin', 'is_active' => true,
         ]);
-        $facultyLoad = FacultyLoad::create([
+        $facultyLoad = FacultyLoad::firstOrCreate([
             'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
         ]);
 
@@ -207,7 +208,7 @@ trait BuildsScmWorld
             'code' => $code, 'name' => 'HR Coordinator', 'load_units' => 3,
             'assignment_type' => 'admin', 'is_active' => true,
         ]);
-        $facultyLoad = FacultyLoad::create([
+        $facultyLoad = FacultyLoad::firstOrCreate([
             'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
         ]);
 
@@ -230,5 +231,33 @@ trait BuildsScmWorld
         $user->roles()->attach($role->id);
 
         return $user;
+    }
+
+    /** A grade-neutral designation (e.g. SSD-Chief, ACIDAA) held by $user in the current term. */
+    protected function assignDesignation(User $user, string $code, string $category = 'SUPV'): LoadAssignment
+    {
+        $cat = DesignationCategory::firstOrCreate(['code' => $category], ['name' => $category, 'is_active' => true]);
+        $designation = Designation::firstOrCreate(['code' => $code], [
+            'designation_category_id' => $cat->id, 'section_id' => null, 'name' => $code, 'load_units' => 3,
+            'assignment_type' => 'admin', 'is_active' => true,
+        ]);
+        $facultyLoad = FacultyLoad::firstOrCreate([
+            'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
+        ]);
+
+        return LoadAssignment::create([
+            'faculty_load_id' => $facultyLoad->id, 'user_id' => $user->id,
+            'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
+            'assignment_type' => 'admin', 'section_id' => null, 'load_units' => 3,
+            'description' => $code, 'designation_id' => $designation->id,
+        ]);
+    }
+
+    protected function makeDivision(string $acronym, ?User $chief): Division
+    {
+        return Division::create([
+            'division_name' => $acronym.' Division', 'acronym' => $acronym, 'division_chief_id' => $chief?->id,
+            'year' => '2026', 'status' => 'active',
+        ]);
     }
 }

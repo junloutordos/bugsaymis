@@ -31,7 +31,6 @@ class SCMPermissionSeeder extends Seeder
         'Registrar' => ['scm.packet.view-all', 'scm.packet.check'],
         'CID Chief' => ['scm.packet.view-all', 'scm.packet.check'],
         'OCD' => ['scm.packet.view-all'],
-        'SSD Chief' => ['scm.packet.view-all', 'scm.packet.lock'],
         'Administrator' => ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.lock', 'scm.packet.unlock', 'scm.config.manage', 'scm.guidance.context'],
     ];
 

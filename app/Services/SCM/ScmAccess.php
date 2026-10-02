@@ -2,34 +2,40 @@
 
 namespace App\Services\SCM;
 
-use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\User;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\HomeroomAttendance\RosterService;
 
 /**
- * Section scope for SCM packets. A packet belongs to a school year, so scope is resolved from THAT year's
- * academic term (not whatever year is "current" today) — the Q4 meeting often runs after the registrar has
- * already switched the current school year. Passing no year means the current school year.
+ * Section scope and workflow powers for SCM packets. A packet belongs to a school year, so scope is resolved from
+ * THAT year's academic term (not whatever year is "current" today).
+ *
+ * Powers follow offices, not RBAC roles (see ScmOrgDirectory):
+ *  - adviser            edit/submit their own section
+ *  - grade coordinator  view their grade range; CHECK it (never a section they advise themselves)
+ *  - ACIDs, CID Chief, SSD Chief, division chiefs   view every section (read-only)
+ *  - SSD Chief          LOCK; Administrator UNLOCK
+ *  - scm.packet.check / scm.packet.lock holders (Registrar, CID Chief role, Administrator) keep those powers too
  */
 class ScmAccess
 {
     public function __construct(
         private RosterService $roster,
         private AdvisoryScheduleScopeService $scope,
+        private ScmOrgDirectory $org,
     ) {
     }
 
     public function visibleSectionIds(User $user, ?int $schoolYearId = null): ?array
     {
-        if ($user->isSuperAdmin() || $user->hasPermission('scm.packet.view-all')) {
+        if ($user->isSuperAdmin() || $user->hasPermission('scm.packet.view-all') || $this->isReviewer($user, $schoolYearId)) {
             return null;
         }
         if (! $user->hasPermission('scm.packet.view')) {
             return [];
         }
 
-        $termId = $this->termId($schoolYearId);
+        $termId = $this->org->termId($schoolYearId);
 
         return $termId === null ? [] : array_map('intval', $this->roster->scopedSectionIds($user, $termId));
     }
@@ -51,17 +57,46 @@ class ScmAccess
             return false;
         }
 
-        $termId = $this->termId($schoolYearId);
+        $termId = $this->org->termId($schoolYearId);
 
         return $termId !== null && in_array($sectionId, $this->scope->directAdvisorySectionIds($user, $termId), true);
     }
 
-    /** The academic term whose advisory assignments define scope for a school year (its current term, else its latest). */
-    private function termId(?int $schoolYearId): ?int
+    /** Offices that review every section: the ACIDs, CID Chief, SSD Chief and any division chief. */
+    public function isReviewer(User $user, ?int $schoolYearId = null): bool
     {
-        $schoolYearId ??= $this->roster->currentSchoolYear()->id;
+        return $this->org->holdsAny($user, ScmOrgDirectory::REVIEWER_DESIGNATIONS, $this->org->termId($schoolYearId))
+            || $this->org->isDivisionChief($user);
+    }
 
-        return AcademicTerm::where('school_year_id', $schoolYearId)
-            ->orderByDesc('is_current')->orderByDesc('end_date')->value('id');
+    /** Check (and return-to-adviser): check-permission holders, or the section's grade coordinator. */
+    public function canCheck(User $user, int $sectionId, ?int $schoolYearId = null): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        if ($user->hasPermission('scm.packet.check')) {
+            return $this->canViewSection($user, $sectionId, $schoolYearId);
+        }
+
+        $termId = $this->org->termId($schoolYearId);
+
+        return $termId !== null
+            && $this->org->coordinatorUserId($sectionId, $termId) === $user->id
+            && ! in_array($sectionId, $this->scope->directAdvisorySectionIds($user, $termId), true);   // never check your own advisory
+    }
+
+    /** Lock: lock-permission holders, or the SSD Chief (designation or division chief). */
+    public function canLock(User $user, int $sectionId, ?int $schoolYearId = null): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        if ($user->hasPermission('scm.packet.lock')) {
+            return $this->canViewSection($user, $sectionId, $schoolYearId);
+        }
+
+        return $this->org->holdsAny($user, ['SSD-Chief'], $this->org->termId($schoolYearId))
+            || $this->org->isDivisionChief($user, 'SSD');
     }
 }

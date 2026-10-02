@@ -73,7 +73,8 @@ function saveRules() {
 }
 
 // ── Signatories ──────────────────────────────────────────────────────────
-const sigs = ref(props.signatories.map((s) => ({ role_key: s.role_key, display_name: s.display_name, title: s.title })))
+const sigs = ref(props.signatories.map((s) => ({ role_key: s.role_key, display_name: s.display_name, title: s.title, mode: s.mode || 'auto' })))
+const previewFor = (key) => props.signatories.find((s) => s.role_key === key)?.preview
 const savingSigs = ref(false)
 function saveSigs() {
   savingSigs.value = true
@@ -184,17 +185,25 @@ function saveSigs() {
 
       <!-- Signatories -->
       <section v-if="tab === 'sigs'" class="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-        <div v-for="(s, i) in sigs" :key="i" class="grid gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]">
-          <input v-model="s.role_key" :class="input" placeholder="role_key" />
-          <input v-model="s.display_name" :class="input" placeholder="FULL NAME, PhD" />
-          <input v-model="s.title" :class="input" placeholder="Title" />
-          <button class="p-2 text-slate-400 hover:text-red-600" @click="sigs.splice(i, 1)"><TrashIcon class="h-4 w-4" /></button>
+        <div v-for="(s, i) in sigs" :key="i" class="space-y-1 rounded-lg border border-slate-100 p-2">
+          <div class="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_8.5rem_auto]">
+            <input v-model="s.role_key" :class="input" placeholder="role_key" />
+            <input v-model="s.display_name" :class="input" :placeholder="s.mode === 'auto' ? 'Typed name (used only if nobody holds the office)' : 'FULL NAME, PhD'" />
+            <input v-model="s.title" :class="input" placeholder="Title" />
+            <select v-model="s.mode" :class="input"><option value="auto">Automatic</option><option value="manual">Manual</option></select>
+            <button class="p-2 text-slate-400 hover:text-red-600" @click="sigs.splice(i, 1)"><TrashIcon class="h-4 w-4" /></button>
+          </div>
+          <p v-if="s.mode === 'auto'" class="px-1 text-xs text-slate-500">
+            Today resolves to:
+            <span v-if="previewFor(s.role_key)" class="font-medium text-slate-700">{{ previewFor(s.role_key) }}</span>
+            <span v-else class="text-amber-700">nobody currently holds this office — the typed name is used</span>
+          </p>
         </div>
         <div class="flex items-center justify-between pt-2">
-          <button :class="ghost" @click="sigs.push({ role_key: '', display_name: '', title: '' })"><PlusIcon class="mr-1 inline h-4 w-4" />Add signatory</button>
+          <button :class="ghost" @click="sigs.push({ role_key: '', display_name: '', title: '', mode: 'manual' })"><PlusIcon class="mr-1 inline h-4 w-4" />Add signatory</button>
           <button :class="primary" :disabled="savingSigs" @click="saveSigs">Save signatories</button>
         </div>
-        <p class="text-xs text-slate-500">Names are copied into each packet when it is submitted, so later edits never change a frozen packet.</p>
+        <p class="text-xs text-slate-500">Automatic rows follow the school's Designations and Division chiefs (the homeroom coordinator is resolved per section from its grade range). Names are copied into each packet when it is submitted, so later changes never alter a frozen packet.</p>
       </section>
     </div>
   </AdminLayout>

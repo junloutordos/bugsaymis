@@ -9,13 +9,14 @@ use App\Models\SCM\ScmSignatory;
 use App\Models\SCM\ScmStandingRule;
 use App\Models\SCM\ScmSubjectGroup;
 use App\Services\SCM\ScmRules;
+use App\Services\SCM\ScmSignatoryResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class SettingsController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ScmSignatoryResolver $resolver)
     {
         $schoolYears = SchoolYear::orderByDesc('start_date')->get(['id', 'name', 'is_current']);
         $sy = $request->filled('school_year_id')
@@ -30,7 +31,8 @@ class SettingsController extends Controller
                 ->orderBy('level_id')->orderBy('strand')->get(),
             'strands' => Section::whereNotNull('strand')->where('strand', '!=', '')->distinct()->orderBy('strand')->pluck('strand'),
             'rules' => ScmRules::forSchoolYear($sy->id)->all(),
-            'signatories' => ScmSignatory::orderBy('sort')->get(['id', 'role_key', 'display_name', 'title']),
+            'signatories' => ScmSignatory::orderBy('sort')->get(['id', 'role_key', 'display_name', 'title', 'mode'])
+                ->map(fn ($s) => $s->toArray() + ['preview' => $resolver->preview($s)])->values(),
         ]);
     }
 
@@ -117,6 +119,7 @@ class SettingsController extends Controller
             'signatories.*.role_key' => ['required', 'string', 'max:40', 'distinct'],
             'signatories.*.display_name' => ['required', 'string', 'max:255'],
             'signatories.*.title' => ['required', 'string', 'max:255'],
+            'signatories.*.mode' => ['sometimes', 'in:auto,manual'],
         ]);
 
         DB::transaction(function () use ($data) {
