@@ -66,9 +66,12 @@ class AdmissionSlipRequestService
     public function cancel(AdmissionSlipRequest $request, int $studentId): void
     {
         abort_unless($request->student_id === $studentId, 404);
-        abort_unless($request->status === 'pending', 422, 'Only pending requests can be cancelled.');
 
-        $request->update(['status' => 'cancelled']);
+        DB::transaction(function () use ($request) {
+            $locked = AdmissionSlipRequest::whereKey($request->id)->lockForUpdate()->first();
+            abort_unless($locked && $locked->status === 'pending', 422, 'Only pending requests can be cancelled.');
+            $locked->update(['status' => 'cancelled']);
+        });
     }
 
     public function approve(
@@ -79,77 +82,91 @@ class AdmissionSlipRequestService
         ?string $attachmentType = null,
         ?string $note = null,
     ): AdmissionSlipRequest {
-        abort_unless($request->status === 'pending', 422, 'This request has already been reviewed.');
-
-        $groups = collect($request->items)->groupBy(fn ($i) => $i['infraction_type'].'|'.$i['date']);
-        abort_if($offenseCount !== null && $groups->count() > 1, 422, 'A count can only be set when the request covers a single incident.');
-
-        // Every item must still be unresolved BEFORE issuing anything — issue() sends notifications.
-        $stillPending = $this->slips->pendingForStudent($request->student_id)->pluck('item_key')->all();
-        foreach ($request->items as $item) {
-            abort_if(! in_array($item['type'].':'.$item['reference_id'], $stillPending, true), 422,
-                'One or more items were already resolved. Review the student\'s list and reject or recreate the request.');
-        }
-
         $term = $this->roster->currentAcademicTerm($this->roster->currentSchoolYear());
 
-        DB::transaction(function () use ($request, $groups, $reviewerId, $excusedStatus, $offenseCount, $attachmentType, $note, $term) {
-            $ids = [];
+        [$locked, $slips] = DB::transaction(function () use ($request, $reviewerId, $excusedStatus, $offenseCount, $attachmentType, $note, $term) {
+            // Row lock: two Registrars (or a student cancelling) cannot act on the same request at once.
+            $locked = AdmissionSlipRequest::whereKey($request->id)->lockForUpdate()->first();
+            abort_unless($locked && $locked->status === 'pending', 422, 'This request has already been reviewed.');
+
+            $groups = collect($locked->items)->groupBy(fn ($i) => $i['infraction_type'].'|'.$i['date']);
+            abort_if($offenseCount !== null && $groups->count() > 1, 422, 'A count can only be set when the request covers a single incident.');
+
+            // Every item must still be unresolved BEFORE issuing anything.
+            $stillPending = $this->slips->pendingForStudent($locked->student_id)->pluck('item_key')->all();
+            foreach ($locked->items as $item) {
+                abort_if(! in_array($item['type'].':'.$item['reference_id'], $stillPending, true), 422,
+                    'One or more items were already resolved. Review the student\'s list and reject or recreate the request.');
+            }
+
+            $slips = [];
             foreach ($groups as $items) {
                 $first = $items->first();
-                $slip = $this->slips->issue([
-                    'student_id' => $request->student_id,
-                    'section_id' => $request->section_id,
+                $slips[] = $this->slips->issue([
+                    'student_id' => $locked->student_id,
+                    'section_id' => $locked->section_id,
                     'infraction_date' => $first['date'],
                     'infraction_type' => $first['infraction_type'],
                     'excused_status' => $excusedStatus,
-                    'reason' => $request->reason,
+                    'reason' => $locked->reason,
                     'offense_count' => $offenseCount ?? $this->defaultOffenseCount($first['infraction_type'], $items->count()),
-                    'attachment_type' => $attachmentType ?? $request->attachment_type,
-                    'supporting_document_path' => $request->supporting_document_path,
-                ], $reviewerId, $term->id);
-                $ids[] = $slip->id;
+                    'attachment_type' => $attachmentType ?? $locked->attachment_type,
+                    'supporting_document_path' => $locked->supporting_document_path,
+                ], $reviewerId, $term->id, notify: false);
             }
 
-            $request->update([
+            $locked->update([
                 'status' => 'approved',
                 'reviewed_by' => $reviewerId,
                 'reviewed_at' => now(),
                 'decision_note' => $note,
-                'admission_slip_ids' => $ids,
+                'admission_slip_ids' => collect($slips)->pluck('id')->all(),
             ]);
+
+            return [$locked, $slips];
         });
 
+        // Real-time broadcasts / pushes only after the transaction has committed.
+        foreach ($slips as $slip) {
+            $this->slips->notifyRecipients($slip);
+        }
+
         $this->push->send(
-            $request->student_id,
+            $locked->student_id,
             'Class Admission Slip approved',
             'Your request was approved ('.ucfirst($excusedStatus).').'.($note ? " {$note}" : ''),
-            ['type' => 'admission_slip_decision', 'request_id' => $request->id],
+            ['type' => 'admission_slip_decision', 'request_id' => $locked->id],
         );
 
-        return $request->fresh();
+        return $locked->fresh();
     }
 
     public function reject(AdmissionSlipRequest $request, int $reviewerId, string $note): AdmissionSlipRequest
     {
-        abort_unless($request->status === 'pending', 422, 'This request has already been reviewed.');
         abort_if(trim($note) === '', 422, 'A reason for rejecting is required.');
 
-        $request->update([
-            'status' => 'rejected',
-            'reviewed_by' => $reviewerId,
-            'reviewed_at' => now(),
-            'decision_note' => trim($note),
-        ]);
+        $locked = DB::transaction(function () use ($request, $reviewerId, $note) {
+            $locked = AdmissionSlipRequest::whereKey($request->id)->lockForUpdate()->first();
+            abort_unless($locked && $locked->status === 'pending', 422, 'This request has already been reviewed.');
+
+            $locked->update([
+                'status' => 'rejected',
+                'reviewed_by' => $reviewerId,
+                'reviewed_at' => now(),
+                'decision_note' => trim($note),
+            ]);
+
+            return $locked;
+        });
 
         $this->push->send(
-            $request->student_id,
+            $locked->student_id,
             'Class Admission Slip request not approved',
             trim($note),
-            ['type' => 'admission_slip_decision', 'request_id' => $request->id],
+            ['type' => 'admission_slip_decision', 'request_id' => $locked->id],
         );
 
-        return $request->fresh();
+        return $locked->fresh();
     }
 
     private function defaultOffenseCount(string $infractionType, int $itemsInGroup): ?int

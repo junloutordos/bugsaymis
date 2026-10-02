@@ -9,6 +9,7 @@ use App\Services\HomeroomAttendance\AdmissionSlipRequestService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdmissionSlipRequestController extends Controller
@@ -26,10 +27,14 @@ class AdmissionSlipRequestController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $this->requests->approve(
-            $slipRequest, Auth::id(), $data['excused_status'],
-            $data['offense_count'] ?? null, $data['attachment_type'] ?? null, $data['note'] ?? null,
-        );
+        try {
+            $this->requests->approve(
+                $slipRequest, Auth::id(), $data['excused_status'],
+                $data['offense_count'] ?? null, $data['attachment_type'] ?? null, $data['note'] ?? null,
+            );
+        } catch (HttpException $e) {
+            return $this->flashBusinessError($e);
+        }
 
         return back()->with('success', 'Request approved — Class Admission Slip issued.');
     }
@@ -38,9 +43,23 @@ class AdmissionSlipRequestController extends Controller
     {
         $data = $request->validate(['note' => ['required', 'string', 'max:255']]);
 
-        $this->requests->reject($slipRequest, Auth::id(), $data['note']);
+        try {
+            $this->requests->reject($slipRequest, Auth::id(), $data['note']);
+        } catch (HttpException $e) {
+            return $this->flashBusinessError($e);
+        }
 
         return back()->with('success', 'Request rejected.');
+    }
+
+    /** Business-rule 422s (already reviewed, items resolved…) surface as a flash message, not Inertia's raw error page. */
+    private function flashBusinessError(HttpException $e)
+    {
+        if ($e->getStatusCode() !== 422) {
+            throw $e;
+        }
+
+        return back()->with('error', $e->getMessage());
     }
 
     /** Streams THIS request's own document only — key from the DB column, type from our allowlist, always a download. */

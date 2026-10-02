@@ -215,7 +215,8 @@ class AdmissionSlipService
             ->get();
     }
 
-    public function issue(array $data, int $issuedByUserId, int $academicTermId): AdmissionSlip
+    /** @param bool $notify false when the caller issues inside its own transaction and will call notifyRecipients() after it commits */
+    public function issue(array $data, int $issuedByUserId, int $academicTermId, bool $notify = true): AdmissionSlip
     {
         $slip = DB::transaction(function () use ($data, $issuedByUserId, $academicTermId) {
             $slip = AdmissionSlip::create([
@@ -287,12 +288,46 @@ class AdmissionSlipService
             return $slip;
         });
 
-        $this->notifyRecipients($slip);
+        $this->closeCoveredRequests($slip, $issuedByUserId);
+
+        if ($notify) {
+            $this->notifyRecipients($slip);
+        }
 
         return $slip;
     }
 
-    private function notifyRecipients(AdmissionSlip $slip): void
+    /**
+     * A student's pending request whose items are now ALL resolved (this slip, or one issued
+     * directly by the Registrar) is closed as approved, so it never lingers as "pending".
+     */
+    private function closeCoveredRequests(AdmissionSlip $slip, int $issuedByUserId): void
+    {
+        $open = AdmissionSlipRequest::where('student_id', $slip->student_id)->where('status', 'pending')->get();
+        if ($open->isEmpty()) {
+            return;
+        }
+
+        $stillPending = $this->pendingForStudent((int) $slip->student_id)->pluck('item_key')->all();
+
+        foreach ($open as $request) {
+            $unresolved = collect($request->items)
+                ->contains(fn ($i) => in_array($i['type'].':'.$i['reference_id'], $stillPending, true));
+            if ($unresolved) {
+                continue;
+            }
+
+            $request->update([
+                'status' => 'approved',
+                'reviewed_by' => $issuedByUserId,
+                'reviewed_at' => now(),
+                'decision_note' => 'A Class Admission Slip was issued by the Registrar.',
+                'admission_slip_ids' => [$slip->id],
+            ]);
+        }
+    }
+
+    public function notifyRecipients(AdmissionSlip $slip): void
     {
         if (empty($slip->notified_user_ids)) {
             return;
