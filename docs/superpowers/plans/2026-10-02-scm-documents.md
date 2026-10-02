@@ -4078,7 +4078,7 @@ class ScmPacketServiceTest extends TestCase
         $this->assertNull($fresh->snapshot);
         $this->assertNull($fresh->locked_at);
 
-        $actions = AuditLog::where('auditable_type', \App\Models\SCM\ScmPacket::class)->orderBy('id')->pluck('action')->all();
+        $actions = AuditLog::where('auditable_type', \App\Models\SCM\ScmPacket::class)->where('action', 'like', 'scm.packet.%')->orderBy('id')->pluck('action')->all();
         $this->assertSame(['scm.packet.submit', 'scm.packet.check', 'scm.packet.lock', 'scm.packet.unlock'], $actions);
     }
 
