@@ -195,4 +195,47 @@ class ScmSubjectSyncTest extends TestCase
         $this->actingAs($admin)->post(route('scm.settings.groups.sync'), ['school_year_id' => $this->sy->id, 'level_id' => 7])
             ->assertSessionHas('success', fn ($m) => str_contains($m, 'Zumba Club'));
     }
+
+    private function grade10WithLongElectives(): void
+    {
+        foreach (['Agricultural Technology', 'Biomedical Engineering Foundations', 'Computer Programming Fundamentals',
+                  'Environmental Science Applications', 'Industrial Chemistry Processes', 'Robotics and Automation Basics'] as $n) {
+            $this->subject(10, 'Elective: '.$n.' for Science and Technology', 3, ['is_stem' => true]);
+        }
+        $this->subject(10, 'English 4', 3);
+    }
+
+    public function test_sync_saves_a_grade_whose_pooled_elective_patterns_exceed_255_characters(): void
+    {
+        $this->grade10WithLongElectives();
+
+        $result = app(ScmSubjectSync::class)->sync($this->sy->id, 10);
+
+        $elective = $result['group']->items()->where('slot_key', 'elective')->firstOrFail();
+        $this->assertGreaterThan(255, strlen($elective->patterns));
+        $this->assertSame(2, $result['added']);
+    }
+
+    public function test_sync_all_reports_a_failing_grade_and_still_syncs_the_others(): void
+    {
+        $this->grade7();
+        $this->subject(9, 'Mathematics 3', 3, ['is_stem' => true]);
+        $admin = $this->grant(User::factory()->create(), ['scm.config.manage']);
+        $this->mock(ScmSubjectSync::class, function ($m) {
+            $real = new ScmSubjectSync;
+            $m->shouldReceive('sync')->andReturnUsing(function ($sy, $level) use ($real) {
+                if ($level === 9) {
+                    throw new \RuntimeException('boom');
+                }
+
+                return $real->sync($sy, $level);
+            });
+        });
+
+        $this->actingAs($admin)->post(route('scm.settings.groups.sync'), ['school_year_id' => $this->sy->id])
+            ->assertRedirect()
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Grade 9 failed') && str_contains($m, 'Grade 7:'));
+
+        $this->assertTrue(ScmSubjectGroup::where('level_id', 7)->exists());
+    }
 }

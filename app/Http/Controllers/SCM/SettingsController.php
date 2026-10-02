@@ -108,8 +108,16 @@ class SettingsController extends Controller
 
         $lines = [];
         $skipped = [];
+        $failed = [];
         foreach ($levels as $level) {
-            $r = $sync->sync((int) $data['school_year_id'], $level);
+            try {
+                $r = $sync->sync((int) $data['school_year_id'], $level);
+            } catch (\Throwable $e) {
+                report($e);                                 // one grade must not hide the others' result behind a 500
+                $failed[] = "Grade {$level} failed: ".$e->getMessage();
+
+                continue;
+            }
             if (! $r['group']) {
                 $skipped[] = "Grade {$level}";
 
@@ -121,6 +129,7 @@ class SettingsController extends Controller
             $lines[] = $line;
         }
         $skipped && $lines[] = 'No subjects found for '.implode(', ', $skipped).'.';
+        $lines = array_merge($lines, $failed);
 
         return back()->with('success', 'Synced from Subjects. '.implode(' · ', $lines));
     }
@@ -187,7 +196,7 @@ class SettingsController extends Controller
             'label' => ['required', 'string', 'max:100'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.label' => ['required', 'string', 'max:100'],
-            'items.*.patterns' => ['required', 'string', 'max:255'],
+            'items.*.patterns' => ['required', 'string', 'max:2000'],
             'items.*.weight' => ['required', 'numeric', 'gt:0', 'max:99'],
             'items.*.in_smct' => ['boolean'],
             'items.*.slot_key' => ['nullable', 'string', 'max:60'],
