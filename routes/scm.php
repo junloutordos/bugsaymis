@@ -20,6 +20,7 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
     Route::middleware('permission:scm.config.manage')->prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [SettingsController::class, 'index'])->name('index');
         Route::post('/groups', [SettingsController::class, 'storeGroup'])->name('groups.store');
+        Route::post('/groups/sync', [SettingsController::class, 'syncGroups'])->name('groups.sync');
         Route::post('/groups/copy-forward', [SettingsController::class, 'copyForward'])->name('groups.copy-forward');
         Route::put('/groups/{group}', [SettingsController::class, 'updateGroup'])->name('groups.update');
         Route::delete('/groups/{group}', [SettingsController::class, 'destroyGroup'])->name('groups.destroy');

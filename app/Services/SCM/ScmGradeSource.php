@@ -29,7 +29,7 @@ class ScmGradeSource
         $out = [];
         foreach ($records as $record) {
             $this->records[$record->id] = $record;
-            $item = $this->matchItem($items, (string) $record->subject_name);
+            $item = $this->matchItem($items, $record->subject_id, (string) $record->subject_name);
             if (! $item || ! $record->gradingOption) {
                 continue;
             }
@@ -88,8 +88,16 @@ class ScmGradeSource
         return rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
     }
 
-    private function matchItem($items, string $subjectName): ?ScmSubjectGroupItem
+    /** A slot built from the Subjects module claims its class records by subject id; name patterns are the fallback. */
+    private function matchItem($items, ?int $subjectId, string $subjectName): ?ScmSubjectGroupItem
     {
+        if ($subjectId !== null) {
+            $byId = $items->first(fn (ScmSubjectGroupItem $item) => in_array($subjectId, array_map('intval', $item->subject_ids ?? []), true));
+            if ($byId) {
+                return $byId;
+            }
+        }
+
         $haystack = mb_strtolower($subjectName);
 
         return $items->first(function (ScmSubjectGroupItem $item) use ($haystack) {

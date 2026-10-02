@@ -34,7 +34,10 @@ function newGroup() {
 function editGroup(g) {
   editing.value = {
     id: g.id, level_id: g.level_id, strand: g.strand, label: g.label,
-    items: g.items.map((i) => ({ label: i.label, patterns: i.patterns, weight: Number(i.weight), in_smct: !!i.in_smct })),
+    items: g.items.map((i) => ({
+      label: i.label, patterns: i.patterns, weight: Number(i.weight), in_smct: !!i.in_smct,
+      slot_key: i.slot_key ?? null, subject_ids: i.subject_ids ?? null, source_names: i.source_names ?? [],
+    })),
   }
 }
 function move(i, d) {
@@ -54,8 +57,15 @@ function removeGroup(g) {
   if (confirm(`Remove "${g.label}"? Existing frozen packets are not affected.`))
     router.delete(route('scm.settings.groups.destroy', g.id), { preserveScroll: true })
 }
-function copyForward() {
-  router.post(route('scm.settings.groups.copy-forward'), { school_year_id: props.schoolYear.id }, { preserveScroll: true })
+// Columns come from the Subjects module (Faculty Loading): sync builds them, the admin only reviews weights/SMCT.
+function syncLevel() {
+  router.post(route('scm.settings.groups.sync'), { school_year_id: props.schoolYear.id, level_id: level.value }, { preserveScroll: true })
+}
+function syncAll() {
+  router.post(route('scm.settings.groups.sync'), { school_year_id: props.schoolYear.id }, { preserveScroll: true })
+}
+function equalWeights() {
+  editing.value.items.forEach((i) => (i.weight = 1))
 }
 
 // ── Rules ────────────────────────────────────────────────────────────────
@@ -114,13 +124,14 @@ function saveSigs() {
               @click="level = l; editing = null">G{{ l }}</button>
           </div>
           <div class="flex gap-2">
-            <button :class="ghost" @click="copyForward"><DocumentDuplicateIcon class="mr-1 inline h-4 w-4" />Copy from last school year</button>
-            <button :class="primary" @click="newGroup"><PlusIcon class="mr-1 inline h-4 w-4" />Add group</button>
+            <button :class="primary" @click="syncLevel"><DocumentDuplicateIcon class="mr-1 inline h-4 w-4" />Sync Grade {{ level }} from Subjects</button>
+            <button :class="ghost" @click="syncAll">Sync all grades</button>
+            <button :class="ghost" @click="newGroup"><PlusIcon class="mr-1 inline h-4 w-4" />Add group by hand</button>
           </div>
         </div>
 
         <p v-if="!levelGroups.length && !editing" class="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-          No subject group for Grade {{ level }} yet. Packets for these sections cannot be generated until one exists.
+          No subject group for Grade {{ level }} yet. Click "Sync Grade {{ level }} from Subjects" to build it from the Subjects module — packets cannot be generated until it exists.
         </p>
 
         <div v-for="g in levelGroups" :key="g.id" class="rounded-xl border border-slate-200 bg-white p-4">
@@ -128,6 +139,7 @@ function saveSigs() {
             <div>
               <div class="font-medium text-slate-900">{{ g.label }} <span v-if="g.strand" class="text-slate-500">· {{ g.strand }}</span></div>
               <div class="text-xs text-slate-500">{{ g.items.map((i) => i.label).join(' · ') }}</div>
+              <div v-if="g.items.some((i) => i.slot_key)" class="mt-0.5 text-[11px] text-indigo-600">Built from the Subjects module · review weights and the SMCT ticks</div>
             </div>
             <div class="flex gap-2">
               <button :class="ghost" @click="editGroup(g)">Edit</button>
@@ -152,7 +164,10 @@ function saveSigs() {
             <tbody>
               <tr v-for="(it, i) in editing.items" :key="i" class="align-top">
                 <td class="pr-2 pb-2"><input v-model="it.label" :class="input" placeholder="MATH 5" /></td>
-                <td class="pr-2 pb-2"><input v-model="it.patterns" :class="input" placeholder="math 5  (use | for alternatives: biology|chemistry|physics)" /></td>
+                <td class="pr-2 pb-2">
+                  <input v-model="it.patterns" :class="input" placeholder="math 5  (use | for alternatives: biology|chemistry|physics)" />
+                  <p v-if="it.source_names?.length" class="mt-1 text-xs text-slate-400">From Subjects: {{ it.source_names.join(', ') }}</p>
+                </td>
                 <td class="pr-2 pb-2"><input v-model.number="it.weight" type="number" step="0.1" min="0.1" :class="input" /></td>
                 <td class="pb-2 text-center"><input v-model="it.in_smct" type="checkbox" class="mt-2.5 h-4 w-4 rounded border-slate-300 text-indigo-600" /></td>
                 <td class="pb-2 text-right">
@@ -164,10 +179,13 @@ function saveSigs() {
             </tbody>
           </table>
           <div class="flex items-center justify-between">
-            <button :class="ghost" @click="editing.items.push(blankItem())"><PlusIcon class="mr-1 inline h-4 w-4" />Add subject</button>
+            <div class="flex gap-2">
+              <button :class="ghost" @click="editing.items.push(blankItem())"><PlusIcon class="mr-1 inline h-4 w-4" />Add subject</button>
+              <button :class="ghost" title="Plain average — every column weighs 1 (Grade 9 convention)" @click="equalWeights">Equal weights</button>
+            </div>
             <div class="flex gap-2"><button :class="ghost" @click="editing = null">Cancel</button><button :class="primary" @click="saveGroup">Save group</button></div>
           </div>
-          <p class="text-xs text-slate-500">Weights are the subject units. Subjects marked SMCT count toward the SMCT average; all non-compliance subjects count toward GWA.</p>
+          <p class="text-xs text-slate-500">Default weight is the subject's units ÷ 3 (5u = 1.7, 4u = 1.3, 3u = 1.0); Research is 2.0. Subjects ticked SMCT count toward the SMCT average; every non-compliance subject counts toward GWA. Syncing again keeps your edits and only refreshes the source subjects.</p>
         </div>
       </section>
 
