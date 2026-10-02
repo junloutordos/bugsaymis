@@ -10,6 +10,8 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppTabs from '@/Components/AppTabs.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
+import { usePinConfirm } from '@/Composables/usePinConfirm.js'
+import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { isWithinScheduledWeek, watCountsFromCalendarDays } from '@/Utils/ClassRecord/watUtils.js'
 import Swal from 'sweetalert2'
 import {
@@ -28,6 +30,7 @@ import {
   BoltIcon,
   ClockIcon,
   ExclamationTriangleIcon,
+  PrinterIcon,
 } from '@heroicons/vue/24/outline'
 import AppDatePicker from '@/Components/AppDatePicker.vue'
 import ScoreGrid from './components/ScoreGrid.vue'
@@ -41,6 +44,8 @@ const props = defineProps({
   classRecord:        Object,
   isAdmin:            { type: Boolean, default: false },
   isMonitorView:      { type: Boolean, default: false },
+  hasPin:             { type: Boolean, default: false },
+  signoff:            { type: Object,  default: () => ({ stage: 'draft', canAuhCheck: false, canFinalCheck: false }) },
   gradingOptions:     { type: Array, default: () => [] },
   stanineLookup:      { type: Array, default: () => [] },
   isCurrentSY:        { type: Boolean, default: true },
@@ -1094,29 +1099,56 @@ async function unlockQuarter() {
 }
 
 // ── Workflow: submit / check ──────────────────────────────────────────────────
-async function submitRecord() {
-  const confirmed = await confirmAction({
-    title: 'Submit for Review?',
-    text: 'The class record will be locked for editing and sent to the Academic Unit Head for review.',
-    confirmText: 'Yes, Submit',
-  })
-  if (!confirmed) return
+const { showPinModal, requestPin, confirmPin, cancelPin } = usePinConfirm()
+const signing = ref(false)
 
+// Every sign-off asks for the signer's PIN (if they have one) and posts it with the action.
+async function postSignoff(routeName, pin, failMessage) {
+  signing.value = true
   try {
-    await axios.post(route('class-records.submit', props.classRecord.id))
+    await axios.post(route(routeName, props.classRecord.id), { pin })
     router.reload()
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to submit.', 'error')
+    Swal.fire('Error', err.response?.data?.errors?.pin?.[0] ?? err.response?.data?.message ?? failMessage, 'error')
+  } finally {
+    signing.value = false
   }
 }
 
-async function checkRecord() {
-  try {
-    await axios.post(route('class-records.check', props.classRecord.id))
-    router.reload()
-  } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to mark as checked.', 'error')
+async function submitRecord() {
+  const confirmed = await confirmAction({
+    title: 'Submit for Review?',
+    text: 'The class record will be signed, locked for editing, and sent to the Academic Unit Head for review.',
+    confirmText: 'Yes, Submit',
+  })
+  if (!confirmed) return
+  requestPin((pin) => postSignoff('class-records.submit', pin, 'Failed to submit.'))
+}
+
+function checkAsUnitHead() {
+  requestPin((pin) => postSignoff('class-records.check-auh', pin, 'Failed to check as Academic Unit Head.'))
+}
+
+function checkRecord() {
+  requestPin((pin) => postSignoff('class-records.check', pin, 'Failed to mark as checked.'))
+}
+
+// Print = the same server-rendered PDF, sent to the browser's print dialog via a hidden same-origin iframe.
+function printQuarter() {
+  const url = route('class-records.quarters.pdf', { classRecord: props.classRecord.id, q: activeQuarter.value })
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;'
+  frame.onload = () => {
+    try {
+      frame.contentWindow.focus()
+      frame.contentWindow.print()
+    } catch {
+      window.open(url, '_blank')   // fallback: open the PDF and print from its viewer
+    }
+    setTimeout(() => frame.remove(), 60000)
   }
+  frame.src = url
+  document.body.appendChild(frame)
 }
 
 // ── Change grading option ────────────────────────────────────────────────────
@@ -1262,12 +1294,17 @@ async function saveQuarterOption() {
           <AppButton variant="secondary" as="a" :href="route('class-records.export', classRecord.id)">
             <ArrowDownTrayIcon class="h-4 w-4" /> Export All
           </AppButton>
-          <AppButton v-if="classRecord.status === 'draft' && isCurrentSY" @click="submitRecord">
+          <AppButton v-if="classRecord.status === 'draft' && isCurrentSY && !isMonitorView" @click="submitRecord">
             Submit for Review
           </AppButton>
-          <AppButton v-if="classRecord.status === 'submitted' && isAdmin" variant="success" @click="checkRecord">
+          <AppButton v-if="signoff.canAuhCheck" variant="success" @click="checkAsUnitHead">
+            <CheckCircleIcon class="h-4 w-4" /> Check as Academic Unit Head
+          </AppButton>
+          <AppButton v-if="signoff.canFinalCheck" variant="success" @click="checkRecord">
             <CheckCircleIcon class="h-4 w-4" /> Mark as Checked
           </AppButton>
+          <AppBadge v-if="signoff.stage === 'awaiting_auh'" color="amber">Awaiting Academic Unit Head</AppBadge>
+          <AppBadge v-else-if="signoff.stage === 'awaiting_cid'" color="amber">Awaiting CID Chief</AppBadge>
         </template>
       </AppPageHeader>
 
@@ -1341,6 +1378,10 @@ async function saveQuarterOption() {
             class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 px-2 py-1 rounded hover:bg-slate-50">
             <ArrowDownTrayIcon class="h-3.5 w-3.5" /> PDF Q{{ activeQuarter }}
           </a>
+          <button type="button" @click="printQuarter"
+            class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 px-2 py-1 rounded hover:bg-slate-50">
+            <PrinterIcon class="h-3.5 w-3.5" /> Print Q{{ activeQuarter }}
+          </button>
         </div>
 
         <div class="px-4 pt-1">
@@ -1925,6 +1966,16 @@ async function saveQuarterOption() {
       </AppButton>
     </template>
   </AppModal>
+
+  <!-- Sign-off PIN (submit / AUH check / final check) -->
+  <DigitalSignaturePin
+    :show="showPinModal"
+    :has-pin="hasPin"
+    :loading="signing"
+    confirm-label="Sign & Continue"
+    @confirm="confirmPin"
+    @cancel="cancelPin"
+  />
 
   <!-- Section assessment calendar -->
   <SectionAssessmentCalendar

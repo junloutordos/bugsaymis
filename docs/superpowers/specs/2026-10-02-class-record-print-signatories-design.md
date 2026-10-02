@@ -64,7 +64,7 @@ New `App\Services\ClassRecord\ClassRecordFooterBuilder::build(ClassRecord, Class
 
 - `ClassRecordPdfService`: after the grid, render signatories → certifications → legend (Blade partial or builder method), wrapped so the block does not split across pages (mPDF `page-break-inside: avoid`). The existing stanine legend moves after it. Compliance-mode PDF gets the same footer.
 - Signature images + "✓ Digitally Signed" markers + verification QR, following the ALP pattern; no purple/indigo, no template-look decoration (house rule for documents).
-- **Print:** `class-records.quarters.pdf` accepts `?print=1`, adding `$mpdf->SetJS('print();')`. A "Print Q#" button opens it in a new tab. Print output is byte-identical to the PDF apart from the auto-print JS.
+- **Print:** client-side. A "Print Q#" button loads the existing quarter PDF URL into a hidden same-origin iframe and calls `contentWindow.print()` (fallback: open the PDF in a new tab). No server change; print output is identical to the PDF. (PDF-embedded JS via mPDF `SetJS` was rejected as unreliable in browser PDF viewers.)
 
 ### 4.5 Excel
 

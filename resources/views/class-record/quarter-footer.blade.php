@@ -51,7 +51,7 @@
             @foreach ($activities->chunk($perColumn) as $chunk)
                 <td style="width:30%; vertical-align:top; padding-right:10px;">
                     <table style="border-collapse:collapse; width:100%;">
-                        <tr style="font-weight:bold;"><td style="padding-right:6px;">Activity</td><td style="padding-right:6px;">Title</td><td>Date</td></tr>
+                        <tr><td style="padding-right:6px; font-weight:bold;">Activity</td><td style="padding-right:6px; font-weight:bold;">Title</td><td style="font-weight:bold;">Date</td></tr>
                         @foreach ($chunk as $act)
                             <tr><td style="padding-right:6px;">{{ $act['label'] }}</td><td style="padding-right:6px;">{{ $act['title'] }}</td><td>{{ $act['date'] }}</td></tr>
                         @endforeach
