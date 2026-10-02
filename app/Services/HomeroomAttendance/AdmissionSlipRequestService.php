@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Services\HomeroomAttendance;
+
+use App\Models\HomeroomAttendance\AdmissionSlipRequest;
+use App\Models\Student;
+use App\Models\User;
+use App\Services\NotificationService;
+
+class AdmissionSlipRequestService
+{
+    public const REGISTRAR_PERMISSION = 'homeroom-attendance.admission-slip.issue';
+
+    public function __construct(
+        private AdmissionSlipService $slips,
+        private AdmissionSlipDocumentStore $documents,
+    ) {
+    }
+
+    /** @param array<int,string> $itemKeys keys from AdmissionSlipService::pendingForStudent */
+    public function submit(int $studentId, array $itemKeys, string $reason, ?string $attachmentType, ?string $documentBase64): AdmissionSlipRequest
+    {
+        $itemKeys = array_values(array_unique($itemKeys));
+        abort_if($itemKeys === [], 422, 'Select at least one attendance item.');
+
+        $enrollment = $this->slips->currentEnrollment($studentId);
+        abort_if(! $enrollment, 422, 'You are not enrolled in the current school year.');
+
+        $available = $this->slips->pendingForStudent($studentId)->keyBy('item_key');
+        $items = [];
+        foreach ($itemKeys as $key) {
+            $item = $available->get($key);
+            abort_if(! $item, 422, 'One or more selected items no longer need a slip.');
+            abort_if($item['request_status'] === 'pending', 422, 'One or more selected items already have a pending request.');
+            $items[] = [
+                'type' => $item['type'],
+                'reference_id' => $item['reference_id'],
+                'date' => $item['date'],
+                'infraction_type' => $item['infraction_type'],
+            ];
+        }
+
+        // Validate + store the document only after every cheap check passed (no orphaned S3 objects on a 422).
+        $path = $documentBase64 ? $this->documents->store($documentBase64, $studentId) : null;
+
+        $request = AdmissionSlipRequest::create([
+            'student_id' => $studentId,
+            'section_id' => $enrollment->section_id,
+            'school_year_id' => $enrollment->school_year_id,
+            'items' => $items,
+            'reason' => $reason,
+            'attachment_type' => $attachmentType,
+            'supporting_document_path' => $path,
+            'status' => 'pending',
+        ]);
+
+        $this->notifyRegistrars($request);
+
+        return $request;
+    }
+
+    public function cancel(AdmissionSlipRequest $request, int $studentId): void
+    {
+        abort_unless($request->student_id === $studentId, 404);
+        abort_unless($request->status === 'pending', 422, 'Only pending requests can be cancelled.');
+
+        $request->update(['status' => 'cancelled']);
+    }
+
+    private function notifyRegistrars(AdmissionSlipRequest $request): void
+    {
+        $student = Student::find($request->student_id);
+        $name = $student ? trim("{$student->lastname}, {$student->firstname}") : 'A student';
+        $count = count($request->items);
+
+        $registrars = User::where('status', '<>', 'inactive')
+            ->whereIn('id', fn ($q) => $q->select('role_user.user_id')->from('role_user')
+                ->join('permission_role', 'permission_role.role_id', '=', 'role_user.role_id')
+                ->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')
+                ->where('permissions.name', self::REGISTRAR_PERMISSION))
+            ->get();
+
+        foreach ($registrars as $user) {
+            NotificationService::notifyUser(
+                user: $user,
+                requestType: 'Class Admission Slip Request',
+                referenceNo: 'Request #'.$request->id,
+                newStatus: 'Pending',
+                url: route('homeroom-attendance.admission-slips.index', ['section' => $request->section_id]),
+                remarks: "{$name} — {$count} item(s)",
+            );
+        }
+    }
+}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\HomeroomAttendance;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\Section;
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Services\HomeroomAttendance\AdmissionSlipDocumentStore;
 use App\Services\HomeroomAttendance\AdmissionSlipPdfService;
 use App\Services\HomeroomAttendance\AdmissionSlipService;
 use App\Services\HomeroomAttendance\RosterService;
@@ -17,11 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AdmissionSlipController extends Controller
 {
     /** Extension → Content-Type allowlist for supporting documents — no SVG/HTML, ever. */
-    private const DOCUMENT_TYPES = [
-        'pdf' => 'application/pdf',
-        'png' => 'image/png',
-        'jpg' => 'image/jpeg',
-    ];
+    private const DOCUMENT_TYPES = AdmissionSlipDocumentStore::TYPES;
 
     public function __construct(
         private AdmissionSlipService $slips,
@@ -173,16 +170,6 @@ class AdmissionSlipController extends Controller
 
     private function storeDocument(string $dataUri, int $studentId): string
     {
-        [, $base64] = str_contains($dataUri, ',') ? explode(',', $dataUri, 2) : [null, $dataUri];
-        $imageData = base64_decode($base64);
-
-        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer($imageData);
-        $extension = array_search($mimeType, self::DOCUMENT_TYPES, true);
-        abort_unless($extension, 422, 'Unsupported file type. Only PDF, PNG, and JPEG are allowed.');
-
-        $s3Key = 'homeroom-attendance/admission-slips/'.$studentId.'/'.uniqid('doc_', true).'.'.$extension;
-        Storage::disk('s3')->put($s3Key, $imageData);
-
-        return $s3Key;
+        return app(AdmissionSlipDocumentStore::class)->store($dataUri, $studentId);
     }
 }
