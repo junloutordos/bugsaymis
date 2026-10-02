@@ -31,7 +31,7 @@
 - Dev artisan: `cd /Users/junlou/bugsaymis-docker && docker compose exec php bash -c "cd /var/www/html/bugsaymis && php artisan COMMAND"`. Run tests with `OTEL_SDK_DISABLED=true php artisan test --filter=...` inside the same wrapper. The shared `bugsaymis_test` DB must never be dropped; on lock contention poll `SHOW PROCESSLIST` and retry.
 - Before every commit run `git status --short` (another session may share the working tree) and `git branch --show-current` (must be `devoct2026`).
 - Grade scale: 1.0 best, 5.0 worst. TRUNC (floor), never round, for SMCT/GWA (3 dp; display 2 dp).
-- Defaults (all admin-editable): Director's List = `trunc(GWA,2)` ≤ 1.50 and unexcused points ≤ 7; Meeting the Standard = GWA ≤ 2.25 and unexcused points ≤ 7; "lower than standard" = GWA or SMCT > 2.25; low grade = numeric grade ≥ 2.75; Probationary at 8; Termination at 13.
+- Defaults (all admin-editable): Director's List = `trunc(GWA,2)` ≤ 1.50 and unexcused points ≤ 7; Meeting the Standard = GWA ≤ 2.25 and unexcused points ≤ 7; "lower than standard" = GWA or SMCT > 2.25; low grade = numeric grade > 2.75 (2.76 up to 5.0); Probationary at 8; Termination at 13.
 - Guidance data is confidential: only metadata (never `concern`, `description`, `intervention`, `counselor_notes`, `difficulties_presented`) may enter the view model, snapshot, PDF or Excel.
 - Template tardy/cutting/absence weights: 0.2 / 0.5 / 1.0 (from `AttendanceSetting`).
 
@@ -567,9 +567,10 @@ class ScmComputeServiceTest extends TestCase
         $this->assertFalse($this->c->isBelowStandard(null, $this->rules));
     }
 
-    public function test_low_grade_is_numerically_at_or_above_threshold(): void
+    public function test_low_grade_is_strictly_worse_than_2_75(): void
     {
-        $this->assertTrue($this->c->isLowGrade(2.75, $this->rules));
+        $this->assertFalse($this->c->isLowGrade(2.75, $this->rules));              // "2.75 or below" means 2.76 up to 5.0 are low
+        $this->assertTrue($this->c->isLowGrade(2.76, $this->rules));
         $this->assertTrue($this->c->isLowGrade(3.0, $this->rules));
         $this->assertFalse($this->c->isLowGrade(2.5, $this->rules));
         $this->assertFalse($this->c->isLowGrade(null, $this->rules));
@@ -728,7 +729,7 @@ class ScmComputeService
 
     public function isLowGrade(?float $grade, ScmRules $rules): bool
     {
-        return $grade !== null && $grade >= $rules->get('low_grade_threshold');
+        return $grade !== null && $grade > $rules->get('low_grade_threshold');
     }
 
     /** "Lower than 2.25" on the 1.0-best scale = numerically greater; used for both GWA and SMCT. */
@@ -2187,7 +2188,7 @@ class ScmDataCollectorTest extends TestCase
         $this->addSubjectItem('MATH 1', 'math 1');
         $a = $this->makeScmStudent('ALPHA', 'Al', 'M');
         $this->enrollScm($a);
-        $this->makeScmClassRecord('Math 1', [$a => 45]);                              // 45% → a failing GE (> 2.75)
+        $this->makeScmClassRecord('Math 1', [$a => 45]);                              // 45% → a failing GE (> 2.75, so a low grade)
 
         $s = $this->collect()['students'][0];
 
@@ -2561,7 +2562,7 @@ class AttendanceDocumentsTest extends TestCase
         $this->assertSame([0, 1], [$below['male'], $below['female']]);               // s3 GWA 2.5; s4 (null) is neither meeting nor below
         $this->assertSame(1, $this->row($p, 'below_city')['total']);
 
-        $this->assertSame(1, $this->row($p, 'low_grades')['total']);                 // s3 MATH 3.0 ≥ 2.75
+        $this->assertSame(1, $this->row($p, 'low_grades')['total']);                 // s3 MATH 3.0 > 2.75
         $this->assertSame([1, 1], [$this->row($p, 'perfect')['male'], $this->row($p, 'perfect')['female']]);
         $this->assertSame(1, $this->row($p, 'tardy_unexcused')['male']);
         $this->assertSame(0, $this->row($p, 'tardy_excused')['total']);
@@ -3174,7 +3175,7 @@ class AcademicDocuments
         return ['entries' => $entries, 'none' => $entries === []];
     }
 
-    /** @return array<string,array> label => grade entry, for numeric (non-compliance) subjects at or worse than the low-grade threshold */
+    /** @return array<string,array> label => grade entry, for numeric (non-compliance) subjects strictly worse than the low-grade threshold (2.75) */
     private function lowGrades(array $student, ScmRules $rules): array
     {
         return array_filter(
@@ -4702,7 +4703,7 @@ const ruleLabels = {
   directors_list_gwa: ["Director's List — GWA (truncated) at or better than", '1.50'],
   standard_gwa: ['Meeting the standard — GWA/SMCT at or better than', '2.25'],
   max_unexcused: ['Maximum unexcused points for Director\'s List / standard', '7'],
-  low_grade_threshold: ['Low grade — subject grade at or worse than', '2.75'],
+  low_grade_threshold: ['Low grade — subject grade worse than', '2.75'],
   probation_at: ['Probationary from unexcused points', '8'],
   termination_at: ['Termination from unexcused points', '13'],
 }

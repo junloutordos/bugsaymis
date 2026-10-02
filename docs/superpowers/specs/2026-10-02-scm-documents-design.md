@@ -90,6 +90,6 @@ Controllers thin, return `Inertia::render`, authorize via middleware/`$this->aut
 Roster = `student_enrollments` via the homeroom `RosterService` (not `section_students`); adviser scope = `AdvisoryScheduleScopeService` (a grade-wide coordinator can view but not edit); one generic table spec (`ScmDocumentTables`) feeds the screen, PDF and Excel. See the implementation plan's "Deviations" list.
 
 ## 11. Open items to confirm during implementation
-- Low grade is taken as numeric grade ≥ 2.75 (template: "2.75 or below" on a scale where 1.0 is best) — confirm with the Registrar. Confirm the 7-unexcused cap also applies to the Director's List (the workbook states it only for "Meeting the Standard").
+- RESOLVED by the user: a low grade is a numeric grade above 2.75 (2.76 up to 5.0); the 7-unexcused cap applies to both the Director's List and Meeting the Standard.
 - Whether `students.schocat` codes map cleanly to City/Regional for all rows (derive via `shortScholarCode`).
 - Source of "underlying reasons" for tardies/absences beyond admission-slip `reason` / record `remarks`.
