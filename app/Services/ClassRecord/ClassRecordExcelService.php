@@ -19,7 +19,10 @@ class ClassRecordExcelService
 {
     private const QUARTER_LABELS = ['First', 'Second', 'Third', 'Fourth'];
 
-    public function __construct(private readonly GradeComputationService $grader) {}
+    public function __construct(
+        private readonly GradeComputationService $grader,
+        private readonly ClassRecordFooterBuilder $footer,
+    ) {}
 
     // ── Public entry points ───────────────────────────────────────────────────
 
@@ -344,32 +347,9 @@ class ClassRecordExcelService
             }
         }
 
-        // ── Signature block (footer) ──────────────────────────────────────────
+        // ── Template footer: signatories, certifications, legend ─────────────
         $footerRow = 13 + $students->count() + 3;
-        $ws->setCellValue("A{$footerRow}", 'Prepared by:');
-        $ws->setCellValue("D{$footerRow}", 'Checked by:');
-        $ws->setCellValue("G{$footerRow}", 'Approved by:');
-        $ws->setCellValue('A'.($footerRow + 2), $classRecord->teacher?->name ?? '');
-        $ws->setCellValue('A'.($footerRow + 3), $classRecord->teacher?->position ?? 'Subject Teacher');
-        $ws->getStyle("A{$footerRow}")->getFont()->setBold(true);
-        $ws->getStyle("D{$footerRow}")->getFont()->setBold(true);
-        $ws->getStyle("G{$footerRow}")->getFont()->setBold(true);
-
-        // Activity log — assessment titles and dates
-        $logRow = $footerRow + 6;
-        $ws->setCellValue("A{$logRow}", 'Assessment Log:');
-        $ws->getStyle("A{$logRow}")->getFont()->setBold(true);
-        $logRow++;
-        foreach ($categories as $cat) {
-            $cc = $catCols[$cat->id];
-            foreach ($cc['assmnts'] as $i => $a) {
-                $label = $cat->code.$a->assessment_number.': '.$a->title;
-                $dates = $a->activityDateStrings();
-                $date = $dates->isNotEmpty() ? ' ('.$dates->implode(', ').')' : '';
-                $ws->setCellValue("A{$logRow}", $label.$date);
-                $logRow++;
-            }
-        }
+        $this->writeFooter($ws, $footerRow, $this->footer->build($classRecord, $this->quarterFor($classRecord, $quarter)));
 
         // ── Column widths ─────────────────────────────────────────────────────
         $ws->getColumnDimension('A')->setWidth(6);
@@ -600,32 +580,12 @@ class ClassRecordExcelService
         }
 
         $footerRow = 13 + $students->count() + 3;
-        $ws->setCellValue("A{$footerRow}", 'Prepared by:');
-        $ws->setCellValue("D{$footerRow}", 'Checked by:');
-        $ws->setCellValue("G{$footerRow}", 'Approved by:');
-        $ws->setCellValue('A'.($footerRow + 2), $classRecord->teacher?->name ?? '');
-        $ws->setCellValue('A'.($footerRow + 3), $classRecord->teacher?->position ?? 'Subject Teacher');
-        $ws->getStyle("A{$footerRow}")->getFont()->setBold(true);
-        $ws->getStyle("D{$footerRow}")->getFont()->setBold(true);
-        $ws->getStyle("G{$footerRow}")->getFont()->setBold(true);
-
-        $logRow = $footerRow + 6;
-        $ws->setCellValue("A{$logRow}", 'Compliance Rule: Pass threshold '.round($passThreshold * 100)."% — {$passLabel} / {$failLabel}");
-        $ws->getStyle("A{$logRow}")->getFont()->setBold(true);
-        $logRow += 2;
-        $ws->setCellValue("A{$logRow}", 'Activity Log:');
-        $ws->getStyle("A{$logRow}")->getFont()->setBold(true);
-        $logRow++;
-        foreach ($categories as $cat) {
-            $cc = $catCols[$cat->id];
-            foreach ($cc['assmnts'] as $i => $a) {
-                $label = $cat->code.$a->assessment_number.': '.$a->title;
-                $dates = $a->activityDateStrings();
-                $date = $dates->isNotEmpty() ? ' ('.$dates->implode(', ').')' : '';
-                $ws->setCellValue("A{$logRow}", $label.$date);
-                $logRow++;
-            }
-        }
+        $this->writeFooter(
+            $ws,
+            $footerRow,
+            $this->footer->build($classRecord, $this->quarterFor($classRecord, $quarter)),
+            'Compliance Rule: Pass threshold '.round($passThreshold * 100)."% — {$passLabel} / {$failLabel}",
+        );
 
         $ws->getColumnDimension('A')->setWidth(6);
         $ws->getColumnDimension('B')->setWidth(20);
@@ -638,6 +598,101 @@ class ClassRecordExcelService
         }
 
         $ws->freezePane('F13');
+    }
+
+    /** The quarter row for a sheet; an unsaved stand-in when it was never created so the footer still builds. */
+    private function quarterFor(ClassRecord $classRecord, int $quarter): ClassRecordQuarter
+    {
+        return $classRecord->quarters->firstWhere('quarter', $quarter)
+            ?? new ClassRecordQuarter(['class_record_id' => $classRecord->id, 'quarter' => $quarter]);
+    }
+
+    /**
+     * Template footer under the grid: signatories with date lines, the two
+     * certifications, then the legend and Activity/Title/Date list. Mirrors
+     * the layout of the Class Record Template workbooks (names at B/H/P,
+     * legend at C/D, activity columns at I/K/Q and T/V/AB). Text only —
+     * signature images and the QR live in the PDF; Excel gets a
+     * "Digitally signed" note and the verification URL.
+     */
+    private function writeFooter(Worksheet $ws, int $row, array $footer, ?string $extraLine = null): int
+    {
+        $cols = ['prepared' => 'B', 'auh' => 'H', 'cid' => 'P'];
+        $bold = fn (string $cell) => $ws->getStyle($cell)->getFont()->setBold(true);
+
+        $ws->setCellValue("B{$row}", 'Prepared by:');
+        $ws->setCellValue("F{$row}", 'Checked by:');
+        $bold("B{$row}");
+        $bold("F{$row}");
+
+        $nameRow = $row + 2;
+        foreach ($footer['signatories'] as $s) {
+            $c = $cols[$s['key']];
+            $ws->setCellValue("{$c}{$nameRow}", $s['name']);
+            $bold("{$c}{$nameRow}");
+            $ws->setCellValue($c.($nameRow + 1), $s['position']);
+            $r = $nameRow + 2;
+            if ($s['signed']) {
+                $ws->setCellValue("{$c}{$r}", 'Digitally signed'.($s['signed_at'] ? ' · '.$s['signed_at'] : ''));
+                $r++;
+            }
+            foreach ($s['dates'] as $d) {
+                $ws->setCellValue("{$c}{$r}", trim($d['label'].' '.$d['value']));
+                $r++;
+            }
+        }
+        $row = $nameRow + 7;
+
+        if ($footer['has_signature']) {
+            $ws->setCellValue("B{$row}", 'Verify authenticity: '.$footer['verify_url']);
+            $row++;
+        }
+        $row++;
+
+        foreach ($footer['certifications'] as $i => $text) {
+            $ws->setCellValue("B{$row}", chr(97 + $i).'. '.$text);
+            $ws->mergeCells("B{$row}:AC{$row}");
+            $ws->getStyle("B{$row}")->getAlignment()->setWrapText(true);
+            $ws->getRowDimension($row)->setRowHeight($i === 0 ? 16 : 30);
+            $row++;
+        }
+        $row++;
+
+        $legendTop = $row;
+        $ws->setCellValue("B{$row}", 'Legend:');
+        $bold("B{$row}");
+        $r = $row;
+        foreach ($footer['legend']['abbreviations'] as $a) {
+            $ws->setCellValue("C{$r}", $a['abbr']);
+            $ws->setCellValue("D{$r}", $a['meaning']);
+            $r++;
+        }
+
+        $activities = $footer['legend']['activities'];
+        $half = (int) max(1, ceil(count($activities) / 2));
+        foreach ([[0, ['I', 'K', 'Q']], [1, ['T', 'V', 'AB']]] as [$chunkIdx, [$cLabel, $cTitle, $cDate]]) {
+            $ws->setCellValue("{$cLabel}{$legendTop}", 'Activity');
+            $ws->setCellValue("{$cTitle}{$legendTop}", 'Title');
+            $ws->setCellValue("{$cDate}{$legendTop}", 'Date');
+            $bold("{$cLabel}{$legendTop}:{$cDate}{$legendTop}");
+            $rr = $legendTop + 1;
+            foreach (array_slice($activities, $chunkIdx * $half, $half) as $act) {
+                $ws->setCellValue("{$cLabel}{$rr}", $act['label']);
+                $ws->setCellValue("{$cTitle}{$rr}", $act['title']);
+                $ws->setCellValue("{$cDate}{$rr}", $act['date']);
+                $rr++;
+            }
+            $r = max($r, $rr);
+        }
+
+        if ($extraLine !== null) {
+            $r++;
+            $ws->setCellValue("B{$r}", $extraLine);
+            $bold("B{$r}");
+            $r++;
+        }
+
+        return $r;
     }
 
     // ── STANINE sheet ─────────────────────────────────────────────────────────

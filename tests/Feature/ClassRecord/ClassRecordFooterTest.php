@@ -203,4 +203,105 @@ class ClassRecordFooterTest extends TestCase
         $html = $pdf->footerHtml($record->fresh(), \App\Models\ClassRecord\ClassRecordQuarter::where('class_record_id', $record->id)->first());
         $this->assertStringNotContainsString('General Equivalent', $html);   // GE/AE/TW% don't apply to compliance mode
     }
+
+    private function sheetText(string $path): string
+    {
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+        $text = [];
+        foreach ($book->getAllSheets() as $sheet) {
+            foreach ($sheet->toArray(null, false, false, false) as $row) {
+                foreach ($row as $v) {
+                    if ($v !== null && $v !== '') {
+                        $text[] = (string) $v;
+                    }
+                }
+            }
+        }
+
+        return implode("\n", $text);
+    }
+
+    public function test_excel_quarter_has_the_template_footer(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+        $quarter = $this->makeQuarter($record);
+        ClassRecordAssessment::create([
+            'class_record_quarter_id' => $quarter->id, 'grading_category_id' => $this->category->id,
+            'assessment_type' => 'formative', 'is_graded' => true, 'is_major' => false,
+            'assessment_number' => 1, 'title' => 'Module 1', 'activity_date' => '2025-08-11',
+            'max_score' => 10, 'sort_order' => 1,
+        ]);
+
+        $path = app(\App\Services\ClassRecord\ClassRecordExcelService::class)->exportQuarter($record->fresh(), 1);
+        $text = $this->sheetText($path);
+
+        foreach (['Prepared by:', 'Checked by:', 'Subject Teacher', 'Academic Unit Head',
+            'Curriculum and Instruction Division Chief', 'Date submitted:', 'Date received:', 'Date checked:',
+            'BOT approved Curriculum Guide', 'Legend:', 'Activity', 'Module 1'] as $needle) {
+            $this->assertStringContainsString($needle, $text, $needle);
+        }
+        $this->assertStringNotContainsString('Approved by:', $text);
+        $this->assertStringNotContainsString('Assessment Log:', $text);
+    }
+
+    public function test_excel_footer_marks_signed_stages_and_gives_the_verify_url(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+        $this->makeQuarter($record);
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+
+        $text = $this->sheetText(app(\App\Services\ClassRecord\ClassRecordExcelService::class)->exportQuarter($record->fresh(), 1));
+
+        $this->assertStringContainsString('Digitally signed', $text);
+        $this->assertStringContainsString('/verify/doc/class-record/'.$record->id, $text);
+    }
+
+    public function test_export_all_puts_the_footer_on_every_quarter_sheet(): void
+    {
+        $record = $this->makeRecord(User::factory()->create());
+        foreach ([1, 2, 3, 4] as $q) {
+            $this->makeQuarter($record, $q);
+        }
+
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::load(app(\App\Services\ClassRecord\ClassRecordExcelService::class)->exportAll($record->fresh()));
+
+        $withFooter = collect($book->getAllSheets())->filter(
+            fn ($s) => str_contains(json_encode($s->toArray(null, false, false, false)), 'BOT approved Curriculum Guide')
+        );
+        $this->assertCount(4, $withFooter);
+    }
+
+    public function test_excel_exports_for_a_quarter_row_that_does_not_exist_yet_do_not_crash(): void
+    {
+        $record = $this->makeRecord(User::factory()->create());   // no quarter rows at all
+
+        $text = $this->sheetText(app(\App\Services\ClassRecord\ClassRecordExcelService::class)->exportQuarter($record->fresh(), 1));
+
+        $this->assertStringContainsString('Prepared by:', $text);
+    }
+
+    public function test_compliance_mode_excel_has_the_footer_and_keeps_the_compliance_rule_line(): void
+    {
+        $option = \App\Models\ClassRecord\GradingOption::create([
+            'name' => 'Compliance', 'is_active' => true, 'grading_mode' => 'compliance',
+            'compliance_pass_threshold' => 0.75, 'compliance_pass_label' => 'Completed', 'compliance_fail_label' => 'Not Completed',
+        ]);
+        \App\Models\ClassRecord\GradingCategory::create([
+            'grading_option_id' => $option->id, 'name' => 'Activities', 'code' => 'ACT',
+            'weight' => 1.0, 'max_assessments' => 10, 'sort_order' => 1,
+        ]);
+        $record = $this->makeRecord(User::factory()->create());
+        $record->update(['grading_option_id' => $option->id]);
+        \App\Models\ClassRecord\ClassRecordQuarter::create([
+            'class_record_id' => $record->id, 'grading_option_id' => $option->id, 'quarter' => 1, 'is_locked' => false,
+        ]);
+
+        $text = $this->sheetText(app(\App\Services\ClassRecord\ClassRecordExcelService::class)->exportQuarter($record->fresh(), 1));
+
+        $this->assertStringContainsString('BOT approved Curriculum Guide', $text);
+        $this->assertStringContainsString('Compliance Rule: Pass threshold 75%', $text);
+        $this->assertStringNotContainsString('Approved by:', $text);
+    }
 }
