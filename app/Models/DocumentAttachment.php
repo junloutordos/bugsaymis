@@ -16,6 +16,8 @@ class DocumentAttachment extends Model
         'gdrive_file_id',
         'gdrive_link',
         'mime_type',
+        'kind',
+        'routing_slip_id',
         'file_size',
         'uploaded_by',
     ];

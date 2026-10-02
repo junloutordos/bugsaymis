@@ -13,16 +13,18 @@ use App\Models\DocumentRouting;
 use App\Models\DocumentType;
 use App\Models\User;
 use App\Services\GoogleDriveService;
+use App\Services\DocumentTracking\RoutingSlipService;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class DocumentTrackingController extends Controller
 {
-    public function __construct(private GoogleDriveService $drive) {}
+    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips) {}
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -59,8 +61,9 @@ class DocumentTrackingController extends Controller
             'document_type'    => $doc->documentType?->only('id', 'name', 'code', 'lead_time_hours', 'routing_type'),
             'creator'          => $doc->creator?->only('id', 'name'),
             'current_holder'   => $doc->currentHolder?->only('id', 'name'),
-            'attachments'      => $doc->attachments->map(fn($a) => [
+            'attachments'      => $this->visibleAttachments($doc, Auth::user())->map(fn($a) => [
                 'id'            => $a->id,
+                'kind'          => $a->kind ?? 'scan',
                 'file_name'     => $a->file_name,
                 'mime_type'     => $a->mime_type,
                 'file_size'     => $a->file_size,
@@ -79,6 +82,7 @@ class DocumentTrackingController extends Controller
                 'remarks'         => $r->remarks,
                 'return_reason'   => $r->return_reason,
                 'is_terminal'     => $r->is_terminal,
+                'stage'           => $r->stage,
                 'received_at'     => $r->received_at?->toISOString(),
                 'action_taken_at' => $r->action_taken_at?->toISOString(),
                 'reviewed_at'     => $r->reviewed_at?->toISOString(),
@@ -132,10 +136,42 @@ class DocumentTrackingController extends Controller
             return true;
         }
 
+        // Staged external flow: recipients finish their own step via Review & Process; the
+        // document completes when the last one is done (so no document-level close here).
+        if ($document->routings()->whereNotNull('stage')->exists()) {
+            return false;
+        }
+
         return $document->routings()
             ->where('receiver_id', $user->id)
             ->whereIn('status', ['Pending', 'Received', 'Action Taken'])
             ->exists();
+    }
+
+    /**
+     * A person who only holds a "recipient" step (and is not the creator / admin / OCD / Records)
+     * receives the merged Routing Packet instead of the individual source scans.
+     */
+    private function restrictedToPacket(Document $doc, ?User $user): bool
+    {
+        if (! $user || $doc->created_by === $user->id
+            || $user->hasPermission('documents.approve')
+            || $user->hasAnyRole(['OCD', 'Records', 'Administrator'])) {
+            return false;
+        }
+        $mine = $doc->routings()->where('receiver_id', $user->id)->pluck('stage');
+        if ($mine->isEmpty() || $mine->contains(fn($st) => $st !== 'recipient')) {
+            return false;
+        }
+        return $doc->attachments()->where('kind', 'packet')->exists();
+    }
+
+    private function visibleAttachments(Document $doc, ?User $user)
+    {
+        $all = $doc->attachments;
+        return $this->restrictedToPacket($doc, $user)
+            ? $all->where('kind', 'packet')->values()
+            : $all->values();
     }
 
     private function dtsFolder(): string
@@ -263,9 +299,10 @@ class DocumentTrackingController extends Controller
                             'sender_id'    => $user->id,
                             'receiver_id'  => $ocd->id,
                             'status'       => 'Pending',
-                            'instructions' => 'Please review and provide comments. Forward back to Records Office after review.',
+                            'instructions' => 'Please review and write your action/instructions on the Routing Slip (PSHS-00-F-RMU-01). Record it in the system with the scanned slip and return to Records.',
                             'due_at'       => now()->addHours($docType->lead_time_hours),
                             'is_terminal'  => false,
+                            'stage'        => 'ocd_review',
                         ]);
                     }
                     $doc->update(['current_holder_id' => $ocdUsers->first()->id]);
@@ -281,6 +318,7 @@ class DocumentTrackingController extends Controller
                         'instructions' => 'No OCD user found. Please route manually.',
                         'received_at'  => now(),
                         'is_terminal'  => false,
+                        'stage'        => 'records_dispatch',
                     ]);
                     $doc->update(['current_holder_id' => $user->id]);
                 }
@@ -357,6 +395,7 @@ class DocumentTrackingController extends Controller
                     'document_id'   => $document->id,
                     'file_name'     => $data['scan_filename'] ?? $document->tracking_no . '.pdf',
                     'mime_type'     => $mime,
+                    'kind'          => 'scan',
                     'file_size'     => strlen($raw),
                     'gdrive_file_id'=> $result['file_id'],
                     'gdrive_link'   => $result['link'],
@@ -457,7 +496,22 @@ class DocumentTrackingController extends Controller
             $document->documentType?->routing_type === 'manual'
         );
 
+        $slip = $this->slips->latestSlip($document);
+
         return Inertia::render('DocumentTracking/Show', [
+            'slipActions'           => RoutingSlipService::ACTIONS,
+            'routingSlip'           => $slip ? [
+                'id'           => $slip->id,
+                'actions'      => $slip->actions ?? [],
+                'instructions' => $slip->instructions,
+                'due_date'     => $slip->due_date?->toDateString(),
+                'recorded_by'  => $slip->recorder?->name,
+                'recorded_at'  => $slip->created_at?->toISOString(),
+                'scan_count'   => $slip->attachments()->count(),
+            ] : null,
+            'canPrintSlip'          => $document->origin_type === 'external' && (
+                $isAdmin || $document->created_by === $user->id || $user->hasAnyRole(['OCD', 'Records']) || (bool) $this->activeSlipRouting($document, $user)
+            ),
             'document'              => $this->formatDoc($document),
             'users'                 => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
             'offices'               => \App\Models\Office::orderBy('name')->get(['id', 'name']),
@@ -522,6 +576,9 @@ class DocumentTrackingController extends Controller
         abort_if(! in_array($routing->status, ['Pending', 'Received']), 422, 'Cannot review this step.');
         abort_if($routing->reviewed_at !== null, 422, 'Already reviewed.');
 
+        $stage      = $routing->stage;
+        $slipStage  = in_array($stage, ['ocd_review', 'records_dispatch'], true);
+
         $data = $request->validate([
             'decision'                 => 'required|in:return,forward,complete',
             'action_taken'             => 'nullable|string|max:2000',
@@ -529,7 +586,9 @@ class DocumentTrackingController extends Controller
             'return_target'            => 'required_if:decision,return|nullable|in:original,latest_action_taker,step',
             'return_target_routing_id' => 'required_if:return_target,step|nullable|exists:document_routings,id',
             'return_reason'            => 'required_if:decision,return|nullable|string|max:2000',
-            'forward_to'               => 'required_if:decision,forward|nullable|exists:users,id',
+            'forward_to'               => ($slipStage ? 'nullable' : 'required_if:decision,forward|nullable') . '|exists:users,id',
+            'forward_to_ids'           => 'nullable|array|max:50',
+            'forward_to_ids.*'         => 'integer|exists:users,id',
             'instructions'             => 'nullable|string|max:2000',
             'completion_notes'         => 'nullable|string|max:2000',
         ]);
@@ -537,23 +596,49 @@ class DocumentTrackingController extends Controller
         $doc = $routing->document()->with('documentType')->first();
 
         if ($data['decision'] === 'complete') {
+            abort_if($slipStage, 422, 'Forward this document instead of completing it.');
             $canComplete = $routing->is_terminal || $doc->documentType?->routing_type === 'manual';
             abort_if(! $canComplete, 403, 'You are not the final step in this routing chain.');
         }
 
-        DB::transaction(function () use ($data, $routing, $doc, $user) {
+        $packet = null;
+        if ($data['decision'] === 'forward' && $slipStage) {
+            if (! $this->slips->latestSlipHasScan($doc)) {
+                throw ValidationException::withMessages(['forward_to' => 'Record the Routing Slip (actions and signed scan) before forwarding.']);
+            }
+            if ($stage === 'records_dispatch') {
+                if (empty($data['forward_to_ids'])) {
+                    throw ValidationException::withMessages(['forward_to_ids' => 'Select at least one recipient.']);
+                }
+                $packet = $this->slips->buildPacket($doc, $user);
+            }
+        }
+
+        DB::transaction(function () use ($data, $routing, $doc, $user, $stage) {
             match ($data['decision']) {
                 'return'   => $this->execReturn($data, $routing, $doc, $user),
-                'forward'  => $this->execForward($data, $routing, $doc, $user),
+                'forward'  => match ($stage) {
+                    'ocd_review'       => $this->execReturnToRecords($data, $routing, $doc, $user),
+                    'records_dispatch' => $this->execDispatch($data, $routing, $doc, $user),
+                    default            => $this->execForward($data, $routing, $doc, $user),
+                },
                 'complete' => $this->execComplete($data, $routing, $doc, $user),
             };
         });
 
-        return back()->with('success', match ($data['decision']) {
+        $response = back()->with('success', match ($data['decision']) {
             'return'   => 'Document returned.',
-            'forward'  => 'Document forwarded.',
+            'forward'  => match ($stage) {
+                'ocd_review'       => 'Routing slip recorded. Document returned to Records for dispatch.',
+                'records_dispatch' => 'Document dispatched to the selected recipients.',
+                default            => 'Document forwarded.',
+            },
             'complete' => 'Document completed and filed.',
         });
+        if ($packet && ! $packet['ok']) {
+            $response->with('warning', 'Dispatched, but the merged Routing Packet could not be built (' . $packet['error'] . '). Recipients will see the separate files instead.');
+        }
+        return $response;
     }
 
     private function execReturn(array $data, DocumentRouting $routing, Document $doc, User $user): void
@@ -633,15 +718,133 @@ class DocumentTrackingController extends Controller
         }
     }
 
+    /** OCD → Records: the only allowed forward target for an OCD review step. */
+    private function execReturnToRecords(array $data, DocumentRouting $routing, Document $doc, User $user): void
+    {
+        $recordsId = $routing->sender_id;
+
+        $routing->update([
+            'status'       => 'Forwarded',
+            'forwarded_at' => now(),
+            'reviewed_at'  => now(),
+            'action_taken' => $data['action_taken'] ?? $this->slips->instructionText($doc),
+            'remarks'      => $data['remarks'] ?? null,
+            'received_at'  => $routing->received_at ?? now(),
+        ]);
+
+        // The first OCD user to act closes the other OCD users' parallel review steps.
+        $doc->routings()
+            ->where('id', '<>', $routing->id)
+            ->where('stage', 'ocd_review')
+            ->whereIn('status', ['Pending', 'Received'])
+            ->update([
+                'status'          => 'Action Taken',
+                'action_taken'    => "Reviewed by {$user->name}.",
+                'action_taken_at' => now(),
+                'reviewed_at'     => now(),
+                'received_at'     => now(),
+            ]);
+
+        $new = DocumentRouting::create([
+            'document_id'  => $doc->id,
+            'sequence'     => $routing->sequence + 1,
+            'sender_id'    => $user->id,
+            'receiver_id'  => $recordsId,
+            'status'       => 'Pending',
+            'instructions' => $this->slips->instructionText($doc) ?: 'OCD review recorded. Please dispatch to the concerned employees.',
+            'due_at'       => now()->addHours($doc->documentType?->lead_time_hours ?? 24),
+            'is_terminal'  => false,
+            'stage'        => 'records_dispatch',
+        ]);
+
+        $doc->update(['current_holder_id' => $recordsId]);
+
+        $new->load(['document.documentType', 'sender', 'receiver']);
+        if ($new->receiver) {
+            $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentRoutedMail($new, 'forwarded')));
+            $this->notify($new->receiver, 'Document Tracking', $doc->tracking_no, 'OCD reviewed — ready for your dispatch', route('document-tracking.show', $doc->id));
+        }
+    }
+
+    /** Records → one or more recipients (parallel, each can complete their own step). */
+    private function execDispatch(array $data, DocumentRouting $routing, Document $doc, User $user): void
+    {
+        $recipients = User::whereIn('id', array_unique($data['forward_to_ids']))
+            ->where('status', '<>', 'inactive')->get();
+        if ($recipients->isEmpty()) {
+            throw ValidationException::withMessages(['forward_to_ids' => 'Select at least one active recipient.']);
+        }
+
+        $routing->update([
+            'status'       => 'Forwarded',
+            'forwarded_at' => now(),
+            'reviewed_at'  => now(),
+            'action_taken' => $data['action_taken'] ?? null,
+            'remarks'      => $data['remarks'] ?? null,
+            'received_at'  => $routing->received_at ?? now(),
+        ]);
+
+        $slip         = $this->slips->latestSlip($doc);
+        $instructions = filled($data['instructions'] ?? null) ? $data['instructions'] : $this->slips->instructionText($doc);
+        $dueAt        = $slip?->due_date ? $slip->due_date->copy()->endOfDay() : now()->addHours($doc->documentType?->lead_time_hours ?? 24);
+
+        $created = [];
+        foreach ($recipients as $r) {
+            $created[] = DocumentRouting::create([
+                'document_id'  => $doc->id,
+                'sequence'     => $routing->sequence + 1,
+                'sender_id'    => $user->id,
+                'receiver_id'  => $r->id,
+                'status'       => 'Pending',
+                'instructions' => $instructions,
+                'due_at'       => $dueAt,
+                'is_terminal'  => true,
+                'stage'        => 'recipient',
+            ]);
+        }
+
+        $doc->update(['current_holder_id' => $recipients->first()->id, 'overall_status' => 'In-Transit']);
+
+        foreach ($created as $new) {
+            $new->load(['document.documentType', 'sender', 'receiver']);
+            if ($new->receiver) {
+                $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentRoutedMail($new, 'forwarded')));
+                $this->notify($new->receiver, 'Document Tracking', $doc->tracking_no, 'Document forwarded to you', route('document-tracking.show', $doc->id));
+            }
+        }
+    }
+
     private function execComplete(array $data, DocumentRouting $routing, Document $doc, User $user): void
     {
-        $routing->update([
-            'status'          => 'Action Taken',
-            'action_taken_at' => now(),
-            'reviewed_at'     => now(),
-            'received_at'     => $routing->received_at ?? now(),
-            'action_taken'    => $data['completion_notes'] ?? 'Document reviewed and process completed.',
-        ]);
+        // Recipient step of an external dispatch: close only this step; the document completes
+        // when the last recipient is done.
+        if ($routing->stage === 'recipient') {
+            $routing->update([
+                'status'          => 'Action Taken',
+                'action_taken_at' => now(),
+                'reviewed_at'     => now(),
+                'received_at'     => $routing->received_at ?? now(),
+                'action_taken'    => $data['completion_notes'] ?? 'Document reviewed and process completed.',
+            ]);
+
+            $remaining = $doc->routings()
+                ->where('stage', 'recipient')
+                ->whereIn('status', ['Pending', 'Received'])
+                ->orderBy('id')->get();
+
+            if ($remaining->isNotEmpty()) {
+                $doc->update(['current_holder_id' => $remaining->first()->receiver_id]);
+                return;
+            }
+        } else {
+            $routing->update([
+                'status'          => 'Action Taken',
+                'action_taken_at' => now(),
+                'reviewed_at'     => now(),
+                'received_at'     => $routing->received_at ?? now(),
+                'action_taken'    => $data['completion_notes'] ?? 'Document reviewed and process completed.',
+            ]);
+        }
 
         $doc->update([
             'overall_status'    => 'Completed',
@@ -729,6 +932,59 @@ class DocumentTrackingController extends Controller
         }
 
         return back()->with('success', 'Note added.');
+    }
+
+    // ── Routing Slip (PSHS-00-F-RMU-01) ───────────────────────────────────────
+
+    private function activeSlipRouting(Document $document, User $user): ?DocumentRouting
+    {
+        return $document->routings()
+            ->where('receiver_id', $user->id)
+            ->whereIn('stage', ['ocd_review', 'records_dispatch'])
+            ->whereIn('status', ['Pending', 'Received'])
+            ->orderBy('sequence')
+            ->first();
+    }
+
+    /** Printable blank routing slip form, pre-filled with date + subject. */
+    public function routingSlipPdf(Document $document)
+    {
+        $user = Auth::user();
+        abort_if($document->origin_type !== 'external', 404);
+
+        $allowed = $document->created_by === $user->id
+            || $user->hasPermission('documents.approve')
+            || $user->hasAnyRole(['OCD', 'Records'])
+            || $document->routings()->whereIn('stage', ['ocd_review', 'records_dispatch'])
+                ->where(fn($q) => $q->where('receiver_id', $user->id)->orWhere('sender_id', $user->id))->exists();
+        abort_if(! $allowed, 403);
+
+        return response($this->slips->renderFormPdf($document), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="Routing-Slip-' . $document->tracking_no . '.pdf"',
+            'Cache-Control'       => 'private, no-store',
+        ]);
+    }
+
+    /** OCD or Records records the hand-written slip + its scans (base64 JSON, Cloudflare-safe). */
+    public function recordSlip(Request $request, Document $document)
+    {
+        $user = Auth::user();
+        abort_if(! $this->activeSlipRouting($document, $user), 403);
+
+        $data = $request->validate([
+            'actions'          => 'nullable|array',
+            'actions.*'        => 'string|max:60',
+            'instructions'     => 'nullable|string|max:2000',
+            'due_date'         => 'nullable|date',
+            'scans'            => 'required|array|min:1|max:' . RoutingSlipService::MAX_SCANS,
+            'scans.*.base64'   => 'required|string',
+            'scans.*.filename' => 'nullable|string|max:255',
+        ]);
+
+        $this->slips->record($document, $user, $data);
+
+        return back()->with('success', 'Routing slip recorded.');
     }
 
     // ── Act ───────────────────────────────────────────────────────────────────
@@ -921,6 +1177,7 @@ class DocumentTrackingController extends Controller
 
         abort_if($attachment->document_id !== $document->id, 404);
         abort_if(! $attachment->gdrive_file_id, 404, 'No scan available.');
+        abort_if($this->restrictedToPacket($document, $user) && $attachment->kind !== 'packet', 403);
 
         try {
             $file = $this->drive->download($attachment->gdrive_file_id);

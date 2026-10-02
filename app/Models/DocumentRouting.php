@@ -25,6 +25,7 @@ class DocumentRouting extends Model
         'due_at',
         'forwarded_at',
         'is_terminal',
+        'stage',
         'returned_at',
         'return_reason',
     ];
