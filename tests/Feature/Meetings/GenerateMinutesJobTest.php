@@ -24,7 +24,7 @@ class GenerateMinutesJobTest extends TestCase
     {
         $m = $this->processing();
         $svc = Mockery::mock(MeetingMinutesService::class);
-        $svc->shouldReceive('generate')->once()->with(Mockery::on(fn ($x) => $x->id === $m->id))->andReturn(null);
+        $svc->shouldReceive('generate')->once()->with(Mockery::on(fn ($x) => $x->id === $m->id), 'detailed')->andReturn(null);
 
         (new GenerateMinutesJob($m->id))->handle($svc);
 

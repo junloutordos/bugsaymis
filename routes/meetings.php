@@ -44,6 +44,7 @@ Route::middleware(['auth'])->prefix('meetings')->name('meetings.')->group(functi
         Route::patch('/speakers', [MeetingController::class, 'updateSpeaker'])->name('speakers.update');
         Route::patch('/minutes', [MeetingMinutesController::class, 'update'])->name('minutes.update');
         Route::post('/minutes/regenerate', [MeetingMinutesController::class, 'regenerate'])->name('minutes.regenerate');
+        Route::post('/minutes/items/{index}/regenerate', [MeetingMinutesController::class, 'regenerateItem'])->whereNumber('index')->name('minutes.items.regenerate');
         Route::post('/minutes/approve', [MeetingMinutesController::class, 'approve'])->name('minutes.approve');
         Route::post('/minutes/revise', [MeetingMinutesController::class, 'revise'])->name('minutes.revise');
         Route::patch('/action-items/{item}/done', [MeetingMinutesController::class, 'toggleActionItem'])->whereNumber('item')->name('action-items.toggle');

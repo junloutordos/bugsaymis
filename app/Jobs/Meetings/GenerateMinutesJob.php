@@ -14,9 +14,9 @@ class GenerateMinutesJob implements ShouldQueue
     use Dispatchable, Queueable;
 
     public int $tries = 2;
-    public int $timeout = 300;
+    public int $timeout = 900; // one Bedrock call per ~9k transcript characters, then the outline
 
-    public function __construct(public int $meetingId) {}
+    public function __construct(public int $meetingId, public string $level = 'detailed') {}
 
     public function handle(MeetingMinutesService $svc): void
     {
@@ -25,7 +25,7 @@ class GenerateMinutesJob implements ShouldQueue
             return;
         }
 
-        $svc->generate($meeting);
+        $svc->generate($meeting, $this->level);
         $this->finish($meeting, null);
     }
 
