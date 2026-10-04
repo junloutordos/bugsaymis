@@ -12,7 +12,7 @@ const emit = defineEmits(['close', 'start'])
 const title = ref('')
 const venue = ref('')
 const agenda = ref('')
-const languageMode = ref('multi')
+const languageMode = ref('multi3')
 const consent = ref(false)
 const captureMeeting = ref(false)
 const quota = ref(null)
@@ -60,7 +60,7 @@ onBeforeUnmount(() => navigator.mediaDevices?.removeEventListener?.('devicechang
 
 watch(() => props.show, (v) => {
   if (v) {
-    title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi'; consent.value = false; captureMeeting.value = false; query.value = ''; results.value = []; chosen.value = []
+    title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi3'; consent.value = false; captureMeeting.value = false; query.value = ''; results.value = []; chosen.value = []
     deviceId.value = readSavedMic()
     loadMicrophones()
     axios.get(route('meetings.quota')).then(({ data }) => { quota.value = data }).catch(() => {})
@@ -118,6 +118,7 @@ const label = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
         <div>
           <label :class="label">Spoken language</label>
           <select v-model="languageMode" :class="input">
+            <option value="multi3">English + Filipino + Bisaya (mixed)</option>
             <option value="multi">English + Filipino (mixed)</option>
             <option value="en-US">English only</option>
             <option value="tl-PH">Filipino only</option>

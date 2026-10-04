@@ -8,5 +8,5 @@ class MeetingTranscriptSegment extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['meeting_id', 'idx', 'speaker_label', 'start_ms', 'end_ms', 'text', 'confidence', 'language_code'];
+    protected $fillable = ['meeting_id', 'idx', 'speaker_label', 'start_ms', 'end_ms', 'text', 'original_text', 'confidence', 'language_code'];
 }

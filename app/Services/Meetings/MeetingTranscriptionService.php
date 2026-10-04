@@ -12,7 +12,7 @@ class MeetingTranscriptionService
     /** Cap segment size so a monologue still gets clickable timestamps. */
     private const MAX_WORDS = 60;
 
-    public function __construct(private TranscribeClientFactory $factory) {}
+    public function __construct(private TranscribeClientFactory $factory, private ?MeetingVocabularyService $vocabulary = null) {}
 
     public function start(Meeting $meeting): string
     {
@@ -25,11 +25,21 @@ class MeetingTranscriptionService
             'Settings' => ['ShowSpeakerLabels' => true, 'MaxSpeakerLabels' => 10],
         ];
 
-        if ($meeting->language_mode === 'multi') {
+        // Bisaya/Cebuano is not an Amazon Transcribe language: a Bisaya-mixed meeting (multi3) is transcribed like `multi`
+        // and the cleanup pass repairs what the engine mis-heard.
+        $vocab = ($this->vocabulary ??= app(MeetingVocabularyService::class))->ready();
+
+        if (in_array($meeting->language_mode, ['multi', Meeting::LANG_MULTI3], true)) {
             $params['IdentifyMultipleLanguages'] = true;
             $params['LanguageOptions'] = ['en-US', 'tl-PH'];
+            if ($vocab) {
+                $params['LanguageIdSettings'] = array_map(fn ($name) => ['VocabularyName' => $name], $vocab);
+            }
         } else {
             $params['LanguageCode'] = $meeting->language_mode;
+            if (isset($vocab[$meeting->language_mode])) {
+                $params['Settings']['VocabularyName'] = $vocab[$meeting->language_mode];
+            }
         }
 
         $this->factory->make()->startTranscriptionJob($params);

@@ -85,6 +85,7 @@ Schedule::command('sos:process-escalations')->everyMinute()->withoutOverlapping(
 Schedule::command('meetings:close-stale')->everyFiveMinutes()->withoutOverlapping();
 
 // ── Meetings: delete audio past its retention date (transcripts + minutes are kept) ──
+Schedule::command('meetings:sync-vocabulary')->weeklyOn(0, '03:00')->when(fn () => config('meetings.vocabulary_enabled'))->withoutOverlapping();
 Schedule::command('meetings:purge-audio')->dailyAt('02:00')->withoutOverlapping();
 
 // Class Admission Slip nudges to AtlasGo students (school days only — the service also checks the calendar).

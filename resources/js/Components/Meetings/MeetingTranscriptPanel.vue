@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { router } from '@inertiajs/vue3'
-import { PencilSquareIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { PencilSquareIcon, MagnifyingGlassIcon, SparklesIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   meeting: { type: Object, required: true },
@@ -53,6 +53,11 @@ function saveRename() {
     preserveScroll: true, onFinish: () => { editing.value = null },
   })
 }
+const suggestions = computed(() => (props.meeting.speaker_suggestions || []).filter((x) => !props.meeting.speaker_names?.[x.label]))
+function accept(x) {
+  router.patch(route('meetings.speakers.update', props.meeting.id), { label: x.label, name: x.name }, { preserveScroll: true })
+}
+const LOW_CONFIDENCE = 0.6
 const retry = () => router.post(route('meetings.retry', props.meeting.id), {}, { preserveScroll: true })
 </script>
 
@@ -93,13 +98,22 @@ const retry = () => router.post(route('meetings.retry', props.meeting.id), {}, {
         </template>
       </div>
 
+      <div v-if="meeting.can_manage && suggestions.length" class="space-y-1 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs text-slate-700">
+        <p class="flex items-center gap-1 font-semibold text-indigo-800"><SparklesIcon class="h-3.5 w-3.5" /> Suggested speaker names <span class="font-normal text-slate-500">— from what was said in the meeting; check before accepting</span></p>
+        <p v-for="x in suggestions" :key="x.label" class="flex flex-wrap items-center gap-x-2">
+          <span class="font-medium">{{ speakers.find((sp) => sp.label === x.label)?.name || x.label }}</span> may be <span class="font-semibold">{{ x.name }}</span>
+          <span class="text-slate-500">“{{ x.evidence }}”</span>
+          <button type="button" class="font-medium text-indigo-700 hover:underline" @click="accept(x)">Accept</button>
+        </p>
+      </div>
+
       <ol ref="listEl" class="max-h-[60vh] space-y-1 overflow-auto rounded-2xl border border-slate-200 bg-white p-2">
         <li v-for="s in visible" :key="s.id" :data-seg="s.id">
           <button type="button" class="flex w-full gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50" :class="s.id === activeId ? 'bg-indigo-50' : ''" :disabled="!meeting.has_audio" @click="emit('seek', s.start_ms)">
             <span class="w-12 shrink-0 pt-0.5 font-mono text-xs tabular-nums text-slate-400">{{ stamp(s.start_ms) }}</span>
             <span class="min-w-0">
               <span class="block text-xs font-semibold" :class="colorFor(s.speaker_label)">{{ s.speaker }}</span>
-              <span class="block text-sm leading-relaxed text-slate-800">{{ s.text }}</span>
+              <span class="block text-sm leading-relaxed text-slate-800" :class="s.confidence != null && s.confidence < LOW_CONFIDENCE ? 'underline decoration-amber-400 decoration-dotted underline-offset-4' : ''" :title="s.original_text ? 'Corrected from: ' + s.original_text : (s.confidence != null && s.confidence < LOW_CONFIDENCE ? 'Low confidence — check the audio' : undefined)">{{ s.text }}<span v-if="s.original_text" class="ml-1 text-[10px] font-medium uppercase tracking-wide text-indigo-500">edited</span></span>
             </span>
           </button>
         </li>

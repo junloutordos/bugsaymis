@@ -13,6 +13,14 @@ return [
     'usd_per_minute' => 0.024,            // AWS Transcribe standard batch, for the usage estimate only
     'php_per_usd' => 58,
 
+    // Amazon Transcribe custom vocabularies (see MeetingVocabularyService). Off until `meetings:sync-vocabulary` has run
+    // successfully in an environment whose task role allows transcribe:CreateVocabulary/UpdateVocabulary/GetVocabulary.
+    'vocabulary_enabled' => env('MEETINGS_VOCABULARY_ENABLED', false),
+    'vocabulary_prefix' => 'pshs-crc-meetings',
+
+    // LLM clean-up of the transcript (fixes Filipino/Bisaya mis-hearings using meeting context) and speaker-name suggestions.
+    'cleanup_enabled' => env('MEETINGS_CLEANUP_ENABLED', true),
+
     // Spelled-out terms the transcript and the minutes should get right (fed to the minutes prompt and, in
     // phase 2, to the speech engine's custom vocabulary).
     'glossary' => 'PSHS-CRC, Philippine Science High School – Caraga Region Campus, DOST, DepEd, CSC, COA, '

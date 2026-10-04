@@ -5,6 +5,7 @@ namespace App\Jobs\Meetings;
 use App\Events\Meetings\MeetingStatusChanged;
 use App\Models\Meetings\Meeting;
 use App\Services\Meetings\MeetingMinutesService;
+use App\Services\Meetings\MeetingTranscriptCleanupService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -18,11 +19,16 @@ class GenerateMinutesJob implements ShouldQueue
 
     public function __construct(public int $meetingId, public string $level = 'detailed') {}
 
-    public function handle(MeetingMinutesService $svc): void
+    public function handle(MeetingMinutesService $svc, ?MeetingTranscriptCleanupService $cleanup = null): void
     {
         $meeting = Meeting::find($this->meetingId);
         if (! $meeting || $meeting->status !== Meeting::STATUS_PROCESSING) {
             return;
+        }
+
+        // Once per meeting: regenerating the minutes must not pay for (or re-run) the transcript clean-up.
+        if (config('meetings.cleanup_enabled') && ! $meeting->transcript_cleaned_at) {
+            ($cleanup ?? app(MeetingTranscriptCleanupService::class))->run($meeting);
         }
 
         $svc->generate($meeting, $this->level);
