@@ -105,7 +105,7 @@ import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { BugAntIcon, XMarkIcon, CheckCircleIcon, PhotoIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ open: Boolean })
+const props = defineProps({ open: Boolean, prefill: { type: Object, default: null } })
 const emit  = defineEmits(['close'])
 
 const loading     = ref(false)
@@ -138,8 +138,8 @@ function initContext() {
   submitError.value = null
   errors.value      = {}
   form.value = {
-    title:          '',
-    description:    '',
+    title:          props.prefill?.title ?? '',
+    description:    props.prefill?.description ?? '',
     page_url:       window.location.href,
     browser_info:   detectBrowser(),
     screenshot_b64: null,

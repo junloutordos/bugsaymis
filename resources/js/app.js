@@ -5,7 +5,7 @@ import '@fontsource/inter/index.css'
 
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import { createApp, h } from 'vue';
+import { createApp, h, Fragment } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import PaginationControl from './Components/PaginationControl.vue';
 
@@ -20,6 +20,21 @@ if (appUrl && window.location.origin !== appUrl) {
 
 import { router } from '@inertiajs/vue3';
 import { sessionExpired } from './Composables/useSession';
+import { useErrorHandler } from './Composables/useErrorHandler';
+import ErrorPanel from './Components/Errors/ErrorPanel.vue';
+
+const { showError } = useErrorHandler();
+
+// Server-flashed payload (failed Inertia mutations). The flash is consumed server-side, so it shows once.
+router.on('success', (event) => {
+    const payload = event.detail.page.props.flash?.error_payload;
+    if (payload) showError(payload);
+});
+
+// Inertia validation errors: summarise so a failed save is never silent.
+router.on('error', (event) => {
+    showError({ errors: event.detail.errors });
+});
 
 // 419 = CSRF/session expired; 405 = stale POST URL reloaded as GET after a 419 reload.
 // Both mean the session is no longer valid — show the expired overlay instead of
@@ -41,7 +56,7 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.vue'),
         ),
     setup({ el, App, props, plugin }) {
-        const vueApp = createApp({ render: () => h(App, props) });
+        const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel)]) });
 
         vueApp.component('PaginationControl', PaginationControl);
 

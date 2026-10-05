@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { isGloballyShown } from './Utils/errors/normalizeError';
+import { useErrorHandler } from './Composables/useErrorHandler';
 window.axios = axios;
 
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
@@ -42,6 +44,11 @@ window.axios.interceptors.response.use(
 			}
 		} catch (e) {
 			console.error('Error in axios interceptor', e);
+		}
+		// Global error panel. Callers with their own error UI opt out via { skipGlobalError: true }.
+		const status = error.response?.status ?? 0;
+		if (error.config?.skipGlobalError !== true && !axios.isCancel(error) && isGloballyShown(status)) {
+			useErrorHandler().showError(error);
 		}
 		return Promise.reject(error);
 	}
