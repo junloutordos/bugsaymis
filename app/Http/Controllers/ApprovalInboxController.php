@@ -8,6 +8,7 @@ use App\Http\Controllers\FacultyLoading\ClassScheduleApprovalController;
 use App\Http\Controllers\HR\LeaveApplicationController;
 use App\Http\Controllers\HumanResource\GatePassController;
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
+use App\Models\Administration\CoaVisit;
 use App\Models\ComputerLabScheduleApproval;
 use App\Models\Division;
 use App\Models\FacilityRequest;
@@ -25,6 +26,7 @@ use App\Models\User;
 use App\Models\VehicleRequest;
 use App\Models\WorkRequest;
 use App\Services\ApprovalInboxService;
+use App\Services\CoaRequestService;
 use App\Services\DigitalSignatureService;
 use App\Services\HR\HrDocumentRequestService;
 use App\Services\PerformanceManagement\IPCRWorkflowService;
@@ -51,6 +53,7 @@ class ApprovalInboxController extends Controller
         'computer_lab_schedules',
         'assessment_deletion_requests',
         'hr_document_requests',
+        'coa_requests',
     ];
 
     /**
@@ -349,6 +352,14 @@ class ApprovalInboxController extends Controller
                 }
 
                 return [HrDocumentRequest::class, $record];
+
+            case 'coa_requests':
+                $record = CoaVisit::employeeRequests()->with(['certificates', 'requester:id,name,position'])->find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [CoaVisit::class, $record];
         }
 
         abort(404);
@@ -520,6 +531,12 @@ class ApprovalInboxController extends Controller
                     break;
                 }
                 abort(403);
+
+            case 'coa_requests':
+                if ($isOCD && $user->hasPermission('coa.approve')) {
+                    break;
+                }
+                abort(403);
         }
     }
 
@@ -542,6 +559,7 @@ class ApprovalInboxController extends Controller
             'computer_lab_schedules' => ['pending_approval'],
             'assessment_deletion_requests' => ['pending'],
             'hr_document_requests' => ['pending_ocd_approval'],
+            'coa_requests' => ['requested'],
         ];
 
         $allowed = $pendingStatuses[$type] ?? [];
@@ -683,6 +701,12 @@ class ApprovalInboxController extends Controller
                     ->approveByOcd($record, $user, (string) $request->input('pin'));
 
                 return back()->with('success', 'HR document request approved and signed.');
+
+            case 'coa_requests':
+                app(CoaRequestService::class)
+                    ->approveByOcd($record, $user, $request->input('pin'));
+
+                return back()->with('success', 'Certificate of Appearance request approved — certificates are being issued and emailed.');
         }
 
         abort(404);
@@ -815,6 +839,12 @@ class ApprovalInboxController extends Controller
                     ->returnByOcd($record, $user, $request->input('reason'));
 
                 return back()->with('success', 'HR document request returned to HR for revision.');
+
+            case 'coa_requests':
+                app(CoaRequestService::class)
+                    ->declineByOcd($record, $user, $request->input('reason'));
+
+                return back()->with('success', 'Certificate of Appearance request declined.');
         }
 
         abort(404);

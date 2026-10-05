@@ -369,6 +369,13 @@ export const menuItems = [
         icon: IdentificationIcon,
         permissions: ["coa.manage"],
       },
+      {
+        label: "My COA Requests",
+        routeName: "coa.requests.index",
+        href: route("coa.requests.index"),
+        icon: IdentificationIcon,
+        permissions: ["coa.request"],
+      },
     ],
   },
   {

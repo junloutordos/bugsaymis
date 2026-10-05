@@ -11,6 +11,7 @@ use App\Models\FacultyLoading\AcademicUnit;
 use App\Models\FacultyLoading\ClassScheduleApprovalBatch;
 use App\Models\FacultyLoading\Designation;
 use App\Models\FacultyLoading\LoadAssignment;
+use App\Models\Administration\CoaVisit;
 use App\Models\HR\HrDocumentRequest;
 use App\Models\HR\LeaveApplication;
 use App\Models\ITJobRequest;
@@ -283,6 +284,11 @@ class ApprovalInboxService
                 ->where('status', 'pending_ocd_approval')->latest()->get()
                 ->map(fn ($r) => $this->normaliseHrDocumentRequest($r))->values()->all();
             $this->mergeOrAddTab($tabs, 'hr_document_requests', 'HR Document Requests', $hrDocumentRequests);
+
+            $coaRequests = CoaVisit::employeeRequests()->with(['certificates', 'requester:id,name,position'])
+                ->where('status', 'requested')->latest()->get()
+                ->map(fn ($r) => $this->normaliseCoaRequest($r))->values()->all();
+            $this->mergeOrAddTab($tabs, 'coa_requests', 'Certificates of Appearance', $coaRequests);
 
             $itOCD = ITJobRequest::with(['user:id,name', 'divisionChief:id,name', 'assignedTo:id,name'])
                 ->where('status', 'Pending OCD Approval')->latest()->get()
@@ -890,6 +896,42 @@ class ApprovalInboxService
                         ['label' => 'Certification Body', 'value' => $r->document_payload['body'] ?? 'See full document workspace', 'full' => true],
                         ['label' => 'Internal HR Notes', 'value' => $r->internal_notes ?? '—', 'full' => true],
                     ],
+                ],
+            ],
+        ];
+    }
+
+    private function normaliseCoaRequest(CoaVisit $r): array
+    {
+        $dates = $r->date_from?->format('M d, Y')
+            .($r->date_to && ! $r->date_to->equalTo($r->date_from) ? ' – '.$r->date_to->format('M d, Y') : '');
+
+        return [
+            'id' => $r->id,
+            'type' => 'coa_requests',
+            'reference_no' => 'COA Request #'.$r->id,
+            'requester_name' => $r->requester?->name ?? '—',
+            'filed_at' => $r->created_at?->toISOString(),
+            'status' => 'Pending OCD Approval',
+            'summary' => $r->purpose.' ('.$r->certificates->count().' visitor'.($r->certificates->count() === 1 ? '' : 's').')',
+            'sections' => [
+                [
+                    'title' => 'Visit',
+                    'fields' => [
+                        ['label' => 'Purpose', 'value' => $r->purpose, 'full' => true],
+                        ['label' => 'Date of Appearance', 'value' => $dates],
+                        ['label' => 'Office / Unit Visited', 'value' => $r->office_visited ?? '—'],
+                        ['label' => 'Requested By', 'value' => trim(($r->requester?->name ?? '—').($r->requester?->position ? ', '.$r->requester->position : ''))],
+                        ['label' => 'Remarks', 'value' => $r->remarks ?? '—', 'full' => true],
+                    ],
+                ],
+                [
+                    'title' => 'Visitors (each receives a certificate)',
+                    'fields' => $r->certificates->map(fn ($c) => [
+                        'label' => $c->visitor_name,
+                        'value' => trim(($c->position ? $c->position.', ' : '').($c->organization ?? '').' · '.$c->email, ' ·,'),
+                        'full' => true,
+                    ])->all(),
                 ],
             ],
         ];
