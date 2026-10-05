@@ -14,6 +14,9 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { MagnifyingGlassIcon, AdjustmentsHorizontalIcon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   employees:      Object,
@@ -117,7 +120,7 @@ const submit = () => {
         // Reload current credits
         if (props.selectedUser) selectEmployee(props.selectedUser)
       },
-      onError: (errors) => Swal.fire('Error', Object.values(errors)[0], 'error'),
+      onError: (errors) => showError({ errors: errors }),
       onFinish: () => { isSubmitting.value = false },
     })
   })
