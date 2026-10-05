@@ -53,13 +53,15 @@ function toggleAll() {
           </ul>
         </nav>
 
-        <div class="space-y-12">
-          <section v-for="g in tree" :id="g.id" :key="g.id" class="scroll-mt-20">
-            <h2 class="font-heading text-lg font-semibold text-indigo-900">{{ g.label }}</h2>
-            <p class="mt-0.5 text-sm text-slate-500">{{ g.blurb }}</p>
-            <ul class="mt-4 grid gap-x-8 sm:grid-cols-2">
-              <li v-for="m in g.modules" :key="m.slug" class="border-t border-slate-100">
-                <Link :href="route('docs.show', m.slug) + suffix" class="group flex items-start gap-3 py-3.5">
+        <div class="space-y-6">
+          <section v-for="g in tree" :id="g.id" :key="g.id" class="scroll-mt-20 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+            <header class="border-b border-slate-100 px-5 py-4 sm:px-6">
+              <h2 class="font-heading text-base font-semibold text-indigo-900">{{ g.label }}</h2>
+              <p class="mt-0.5 text-sm text-slate-500">{{ g.blurb }}</p>
+            </header>
+            <ul class="grid sm:grid-cols-2">
+              <li v-for="m in g.modules" :key="m.slug" class="border-b border-slate-100 last:border-b-0 sm:odd:border-r sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
+                <Link :href="route('docs.show', m.slug) + suffix" class="group flex h-full items-start gap-3 px-5 py-4 transition-colors hover:bg-slate-50 sm:px-6">
                   <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
                     <component :is="helpIcon(m.icon)" class="h-[18px] w-[18px]" />
                   </span>

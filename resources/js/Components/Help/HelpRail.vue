@@ -34,7 +34,7 @@ const suffix = () => (props.showAll ? '?all=1' : '')
       </button>
       <ul v-show="open.has(g.id)" class="mb-1 space-y-0.5">
         <li v-for="m in g.modules" :key="m.slug">
-          <Link :href="route('docs.show', m.slug) + suffix()"
+          <Link :href="route('docs.show', m.slug) + suffix()" :title="m.title"
             :class="['flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors',
               m.slug === current ? 'bg-indigo-50 font-medium text-indigo-700' : 'text-slate-600 hover:bg-slate-50 hover:text-indigo-700',
               m.restricted ? 'opacity-60' : '']">

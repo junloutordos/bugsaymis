@@ -55,7 +55,7 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
         </aside>
 
         <!-- Article -->
-        <article class="min-w-0 max-w-3xl">
+        <div class="min-w-0 max-w-3xl">
           <div class="mb-6 lg:hidden"><HelpSearch size="sm" :show-all="showAll" placeholder="Search help" /></div>
 
           <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-1 text-xs text-slate-500">
@@ -64,7 +64,8 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
             <Link v-if="group" :href="route('docs.index') + suffix + '#' + group.id" class="hover:text-indigo-700">{{ group.label }}</Link>
           </nav>
 
-          <header class="border-b border-slate-100 pb-6">
+          <article class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <header class="mx-6 border-b border-slate-100 pb-6 pt-7 sm:mx-10 sm:pt-9">
             <div class="flex items-start gap-4">
               <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                 <component :is="helpIcon(article.icon)" class="h-6 w-6" />
@@ -89,23 +90,21 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
             </div>
           </header>
 
-          <section v-if="article.overview.length" id="overview" class="scroll-mt-20 py-6">
+          <section v-if="article.overview.length" id="overview" class="mx-6 scroll-mt-20 py-7 sm:mx-10">
             <p v-for="(p, i) in article.overview" :key="i" class="mb-3 text-[15px] leading-7 text-slate-700 last:mb-0">{{ p }}</p>
           </section>
 
-          <section v-if="article.flow.length" id="flow" class="scroll-mt-20 border-t border-slate-100 py-6">
+          <section v-if="article.flow.length" id="flow" class="mx-6 scroll-mt-20 border-t border-slate-100 py-7 sm:mx-10">
             <h2 class="font-heading text-lg font-semibold text-indigo-900">How it flows</h2>
-            <ol class="mt-4 flex flex-wrap items-stretch gap-y-2">
-              <li v-for="(step, i) in article.flow" :key="i" class="flex items-center">
-                <span class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                  <span class="mr-1.5 font-semibold text-indigo-600">{{ i + 1 }}</span>{{ step }}
-                </span>
-                <ChevronRightIcon v-if="i < article.flow.length - 1" class="mx-1.5 h-4 w-4 shrink-0 text-slate-300" />
+            <ol class="mt-4 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))]">
+              <li v-for="(step, i) in article.flow" :key="i" class="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-3">
+                <span class="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-semibold text-white">{{ i + 1 }}</span>
+                <span class="mt-2 block text-sm leading-snug text-slate-700">{{ step }}</span>
               </li>
             </ol>
           </section>
 
-          <section v-for="t in article.tasks" :id="t.id" :key="t.id" class="scroll-mt-20 border-t border-slate-100 py-6">
+          <section v-for="t in article.tasks" :id="t.id" :key="t.id" class="mx-6 scroll-mt-20 border-t border-slate-100 py-7 sm:mx-10">
             <h2 class="font-heading text-lg font-semibold text-indigo-900">{{ t.title }}</h2>
             <p v-if="t.who" class="mt-0.5 text-xs font-medium uppercase tracking-wide text-slate-400">{{ t.who }}</p>
             <ol class="mt-4 space-y-3">
@@ -120,7 +119,7 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
             </div>
           </section>
 
-          <section v-if="article.problems.length" id="problems" class="scroll-mt-20 border-t border-slate-100 py-6">
+          <section v-if="article.problems.length" id="problems" class="mx-6 scroll-mt-20 border-t border-slate-100 py-7 sm:mx-10">
             <h2 class="font-heading text-lg font-semibold text-indigo-900">Common problems</h2>
             <dl class="mt-4 space-y-5">
               <div v-for="(p, i) in article.problems" :key="i">
@@ -130,25 +129,26 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
             </dl>
           </section>
 
-          <section v-if="article.related.length" id="related" class="scroll-mt-20 border-t border-slate-100 py-6">
+          <section v-if="article.related.length" id="related" class="mx-6 scroll-mt-20 border-t border-slate-100 py-7 sm:mx-10">
             <h2 class="font-heading text-lg font-semibold text-indigo-900">Related guides</h2>
-            <ul class="mt-3 grid gap-x-8 sm:grid-cols-2">
-              <li v-for="r in article.related" :key="r.slug" class="border-t border-slate-100 first:border-t-0 sm:[&:nth-child(2)]:border-t-0">
-                <Link :href="route('docs.show', r.slug) + suffix" class="block py-3">
-                  <span class="block text-sm font-medium text-indigo-600 hover:text-indigo-700">{{ r.title }}</span>
-                  <span class="mt-0.5 line-clamp-1 block text-sm text-slate-500">{{ r.summary }}</span>
+            <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+              <li v-for="r in article.related" :key="r.slug">
+                <Link :href="route('docs.show', r.slug) + suffix" class="block h-full rounded-xl border border-slate-200 px-4 py-3 transition-colors hover:border-indigo-300 hover:bg-indigo-50/40">
+                  <span class="block text-sm font-medium text-indigo-900">{{ r.title }}</span>
+                  <span class="mt-0.5 line-clamp-2 block text-sm text-slate-500">{{ r.summary }}</span>
                 </Link>
               </li>
             </ul>
           </section>
 
-          <footer class="border-t border-slate-100 pt-5 text-xs text-slate-500">
+          <footer class="border-t border-slate-100 bg-slate-50/70 px-6 py-4 text-xs text-slate-500 sm:px-10">
             <span v-if="article.updated">Last reviewed {{ fmtDate(article.updated) }}. </span>
             If a screen doesn't match this guide, the screen is right —
             <Link :href="route('error-reports.my')" class="font-medium text-indigo-600 hover:text-indigo-700">tell MIS</Link>
             so the guide can be fixed.
           </footer>
-        </article>
+          </article>
+        </div>
 
         <!-- On this page -->
         <aside class="hidden xl:block">
