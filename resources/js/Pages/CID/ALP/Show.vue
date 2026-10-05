@@ -115,7 +115,7 @@ const docOverLimit = (doc) => Object.entries(docLimits(doc)).some(([field, max])
 const saveDocument = (doc, status) => docOverLimit(doc) ? null : router.put(route('alp.documents.update', [props.cycle.id, doc.id]), { content: documentDrafts.value[doc.id], status }, { preserveScroll: true })
 
 const activityForm = useForm({ title: '', activity_type: 'regular', start_date: '', start_time: '', end_date: '', end_time: '', learning_outcomes: '', target_participants: '', venue: '', is_off_campus: false, budget_amount: '', resources_needed: '', risk_level: 'low', risk_data: { hazards: [], controls: [], emergency_plan: '', responsible_person: '' }, consent_required: true })
-const saveActivity = () => activityForm.post(route('alp.activities.store', props.cycle.id), { preserveScroll: true, onSuccess: () => activityForm.reset() })
+const saveActivity = () => activityForm.post(route('alp.activities.store', props.cycle.id), { preserveScroll: true, onSuccess: () => activityForm.reset(), onError: errs => Swal.fire('Cannot save activity', Object.values(errs)[0] || 'Please check the form.', 'error') })
 const activityAction = (activity, action) => postAction(route('alp.activities.action', [props.cycle.id, activity.id]), { action, remarks: action === 'return' || action === 'complete' ? window.prompt('Remarks / completion highlights:') : null, pin: transitionForm.pin })
 
 const financeForm = useForm({ activity_id: '', transaction_date: '', entry_type: 'expense', category: '', description: '', amount: '', source: '', receipt_base64: null })
@@ -335,16 +335,16 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         <div class="space-y-5">
         <AppCard v-if="abilities.manage" title="New activity plan">
           <form class="grid gap-3 md:grid-cols-2" @submit.prevent="saveActivity">
-            <AppInput v-model="activityForm.title" label="Activity title" required class="md:col-span-2" />
-            <AppSelect v-model="activityForm.activity_type" label="Activity type" :show-blank="false"><option value="regular">Regular</option><option value="major">Major</option><option value="community_service">Community service</option></AppSelect>
-            <AppInput v-model="activityForm.venue" label="Venue" required />
-            <AppInput v-model="activityForm.start_date" label="Start date" required type="date" />
-            <AppInput v-model="activityForm.end_date" label="End date" required type="date" />
-            <AppTextarea v-model="activityForm.learning_outcomes" label="Learning outcomes" required :rows="3" />
-            <AppTextarea v-model="activityForm.target_participants" label="Target participants" required :rows="3" />
-            <AppSelect v-model="activityForm.risk_level" label="Risk level" :show-blank="false"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></AppSelect>
+            <AppInput v-model="activityForm.title" :error="activityForm.errors.title" maxlength="255" label="Activity title" required class="md:col-span-2" />
+            <AppSelect v-model="activityForm.activity_type" :error="activityForm.errors.activity_type" label="Activity type" :show-blank="false"><option value="regular">Regular</option><option value="major">Major</option><option value="community_service">Community service</option></AppSelect>
+            <AppInput v-model="activityForm.venue" :error="activityForm.errors.venue" maxlength="255" label="Venue" required />
+            <AppInput v-model="activityForm.start_date" :error="activityForm.errors.start_date" label="Start date" required type="date" />
+            <AppInput v-model="activityForm.end_date" :min="activityForm.start_date || null" :error="activityForm.errors.end_date" label="End date" required type="date" />
+            <AppTextarea v-model="activityForm.learning_outcomes" :error="activityForm.errors.learning_outcomes" maxlength="5000" label="Learning outcomes" required :rows="3" />
+            <AppTextarea v-model="activityForm.target_participants" :error="activityForm.errors.target_participants" maxlength="2000" label="Target participants" required :rows="3" />
+            <AppSelect v-model="activityForm.risk_level" :error="activityForm.errors.risk_level" label="Risk level" :show-blank="false"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></AppSelect>
             <AppInput v-model="activityForm.risk_data.responsible_person" label="Risk owner / responsible person" required />
-            <AppTextarea v-model="activityForm.risk_data.emergency_plan" label="Emergency and control plan" required :rows="2" class="md:col-span-2" />
+            <AppTextarea v-model="activityForm.risk_data.emergency_plan" :error="activityForm.errors.risk_data" label="Emergency and control plan" required :rows="2" class="md:col-span-2" />
             <label class="flex items-center gap-2 text-sm text-slate-700"><input v-model="activityForm.consent_required" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Parent consent required</label>
             <AppButton type="submit" :loading="activityForm.processing" class="justify-self-start md:justify-self-end">Create activity</AppButton>
           </form>

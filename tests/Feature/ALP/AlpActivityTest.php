@@ -103,4 +103,17 @@ class AlpActivityTest extends TestCase
         $this->assertSame('Projector, handouts', $activity->resources_needed);
         $this->assertSame('1500.50', $activity->budget_amount);
     }
+
+    public function test_store_activity_rejects_end_before_start_with_field_error(): void
+    {
+        $user = $this->alpUser();
+        $cycle = $this->makeCycle($this->currentSchoolYear(), 'Reading Recovery Program');
+
+        $response = $this->actingAs($user)->post(route('alp.activities.store', $cycle), $this->activityPayload([
+            'start_date' => '2026-09-25', 'end_date' => '2026-09-24',
+        ]));
+
+        $response->assertSessionHasErrors('end_date');
+        $this->assertSame(0, AlpActivity::where('alp_program_cycle_id', $cycle->id)->count());
+    }
 }
