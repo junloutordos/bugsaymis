@@ -1,7 +1,6 @@
 {{-- Template footer for a class-record quarter. Neutral document styling; mPDF-safe (tables, no flex). --}}
 @php
     $cell = 'vertical-align:top; padding:0 6px;';
-    $line = 'border-top:0.6pt solid #222; margin-top:2px;';
     $activities = collect($footer['legend']['activities']);
     $perColumn = (int) max(1, ceil($activities->count() / 2));
 @endphp
@@ -13,13 +12,13 @@
         </tr>
         <tr>
             @foreach ($footer['signatories'] as $s)
-                <td style="{{ $cell }} padding-top:6px;">
-                    <div style="height:30px;">
+                <td style="{{ $cell }} padding-top:2mm;">
+                    <div style="height:18mm; vertical-align:bottom;">
                         @if ($s['signature_uri'])
-                            <img src="{{ $s['signature_uri'] }}" style="max-height:28px; max-width:150px;">
+                            <img src="{{ $s['signature_uri'] }}" style="max-height:15mm; max-width:50mm;">
                         @endif
                     </div>
-                    <div style="{{ $line }} font-weight:bold; text-transform:uppercase;">{{ $s['name'] ?: ' ' }}</div>
+                    <div style="font-weight:bold; text-transform:uppercase;">{{ $s['name'] ?: ' ' }}</div>
                     <div>{{ $s['position'] }}</div>
                     @if ($s['signed'])
                         <div style="font-size:6pt; color:#444;">Digitally signed{{ $s['signed_at'] ? ' · '.$s['signed_at'] : '' }}</div>
