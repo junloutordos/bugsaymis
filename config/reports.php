@@ -16,5 +16,7 @@ return [
         \App\Services\Reports\Definitions\Leave\LeaveSummaryReport::class,
         \App\Services\Reports\Definitions\Leave\LeaveBalancesReport::class,
         \App\Services\Reports\Definitions\Leave\LeaveTurnaroundReport::class,
+        \App\Services\Reports\Definitions\Payroll\PayrollCostByDivisionReport::class,
+        \App\Services\Reports\Definitions\Payroll\DeductionsSummaryReport::class,
     ],
 ];
