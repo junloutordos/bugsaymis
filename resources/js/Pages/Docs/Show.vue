@@ -48,9 +48,13 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
 
         <!-- Topic rail -->
         <aside class="hidden lg:block">
-          <div class="sticky top-20 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto pr-1">
-            <HelpSearch size="sm" :show-all="showAll" placeholder="Search help" />
-            <HelpRail :tree="tree" :current="article.slug" :show-all="showAll" />
+          <div class="sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+            <div class="p-3">
+              <HelpSearch size="sm" :show-all="showAll" placeholder="Search help" />
+            </div>
+            <div class="overflow-y-auto border-t border-slate-100 px-3 pb-3 pt-2">
+              <HelpRail :tree="tree" :current="article.slug" :show-all="showAll" />
+            </div>
           </div>
         </aside>
 
@@ -152,7 +156,7 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
 
         <!-- On this page -->
         <aside class="hidden xl:block">
-          <nav v-if="toc.length > 1" aria-label="On this page" class="sticky top-20">
+          <nav v-if="toc.length > 1" aria-label="On this page" class="sticky top-20 rounded-2xl bg-white px-4 py-4 shadow-sm ring-1 ring-slate-200/70">
             <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">On this page</p>
             <ul class="space-y-0.5 border-l border-slate-200 text-sm">
               <li v-for="i in toc" :key="i.id">

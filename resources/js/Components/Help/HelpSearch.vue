@@ -85,7 +85,7 @@ const iconClass = computed(() => props.size === 'lg' ? 'left-4 h-5 w-5' : 'left-
       :aria-expanded="open && trimmed.length >= 2"
       autocomplete="off"
       :placeholder="placeholder"
-      :class="['w-full rounded-xl border border-slate-200 bg-white text-indigo-900 placeholder-slate-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30', inputClass]"
+      :class="['w-full rounded-xl border border-slate-200 bg-white text-indigo-900 placeholder-slate-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none', inputClass]"
       @focus="open = true"
       @blur="onBlur"
       @keydown="onKey"
@@ -97,7 +97,8 @@ const iconClass = computed(() => props.size === 'lg' ? 'left-4 h-5 w-5' : 'left-
     </button>
 
     <div v-if="open && trimmed.length >= 2"
-      class="absolute left-0 right-0 z-30 mt-2 max-h-[26rem] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+      :class="['absolute left-0 right-0 z-30 mt-2 max-h-[26rem] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg',
+        size === 'sm' ? 'lg:right-auto lg:w-[30rem]' : '']">
       <p v-if="loading && !results.length" class="px-4 py-3 text-sm text-slate-500">Searching…</p>
       <p v-else-if="!results.length" class="px-4 py-4 text-sm text-slate-500">
         Nothing matched “{{ trimmed }}”. Try fewer or different words, such as the module name.
