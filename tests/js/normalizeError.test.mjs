@@ -38,10 +38,12 @@ test('Inertia errors bag becomes an invalid payload', () => {
   assert.deepEqual(p.fields, { venue: 'Venue is required.' })
 })
 
-test('isGloballyShown', () => {
+
+test('isGloballyShown limits Phase 1 to offline and server errors (callers own 4xx UI)', () => {
   assert.equal(isGloballyShown(0), true)
   assert.equal(isGloballyShown(500), true)
-  assert.equal(isGloballyShown(403), true)
-  assert.equal(isGloballyShown(422), false)
-  assert.equal(isGloballyShown(419), false)
+  assert.equal(isGloballyShown(502), true)
+  assert.equal(isGloballyShown(403), false)
+  assert.equal(isGloballyShown(404), false)
+  assert.equal(isGloballyShown(429), false)
 })

@@ -3,6 +3,11 @@ import { isGloballyShown } from './Utils/errors/normalizeError';
 import { useErrorHandler } from './Composables/useErrorHandler';
 window.axios = axios;
 
+// An XHR aborted by navigation/unload reaches the interceptor as status 0 — not a real outage.
+let pageUnloading = false;
+window.addEventListener('beforeunload', () => { pageUnloading = true; });
+window.addEventListener('pageshow', () => { pageUnloading = false; });
+
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 
 // ── Laravel Echo + Soketi (Pusher-compatible WebSocket) ───────────────────
@@ -45,9 +50,16 @@ window.axios.interceptors.response.use(
 		} catch (e) {
 			console.error('Error in axios interceptor', e);
 		}
-		// Global error panel. Callers with their own error UI opt out via { skipGlobalError: true }.
+		// Global error panel (Phase 1: offline + server errors on mutations only).
+		// - Inertia visits have their own events (router.on 'error'/'invalid') and error pages.
+		// - GETs include pollers/heartbeats; page navigations are handled by Inertia.
+		// - Callers with their own error UI opt out via { skipGlobalError: true }.
+		const cfg = error.config ?? {};
 		const status = error.response?.status ?? 0;
-		if (error.config?.skipGlobalError !== true && !axios.isCancel(error) && isGloballyShown(status)) {
+		const isInertia = !!(cfg.headers?.['X-Inertia'] ?? cfg.headers?.get?.('X-Inertia'));
+		const isMutation = ['post', 'put', 'patch', 'delete'].includes(String(cfg.method ?? 'get').toLowerCase());
+		const leavingPage = status === 0 && (pageUnloading || document.visibilityState === 'hidden');
+		if (cfg.skipGlobalError !== true && !axios.isCancel(error) && !isInertia && isMutation && !leavingPage && isGloballyShown(status)) {
 			useErrorHandler().showError(error);
 		}
 		return Promise.reject(error);

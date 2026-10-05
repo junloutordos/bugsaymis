@@ -16,6 +16,17 @@ final class ErrorRenderer
 {
     public static function render(Throwable $e, Request $request): ?Response
     {
+        // The error page must never be the thing that fails (e.g. DB/Redis down while resolving
+        // the user or Inertia shared props) — fall back to Laravel's static error rendering.
+        try {
+            return self::build($e, $request);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private static function build(Throwable $e, Request $request): ?Response
+    {
         if ($e instanceof ValidationException || $e instanceof AuthenticationException || $e instanceof HttpResponseException) {
             return null;
         }
@@ -28,6 +39,12 @@ final class ErrorRenderer
             return null;
         }
 
+        // Session expiry on an Inertia visit is handled client-side by router.on('invalid')
+        // (sessionExpired overlay) — leave Laravel's default 419/405 response for it.
+        if ($request->header('X-Inertia') && in_array($status, [419, 405], true)) {
+            return null;
+        }
+
         $payload = ErrorPayload::fromThrowable($e, $request->user(), $request);
 
         if ($status >= 500) {
@@ -37,7 +54,9 @@ final class ErrorRenderer
         $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];
 
         if ($request->header('X-Inertia') && ! $request->isMethod('GET')) {
-            return back()->with('error_payload', $payload);
+            // withErrors makes Inertia take the error path (onError), never onSuccess — a plain
+            // redirect would make a failed save look like a successful one to the page.
+            return back()->withErrors(['_error' => $payload['message']])->with('error_payload', $payload);
         }
 
         if ($request->expectsJson() && ! $request->header('X-Inertia')) {

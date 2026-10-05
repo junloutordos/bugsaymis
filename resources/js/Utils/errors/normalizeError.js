@@ -13,7 +13,8 @@ const firstOf = (v) => (Array.isArray(v) ? v[0] : v)
 const fieldsFrom = (errors) => Object.fromEntries(Object.entries(errors ?? {}).map(([k, v]) => [k, String(firstOf(v))]))
 
 export function isGloballyShown(status) {
-  return status === 0 || status === 403 || status === 404 || status === 429 || status >= 500
+  // Phase 1: only failures callers rarely handle (offline, server errors). 4xx stay with the caller's own UI.
+  return status === 0 || status >= 500
 }
 
 export function normalizeError(input) {

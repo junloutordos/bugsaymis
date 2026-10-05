@@ -67,4 +67,10 @@ class ErrorPayloadTest extends TestCase
         $p = ErrorPayload::fromThrowable(new HttpException(429, '', null, ['Retry-After' => '30']));
         $this->assertSame(30, $p['retry_after']);
     }
+
+    public function test_405_does_not_leak_route_details(): void
+    {
+        $p = ErrorPayload::fromThrowable(new HttpException(405, 'The GET method is not supported for route hr/leave/store. Supported methods: POST.'));
+        $this->assertStringNotContainsString('leave', json_encode($p));
+    }
 }

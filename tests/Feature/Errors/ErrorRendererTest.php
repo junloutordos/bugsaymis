@@ -63,6 +63,8 @@ class ErrorRendererTest extends TestCase
         $r = $this->actingAs($this->user())->withHeader('X-Inertia', 'true')->from('/somewhere')->post('/_t/boom');
         $r->assertRedirect('/somewhere');
         $r->assertSessionHas('error_payload.status', 500);
+        // Must take Inertia's error path (onError), never onSuccess.
+        $r->assertSessionHasErrors('_error');
     }
 
     public function test_inertia_get_403_renders_error_screen_with_status(): void
@@ -84,5 +86,20 @@ class ErrorRendererTest extends TestCase
         $r = $this->getJson('/api/_t/boom');
         $r->assertStatus(500);
         $r->assertJsonMissingPath('reference');
+    }
+
+    public function test_inertia_csrf_419_is_left_to_the_session_expired_handler(): void
+    {
+        Route::middleware('web')->post('/_t/csrf', fn () => throw new \Illuminate\Session\TokenMismatchException);
+        $r = $this->actingAs($this->user())->withHeader('X-Inertia', 'true')->from('/somewhere')->post('/_t/csrf');
+        $r->assertStatus(419);
+    }
+
+    public function test_renderer_does_not_throw_when_building_the_payload_fails(): void
+    {
+        $request = new class extends \Illuminate\Http\Request {
+            public function user($guard = null) { throw new \RuntimeException('db down'); }
+        };
+        $this->assertNull(\App\Support\Errors\ErrorRenderer::render(new \RuntimeException('x'), $request));
     }
 }

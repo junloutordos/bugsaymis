@@ -15,7 +15,7 @@ use Throwable;
 final class ErrorPayload
 {
     /** Statuses whose own exception message is generic/leaky — always use catalog text. */
-    private const CATALOG_ONLY = [404, 419, 429];
+    private const CATALOG_ONLY = [404, 405, 419, 429];
 
     public static function statusFor(Throwable $e): int
     {
