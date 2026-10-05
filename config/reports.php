@@ -8,5 +8,10 @@ return [
         \App\Services\Reports\Definitions\Hr\DemographicsReport::class,
         \App\Services\Reports\Definitions\Hr\NewAppointmentsReport::class,
         \App\Services\Reports\Definitions\Hr\BirthdaysRetirementReport::class,
+        \App\Services\Reports\Definitions\Attendance\DtrSummaryReport::class,
+        \App\Services\Reports\Definitions\Attendance\TardinessRankingReport::class,
+        \App\Services\Reports\Definitions\Attendance\AbsencesReport::class,
+        \App\Services\Reports\Definitions\Attendance\OvertimeReport::class,
+        \App\Services\Reports\Definitions\Attendance\WfhComplianceReport::class,
     ],
 ];
