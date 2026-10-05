@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Administration\AnnouncementController;
 use App\Http\Controllers\Administration\CoaController;
+use App\Http\Controllers\Administration\CoaRequestController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -10,7 +11,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Announcements: index is open to every authenticated user (they only see
 | announcements addressed to them); mutations need announcements.manage.
-| COA: fully gated behind coa.manage.
+| COA: coa.manage for Records/OCD; coa.request lets employees file requests for
+| their visitors (approved by the OCD through the Approvals Inbox).
 | Public QR verify routes live in web.php next to the issuance verify routes.
 */
 
@@ -22,6 +24,13 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/announcements/{announcement}',              [AnnouncementController::class, 'update'])->name('announcements.update');
         Route::post('/announcements/{announcement}/publish',     [AnnouncementController::class, 'publish'])->name('announcements.publish');
         Route::delete('/announcements/{announcement}',           [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+    });
+
+    Route::middleware('permission:coa.request')->prefix('coa-requests')->name('coa.requests.')->group(function () {
+        Route::get('/',                                   [CoaRequestController::class, 'index'])->name('index');
+        Route::post('/',                                  [CoaRequestController::class, 'store'])->name('store');
+        Route::post('/{visit}/cancel',                    [CoaRequestController::class, 'cancel'])->name('cancel');
+        Route::get('/certificates/{certificate}/pdf',     [CoaRequestController::class, 'pdf'])->name('pdf');
     });
 
     Route::middleware('permission:coa.manage')->prefix('coa')->name('coa.')->group(function () {

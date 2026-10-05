@@ -1,401 +1,339 @@
 <script setup>
-import { Head } from '@inertiajs/vue3'
-import {
-  CodeBracketIcon,
-  EnvelopeIcon,
-  PhoneIcon,
-  GlobeAltIcon,
-  ArrowLeftIcon,
-  ServerIcon,
-  CircleStackIcon,
-  CloudIcon,
-  CpuChipIcon,
-  ShieldCheckIcon,
-  BoltIcon,
-} from '@heroicons/vue/24/outline'
+import { computed, ref, onMounted } from 'vue'
+import { Head, usePage } from '@inertiajs/vue3'
+import { EnvelopeIcon, PhoneIcon, ArrowTopRightOnSquareIcon } from '@heroicons/vue/24/outline'
+
+const page = usePage()
+const appVersion = computed(() => page.props.appVersion?.current ?? '1.0.0')
+
+// Same rule as the sign-in page: the orbiting marker is the one ambient motion.
+const prefersReducedMotion = ref(false)
+onMounted(() => {
+  try {
+    prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    prefersReducedMotion.value = false
+  }
+})
 
 const team = [
   {
-    icon: CodeBracketIcon,
+    initials: 'JT',
     name: 'Junlou Tordos',
-    role: 'Lead Developer & System Architect',
-    bio: 'Designed and built Atlas from the ground up — from the data layer and backend API to the cloud infrastructure and CI/CD pipeline. Specializes in building practical, role-based management platforms for Philippine government institutions.',
+    role: 'Lead Developer and System Architect',
+    bio: 'Designed and built Atlas end to end: the data model, the application, the AWS infrastructure and the deployment pipeline. Builds role-based management systems for Philippine government institutions.',
     contacts: [
-      { icon: EnvelopeIcon, label: 'jtordos@crc.pshs.edu.ph',  href: 'mailto:jtordos@crc.pshs.edu.ph' },
-      { icon: PhoneIcon,    label: '+63 955 559 8885',        href: 'tel:+639555598885' },
-      { icon: GlobeAltIcon, label: 'LinkedIn',                href: 'https://www.linkedin.com/in/junlou-tordos-9538a9307', external: true },
+      { icon: EnvelopeIcon, label: 'jtordos@crc.pshs.edu.ph', href: 'mailto:jtordos@crc.pshs.edu.ph' },
+      { icon: PhoneIcon, label: '+63 955 559 8885', href: 'tel:+639555598885' },
+      { icon: ArrowTopRightOnSquareIcon, label: 'LinkedIn', href: 'https://www.linkedin.com/in/junlou-tordos-9538a9307', external: true },
     ],
-    accent: 'linear-gradient(135deg, #1447c0, #00c8e8)',
   },
   {
-    icon: CpuChipIcon,
+    initials: 'MF',
     name: 'Michael Francisco',
-    role: 'Support Developer & System Analyst',
-    bio: 'Responsible for system analysis, requirements gathering, quality assurance, and end-user support. Works closely with campus stakeholders to ensure Atlas aligns with the operational and administrative needs of PSHS-CRC.',
+    role: 'Support Developer and System Analyst',
+    bio: 'Handles system analysis, requirements gathering, quality assurance and end-user support. Works with campus offices so that Atlas follows how PSHS-CRC actually operates.',
     contacts: [
       { icon: EnvelopeIcon, label: 'mafrancisco@crc.pshs.edu.ph', href: 'mailto:mafrancisco@crc.pshs.edu.ph' },
     ],
-    accent: 'linear-gradient(135deg, #047857, #0891b2)',
   },
 ]
 
-const modules = [
-  'Human Resources', 'Faculty Loading', 'Class Records', 'Payroll',
-  'Document Tracking', 'Recruitment', 'IPCR / PMS', 'Library',
-  'Student Attendance', 'Service Requests', 'SALN', 'Health & Guidance',
+const facts = [
+  { k: 'Client', v: 'Philippine Science High School – Caraga Region Campus, Butuan City' },
+  { k: 'Scope', v: 'HR and payroll, faculty loading, class records, student services, procurement, document tracking, and campus requests' },
+  { k: 'Status', v: 'In production at PSHS-CRC' },
+  { k: 'Mobile', v: 'AtlasGo for Android and iOS' },
 ]
 
-const stack = [
-  { icon: CodeBracketIcon, label: 'Laravel 12 / PHP 8.4', desc: 'Backend framework, RBAC, queues, and scheduled jobs' },
-  { icon: CpuChipIcon,     label: 'Vue 3 + Inertia.js',   desc: 'Reactive SPA frontend without a separate API layer' },
-  { icon: CircleStackIcon, label: 'MySQL 8.0 on AWS RDS',  desc: 'Multi-AZ, encrypted at rest, automated PITR backups' },
-  { icon: CloudIcon,       label: 'AWS ECS Fargate',       desc: 'Containerized production, CI/CD, zero-downtime deploys' },
-  { icon: BoltIcon,        label: 'Soketi + Pusher',       desc: 'Self-hosted WebSocket server for real-time notifications' },
-  { icon: ShieldCheckIcon, label: 'Cloudflare WAF',        desc: 'DDoS protection, TLS 1.3, rate limiting, orange-cloud proxy' },
-]
 </script>
 
 <template>
   <Head title="Development Team — Atlas" />
-  <div class="page">
 
-    <!-- ── Nav ───────────────────────────────────────── -->
-    <header class="dev-nav">
-      <div class="nav-inner">
-        <a href="/" class="back-link">
-          <ArrowLeftIcon class="back-icon" />
-          Back to Atlas
-        </a>
-      </div>
-    </header>
+  <div class="site">
+    <div class="split">
+      <!-- Left: brand panel (same system as the sign-in page) -->
+      <aside class="panel-brand">
+        <div class="panel-brand-base" />
+        <div class="panel-brand-glow" />
+        <div class="panel-brand-dotgrid" aria-hidden="true" />
 
-    <!-- ── Team Hero ─────────────────────────────────── -->
-    <section class="hero">
-      <div class="hero-base" />
-      <div class="hero-glow1" />
-      <div class="hero-glow2" />
-      <div class="hero-inner">
-        <div class="hero-head">
-          <p class="hero-eyebrow">PSHS-CRC · Atlas</p>
-          <h1 class="hero-title">Development Team</h1>
-          <p class="hero-sub">The people behind the Campus Resource and Management Information System.</p>
+        <div class="panel-brand-inner">
+          <a href="/" class="brand-mark" aria-label="Atlas home">
+            <img src="/images/atlas-logo-white.png" alt="Atlas" class="brand-logo" />
+          </a>
+
+          <div class="brand-body">
+            <svg class="system-illustration" viewBox="0 0 360 220" aria-hidden="true">
+              <path id="orbitPath" class="illustration-orbit-path" d="M 170 110 m -95 0 a 95 95 0 1 0 190 0 a 95 95 0 1 0 -190 0" />
+              <circle r="3" class="illustration-orbit-dot" v-if="!prefersReducedMotion">
+                <animateMotion dur="24s" repeatCount="indefinite">
+                  <mpath href="#orbitPath" />
+                </animateMotion>
+              </circle>
+              <rect class="illustration-line" x="24" y="24" width="168" height="112" rx="10" />
+              <rect class="illustration-line" x="96" y="136" width="24" height="14" />
+              <rect class="illustration-line" x="76" y="150" width="64" height="6" rx="3" />
+              <circle class="illustration-dim" cx="36" cy="36" r="2" />
+              <circle class="illustration-dim" cx="46" cy="36" r="2" />
+              <rect class="illustration-accent-fill" x="44" y="96" width="14" height="24" />
+              <rect class="illustration-accent-fill" x="64" y="80" width="14" height="40" />
+              <rect class="illustration-accent-fill" x="84" y="64" width="14" height="56" />
+              <polyline class="illustration-accent" points="146,52 158,42 168,56 180,38" />
+              <path class="illustration-cable" d="M192,86 C204,86 204,100 210,100" />
+              <rect class="illustration-line" x="210" y="10" width="80" height="190" rx="8" />
+              <line class="illustration-line" x1="210" y1="58" x2="290" y2="58" />
+              <line class="illustration-line" x1="210" y1="106" x2="290" y2="106" />
+              <line class="illustration-line" x1="210" y1="154" x2="290" y2="154" />
+              <circle class="illustration-status-a" cx="228" cy="34" r="3" />
+              <circle class="illustration-status-b" cx="240" cy="34" r="3" />
+            </svg>
+
+            <h1 class="tagline">The team behind Atlas.</h1>
+            <p class="lede">
+              Two developers build and run the campus management system of PSHS-CRC,
+              from the first requirement to the production server.
+            </p>
+          </div>
         </div>
-        <div class="team-grid">
-          <div v-for="member in team" :key="member.name" class="member-card">
-            <div class="member-top">
-              <div class="avatar-ring" :style="{ background: member.accent }">
-                <div class="avatar-bg">
-                  <component :is="member.icon" class="avatar-icon" />
+      </aside>
+
+      <!-- Right: content -->
+      <main class="panel-content">
+        <div class="content-inner">
+          <section aria-labelledby="team-h">
+            <h2 id="team-h" class="section-title">Developers</h2>
+            <ul class="people">
+              <li v-for="m in team" :key="m.name" class="person">
+                <span class="monogram" aria-hidden="true">{{ m.initials }}</span>
+                <div class="person-body">
+                  <h3 class="person-name">{{ m.name }}</h3>
+                  <p class="person-role">{{ m.role }}</p>
+                  <p class="person-bio">{{ m.bio }}</p>
+                  <div class="contacts">
+                    <a
+                      v-for="c in m.contacts"
+                      :key="c.label"
+                      :href="c.href"
+                      :target="c.external ? '_blank' : undefined"
+                      :rel="c.external ? 'noopener noreferrer' : undefined"
+                      class="contact"
+                    >
+                      <component :is="c.icon" class="contact-icon" />
+                      {{ c.label }}
+                    </a>
+                  </div>
                 </div>
+              </li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="about-h">
+            <h2 id="about-h" class="section-title">About Atlas</h2>
+            <dl class="facts">
+              <div v-for="f in facts" :key="f.k" class="fact">
+                <dt>{{ f.k }}</dt>
+                <dd>{{ f.v }}</dd>
               </div>
-              <div class="member-meta">
-                <p class="member-role">{{ member.role }}</p>
-                <h2 class="member-name">{{ member.name }}</h2>
-              </div>
-            </div>
-            <p class="member-bio">{{ member.bio }}</p>
-            <div class="contacts">
-              <a
-                v-for="c in member.contacts"
-                :key="c.label"
-                :href="c.href"
-                :target="c.external ? '_blank' : undefined"
-                :rel="c.external ? 'noopener noreferrer' : undefined"
-                class="contact-pill"
-              >
-                <component :is="c.icon" class="cp-icon" />
-                {{ c.label }}
-              </a>
-            </div>
-          </div>
+            </dl>
+          </section>
+
+          <footer class="foot">
+            <span>© 2026 PSHS-CRC</span>
+            <span class="foot-sep" />
+            <span>v{{ appVersion }}</span>
+            <span class="foot-sep" />
+            <a href="/" class="foot-link">Back to sign in</a>
+          </footer>
         </div>
-      </div>
-    </section>
-
-    <!-- ── Featured Project ──────────────────────────── -->
-    <section class="section bg-white">
-      <div class="section-inner">
-        <p class="eyebrow">Featured Project</p>
-        <h2 class="section-h2">Atlas</h2>
-        <p class="section-lead">Campus Resource and Management Information System — PSHS-CRC, Butuan City</p>
-        <div class="project-card">
-          <div class="pc-meta">
-            <div class="meta-row">
-              <span class="meta-k">Client</span>
-              <span class="meta-v">Philippine Science High School – Caraga Region Campus</span>
-            </div>
-            <div class="meta-row">
-              <span class="meta-k">Type</span>
-              <span class="meta-v">Campus Management Information System</span>
-            </div>
-            <div class="meta-row">
-              <span class="meta-k">Users</span>
-              <span class="meta-v">500+ (faculty, staff, students, administrators)</span>
-            </div>
-            <div class="meta-row">
-              <span class="meta-k">Status</span>
-              <span class="meta-v meta-active">Active · Production</span>
-            </div>
-          </div>
-          <p class="pc-desc">
-            A comprehensive, unified platform covering all aspects of campus administration —
-            designed from the ground up for PSHS-CRC's specific workflows. CSC-compliant leave
-            management, Salary Standardization Law schedules, AI-assisted faculty loading,
-            biometric gate attendance, and more. Deployed on AWS ECS Fargate with multi-AZ RDS,
-            Cloudflare WAF, and automated daily encrypted backups offloaded to Google Drive.
-          </p>
-          <div class="pc-chips">
-            <span v-for="m in modules" :key="m" class="pc-chip">{{ m }}</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Tech Stack ─────────────────────────────────── -->
-    <section class="section bg-dark">
-      <div class="section-inner">
-        <p class="eyebrow eyebrow-light">Technology Stack</p>
-        <h2 class="section-h2 section-h2-light">Built with modern, proven tools.</h2>
-        <div class="stack-grid">
-          <div v-for="s in stack" :key="s.label" class="stack-card">
-            <div class="sc-icon-wrap">
-              <component :is="s.icon" class="sc-icon" />
-            </div>
-            <p class="sc-label">{{ s.label }}</p>
-            <p class="sc-desc">{{ s.desc }}</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── Footer ─────────────────────────────────────── -->
-    <footer class="dev-footer">
-      <p class="df-copy">© 2026 PSHS-CRC Development Team</p>
-      <a href="/" class="df-back">← Back to Atlas</a>
-    </footer>
-
+      </main>
+    </div>
   </div>
 </template>
 
 <style scoped>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-.page {
-  font-family: 'Inter', system-ui, Arial, sans-serif;
-  color: #0f172a;
-  background: #fff;
+.site {
+  --navy:      #0A2A5E;
+  --navy-2:    #073E85;
+  --navy-dark: #061A3D;
+  --blue:      #0867DB;
+  --cyan:      #019FE6;
+  --cyan-lt:   #92CBFC;
+  --cyan-pale: #BFE0FD;
+  --gold:      #FDBE0E;
+
+  --bg:        #ffffff;
+  --bg-tint:   #F5F9FF;
+  --border:    #e6edf5;
+  --ink:       #0a1040;
+  --body:      #3a4a63;
+  --muted:     #64748b;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  font-family: 'Inter', 'Figtree', system-ui, Arial, sans-serif;
+  color: var(--body);
 }
 
-/* ── Nav ── */
-.dev-nav {
-  position: sticky; top: 0; z-index: 100;
-  background: rgba(6,14,80,.97);
-  backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(0,200,232,.15);
-}
-.nav-inner {
-  max-width: 1000px; margin: 0 auto;
-  padding: 0 32px; height: 60px;
-  display: flex; align-items: center;
-}
-.back-link {
-  display: inline-flex; align-items: center; gap: 7px;
-  font-size: .8rem; font-weight: 600;
-  color: #93c5fd; text-decoration: none;
-  transition: color .15s;
-}
-.back-link:hover { color: #fff; }
-.back-icon { width: 15px; height: 15px; }
+.split { display: flex; min-height: 100vh; min-height: 100dvh; }
 
-/* ── Hero ── */
-.hero { position: relative; padding: 80px 32px 100px; overflow: hidden; }
-.hero-base {
-  position: absolute; inset: 0;
-  background: linear-gradient(145deg, #060e50 0%, #0d1f8a 35%, #1447c0 65%, #1a5cd8 100%);
+/* ── Brand panel: sticky so the content scrolls beside it ── */
+.panel-brand {
+  flex: 0 0 40%;
+  position: sticky; top: 0;
+  height: 100vh; height: 100dvh;
+  overflow: hidden; isolation: isolate;
+  display: flex;
 }
-.hero-glow1 {
-  position: absolute; border-radius: 50%;
-  width: 500px; height: 500px; top: -150px; right: -80px;
-  background: radial-gradient(circle, rgba(0,200,232,.18) 0%, transparent 65%);
-  pointer-events: none;
+.panel-brand-base {
+  position: absolute; inset: 0; z-index: -3;
+  background: linear-gradient(155deg, var(--navy-dark) 0%, var(--navy) 45%, var(--navy-2) 78%, var(--blue) 130%);
 }
-.hero-glow2 {
-  position: absolute; border-radius: 50%;
-  width: 320px; height: 320px; bottom: -80px; left: 4%;
-  background: radial-gradient(circle, rgba(245,192,0,.1) 0%, transparent 65%);
-  pointer-events: none;
+.panel-brand-glow {
+  position: absolute; z-index: -2; pointer-events: none;
+  width: 560px; height: 560px; right: -220px; top: -180px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(1,159,230,.22) 0%, transparent 65%);
 }
-.hero-inner {
-  position: relative; z-index: 2;
-  max-width: 1000px; margin: 0 auto;
-  display: flex; flex-direction: column; gap: 48px;
+.panel-brand-dotgrid {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255,255,255,.10) 1.4px, transparent 1.4px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 30% 20%, #000 30%, transparent 80%);
+  mask-image: radial-gradient(ellipse 70% 60% at 30% 20%, #000 30%, transparent 80%);
 }
-.hero-head { text-align: center; }
-.hero-eyebrow {
-  font-size: .7rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: .12em;
-  color: #00c8e8; margin-bottom: 10px;
+.panel-brand-inner {
+  position: relative; width: 100%;
+  padding: 32px 56px 64px 56px;
+  display: flex; flex-direction: column;
+  animation: fade-rise .5s ease-out both;
 }
-.hero-title {
-  font-size: 2.8rem; font-weight: 900; color: #fff;
-  letter-spacing: -.03em; line-height: 1.1; margin-bottom: 14px;
-}
-.hero-sub { font-size: .88rem; color: #bfdbfe; line-height: 1.7; }
+.brand-mark { line-height: 0; width: fit-content; }
+.brand-logo { height: 27px; width: auto; }
+.brand-body { margin: auto 0; max-width: 400px; }
 
-/* ── Team grid ── */
-.team-grid {
-  display: grid; grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
+.system-illustration { display: block; width: 300px; height: auto; margin-bottom: 30px; }
+.illustration-line {
+  fill: none; stroke: rgba(255,255,255,.5); stroke-width: 1.4;
+  stroke-linecap: round; stroke-linejoin: round;
 }
-.member-card {
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.13);
-  border-radius: 20px; padding: 28px;
-  backdrop-filter: blur(8px);
-  display: flex; flex-direction: column; gap: 18px;
-  transition: background .2s, border-color .2s;
+.illustration-dim { fill: rgba(255,255,255,.32); }
+.illustration-accent {
+  fill: none; stroke: var(--cyan-lt); stroke-width: 1.4;
+  stroke-linecap: round; stroke-linejoin: round;
 }
-.member-card:hover { background: rgba(255,255,255,.1); border-color: rgba(0,200,232,.3); }
-.member-top { display: flex; align-items: center; gap: 16px; }
-.avatar-ring {
-  flex-shrink: 0;
-  width: 64px; height: 64px; border-radius: 50%;
-  padding: 2.5px;
-  box-shadow: 0 0 28px rgba(0,200,232,.35);
+.illustration-accent-fill { fill: rgba(146,203,252,.14); stroke: var(--cyan-lt); stroke-width: 1.2; }
+.illustration-cable { fill: none; stroke: rgba(255,255,255,.32); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.illustration-status-a { fill: var(--cyan-lt); }
+.illustration-status-b { fill: var(--gold); }
+.illustration-orbit-path {
+  fill: none; stroke: var(--cyan-lt); stroke-width: 1;
+  opacity: .3; stroke-dasharray: 130 600;
 }
-.avatar-bg {
-  width: 100%; height: 100%; border-radius: 50%;
-  background: #0d1f8a;
+.illustration-orbit-dot { fill: var(--cyan-lt); filter: drop-shadow(0 0 4px rgba(146,203,252,.9)); }
+
+.tagline {
+  font-size: 2.05rem; font-weight: 800; color: #fff;
+  line-height: 1.25; letter-spacing: -.02em; margin-bottom: 16px;
+}
+.lede { font-size: .89rem; color: var(--cyan-pale); line-height: 1.75; }
+
+/* ── Content panel ── */
+.panel-content { flex: 1 1 60%; min-width: 0; background: var(--bg); }
+.content-inner {
+  max-width: 600px; margin: 0 auto;
+  padding: 80px 48px 48px;
+  display: flex; flex-direction: column; gap: 56px;
+  animation: fade-rise .55s ease-out .12s both;
+}
+
+.section-title {
+  font-size: 1.1rem; font-weight: 800; color: var(--ink);
+  letter-spacing: -.01em; padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* People */
+.people { list-style: none; }
+.person {
+  display: flex; gap: 18px; padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+.person:last-child { border-bottom: 0; }
+.monogram {
+  flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px;
+  background: var(--navy); color: var(--cyan-pale);
   display: flex; align-items: center; justify-content: center;
+  font-size: .85rem; font-weight: 700; letter-spacing: .02em;
 }
-.avatar-icon { width: 28px; height: 28px; color: #00c8e8; }
-.member-meta { min-width: 0; }
-.member-role {
-  font-size: .68rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: .08em;
-  color: #00c8e8; margin-bottom: 4px;
-}
-.member-name {
-  font-size: 1.2rem; font-weight: 800; color: #fff;
-  letter-spacing: -.02em; line-height: 1.2;
-}
-.member-bio {
-  font-size: .82rem; color: #bfdbfe; line-height: 1.8;
-}
-.contacts { display: flex; flex-wrap: wrap; gap: 8px; }
-.contact-pill {
+.person-body { min-width: 0; }
+.person-name { font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+.person-role { font-size: .8rem; color: var(--blue); font-weight: 600; margin: 2px 0 10px; }
+.person-bio { font-size: .86rem; line-height: 1.75; max-width: 62ch; }
+.contacts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; }
+.contact {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px;
-  background: rgba(255,255,255,.09);
-  border: 1px solid rgba(255,255,255,.17);
-  border-radius: 100px;
-  font-size: .72rem; font-weight: 500; color: #e0f2fe;
-  text-decoration: none;
-  transition: background .15s, border-color .15s;
-}
-.contact-pill:hover { background: rgba(0,200,232,.18); border-color: rgba(0,200,232,.45); }
-.cp-icon { width: 13px; height: 13px; flex-shrink: 0; color: #00c8e8; }
-
-/* ── Sections ── */
-.section { padding: 88px 32px; }
-.bg-white { background: #fff; }
-.bg-dark {
-  background: linear-gradient(160deg, #060e50 0%, #0d1f8a 45%, #1447c0 100%);
-}
-.section-inner { max-width: 1000px; margin: 0 auto; }
-.eyebrow {
-  display: inline-block;
-  font-size: .7rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .12em; margin-bottom: 10px;
-  background: linear-gradient(90deg, #1447c0, #00c8e8);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-}
-.eyebrow-light {
-  background: none !important;
-  -webkit-text-fill-color: #00c8e8 !important;
-  color: #00c8e8;
-}
-.section-h2 {
-  font-size: 2rem; font-weight: 800; color: #0a1040;
-  letter-spacing: -.025em; margin-bottom: 8px;
-}
-.section-h2-light { color: #fff; }
-.section-lead { font-size: .88rem; color: #334155; margin-bottom: 40px; }
-
-/* ── Project card ── */
-.project-card {
-  border: 1px solid #dbeafe; border-radius: 20px; padding: 32px;
-  box-shadow: 0 4px 24px rgba(20,71,192,.07);
-}
-.pc-meta {
-  display: grid; grid-template-columns: repeat(2, 1fr);
-  gap: 14px 32px; margin-bottom: 24px;
-}
-.meta-row { display: flex; flex-direction: column; gap: 3px; }
-.meta-k {
-  font-size: .65rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .09em; color: #64748b;
-}
-.meta-v { font-size: .82rem; color: #1e293b; font-weight: 500; }
-.meta-active { color: #059669; font-weight: 700; }
-.pc-desc { font-size: .84rem; color: #334155; line-height: 1.8; margin-bottom: 22px; }
-.pc-chips { display: flex; flex-wrap: wrap; gap: 7px; }
-.pc-chip {
-  display: inline-block; padding: 4px 11px;
-  background: #eff6ff; border: 1px solid #bfdbfe;
-  border-radius: 100px;
-  font-size: .68rem; font-weight: 600; color: #1e40af;
-}
-
-/* ── Stack ── */
-.stack-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 20px; margin-top: 44px;
-}
-.stack-card {
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.12);
-  border-radius: 18px; padding: 26px 22px;
-  transition: background .2s, border-color .2s;
-}
-.stack-card:hover { background: rgba(0,200,232,.1); border-color: rgba(0,200,232,.3); }
-.sc-icon-wrap {
-  width: 44px; height: 44px; border-radius: 12px;
-  background: linear-gradient(135deg, #1447c0, #00c8e8);
-  display: flex; align-items: center; justify-content: center;
-  margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,200,232,.3);
-}
-.sc-icon  { width: 22px; height: 22px; color: #fff; }
-.sc-label { font-size: .875rem; font-weight: 700; color: #e0f2fe; margin-bottom: 6px; }
-.sc-desc  { font-size: .76rem; color: #93c5fd; line-height: 1.65; }
-
-/* ── Footer ── */
-.dev-footer {
-  background: #03071e;
-  border-top: 1px solid #0d1f8a;
-  padding: 32px;
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 12px;
-}
-.df-copy { font-size: .72rem; color: #94a3b8; }
-.df-back {
-  font-size: .72rem; color: #93c5fd;
+  font-size: .78rem; font-weight: 500; color: var(--muted);
   text-decoration: none; transition: color .15s;
+  overflow-wrap: anywhere;
 }
-.df-back:hover { color: #fff; }
+.contact:hover { color: var(--blue); }
+.contact:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
+.contact-icon { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* Definition lists */
+.facts { display: block; }
+.fact {
+  display: grid; grid-template-columns: 170px 1fr; gap: 16px;
+  padding: 14px 0; border-bottom: 1px solid var(--border);
+}
+.fact:last-child { border-bottom: 0; }
+.fact dt { font-size: .84rem; font-weight: 600; color: var(--ink); }
+.fact dd { font-size: .84rem; line-height: 1.65; }
+
+/* Footer */
+.foot {
+  display: flex; align-items: center; flex-wrap: wrap; row-gap: 8px;
+  font-size: .68rem; color: #94a3b8;
+}
+.foot-sep { width: 1px; height: 10px; flex-shrink: 0; background: var(--border); margin: 0 10px; }
+.foot-link { color: #94a3b8; text-decoration: none; transition: color .2s; }
+.foot-link:hover { color: var(--blue); }
+.foot-link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
+
+@keyframes fade-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-brand-inner, .content-inner { animation: none; }
+}
 
 /* ── Responsive ── */
-@media (max-width: 768px) {
-  .team-grid  { grid-template-columns: 1fr; }
-  .hero-title { font-size: 2.2rem; }
-  .stack-grid { grid-template-columns: repeat(2, 1fr); }
-  .pc-meta    { grid-template-columns: 1fr; }
+@media (max-width: 1000px) {
+  .panel-brand-inner { padding: 32px 36px 56px; }
+  .tagline { font-size: 1.75rem; }
+  .content-inner { padding: 72px 32px 40px; }
+}
+@media (max-width: 860px) {
+  .split { flex-direction: column; min-height: auto; }
+  .panel-brand { position: relative; height: auto; flex: none; }
+  .panel-brand-inner { padding: 28px 28px 48px; }
+  .brand-body { margin: 40px 0 0; }
+  .system-illustration { width: 260px; }
+  .content-inner { padding: 48px 28px 40px; gap: 44px; }
 }
 @media (max-width: 480px) {
-  .hero       { padding: 56px 20px 72px; }
-  .section    { padding: 64px 20px; }
-  .hero-title { font-size: 1.9rem; }
-  .stack-grid { grid-template-columns: 1fr; }
-  .project-card { padding: 22px 18px; }
+  .panel-brand-inner { padding: 24px 20px 40px; }
+  .system-illustration { width: 220px; margin-bottom: 20px; }
+  .tagline { font-size: 1.55rem; }
+  .content-inner { padding: 40px 20px 32px; }
+  .person { gap: 14px; }
+  .fact { grid-template-columns: 1fr; gap: 2px; }
+  .foot { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .foot-sep { display: none; }
 }
 </style>

@@ -41,19 +41,36 @@ class ClassRecordPdfService
             ? $this->buildComplianceHtml($classRecord, $qModel, $this->buildCategories($classRecord, $qModel), $option)
             : $this->buildNumericQuarterHtml($classRecord, $qModel);
 
+        // Same letterhead as the WAT/ILA PDFs: full-bleed repeating header/footer
+        // images, with margins sized from the images' own aspect ratio (A3 = 420mm wide).
+        $headerPath = public_path('images/report_header_landscape.jpg');
+        $footerPath = public_path('images/report_footer_landscape.jpg');
+        $hInfo = @getimagesize($headerPath);
+        $fInfo = @getimagesize($footerPath);
+        $headerMm = $hInfo ? round(($hInfo[1] / $hInfo[0]) * 420) + 3 : 39;
+        $footerMm = $fInfo ? round(($fInfo[1] / $fInfo[0]) * 420) + 3 : 39;
+
+        // The repeating JPEGs are embedded on every page of a multi-page record.
+        ini_set('memory_limit', '256M');
+
         try {
             $mpdf = new Mpdf([
                 'mode' => 'utf-8',
                 'format' => 'A3',
                 'orientation' => 'L',
-                'margin_left' => 8,
-                'margin_right' => 8,
-                'margin_top' => 8,
-                'margin_bottom' => 8,
+                'margin_left' => 0,
+                'margin_right' => 0,
+                'margin_top' => $headerMm + 2,
+                'margin_bottom' => $footerMm,
+                'margin_header' => 0,
+                'margin_footer' => 0,
                 'default_font' => 'dejavusans',
                 'default_font_size' => 7,
                 'tempDir' => sys_get_temp_dir(),
             ]);
+
+            $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%; display:block;">');
+            $mpdf->SetHTMLFooter('<img src="'.$footerPath.'" style="width:100%; display:block;">');
 
             $mpdf->SetTitle(sprintf(
                 'Class Record Q%d — %s — %s',
@@ -217,9 +234,6 @@ class ClassRecordPdfService
         array $scoreLookup,
         array $stanine,
     ): string {
-        $qLabel = self::QUARTER_LABELS[$quarter->quarter];
-        $teacherName = $classRecord->teacher?->name ?? '—';
-        $teacherPos = $classRecord->teacher?->position ?? '';
 
         $th = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#e4eaf6; font-weight:bold;';
         $thG = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#cdd8f0; font-weight:bold;';
@@ -229,21 +243,10 @@ class ClassRecordPdfService
         $tdP = 'border:0.4pt solid #c8d4de; padding:1px 2px; text-align:center; background:#edf0fb; font-weight:bold;';
 
         $out = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>'
-             .'<body style="font-family:Arial,sans-serif; font-size:7pt;">';
+             .'<body style="font-family:Arial,sans-serif; font-size:7pt;"><div style="padding:0 8mm;">';
 
         // ── Title block ───────────────────────────────────────────────────────
-        $out .= '<div style="text-align:center; margin-bottom:4px; line-height:1.4;">';
-        $out .= '<div style="font-size:9pt; font-weight:bold;">PHILIPPINE SCIENCE HIGH SCHOOL – CARAGA REGION CAMPUS</div>';
-        $out .= '<div style="font-size:8pt; font-weight:bold;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER</div>';
-        $out .= '<div style="font-size:7pt;">';
-        $out .= 'Subject: <b>'.htmlspecialchars($classRecord->display_name).'</b>&nbsp;|&nbsp;';
-        $out .= 'Section: <b>'.htmlspecialchars($classRecord->year_level_section).'</b>&nbsp;|&nbsp;';
-        $out .= 'SY '.htmlspecialchars($classRecord->school_year ?? '').'&nbsp;|&nbsp;';
-        $out .= 'Teacher: <b>'.htmlspecialchars($teacherName).'</b>';
-        if ($teacherPos) {
-            $out .= ', '.htmlspecialchars($teacherPos);
-        }
-        $out .= '</div></div>';
+        $out .= $this->titleBlock($classRecord, $quarter->quarter);
 
         // ── Grade table ───────────────────────────────────────────────────────
         $out .= '<table style="width:100%; border-collapse:collapse; font-size:6.5pt;">';
@@ -360,7 +363,7 @@ class ClassRecordPdfService
         // ── Stanine legend ────────────────────────────────────────────────────
         $out .= $this->buildStanineLegend($stanine);
 
-        $out .= '</body></html>';
+        $out .= '</div></body></html>';
 
         return $out;
     }
@@ -376,9 +379,6 @@ class ClassRecordPdfService
         array $categories,
         GradingOption $option,
     ): string {
-        $qLabel = self::QUARTER_LABELS[$quarter->quarter];
-        $teacherName = $classRecord->teacher?->name ?? '—';
-        $teacherPos = $classRecord->teacher?->position ?? '';
         $passLabel = $option->compliance_pass_label ?? 'Completed';
         $failLabel = $option->compliance_fail_label ?? 'Not Completed';
         $passThreshold = (float) ($option->compliance_pass_threshold ?? 0.75);
@@ -411,20 +411,9 @@ class ClassRecordPdfService
         $tdP = 'border:0.4pt solid #c8d4de; padding:1px 2px; text-align:center; background:#edf0fb; font-weight:bold;';
 
         $out = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>'
-             .'<body style="font-family:Arial,sans-serif; font-size:7pt;">';
+             .'<body style="font-family:Arial,sans-serif; font-size:7pt;"><div style="padding:0 8mm;">';
 
-        $out .= '<div style="text-align:center; margin-bottom:4px; line-height:1.4;">';
-        $out .= '<div style="font-size:9pt; font-weight:bold;">PHILIPPINE SCIENCE HIGH SCHOOL – CARAGA REGION CAMPUS</div>';
-        $out .= '<div style="font-size:8pt; font-weight:bold;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER (COMPLIANCE)</div>';
-        $out .= '<div style="font-size:7pt;">';
-        $out .= 'Subject: <b>'.htmlspecialchars($classRecord->display_name).'</b>&nbsp;|&nbsp;';
-        $out .= 'Section: <b>'.htmlspecialchars($classRecord->year_level_section).'</b>&nbsp;|&nbsp;';
-        $out .= 'SY '.htmlspecialchars($classRecord->school_year ?? '').'&nbsp;|&nbsp;';
-        $out .= 'Teacher: <b>'.htmlspecialchars($teacherName).'</b>';
-        if ($teacherPos) {
-            $out .= ', '.htmlspecialchars($teacherPos);
-        }
-        $out .= '</div></div>';
+        $out .= $this->titleBlock($classRecord, $quarter->quarter, ' (Compliance)');
 
         $out .= '<table style="width:100%; border-collapse:collapse; font-size:6.5pt;">';
         $out .= '<thead>';
@@ -518,9 +507,21 @@ class ClassRecordPdfService
 
         $out .= $this->footerHtml($classRecord, $quarter);
 
-        $out .= '</body></html>';
+        $out .= '</div></body></html>';
 
         return $out;
+    }
+
+    /** "{Subject} - {Section} Class Record" with "School Year … - Quarter #" beneath. */
+    private function titleBlock(ClassRecord $classRecord, int $quarter, string $suffix = ''): string
+    {
+        $title = htmlspecialchars($classRecord->display_name.' - '.$classRecord->year_level_section.' Class Record');
+        $sub = htmlspecialchars('School Year '.($classRecord->school_year ?? '').' - Quarter '.$quarter.$suffix);
+
+        return '<div style="text-align:center; margin-bottom:8px; line-height:1.5;">'
+            .'<div style="font-size:15pt; font-weight:bold; letter-spacing:0.5pt;">'.$title.'</div>'
+            .'<div style="font-size:10pt;">'.$sub.'</div>'
+            .'</div>';
     }
 
     /** Template footer (signatories, certifications, legend) for a quarter's PDF/print. */

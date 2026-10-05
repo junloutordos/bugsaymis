@@ -28,7 +28,8 @@ class CoaController extends Controller
 
     public function index(): Response
     {
-        $visits = CoaVisit::with(['certificates', 'createdBy:id,name'])
+        $visits = CoaVisit::adminEncoded()
+            ->with(['certificates', 'createdBy:id,name'])
             ->orderByDesc('created_at')
             ->get()
             ->map(fn ($v) => [

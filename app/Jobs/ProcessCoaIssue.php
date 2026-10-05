@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Mail\CoaIssuedMail;
+use App\Mail\CoaRequesterIssuedMail;
 use App\Models\Administration\CoaVisit;
 use App\Services\CertificateOfAppearanceService;
 use Illuminate\Bus\Queueable;
@@ -32,7 +33,7 @@ class ProcessCoaIssue implements ShouldQueue
 
     public function handle(CertificateOfAppearanceService $svc): void
     {
-        $visit = CoaVisit::with('certificates')->find($this->visitId);
+        $visit = CoaVisit::with(['certificates', 'requester:id,name,email'])->find($this->visitId);
 
         if (! $visit) {
             logger()->error('ProcessCoaIssue: visit not found', ['visit_id' => $this->visitId]);
@@ -68,6 +69,18 @@ class ProcessCoaIssue implements ShouldQueue
                     'certificate_id' => $cert->id,
                     'email'          => $cert->email,
                     'error'          => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // 3. Employee-filed requests: send the requester a copy of everything
+        if ($visit->origin === 'employee' && $visit->requester?->email) {
+            try {
+                Mail::to($visit->requester->email)->send(new CoaRequesterIssuedMail($visit));
+            } catch (\Throwable $e) {
+                logger()->warning('ProcessCoaIssue: requester email failed', [
+                    'visit_id' => $visit->id,
+                    'error'    => $e->getMessage(),
                 ]);
             }
         }

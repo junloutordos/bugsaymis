@@ -369,7 +369,10 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     });
 
     // ── Help Documentation ────────────────────────────────────────────────────
-    Route::get('/docs', fn () => inertia('Docs/Index'))->name('docs.index');
+    Route::get('/docs', [\App\Http\Controllers\HelpCenterController::class, 'index'])->name('docs.index');
+    Route::get('/docs/search', [\App\Http\Controllers\HelpCenterController::class, 'search'])->name('docs.search');
+    Route::get('/docs/{slug}', [\App\Http\Controllers\HelpCenterController::class, 'show'])
+        ->where('slug', '[a-z0-9-]+')->name('docs.show');
 
     // ── Notices (Announcements + Emergency Alerts, unified read-tracking) ─────
     Route::get('/notices/pending', [\App\Http\Controllers\NoticeController::class, 'pending'])->name('notices.pending');
@@ -1285,9 +1288,13 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::post('users-divisions/{division}/upload-signature', [RolesController::class, 'uploadSignature'])->name('roles.divisions.upload_signature');
     });
 
-    // Reports — same reason, split out of the users.view group.
-    Route::middleware('permission:reports.view')->group(function () {
-        Route::get('/reports', fn () => Inertia::render('Reports/Index'))->name('reports.index');
+    // Report Center — catalog needs any report permission; each report enforces its own category permission.
+    Route::middleware('permission:reports.view|reports.hr|reports.attendance|reports.leave|reports.payroll')->group(function () {
+        Route::get('/reports', [\App\Http\Controllers\Reports\ReportCenterController::class, 'index'])->name('reports.index');
+        Route::get('/reports/view/{key}', [\App\Http\Controllers\Reports\ReportCenterController::class, 'show'])->name('reports.show');
+        Route::get('/reports/view/{key}/export/{format}', [\App\Http\Controllers\Reports\ReportCenterController::class, 'export'])
+            ->whereIn('format', ['csv', 'xlsx', 'pdf'])->name('reports.export');
+        Route::post('/reports/view/{key}/favorite', [\App\Http\Controllers\Reports\ReportCenterController::class, 'favorite'])->name('reports.favorite');
     });
     Route::get('/reports/audit-logs', [\App\Http\Controllers\Reports\AuditLogController::class, 'index'])->name('reports.audit_logs')->middleware('permission:roles.assign');
 
