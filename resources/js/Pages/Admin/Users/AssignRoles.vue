@@ -14,6 +14,9 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import { MagnifyingGlassIcon, UserCircleIcon, CheckIcon, ShieldCheckIcon, KeyIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 // ─── State ───────────────────────────────────────────────────────────────────
 const users      = ref([])
@@ -94,7 +97,7 @@ async function saveRoles() {
     selected.value.roles = res.data.roles
     Swal.fire({ icon: 'success', title: 'Roles updated', timer: 1200, showConfirmButton: false })
   } catch (e) {
-    Swal.fire('Error', e.response?.data?.message ?? 'Could not update roles.', 'error')
+    showError(e, { fallback: 'Could not update roles.' })
   } finally {
     syncing.value = false
   }

@@ -18,6 +18,9 @@ import {
   ShieldCheckIcon, MagnifyingGlassIcon,
   XMarkIcon, KeyIcon, UsersIcon,
 } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 // ─── State ───────────────────────────────────────────────────────────────────
 const roles    = ref([])
@@ -95,7 +98,7 @@ async function submitRole() {
     }
     showRoleModal.value = false
   } catch (e) {
-    Swal.fire('Error', e.response?.data?.message ?? 'Something went wrong.', 'error')
+    showError(e, { fallback: 'Something went wrong.' })
   } finally {
     saving.value = false
   }
@@ -113,7 +116,7 @@ async function deleteRole(role) {
     await axios.delete(`/admin/rbac/roles/${role.id}`)
     roles.value = roles.value.filter(r => r.id !== role.id)
   } catch (e) {
-    Swal.fire('Error', e.response?.data?.message ?? 'Cannot delete this role.', 'error')
+    showError(e, { fallback: 'Cannot delete this role.' })
   }
 }
 
