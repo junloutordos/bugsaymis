@@ -7,6 +7,9 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { ChatBubbleLeftEllipsisIcon, PlusIcon, ShieldCheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   classRecordId: { type: Number, required: true },
@@ -233,7 +236,7 @@ async function openClinicVerification(student, date) {
     }
   } catch (err) {
     clinicCell.value = null
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to find matching clinic consultations.', 'error')
+    showError(err, { fallback: 'Failed to find matching clinic consultations.' })
   } finally {
     loadingClinicConsultations.value = false
   }
@@ -270,7 +273,7 @@ async function confirmClinicVerification() {
       showConfirmButton: false,
     })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to verify the clinic slip.', 'error')
+    showError(err, { fallback: 'Failed to verify the clinic slip.' })
   } finally {
     confirmingClinicConsultation.value = false
   }
@@ -338,7 +341,7 @@ async function saveAttendance() {
     pendingChanges.clear()
     await Swal.fire({ icon: 'success', title: 'Attendance saved!', timer: 1000, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to save attendance.', 'error')
+    showError(err, { fallback: 'Failed to save attendance.' })
   } finally {
     saving.value = false
   }
@@ -358,7 +361,7 @@ async function addDate() {
     newDateInput.value = ''
     showAddDate.value  = false
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to add date.', 'error')
+    showError(err, { fallback: 'Failed to add date.' })
   } finally {
     addingDate.value = false
   }
@@ -386,7 +389,7 @@ async function removeDate(dateObj) {
       if (key.endsWith(`_${dateObj.id}`)) pendingChanges.delete(key)
     }
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to remove date.', 'error')
+    showError(err, { fallback: 'Failed to remove date.' })
   }
 }
 

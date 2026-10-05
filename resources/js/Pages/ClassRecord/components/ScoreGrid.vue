@@ -13,6 +13,9 @@ import AppButton from '@/Components/AppButton.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
 import { sessionExpired } from '@/Composables/useSession.js'
 import { LockClosedIcon, UsersIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   classRecordId:   { type: Number,  required: true },
@@ -449,7 +452,7 @@ async function lockQuarter() {
     )
     emit('reload')
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to lock.', 'error')
+    showError(err, { fallback: 'Failed to lock.' })
   } finally {
     locking.value = false
   }

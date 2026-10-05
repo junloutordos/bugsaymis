@@ -11,6 +11,9 @@ import {
   ChevronLeftIcon, ChevronRightIcon, PrinterIcon, CheckBadgeIcon,
   ClipboardDocumentCheckIcon, ExclamationTriangleIcon, AcademicCapIcon, Cog6ToothIcon,
 } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   sections:             { type: Array, default: () => [] },
@@ -109,7 +112,7 @@ async function saveQuarterCal(row) {
     row.id = data.data.id
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message, showConfirmButton: false, timer: 2000 })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to save quarter dates.', 'error')
+    showError(err, { fallback: 'Failed to save quarter dates.' })
   } finally {
     savingQuarterCal.value = null
   }
@@ -121,7 +124,7 @@ async function clearQuarterCal(row) {
     await axios.delete(route('school-year-quarters.destroy', row.id))
     row.id = null; row.start_date = ''; row.end_date = ''
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to clear quarter dates.', 'error')
+    showError(err, { fallback: 'Failed to clear quarter dates.' })
   } finally {
     savingQuarterCal.value = null
   }
@@ -139,7 +142,7 @@ async function saveExamWindow(row) {
     })
     router.reload({ only: ['examWindows', 'wat'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to save exam window.', 'error')
+    showError(err, { fallback: 'Failed to save exam window.' })
   } finally {
     savingExamWindow.value = null
   }
@@ -164,7 +167,7 @@ async function clearExamWindow(row) {
     row.end_date = ''
     router.reload({ only: ['examWindows', 'wat'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to clear exam window.', 'error')
+    showError(err, { fallback: 'Failed to clear exam window.' })
   } finally {
     savingExamWindow.value = null
   }

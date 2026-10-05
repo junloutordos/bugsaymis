@@ -39,6 +39,9 @@ import IlaGrid from './components/IlaGrid.vue'
 import SectionAssessmentCalendar from './components/SectionAssessmentCalendar.vue'
 import GradingOptionDetails from './components/GradingOptionDetails.vue'
 import { adjectivalColor, fmtGE } from '@/Utils/ClassRecord/gradeUtils.js'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   classRecord:        Object,
@@ -375,7 +378,7 @@ async function submitDeletionRequest() {
       timer: 2000, showConfirmButton: false,
     })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to submit deletion request.', 'error')
+    showError(err, { fallback: 'Failed to submit deletion request.' })
   } finally {
     submittingDeletionRequest.value = false
   }
@@ -854,7 +857,7 @@ async function copyFromQuarter(sourceQ) {
     )
     router.reload({ only: ['classRecord'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to copy assessments.', 'error')
+    showError(err, { fallback: 'Failed to copy assessments.' })
   } finally {
     copyingFrom.value = false
   }
@@ -875,7 +878,7 @@ async function copyFromRecord() {
     showCopyFromRecordModal.value = false
     router.reload({ only: ['classRecord'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to copy.', 'error')
+    showError(err, { fallback: 'Failed to copy.' })
   } finally {
     copyingFromRecord.value = false
   }
@@ -901,7 +904,7 @@ async function openAddCoTeacherModal() {
     const { data } = await axios.get(route('class-records.co-teacher-candidates', props.classRecord.id))
     coTeacherCandidates.value = data
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to load eligible subjects.', 'error')
+    showError(err, { fallback: 'Failed to load eligible subjects.' })
     coTeacherCandidates.value = { subjects: [], teachers_by_subject: {} }
   } finally {
     loadingCoTeacherCandidates.value = false
@@ -919,7 +922,7 @@ async function submitAddCoTeacher() {
     showAddCoTeacherModal.value = false
     router.reload({ only: ['classRecord'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to add co-teacher.', 'error')
+    showError(err, { fallback: 'Failed to add co-teacher.' })
   } finally {
     addingCoTeacher.value = false
   }
@@ -1018,7 +1021,7 @@ async function applyToSections() {
       html: [...appliedLines, ...skippedLines].map(l => `<div class="text-left text-xs">${l}</div>`).join(''),
     })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to apply setup.', 'error')
+    showError(err, { fallback: 'Failed to apply setup.' })
   } finally {
     applyingToSections.value = false
   }
@@ -1085,7 +1088,7 @@ async function lockQuarter() {
     await axios.post(route('class-records.quarters.lock', { classRecord: props.classRecord.id, q: activeQuarter.value }))
     router.reload({ only: ['classRecord'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to lock quarter.', 'error')
+    showError(err, { fallback: 'Failed to lock quarter.' })
   }
 }
 
@@ -1094,7 +1097,7 @@ async function unlockQuarter() {
     await axios.post(route('class-records.quarters.unlock', { classRecord: props.classRecord.id, q: activeQuarter.value }))
     router.reload({ only: ['classRecord'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to unlock quarter.', 'error')
+    showError(err, { fallback: 'Failed to unlock quarter.' })
   }
 }
 
