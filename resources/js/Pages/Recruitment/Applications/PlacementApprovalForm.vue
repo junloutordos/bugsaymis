@@ -6,6 +6,9 @@ import AppButton from '@/Components/AppButton.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   application: { type: Object, required: true },
@@ -45,7 +48,7 @@ const disapprove = async () => {
 
   router.post(route('recruitment.placements.disapprove', props.application.id), { reason }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Selection disapproved.', timer: 1500, showConfirmButton: false }),
-    onError:   (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError:   (e) => showError({ errors: e }),
   })
 }
 </script>

@@ -13,6 +13,9 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
 import { PencilSquareIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   applicants: { type: Object, required: true },
@@ -138,7 +141,7 @@ const deleteApplicant = async (applicant) => {
 
   router.delete(route('recruitment.applicants.destroy', applicant.id), {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Removed!', timer: 1200, showConfirmButton: false }),
-    onError:   (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError:   (e) => showError({ errors: e }),
   })
 }
 </script>

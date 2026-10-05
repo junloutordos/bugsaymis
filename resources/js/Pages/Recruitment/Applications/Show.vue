@@ -22,6 +22,9 @@ import {
   CheckBadgeIcon,
 } from '@heroicons/vue/24/outline'
 import PlacementApprovalForm from './PlacementApprovalForm.vue'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   application:          { type: Object, required: true },
@@ -95,7 +98,7 @@ const advanceTo = async (toStage) => {
   advanceLoading.value = true
   router.patch(route('recruitment.applications.advance', props.application.id), { stage: toStage }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: `Moved to ${toStage}!`, timer: 1400, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
     onFinish: () => { advanceLoading.value = false },
   })
 }
@@ -113,7 +116,7 @@ const rejectApp = async () => {
 
   router.patch(route('recruitment.applications.reject', props.application.id), { reason }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Application rejected.', timer: 1500, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
   })
 }
 
@@ -128,7 +131,7 @@ const withdrawApp = async () => {
 
   router.patch(route('recruitment.applications.withdraw', props.application.id), { reason: reason ?? '' }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Application withdrawn.', timer: 1500, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
   })
 }
 
@@ -182,7 +185,7 @@ const computeRank = () => {
   rankLoading.value = true
   router.post(route('recruitment.evaluations.rank', props.application.id), {}, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Ranking computed!', timer: 1400, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
     onFinish: () => { rankLoading.value = false },
   })
 }
@@ -199,7 +202,7 @@ const toggleRecommend = () => {
     deliberation_notes: deliberationNotes.value,
   }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: current ? 'Recommendation removed.' : 'Marked as recommended!', timer: 1400, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
     onFinish: () => { recommendLoading.value = false },
   })
 }
@@ -250,7 +253,7 @@ const submitResult = () => {
         showResultModal.value = false
         Swal.fire({ icon: 'success', title: 'Result recorded!', timer: 1400, showConfirmButton: false })
       },
-      onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+      onError: (e) => showError({ errors: e }),
       onFinish: () => { resultLoading.value = false },
     }
   )
