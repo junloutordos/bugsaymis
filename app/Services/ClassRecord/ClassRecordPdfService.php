@@ -234,9 +234,6 @@ class ClassRecordPdfService
         array $scoreLookup,
         array $stanine,
     ): string {
-        $qLabel = self::QUARTER_LABELS[$quarter->quarter];
-        $teacherName = $classRecord->teacher?->name ?? '—';
-        $teacherPos = $classRecord->teacher?->position ?? '';
 
         $th = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#e4eaf6; font-weight:bold;';
         $thG = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#cdd8f0; font-weight:bold;';
@@ -249,17 +246,7 @@ class ClassRecordPdfService
              .'<body style="font-family:Arial,sans-serif; font-size:7pt;"><div style="padding:0 8mm;">';
 
         // ── Title block ───────────────────────────────────────────────────────
-        $out .= '<div style="text-align:center; margin-bottom:8px; line-height:1.5;">';
-        $out .= '<div style="font-size:15pt; font-weight:bold; letter-spacing:0.5pt;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER</div>';
-        $out .= '<div style="font-size:10pt;">';
-        $out .= 'Subject: <b>'.htmlspecialchars($classRecord->display_name).'</b>&nbsp;|&nbsp;';
-        $out .= 'Section: <b>'.htmlspecialchars($classRecord->year_level_section).'</b>&nbsp;|&nbsp;';
-        $out .= 'SY '.htmlspecialchars($classRecord->school_year ?? '').'&nbsp;|&nbsp;';
-        $out .= 'Teacher: <b>'.htmlspecialchars($teacherName).'</b>';
-        if ($teacherPos) {
-            $out .= ', '.htmlspecialchars($teacherPos);
-        }
-        $out .= '</div></div>';
+        $out .= $this->titleBlock($classRecord, $quarter->quarter);
 
         // ── Grade table ───────────────────────────────────────────────────────
         $out .= '<table style="width:100%; border-collapse:collapse; font-size:6.5pt;">';
@@ -392,9 +379,6 @@ class ClassRecordPdfService
         array $categories,
         GradingOption $option,
     ): string {
-        $qLabel = self::QUARTER_LABELS[$quarter->quarter];
-        $teacherName = $classRecord->teacher?->name ?? '—';
-        $teacherPos = $classRecord->teacher?->position ?? '';
         $passLabel = $option->compliance_pass_label ?? 'Completed';
         $failLabel = $option->compliance_fail_label ?? 'Not Completed';
         $passThreshold = (float) ($option->compliance_pass_threshold ?? 0.75);
@@ -429,17 +413,7 @@ class ClassRecordPdfService
         $out = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>'
              .'<body style="font-family:Arial,sans-serif; font-size:7pt;"><div style="padding:0 8mm;">';
 
-        $out .= '<div style="text-align:center; margin-bottom:8px; line-height:1.5;">';
-        $out .= '<div style="font-size:15pt; font-weight:bold; letter-spacing:0.5pt;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER (COMPLIANCE)</div>';
-        $out .= '<div style="font-size:10pt;">';
-        $out .= 'Subject: <b>'.htmlspecialchars($classRecord->display_name).'</b>&nbsp;|&nbsp;';
-        $out .= 'Section: <b>'.htmlspecialchars($classRecord->year_level_section).'</b>&nbsp;|&nbsp;';
-        $out .= 'SY '.htmlspecialchars($classRecord->school_year ?? '').'&nbsp;|&nbsp;';
-        $out .= 'Teacher: <b>'.htmlspecialchars($teacherName).'</b>';
-        if ($teacherPos) {
-            $out .= ', '.htmlspecialchars($teacherPos);
-        }
-        $out .= '</div></div>';
+        $out .= $this->titleBlock($classRecord, $quarter->quarter, ' (Compliance)');
 
         $out .= '<table style="width:100%; border-collapse:collapse; font-size:6.5pt;">';
         $out .= '<thead>';
@@ -536,6 +510,18 @@ class ClassRecordPdfService
         $out .= '</div></body></html>';
 
         return $out;
+    }
+
+    /** "{Subject} - {Section} Class Record" with "School Year … - Quarter #" beneath. */
+    private function titleBlock(ClassRecord $classRecord, int $quarter, string $suffix = ''): string
+    {
+        $title = htmlspecialchars($classRecord->display_name.' - '.$classRecord->year_level_section.' Class Record');
+        $sub = htmlspecialchars('School Year '.($classRecord->school_year ?? '').' - Quarter '.$quarter.$suffix);
+
+        return '<div style="text-align:center; margin-bottom:8px; line-height:1.5;">'
+            .'<div style="font-size:15pt; font-weight:bold; letter-spacing:0.5pt;">'.$title.'</div>'
+            .'<div style="font-size:10pt;">'.$sub.'</div>'
+            .'</div>';
     }
 
     /** Template footer (signatories, certifications, legend) for a quarter's PDF/print. */
