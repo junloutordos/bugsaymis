@@ -12,9 +12,21 @@ class FetchPhBoundariesCommandTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $tempPublicPath;
+
+    // The command writes under public_path(); point that at a temp dir so the test
+    // never touches (or deletes) the committed GeoJSON in the real public/data.
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->tempPublicPath = sys_get_temp_dir() . '/ph-boundaries-test-' . uniqid();
+        File::ensureDirectoryExists($this->tempPublicPath);
+        $this->app->usePublicPath($this->tempPublicPath);
+    }
+
     protected function tearDown(): void
     {
-        File::deleteDirectory(public_path('data/ph-boundaries'));
+        File::deleteDirectory($this->tempPublicPath);
         parent::tearDown();
     }
 
