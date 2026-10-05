@@ -369,7 +369,10 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     });
 
     // ── Help Documentation ────────────────────────────────────────────────────
-    Route::get('/docs', fn () => inertia('Docs/Index'))->name('docs.index');
+    Route::get('/docs', [\App\Http\Controllers\HelpCenterController::class, 'index'])->name('docs.index');
+    Route::get('/docs/search', [\App\Http\Controllers\HelpCenterController::class, 'search'])->name('docs.search');
+    Route::get('/docs/{slug}', [\App\Http\Controllers\HelpCenterController::class, 'show'])
+        ->where('slug', '[a-z0-9-]+')->name('docs.show');
 
     // ── Notices (Announcements + Emergency Alerts, unified read-tracking) ─────
     Route::get('/notices/pending', [\App\Http\Controllers\NoticeController::class, 'pending'])->name('notices.pending');

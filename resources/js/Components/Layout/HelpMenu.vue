@@ -12,7 +12,7 @@ import {
 const emit = defineEmits(['report-error'])
 
 const links = [
-  { label: 'Help documentation', hint: 'Guides for every module', href: () => route('docs.index'), icon: QuestionMarkCircleIcon },
+  { label: 'Help Center', hint: 'Guides for every module', href: () => route('docs.index'), icon: QuestionMarkCircleIcon },
   { label: 'Data privacy policy', hint: null, href: () => route('privacy.index'), icon: ShieldCheckIcon },
 ]
 
