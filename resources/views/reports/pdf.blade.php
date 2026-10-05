@@ -6,10 +6,8 @@
   body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color: #0f172a; }
   h1 { font-size: 14pt; margin: 0 0 2mm 0; color: #0f172a; }
   .meta { font-size: 8.5pt; color: #475569; margin-bottom: 1mm; }
-  .kpis { margin: 3mm 0; }
-  .kpi { display: inline-block; margin-right: 8mm; }
-  .kpi .v { font-size: 12pt; font-weight: bold; }
-  .kpi .l { font-size: 7.5pt; color: #64748b; text-transform: uppercase; }
+  table.kpis { width: 100%; margin: 3mm 0 0 0; }
+  table.kpis td { border: 0; border-left: 0.6mm solid #94a3b8; padding: 0 3mm; vertical-align: top; }
   table { width: 100%; border-collapse: collapse; margin-top: 3mm; }
   th { background: #f1f5f9; text-align: left; font-size: 8pt; text-transform: uppercase; padding: 2mm; border-bottom: 0.4mm solid #94a3b8; }
   td { padding: 1.6mm 2mm; border-bottom: 0.2mm solid #e2e8f0; vertical-align: top; }
@@ -27,11 +25,16 @@
 <div class="meta">Generated {{ $generated }} by {{ $viewer->name }}</div>
 
 @if (count($result->summary))
-<div class="kpis">
-  @foreach ($result->summary as $kpi)
-    <span class="kpi"><div class="v">{{ \App\Services\Reports\ReportFormatter::format($kpi['value'], $kpi['format']) }}</div><div class="l">{{ $kpi['label'] }}</div></span>
-  @endforeach
-</div>
+<table class="kpis">
+  <tr>
+    @foreach ($result->summary as $kpi)
+      <td style="width: {{ floor(100 / count($result->summary)) }}%;">
+        <div style="font-size: 13pt; font-weight: bold; color: #0f172a;">{{ \App\Services\Reports\ReportFormatter::format($kpi['value'], $kpi['format']) }}</div>
+        <div style="font-size: 7.5pt; color: #64748b; text-transform: uppercase;">{{ $kpi['label'] }}</div>
+      </td>
+    @endforeach
+  </tr>
+</table>
 @endif
 
 <table>
