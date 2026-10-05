@@ -4,6 +4,9 @@
 // Add a class here and it appears in the catalog for viewers with its category permission.
 return [
     'definitions' => [
-        // Filled in by the per-category report tasks.
+        \App\Services\Reports\Definitions\Hr\EmployeeHeadcountReport::class,
+        \App\Services\Reports\Definitions\Hr\DemographicsReport::class,
+        \App\Services\Reports\Definitions\Hr\NewAppointmentsReport::class,
+        \App\Services\Reports\Definitions\Hr\BirthdaysRetirementReport::class,
     ],
 ];
