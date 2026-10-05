@@ -18,6 +18,8 @@ td { font-size:9.5pt; padding:4px 6px; border:1px solid #cbd5e1; vertical-align:
 .sig td { border:none; padding-top:34px; text-align:center; width:50%; }
 .sigrole { font-size:8.5pt; color:#475569; }
 .tx td { font-size:9pt; border:none; border-bottom:1px solid #eef2f7; }
+.sub { font-size:9pt; font-weight:bold; color:#475569; margin:4px 0 2px; }
+.dec { background:#f1f5f9; border-left:3px solid #060e50; padding:4px 8px; margin:4px 0 8px; }
 .tx .t { width:8%; color:#64748b; white-space:nowrap; } .tx .s { width:20%; font-weight:bold; }
 </style>
 </head>
@@ -37,13 +39,25 @@ td { font-size:9.5pt; padding:4px 6px; border:1px solid #cbd5e1; vertical-align:
 <p>{{ $content['summary'] }}</p>
 @endif
 
+@if(!empty($content['opening']))
+<h2>Call to Order</h2>
+@foreach(preg_split('/\R{2,}/', $content['opening']) as $para)<p>{{ $para }}</p>@endforeach
+@endif
+
 @if(!empty($content['agenda_items']))
 <h2>Agenda and Discussion</h2>
-<ol>
-@foreach($content['agenda_items'] as $a)
-    <li><strong>{{ $a['title'] }}</strong>@if(!empty($a['discussion']))<br>{{ $a['discussion'] }}@endif</li>
+@foreach($content['agenda_items'] as $i => $a)
+<p style="margin-top:8px"><strong>{{ $i + 1 }}. {{ $a['title'] }}</strong></p>
+@foreach(preg_split('/\R{2,}/', (string) ($a['discussion'] ?? '')) as $para)@if(trim($para) !== '')<p>{{ $para }}</p>@endif @endforeach
+@if(!empty($a['key_points']))<div class="sub">Key points</div><ul>@foreach($a['key_points'] as $k)<li>{{ $k }}</li>@endforeach</ul>@endif
+@if(!empty($a['concerns']))<div class="sub">Concerns and clarifications</div><ul>@foreach($a['concerns'] as $k)<li>{{ $k }}</li>@endforeach</ul>@endif
+@if(!empty($a['decision']))<div class="dec"><strong>Resolution:</strong> {{ $a['decision'] }}</div>@endif
 @endforeach
-</ol>
+@endif
+
+@if(!empty($content['announcements']))
+<h2>Other Matters and Announcements</h2>
+<ul>@foreach($content['announcements'] as $x)<li>{{ $x }}</li>@endforeach</ul>
 @endif
 
 @if(!empty($content['decisions']))
@@ -70,6 +84,11 @@ td { font-size:9.5pt; padding:4px 6px; border:1px solid #cbd5e1; vertical-align:
 @if(!empty($content['next_meeting']))
 <h2>Next Meeting</h2>
 <p>{{ $content['next_meeting'] }}</p>
+@endif
+
+@if(!empty($content['adjournment']))
+<h2>Adjournment</h2>
+<p>{{ $content['adjournment'] }}</p>
 @endif
 
 <table class="sig" style="margin-top:10px">

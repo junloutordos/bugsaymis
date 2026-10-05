@@ -59,6 +59,11 @@ class Student extends Model implements AuthenticatableContract
         return $this->hasOne(StudentCredential::class, 'student_id');
     }
 
+    public function deviceToken(): HasOne
+    {
+        return $this->hasOne(StudentDeviceToken::class, 'student_id');
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────────────
 
     /** Full name formatted as "Lastname, Firstname Middlename" */

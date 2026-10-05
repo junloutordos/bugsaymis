@@ -52,14 +52,39 @@ class MeetingDocxService
             $heading('Summary');
             $section->addText($c['summary']);
         }
+        $paras = fn (?string $t) => array_filter(preg_split('/\R{2,}/', (string) $t), fn ($p) => trim($p) !== '');
+        if (! empty($c['opening'])) {
+            $heading('Call to Order');
+            foreach ($paras($c['opening']) as $p) {
+                $section->addText($p);
+            }
+        }
         if (! empty($c['agenda_items'])) {
             $heading('Agenda and Discussion');
             foreach ($c['agenda_items'] as $i => $a) {
-                $run = $section->addTextRun();
-                $run->addText(($i + 1).'. '.$a['title'], ['bold' => true]);
-                if (! empty($a['discussion'])) {
-                    $section->addText($a['discussion'], null, ['indentation' => ['left' => 360]]);
+                $section->addText(($i + 1).'. '.$a['title'], ['bold' => true], ['spaceBefore' => 120]);
+                foreach ($paras($a['discussion'] ?? '') as $p) {
+                    $section->addText($p, null, ['indentation' => ['left' => 360]]);
                 }
+                foreach ([['Key points', $a['key_points'] ?? []], ['Concerns and clarifications', $a['concerns'] ?? []]] as [$label, $rows]) {
+                    if ($rows) {
+                        $section->addText($label, ['bold' => true, 'size' => 9, 'color' => '475569'], ['indentation' => ['left' => 360]]);
+                        foreach ($rows as $r) {
+                            $section->addListItem($r, 1);
+                        }
+                    }
+                }
+                if (! empty($a['decision'])) {
+                    $run = $section->addTextRun(['indentation' => ['left' => 360]]);
+                    $run->addText('Resolution: ', ['bold' => true]);
+                    $run->addText($a['decision']);
+                }
+            }
+        }
+        if (! empty($c['announcements'])) {
+            $heading('Other Matters and Announcements');
+            foreach ($c['announcements'] as $x) {
+                $section->addListItem($x);
             }
         }
         if (! empty($c['decisions'])) {
@@ -86,6 +111,11 @@ class MeetingDocxService
         if (! empty($c['next_meeting'])) {
             $heading('Next Meeting');
             $section->addText($c['next_meeting']);
+        }
+
+        if (! empty($c['adjournment'])) {
+            $heading('Adjournment');
+            $section->addText($c['adjournment']);
         }
 
         $section->addTextBreak(2);

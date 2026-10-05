@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HomeroomAttendance\ActivityAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\AdmissionSlipController;
+use App\Http\Controllers\HomeroomAttendance\AdmissionSlipRequestController;
 use App\Http\Controllers\HomeroomAttendance\DailyAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\FlagAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\MonthlyReportController;
@@ -66,6 +67,9 @@ Route::middleware(['auth', 'permission:homeroom-attendance.admission-slip.issue'
     ->group(function () {
         Route::get('/admission-slips', [AdmissionSlipController::class, 'index'])->name('admission-slips.index');
         Route::post('/admission-slips', [AdmissionSlipController::class, 'store'])->name('admission-slips.store');
+        Route::post('/admission-slip-requests/{slipRequest}/approve', [AdmissionSlipRequestController::class, 'approve'])->name('admission-slip-requests.approve');
+        Route::post('/admission-slip-requests/{slipRequest}/reject', [AdmissionSlipRequestController::class, 'reject'])->name('admission-slip-requests.reject');
+        Route::get('/admission-slip-requests/{slipRequest}/document', [AdmissionSlipRequestController::class, 'document'])->name('admission-slip-requests.document');
     });
 
 // Print/document are viewable either by the issuing permission or

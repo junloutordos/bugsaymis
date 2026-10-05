@@ -48,9 +48,10 @@ class NoticeAudienceResolver
 
     private function students(): Collection
     {
-        // Only students who actually have an AtlasGo account can receive
-        // anything (no other delivery channel exists for students).
-        return Student::whereHas('credential')->get();
+        // Only students who actually use AtlasGo can receive anything (no other
+        // delivery channel exists): email+password students have a credential
+        // row, Google-login students are recognised by their registered device token.
+        return Student::where(fn ($q) => $q->whereHas('credential')->orWhereHas('deviceToken'))->get();
     }
 
     private function parents(): Collection

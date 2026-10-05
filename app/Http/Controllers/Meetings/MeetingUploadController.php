@@ -20,7 +20,7 @@ class MeetingUploadController extends Controller
             'title' => 'required|string|max:200',
             'agenda' => 'nullable|string|max:5000',
             'venue' => 'nullable|string|max:200',
-            'language_mode' => 'nullable|in:multi,en-US,tl-PH',
+            'language_mode' => 'nullable|in:multi3,multi,en-US,tl-PH',
             'held_at' => 'nullable|date',
             'participant_ids' => 'nullable|array|max:100',
             'participant_ids.*' => 'integer|exists:users,id',
