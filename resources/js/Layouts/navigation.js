@@ -2352,19 +2352,19 @@ export const menuItems = [
   {
     type: "section",
     label: "Reports",
-    roles: ["Administrator", "Faculty", "Staff"],
+    permissions: ["reports.view", "reports.hr", "reports.attendance", "reports.leave", "reports.payroll", "roles.assign"],
   },
   {
     label: "Reports",
     icon: DocumentTextIcon,
-    roles: ["Administrator", "Faculty", "Staff"],
+    permissions: ["reports.view", "reports.hr", "reports.attendance", "reports.leave", "reports.payroll", "roles.assign"],
     children: [
       {
-        label: "Monthly Reports",
+        label: "Report Center",
         routeName: "reports.index",
         href: route("reports.index"),
         icon: ChartBarIcon,
-        permissions: ["reports.view"],
+        permissions: ["reports.view", "reports.hr", "reports.attendance", "reports.leave", "reports.payroll"],
       },
       {
         label: "Audit Logs",
