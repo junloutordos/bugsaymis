@@ -40,7 +40,8 @@ class LeaveBalancesReport extends ReportDefinition
 
     public function rows(array $filters, User $viewer): Collection
     {
-        $plantilla = ReportScope::employeeIds($viewer, $filters['division_id'])->where('users.emp_category', 'like', 'Plantilla%');
+        $plantilla = ReportScope::employeeIds($viewer, $filters['division_id'])->where('users.status', '<>', 'inactive')
+            ->where('users.emp_category', 'like', 'Plantilla%');
 
         $credits = LeaveCredit::query()
             ->join('leave_types', 'leave_types.id', '=', 'leave_credits.leave_type_id')

@@ -108,4 +108,20 @@ class PayrollReportsTest extends TestCase
         $this->assertCount(0, $this->runReport(app(PayrollCostByDivisionReport::class))->rows);
         $this->assertCount(0, $this->runReport(app(DeductionsSummaryReport::class))->rows);
     }
+
+    public function test_deductions_summary_includes_every_deduction_column_that_feeds_total_deductions(): void
+    {
+        $u = $this->employee();
+        $batch = $this->batch(2026, 4);
+        $this->item($batch, $u, [
+            'gross_earnings' => 1, 'total_deductions' => 0, 'net_pay' => 0,
+            'wht_hazard' => 100, 'wht_cna' => 200, 'longevity_tax' => 300, 'philhealth_differential' => 400,
+            'hdmf_additional' => 500, 'pvp_overpayment' => 600, 'ob_travel_seminar' => 700,
+        ]);
+
+        $result = $this->runReport(app(DeductionsSummaryReport::class), ['year' => 2026, 'month' => 4]);
+
+        $this->assertEquals(2800, $result->summary[0]['value']);
+        $this->assertCount(7, $result->rows);
+    }
 }

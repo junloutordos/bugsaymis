@@ -119,4 +119,35 @@ class LeaveReportsTest extends TestCase
 
         $this->assertEquals(0, $result->summary[1]['value']);
     }
+
+    public function test_leave_turnaround_uses_the_rejecting_stage_timestamp_for_rejections(): void
+    {
+        $vl = $this->type('VL', 'Vacation Leave');
+        $u = $this->employee();
+        $rej = $this->leave($u, $vl, '2026-03-10', 1, 'rejected', [
+            'control_no' => 'LV-R', 'hr_officer_action' => 'rejected', 'hr_officer_at' => '2026-03-03 12:00:00',
+        ]);
+        $rej->forceFill(['created_at' => '2026-03-01 12:00:00'])->save();
+
+        $result = $this->runReport(app(LeaveTurnaroundReport::class), ['date_from' => '2026-03-01', 'date_to' => '2026-03-31']);
+        $row = $result->rows->firstWhere('control_no', 'LV-R');
+
+        $this->assertSame('2026-03-03', $row['decided_on']);
+        $this->assertEquals(2.0, $row['days_to_decision']);
+        $this->assertEquals(2.0, $result->summary[1]['value']);
+    }
+
+    public function test_leave_balances_exclude_inactive_employees(): void
+    {
+        $vl = $this->type('VL', 'Vacation Leave');
+        $active = $this->employee(['name' => 'Active Ann', 'emp_category' => 'Plantilla Teaching']);
+        $retired = $this->employee(['name' => 'Retired Rae', 'emp_category' => 'Plantilla Teaching', 'status' => 'inactive']);
+        LeaveCredit::create(['user_id' => $active->id, 'leave_type_id' => $vl->id, 'year' => 2026, 'earned' => 3]);
+        LeaveCredit::create(['user_id' => $retired->id, 'leave_type_id' => $vl->id, 'year' => 2026, 'earned' => 40]);
+
+        $result = $this->runReport(app(LeaveBalancesReport::class), ['year' => 2026]);
+
+        $this->assertSame(['Active Ann'], $result->rows->pluck('name')->all());
+        $this->assertEquals(3.0, $result->summary[1]['value']);
+    }
 }

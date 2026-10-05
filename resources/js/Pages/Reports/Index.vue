@@ -66,7 +66,8 @@ const showShortcuts = computed(() => !search.value && category.value === 'all')
       </template>
 
       <div v-if="!grouped.length" class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-        <EmptyState title="No reports match" subtitle="Try a different search or category." />
+        <EmptyState v-if="!reports.length" title="No reports available yet" subtitle="Your account has no report categories assigned. Ask an administrator for access." />
+        <EmptyState v-else title="No reports match" subtitle="Try a different search or category." />
       </div>
 
       <section v-for="c in grouped" :key="c.key" class="mb-8">
