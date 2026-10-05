@@ -8,6 +8,9 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { PrinterIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   sections: { type: Array, required: true },
@@ -70,7 +73,7 @@ async function save() {
     await Swal.fire({ icon: 'success', title: 'Attendance saved', timer: 1000, showConfirmButton: false })
     router.reload({ only: ['printUrl'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to save attendance.', 'error')
+    showError(err, { fallback: 'Failed to save attendance.' })
   } finally {
     saving.value = false
   }
