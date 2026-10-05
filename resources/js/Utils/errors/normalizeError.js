@@ -17,7 +17,7 @@ export function isGloballyShown(status) {
   return status === 0 || status >= 500
 }
 
-export function normalizeError(input) {
+export function normalizeError(input, opts = {}) {
   // Inertia validation bag: { errors: {field: msg} } with no HTTP response
   if (input && !input.response && input.errors && typeof input.errors === 'object') {
     return { status: 422, ...fallbackFor(422), fields: fieldsFrom(input.errors), reference: reference() }
@@ -33,9 +33,12 @@ export function normalizeError(input) {
   if (data && typeof data === 'object' && data.reference && data.code) return data
 
   const base = { status, ...fallbackFor(status), reference: reference() }
+  let serverMessage = false
   if (data && typeof data === 'object') {
-    if (typeof data.message === 'string' && data.message && !data.message.startsWith('<')) base.message = data.message
+    if (typeof data.message === 'string' && data.message && !data.message.startsWith('<')) { base.message = data.message; serverMessage = true }
     if (data.errors) base.fields = fieldsFrom(data.errors)
   }
+  // A caller's own wording replaces only the generic catalog text, never a server message.
+  if (opts.fallback && !serverMessage) base.message = opts.fallback
   return base
 }

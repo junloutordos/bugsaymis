@@ -7,8 +7,8 @@ let shownAt = 0
 const DEDUPE_MS = 10000
 
 export function useErrorHandler() {
-  const showError = (input) => {
-    const next = normalizeError(input)
+  const showError = (input, opts) => {
+    const next = normalizeError(input, opts)
     // A repeat of the same failure (flaky Wi-Fi retries) must not keep replacing the visible panel.
     if (error.value && error.value.code === next.code && Date.now() - shownAt < DEDUPE_MS) return
     error.value = next

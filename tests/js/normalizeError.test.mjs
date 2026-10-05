@@ -47,3 +47,18 @@ test('isGloballyShown limits Phase 1 to offline and server errors (callers own 4
   assert.equal(isGloballyShown(404), false)
   assert.equal(isGloballyShown(429), false)
 })
+
+test('fallback replaces the generic message when the server sent none', () => {
+  const p = normalizeError({ response: { status: 500, data: '<html>x</html>' } }, { fallback: 'Failed to save attendance.' })
+  assert.equal(p.message, 'Failed to save attendance.')
+})
+
+test('fallback never overrides a server-provided message', () => {
+  const p = normalizeError({ response: { status: 422, data: { message: 'Only draft activities can be edited.' } } }, { fallback: 'Failed.' })
+  assert.equal(p.message, 'Only draft activities can be edited.')
+})
+
+test('fallback never overrides a full server payload', () => {
+  const payload = { status: 500, code: 'server_error', title: 't', message: 'catalog', fixes: [], reference: 'ERR-9' }
+  assert.equal(normalizeError({ response: { status: 500, data: payload } }, { fallback: 'x' }).message, 'catalog')
+})
