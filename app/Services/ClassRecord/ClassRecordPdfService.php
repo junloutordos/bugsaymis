@@ -249,9 +249,9 @@ class ClassRecordPdfService
              .'<body style="font-family:Arial,sans-serif; font-size:7pt;"><div style="padding:0 8mm;">';
 
         // ── Title block ───────────────────────────────────────────────────────
-        $out .= '<div style="text-align:center; margin-bottom:4px; line-height:1.4;">';
-        $out .= '<div style="font-size:8pt; font-weight:bold;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER</div>';
-        $out .= '<div style="font-size:7pt;">';
+        $out .= '<div style="text-align:center; margin-bottom:8px; line-height:1.5;">';
+        $out .= '<div style="font-size:15pt; font-weight:bold; letter-spacing:0.5pt;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER</div>';
+        $out .= '<div style="font-size:10pt;">';
         $out .= 'Subject: <b>'.htmlspecialchars($classRecord->display_name).'</b>&nbsp;|&nbsp;';
         $out .= 'Section: <b>'.htmlspecialchars($classRecord->year_level_section).'</b>&nbsp;|&nbsp;';
         $out .= 'SY '.htmlspecialchars($classRecord->school_year ?? '').'&nbsp;|&nbsp;';
@@ -429,9 +429,9 @@ class ClassRecordPdfService
         $out = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>'
              .'<body style="font-family:Arial,sans-serif; font-size:7pt;"><div style="padding:0 8mm;">';
 
-        $out .= '<div style="text-align:center; margin-bottom:4px; line-height:1.4;">';
-        $out .= '<div style="font-size:8pt; font-weight:bold;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER (COMPLIANCE)</div>';
-        $out .= '<div style="font-size:7pt;">';
+        $out .= '<div style="text-align:center; margin-bottom:8px; line-height:1.5;">';
+        $out .= '<div style="font-size:15pt; font-weight:bold; letter-spacing:0.5pt;">CLASS RECORD — '.strtoupper($qLabel).' QUARTER (COMPLIANCE)</div>';
+        $out .= '<div style="font-size:10pt;">';
         $out .= 'Subject: <b>'.htmlspecialchars($classRecord->display_name).'</b>&nbsp;|&nbsp;';
         $out .= 'Section: <b>'.htmlspecialchars($classRecord->year_level_section).'</b>&nbsp;|&nbsp;';
         $out .= 'SY '.htmlspecialchars($classRecord->school_year ?? '').'&nbsp;|&nbsp;';
