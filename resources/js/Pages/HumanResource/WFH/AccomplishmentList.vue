@@ -121,6 +121,9 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 // ── Props & Emits ─────────────────────────────────────────────────────────────
 const props = defineProps({
@@ -180,7 +183,7 @@ async function submitEdit(item) {
         Object.entries(serverErrors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
       )
     } else {
-      Swal.fire('Error', err.response?.data?.message ?? 'Could not update accomplishment.', 'error')
+      showError(err, { fallback: 'Could not update accomplishment.' })
     }
   } finally {
     savingId.value = null
@@ -208,7 +211,7 @@ async function confirmDelete(item) {
     emit('deleted', item.id)
     Swal.fire({ icon: 'success', title: 'Deleted.', timer: 1200, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Could not delete accomplishment.', 'error')
+    showError(err, { fallback: 'Could not delete accomplishment.' })
   } finally {
     deletingId.value = null
   }
