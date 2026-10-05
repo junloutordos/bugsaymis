@@ -32,15 +32,24 @@ const nav = ref(null)
 const isGroupOpen = (item) => props.searching || !!expanded[item.label]
 const groupHasActive = (item) => item.children?.some((c) => props.isActive(c.routeName)) ?? false
 
+// Accordion: at most one group stays open.
+const openOnly = (label) => {
+  Object.keys(expanded).forEach((key) => { expanded[key] = false })
+  expanded[label] = true
+}
+
 const toggleGroup = (item) => {
   if (props.searching) return
-  expanded[item.label] = !expanded[item.label]
+  if (expanded[item.label]) expanded[item.label] = false
+  else openOnly(item.label)
 }
 
 const expandActiveGroups = () => {
-  props.menu.forEach((item) => {
-    if (groupHasActive(item)) expanded[item.label] = true
-  })
+  const active = props.menu.find(groupHasActive)
+  if (active) return openOnly(active.label)
+  // No active group: collapse any extras left over in persisted state.
+  const firstOpen = Object.keys(expanded).find((key) => expanded[key])
+  if (firstOpen) openOnly(firstOpen)
 }
 
 const groupId = (item) => `sidebar-group-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`

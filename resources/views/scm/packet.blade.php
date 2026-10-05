@@ -3,42 +3,51 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; }
-    .header { text-align: center; }
-    .header .system { font-size: 10pt; font-weight: bold; text-transform: uppercase; }
-    .header .campus { font-size: 8pt; margin-top: 1mm; }
-    .title { text-align: center; font-size: 11pt; font-weight: bold; text-transform: uppercase; margin: 3mm 0 1mm; }
-    .sub { text-align: center; font-size: 8.5pt; text-transform: uppercase; }
-    table.grid { width: 100%; border-collapse: collapse; margin-top: 3mm; }
-    table.grid th, table.grid td { border: 0.4pt solid #333; padding: 1mm 1.5mm; font-size: 7.5pt; vertical-align: top; }
-    table.grid th { background: #e5e7eb; font-weight: bold; text-transform: uppercase; font-size: 7pt; }
-    table.grid tr.heading td { background: #f3f4f6; font-weight: bold; text-transform: uppercase; }
-    table.grid.dense th, table.grid.dense td { padding: 0.4mm 0.2mm; font-size: 5.5pt; }
+    div.P { padding: 0 14mm; }
+    div.L { padding: 0 12mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #0f2a43; }
+    .title { text-align: center; font-size: 12.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4pt; color: #0b2545; margin: 1mm 0 0.8mm; }
+    .rule { width: 18mm; height: 0.6mm; background-color: #1f4e79; margin: 1.2mm auto 1.6mm; }
+    .sub { text-align: center; font-size: 8.5pt; color: #3d5266; }
+    .sub b { color: #0b2545; }
+    table.grid { width: 100%; border-collapse: collapse; margin-top: 3.5mm; }
+    table.grid th, table.grid td { border: 0.3pt solid #aebccc; padding: 1.1mm 1.6mm; font-size: 7.5pt; vertical-align: top; }
+    table.grid th { background-color: #dfe8f1; color: #0b2545; font-weight: bold; text-transform: uppercase; font-size: 6.8pt; border-color: #93a6bb; }
+    table.grid tr.alt td { background-color: #f4f7fa; }
+    table.grid tr.heading td { background-color: #eaf0f6; color: #0b2545; font-weight: bold; text-transform: uppercase; border-top: 0.6pt solid #93a6bb; }
+    table.grid.dense th, table.grid.dense td { padding: 0.5mm 0.25mm; font-size: 5.5pt; }
     .l { text-align: left; } .r { text-align: right; } .c { text-align: center; }
-    .tbl-title { font-weight: bold; margin-top: 4mm; font-size: 8.5pt; }
-    .notes { font-size: 7pt; color: #374151; margin-top: 1.5mm; }
-    table.sig { width: 100%; margin-top: 8mm; page-break-inside: avoid; }
-    table.sig td { vertical-align: top; padding: 0 3mm; }
-    .sigline { border-top: 0.5pt solid #000; margin-top: 9mm; padding-top: 0.8mm; font-weight: bold; text-transform: uppercase; font-size: 8pt; }
-    .sigrole { font-size: 7.5pt; color: #374151; }
-    .siglbl { font-size: 7.5pt; margin-top: 3mm; font-weight: bold; }
-    .box { border: 0.4pt solid #333; padding: 1.5mm 2mm; margin-top: 1.5mm; font-size: 7.5pt; }
-    .box b { font-size: 7pt; text-transform: uppercase; }
+    .tbl-title { font-weight: bold; margin-top: 4.5mm; font-size: 8.5pt; color: #0b2545; border-bottom: 0.4pt solid #93a6bb; padding-bottom: 0.6mm; }
+    .notes { font-size: 7pt; color: #52657a; margin-top: 1.5mm; }
+    table.sig { width: 100%; margin-top: 7mm; page-break-inside: avoid; }
+    table.sig td { vertical-align: top; padding: 0 3mm 0 0; }
+    .signame { font-weight: bold; text-transform: uppercase; font-size: 8pt; color: #0b2545; }
+    .sigrole { font-size: 7.5pt; color: #52657a; }
+    .siglbl { font-size: 7.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.3pt; }
+    .box { border: 0.3pt solid #aebccc; border-left: 1.2pt solid #1f4e79; background-color: #f8fafc; padding: 1.6mm 2.2mm; margin-top: 1.8mm; font-size: 7.5pt; }
+    .box b { font-size: 7pt; text-transform: uppercase; color: #0b2545; }
   </style>
 </head>
 <body>
+@foreach (['P', 'L'] as $o)
+  <htmlpageheader name="hdr{{ $o }}"><img src="{{ $letterhead[$o]['header'] }}" style="width:100%; display:block;"></htmlpageheader>
+  <htmlpagefooter name="ftr{{ $o }}">@include('scm._footer', ['lh' => $letterhead[$o]])</htmlpagefooter>
+@endforeach
 @php($docs = \App\Services\SCM\ScmDocuments::class)
 @foreach ($keys as $key)
+  @php($o = in_array($key, $docs::LANDSCAPE, true) ? 'L' : 'P')
   @if (! $loop->first)
-    <pagebreak orientation="{{ in_array($key, $docs::LANDSCAPE, true) ? 'L' : 'P' }}" />
+    <pagebreak orientation="{{ $o }}" margin-left="0mm" margin-right="0mm" margin-top="{{ $letterhead[$o]['top'] }}mm" margin-bottom="{{ $letterhead[$o]['bottom'] }}mm" margin-header="0mm" margin-footer="0mm" odd-header-name="hdr{{ $o }}" odd-header-value="1" odd-footer-name="ftr{{ $o }}" odd-footer-value="1" />
   @endif
-  @include('scm._header', ['title' => $docs::TITLES[$key]])
-  @if (view()->exists('scm.docs.'.$key))
-    @include('scm.docs.'.$key, ['doc' => $vm['documents'][$key]])
-  @else
-    @include('scm._tables', ['tables' => $tables[$key]])
-  @endif
-  @include('scm._signatures', ['blocks' => $signatures[$key]])
+  <div class="{{ $o }}">
+    @include('scm._header', ['title' => $docs::TITLES[$key]])
+    @if (view()->exists('scm.docs.'.$key))
+      @include('scm.docs.'.$key, ['doc' => $vm['documents'][$key]])
+    @else
+      @include('scm._tables', ['tables' => $tables[$key]])
+    @endif
+    @include('scm._signatures', ['blocks' => $signatures[$key]])
+  </div>
 @endforeach
 </body>
 </html>
