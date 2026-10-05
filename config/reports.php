@@ -13,5 +13,8 @@ return [
         \App\Services\Reports\Definitions\Attendance\AbsencesReport::class,
         \App\Services\Reports\Definitions\Attendance\OvertimeReport::class,
         \App\Services\Reports\Definitions\Attendance\WfhComplianceReport::class,
+        \App\Services\Reports\Definitions\Leave\LeaveSummaryReport::class,
+        \App\Services\Reports\Definitions\Leave\LeaveBalancesReport::class,
+        \App\Services\Reports\Definitions\Leave\LeaveTurnaroundReport::class,
     ],
 ];
