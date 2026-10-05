@@ -65,6 +65,7 @@ class DatabaseSeeder extends Seeder
 
         // Organizational Structure Module
         $this->call(OrgStructurePermissionsSeeder::class);
+        $this->call(ReportCenterPermissionSeeder::class);
         $this->call(PshsOrgStructureSeeder::class);
 
         // ── Faculty Loading Module ─────────────────────────────────────────────

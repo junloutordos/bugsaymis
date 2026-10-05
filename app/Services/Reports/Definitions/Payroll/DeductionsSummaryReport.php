@@ -29,6 +29,13 @@ class DeductionsSummaryReport extends PayrollReport
         'hdmf_mp2'                => 'Pag-IBIG MP2',
         'landbank_loan'           => 'Landbank Loan',
         'credit_union'            => 'Credit Union',
+        'wht_hazard'              => 'Withholding Tax on Hazard Pay',
+        'wht_cna'                 => 'Withholding Tax on CNA Incentive',
+        'longevity_tax'           => 'Withholding Tax on Longevity Pay',
+        'philhealth_differential' => 'PhilHealth Differential',
+        'hdmf_additional'         => 'Pag-IBIG Additional Contribution',
+        'pvp_overpayment'         => 'PVP Overpayment',
+        'ob_travel_seminar'       => 'OB / Travel / Seminar Deduction',
     ];
 
     public function key(): string { return 'payroll-deductions-summary'; }

@@ -2352,19 +2352,19 @@ export const menuItems = [
   {
     type: "section",
     label: "Reports",
-    permissions: ["reports.view", "reports.hr", "reports.attendance", "reports.leave", "reports.payroll", "roles.assign"],
+    permissions: ["reports.hr", "reports.attendance", "reports.leave", "reports.payroll", "roles.assign"],
   },
   {
     label: "Reports",
     icon: DocumentTextIcon,
-    permissions: ["reports.view", "reports.hr", "reports.attendance", "reports.leave", "reports.payroll", "roles.assign"],
+    permissions: ["reports.hr", "reports.attendance", "reports.leave", "reports.payroll", "roles.assign"],
     children: [
       {
         label: "Report Center",
         routeName: "reports.index",
         href: route("reports.index"),
         icon: ChartBarIcon,
-        permissions: ["reports.view", "reports.hr", "reports.attendance", "reports.leave", "reports.payroll"],
+        permissions: ["reports.hr", "reports.attendance", "reports.leave", "reports.payroll"],
       },
       {
         label: "Audit Logs",

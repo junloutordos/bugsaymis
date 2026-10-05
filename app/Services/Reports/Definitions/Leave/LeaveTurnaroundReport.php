@@ -42,7 +42,7 @@ class LeaveTurnaroundReport extends ReportDefinition
             ->get()
             ->map(function (LeaveApplication $l) {
                 $filed = Carbon::parse($l->created_at);
-                $decided = $l->approved_at ? Carbon::parse($l->approved_at) : null;
+                $decided = $this->decidedAt($l);
 
                 return [
                     'control_no'       => $l->control_no,
@@ -55,6 +55,25 @@ class LeaveTurnaroundReport extends ReportDefinition
                     '_raw_status'      => $l->status,
                 ];
             });
+    }
+
+    /** Approval time, or for a rejection the time of the stage that rejected it. */
+    private function decidedAt(LeaveApplication $l): ?Carbon
+    {
+        if ($l->approved_at) {
+            return Carbon::parse($l->approved_at);
+        }
+        if ($l->status !== 'rejected') {
+            return null;
+        }
+
+        foreach ([['hr_officer_action', 'hr_officer_at'], ['auh_action', 'auh_at'], ['division_chief_action', 'division_chief_at'], ['approval_action', 'approved_at']] as [$action, $at]) {
+            if ($l->{$action} === 'rejected' && $l->{$at}) {
+                return Carbon::parse($l->{$at});
+            }
+        }
+
+        return null;
     }
 
     public function summary(Collection $rows): array
