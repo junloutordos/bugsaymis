@@ -18,6 +18,9 @@ import EmptyState from '@/Components/EmptyState.vue'
 import ControlledFormEditor from './Partials/ControlledFormEditor.vue'
 import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   cycle: Object, checklist: Array, yearEndDeficiencies: Array,
@@ -89,7 +92,7 @@ const updateConsent = async (member, event) => {
     const { data } = await axios.put(route('alp.members.consent', [props.cycle.id, member.id]), { consent_status: file ? 'received' : member.consent_status, file_base64 })
     patchMembership(member.id, data.membership)
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to upload consent form.', 'error')
+    showError(err, { fallback: 'Failed to upload consent form.' })
   } finally {
     consentUploadingId.value = null
     event.target.value = ''
@@ -100,7 +103,7 @@ const setConsent = async (member, status) => {
     const { data } = await axios.put(route('alp.members.consent', [props.cycle.id, member.id]), { consent_status: status })
     patchMembership(member.id, data.membership)
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to update consent status.', 'error')
+    showError(err, { fallback: 'Failed to update consent status.' })
   }
 }
 const setAccountability = (member) => { const accountability = window.prompt('Outstanding ALP accountability (leave blank to clear):', member.accountability || ''); if (accountability !== null) router.put(route('alp.members.accountability', [props.cycle.id, member.id]), { accountability }, { preserveScroll: true }) }
