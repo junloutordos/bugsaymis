@@ -26,7 +26,7 @@
     </tr></tbody>
   </table>
   <table class="sig"><tr>
-    @foreach (['Subject Teacher', 'Adviser', 'Life Coach', 'Dorm Manager'] as $role)<td width="25%"><div style="height:9mm;font-size:1pt;">&nbsp;</div><div class="sigline">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div><div class="sigrole">{{ $role }}</div></td>@endforeach
+    @foreach (['Subject Teacher', 'Adviser', 'Life Coach', 'Dorm Manager'] as $role)<td width="25%"><br><br><br><br><div class="signame">&nbsp;</div><div class="sigrole">{{ $role }}</div></td>@endforeach
   </tr></table>
 @empty
   <p class="c" style="margin-top:8mm;">NONE</p>

@@ -11,7 +11,7 @@
         @if (isset($r['_heading']))
           <tr class="heading"><td colspan="{{ count($t['columns']) }}">{{ $r['_heading'] }}</td></tr>
         @else
-          <tr>@foreach ($t['columns'] as $c)<td class="{{ $cls($c) }}">{{ $fmt($c['type'], $r[$c['key']] ?? null) }}</td>@endforeach</tr>
+          <tr class="{{ $loop->even ? 'alt' : '' }}">@foreach ($t['columns'] as $c)<td class="{{ $cls($c) }}">{{ $fmt($c['type'], $r[$c['key']] ?? null) }}</td>@endforeach</tr>
         @endif
       @empty
         <tr><td colspan="{{ count($t['columns']) }}" class="c">None</td></tr>

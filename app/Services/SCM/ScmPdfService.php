@@ -30,18 +30,30 @@ class ScmPdfService
             $signatures[$k] = $this->signatureBlocks($vm, $k);
         }
 
+        $letterhead = [
+            'P' => $this->letterhead('report_header.jpeg', 'report_footer.jpeg', 210),
+            'L' => $this->letterhead('report_header_landscape.jpg', 'report_footer_landscape.jpg', 297),
+        ];
+        $first = in_array($keys[0], ScmDocuments::LANDSCAPE, true) ? 'L' : 'P';
+
         $html = view('scm.packet', [
             'vm' => $vm, 'keys' => $keys, 'tables' => ScmDocumentTables::forViewModel($vm), 'signatures' => $signatures,
+            'letterhead' => $letterhead,
         ])->render();
 
+        // Full-bleed letterhead pages: margins are 0 and each document pads its own content.
+        // Orientation, margins and header/footer switch per document through <pagebreak> in the view.
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
-            'format' => in_array($keys[0], ScmDocuments::LANDSCAPE, true) ? 'A4-L' : 'A4',
-            'margin_top' => 12, 'margin_bottom' => 14, 'margin_left' => 12, 'margin_right' => 12,
+            'format' => $first === 'L' ? 'A4-L' : 'A4',
+            'margin_left' => 0, 'margin_right' => 0,
+            'margin_top' => $letterhead[$first]['top'], 'margin_bottom' => $letterhead[$first]['bottom'],
+            'margin_header' => 0, 'margin_footer' => 0,
             'tempDir' => sys_get_temp_dir(),
         ]);
+        $mpdf->SetHTMLHeader('<img src="'.$letterhead[$first]['header'].'" style="width:100%; display:block;">');
+        $mpdf->SetHTMLFooter(view('scm._footer', ['lh' => $letterhead[$first]])->render());
         $mpdf->SetTitle('SCM Documents — Grade '.$vm['meta']['level'].' '.$vm['meta']['section'].' — '.$vm['meta']['quarter_label']);
-        $mpdf->SetHTMLFooter('<div style="text-align:right;font-size:7pt;color:#4b5563;">Page {PAGENO} of {nb}</div>');
         $mpdf->WriteHTML($html);
 
         return $mpdf->Output('', 'S');
@@ -60,5 +72,22 @@ class ScmPdfService
         }
 
         return ['prepared' => ['name' => (string) ($vm['meta']['adviser'] ?? ''), 'title' => 'Homeroom Adviser'], 'checked' => $checked];
+    }
+
+    /** @return array{header:string,footer:string,top:float,bottom:float} margins sized from the images' aspect ratio */
+    private function letterhead(string $header, string $footer, int $pageWidthMm): array
+    {
+        $headerPath = public_path('images/'.$header);
+        $footerPath = public_path('images/'.$footer);
+        $hInfo = @getimagesize($headerPath);
+        $fInfo = @getimagesize($footerPath);
+
+        return [
+            'header' => $headerPath,
+            'footer' => $footerPath,
+            'top' => $hInfo ? round(($hInfo[1] / $hInfo[0]) * $pageWidthMm) + 4 : 36,
+            // Room for the page-number line above the footer image.
+            'bottom' => ($fInfo ? round(($fInfo[1] / $fInfo[0]) * $pageWidthMm) : 33) + 8,
+        ];
     }
 }

@@ -50,6 +50,18 @@ class ScmPdfTest extends TestCase
         }
     }
 
+    public function test_combined_packet_mixes_portrait_and_landscape_pages(): void
+    {
+        $pdf = $this->actingAs($this->adviser)->get(route('scm.packets.pdf', $this->packet))->getContent();
+
+        preg_match_all('/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/', $pdf, $m, PREG_SET_ORDER);
+        $portrait = count(array_filter($m, fn ($x) => (float) $x[1] < (float) $x[2]));
+        $landscape = count(array_filter($m, fn ($x) => (float) $x[1] > (float) $x[2]));
+
+        $this->assertGreaterThan(0, $portrait);
+        $this->assertGreaterThan(0, $landscape);
+    }
+
     public function test_combined_packet_is_larger_than_any_single_document(): void
     {
         $single = strlen($this->actingAs($this->adviser)->get(route('scm.packets.pdf', [$this->packet, 'class_profile']))->getContent());
