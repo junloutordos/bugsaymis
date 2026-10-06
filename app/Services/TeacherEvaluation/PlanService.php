@@ -138,6 +138,33 @@ class PlanService
         return $plan->fresh();
     }
 
+    public function updateProgress(ImprovementPlan $plan, User $by, int $actionId, ?string $status, ?string $note): PlanAction
+    {
+        if ((int) $plan->teacher_id !== (int) $by->id
+            && ! $this->followUp->actsAsAuh($by, $this->auhId($plan))
+            && ! $by->hasPermission('cid.teacher-eval.manage')) {
+            throw new PlanForbiddenException('You cannot update this plan.');
+        }
+        $this->assertStatus($plan, ['approved']);
+
+        $action = $plan->actions()->findOrFail($actionId);
+        $data = ['updated_by' => $by->id];
+        if ($status !== null) {
+            if (! in_array($status, ['pending', 'in_progress', 'done', 'dropped'], true)) {
+                throw new \DomainException('Unknown action status.');
+            }
+            $data['status'] = $status;
+            $data['completed_at'] = $status === 'done' ? now() : null;
+        }
+        if ($note !== null) {
+            $note = trim($note);
+            $data['progress_note'] = $note === '' ? null : mb_substr($note, 0, 1000);
+        }
+        $action->update($data);
+
+        return $action->fresh();
+    }
+
     // ── Suggestions ─────────────────────────────────────────────────────────
 
     /** @return array<int, array{section_id:int, title:string, mean:float}> the two lowest-rated sections */

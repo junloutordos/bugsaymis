@@ -1881,8 +1881,8 @@ class ReminderTest extends TestCase
     public function test_stalled_stages_route_to_the_right_party(): void
     {
         $chief = $this->userWithRole('CID Chief', ['cid.teacher-eval.manage']);
-        $stale = fn (string $status) => tap($this->plan)->update(['status' => $status, 'last_reminded_on' => null]);
-        $age = fn () => DB::table('teacher_eval_improvement_plans')->where('id', $this->plan->id)->update(['updated_at' => '2026-09-01 08:00:00']);
+        $stale = fn (string $status) => tap($this->plan)->update(['status' => $status]);
+        $age = fn () => DB::table('teacher_eval_improvement_plans')->where('id', $this->plan->id)->update(['updated_at' => '2026-09-01 08:00:00', 'last_reminded_on' => null]); // reset in the DB: the model instance does not see the earlier run's stamp
 
         $stale('draft'); $age();
         $this->run_('2026-10-09 06:30');
