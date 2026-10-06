@@ -10,7 +10,7 @@ use App\Services\AuditLogger;
 
 class ReleaseService
 {
-    public function __construct(private ModerationService $moderation) {}
+    public function __construct(private ModerationService $moderation, private FollowUpService $followUp) {}
 
     /** @return array{released:int, blocked:array<int,string>} */
     public function release(Period $period, array $resultIds, User $by): array
@@ -34,6 +34,7 @@ class ReleaseService
         }
 
         foreach (collect($released)->pluck('teacher_id')->unique() as $teacherId) {
+            $this->followUp->ensureRows($period, (int) $teacherId);
             dispatch(new SendTeacherEvaluationRelease($period->id, (int) $teacherId));
         }
 
