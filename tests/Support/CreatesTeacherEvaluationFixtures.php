@@ -8,7 +8,9 @@ use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
+use App\Models\Permission;
 use App\Models\Registrar\StudentEnrollment;
+use App\Models\Role;
 use App\Models\TeacherEvaluation\Form;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\User;
@@ -146,5 +148,20 @@ trait CreatesTeacherEvaluationFixtures
         $svc = app(PeriodService::class);
         $svc->close($period, $by, force: true);
         $svc->finalize($period, $by);
+    }
+
+    /** An active employee holding a role (created if missing) that carries the given permissions. */
+    protected function userWithRole(string $role, array $permissions = [], array $attrs = []): User
+    {
+        $user = User::factory()->create(array_merge(['status' => 'active', 'account_type' => 'employee'], $attrs));
+        $roleModel = Role::firstOrCreate(['name' => $role]);
+        foreach ($permissions as $name) {
+            $roleModel->permissions()->syncWithoutDetaching([
+                Permission::firstOrCreate(['name' => $name], ['module' => 'CID', 'description' => $name])->id,
+            ]);
+        }
+        $user->roles()->attach($roleModel);
+
+        return $user;
     }
 }

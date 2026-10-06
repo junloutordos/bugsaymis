@@ -18,6 +18,8 @@ class TeacherEvaluationPermissionSeeder extends Seeder
         'cid.teacher-eval.manage' => 'Manage teacher evaluation periods, monitoring, results, moderation and release (CID)',
         'cid.teacher-eval.view-unit' => 'View released teacher evaluation results of teachers in own academic unit (AUH)',
         'cid.teacher-eval.view-own' => 'View own released teacher evaluation results (Faculty)',
+        'cid.teacher-eval.plan' => 'Author and confirm improvement plans for teachers in own academic unit (AUH)',
+        'cid.teacher-eval.view-filing' => 'View filed teacher evaluation packets (HR)',
     ];
 
     public function run(): void
@@ -31,6 +33,8 @@ class TeacherEvaluationPermissionSeeder extends Seeder
         $this->grant(['Administrator', 'CID Chief', 'CID Secretary'], ['cid.teacher-eval.manage', 'cid.teacher-eval.view-own']);
         $this->grant(['Administrator', 'CID Chief', 'AUH'], ['cid.teacher-eval.view-unit']);
         $this->grant(['Faculty', 'AUH'], ['cid.teacher-eval.view-own']);
+        $this->grant(['Administrator', 'AUH'], ['cid.teacher-eval.plan']);
+        $this->grant(['Administrator', 'HR', 'CID Chief', 'CID Secretary'], ['cid.teacher-eval.view-filing']);
     }
 
     private function grant(array $roleNames, array $permNames): void
