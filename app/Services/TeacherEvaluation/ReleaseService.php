@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Services\TeacherEvaluation;
+
+use App\Jobs\SendTeacherEvaluationRelease;
+use App\Models\TeacherEvaluation\Period;
+use App\Models\TeacherEvaluation\Result;
+use App\Models\User;
+use App\Services\AuditLogger;
+
+class ReleaseService
+{
+    public function __construct(private ModerationService $moderation) {}
+
+    /** @return array{released:int, blocked:array<int,string>} */
+    public function release(Period $period, array $resultIds, User $by): array
+    {
+        if ($period->status !== 'finalized') {
+            throw new \DomainException('Finalize the results before releasing them.');
+        }
+
+        $released = [];
+        $blocked = [];
+        foreach (Result::where('period_id', $period->id)->whereIn('id', $resultIds)->get() as $result) {
+            if ($this->needsRemarks($result)) {
+                $blocked[$result->id] = 'Approve the consolidated remarks before releasing this result.';
+                continue;
+            }
+            $result->update([
+                'released_at' => now(), 'released_by' => $by->id, 'release_version' => (int) $result->release_version + 1,
+            ]);
+            $released[] = $result;
+        }
+
+        foreach (collect($released)->pluck('teacher_id')->unique() as $teacherId) {
+            dispatch(new SendTeacherEvaluationRelease($period->id, (int) $teacherId));
+        }
+
+        if ($released) {
+            AuditLogger::log([
+                'action' => 'teacher_eval.release', 'auditable_type' => Period::class, 'auditable_id' => $period->id,
+                'new_values' => ['result_ids' => collect($released)->pluck('id')->all()],
+            ]);
+        }
+
+        return ['released' => count($released), 'blocked' => $blocked];
+    }
+
+    public function needsRemarks(Result $result): bool
+    {
+        if ($result->remarks_status === 'approved') {
+            return false;
+        }
+        $comments = $this->moderation->visibleComments($result);
+
+        return (bool) ($comments['strengths'] || $comments['suggestions']);
+    }
+}

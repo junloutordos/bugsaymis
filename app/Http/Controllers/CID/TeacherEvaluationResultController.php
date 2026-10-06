@@ -7,6 +7,7 @@ use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
 use App\Services\AuditLogger;
 use App\Services\TeacherEvaluation\ModerationService;
+use App\Services\TeacherEvaluation\ReleaseService;
 use App\Services\TeacherEvaluation\RemarksService;
 use App\Services\TeacherEvaluation\ResultService;
 use App\Services\TeacherEvaluation\ScoringService;
@@ -19,6 +20,7 @@ class TeacherEvaluationResultController extends Controller
     public function __construct(
         private ScoringService $scoring,
         private UnitResolver $units,
+        private ReleaseService $release,
         private ResultService $results,
         private ModerationService $moderation,
         private RemarksService $remarks,
@@ -44,6 +46,7 @@ class TeacherEvaluationResultController extends Controller
                 'low' => $r->gwa !== null && $r->gwa < $low,
                 'small' => $r->respondent_count < $min,
                 'remarks_status' => $r->remarks_status,
+                'needs_remarks' => $this->release->needsRemarks($r),
                 'released' => $r->isReleased(),
                 'released_at' => $r->released_at?->toIso8601String(),
                 'release_version' => (int) $r->release_version,

@@ -5722,7 +5722,7 @@ class ReleaseTest extends TestCase
         Storage::disk('s3')->assertExists("teacher-evaluations/{$this->period->id}/{$this->abando->id}/results-v1.pdf");
         Mail::assertSent(TeacherEvaluationReleasedMail::class, fn ($m) => $m->hasTo($this->abando->email));
         $this->assertSame(1, $this->abando->notifications()->count());
-        $this->assertStringContainsString("/my-evaluations/{$this->period->id}", json_encode($this->abando->notifications()->first()->data));
+        $this->assertStringContainsString("/my-evaluations/{$this->period->id}", $this->abando->notifications()->first()->data['url']);
     }
 
     public function test_a_mail_failure_does_not_stop_the_in_app_notification(): void
