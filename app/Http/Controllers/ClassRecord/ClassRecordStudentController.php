@@ -79,6 +79,53 @@ class ClassRecordStudentController extends Controller
         ]);
     }
 
+    // ── PUT /class-records/{cr}/cross-grade ──────────────────────────────────
+    // Lets an elective's roster span Grades 10-12. Turning it back off is
+    // refused while any active student is outside the subject's own grade scope.
+
+    public function setCrossGrade(Request $request, ClassRecord $classRecord): JsonResponse
+    {
+        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
+        abort_unless($classRecord->subject?->subject_type === 'elective', 422,
+            'Cross-grade rosters are only available for Elective subjects.');
+
+        $enabled = (bool) $request->validate(['allow_cross_grade' => 'required|boolean'])['allow_cross_grade'];
+
+        if (! $enabled) {
+            $classRecord->allow_cross_grade = false;
+            $ownGrades = $this->rosters->gradeLevels($classRecord);
+
+            $outside = DB::table('class_record_students as crs')
+                ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+                ->join('student_enrollments as se', function ($join) use ($classRecord) {
+                    $join->on('se.student_id', '=', 'crs.student_id')
+                        ->where('se.school_year_id', $classRecord->school_year_id)
+                        ->where('se.status', 'enrolled');
+                })
+                ->where('crq.class_record_id', $classRecord->id)
+                ->where('crs.is_active', true)
+                ->whereNotIn('se.grade_level', $ownGrades)
+                ->distinct()
+                ->count('crs.student_id');
+
+            if ($outside > 0) {
+                throw ValidationException::withMessages([
+                    'allow_cross_grade' => "{$outside} student(s) from other grade levels are still on this roster. Remove them first.",
+                ]);
+            }
+        }
+
+        $classRecord->update(['allow_cross_grade' => $enabled]);
+
+        return response()->json([
+            'message' => $enabled
+                ? 'Students from Grades 10–12 can now be added to this elective.'
+                : 'This elective is limited to its own grade level again.',
+            'allow_cross_grade' => $enabled,
+        ]);
+    }
+
     // ── GET /class-records/{cr}/quarters/{q}/students/candidates ─────────────
 
     public function candidates(Request $request, ClassRecord $classRecord, int $q): JsonResponse

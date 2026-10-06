@@ -451,6 +451,76 @@ class ClassRecordRosterTest extends TestCase
         ]);
     }
 
+    public function test_elective_is_limited_to_its_grade_until_cross_grade_is_enabled(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $g10 = $this->section($schoolYear, 10, 'Newton');
+        $g11 = $this->section($schoolYear, 11, 'Electron');
+        $g12 = $this->section($schoolYear, 12, 'Graviton');
+        $g9 = $this->section($schoolYear, 9, 'Curie');
+        $subject = $this->subject($schoolYear, 'EL-AGR-11', 'Agriculture', 'elective', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, null);
+
+        $own = $this->enrolledStudent($schoolYear, $g11, 11, 'ALPHA', 'ANA');
+        $tenth = $this->enrolledStudent($schoolYear, $g10, 10, 'BETA', 'BEN');
+        $twelfth = $this->enrolledStudent($schoolYear, $g12, 12, 'GAMMA', 'GIA');
+        $this->enrolledStudent($schoolYear, $g9, 9, 'DELTA', 'DAN');
+
+        $url = route('class-records.students.candidates', ['classRecord' => $record->id, 'q' => 1]);
+
+        $this->actingAs($teacher)->getJson($url)
+            ->assertOk()->assertJsonPath('grade_levels', [11]);
+
+        $this->actingAs($teacher)
+            ->putJson(route('class-records.cross-grade', $record), ['allow_cross_grade' => true])
+            ->assertOk();
+
+        $response = $this->actingAs($teacher)->getJson($url)->assertOk()
+            ->assertJsonPath('grade_levels', [10, 11, 12]);
+        $this->assertEqualsCanonicalizing(
+            [$own, $tenth, $twelfth],
+            collect($response->json('students'))->pluck('student_id')->all(),
+        );
+
+        $this->actingAs($teacher)->postJson(route('class-records.students.upsert', ['classRecord' => $record->id, 'q' => 1]), [
+            'students' => [[
+                'student_id' => $tenth, 'family_name' => 'X', 'given_name' => 'X', 'sex' => 'M', 'sequence_number' => 1,
+            ]],
+        ])->assertOk();
+    }
+
+    public function test_cross_grade_cannot_be_disabled_while_other_grade_students_are_active(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $g10 = $this->section($schoolYear, 10, 'Newton');
+        $subject = $this->subject($schoolYear, 'EL-AGR-11', 'Agriculture', 'elective', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, null);
+        $record->update(['allow_cross_grade' => true]);
+        $tenth = $this->enrolledStudent($schoolYear, $g10, 10, 'BETA', 'BEN');
+
+        $this->actingAs($teacher)->postJson(route('class-records.students.upsert', ['classRecord' => $record->id, 'q' => 1]), [
+            'students' => [[
+                'student_id' => $tenth, 'family_name' => 'X', 'given_name' => 'X', 'sex' => 'M', 'sequence_number' => 1,
+            ]],
+        ])->assertOk();
+
+        $this->actingAs($teacher)
+            ->putJson(route('class-records.cross-grade', $record), ['allow_cross_grade' => false])
+            ->assertStatus(422);
+        $this->assertTrue($record->fresh()->allow_cross_grade);
+    }
+
+    public function test_cross_grade_toggle_is_elective_only(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $subject = $this->subject($schoolYear, 'SCI-CORE-11', 'Science Core 11', 'science_core', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, null);
+
+        $this->actingAs($teacher)
+            ->putJson(route('class-records.cross-grade', $record), ['allow_cross_grade' => true])
+            ->assertStatus(422);
+    }
+
     private function baseRecords(): array
     {
         $teacher = User::factory()->create(['email_verified_at' => now()]);

@@ -15,19 +15,53 @@ const props = defineProps({
   quarter:         { type: Number,  required: true },
   initialStudents: { type: Array,   default: () => [] },
   subjectType:     { type: String,  default: null },
+  allowCrossGrade: { type: Boolean, default: false },
   sectionId:       { type: Number,  default: null },
   siblings:        { type: Array,   default: () => [] },
 })
 
-const emit = defineEmits(['close', 'saved'])
+const emit = defineEmits(['close', 'saved', 'cross-grade-changed'])
 
 const modalTitle = computed(() => `Manage Student Roster — Quarter ${props.quarter}`)
 const isCrossSection = computed(() => ['elective', 'science_core'].includes(props.subjectType))
 const scopeLabel = computed(() => {
   if (props.subjectType === 'science_core') return 'Science Core — select students across the grade level'
-  if (props.subjectType === 'elective') return 'Elective — select students across the permitted grade level(s)'
+  if (props.subjectType === 'elective') {
+    return crossGrade.value
+      ? 'Elective — students from Grades 10–12'
+      : 'Elective — select students across the permitted grade level(s)'
+  }
   return 'Regular class — enrolled students are limited to this section'
 })
+
+const isElective     = computed(() => props.subjectType === 'elective')
+const crossGrade     = ref(props.allowCrossGrade)
+const togglingGrade  = ref(false)
+const gradeFilter    = ref(null)
+watch(() => props.allowCrossGrade, (v) => { crossGrade.value = v })
+
+const visibleCandidates = computed(() =>
+  gradeFilter.value
+    ? candidates.value.filter(c => Number(c.grade_level) === gradeFilter.value)
+    : candidates.value,
+)
+
+async function toggleCrossGrade() {
+  const next = !crossGrade.value
+  togglingGrade.value = true
+  try {
+    await axios.put(route('class-records.cross-grade', { classRecord: props.classRecordId }), { allow_cross_grade: next })
+    crossGrade.value = next
+    gradeFilter.value = null
+    candidates.value = []
+    emit('cross-grade-changed')
+    if (searchQuery.value.trim().length >= 2) searchCandidates()
+  } catch (err) {
+    showError(err, { fallback: 'Failed to change the grade-level scope.' })
+  } finally {
+    togglingGrade.value = false
+  }
+}
 
 const students       = ref([])
 const saving         = ref(false)
@@ -254,6 +288,16 @@ async function save() {
           {{ scopeLabel }}
         </span>
 
+        <label
+          v-if="isElective"
+          class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700"
+          :class="togglingGrade ? 'opacity-50 pointer-events-none' : ''"
+        >
+          <input type="checkbox" :checked="crossGrade" @change="toggleCrossGrade"
+            class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          Allow students from other grade levels (G10–12)
+        </label>
+
         <button
           v-if="!isCrossSection && sectionId"
           @click="autoPopulate"
@@ -262,6 +306,15 @@ async function save() {
         >
           <BoltIcon class="h-3.5 w-3.5" />
           {{ autoPopulating ? 'Loading…' : 'Populate from Enrollment' }}
+        </button>
+      </div>
+
+      <div v-if="isElective && crossGrade" class="flex items-center gap-1.5 text-xs">
+        <span class="text-slate-500">Show:</span>
+        <button v-for="g in [null, 10, 11, 12]" :key="g ?? 'all'" type="button" @click="gradeFilter = g"
+          class="rounded-full px-2.5 py-0.5 font-medium transition-colors"
+          :class="gradeFilter === g ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'">
+          {{ g ? `Grade ${g}` : 'All' }}
         </button>
       </div>
 
@@ -279,11 +332,11 @@ async function save() {
           class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
         >
           <p v-if="searching" class="px-4 py-3 text-sm text-slate-400">Searching enrolled students…</p>
-          <p v-else-if="!candidates.length" class="px-4 py-3 text-sm text-slate-400">
+          <p v-else-if="!visibleCandidates.length" class="px-4 py-3 text-sm text-slate-400">
             No eligible students found in this class scope.
           </p>
           <button
-            v-for="candidate in candidates"
+            v-for="candidate in visibleCandidates"
             :key="candidate.student_id"
             type="button"
             @click="addCandidate(candidate)"

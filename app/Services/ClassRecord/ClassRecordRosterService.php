@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\DB;
 
 class ClassRecordRosterService
 {
+    /** Grades an elective's roster may span when the teacher enables cross-grade. */
+    public const CROSS_GRADE_LEVELS = [10, 11, 12];
+
     public function isCrossSection(ClassRecord $classRecord): bool
     {
         $classRecord->loadMissing(['subject', 'section']);
@@ -36,6 +39,10 @@ class ClassRecordRosterService
         }
 
         if ($subjectType === 'elective') {
+            if ($classRecord->allow_cross_grade) {
+                return self::CROSS_GRADE_LEVELS;
+            }
+
             return $subjectGrade === 0 ? [11, 12] : [$subjectGrade];
         }
 
@@ -74,7 +81,7 @@ class ClassRecordRosterService
 
         if ($this->isCrossSection($classRecord)) {
             $grades = $this->gradeLevels($classRecord);
-            abort_if(empty($grades), 422, 'The cross-section subject does not have a valid Grade 11 or Grade 12 scope.');
+            abort_if(empty($grades), 422, 'The cross-section subject does not have a valid grade-level scope.');
             $query->whereIn('se.grade_level', $grades);
         } else {
             abort_unless($classRecord->section_id, 422, 'This regular class record is not linked to a section.');
