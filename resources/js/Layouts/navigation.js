@@ -1427,6 +1427,14 @@ export const menuItems = [
   },
 
   {
+    label: "Teacher Evaluations",
+    routeName: "cid.teacher-evaluations.index",
+    href: route("cid.teacher-evaluations.index"),
+    icon: ClipboardDocumentCheckIcon,
+    permissions: ["cid.teacher-eval.manage"],
+  },
+
+  {
     label: "Alternative Learning Program",
     routeName: "alp.index",
     href: route("alp.index"),

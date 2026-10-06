@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CID\CompetitionController;
+use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
 use App\Http\Controllers\CidDashboardController;
 use App\Http\Controllers\SchoolCalendarController;
 use Illuminate\Support\Facades\Route;
@@ -41,4 +42,19 @@ Route::middleware(['auth', 'permission:cid.competitions.view|cid.competitions.ma
         Route::post('/',                [CompetitionController::class, 'store'])->name('store');
         Route::put('/{competition}',    [CompetitionController::class, 'update'])->name('update');
         Route::delete('/{competition}', [CompetitionController::class, 'destroy'])->name('destroy');
+    });
+
+// Student Evaluation of Teaching Performance (CID-17) — CID workspace.
+Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
+    ->prefix('cid/teacher-evaluations')
+    ->name('cid.teacher-evaluations.')
+    ->group(function () {
+        Route::get('/',                   [TeacherEvaluationPeriodController::class, 'index'])->name('index');
+        Route::post('/',                  [TeacherEvaluationPeriodController::class, 'store'])->name('store');
+        Route::get('/{period}',           [TeacherEvaluationPeriodController::class, 'show'])->name('show')->whereNumber('period');
+        Route::put('/{period}',           [TeacherEvaluationPeriodController::class, 'update'])->name('update')->whereNumber('period');
+        Route::post('/{period}/open',     [TeacherEvaluationPeriodController::class, 'open'])->name('open')->whereNumber('period');
+        Route::post('/{period}/close',    [TeacherEvaluationPeriodController::class, 'close'])->name('close')->whereNumber('period');
+        Route::post('/{period}/reopen',   [TeacherEvaluationPeriodController::class, 'reopen'])->name('reopen')->whereNumber('period');
+        Route::post('/{period}/sync',     [TeacherEvaluationPeriodController::class, 'sync'])->name('sync')->whereNumber('period');
     });
