@@ -3,6 +3,7 @@
 use App\Http\Controllers\CID\CompetitionController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
 use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
+use App\Http\Controllers\CID\TeacherEvaluationReportController;
 use App\Http\Controllers\CID\TeacherEvaluationResultController;
 use App\Http\Controllers\CidDashboardController;
 use App\Http\Controllers\SchoolCalendarController;
@@ -70,4 +71,9 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/{period}/results/{result}/remarks/draft',       [TeacherEvaluationResultController::class, 'draftRemarks'])->name('results.remarks.draft')->whereNumber(['period', 'result']);
         Route::put('/{period}/results/{result}/remarks',              [TeacherEvaluationResultController::class, 'saveRemarks'])->name('results.remarks.save')->whereNumber(['period', 'result']);
         Route::post('/{period}/results/{result}/remarks/approve',     [TeacherEvaluationResultController::class, 'approveRemarks'])->name('results.remarks.approve')->whereNumber(['period', 'result']);
+        Route::get('/{period}/reports/result/{result}',            [TeacherEvaluationReportController::class, 'result'])->name('reports.result')->whereNumber(['period', 'result']);
+        Route::get('/{period}/reports/summary/{teacher}',          [TeacherEvaluationReportController::class, 'summary'])->name('reports.summary')->whereNumber(['period', 'teacher']);
+        Route::get('/{period}/reports/consolidated/{format}',      [TeacherEvaluationReportController::class, 'consolidated'])->name('reports.consolidated')->whereNumber('period')->where('format', 'pdf|xlsx');
+        Route::get('/{period}/reports/summary-xlsx',               [TeacherEvaluationReportController::class, 'summaryXlsx'])->name('reports.summary-xlsx')->whereNumber('period');
+        Route::get('/{period}/reports/completion/{format}',        [TeacherEvaluationReportController::class, 'completion'])->name('reports.completion')->whereNumber('period')->where('format', 'pdf|xlsx');
     });

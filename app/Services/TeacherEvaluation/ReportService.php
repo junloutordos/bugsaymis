@@ -1,0 +1,236 @@
+<?php
+
+namespace App\Services\TeacherEvaluation;
+
+use App\Models\TeacherEvaluation\Period;
+use App\Models\TeacherEvaluation\Result;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Mpdf\Mpdf;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+class ReportService
+{
+    public function __construct(
+        private ResultService $results,
+        private ModerationService $moderation,
+        private ScoringService $scoring,
+        private UnitResolver $units,
+        private MonitoringService $monitoring,
+    ) {}
+
+    // ── Data ────────────────────────────────────────────────────────────────
+
+    public function dateRange(Period $period): string
+    {
+        if (! $period->opens_on || ! $period->closes_on) {
+            return '';
+        }
+        $a = Carbon::parse($period->opens_on);
+        $b = Carbon::parse($period->closes_on);
+        if ($a->isSameDay($b)) {
+            return $a->format('F j, Y');
+        }
+
+        return $a->isSameMonth($b)
+            ? $a->format('F j').'–'.$b->format('j, Y')
+            : $a->format('F j, Y').' – '.$b->format('F j, Y');
+    }
+
+    public function resultSheetData(Result $result, bool $forTeacher): array
+    {
+        $result->loadMissing('period');
+
+        return $this->results->sheet($result) + [
+            'period' => ['name' => $result->period->name, 'range' => $this->dateRange($result->period)],
+            'comments' => $forTeacher ? $this->moderation->teacherComments($result) : $this->moderation->visibleComments($result),
+            'comments_withheld' => $forTeacher && ! $result->comments_visible_to_teacher,
+            'remarks' => $result->remarks_status === 'approved'
+                ? ['positive' => $result->remarks_positive, 'suggestions' => $result->remarks_suggestions]
+                : null,
+        ];
+    }
+
+    public function teacherSummaryData(Period $period, User $teacher, bool $releasedOnly): array
+    {
+        $results = Result::with('subject:id,name')->where('period_id', $period->id)->where('teacher_id', $teacher->id)
+            ->when($releasedOnly, fn ($q) => $q->whereNotNull('released_at'))->get()
+            ->sortBy(fn ($r) => $r->subject?->name)->values();
+
+        return [
+            'teacher' => $teacher->name,
+            'period' => ['name' => $period->name, 'range' => $this->dateRange($period)],
+            'rows' => $results->map(fn ($r) => [
+                'subject' => $r->subject?->name, 'grade_level' => (int) $r->grade_level,
+                'respondents' => (int) $r->respondent_count, 'gwa' => $this->scoring->round($r->gwa),
+            ])->all(),
+            'overall' => $this->scoring->round($this->results->rollup($results)['overall']),
+            'remarks' => $results->where('remarks_status', 'approved')->map(fn ($r) => [
+                'subject' => $r->subject?->name, 'positive' => $r->remarks_positive, 'suggestions' => $r->remarks_suggestions,
+            ])->values()->all(),
+        ];
+    }
+
+    public function consolidatedData(Period $period, ?User $head, bool $releasedOnly): array
+    {
+        $low = (float) config('teacher_evaluation.low_rating_threshold');
+        $sections = $period->form->sections()->get(['id', 'number', 'title']);
+
+        $results = Result::with(['teacher:id,name', 'subject:id,name'])->where('period_id', $period->id)
+            ->when($releasedOnly, fn ($q) => $q->whereNotNull('released_at'))->get()
+            ->filter(fn ($r) => $r->teacher && (! $head || $this->units->isInUnitOf($head, $r->teacher)));
+
+        $units = $results->groupBy(fn ($r) => $this->units->unitFor($r->teacher)?->name ?? 'Unassigned')
+            ->map(fn ($group, $name) => [
+                'name' => $name,
+                'rows' => $group->sortBy(fn ($r) => $r->teacher->name.'|'.$r->subject?->name)->values()->map(fn ($r) => [
+                    'teacher' => $r->teacher->name,
+                    'grade_level' => (int) $r->grade_level,
+                    'subject' => $r->subject?->name,
+                    'respondents' => (int) $r->respondent_count,
+                    'sections' => $sections->map(fn ($s) => $this->scoring->round($r->section_scores[$s->id] ?? null))->all(),
+                    'gwa' => $this->scoring->round($r->gwa),
+                    'low' => $r->gwa !== null && $r->gwa < $low,
+                    'positive' => $r->remarks_status === 'approved' ? $r->remarks_positive : null,
+                    'suggestions' => $r->remarks_status === 'approved' ? $r->remarks_suggestions : null,
+                ])->all(),
+            ])->sortBy(fn ($u) => $u['name'] === 'Unassigned' ? 'zzz' : $u['name'])->values()->all();
+
+        return [
+            'period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name],
+            'sections' => $sections->map(fn ($s) => ['id' => $s->id, 'number' => $s->number, 'title' => $s->title])->all(),
+            'units' => $units,
+        ];
+    }
+
+    public function completionData(Period $period): array
+    {
+        return [
+            'period' => ['name' => $period->name, 'range' => $this->dateRange($period)],
+            'overview' => $this->monitoring->overview($period),
+            'matrix' => $this->monitoring->matrix($period),
+        ];
+    }
+
+    // ── PDF ─────────────────────────────────────────────────────────────────
+
+    public function resultSheetPdf(Result $result, bool $forTeacher): string
+    {
+        return $this->pdf([view('teacher-evaluation.pdf.result', ['d' => $this->resultSheetData($result, $forTeacher)])->render()]);
+    }
+
+    public function teacherPacketPdf(Period $period, User $teacher, bool $forTeacher = true): string
+    {
+        $pages = [view('teacher-evaluation.pdf.summary', ['d' => $this->teacherSummaryData($period, $teacher, $forTeacher)])->render()];
+        $results = Result::where('period_id', $period->id)->where('teacher_id', $teacher->id)
+            ->when($forTeacher, fn ($q) => $q->whereNotNull('released_at'))->with('subject:id,name')->get()
+            ->sortBy(fn ($r) => $r->subject?->name);
+        foreach ($results as $r) {
+            $pages[] = view('teacher-evaluation.pdf.result', ['d' => $this->resultSheetData($r, $forTeacher)])->render();
+        }
+
+        return $this->pdf($pages);
+    }
+
+    public function consolidatedPdf(Period $period, ?User $head, bool $releasedOnly): string
+    {
+        return $this->pdf([view('teacher-evaluation.pdf.consolidated', [
+            'd' => $this->consolidatedData($period, $head, $releasedOnly),
+        ])->render()], 'L');
+    }
+
+    public function completionPdf(Period $period): string
+    {
+        return $this->pdf([view('teacher-evaluation.pdf.completion', ['d' => $this->completionData($period)])->render()]);
+    }
+
+    /** @param string[] $pages */
+    private function pdf(array $pages, string $orientation = 'P'): string
+    {
+        $landscape = $orientation === 'L';
+        $width = $landscape ? 297 : 210;
+        $header = public_path($landscape ? 'images/report_header_landscape.jpg' : 'images/report_header.jpeg');
+        $footer = public_path($landscape ? 'images/report_footer_landscape.jpg' : 'images/report_footer.jpeg');
+        $hInfo = @getimagesize($header);
+        $fInfo = @getimagesize($footer);
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8', 'format' => 'A4', 'orientation' => $orientation,
+            'tempDir' => sys_get_temp_dir(),
+            'margin_left' => 10, 'margin_right' => 10,
+            'margin_top' => $hInfo ? round(($hInfo[1] / $hInfo[0]) * $width) + 3 : 35,
+            'margin_bottom' => $fInfo ? round(($fInfo[1] / $fInfo[0]) * $width) + 3 : 25,
+            'margin_header' => 0, 'margin_footer' => 0,
+        ]);
+        if ($hInfo) {
+            $mpdf->SetHTMLHeader('<img src="'.$header.'" style="width:100%;display:block;">');
+        }
+        if ($fInfo) {
+            $mpdf->SetHTMLFooter('<img src="'.$footer.'" style="width:100%;display:block;">');
+        }
+        $mpdf->WriteHTML(implode('<pagebreak />', $pages));
+
+        return $mpdf->Output('', 'S');
+    }
+
+    // ── Excel ───────────────────────────────────────────────────────────────
+
+    public function consolidatedXlsx(Period $period, ?User $head, bool $releasedOnly): string
+    {
+        $d = $this->consolidatedData($period, $head, $releasedOnly);
+        $headers = array_merge(['Unit', 'Teacher', 'Grade', 'Subject', 'Respondents'],
+            array_map(fn ($s) => 'Section '.$s['number'], $d['sections']), ['GWA', 'Positive remarks', 'Suggestions']);
+        $rows = [];
+        foreach ($d['units'] as $u) {
+            foreach ($u['rows'] as $r) {
+                $rows[] = array_merge([$u['name'], $r['teacher'], $r['grade_level'], $r['subject'], $r['respondents']], $r['sections'], [$r['gwa'], $r['positive'], $r['suggestions']]);
+            }
+        }
+
+        return $this->xlsx('Consolidated', $headers, $rows);
+    }
+
+    public function summaryXlsx(Period $period, ?User $head, bool $releasedOnly): string
+    {
+        $rows = [];
+        foreach ($this->consolidatedData($period, $head, $releasedOnly)['units'] as $u) {
+            foreach ($u['rows'] as $r) {
+                $rows[] = [$u['name'], $r['teacher'], $r['subject'], $r['grade_level'], $r['respondents'], $r['gwa']];
+            }
+        }
+
+        return $this->xlsx('Summary', ['Unit', 'Teacher', 'Subject', 'Grade', 'Respondents', 'GWA'], $rows);
+    }
+
+    public function completionXlsx(Period $period): string
+    {
+        $rows = array_map(fn ($r) => [$r['teacher'], $r['subject'], $r['section'], $r['grade_level'], $r['total'], $r['submitted'], $r['excused'], $r['pending']],
+            $this->monitoring->matrix($period));
+
+        return $this->xlsx('Completion', ['Teacher', 'Subject', 'Section', 'Grade', 'Total', 'Submitted', 'Excused', 'Pending'], $rows);
+    }
+
+    private function xlsx(string $title, array $headers, array $rows): string
+    {
+        $book = new Spreadsheet();
+        $ws = $book->getActiveSheet();
+        $ws->setTitle(mb_substr($title, 0, 31));
+        $ws->fromArray($headers, null, 'A1');
+        if ($rows) {
+            $ws->fromArray($rows, null, 'A2');
+        }
+        $last = $ws->getHighestColumn();
+        $ws->getStyle("A1:{$last}1")->getFont()->setBold(true);
+        foreach (range('A', $last) as $col) {
+            $ws->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'tev');
+        (new Xlsx($book))->save($path);
+        $bytes = file_get_contents($path);
+        @unlink($path);
+
+        return $bytes;
+    }
+}

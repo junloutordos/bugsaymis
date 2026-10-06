@@ -67,6 +67,16 @@ async function act(name, payload = {}) {
         </div>
       </div>
 
+      <div v-if="period.status !== 'draft'" class="flex flex-wrap gap-2 text-sm">
+        <a :href="route('cid.teacher-evaluations.reports.completion', [period.id, 'pdf'])" target="_blank" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Completion PDF</a>
+        <a :href="route('cid.teacher-evaluations.reports.completion', [period.id, 'xlsx'])" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Completion Excel</a>
+        <template v-if="period.status === 'finalized'">
+          <a :href="route('cid.teacher-evaluations.reports.consolidated', [period.id, 'pdf'])" target="_blank" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Consolidated PDF</a>
+          <a :href="route('cid.teacher-evaluations.reports.consolidated', [period.id, 'xlsx'])" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Consolidated Excel</a>
+          <a :href="route('cid.teacher-evaluations.reports.summary-xlsx', period.id)" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Summary Excel</a>
+        </template>
+      </div>
+
       <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
 
       <nav class="flex gap-1 border-b border-slate-200">

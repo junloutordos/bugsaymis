@@ -3912,13 +3912,16 @@ class UnitResolver
             return $this->memo[$teacher->id];
         }
 
+        // Callers often eager-load a partial user (id,name); the resolver needs academic_unit_id / office_id.
+        $full = array_key_exists('academic_unit_id', $teacher->getAttributes()) ? $teacher : (User::find($teacher->id) ?? $teacher);
+
         $syId = SchoolYear::where('is_current', true)->value('id');
         $units = fn () => AcademicUnit::active()->where('school_year_id', $syId);
 
         // A teacher who heads a unit belongs to it.
         $unit = $units()->where('head_user_id', $teacher->id)->first();
         if (! $unit) {
-            $head = $this->workflow->academicUnitHeadFor($teacher);
+            $head = $this->workflow->academicUnitHeadFor($full);
             $unit = $head ? $units()->where('head_user_id', $head->id)->first() : null;
         }
 
@@ -4948,7 +4951,7 @@ class ReportServiceTest extends TestCase
         $this->finalizePeriod($this->period);
     }
 
-    private function result(string $teacherName): Result
+    private function resultOf(string $teacherName): Result
     {
         return Result::whereHas('teacher', fn ($q) => $q->where('name', $teacherName))->firstOrFail();
     }
@@ -4967,8 +4970,8 @@ class ReportServiceTest extends TestCase
     public function test_result_sheet_shows_comments_to_cid_but_withholds_them_from_small_class_teachers(): void
     {
         $svc = app(ReportService::class);
-        $big = $this->result('Mary Ann Ganzon');   // 5 respondents
-        $small = $this->result('Darrell Abando');  // 2 respondents
+        $big = $this->resultOf('Mary Ann Ganzon');   // 5 respondents
+        $small = $this->resultOf('Darrell Abando');  // 2 respondents
 
         $this->assertContains('Funny and clear', $svc->resultSheetData($big, true)['comments']['strengths']);
         $this->assertFalse($svc->resultSheetData($big, true)['comments_withheld']);
@@ -4982,7 +4985,7 @@ class ReportServiceTest extends TestCase
     public function test_remarks_appear_only_when_approved(): void
     {
         $svc = app(ReportService::class);
-        $r = $this->result('Mary Ann Ganzon');
+        $r = $this->resultOf('Mary Ann Ganzon');
         $r->update(['remarks_positive' => 'Clear lessons.', 'remarks_suggestions' => 'More icebreakers.', 'remarks_status' => 'draft']);
         $this->assertNull($svc->resultSheetData($r->fresh(), true)['remarks']);
 
@@ -4996,7 +4999,7 @@ class ReportServiceTest extends TestCase
 
         $this->assertSame([], $svc->teacherSummaryData($this->period, $this->ganzon, true)['rows']);
 
-        $this->result('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
         $data = $svc->teacherSummaryData($this->period, $this->ganzon, true);
 
         $this->assertCount(1, $data['rows']);
@@ -5025,8 +5028,8 @@ class ReportServiceTest extends TestCase
 
         // AUH sees only own unit and only released results.
         $this->assertSame([], $svc->consolidatedData($this->period, $auh, true)['units']);
-        $this->result('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
-        $this->result('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
         $scoped = $svc->consolidatedData($this->period, $auh, true);
         $this->assertSame(['Engineering and Research Unit'], collect($scoped['units'])->pluck('name')->all());
         $this->assertSame('Mary Ann Ganzon', $scoped['units'][0]['rows'][0]['teacher']);
@@ -5035,7 +5038,7 @@ class ReportServiceTest extends TestCase
     public function test_pdf_and_excel_outputs_are_real_files(): void
     {
         $svc = app(ReportService::class);
-        $r = $this->result('Mary Ann Ganzon');
+        $r = $this->resultOf('Mary Ann Ganzon');
 
         $this->assertStringStartsWith('%PDF', $svc->resultSheetPdf($r, false));
         $this->assertStringStartsWith('%PDF', $svc->teacherPacketPdf($this->period, $this->ganzon, false));
@@ -5048,7 +5051,7 @@ class ReportServiceTest extends TestCase
 
     public function test_report_endpoints_require_permission_and_write_an_audit_entry(): void
     {
-        $r = $this->result('Mary Ann Ganzon');
+        $r = $this->resultOf('Mary Ann Ganzon');
         $url = route('cid.teacher-evaluations.reports.result', [$this->period, $r]);
 
         $this->actingAs($this->viewerWith([]))->get($url)->assertForbidden();
@@ -5623,7 +5626,7 @@ class ReleaseTest extends TestCase
         $this->finalizePeriod($this->period);
     }
 
-    private function result(string $teacherName): Result
+    private function resultOf(string $teacherName): Result
     {
         return Result::whereHas('teacher', fn ($q) => $q->where('name', $teacherName))->firstOrFail();
     }
@@ -5636,7 +5639,7 @@ class ReleaseTest extends TestCase
     public function test_release_marks_results_bumps_the_version_and_queues_one_job_per_teacher(): void
     {
         Bus::fake();
-        $ganzon = $this->result('Mary Ann Ganzon');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
         $ganzon->update(['remarks_positive' => 'Clear.', 'remarks_status' => 'approved']);
         $by = $this->by();
 
@@ -5653,7 +5656,7 @@ class ReleaseTest extends TestCase
     {
         Bus::fake();
         $svc = app(ReleaseService::class);
-        $ganzon = $this->result('Mary Ann Ganzon');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
 
         $out = $svc->release($this->period, [$ganzon->id], $this->by());
         $this->assertSame(0, $out['released']);
@@ -5668,7 +5671,7 @@ class ReleaseTest extends TestCase
     {
         Bus::fake();
 
-        $out = app(ReleaseService::class)->release($this->period, [$this->result('Darrell Abando')->id], $this->by());
+        $out = app(ReleaseService::class)->release($this->period, [$this->resultOf('Darrell Abando')->id], $this->by());
 
         $this->assertSame(1, $out['released']);
     }
@@ -5678,7 +5681,7 @@ class ReleaseTest extends TestCase
         $this->period->update(['status' => 'closed']);
 
         $this->expectException(\DomainException::class);
-        app(ReleaseService::class)->release($this->period, [$this->result('Darrell Abando')->id], $this->by());
+        app(ReleaseService::class)->release($this->period, [$this->resultOf('Darrell Abando')->id], $this->by());
     }
 
     public function test_results_of_another_period_cannot_be_released_through_this_one(): void
@@ -5689,7 +5692,7 @@ class ReleaseTest extends TestCase
             'name' => 'Other', 'status' => 'finalized',
         ]);
 
-        $out = app(ReleaseService::class)->release($other, [$this->result('Darrell Abando')->id], $this->by());
+        $out = app(ReleaseService::class)->release($other, [$this->resultOf('Darrell Abando')->id], $this->by());
 
         $this->assertSame(0, $out['released']);
     }
@@ -5697,7 +5700,7 @@ class ReleaseTest extends TestCase
     public function test_re_release_bumps_the_version_again(): void
     {
         Bus::fake();
-        $abando = $this->result('Darrell Abando');
+        $abando = $this->resultOf('Darrell Abando');
         $svc = app(ReleaseService::class);
 
         $svc->release($this->period, [$abando->id], $this->by());
@@ -5711,7 +5714,7 @@ class ReleaseTest extends TestCase
     {
         Mail::fake();
         Storage::fake('s3');
-        $abando = $this->result('Darrell Abando');
+        $abando = $this->resultOf('Darrell Abando');
         $abando->update(['released_at' => now(), 'release_version' => 1]);
 
         (new SendTeacherEvaluationRelease($this->period->id, $this->abando->id))->handle(app(\App\Services\TeacherEvaluation\ReportService::class));
@@ -5726,7 +5729,7 @@ class ReleaseTest extends TestCase
     {
         Storage::fake('s3');
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('smtp down'));
-        $this->result('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
 
         (new SendTeacherEvaluationRelease($this->period->id, $this->abando->id))->handle(app(\App\Services\TeacherEvaluation\ReportService::class));
 
@@ -5748,7 +5751,7 @@ class ReleaseTest extends TestCase
     {
         Bus::fake();
         $cid = $this->viewerWith(['cid.teacher-eval.manage']);
-        $ganzon = $this->result('Mary Ann Ganzon');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
         $url = route('cid.teacher-evaluations.release', $this->period);
 
         $this->actingAs($this->viewerWith([]))->postJson($url, ['all' => true])->assertForbidden();
@@ -6146,7 +6149,7 @@ class TeacherViewsTest extends TestCase
         DB::table('users')->where('id', $this->ganzon->id)->update(['academic_unit_id' => $unit->id]);
     }
 
-    private function result(string $teacherName): Result
+    private function resultOf(string $teacherName): Result
     {
         return Result::whereHas('teacher', fn ($q) => $q->where('name', $teacherName))->firstOrFail();
     }
@@ -6252,8 +6255,8 @@ class TeacherViewsTest extends TestCase
     public function test_auh_cannot_open_results_outside_their_unit_or_unreleased_ones(): void
     {
         $auh = $this->grantTo($this->auh, ['cid.teacher-eval.view-unit']);
-        $ganzon = $this->result('Mary Ann Ganzon');
-        $abando = $this->result('Darrell Abando');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
+        $abando = $this->resultOf('Darrell Abando');
 
         $this->actingAs($auh)->get(route('unit-evaluations.result', [$this->period, $ganzon]))->assertNotFound(); // unreleased
         $this->release('Mary Ann Ganzon');

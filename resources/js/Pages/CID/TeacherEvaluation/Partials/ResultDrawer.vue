@@ -51,6 +51,7 @@ const STATUS = computed(() => ({ none: 'No remarks', draft: 'Draft', approved: '
           <p class="text-sm text-slate-500">{{ data.sheet.subject }} · Grade {{ data.sheet.grade_level }} · {{ data.sheet.respondents }} of {{ data.sheet.enrolled }} respondents</p>
         </div>
         <div class="flex items-center gap-3">
+          <a :href="route('cid.teacher-evaluations.reports.result', [periodId, resultId])" target="_blank" class="text-sm text-slate-500 underline">Result sheet PDF</a>
           <div v-if="data" class="text-right"><div class="text-xs uppercase tracking-wide text-slate-500">GWA</div><div class="text-2xl font-semibold text-slate-900">{{ fmt(data.sheet.gwa) }}</div></div>
           <button class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" @click="emit('close')"><XMarkIcon class="h-5 w-5" /></button>
         </div>

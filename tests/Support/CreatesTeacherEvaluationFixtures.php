@@ -12,6 +12,10 @@ use App\Models\Registrar\StudentEnrollment;
 use App\Models\TeacherEvaluation\Form;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\User;
+use App\Models\TeacherEvaluation\Item;
+use App\Models\TeacherEvaluation\Task;
+use App\Services\TeacherEvaluation\PeriodService;
+use App\Services\TeacherEvaluation\StudentEvaluationService;
 use Illuminate\Support\Facades\DB;
 
 trait CreatesTeacherEvaluationFixtures
@@ -102,5 +106,45 @@ trait CreatesTeacherEvaluationFixtures
     protected function loginAsStudent(int $studentId): void
     {
         session(['student_pisaysystemID' => "PS{$studentId}", 'student_grade_level' => 10]);
+    }
+
+    /** @return array{0: User, 1: int[]} teacher and the enrolled student ids of their new section */
+    protected function classFor(string $teacherName, string $subjectName, int $students): array
+    {
+        $section = $this->section('Sec'.uniqid());
+        $ids = $this->enroll($section, $students);
+        $teacher = $this->teacher($teacherName);
+        $this->teach($teacher, $this->subject($subjectName), $section);
+
+        return [$teacher, $ids];
+    }
+
+    protected function openedPeriod(): Period
+    {
+        $svc = app(PeriodService::class);
+        $period = $svc->create(['academic_term_id' => $this->term()->id, 'form_id' => $this->form()->id, 'name' => '2nd Semester Evaluation',
+            'opens_on' => '2026-03-09', 'closes_on' => '2026-03-11']);
+        $svc->open($period, User::factory()->create(['account_type' => 'employee', 'status' => 'active']));
+
+        return $period;
+    }
+
+    protected function respondAll(array $studentIds, int $score = 4, array $comments = []): void
+    {
+        $answers = Item::pluck('id')->mapWithKeys(fn ($id) => [$id => $score])->all();
+        foreach ($studentIds as $i => $studentId) {
+            app(StudentEvaluationService::class)->submit(
+                Task::where('student_id', $studentId)->firstOrFail(), $answers,
+                $comments[$i][0] ?? null, $comments[$i][1] ?? null,
+            );
+        }
+    }
+
+    protected function finalizePeriod(Period $period): void
+    {
+        $by = User::factory()->create(['account_type' => 'employee', 'status' => 'active']);
+        $svc = app(PeriodService::class);
+        $svc->close($period, $by, force: true);
+        $svc->finalize($period, $by);
     }
 }

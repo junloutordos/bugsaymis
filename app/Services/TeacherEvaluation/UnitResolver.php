@@ -24,13 +24,16 @@ class UnitResolver
             return $this->memo[$teacher->id];
         }
 
+        // Callers often eager-load a partial user (id,name); the resolver needs academic_unit_id / office_id.
+        $full = array_key_exists('academic_unit_id', $teacher->getAttributes()) ? $teacher : (User::find($teacher->id) ?? $teacher);
+
         $syId = SchoolYear::where('is_current', true)->value('id');
         $units = fn () => AcademicUnit::active()->where('school_year_id', $syId);
 
         // A teacher who heads a unit belongs to it.
         $unit = $units()->where('head_user_id', $teacher->id)->first();
         if (! $unit) {
-            $head = $this->workflow->academicUnitHeadFor($teacher);
+            $head = $this->workflow->academicUnitHeadFor($full);
             $unit = $head ? $units()->where('head_user_id', $head->id)->first() : null;
         }
 
