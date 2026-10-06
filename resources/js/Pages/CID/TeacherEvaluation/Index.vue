@@ -37,9 +37,12 @@ function submit() {
           <h1 class="text-xl font-semibold text-slate-900">Student Evaluation of Teaching Performance</h1>
           <p class="mt-1 text-sm text-slate-500">Schedule evaluation periods, monitor completion, and release results to teachers.</p>
         </div>
-        <button class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="showCreate = true">
-          <PlusIcon class="h-4 w-4" /> New period
-        </button>
+        <div class="flex gap-2">
+          <Link :href="route('cid.teacher-evaluation-forms.index')" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Forms</Link>
+          <button class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="showCreate = true">
+            <PlusIcon class="h-4 w-4" /> New period
+          </button>
+        </div>
       </div>
 
       <div class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">

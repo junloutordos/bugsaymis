@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CID\CompetitionController;
 use App\Http\Controllers\CID\MyTeacherEvaluationController;
+use App\Http\Controllers\CID\TeacherEvaluationFormController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
 use App\Http\Controllers\CID\UnitTeacherEvaluationController;
 use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
@@ -98,4 +99,17 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.view-unit'])
         Route::get('/{period}',                        [UnitTeacherEvaluationController::class, 'show'])->name('show')->whereNumber('period');
         Route::get('/{period}/results/{result}/pdf',   [UnitTeacherEvaluationController::class, 'result'])->name('result')->whereNumber(['period', 'result']);
         Route::get('/{period}/consolidated/pdf',       [UnitTeacherEvaluationController::class, 'consolidated'])->name('consolidated')->whereNumber('period');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
+    ->prefix('cid/teacher-evaluation-forms')->name('cid.teacher-evaluation-forms.')
+    ->group(function () {
+        Route::get('/',                          [TeacherEvaluationFormController::class, 'index'])->name('index');
+        Route::get('/{form}',                    [TeacherEvaluationFormController::class, 'show'])->name('show')->whereNumber('form');
+        Route::post('/{form}/clone',             [TeacherEvaluationFormController::class, 'clone'])->name('clone')->whereNumber('form');
+        Route::put('/{form}/sections/{section}', [TeacherEvaluationFormController::class, 'section'])->name('section')->whereNumber(['form', 'section']);
+        Route::put('/{form}/items/{item}',       [TeacherEvaluationFormController::class, 'updateItem'])->name('item.update')->whereNumber(['form', 'item']);
+        Route::post('/{form}/sections/{section}/items', [TeacherEvaluationFormController::class, 'addItem'])->name('item.add')->whereNumber(['form', 'section']);
+        Route::delete('/{form}/items/{item}',    [TeacherEvaluationFormController::class, 'removeItem'])->name('item.remove')->whereNumber(['form', 'item']);
+        Route::post('/{form}/publish',           [TeacherEvaluationFormController::class, 'publish'])->name('publish')->whereNumber('form');
     });
