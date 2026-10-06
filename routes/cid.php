@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CID\CompetitionController;
+use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
 use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
 use App\Http\Controllers\CidDashboardController;
 use App\Http\Controllers\SchoolCalendarController;
@@ -57,4 +58,8 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/{period}/close',    [TeacherEvaluationPeriodController::class, 'close'])->name('close')->whereNumber('period');
         Route::post('/{period}/reopen',   [TeacherEvaluationPeriodController::class, 'reopen'])->name('reopen')->whereNumber('period');
         Route::post('/{period}/sync',     [TeacherEvaluationPeriodController::class, 'sync'])->name('sync')->whereNumber('period');
+        Route::get('/{period}/monitoring',                      [TeacherEvaluationMonitoringController::class, 'data'])->name('monitoring')->whereNumber('period');
+        Route::post('/{period}/tasks/{task}/excuse',            [TeacherEvaluationMonitoringController::class, 'excuse'])->name('tasks.excuse')->whereNumber(['period', 'task']);
+        Route::post('/{period}/tasks/{task}/unexcuse',          [TeacherEvaluationMonitoringController::class, 'unexcuse'])->name('tasks.unexcuse')->whereNumber(['period', 'task']);
+        Route::post('/{period}/students/{student}/excuse',      [TeacherEvaluationMonitoringController::class, 'excuseStudent'])->name('students.excuse')->whereNumber(['period', 'student']);
     });

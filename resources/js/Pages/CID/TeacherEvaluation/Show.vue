@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import MonitoringTab from './Partials/MonitoringTab.vue'
 
 const props = defineProps({ period: Object, counts: Object })
 
@@ -12,7 +13,7 @@ const busy = ref(false)
 const error = ref('')
 const gate = ref(null) // { incomplete: n } when close is blocked
 
-const TABS = [{ key: 'overview', label: 'Overview' }]
+const TABS = [{ key: 'overview', label: 'Overview' }, { key: 'monitoring', label: 'Monitoring' }]
 const STATUS = {
   draft: 'bg-slate-100 text-slate-600', open: 'bg-emerald-50 text-emerald-700',
   closed: 'bg-amber-50 text-amber-700', finalized: 'bg-sky-50 text-sky-700',
@@ -82,6 +83,7 @@ async function act(name, payload = {}) {
           <div class="mt-2 h-2 rounded-full bg-slate-100"><div class="h-2 rounded-full bg-indigo-600 transition-all" :style="{ width: pct + '%' }" /></div>
         </div>
       </section>
+      <MonitoringTab v-else-if="tab === 'monitoring'" :period="period" :key="period.status" />
     </div>
 
     <div v-if="gate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="gate = null">
