@@ -9,6 +9,9 @@ import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import Swal from 'sweetalert2'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   placement: { type: Object, required: true },
@@ -56,7 +59,7 @@ const completeTask = async (task) => {
     notes: notes ?? '',
   }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Task completed!', timer: 1200, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
   })
 }
 
@@ -76,7 +79,7 @@ const skipTask = async (task) => {
     reason: reason ?? '',
   }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Task skipped.', timer: 1200, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
   })
 }
 
@@ -102,7 +105,7 @@ const submitAssign = () => {
       showAssignModal.value = false
       Swal.fire({ icon: 'success', title: 'Task assigned!', timer: 1200, showConfirmButton: false })
     },
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
     onFinish: () => { assignLoading.value = false },
   })
 }

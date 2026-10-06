@@ -95,6 +95,7 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
                 'success' => fn () => $request->session()->get('success'),
                 'warning' => fn () => $request->session()->get('warning'),
+                'error_payload' => fn () => $request->session()->get('error_payload'),
             ],
             // One-shot flag set at login when the user has no digital signature
             // and/or signing PIN — pulled (consumed) on the first Inertia page

@@ -5,7 +5,7 @@ import '@fontsource/inter/index.css'
 
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import { createApp, h } from 'vue';
+import { createApp, h, Fragment } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import PaginationControl from './Components/PaginationControl.vue';
 
@@ -18,8 +18,28 @@ if (appUrl && window.location.origin !== appUrl) {
     window.location.replace(appUrl + window.location.pathname + window.location.search + window.location.hash);
 }
 
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { sessionExpired } from './Composables/useSession';
+import { useErrorHandler } from './Composables/useErrorHandler';
+import ErrorPanel from './Components/Errors/ErrorPanel.vue';
+
+const { showError } = useErrorHandler();
+
+// Server-flashed payload (failed Inertia mutations). The flash is consumed server-side, so it shows once.
+router.on('success', (event) => {
+    const payload = event.detail.page.props.flash?.error_payload;
+    if (payload) showError(payload);
+});
+
+// Inertia errors. A server failure on a mutation arrives as a flashed payload plus an `_error`
+// bag entry (so onError runs, never onSuccess); otherwise it is a plain validation failure.
+router.on('error', (event) => {
+    const errors = event.detail.errors ?? {};
+    const flashed = usePage().props.flash?.error_payload;
+    if (flashed) showError(flashed);
+    else if (errors._error) showError({ response: { status: 500, data: { message: errors._error } } });
+    else showError({ errors });
+});
 
 // 419 = CSRF/session expired; 405 = stale POST URL reloaded as GET after a 419 reload.
 // Both mean the session is no longer valid — show the expired overlay instead of
@@ -41,7 +61,7 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.vue'),
         ),
     setup({ el, App, props, plugin }) {
-        const vueApp = createApp({ render: () => h(App, props) });
+        const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel)]) });
 
         vueApp.component('PaginationControl', PaginationControl);
 

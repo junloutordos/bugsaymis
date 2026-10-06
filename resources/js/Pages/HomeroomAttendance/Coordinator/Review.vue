@@ -8,6 +8,9 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   reports: { type: Array, required: true },
@@ -39,7 +42,7 @@ async function confirmAction() {
     router.reload()
     await Swal.fire({ icon: 'success', title: mode.value === 'approve' ? 'Report approved' : 'Report returned', timer: 1000, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Action failed.', 'error')
+    showError(err, { fallback: 'Action failed.' })
   } finally {
     submitting.value = false
   }

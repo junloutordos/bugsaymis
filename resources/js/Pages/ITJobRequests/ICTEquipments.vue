@@ -46,6 +46,9 @@ import AppModal from "@/Components/AppModal.vue"
 import EmptyState from "@/Components/EmptyState.vue"
 import PaginationControl from "@/Components/PaginationControl.vue"
 import SecurityPanel from "./SecurityPanel.vue"
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 // Props from backend
 const props = defineProps({
@@ -155,7 +158,7 @@ async function generateEnrollmentToken() {
     showEnrollmentModal.value = true
     loadOutstandingTokens()
   } catch (e) {
-    Swal.fire('Error', e.response?.data?.message || 'Could not generate enrollment token.', 'error')
+    showError(e, { fallback: 'Could not generate enrollment token.' })
   } finally {
     isGeneratingToken.value = false
   }
@@ -175,7 +178,7 @@ async function generateBulkToken() {
     enrollmentMaxUses.value = data.max_uses
     loadOutstandingTokens()
   } catch (e) {
-    Swal.fire('Error', e.response?.data?.message || 'Could not generate enrollment token.', 'error')
+    showError(e, { fallback: 'Could not generate enrollment token.' })
   } finally {
     isGeneratingToken.value = false
   }
@@ -331,7 +334,7 @@ async function runFix(eq, action, target = null) {
     Swal.fire({ icon: 'success', title: 'Fix queued', text: data.message, timer: 2500, showConfirmButton: false })
     router.reload({ only: ['equipments'] })
   } catch (e) {
-    Swal.fire('Error', e.response?.data?.message || 'Could not queue this fix.', 'error')
+    showError(e, { fallback: 'Could not queue this fix.' })
   } finally {
     fixingKeys.value.delete(key)
   }

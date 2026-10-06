@@ -517,6 +517,9 @@ import {
   ExclamationTriangleIcon,
   ArrowDownTrayIcon,
 } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 
 const props = defineProps({
@@ -605,7 +608,7 @@ async function runGenerate() {
       await Swal.fire('Success', 'Conflict-free schedule generated successfully!', 'success')
     }
   } catch (err) {
-    await Swal.fire('Error', err.response?.data?.message ?? 'Generation failed. Please try again.', 'error')
+    await showError(err, { fallback: 'Generation failed. Please try again.' })
   } finally {
     generating.value = false
   }
@@ -824,7 +827,7 @@ async function restoreJob(job) {
     await Swal.fire('Restored', data.message, 'success')
     refreshJobs()
   } catch (err) {
-    await Swal.fire('Error', err.response?.data?.message ?? 'Restore failed.', 'error')
+    await showError(err, { fallback: 'Restore failed.' })
   } finally {
     restoringJobId.value = null
   }

@@ -220,6 +220,9 @@ import {
   AcademicCapIcon,
   PencilSquareIcon,
 } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   faculty:   { type: Array,  default: () => [] },
@@ -321,7 +324,7 @@ async function submitEdit() {
     },
     onError: async (errors) => {
       saving.value = false
-      await Swal.fire('Error', Object.values(errors).flat().join('\n'), 'error')
+      await showError({ errors: errors })
     },
   })
 }

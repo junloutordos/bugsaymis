@@ -13,6 +13,9 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { CheckCircleIcon, XCircleIcon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   records: Object,
@@ -74,7 +77,7 @@ const approve = async (record) => {
   Swal.fire({ title: 'Approving…', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() })
   router.post(route('hr.leave-credits.service-credits.approve', record.id), {}, {
     onSuccess: () => Swal.fire('Approved!', 'Service credit approved.', 'success'),
-    onError:   (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError:   (e) => showError({ errors: e }),
     onFinish:  ()  => { isSubmitting.value = false },
   })
 }
@@ -88,7 +91,7 @@ const submitReject = () => {
   isSubmitting.value = true
   router.post(route('hr.leave-credits.service-credits.reject', selectedRecord.value.id), { remarks: rejectRemarks.value }, {
     onSuccess: () => { Swal.fire('Rejected', 'Service credit rejected.', 'info'); closeReject() },
-    onError:   (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError:   (e) => showError({ errors: e }),
     onFinish:  ()  => { isSubmitting.value = false },
   })
 }

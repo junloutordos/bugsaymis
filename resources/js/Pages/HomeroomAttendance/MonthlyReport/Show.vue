@@ -8,6 +8,9 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   sections: { type: Array, required: true },
@@ -42,7 +45,7 @@ async function generate() {
     })
     router.reload()
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to generate report.', 'error')
+    showError(err, { fallback: 'Failed to generate report.' })
   } finally {
     generating.value = false
   }
@@ -55,7 +58,7 @@ async function submit() {
     router.reload()
     await Swal.fire({ icon: 'success', title: 'Submitted to Homeroom Unit Coordinator', timer: 1200, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to submit report.', 'error')
+    showError(err, { fallback: 'Failed to submit report.' })
   } finally {
     submitting.value = false
   }

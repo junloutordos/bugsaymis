@@ -11,6 +11,9 @@ import AppBadge from '@/Components/AppBadge.vue'
 import {
   ClockIcon, PlusIcon, TrashIcon, ArrowUturnLeftIcon, InformationCircleIcon,
 } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   timetables:    { type: Array, default: () => [] },
@@ -107,7 +110,7 @@ async function resetSetting(setting) {
     setting.is_overridden = false
     await Swal.fire({ icon: 'success', title: 'Reset', text: data.message, timer: 1200, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Reset failed.', 'error')
+    showError(err, { fallback: 'Reset failed.' })
   }
 }
 
@@ -195,7 +198,7 @@ async function resetToDefault() {
     active.value.is_overridden = false
     await Swal.fire({ icon: 'success', title: 'Reset', text: data.message, timer: 1400, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Reset failed.', 'error')
+    showError(err, { fallback: 'Reset failed.' })
   }
 }
 </script>

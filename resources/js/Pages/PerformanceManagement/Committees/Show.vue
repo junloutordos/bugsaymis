@@ -19,6 +19,9 @@ import { ipcrAdjectivalRating } from '@/Composables/ipcrAdjectivalRating'
 import { useSubmit } from '@/Composables/useSubmit'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   committee:      Object,
@@ -106,7 +109,7 @@ function submitModal() {
     rateForm.value,
     {
       onSuccess: () => { closeModal(); Swal.fire({ icon: 'success', title: 'Saved', timer: 1200, showConfirmButton: false }) },
-      onError: (err) => Swal.fire('Error', Object.values(err).flat().join('\n') || 'Failed to save.', 'error'),
+      onError: (err) => showError({ errors: err }),
     }
   )
 }
@@ -156,7 +159,7 @@ function closeAddMemberModal() { showAddMemberModal.value = false }
 function submitAddMember() {
   submitMember.post(route('pm-committees.members.store', props.committee.id), addMemberForm.value, {
     onSuccess: () => { closeAddMemberModal(); Swal.fire({ icon: 'success', title: 'Member added', timer: 1200, showConfirmButton: false }) },
-    onError: (err) => Swal.fire('Error', Object.values(err).flat().join('\n') || 'Failed to add member.', 'error'),
+    onError: (err) => showError({ errors: err }),
   })
 }
 

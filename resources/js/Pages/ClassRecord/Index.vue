@@ -530,6 +530,9 @@ import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
 import { PlusIcon, ArrowRightIcon, Cog6ToothIcon, TrashIcon, ArrowUturnLeftIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   classRecords:      Array,
@@ -687,7 +690,7 @@ async function joinRecord(la, record) {
     await axios.post(route('class-records.join', record.id), { subject_id: la.subject_id })
     await fetchMyLoad()
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to join.', 'error')
+    showError(err, { fallback: 'Failed to join.' })
   } finally {
     joiningId.value = null
   }
@@ -764,7 +767,7 @@ async function handleCreate() {
         Swal.fire('Error', err.response.data.message ?? 'Could not create class records.', 'error')
       }
     } else {
-      Swal.fire('Error', err.response?.data?.message ?? 'Could not create class record.', 'error')
+      showError(err, { fallback: 'Could not create class record.' })
     }
   } finally {
     creating.value = false
@@ -1029,7 +1032,7 @@ async function saveManageOption() {
       if (friendly) manageErrors.value.categories = [friendly]
       Swal.fire('Validation Error', friendly ?? err.response.data.message ?? 'Please fix the errors below.', 'warning')
     } else {
-      Swal.fire('Error', err.response?.data?.message ?? 'Failed to save.', 'error')
+      showError(err, { fallback: 'Failed to save.' })
     }
   } finally {
     manageSaving.value = false

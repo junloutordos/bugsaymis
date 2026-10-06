@@ -5,6 +5,9 @@ import Swal from 'sweetalert2'
 import AppModal from '@/Components/AppModal.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { TrashIcon, BoltIcon, MagnifyingGlassIcon, UserPlusIcon, ArrowRightCircleIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   show:            { type: Boolean, default: false },
@@ -158,7 +161,7 @@ async function autoPopulate() {
       showConfirmButton: false,
     })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to load from enrollment.', 'error')
+    showError(err, { fallback: 'Failed to load from enrollment.' })
   } finally {
     autoPopulating.value = false
   }
@@ -208,7 +211,7 @@ async function transferStudent(student) {
     emit('saved')
     emit('close')
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to transfer student.', 'error')
+    showError(err, { fallback: 'Failed to transfer student.' })
   } finally {
     transferringId.value = null
   }
@@ -233,8 +236,7 @@ async function save() {
     emit('saved')
     emit('close')
   } catch (err) {
-    const errors = Object.values(err.response?.data?.errors ?? {}).flat()
-    Swal.fire('Error', errors[0] ?? err.response?.data?.message ?? 'Failed to save students.', 'error')
+    showError(err, { fallback: 'Failed to save students.' })
   } finally {
     saving.value = false
   }

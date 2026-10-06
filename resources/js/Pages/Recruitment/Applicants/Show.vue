@@ -14,6 +14,9 @@ import { confirmDelete } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
 import axios from 'axios'
 import { ArrowTopRightOnSquareIcon, UserIcon, DocumentTextIcon, BriefcaseIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   applicant: { type: Object, required: true },
@@ -70,7 +73,7 @@ const submitDoc = async () => {
   } catch (err) {
     docErrors.value = err.response?.data?.errors ?? {}
     if (!Object.keys(docErrors.value).length) {
-      Swal.fire('Error', err.response?.data?.message ?? 'Upload failed.', 'error')
+      showError(err, { fallback: 'Upload failed.' })
     }
   } finally {
     docLoading.value = false

@@ -523,6 +523,9 @@ import {
   PencilSquareIcon, LockClosedIcon, CheckCircleIcon, ExclamationCircleIcon,
   InformationCircleIcon, BoltIcon,
 } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   employee:       Object,
@@ -894,7 +897,7 @@ async function confirmSubmitPenned() {
     await axios.post(route('hr.my-dtr.submit-penned'), { month: currentMonth.value })
     router.reload({ only: ['records', 'hasPenned', 'allSubmitted'] })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Could not submit penned entries.', 'error')
+    showError(err, { fallback: 'Could not submit penned entries.' })
   }
 }
 

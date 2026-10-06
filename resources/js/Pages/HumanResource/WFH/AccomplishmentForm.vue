@@ -107,6 +107,9 @@ import Swal from 'sweetalert2'
 import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AppButton from '@/Components/AppButton.vue'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 // ── Props & Emits ─────────────────────────────────────────────────────────────
 const props = defineProps({
@@ -214,7 +217,7 @@ async function submit() {
         Object.entries(serverErrors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])
       )
     } else {
-      Swal.fire('Error', err.response?.data?.message ?? 'Could not save accomplishment.', 'error')
+      showError(err, { fallback: 'Could not save accomplishment.' })
     }
   } finally {
     loading.value = false

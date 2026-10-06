@@ -10,6 +10,9 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import Swal from 'sweetalert2'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   applications:     { type: Object, required: true },
@@ -95,7 +98,7 @@ const quickReject = async (app) => {
 
   router.patch(route('recruitment.applications.reject', app.id), { reason }, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Rejected', timer: 1200, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
   })
 }
 

@@ -19,6 +19,9 @@ import AppTable from '@/Components/AppTable.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   sections: { type: Array, required: true },
@@ -120,7 +123,7 @@ async function issueSlip() {
     router.reload()
     await Swal.fire({ icon: 'success', title: 'Admission slip issued', timer: 1000, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to issue slip.', 'error')
+    showError(err, { fallback: 'Failed to issue slip.' })
   } finally {
     submitting.value = false
   }

@@ -8,6 +8,9 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   types: { type: Array, required: true },
@@ -49,7 +52,7 @@ const saveFlags = () => {
   flagSaving.value = true
   router.put(route('recruitment.types.update', selectedType.value.id), flagForm.value, {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Saved!', timer: 1200, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
     onFinish: () => { flagSaving.value = false },
   })
 }
@@ -80,7 +83,7 @@ const deleteCriterion = async (criterion) => {
 
   router.delete(route('recruitment.types.criteria.destroy', [selectedType.value.id, criterion.id]), {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Removed.', timer: 1200, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
   })
 }
 
@@ -109,7 +112,7 @@ const deleteRequirement = async (req) => {
 
   router.delete(route('recruitment.types.onboarding.destroy', [selectedType.value.id, req.id]), {
     onSuccess: () => Swal.fire({ icon: 'success', title: 'Removed.', timer: 1200, showConfirmButton: false }),
-    onError: (e) => Swal.fire('Error', Object.values(e)[0], 'error'),
+    onError: (e) => showError({ errors: e }),
   })
 }
 

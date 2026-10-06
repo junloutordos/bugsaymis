@@ -6,6 +6,9 @@ import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, XMarkIcon, BoltIcon, AcademicCapIcon, ArrowUturnLeftIcon, PencilIcon, PrinterIcon } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 const props = defineProps({
   classRecordId: { type: Number, required: true },
@@ -118,7 +121,7 @@ async function saveIla() {
     pendingChanges.clear()
     await Swal.fire({ icon: 'success', title: 'ILA saved!', timer: 1000, showConfirmButton: false })
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to save ILA.', 'error')
+    showError(err, { fallback: 'Failed to save ILA.' })
   } finally {
     saving.value = false
   }
@@ -149,7 +152,7 @@ async function addDate() {
     newDateInput.value = ''
     showAddDate.value  = false
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to add date.', 'error')
+    showError(err, { fallback: 'Failed to add date.' })
   } finally {
     addingDate.value = false
   }
@@ -176,7 +179,7 @@ async function removeDate(dateObj) {
       if (key.endsWith(`_${dateObj.id}`)) pendingChanges.delete(key)
     }
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to remove date.', 'error')
+    showError(err, { fallback: 'Failed to remove date.' })
   }
 }
 
@@ -198,7 +201,7 @@ async function editTitle(dateObj) {
     )
     dateObj.title = data.title
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to save the activity name.', 'error')
+    showError(err, { fallback: 'Failed to save the activity name.' })
   }
 }
 

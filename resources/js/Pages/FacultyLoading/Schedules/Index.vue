@@ -1232,6 +1232,9 @@ import {
   ExclamationTriangleIcon, LockClosedIcon, MagnifyingGlassIcon, PaperAirplaneIcon, PencilSquareIcon, PlusIcon, PrinterIcon, ScaleIcon, SparklesIcon, TrashIcon,
   WrenchScrewdriverIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
+import { useErrorHandler } from '@/Composables/useErrorHandler'
+
+const { showError } = useErrorHandler()
 
 // ── Calendar constants ───────────────────────────────────────────────────────
 
@@ -3744,7 +3747,7 @@ async function runAutoPlacePreview() {
     autoPlace.summary   = data.summary ?? null
     autoPlace.show      = true
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Failed to compute placements.', 'error')
+    showError(err, { fallback: 'Failed to compute placements.' })
   } finally {
     autoPlace.loading = false
   }
@@ -3766,7 +3769,7 @@ async function confirmAutoPlace() {
     if (err.response?.status === 422) {
       autoPlace.commitErrors = err.response.data.conflicts ?? [err.response.data.message]
     } else {
-      Swal.fire('Error', err.response?.data?.message ?? 'Failed to save placements.', 'error')
+      showError(err, { fallback: 'Failed to save placements.' })
     }
   } finally {
     autoPlace.committing = false
@@ -3866,7 +3869,7 @@ async function confirmReassign() {
     // Stale proposals after a transfer — recompute if the preview is open.
     if (autoPlace.show) runAutoPlacePreview()
   } catch (err) {
-    Swal.fire('Error', err.response?.data?.message ?? 'Reassign failed.', 'error')
+    showError(err, { fallback: 'Reassign failed.' })
   } finally {
     if (reassign.value) reassign.value.saving = false
   }
