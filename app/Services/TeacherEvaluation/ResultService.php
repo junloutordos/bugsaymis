@@ -96,6 +96,37 @@ class ResultService
         ];
     }
 
+    /** One CID-17 result sheet: item/section means rounded to 2 decimals. */
+    public function sheet(Result $result): array
+    {
+        $result->loadMissing(['teacher:id,name', 'subject:id,name']);
+        $form = $result->period()->first()->form()->with('sections.items')->first();
+        $items = $result->item_scores ?? [];
+        $sections = $result->section_scores ?? [];
+
+        return [
+            'result_id' => $result->id,
+            'teacher' => $result->teacher?->name,
+            'subject' => $result->subject?->name,
+            'grade_level' => (int) $result->grade_level,
+            'respondents' => (int) $result->respondent_count,
+            'enrolled' => (int) $result->enrolled_count,
+            'gwa' => $this->scoring->round($result->gwa),
+            'sections' => $form->sections->map(fn ($s) => [
+                'id' => $s->id, 'number' => $s->number, 'title' => $s->title, 'weight' => (int) $s->weight,
+                'mean' => $this->scoring->round($sections[$s->id] ?? null),
+                'items' => $s->items->map(fn ($i) => [
+                    'id' => $i->id, 'number' => $i->number, 'text' => $i->text,
+                    'mean' => $this->scoring->round($items[$i->id] ?? null),
+                ])->values()->all(),
+            ])->values()->all(),
+            'breakdown' => collect($result->section_breakdown ?? [])->map(fn ($b) => [
+                'section_id' => $b['section_id'], 'section' => $b['section'],
+                'respondents' => $b['respondents'], 'mean' => $this->scoring->round($b['mean']),
+            ])->all(),
+        ];
+    }
+
     private function responses(array $key): Builder
     {
         return DB::table('teacher_eval_responses as r')
