@@ -3,6 +3,8 @@
 namespace App\Services\ClassRecord;
 
 use App\Models\ClassRecord\ClassRecord;
+use App\Models\FacultyLoading\Section;
+use App\Models\FacultyLoading\Subject;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,23 @@ class ClassRecordRosterService
         return in_array($classRecord->subject?->subject_type, ['elective', 'science_core'], true)
             || str_starts_with((string) ($classRecord->section?->sectionname ?? ''), 'ELEC-')
             || str_starts_with((string) ($classRecord->section?->sectionname ?? ''), 'SCI-');
+    }
+
+    /**
+     * The synthetic "ELEC-<code>" section an elective's class record and
+     * load assignment belong to. Without it the WAT can't pool the record.
+     */
+    public function electiveSectionId(Subject $subject, int $schoolYearId): ?int
+    {
+        if ($subject->subject_type !== 'elective' || ! $subject->code) {
+            return null;
+        }
+
+        $id = Section::where('sectionname', 'ELEC-'.$subject->code)
+            ->where(fn ($q) => $q->where('school_year_id', $schoolYearId)->orWhere('syid', $schoolYearId))
+            ->value('id');
+
+        return $id ? (int) $id : null;
     }
 
     /**

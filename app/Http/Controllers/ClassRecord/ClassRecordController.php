@@ -13,6 +13,7 @@ use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
 use App\Models\Office;
 use App\Models\User;
+use App\Services\ClassRecord\ClassRecordRosterService;
 use App\Services\ClassRecord\ClassRecordSignoffService;
 use App\Services\ClassRecord\GradingOptionScopeService;
 use App\Services\DigitalSignatureService;
@@ -29,6 +30,7 @@ class ClassRecordController extends Controller
         private readonly GradingOptionScopeService $optionScope,
         private readonly DigitalSignatureService $signatures,
         private readonly ClassRecordSignoffService $signoff,
+        private readonly ClassRecordRosterService $rosters,
     ) {
     }
 
@@ -347,6 +349,12 @@ class ClassRecordController extends Controller
         }
         $isCrossSection = in_array($subject->subject_type, ['elective', 'science_core'], true);
 
+        // An elective always belongs to its synthetic ELEC- section; without
+        // one the WAT cannot pool its assessments.
+        if (empty($validated['section_id'])) {
+            $validated['section_id'] = $this->rosters->electiveSectionId($subject, $currentSY->id);
+        }
+
         if (! $isCrossSection && empty($validated['section_id'])) {
             return response()->json([
                 'message' => 'A regular subject must be linked to a section.',
@@ -518,6 +526,10 @@ class ClassRecordController extends Controller
                 }
 
                 $isCrossSection = in_array($subject->subject_type, ['elective', 'science_core'], true);
+
+                if (empty($item['section_id'])) {
+                    $item['section_id'] = $this->rosters->electiveSectionId($subject, $currentSY->id);
+                }
 
                 if (! $isCrossSection && empty($item['section_id'])) {
                     $skipped[] = ['subject_id' => $item['subject_id'], 'reason' => 'A regular subject must be linked to a section.'];

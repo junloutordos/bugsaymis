@@ -521,6 +521,39 @@ class ClassRecordRosterTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_elective_record_created_without_a_section_is_attached_to_its_elective_section(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $elecSection = $this->section($schoolYear, 12, 'ELEC-EL-BIO4-G12');
+        $subject = $this->subject($schoolYear, 'EL-BIO4-G12', 'Elective: Biology 4', 'elective', 12);
+
+        $this->actingAs($teacher)->postJson(route('class-records.store'), [
+            'subject_id' => $subject->id,
+            'grading_option_id' => $option->id,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('class_records', [
+            'subject_id' => $subject->id,
+            'section_id' => $elecSection->id,
+        ]);
+    }
+
+    public function test_repair_migration_attaches_sectionless_elective_records_and_assignments(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $elecSection = $this->section($schoolYear, 12, 'ELEC-EL-BIO4-G12');
+        $subject = $this->subject($schoolYear, 'EL-BIO4-G12', 'Elective: Biology 4', 'elective', 12);
+        $orphan = $this->subject($schoolYear, 'EL-NONE-G12', 'Elective: No Section', 'elective', 12);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, null);
+        $orphanRecord = $this->classRecord($teacher, $schoolYear, $option, $orphan, null);
+
+        (include database_path('migrations/2026_10_06_170000_attach_sectionless_elective_records_to_their_elective_section.php'))->up();
+
+        $this->assertSame($elecSection->id, $record->fresh()->section_id);
+        $this->assertSame("G-12 ELEC-EL-BIO4-G12", $record->fresh()->year_level_section);
+        $this->assertNull($orphanRecord->fresh()->section_id);
+    }
+
     private function baseRecords(): array
     {
         $teacher = User::factory()->create(['email_verified_at' => now()]);
