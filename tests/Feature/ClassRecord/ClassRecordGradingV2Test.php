@@ -87,10 +87,13 @@ class ClassRecordGradingV2Test extends TestCase
         foreach (['>Q3<', '>Q2<', 'Final Grade', '× 2/3', '× 1/3', 'Sum'] as $needle) {
             $this->assertStringContainsString($needle, $html);
         }
-        $this->assertStringContainsString('0.8333', $html);   // 1.25 × 2/3
-        $this->assertStringContainsString('0.5833', $html);   // 1.75 × 1/3
+        $this->assertStringContainsString('0.83', $html);   // 1.25 × 2/3, shown to 2dp
+        $this->assertStringContainsString('0.58', $html);   // 1.75 × 1/3, shown to 2dp
         $this->assertStringContainsString('1.416', $html);    // sum, truncated (not rounded to 1.417)
         $this->assertStringNotContainsString('R.GE', $html);
+        // Percentages always carry 2 decimals — round() would have printed 86% / 78%
+        $this->assertStringContainsString('90.00%', $html);   // Q3 score 90 → category % and TW%
+        $this->assertDoesNotMatchRegularExpression('/>\d+(\.\d)?%</', $html);
     }
 
     public function test_pdf_and_excel_exports_generate_for_a_cumulative_quarter(): void
