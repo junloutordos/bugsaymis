@@ -84,6 +84,31 @@ class ClassRecordFooterTest extends TestCase
         $this->assertStringContainsString('/verify/doc/class-record/'.$record->id, $f['verify_url']);
     }
 
+    public function test_signatures_do_not_print_after_the_record_is_reverted_to_draft(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $cid = $this->cidChief();
+        $record = $this->makeRecord($teacher);
+        $quarter = $this->makeQuarter($record);
+
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertOk();
+
+        $record->forceFill([
+            'status' => 'draft', 'submitted_at' => null, 'auh_checked_at' => null,
+            'auh_checked_by_id' => null, 'checked_at' => null, 'checked_by_id' => null,
+        ])->save();
+
+        $f = $this->footer($record, $quarter);
+
+        $this->assertFalse($f['has_signature']);
+        foreach ($f['signatories'] as $row) {
+            $this->assertFalse($row['signed'], $row['key']);
+        }
+    }
+
     public function test_shared_record_prepared_by_does_not_crash_with_co_teachers(): void
     {
         $primary = User::factory()->create();
