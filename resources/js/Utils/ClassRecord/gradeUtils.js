@@ -60,6 +60,63 @@ export function computeRunningGrade(currentGE, previousGrade, quarter) {
   return truncateGrade(raw)
 }
 
+// ── Grading System V2 — CIM 4.6 Rev 2 (SY 2026-2027 onward) ─────────────────
+// Mirrors GradeComputationService::percentToGradeEquivalent() / transmuteAverage() /
+// computeCumulativeGrade().
+
+/** CIM 4.6 §3.3 adjectival groups, keyed by the (transmuted) Grade Equivalent. */
+export function adjectivalForGradeEquivalent(ge) {
+  if (ge <= 1.0) return 'Excellent'
+  if (ge <= 1.5) return 'Very Good'
+  if (ge <= 2.0) return 'Good'
+  if (ge <= 2.5) return 'Satisfactory'
+  if (ge <= 3.0) return 'Fair'
+  if (ge <= 4.0) return 'Failed on Condition'
+  return 'Failed'
+}
+
+/** CIM 4.6 §3.3 — percent → Grade Equivalent (11 steps, 1.00 … 5.00). */
+export function percentToGradeEquivalent(pct) {
+  const table = [[96, 1.0], [90, 1.25], [84, 1.5], [78, 1.75], [72, 2.0], [66, 2.25], [60, 2.5], [55, 2.75], [50, 3.0], [40, 4.0]]
+  const hit = table.find(([min]) => pct >= min)
+  const gradeEquivalent = hit ? hit[1] : 5.0
+  return { gradeEquivalent, adjectivalEquivalent: adjectivalForGradeEquivalent(gradeEquivalent) }
+}
+
+/** CIM 4.6 §3.2 — transmute a 3dp-truncated average (in thousandths) to the Quarter Grade. */
+export function transmuteAverage(averageMilli) {
+  const table = [[1125, 1.0], [1375, 1.25], [1625, 1.5], [1875, 1.75], [2125, 2.0], [2375, 2.25], [2625, 2.5], [2875, 2.75], [3500, 3.0], [4500, 4.0]]
+  const hit = table.find(([max]) => averageMilli <= max)
+  return hit ? hit[1] : 5.0
+}
+
+/**
+ * CIM 4.6 §3.1 cumulative grading. Q1: Final Grade = the quarter's GE. Q2–Q4:
+ * average = ⅔ × current GE + ⅓ × previous Final Grade, truncated to 3dp, then
+ * transmuted to the Final Grade. Whole hundredths/thousandths avoid float error.
+ */
+export function computeCumulativeGrade(currentGE, previousFinalGrade, quarter) {
+  if (quarter === 1) {
+    return {
+      runningGrade: currentGE, runningAdjectival: adjectivalForGradeEquivalent(currentGE),
+      currentWeighted: null, previousGrade: null, previousWeighted: null, average: null,
+    }
+  }
+  const previous = (previousFinalGrade === null || previousFinalGrade === undefined) ? 5.0 : previousFinalGrade
+  const cur100   = Math.round(currentGE * 100)
+  const prev100  = Math.round(previous * 100)
+  const averageMilli = Math.floor((2 * cur100 + prev100) * 10 / 3)
+  const runningGrade = transmuteAverage(averageMilli)
+  return {
+    runningGrade,
+    runningAdjectival: adjectivalForGradeEquivalent(runningGrade),
+    currentWeighted:   Math.round(currentGE * 2 / 3 * 10000) / 10000,
+    previousGrade:     previous,
+    previousWeighted:  Math.round(previous / 3 * 10000) / 10000,
+    average:           averageMilli / 1000,
+  }
+}
+
 /**
  * Full computation for one student in one quarter.
  *
@@ -68,8 +125,9 @@ export function computeRunningGrade(currentGE, previousGrade, quarter) {
  * @param {Array} stanineLookup
  * @param {number|null} previousGrade - running grade from previous quarter
  * @param {number} quarter  - 1-4
+ * @param {string} scheme - 'legacy' (stanine) or 'v2' (CIM 4.6 Rev 2 cumulative)
  */
-export function computeStudentGrade(categories, scoresMap, stanineLookup, previousGrade, quarter) {
+export function computeStudentGrade(categories, scoresMap, stanineLookup, previousGrade, quarter, scheme = 'legacy') {
   const categoryResults = categories.map(cat => {
     const rawScores = cat.assessments.map(a => scoresMap[a.id] ?? null)
     const maxScores = cat.assessments.map(a => Number(a.maxScore ?? a.max_score))
@@ -79,6 +137,17 @@ export function computeStudentGrade(categories, scoresMap, stanineLookup, previo
 
   const twPct        = categoryResults.reduce((s, r) => s + r.weightedPercentage, 0)
   const percentScore = Math.round(twPct * 100 * 100) / 100  // round to 2dp
+
+  if (scheme === 'v2') {
+    const { gradeEquivalent, adjectivalEquivalent } = percentToGradeEquivalent(percentScore)
+    const cum = computeCumulativeGrade(gradeEquivalent, previousGrade, quarter)
+    return {
+      categoryResults, twPct, percentScore, gradeEquivalent, adjectivalEquivalent,
+      runningGrade: cum.runningGrade, runningGradeGE: cum.runningGrade, runningAdjectival: cum.runningAdjectival,
+      currentWeighted: cum.currentWeighted, previousGrade: cum.previousGrade,
+      previousWeighted: cum.previousWeighted, average: cum.average,
+    }
+  }
 
   const { gradeEquivalent, adjectivalEquivalent } = lookupGradeEquivalent(percentScore, stanineLookup)
 

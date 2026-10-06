@@ -18,10 +18,10 @@ class ScmGradeSourceTest extends TestCase
         $this->buildScmWorld(7);
     }
 
+    /** The SCM world is SY 2026-2027, so CIM 4.6 Rev 2 applies: percent → §3.3 Grade Equivalent. */
     private function ge(float $pct): float
     {
-        return app(GradeComputationService::class)
-            ->lookupGradeEquivalent($pct, StanineLookup::orderByDesc('percentage')->get())['gradeEquivalent'];
+        return app(GradeComputationService::class)->percentToGradeEquivalent($pct)['gradeEquivalent'];
     }
 
     public function test_quarter_grade_matches_the_grader_for_the_score_percentage(): void
@@ -33,7 +33,7 @@ class ScmGradeSourceTest extends TestCase
 
         $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
 
-        $this->assertSame(app(GradeComputationService::class)->truncateGrade($this->ge(90.0)), $out[$sid]['MATH 1']['grade']);
+        $this->assertSame(1.25, $out[$sid]['MATH 1']['grade']);          // 90% → 1.25 (§3.3); Q1 Final Grade = GE
         $this->assertSame('Math 1', $out[$sid]['MATH 1']['subject']);
         $this->assertFalse($out[$sid]['MATH 1']['compliance']);
     }
@@ -80,10 +80,11 @@ class ScmGradeSourceTest extends TestCase
         $record = $this->makeScmClassRecord('Math 1', [$sid => 90]);
         $this->makeScmClassRecord('Math 1', [$sid => 60], false, 100, 2, $record);
 
-        $grader = app(GradeComputationService::class);
-        $g1 = $grader->truncateGrade($this->ge(90.0));          // Q1 running grade, STA-9 truncated
-        $g2 = $this->ge(60.0);                                   // raw Q2 quarter GE
-        $running2 = $grader->truncateGrade(($g2 * 2 / 3) + ($g1 / 3));
+        $g1 = $this->ge(90.0);                                   // 1.25 — Q1 Final Grade
+        $g2 = $this->ge(60.0);                                   // 2.50 — Q2 quarter GE
+        $running2 = 2.00;                                        // (2.50 × ⅔) + (1.25 × ⅓) = 2.083 → transmuted 2.00 (§3.2)
+        $this->assertSame(1.25, $g1);
+        $this->assertSame(2.50, $g2);
 
         $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 2, [$item]);
         $this->assertSame($running2, $out[$sid]['MATH 1']['grade']);

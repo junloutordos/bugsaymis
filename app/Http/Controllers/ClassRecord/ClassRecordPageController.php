@@ -296,6 +296,7 @@ class ClassRecordPageController extends Controller
                     ->orderBy('id')
                     ->get(),
             'stanineLookup' => StanineLookup::orderByDesc('percentage')->get(['percentage', 'grade_equivalent', 'adjectival_equivalent']),
+            'gradingScheme' => $classRecord->gradingScheme(),
             'isCurrentSY' => $isCurrentSY,
             'currentSYName' => $currentSY?->name,
             'sameSubjectRecords' => $sameSubjectRecords,

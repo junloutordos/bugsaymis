@@ -51,6 +51,14 @@ class ClassRecord extends Model
         return $this->belongsTo(SchoolYear::class, 'school_year_id');
     }
 
+    /** 'v2' (CIM 4.6 Rev 2 cumulative grading) for SY 2026-2027 onward, else 'legacy'. */
+    public function gradingScheme(): string
+    {
+        return \App\Services\ClassRecord\GradeComputationService::schemeForSchoolYear(
+            $this->schoolYear?->name ?? $this->school_year
+        );
+    }
+
     public function isCurrentSchoolYear(): bool
     {
         return $this->schoolYear?->is_current === true;

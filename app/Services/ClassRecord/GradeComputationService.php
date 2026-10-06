@@ -74,7 +74,7 @@ class GradeComputationService
      *   adjectivalEquivalent: string
      * }
      */
-    public function computeStudentQuarterGrade(array $categoryResults, iterable $stanineLookup): array
+    public function computeStudentQuarterGrade(array $categoryResults, iterable $stanineLookup, string $scheme = self::SCHEME_LEGACY): array
     {
         $totalWeightedPercentage = array_sum(
             array_map(fn ($r) => ($r['percentage'] ?? 0.0) * ($r['weight'] ?? 0.0), $categoryResults)
@@ -82,7 +82,9 @@ class GradeComputationService
 
         $percentageScore = round($totalWeightedPercentage * 100, 2);
 
-        $lookup = $this->lookupGradeEquivalent($percentageScore, $stanineLookup);
+        $lookup = $scheme === self::SCHEME_V2
+            ? $this->percentToGradeEquivalent($percentageScore)
+            : $this->lookupGradeEquivalent($percentageScore, $stanineLookup);
 
         return [
             'totalWeightedPercentage' => $totalWeightedPercentage,
@@ -114,8 +116,13 @@ class GradeComputationService
         float $currentQuarterGE,
         ?float $previousRunningGrade,
         int $quarter,
-        iterable $stanineLookup
+        iterable $stanineLookup,
+        string $scheme = self::SCHEME_LEGACY,
     ): array {
+        if ($scheme === self::SCHEME_V2) {
+            return $this->computeCumulativeGrade($currentQuarterGE, $previousRunningGrade, $quarter);
+        }
+
         if ($quarter === 1) {
             $finalGrade = $this->truncateGrade($currentQuarterGE);
         } elseif ($previousRunningGrade === null) {
@@ -136,6 +143,131 @@ class GradeComputationService
             'finalGrade'       => $finalGrade,
             'finalGradeGE'     => $finalGrade,        // GE is the final grade for class records
             'runningAdjectival'=> $adjectival,
+        ];
+    }
+
+    // ── Grading System V2 (CIM 4.6 Rev 2, SY 2026-2027 onward) ───────────────
+
+    public const SCHEME_LEGACY = 'legacy';
+    public const SCHEME_V2     = 'v2';
+
+    /** First school year (by start year) graded under CIM 4.6 Rev 2. */
+    private const V2_FIRST_SCHOOL_YEAR = 2026;
+
+    /**
+     * Which grading scheme a school year uses. $schoolYearName is e.g. "2026-2027".
+     */
+    public static function schemeForSchoolYear(?string $schoolYearName): string
+    {
+        if ($schoolYearName !== null && preg_match('/^\s*(\d{4})/', $schoolYearName, $m)
+            && (int) $m[1] >= self::V2_FIRST_SCHOOL_YEAR) {
+            return self::SCHEME_V2;
+        }
+
+        return self::SCHEME_LEGACY;
+    }
+
+    /**
+     * CIM 4.6 §3.3 — percent → Grade Equivalent (11 steps, 1.00 … 5.00).
+     *
+     * @return array{gradeEquivalent: float, adjectivalEquivalent: string}
+     */
+    public function percentToGradeEquivalent(float $percentageScore): array
+    {
+        $ge = match (true) {
+            $percentageScore >= 96 => 1.00,
+            $percentageScore >= 90 => 1.25,
+            $percentageScore >= 84 => 1.50,
+            $percentageScore >= 78 => 1.75,
+            $percentageScore >= 72 => 2.00,
+            $percentageScore >= 66 => 2.25,
+            $percentageScore >= 60 => 2.50,
+            $percentageScore >= 55 => 2.75,
+            $percentageScore >= 50 => 3.00,
+            $percentageScore >= 40 => 4.00,
+            default                => 5.00,
+        };
+
+        return ['gradeEquivalent' => $ge, 'adjectivalEquivalent' => $this->adjectivalForGradeEquivalent($ge)];
+    }
+
+    /** CIM 4.6 §3.3 adjectival groups, keyed by the (transmuted) Grade Equivalent. */
+    public function adjectivalForGradeEquivalent(float $ge): string
+    {
+        return match (true) {
+            $ge <= 1.00 => 'Excellent',
+            $ge <= 1.50 => 'Very Good',
+            $ge <= 2.00 => 'Good',
+            $ge <= 2.50 => 'Satisfactory',
+            $ge <= 3.00 => 'Fair',
+            $ge <= 4.00 => 'Failed on Condition',
+            default     => 'Failed',
+        };
+    }
+
+    /**
+     * CIM 4.6 §3.2 — transmute a cumulative average (already truncated to 3dp,
+     * passed here in thousandths) to the Quarter Grade.
+     */
+    public function transmuteAverage(int $averageMilli): float
+    {
+        return match (true) {
+            $averageMilli <= 1125 => 1.00,
+            $averageMilli <= 1375 => 1.25,
+            $averageMilli <= 1625 => 1.50,
+            $averageMilli <= 1875 => 1.75,
+            $averageMilli <= 2125 => 2.00,
+            $averageMilli <= 2375 => 2.25,
+            $averageMilli <= 2625 => 2.50,
+            $averageMilli <= 2875 => 2.75,
+            $averageMilli <= 3500 => 3.00,
+            $averageMilli <= 4500 => 4.00,
+            default               => 5.00,
+        };
+    }
+
+    /**
+     * CIM 4.6 §3.1 cumulative grading.
+     *
+     * Q1: Final Grade = the quarter's Grade Equivalent (no formula).
+     * Q2–Q4: average = ⅔ × current GE + ⅓ × previous Final Grade, truncated to
+     * 3dp, then transmuted (§3.2) to the Final Grade for the quarter.
+     *
+     * Done in whole hundredths/thousandths so 1.75 × ⅔ never loses a digit to
+     * float error. A missing previous grade counts as 5.00, as in the legacy path.
+     *
+     * @return array{finalGrade: float, finalGradeGE: float, runningAdjectival: string,
+     *               currentWeighted: ?float, previousGrade: ?float, previousWeighted: ?float, average: ?float}
+     */
+    public function computeCumulativeGrade(float $currentQuarterGE, ?float $previousFinalGrade, int $quarter): array
+    {
+        if ($quarter === 1) {
+            return [
+                'finalGrade'        => $currentQuarterGE,
+                'finalGradeGE'      => $currentQuarterGE,
+                'runningAdjectival' => $this->adjectivalForGradeEquivalent($currentQuarterGE),
+                'currentWeighted'   => null,
+                'previousGrade'     => null,
+                'previousWeighted'  => null,
+                'average'           => null,
+            ];
+        }
+
+        $previous = $previousFinalGrade ?? 5.0;
+        $cur100   = (int) round($currentQuarterGE * 100);
+        $prev100  = (int) round($previous * 100);
+
+        $averageMilli = intdiv((2 * $cur100 + $prev100) * 10, 3);   // floor = truncate to 3dp
+        $finalGrade   = $this->transmuteAverage($averageMilli);
+
+        return [
+            'finalGrade'        => $finalGrade,
+            'finalGradeGE'      => $finalGrade,
+            'runningAdjectival' => $this->adjectivalForGradeEquivalent($finalGrade),
+            'currentWeighted'   => round($currentQuarterGE * 2 / 3, 4),
+            'previousGrade'     => $previous,
+            'previousWeighted'  => round($previous / 3, 4),
+            'average'           => $averageMilli / 1000.0,
         ];
     }
 
@@ -160,6 +292,7 @@ class GradeComputationService
         $students              = $data['students'] ?? [];
         $stanineLookup         = $data['stanineLookup'] ?? [];
         $previousQuarterGrades = $data['previousQuarterGrades'] ?? [];
+        $scheme                = $data['gradingScheme'] ?? self::SCHEME_LEGACY;
 
         $results = [];
 
@@ -190,14 +323,15 @@ class GradeComputationService
                 ]);
             }
 
-            $quarterGrade = $this->computeStudentQuarterGrade($categoryRows, $stanineLookup);
+            $quarterGrade = $this->computeStudentQuarterGrade($categoryRows, $stanineLookup, $scheme);
 
             $prevGrade    = $previousQuarterGrades[$studentId] ?? null;
             $running      = $this->computeRunningGrade(
                 $quarterGrade['gradeEquivalent'],
                 is_null($prevGrade) ? null : (float) $prevGrade,
                 $quarter,
-                $stanineLookup
+                $stanineLookup,
+                $scheme
             );
 
             $results[] = [
@@ -210,10 +344,15 @@ class GradeComputationService
                 'runningGrade'            => $running['finalGrade'],
                 'runningGradeGE'          => $running['finalGradeGE'],
                 'runningAdjectival'       => $running['runningAdjectival'],
+                // V2 breakdown columns (null under the legacy scheme / Q1)
+                'currentWeighted'         => $running['currentWeighted'] ?? null,
+                'previousGrade'           => $running['previousGrade'] ?? null,
+                'previousWeighted'        => $running['previousWeighted'] ?? null,
+                'average'                 => $running['average'] ?? null,
             ];
         }
 
-        return ['students' => $results];
+        return ['students' => $results, 'gradingScheme' => $scheme];
     }
 
     // ── Method 6 ─────────────────────────────────────────────────────────────
@@ -237,7 +376,17 @@ class GradeComputationService
         float $q3GE,
         float $q4GE,
         iterable $stanineLookup,
+        string $scheme = self::SCHEME_LEGACY,
     ): array {
+        if ($scheme === self::SCHEME_V2) {
+            // The system is cumulative: the Q4 Final Grade already is ⅔ Q4 + ⅓ Q3 Final Grade,
+            // and is the annual Final Grade. Callers pass the four quarters' Final Grades.
+            return [
+                'finalGE'              => $q4GE,
+                'adjectivalEquivalent' => $this->adjectivalForGradeEquivalent($q4GE),
+            ];
+        }
+
         $finalGE    = $this->truncateGrade(($q1GE + $q2GE + $q3GE + $q4GE) / 4);
         $adjectival = $this->lookupAdjectivalByGE($finalGE, $stanineLookup);
 

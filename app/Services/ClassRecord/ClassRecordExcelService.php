@@ -44,7 +44,9 @@ class ClassRecordExcelService
         $stanine = StanineLookup::orderByDesc('percentage')->get()->toArray();
 
         $this->addQuarterSheet($spreadsheet, $classRecord, $quarter, $stanine);
-        $this->addStanineSheet($spreadsheet, $stanine);
+        if ($classRecord->gradingScheme() !== GradeComputationService::SCHEME_V2) {
+            $this->addStanineSheet($spreadsheet, $stanine);   // legacy table; V2 grading uses the CIM 4.6 §3.2/§3.3 tables
+        }
 
         return $this->saveTempFile($spreadsheet);
     }
@@ -69,7 +71,9 @@ class ClassRecordExcelService
         foreach ([1, 2, 3, 4] as $q) {
             $this->addQuarterSheet($spreadsheet, $classRecord, $q, $stanine);
         }
-        $this->addStanineSheet($spreadsheet, $stanine);
+        if ($classRecord->gradingScheme() !== GradeComputationService::SCHEME_V2) {
+            $this->addStanineSheet($spreadsheet, $stanine);   // legacy table; V2 grading uses the CIM 4.6 §3.2/§3.3 tables
+        }
 
         return $this->saveTempFile($spreadsheet);
     }
@@ -175,15 +179,25 @@ class ClassRecordExcelService
             ];
         }
 
+        // CIM 4.6 Rev 2 (SY 2026-2027+): Q1 = TW%, GE, Adjectival; Q2-Q4 = TW%,
+        // [Current GE, ×2/3], [Previous GE, ×1/3], [Sum, GE, Adjectival].
+        $v2 = $classRecord->gradingScheme() === GradeComputationService::SCHEME_V2;
+
         $twCol = $colCursor++;
-        $scoreCol = $colCursor++;
+        $scoreCol = $v2 ? null : $colCursor++;
         $geCol = $colCursor++;
-        $aeCol = $colCursor++;
+        $aeCol = ($v2 && $quarter > 1) ? null : $colCursor++;
 
         $runCols = [];
         if ($quarter > 1) {
             $runCols['qGe2_3'] = $colCursor++;  // Quarter GE × 2/3
+            if ($v2) {
+                $runCols['prevGe'] = $colCursor++;  // Previous quarter's Final Grade
+            }
             $runCols['prevGe1_3'] = $colCursor++;  // Prev × 1/3
+            if ($v2) {
+                $runCols['avg'] = $colCursor++;  // ⅔ + ⅓, truncated to 3dp
+            }
             $runCols['finalGe'] = $colCursor++;
             $runCols['finalAe'] = $colCursor++;
         }
@@ -226,14 +240,37 @@ class ClassRecordExcelService
             $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['wPctCol']).'11', 'W%');
         }
         $ws->setCellValue(Coordinate::stringFromColumnIndex($twCol).'11', 'TW%');
-        $ws->setCellValue(Coordinate::stringFromColumnIndex($scoreCol).'11', 'Score%');
-        $ws->setCellValue(Coordinate::stringFromColumnIndex($geCol).'11', 'GE');
-        $ws->setCellValue(Coordinate::stringFromColumnIndex($aeCol).'11', 'Adjectival Eq.');
-        if ($quarter > 1) {
-            $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['qGe2_3']).'11', "{$qLabel} Qtr × 2/3");
-            $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['prevGe1_3']).'11', 'Prev × 1/3');
-            $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalGe']).'11', 'Final GE');
-            $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalAe']).'11', 'Final Adjectival');
+        if ($v2 && $quarter > 1) {
+            $L = fn (int $c) => Coordinate::stringFromColumnIndex($c);
+            $ws->mergeCells($L($twCol).'11:'.$L($twCol).'12');
+            // Row 11 = group headers, row 12 = what each column holds
+            $ws->setCellValue($L($geCol).'11', "Q{$quarter}");
+            $ws->mergeCells($L($geCol).'11:'.$L($runCols['qGe2_3']).'11');
+            $ws->setCellValue($L($geCol).'12', 'GE');
+            $ws->setCellValue($L($runCols['qGe2_3']).'12', '× 2/3');
+            $ws->setCellValue($L($runCols['prevGe']).'11', 'Q'.($quarter - 1));
+            $ws->mergeCells($L($runCols['prevGe']).'11:'.$L($runCols['prevGe1_3']).'11');
+            $ws->setCellValue($L($runCols['prevGe']).'12', 'GE');
+            $ws->setCellValue($L($runCols['prevGe1_3']).'12', '× 1/3');
+            $ws->setCellValue($L($runCols['avg']).'11', 'Final Grade');
+            $ws->mergeCells($L($runCols['avg']).'11:'.$L($runCols['finalAe']).'11');
+            $ws->setCellValue($L($runCols['avg']).'12', 'Sum');
+            $ws->setCellValue($L($runCols['finalGe']).'12', 'GE');
+            $ws->setCellValue($L($runCols['finalAe']).'12', 'Adjectival Eq.');
+        } else {
+            if ($scoreCol !== null) {
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($scoreCol).'11', 'Score%');
+            }
+            $ws->setCellValue(Coordinate::stringFromColumnIndex($geCol).'11', 'GE');
+            if ($aeCol !== null) {
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($aeCol).'11', 'Adjectival Eq.');
+            }
+            if ($quarter > 1) {
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['qGe2_3']).'11', "{$qLabel} Qtr × 2/3");
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['prevGe1_3']).'11', 'Prev × 1/3');
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalGe']).'11', 'Final GE');
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalAe']).'11', 'Final Adjectival');
+            }
         }
 
         // ── Row 12: Max scores ────────────────────────────────────────────────
@@ -304,31 +341,51 @@ class ClassRecordExcelService
             if ($comp) {
                 // PHP service uses 'totalWeightedPercentage' and 'percentageScore'
                 $ws->setCellValue(Coordinate::stringFromColumnIndex($twCol).$row, $comp['totalWeightedPercentage']);
-                $ws->setCellValue(Coordinate::stringFromColumnIndex($scoreCol).$row, $comp['percentageScore'] / 100);
-                $ws->setCellValue(Coordinate::stringFromColumnIndex($geCol).$row, $this->grader->truncateGrade($comp['gradeEquivalent']));
-                $ws->setCellValue(Coordinate::stringFromColumnIndex($aeCol).$row, $comp['adjectivalEquivalent']);
+                $L = fn (int $c) => Coordinate::stringFromColumnIndex($c);
+                if ($scoreCol !== null) {
+                    $ws->setCellValue($L($scoreCol).$row, $comp['percentageScore'] / 100);
+                    $ws->getStyle($L($scoreCol).$row)->getNumberFormat()->setFormatCode('0.00%');
+                }
+                $ws->setCellValue($L($geCol).$row, $v2 ? $comp['gradeEquivalent'] : $this->grader->truncateGrade($comp['gradeEquivalent']));
+                if ($aeCol !== null) {
+                    $ws->setCellValue($L($aeCol).$row, $comp['adjectivalEquivalent']);
+                }
 
-                $ws->getStyle(Coordinate::stringFromColumnIndex($twCol).$row)->getNumberFormat()->setFormatCode('0.00%');
-                $ws->getStyle(Coordinate::stringFromColumnIndex($scoreCol).$row)->getNumberFormat()->setFormatCode('0.00%');
-                $ws->getStyle(Coordinate::stringFromColumnIndex($geCol).$row)->getNumberFormat()->setFormatCode('0.00');
+                $ws->getStyle($L($twCol).$row)->getNumberFormat()->setFormatCode('0.00%');
+                $ws->getStyle($L($geCol).$row)->getNumberFormat()->setFormatCode('0.00');
 
                 if ($quarter > 1) {
-                    $prevGrade = $previousGrades[$sid] ?? null;
-                    $qWeight = $comp['gradeEquivalent'] * (2 / 3);
-                    $pWeight = $prevGrade !== null ? $prevGrade * (1 / 3) : 0;
-                    $finalGe = $comp['runningGrade'];
-                    $finalLookup = $this->stanineAdjectival($finalGe, $stanine);
+                    if ($v2) {
+                        $qWeight = $comp['currentWeighted'];
+                        $pWeight = $comp['previousWeighted'];
+                        $finalGe = $comp['runningGrade'];
+                        $finalLookup = $comp['runningAdjectival'];
+                        $ws->setCellValue($L($runCols['prevGe']).$row, $comp['previousGrade']);
+                        $ws->setCellValue($L($runCols['avg']).$row, $comp['average']);
+                        $ws->getStyle($L($runCols['prevGe']).$row)->getNumberFormat()->setFormatCode('0.00');
+                        $ws->getStyle($L($runCols['qGe2_3']).$row)->getNumberFormat()->setFormatCode('0.0000');
+                        $ws->getStyle($L($runCols['prevGe1_3']).$row)->getNumberFormat()->setFormatCode('0.0000');
+                        $ws->getStyle($L($runCols['avg']).$row)->getNumberFormat()->setFormatCode('0.000');
+                    } else {
+                        $prevGrade = $previousGrades[$sid] ?? null;
+                        $qWeight = $comp['gradeEquivalent'] * (2 / 3);
+                        $pWeight = $prevGrade !== null ? $prevGrade * (1 / 3) : 0;
+                        $finalGe = $comp['runningGrade'];
+                        $finalLookup = $this->stanineAdjectival($finalGe, $stanine);
+                    }
 
-                    $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['qGe2_3']).$row, $qWeight);
-                    $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['prevGe1_3']).$row, $pWeight);
-                    $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalGe']).$row, $finalGe);
-                    $ws->setCellValue(Coordinate::stringFromColumnIndex($runCols['finalAe']).$row, $finalLookup);
+                    $ws->setCellValue($L($runCols['qGe2_3']).$row, $qWeight);
+                    $ws->setCellValue($L($runCols['prevGe1_3']).$row, $pWeight);
+                    $ws->setCellValue($L($runCols['finalGe']).$row, $finalGe);
+                    $ws->setCellValue($L($runCols['finalAe']).$row, $finalLookup);
 
-                    $ws->getStyle(Coordinate::stringFromColumnIndex($runCols['finalGe']).$row)->getNumberFormat()->setFormatCode('0.00');
+                    $ws->getStyle($L($runCols['finalGe']).$row)->getNumberFormat()->setFormatCode('0.00');
                 }
 
                 // Color-code the Adjectival cell
-                $this->applyAdjectivalColor($ws, Coordinate::stringFromColumnIndex($aeCol).$row, $comp['adjectivalEquivalent']);
+                if ($aeCol !== null) {
+                    $this->applyAdjectivalColor($ws, $L($aeCol).$row, $comp['adjectivalEquivalent']);
+                }
                 if ($quarter > 1 && isset($runCols['finalAe'])) {
                     $this->applyAdjectivalColor($ws, Coordinate::stringFromColumnIndex($runCols['finalAe']).$row, $finalLookup ?? '');
                 }
@@ -801,6 +858,7 @@ class ClassRecordExcelService
             'gradingOption' => ['categories' => $categories],
             'students' => $students,
             'stanineLookup' => $stanine,
+            'gradingScheme' => $classRecord->gradingScheme(),
             'previousQuarterGrades' => $previousGrades,
         ]);
 

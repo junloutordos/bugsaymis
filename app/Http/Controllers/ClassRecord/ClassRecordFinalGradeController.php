@@ -59,6 +59,7 @@ class ClassRecordFinalGradeController extends Controller
         }
 
         $stanine = StanineLookup::orderByDesc('percentage')->get()->toArray();
+        $scheme = $classRecord->gradingScheme();
 
         // Compute grades for each quarter across the whole sibling group,
         // merging by student, chaining previous running grades forward.
@@ -104,7 +105,10 @@ class ClassRecordFinalGradeController extends Controller
             $anchorRow = null;
             foreach ([1, 2, 3, 4] as $q) {
                 $row = $quarterResults[$q][$masterStudentId] ?? null;
-                $ge[$q] = $row['gradeEquivalent'] ?? null;
+                // V2 (cumulative): the tab lists each quarter's Final Grade; legacy lists the raw quarter GE.
+                $ge[$q] = $scheme === GradeComputationService::SCHEME_V2
+                    ? ($row['runningGrade'] ?? null)
+                    : ($row['gradeEquivalent'] ?? null);
                 $anchorRow ??= $row;
             }
             if (! $anchorRow) {
@@ -124,7 +128,7 @@ class ClassRecordFinalGradeController extends Controller
                 }
             }
 
-            $final = $this->grader->computeFinalGrade($ge[1], $ge[2], $ge[3], $ge[4], $stanine);
+            $final = $this->grader->computeFinalGrade($ge[1], $ge[2], $ge[3], $ge[4], $stanine, $scheme);
 
             $students[] = [
                 'studentId' => $masterStudentId,
@@ -144,7 +148,7 @@ class ClassRecordFinalGradeController extends Controller
 
         usort($students, fn ($a, $b) => $a['sequenceNumber'] <=> $b['sequenceNumber']);
 
-        return response()->json(['students' => $students, 'gradingMode' => 'numeric']);
+        return response()->json(['students' => $students, 'gradingMode' => 'numeric', 'gradingScheme' => $scheme]);
     }
 
     /**
@@ -353,6 +357,7 @@ class ClassRecordFinalGradeController extends Controller
             'gradingOption' => ['categories' => $categories],
             'students' => $students,
             'stanineLookup' => $stanine,
+            'gradingScheme' => $classRecord->gradingScheme(),
             'previousQuarterGrades' => $previousForQuarterRows,
         ]);
 

@@ -162,6 +162,7 @@ class StudentTranscriptService
         array $stanine,
     ): ?array {
         $runningGEs = [];
+        $scheme = $classRecord->gradingScheme();
 
         for ($q = 1; $q <= 4; $q++) {
             $quarter = ClassRecordQuarter::where('class_record_id', $classRecord->id)
@@ -187,7 +188,10 @@ class StudentTranscriptService
             $quarterGE = $this->computeSingleQuarterGE($classRecord, $quarter, $studentRow, $stanine);
 
             // Apply running-grade rolling formula manually (avoids cross-quarter ID mismatch)
-            if ($q === 1 || $runningGEs[$q - 1] === null) {
+            if ($scheme === GradeComputationService::SCHEME_V2) {
+                // CIM 4.6 Rev 2: cumulative, transmuted Final Grade (a missing prior quarter counts as 5.00 like the class record)
+                $runningGEs[$q] = $this->grader->computeCumulativeGrade($quarterGE, $runningGEs[$q - 1] ?? null, $q)['finalGrade'];
+            } elseif ($q === 1 || $runningGEs[$q - 1] === null) {
                 $runningGEs[$q] = $this->grader->truncateGrade($quarterGE);
             } else {
                 $raw = ($quarterGE * (2 / 3)) + ($runningGEs[$q - 1] * (1 / 3));
@@ -206,7 +210,7 @@ class StudentTranscriptService
         $q3 = $runningGEs[3] ?? $q2;
         $q4 = $runningGEs[4] ?? $q3;
 
-        $finalResult = $this->grader->computeFinalGrade($q1, $q2, $q3, $q4, $stanine);
+        $finalResult = $this->grader->computeFinalGrade($q1, $q2, $q3, $q4, $stanine, $scheme);
         $finalGE = $finalResult['finalGE'];
 
         return [
@@ -261,6 +265,7 @@ class StudentTranscriptService
             'gradingOption' => ['categories' => $categories],
             'students' => $studentData,
             'stanineLookup' => $stanine,
+            'gradingScheme' => $classRecord->gradingScheme(),
             'previousQuarterGrades' => [],
         ]);
 

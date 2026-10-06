@@ -238,6 +238,7 @@ class ClassRecordQuarterController extends Controller
             'gradingOption' => ['categories' => $categories],
             'students' => $students,
             'stanineLookup' => $stanine,
+            'gradingScheme' => $classRecord->gradingScheme(),
             'previousQuarterGrades' => $previousGrades,
         ]);
 
@@ -324,6 +325,13 @@ class ClassRecordQuarterController extends Controller
         abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
 
         $classRecord->load(['teacher:id,name,position', 'gradingOption.categories']);
+
+        // Quarter rows are created lazily when a quarter is first opened.
+        abort_unless(
+            ClassRecordQuarter::where('class_record_id', $classRecord->id)->where('quarter', $q)->exists(),
+            422,
+            "Quarter {$q} has no data yet — open it and add students and assessments first.",
+        );
 
         $pdfBytes = $this->pdfService->exportQuarter($classRecord, $q);
 
