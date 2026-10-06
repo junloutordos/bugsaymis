@@ -962,6 +962,7 @@ Claude-Session: https://claude.ai/code/session_01BSuvABTjqeH3SeHEMmACqZ"
 namespace Tests\Feature\TeacherEvaluation;
 
 use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\GradingOption;
 use App\Models\TeacherEvaluation\Task;
 use App\Services\TeacherEvaluation\TaskGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -972,6 +973,11 @@ use Tests\TestCase;
 class TaskGenerationTest extends TestCase
 {
     use RefreshDatabase, CreatesTeacherEvaluationFixtures;
+
+    private function gradingOptionId(): int
+    {
+        return GradingOption::firstOrCreate(['name' => 'Standard'], ['is_active' => true])->id;
+    }
 
     public function test_generates_one_task_per_enrolled_student_per_teacher_subject(): void
     {
@@ -1055,7 +1061,7 @@ class TaskGenerationTest extends TestCase
 
         $record = ClassRecord::create([
             'subject_id' => $elective->id, 'section_id' => null, 'teacher_id' => $teacher->id,
-            'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => 'AYP Elective',
+            'grading_option_id' => $this->gradingOptionId(), 'year_level_section' => 'G-10 Test', 'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => 'AYP Elective',
             'status' => 'draft',
         ]);
         $quarterId = DB::table('class_record_quarters')->insertGetId([
@@ -1086,7 +1092,7 @@ class TaskGenerationTest extends TestCase
     {
         $record = ClassRecord::create([
             'subject_id' => $subject->id, 'section_id' => $section->id, 'teacher_id' => $teacher->id,
-            'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => $subject->name, 'status' => 'draft',
+            'grading_option_id' => $this->gradingOptionId(), 'year_level_section' => 'G-10 Test', 'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => $subject->name, 'status' => 'draft',
         ]);
         $quarterId = DB::table('class_record_quarters')->insertGetId([
             'class_record_id' => $record->id, 'quarter' => 1, 'created_at' => now(), 'updated_at' => now(),
