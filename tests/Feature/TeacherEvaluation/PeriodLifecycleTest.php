@@ -128,4 +128,21 @@ class PeriodLifecycleTest extends TestCase
             ->assertStatus(422)->assertJson(['incomplete' => 2]);
         $this->actingAs($cid)->postJson(route('cid.teacher-evaluations.close', $period), ['force' => true])->assertOk();
     }
+
+    public function test_finalize_clears_unsubmitted_drafts(): void
+    {
+        $this->seedClass();
+        $by = $this->employee();
+        $svc = app(PeriodService::class);
+        $period = $svc->create(['academic_term_id' => $this->term()->id, 'form_id' => $this->form()->id, 'name' => 'Sem 2']);
+        $svc->open($period, $by);
+        $task = Task::where('period_id', $period->id)->first();
+        $task->update(['status' => 'in_progress', 'draft' => ['answers' => [1 => 5], 'strengths' => 'half-written']]);
+        $svc->close($period, $by, force: true);
+        $this->assertNotNull($task->fresh()->draft); // still there for make-up sessions
+
+        $svc->finalize($period, $by);
+
+        $this->assertNull($task->fresh()->draft);
+    }
 }

@@ -132,7 +132,7 @@ class TaskGenerationTest extends TestCase
     private function roster($teacher, $subject, $section, array $studentIds): void
     {
         $record = ClassRecord::create([
-            'subject_id' => $subject->id, 'section_id' => $section->id, 'teacher_id' => $teacher->id,
+            'subject_id' => $subject->id, 'section_id' => $section?->id, 'teacher_id' => $teacher->id,
             'grading_option_id' => $this->gradingOptionId(), 'year_level_section' => 'G-10 Test', 'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => $subject->name, 'status' => 'draft',
         ]);
         $quarterId = DB::table('class_record_quarters')->insertGetId([
@@ -217,5 +217,40 @@ class TaskGenerationTest extends TestCase
             [['teacher' => 'Chem Teacher', 'subject' => 'Chemistry 3 Level 2', 'section' => 'SCI-CHEM3L2-G11-1']],
             $svc->emptyAssignments($period),
         );
+    }
+
+    public function test_retargeting_clears_an_in_progress_draft(): void
+    {
+        $section = $this->section();
+        [$sid] = $this->enroll($section, 1);
+        $assignment = $this->teach($this->teacher('Old'), $this->subject(), $section);
+        $period = $this->period();
+        $svc = app(TaskGenerationService::class);
+        $svc->generate($period);
+        Task::where('student_id', $sid)->first()->update(['status' => 'in_progress', 'draft' => ['answers' => [1 => 5], 'strengths' => 'Great']]);
+
+        $new = $this->teacher('New');
+        $assignment->update(['user_id' => $new->id]);
+        $svc->generate($period);
+
+        $task = Task::first();
+        $this->assertSame($new->id, (int) $task->teacher_id);
+        $this->assertSame('pending', $task->status);
+        $this->assertNull($task->draft);
+    }
+
+    public function test_a_legacy_null_section_record_cannot_double_up_parallel_science_core_loads(): void
+    {
+        $ids = $this->enroll($this->section('Emerald', 11), 2);
+        $subject = $this->subject('Biology 3 Level 2', 'science_core', 11);
+        $teacher = $this->teacher();
+        $this->teach($teacher, $subject, $this->section('SCI-BIO3L2-G11-1', 11));
+        $this->teach($teacher, $subject, $this->section('SCI-BIO3L2-G11-2', 11));
+        $this->roster($teacher, $subject, null, $ids); // pre-backfill record: section_id NULL
+
+        app(TaskGenerationService::class)->generate($this->period());
+
+        $this->assertSame(2, Task::count());
+        $this->assertSame(2, Task::distinct()->count('student_id'));
     }
 }

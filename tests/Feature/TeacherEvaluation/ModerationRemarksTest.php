@@ -67,25 +67,28 @@ class ModerationRemarksTest extends TestCase
         $this->app->instance(DynaBedrockClientFactory::class, $factory);
     }
 
+    private function handleOf(string $text, string $field = 'strengths'): string
+    {
+        return collect(app(ModerationService::class)->comments($this->result)[$field])->firstWhere('text', $text)['handle'];
+    }
+
     public function test_comments_list_flags_hidden_and_carries_no_student_or_section_info(): void
     {
         $svc = app(ModerationService::class);
-        $rude = Response::where('strengths', 'Rude comment about her looks')->first();
-        $svc->setHidden($this->result, $rude->id, 'strengths', true, $this->employee());
+        $svc->setHidden($this->result, $this->handleOf('Rude comment about her looks'), 'strengths', true, $this->employee());
 
         $c = $svc->comments($this->result);
 
         $this->assertCount(4, $c['strengths']);
         $this->assertCount(2, $c['suggestions']);
-        $this->assertSame(['response_id', 'text', 'hidden'], array_keys($c['strengths'][0]));
+        $this->assertSame(['handle', 'text', 'hidden'], array_keys($c['strengths'][0]));
         $this->assertSame(1, collect($c['strengths'])->where('hidden', true)->count());
     }
 
     public function test_hidden_comments_are_excluded_from_visible_and_teacher_views(): void
     {
         $svc = app(ModerationService::class);
-        $rude = Response::where('strengths', 'Rude comment about her looks')->first();
-        $svc->setHidden($this->result, $rude->id, 'strengths', true, $this->employee());
+        $svc->setHidden($this->result, $this->handleOf('Rude comment about her looks'), 'strengths', true, $this->employee());
 
         $this->assertNotContains('Rude comment about her looks', $svc->visibleComments($this->result)['strengths']);
         $this->assertContains('Helpful', $svc->teacherComments($this->result)['strengths']);
@@ -94,21 +97,15 @@ class ModerationRemarksTest extends TestCase
         $this->assertSame(['strengths' => [], 'suggestions' => []], $svc->teacherComments($this->result->fresh()));
     }
 
-    public function test_a_response_outside_the_result_group_cannot_be_moderated(): void
+    public function test_a_handle_outside_the_result_group_cannot_be_moderated(): void
     {
-        $other = Response::create([
-            'period_id' => $this->period->id, 'teacher_id' => 999999, 'subject_id' => 1, 'grade_level' => 10,
-            'strengths' => 'Elsewhere',
-        ]);
-
         $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
-        app(ModerationService::class)->setHidden($this->result, $other->id, 'strengths', true, $this->employee());
+        app(ModerationService::class)->setHidden($this->result, 'not-a-real-handle', 'strengths', true, $this->employee());
     }
 
     public function test_draft_sends_only_visible_comments_and_stores_a_draft(): void
     {
-        $rude = Response::where('strengths', 'Rude comment about her looks')->first();
-        app(ModerationService::class)->setHidden($this->result, $rude->id, 'strengths', true, $this->employee());
+        app(ModerationService::class)->setHidden($this->result, $this->handleOf('Rude comment about her looks'), 'strengths', true, $this->employee());
         $this->fakeBedrock(['positive_remarks' => 'Students find lessons clear and engaging.', 'suggestions' => 'Consider more icebreakers.'], $captured);
 
         $result = app(RemarksService::class)->draft($this->result);
@@ -198,13 +195,13 @@ class ModerationRemarksTest extends TestCase
     public function test_moderate_endpoint_hides_a_comment(): void
     {
         $cid = $this->viewerWith(['cid.teacher-eval.manage']);
-        $response = Response::where('strengths', 'Helpful')->first();
+        $handle = $this->handleOf('Helpful');
 
-        $this->actingAs($cid)->postJson(route('cid.teacher-evaluations.results.comments', [$this->period, $this->result, $response]), [
+        $this->actingAs($cid)->postJson(route('cid.teacher-evaluations.results.comments', [$this->period, $this->result, $handle]), [
             'field' => 'strengths', 'hidden' => true,
         ])->assertOk();
 
-        $this->assertTrue((bool) $response->fresh()->strengths_hidden);
+        $this->assertTrue((bool) Response::where('strengths', 'Helpful')->first()->strengths_hidden);
     }
 
     public function test_draft_endpoint_returns_502_when_the_model_is_unavailable(): void

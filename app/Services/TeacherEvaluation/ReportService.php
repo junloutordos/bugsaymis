@@ -42,13 +42,20 @@ class ReportService
     {
         $result->loadMissing('period');
 
-        return $this->results->sheet($result) + [
+        [$comments, $remarks] = $forTeacher
+            ? $this->teacherFacing($result)
+            : [$this->moderation->visibleComments($result), $this->approvedRemarks($result)];
+
+        $sheet = $this->results->sheet($result);
+        if ($forTeacher) {
+            unset($sheet['breakdown']); // per-section figures can single out one respondent
+        }
+
+        return $sheet + [
             'period' => ['name' => $result->period->name, 'range' => $this->dateRange($result->period)],
-            'comments' => $forTeacher ? $this->moderation->teacherComments($result) : $this->moderation->visibleComments($result),
+            'comments' => $comments,
             'comments_withheld' => $forTeacher && ! $result->comments_visible_to_teacher,
-            'remarks' => $result->remarks_status === 'approved'
-                ? ['positive' => $result->remarks_positive, 'suggestions' => $result->remarks_suggestions]
-                : null,
+            'remarks' => $remarks,
         ];
     }
 
@@ -66,9 +73,11 @@ class ReportService
                 'respondents' => (int) $r->respondent_count, 'gwa' => $this->scoring->round($r->gwa),
             ])->all(),
             'overall' => $this->scoring->round($this->results->rollup($results)['overall']),
-            'remarks' => $results->where('remarks_status', 'approved')->map(fn ($r) => [
-                'subject' => $r->subject?->name, 'positive' => $r->remarks_positive, 'suggestions' => $r->remarks_suggestions,
-            ])->values()->all(),
+            'remarks' => $results->map(function ($r) use ($releasedOnly) {
+                $rem = $releasedOnly ? $this->teacherFacing($r)[1] : $this->approvedRemarks($r);
+
+                return $rem ? ['subject' => $r->subject?->name, 'positive' => $rem['positive'], 'suggestions' => $rem['suggestions']] : null;
+            })->filter()->values()->all(),
         ];
     }
 
@@ -80,6 +89,8 @@ class ReportService
         $results = Result::with(['teacher:id,name', 'subject:id,name'])->where('period_id', $period->id)
             ->when($releasedOnly, fn ($q) => $q->whereNotNull('released_at'))->get()
             ->filter(fn ($r) => $r->teacher && (! $head || $this->units->isInUnitOf($head, $r->teacher)));
+
+        $remarks = fn ($r) => $releasedOnly ? $this->teacherFacing($r)[1] : $this->approvedRemarks($r);
 
         $units = $results->groupBy(fn ($r) => $this->units->unitFor($r->teacher)?->name ?? 'Unassigned')
             ->map(fn ($group, $name) => [
@@ -93,8 +104,8 @@ class ReportService
                     'sections' => $sections->map(fn ($s) => $this->scoring->round($r->section_scores[$s->id] ?? null))->all(),
                     'gwa' => $this->scoring->round($r->gwa),
                     'low' => $r->gwa !== null && $r->gwa < $low,
-                    'positive' => $r->remarks_status === 'approved' ? $r->remarks_positive : null,
-                    'suggestions' => $r->remarks_status === 'approved' ? $r->remarks_suggestions : null,
+                    'positive' => $remarks($r)['positive'] ?? null,
+                    'suggestions' => $remarks($r)['suggestions'] ?? null,
                 ])->all(),
             ])->sortBy(fn ($u) => $u['name'] === 'Unassigned' ? 'zzz' : $u['name'])->values()->all();
 
@@ -111,6 +122,32 @@ class ReportService
             'period' => ['name' => $period->name, 'range' => $this->dateRange($period)],
             'overview' => $this->monitoring->overview($period),
             'matrix' => $this->monitoring->matrix($period),
+        ];
+    }
+
+    private function approvedRemarks(Result $result): ?array
+    {
+        return $result->remarks_status === 'approved'
+            ? ['positive' => $result->remarks_positive, 'suggestions' => $result->remarks_suggestions]
+            : null;
+    }
+
+    /**
+     * What a teacher/AUH may read: the snapshot frozen at release; before release (previews only) the live
+     * view with the small-class rule applied.
+     *
+     * @return array{0: array, 1: ?array}
+     */
+    private function teacherFacing(Result $result): array
+    {
+        $snapshot = $result->released_snapshot;
+        if ($result->isReleased() && is_array($snapshot)) {
+            return [$snapshot['comments'], $snapshot['remarks']];
+        }
+
+        return [
+            $this->moderation->teacherComments($result),
+            $result->comments_visible_to_teacher ? $this->approvedRemarks($result) : null,
         ];
     }
 

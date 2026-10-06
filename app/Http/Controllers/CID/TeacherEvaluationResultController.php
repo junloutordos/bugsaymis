@@ -72,14 +72,14 @@ class TeacherEvaluationResultController extends Controller
         ]);
     }
 
-    public function moderate(Request $request, Period $period, Result $result, int $response): JsonResponse
+    public function moderate(Request $request, Period $period, Result $result, string $handle): JsonResponse
     {
         $this->scoped($period, $result);
         $data = $request->validate(['field' => 'required|in:strengths,suggestions', 'hidden' => 'required|boolean']);
-        $this->moderation->setHidden($result, $response, $data['field'], (bool) $data['hidden'], $request->user());
+        $this->moderation->setHidden($result, $handle, $data['field'], (bool) $data['hidden'], $request->user());
         AuditLogger::log([
             'action' => 'teacher_eval.comment.'.($data['hidden'] ? 'hide' : 'unhide'), 'auditable_type' => Result::class,
-            'auditable_id' => $result->id, 'new_values' => ['response_id' => $response, 'field' => $data['field']],
+            'auditable_id' => $result->id, 'new_values' => ['field' => $data['field']],
         ]);
 
         return response()->json(['ok' => true]);

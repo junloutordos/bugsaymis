@@ -13,11 +13,12 @@ class Result extends Model
     protected $fillable = [
         'period_id', 'teacher_id', 'subject_id', 'grade_level', 'respondent_count', 'enrolled_count',
         'item_scores', 'section_scores', 'section_breakdown', 'gwa', 'comments_visible_to_teacher',
-        'remarks_positive', 'remarks_suggestions', 'remarks_status', 'released_at', 'released_by', 'release_version',
+        'remarks_positive', 'remarks_suggestions', 'remarks_status', 'released_at', 'released_by', 'release_version', 'released_snapshot',
     ];
     protected $casts = [
         'item_scores' => 'array', 'section_scores' => 'array', 'section_breakdown' => 'array',
         'gwa' => 'float', 'comments_visible_to_teacher' => 'boolean', 'released_at' => 'datetime',
+        'released_snapshot' => 'array',
     ];
 
     public function period(): BelongsTo { return $this->belongsTo(Period::class, 'period_id'); }

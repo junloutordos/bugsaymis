@@ -31,7 +31,7 @@ async function call(label, fn) {
   finally { busy.value = '' }
 }
 
-const toggle = (field, c) => call('mod', () => axios.post(url('results.comments', [c.response_id]), { field, hidden: !c.hidden }))
+const toggle = (field, c) => call('mod', () => axios.post(url('results.comments', [c.handle]), { field, hidden: !c.hidden }))
 const draft = () => call('draft', () => axios.post(url('results.remarks.draft')))
 const save = () => call('save', () => axios.put(url('results.remarks.save'), { remarks_positive: positive.value, remarks_suggestions: suggestions.value }))
 const approve = () => call('approve', async () => {
@@ -83,7 +83,7 @@ const STATUS = computed(() => ({ none: 'No remarks', draft: 'Draft', approved: '
           <div v-for="(label, field) in { strengths: 'Strong points', suggestions: 'Suggestions' }" :key="field">
             <h4 class="mb-2 text-sm font-medium text-slate-800">{{ label }} ({{ data.comments[field].length }})</h4>
             <ul class="space-y-1.5">
-              <li v-for="c in data.comments[field]" :key="c.response_id" class="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm" :class="c.hidden ? 'border-slate-200 bg-slate-50 text-slate-400 line-through' : 'border-slate-200 bg-white text-slate-700'">
+              <li v-for="c in data.comments[field]" :key="c.handle" class="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm" :class="c.hidden ? 'border-slate-200 bg-slate-50 text-slate-400 line-through' : 'border-slate-200 bg-white text-slate-700'">
                 <span class="flex-1 whitespace-pre-line">{{ c.text }}</span>
                 <button :disabled="busy === 'mod'" class="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" :title="c.hidden ? 'Show to teacher' : 'Hide from teacher'" @click="toggle(field, c)">
                   <EyeIcon v-if="c.hidden" class="h-4 w-4" /><EyeSlashIcon v-else class="h-4 w-4" />

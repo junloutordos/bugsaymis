@@ -28,6 +28,7 @@ class ReleaseService
             }
             $result->update([
                 'released_at' => now(), 'released_by' => $by->id, 'release_version' => (int) $result->release_version + 1,
+                'released_snapshot' => $this->snapshot($result),
             ]);
             $released[] = $result;
         }
@@ -46,13 +47,25 @@ class ReleaseService
         return ['released' => count($released), 'blocked' => $blocked];
     }
 
+    /** Small classes never get remarks (a paraphrase of 1-4 comments identifies the author), so they never need them. */
     public function needsRemarks(Result $result): bool
     {
-        if ($result->remarks_status === 'approved') {
+        if ($result->remarks_status === 'approved' || ! $result->comments_visible_to_teacher) {
             return false;
         }
         $comments = $this->moderation->visibleComments($result);
 
         return (bool) ($comments['strengths'] || $comments['suggestions']);
+    }
+
+    /** Exactly what teachers/AUHs may read, frozen at release so later CID edits only go live on a re-release. */
+    private function snapshot(Result $result): array
+    {
+        return [
+            'comments' => $this->moderation->teacherComments($result),
+            'remarks' => $result->remarks_status === 'approved' && $result->comments_visible_to_teacher
+                ? ['positive' => $result->remarks_positive, 'suggestions' => $result->remarks_suggestions]
+                : null,
+        ];
     }
 }

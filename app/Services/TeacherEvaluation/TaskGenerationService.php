@@ -20,12 +20,19 @@ class TaskGenerationService
             ->where('academic_term_id', $period->academic_term_id)
             ->whereNotNull('subject_id')
             ->whereNotNull('user_id')
+            ->orderBy('id')
             ->with(['subject:id,subject_type', 'section:id,sectionname,levelid'])
             ->get();
 
         $desired = [];
+        $claimed = []; // one task per student x teacher x subject, even if two loads' rosters overlap
         foreach ($assignments as $a) {
             foreach ($this->roster($a, $period) as $row) {
+                $owner = $row->student_id.'|'.$a->user_id.'|'.$a->subject_id;
+                if (isset($claimed[$owner])) {
+                    continue;
+                }
+                $claimed[$owner] = true;
                 $desired[$row->student_id.'|'.$a->id] = [
                     'period_id' => $period->id,
                     'student_id' => (int) $row->student_id,
@@ -40,7 +47,7 @@ class TaskGenerationService
         }
 
         $existing = Task::where('period_id', $period->id)
-            ->get(['id', 'student_id', 'load_assignment_id', 'teacher_id', 'status'])
+            ->get(['id', 'student_id', 'load_assignment_id', 'teacher_id', 'subject_id', 'section_id', 'status'])
             ->keyBy(fn ($t) => $t->student_id.'|'.$t->load_assignment_id);
 
         $created = 0;
@@ -57,11 +64,18 @@ class TaskGenerationService
 
         $updated = 0;
         foreach ($existing->intersectByKeys($desired) as $key => $task) {
-            if (in_array($task->status, self::OPEN_STATUSES, true) && (int) $task->teacher_id !== (int) $desired[$key]['teacher_id']) {
+            $want = $desired[$key];
+            $moved = (int) $task->teacher_id !== (int) $want['teacher_id']
+                || (int) $task->subject_id !== (int) $want['subject_id']
+                || (int) ($task->section_id ?? 0) !== (int) ($want['section_id'] ?? 0);
+            if ($moved && in_array($task->status, self::OPEN_STATUSES, true)) {
+                // Ratings typed for the previous teacher must never be submitted against the new one.
                 Task::whereKey($task->id)->update([
-                    'teacher_id' => $desired[$key]['teacher_id'],
-                    'subject_id' => $desired[$key]['subject_id'],
-                    'section_id' => $desired[$key]['section_id'],
+                    'teacher_id' => $want['teacher_id'],
+                    'subject_id' => $want['subject_id'],
+                    'section_id' => $want['section_id'],
+                    'status' => 'pending',
+                    'draft' => null,
                 ]);
                 $updated++;
             }

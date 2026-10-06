@@ -101,6 +101,8 @@ class PeriodService
         }
 
         return DB::transaction(function () use ($period, $by) {
+            // Unsubmitted drafts are identified opinions that never enter results: drop them at finalize.
+            Task::where('period_id', $period->id)->where('status', '!=', 'submitted')->update(['draft' => null]);
             $this->results->compute($period);
             $period->update(['status' => 'finalized', 'finalized_at' => now(), 'finalized_by' => $by->id]);
 

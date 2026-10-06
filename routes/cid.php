@@ -72,7 +72,7 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::get('/{period}/results',   [TeacherEvaluationResultController::class, 'index'])->name('results')->whereNumber('period');
         Route::post('/{period}/release', [TeacherEvaluationReleaseController::class, 'store'])->name('release')->whereNumber('period');
         Route::get('/{period}/results/{result}',                      [TeacherEvaluationResultController::class, 'show'])->name('results.show')->whereNumber(['period', 'result']);
-        Route::post('/{period}/results/{result}/comments/{response}', [TeacherEvaluationResultController::class, 'moderate'])->name('results.comments')->whereNumber(['period', 'result', 'response']);
+        Route::post('/{period}/results/{result}/comments/{handle}', [TeacherEvaluationResultController::class, 'moderate'])->name('results.comments')->whereNumber(['period', 'result'])->where('handle', '[A-Za-z0-9]+');
         Route::post('/{period}/results/{result}/remarks/draft',       [TeacherEvaluationResultController::class, 'draftRemarks'])->name('results.remarks.draft')->whereNumber(['period', 'result']);
         Route::put('/{period}/results/{result}/remarks',              [TeacherEvaluationResultController::class, 'saveRemarks'])->name('results.remarks.save')->whereNumber(['period', 'result']);
         Route::post('/{period}/results/{result}/remarks/approve',     [TeacherEvaluationResultController::class, 'approveRemarks'])->name('results.remarks.approve')->whereNumber(['period', 'result']);

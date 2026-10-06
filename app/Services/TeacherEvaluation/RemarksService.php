@@ -25,7 +25,7 @@ TXT;
     public function draft(Result $result): Result
     {
         $comments = $this->moderation->visibleComments($result);
-        if (! $comments['strengths'] && ! $comments['suggestions']) {
+        if (! $result->comments_visible_to_teacher || (! $comments['strengths'] && ! $comments['suggestions'])) {
             $result->update(['remarks_positive' => null, 'remarks_suggestions' => null, 'remarks_status' => 'none']);
 
             return $result;
