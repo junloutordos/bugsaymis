@@ -208,10 +208,10 @@ watch(() => form.category, (val) => {
   }
 })
 
-// Layer 1: min date for the event date picker (today + 3 days)
+// Layer 1: min date for the event date picker (today + 2 days)
 const minEventDate = computed(() => {
   const d = new Date()
-  d.setDate(d.getDate() + 3)
+  d.setDate(d.getDate() + 2)
   return d.toISOString().slice(0, 10)
 })
 
@@ -658,7 +658,7 @@ function handleSigCancel() {
                     required
                   />
                   <p class="text-xs text-amber-600 mt-1">
-                    Event must be filed at least 3 days in advance. Dates within 3 days from today are disabled.
+                    Event must be filed at least 2 days in advance. Dates within 2 days from today are disabled.
                   </p>
                 </div>
 

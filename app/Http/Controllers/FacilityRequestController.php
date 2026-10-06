@@ -94,7 +94,7 @@ class FacilityRequestController extends Controller
 
     public function store(Request $request)
     {
-        $minDate = now()->addDays(3)->toDateString();
+        $minDate = now()->addDays(2)->toDateString();
 
         $request->validate([
             'unit' => 'nullable|string|max:50',
@@ -119,7 +119,7 @@ class FacilityRequestController extends Controller
             'time_start' => 'nullable|date_format:H:i',
             'time_end' => 'nullable|date_format:H:i',
         ], [
-            'date_start.after_or_equal' => 'Facility requests must be filed at least 3 days before the event date.',
+            'date_start.after_or_equal' => 'Facility requests must be filed at least 2 days before the event date.',
         ]);
 
         $data = $request->only([

@@ -160,7 +160,7 @@ public function index(Request $request)
         $validated = $request->validate([
             'category'     => 'required|string',
             'event_date'   => $isTechEvent
-                ? 'required|date|after_or_equal:' . now()->addDays(3)->toDateString()
+                ? 'required|date|after_or_equal:' . now()->addDays(2)->toDateString()
                 : 'nullable|date',
             'posting_type' => $isPosting ? 'required|in:financial,general' : 'nullable',
             'title'        => 'required|string|max:255',
@@ -168,7 +168,7 @@ public function index(Request $request)
             'priority'     => 'nullable|in:urgent,high,normal,low',
         ], [
             'event_date.required'       => 'The date of the event is required for Technical Assistance requests.',
-            'event_date.after_or_equal' => 'Filing a Technical Assistance request less than 3 days before the event is not allowed.',
+            'event_date.after_or_equal' => 'Filing a Technical Assistance request less than 2 days before the event is not allowed.',
             'posting_type.required'     => 'Please specify whether this posting is Financial or General.',
         ]);
 
