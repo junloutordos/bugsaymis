@@ -33,7 +33,7 @@ class TeacherEvaluationPermissionSeeder extends Seeder
         $this->grant(['Administrator', 'CID Chief', 'CID Secretary'], ['cid.teacher-eval.manage', 'cid.teacher-eval.view-own']);
         $this->grant(['Administrator', 'CID Chief', 'AUH'], ['cid.teacher-eval.view-unit']);
         $this->grant(['Faculty', 'AUH'], ['cid.teacher-eval.view-own']);
-        $this->grant(['Administrator', 'AUH'], ['cid.teacher-eval.plan']);
+        $this->grant(['Administrator', 'AUH', 'CID Chief'], ['cid.teacher-eval.plan']); // the Chief acts as AUH when a teacher has none
         $this->grant(['Administrator', 'HR', 'CID Chief', 'CID Secretary'], ['cid.teacher-eval.view-filing']);
     }
 

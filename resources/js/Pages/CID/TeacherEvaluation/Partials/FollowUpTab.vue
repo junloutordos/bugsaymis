@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
+import UnitFollowUpPanel from './UnitFollowUpPanel.vue'
 
 const props = defineProps({ period: Object })
 const PER_PAGE = 15
@@ -20,6 +21,7 @@ const sched = ref({ scheduled_at: '', venue: '' })
 const notes = ref('')
 const heldAt = ref('')
 const returnNote = ref('')
+const acting = ref(false) // the CID Chief working a plan as the acting Academic Unit Head
 
 const CONF = { to_schedule: 'To schedule', scheduled: 'Scheduled', held: 'Held', cancelled: 'Cancelled' }
 const PLAN = { draft: 'Draft', awaiting_teacher: 'Awaiting teacher', awaiting_auh: 'Awaiting AUH', awaiting_chief: 'Awaiting Chief', approved: 'Approved', completed: 'Completed' }
@@ -49,8 +51,12 @@ async function openRow(r) {
   open.value = r
   detail.value = null
   error.value = ''
-  const { data } = await axios.get(route('cid.teacher-evaluations.followup.detail', [props.period.id, r.teacher_id]))
-  detail.value = data
+  try {
+    const { data } = await axios.get(route('cid.teacher-evaluations.followup.detail', [props.period.id, r.teacher_id]))
+    detail.value = data
+  } catch (e) {
+    error.value = e.response?.data?.message ?? 'Could not load this teacher.'
+  }
 }
 
 async function act(label, fn) {
@@ -116,11 +122,12 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
           <div><h2 class="text-lg font-semibold text-slate-900">{{ open.teacher }}</h2><p class="text-sm text-slate-500">GWA {{ fmt(open.gwa) }} · {{ open.unit }}</p></div>
           <button class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" @click="open = null"><XMarkIcon class="h-5 w-5" /></button>
         </header>
-        <div v-if="!detail" class="p-6 text-sm text-slate-500">Loading…</div>
+        <div v-if="!detail" class="p-6 text-sm" :class="error ? 'text-rose-600' : 'text-slate-500'">{{ error || 'Loading…' }}</div>
+        <p v-else-if="!detail.conference && !detail.plan" class="p-6 text-sm text-slate-500">This teacher's results have not been released yet, so there is nothing to follow up.</p>
         <div v-else class="space-y-8 p-5">
           <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
 
-          <section class="space-y-3">
+          <section v-if="detail.conference" class="space-y-3">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Conference <span class="ml-1 rounded-full px-2 py-0.5 normal-case tracking-normal" :class="CHIP[detail.conference.status]">{{ CONF[detail.conference.status] }}</span></h3>
             <template v-if="['to_schedule', 'scheduled', 'cancelled'].includes(detail.conference.status)">
               <p v-if="detail.conference.status === 'scheduled'" class="text-sm text-slate-600">{{ when(detail.conference.scheduled_at) }} · {{ detail.conference.venue || 'No venue' }}</p>
@@ -147,7 +154,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
             </template>
           </section>
 
-          <section class="space-y-3">
+          <section v-if="detail.plan" class="space-y-3">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Improvement plan <span class="ml-1 rounded-full px-2 py-0.5 normal-case tracking-normal" :class="CHIP[detail.plan.status]">{{ PLAN[detail.plan.status] }}</span></h3>
             <p v-if="detail.plan.return_note" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Returned: {{ detail.plan.return_note }}</p>
             <ul class="space-y-2">
@@ -158,6 +165,9 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
               </li>
               <li v-if="!detail.plan.actions.length" class="text-sm text-slate-400">The Academic Unit Head has not drafted the plan yet.</li>
             </ul>
+            <button v-if="detail.plan.auh_id === null && ['draft', 'awaiting_auh', 'approved'].includes(detail.plan.status)" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="acting = true">
+              Work on this plan as Academic Unit Head
+            </button>
             <div v-if="detail.plan.status === 'awaiting_chief'" class="space-y-2">
               <textarea v-model="returnNote" rows="2" placeholder="If returning, say what needs to change…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               <div class="flex gap-2">
@@ -169,5 +179,6 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
         </div>
       </aside>
     </div>
+    <UnitFollowUpPanel v-if="acting && open" :period-id="period.id" :teacher-id="open.teacher_id" :name="open.teacher" @close="acting = false" @changed="openRow(open)" />
   </div>
 </template>

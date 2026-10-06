@@ -41,7 +41,7 @@ class FollowUpPresenter
     private function plan(ImprovementPlan $p): array
     {
         return [
-            'id' => $p->id, 'status' => $p->status, 'return_note' => $p->return_note,
+            'id' => $p->id, 'auh_id' => $p->auh_id ? (int) $p->auh_id : null, 'status' => $p->status, 'return_note' => $p->return_note,
             'teacher_agreed_at' => $p->teacher_agreed_at?->toIso8601String(),
             'auh_confirmed_at' => $p->auh_confirmed_at?->toIso8601String(),
             'chief_approved_at' => $p->chief_approved_at?->toIso8601String(),

@@ -22,17 +22,21 @@ class FollowUpService
 
         $headId = $this->units->unitFor($teacher)?->head_user_id;
         // NULL means the CID Chief acts as AUH (the teacher heads their own unit, or has no unit).
-        $auhId = ($headId && (int) $headId !== $teacherId) ? (int) $headId : null;
+        $auhId = ($headId && (int) $headId !== $teacherId && $this->isActive((int) $headId)) ? (int) $headId : null;
         $keys = ['period_id' => $period->id, 'teacher_id' => $teacherId];
 
         Conference::firstOrCreate($keys, ['auh_id' => $auhId, 'status' => 'to_schedule']);
         ImprovementPlan::firstOrCreate($keys, ['auh_id' => $auhId, 'status' => 'draft']);
     }
 
-    /** The named AUH, or — when there is none — any CID Chief. */
+    /** The named AUH; when there is none, or that account is no longer active, any CID Chief. */
     public function actsAsAuh(User $user, ?int $auhId): bool
     {
-        return $auhId !== null ? (int) $auhId === (int) $user->id : $user->hasAnyRole(['CID Chief']);
+        if ($auhId !== null && $this->isActive($auhId)) {
+            return (int) $auhId === (int) $user->id;
+        }
+
+        return $user->hasAnyRole(['CID Chief']);
     }
 
     public function isChief(User $user): bool
@@ -49,13 +53,18 @@ class FollowUpService
     /** @return Collection<int, User> who must hear about anything addressed to the AUH */
     public function auhRecipients(?int $auhId): Collection
     {
-        return $auhId ? User::where('id', $auhId)->where('status', 'active')->get() : $this->chiefs();
+        return ($auhId && $this->isActive($auhId)) ? User::where('id', $auhId)->get() : $this->chiefs();
     }
 
     /** @return Collection<int, User> */
     public function hrRecipients(): Collection
     {
         return $this->activeWithRole('HR');
+    }
+
+    private function isActive(int $userId): bool
+    {
+        return User::where('id', $userId)->where('status', 'active')->exists();
     }
 
     private function activeWithRole(string $role): Collection

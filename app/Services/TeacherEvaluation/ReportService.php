@@ -157,7 +157,8 @@ class ReportService
     /** One row per teacher for the filing packet. Conference notes and the teacher's comment are confidential and excluded. */
     public function followUpData(Period $period): array
     {
-        $teacherIds = Result::where('period_id', $period->id)->pluck('teacher_id')->unique();
+        // HR only ever receives what the teachers themselves have been shown: released results, approved plans.
+        $teacherIds = Result::where('period_id', $period->id)->whereNotNull('released_at')->pluck('teacher_id')->unique();
         $teachers = User::whereIn('id', $teacherIds)->orderBy('name')->get();
         $conferences = Conference::where('period_id', $period->id)->get(['teacher_id', 'auh_id', 'status', 'scheduled_at', 'venue', 'held_at', 'conducted_by', 'teacher_ack_at'])->keyBy('teacher_id');
         $plans = ImprovementPlan::where('period_id', $period->id)->with('actions')->get()->keyBy('teacher_id');
@@ -179,7 +180,8 @@ class ReportService
                 ] : null,
                 'plan' => $p ? [
                     'status' => $p->status,
-                    'actions' => $p->actions->map(fn ($a) => [
+                    'approved' => in_array($p->status, ['approved', 'completed'], true),
+                    'actions' => ! in_array($p->status, ['approved', 'completed'], true) ? [] : $p->actions->map(fn ($a) => [
                         'focus' => $a->focus, 'action' => $a->action, 'timeline' => $a->timeline,
                         'due' => $a->due_date?->format('F j, Y'), 'status' => $a->status,
                     ])->all(),
@@ -190,13 +192,19 @@ class ReportService
         return ['period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name], 'rows' => $rows];
     }
 
+    /** The consolidated report as HR receives it: released results only, remarks from the release snapshot. */
+    public function filingConsolidatedData(Period $period): array
+    {
+        return $this->consolidatedData($period, null, true);
+    }
+
     /** The R-13-CID-206 packet: cover, consolidated report, then per-teacher conference record and approved plan. Landscape. */
     public function filingPacketPdf(Period $period): string
     {
         $data = $this->followUpData($period);
         $pages = [
             view('teacher-evaluation.pdf.filing_cover', ['d' => $data + ['file_code' => 'R-13-CID-206', 'filed_on' => now()->format('F j, Y')]])->render(),
-            view('teacher-evaluation.pdf.consolidated', ['d' => $this->consolidatedData($period, null, false)])->render(),
+            view('teacher-evaluation.pdf.consolidated', ['d' => $this->filingConsolidatedData($period)])->render(),
         ];
         foreach ($data['rows'] as $row) {
             $pages[] = view('teacher-evaluation.pdf.filing_teacher', ['d' => $row])->render();

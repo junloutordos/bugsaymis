@@ -17,8 +17,12 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'lon
 const u = (name, extra = []) => route(`unit-evaluations.${name}`, [props.periodId, props.teacherId, ...extra])
 
 async function load() {
-  const res = await axios.get(u('followup'))
-  data.value = res.data
+  try {
+    const res = await axios.get(u('followup'))
+    data.value = res.data
+  } catch (e) {
+    error.value = e.response?.data?.message ?? 'Could not load this follow-up.'
+  }
 }
 onMounted(load)
 
@@ -47,7 +51,7 @@ const progress = (a, status) => call('progress', () => axios.put(u('plan.progres
         <h2 class="text-lg font-semibold text-slate-900">{{ name }} — follow-up</h2>
         <button class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" @click="emit('close')"><XMarkIcon class="h-5 w-5" /></button>
       </header>
-      <div v-if="!data" class="p-6 text-sm text-slate-500">Loading…</div>
+      <div v-if="!data" class="p-6 text-sm" :class="error ? 'text-rose-600' : 'text-slate-500'">{{ error || 'Loading…' }}</div>
       <div v-else class="space-y-8 p-5">
         <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
 

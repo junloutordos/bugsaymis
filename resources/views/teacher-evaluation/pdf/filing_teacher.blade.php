@@ -12,7 +12,9 @@
     <p>—</p>
   @endif
   <p style="margin:0 0 3px 0;"><b>Improvement plan</b> @if($d['plan']) ({{ ucfirst(str_replace('_', ' ', $d['plan']['status'])) }}) @endif</p>
-  @if ($d['plan'] && count($d['plan']['actions']))
+  @if ($d['plan'] && ! $d['plan']['approved'])
+    <p>Not yet approved.</p>
+  @elseif ($d['plan'] && count($d['plan']['actions']))
     <table width="100%" cellspacing="0" cellpadding="3" style="border-collapse:collapse;">
       <tr style="background:#eee;"><td style="border:1px solid #333;"><b>Focus</b></td><td style="border:1px solid #333;"><b>Action</b></td><td style="border:1px solid #333;"><b>Timeline</b></td><td style="border:1px solid #333;"><b>Due</b></td><td style="border:1px solid #333;"><b>Status</b></td></tr>
       @foreach ($d['plan']['actions'] as $a)
