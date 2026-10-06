@@ -516,7 +516,7 @@ const summaryColspan = computed(() => {
   return showRunning.value ? 6 : 3
 })
 const fmt3 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(3)
-const fmt4 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(4)
+const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(2)
 </script>
 
 <template>
@@ -731,10 +731,10 @@ const fmt4 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
                   {{ computedGrades[student.id].categoryResults.find(r => r.catId === cat.id)?.total.toFixed(1) ?? '—' }}
                 </td>
                 <td class="border border-slate-200 px-2 py-1 text-center text-slate-600 bg-slate-50/60 tabular-nums">
-                  {{ (computedGrades[student.id].categoryResults.find(r => r.catId === cat.id)?.percentage * 100).toFixed(1) ?? '—' }}%
+                  {{ (computedGrades[student.id].categoryResults.find(r => r.catId === cat.id)?.percentage * 100).toFixed(2) ?? '—' }}%
                 </td>
                 <td class="border border-slate-200 px-2 py-1 text-center text-slate-600 bg-slate-50/60 tabular-nums">
-                  {{ (computedGrades[student.id].categoryResults.find(r => r.catId === cat.id)?.weightedPercentage * 100).toFixed(1) ?? '—' }}%
+                  {{ (computedGrades[student.id].categoryResults.find(r => r.catId === cat.id)?.weightedPercentage * 100).toFixed(2) ?? '—' }}%
                 </td>
               </template>
               <template v-else>
@@ -756,9 +756,9 @@ const fmt4 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
                 {{ (computedGrades[student.id].twPct * 100).toFixed(2) }}%
               </td>
               <td class="border border-slate-200 px-2 py-1 text-center text-slate-700 tabular-nums">{{ fmtGE(computedGrades[student.id].gradeEquivalent) }}</td>
-              <td class="border border-slate-200 px-2 py-1 text-center text-slate-500 tabular-nums">{{ fmt4(computedGrades[student.id].currentWeighted) }}</td>
+              <td class="border border-slate-200 px-2 py-1 text-center text-slate-500 tabular-nums">{{ fmt2(computedGrades[student.id].currentWeighted) }}</td>
               <td class="border border-slate-200 px-2 py-1 text-center text-slate-700 tabular-nums">{{ fmtGE(computedGrades[student.id].previousGrade) }}</td>
-              <td class="border border-slate-200 px-2 py-1 text-center text-slate-500 tabular-nums">{{ fmt4(computedGrades[student.id].previousWeighted) }}</td>
+              <td class="border border-slate-200 px-2 py-1 text-center text-slate-500 tabular-nums">{{ fmt2(computedGrades[student.id].previousWeighted) }}</td>
               <td class="border border-slate-200 px-2 py-1 text-center text-slate-700 tabular-nums">{{ fmt3(computedGrades[student.id].average) }}</td>
               <td class="border border-slate-200 px-2 py-1 text-center font-bold text-slate-800 bg-emerald-50/50 tabular-nums">{{ fmtGE(computedGrades[student.id].runningGrade) }}</td>
               <td :class="['border border-slate-200 px-2 py-1 text-center text-[11px]', adjectivalColor(computedGrades[student.id].runningAdjectival)]">

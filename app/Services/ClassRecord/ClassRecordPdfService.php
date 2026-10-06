@@ -351,17 +351,17 @@ class ClassRecordPdfService
                         $out .= '<td style="'.$td.'">'.$val.'</td>';
                     }
                     $cr = $catMap[$cat['id']] ?? null;
-                    $pct = $cr ? round($cr['percentage'] * 100, 1).'%' : '—';
+                    $pct = $cr ? number_format($cr['percentage'] * 100, 2).'%' : '—';
                     $out .= '<td style="'.$tdP.'">'.$pct.'</td>';
                 }
 
-                $twPct = round($grade['totalWeightedPercentage'] * 100, 2).'%';
+                $twPct = number_format($grade['totalWeightedPercentage'] * 100, 2).'%';
                 $out .= '<td style="'.$td.' font-weight:bold;">'.$twPct.'</td>';
                 if ($cumulative) {
                     $out .= '<td style="'.$td.'">'.number_format($grade['gradeEquivalent'], 2).'</td>';
-                    $out .= '<td style="'.$td.'">'.number_format($grade['currentWeighted'], 4).'</td>';
+                    $out .= '<td style="'.$td.'">'.number_format($grade['currentWeighted'], 2).'</td>';
                     $out .= '<td style="'.$td.'">'.number_format($grade['previousGrade'], 2).'</td>';
-                    $out .= '<td style="'.$td.'">'.number_format($grade['previousWeighted'], 4).'</td>';
+                    $out .= '<td style="'.$td.'">'.number_format($grade['previousWeighted'], 2).'</td>';
                     $out .= '<td style="'.$td.'">'.number_format($grade['average'], 3).'</td>';
                     $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['runningGrade'], 2).'</td>';
                 } elseif ($v2) {
@@ -509,7 +509,7 @@ class ClassRecordPdfService
                         $out .= '<td style="'.$td.'">'.$val.'</td>';
                     }
                     $cr = $catMap[$cat['id']] ?? null;
-                    $pct = $cr ? round($cr['percentage'] * 100, 1).'%' : '—';
+                    $pct = $cr ? number_format($cr['percentage'] * 100, 2).'%' : '—';
                     $out .= '<td style="'.$tdP.'">'.$pct.'</td>';
                 }
 

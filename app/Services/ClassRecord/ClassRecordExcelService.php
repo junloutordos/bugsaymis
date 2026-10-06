@@ -363,8 +363,8 @@ class ClassRecordExcelService
                         $ws->setCellValue($L($runCols['prevGe']).$row, $comp['previousGrade']);
                         $ws->setCellValue($L($runCols['avg']).$row, $comp['average']);
                         $ws->getStyle($L($runCols['prevGe']).$row)->getNumberFormat()->setFormatCode('0.00');
-                        $ws->getStyle($L($runCols['qGe2_3']).$row)->getNumberFormat()->setFormatCode('0.0000');
-                        $ws->getStyle($L($runCols['prevGe1_3']).$row)->getNumberFormat()->setFormatCode('0.0000');
+                        $ws->getStyle($L($runCols['qGe2_3']).$row)->getNumberFormat()->setFormatCode('0.00');
+                        $ws->getStyle($L($runCols['prevGe1_3']).$row)->getNumberFormat()->setFormatCode('0.00');
                         $ws->getStyle($L($runCols['avg']).$row)->getNumberFormat()->setFormatCode('0.000');
                     } else {
                         $prevGrade = $previousGrades[$sid] ?? null;
