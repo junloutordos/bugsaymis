@@ -3,17 +3,22 @@
 namespace Tests\Support;
 
 use App\Models\FacultyLoading\AcademicTerm;
+use App\Models\FacultyLoading\AcademicUnit;
 use App\Models\FacultyLoading\FacultyLoad;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
+use App\Models\Permission;
 use App\Models\Registrar\StudentEnrollment;
+use App\Models\Role;
 use App\Models\TeacherEvaluation\Form;
 use App\Models\TeacherEvaluation\Period;
+use App\Models\TeacherEvaluation\Result;
 use App\Models\User;
 use App\Models\TeacherEvaluation\Item;
 use App\Models\TeacherEvaluation\Task;
+use App\Services\TeacherEvaluation\FollowUpService;
 use App\Services\TeacherEvaluation\PeriodService;
 use App\Services\TeacherEvaluation\StudentEvaluationService;
 use Illuminate\Support\Facades\DB;
@@ -146,5 +151,51 @@ trait CreatesTeacherEvaluationFixtures
         $svc = app(PeriodService::class);
         $svc->close($period, $by, force: true);
         $svc->finalize($period, $by);
+    }
+
+    /** An active employee holding a role (created if missing) that carries the given permissions. */
+    protected function userWithRole(string $role, array $permissions = [], array $attrs = []): User
+    {
+        $user = User::factory()->create(array_merge(['status' => 'active', 'account_type' => 'employee'], $attrs));
+        $roleModel = Role::firstOrCreate(['name' => $role]);
+        foreach ($permissions as $name) {
+            $roleModel->permissions()->syncWithoutDetaching([
+                Permission::firstOrCreate(['name' => $name], ['module' => 'CID', 'description' => $name])->id,
+            ]);
+        }
+        $user->roles()->attach($roleModel);
+
+        return $user;
+    }
+
+    /** @return array{0: Period, 1: User[], 2: User} */
+    protected function releasedTeachers(array $names, int $respondents = 3): array
+    {
+        $teachers = [];
+        $studentSets = [];
+        foreach ($names as $name) {
+            [$teacher, $ids] = $this->classFor($name, 'Subject '.uniqid(), $respondents);
+            $teachers[] = $teacher;
+            $studentSets[] = $ids;
+        }
+        $period = $this->openedPeriod();
+        foreach ($studentSets as $ids) {
+            $this->respondAll($ids, 4);
+        }
+        $this->finalizePeriod($period);
+
+        $auh = $this->userWithRole('AUH', ['cid.teacher-eval.plan', 'cid.teacher-eval.view-unit'], ['name' => 'Unit Head']);
+        $unit = AcademicUnit::create([
+            'school_year_id' => $this->sy()->id, 'code' => 'FU'.uniqid(), 'name' => 'Follow-up Test Unit',
+            'unit_type' => 'junior_high', 'head_user_id' => $auh->id, 'is_active' => true,
+        ]);
+        DB::table('users')->whereIn('id', collect($teachers)->pluck('id')->all())->update(['academic_unit_id' => $unit->id]);
+
+        Result::query()->update(['released_at' => now(), 'release_version' => 1]);
+        foreach ($teachers as $teacher) {
+            app(FollowUpService::class)->ensureRows($period, $teacher->id);
+        }
+
+        return [$period, $teachers, $auh];
     }
 }

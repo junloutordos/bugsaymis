@@ -32,11 +32,18 @@ class UnitTeacherEvaluationController extends Controller
     {
         $data = $this->reports->consolidatedData($period, $request->user(), true);
         $rows = collect($data['units'])->flatMap(fn ($u) => $u['rows']);
+        $teacherIds = $rows->pluck('teacher_id')->unique()->all();
+        $conferenceStatus = \App\Models\TeacherEvaluation\Conference::where('period_id', $period->id)->whereIn('teacher_id', $teacherIds)->pluck('status', 'teacher_id');
+        $planStatus = \App\Models\TeacherEvaluation\ImprovementPlan::where('period_id', $period->id)->whereIn('teacher_id', $teacherIds)->pluck('status', 'teacher_id');
 
         return Inertia::render('CID/TeacherEvaluation/UnitResults', [
             'periods' => $this->periods(),
             'selected' => ['id' => $period->id, 'name' => $period->name],
             'data' => $data,
+            'followups' => collect($teacherIds)->mapWithKeys(fn ($id) => [$id => [
+                'conference_status' => $conferenceStatus[$id] ?? null,
+                'plan_status' => $planStatus[$id] ?? null,
+            ]]),
             'unit_mean' => $this->scoring->round($this->scoring->weightedOverall(
                 $rows->filter(fn ($r) => $r['gwa'] !== null)->map(fn ($r) => ['mean' => $r['gwa'], 'weight' => $r['respondents']])->all()
             )),

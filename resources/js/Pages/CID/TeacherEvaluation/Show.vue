@@ -6,6 +6,8 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
 import MonitoringTab from './Partials/MonitoringTab.vue'
 import ResultsTab from './Partials/ResultsTab.vue'
+import FollowUpTab from './Partials/FollowUpTab.vue'
+import FilingTab from './Partials/FilingTab.vue'
 
 const props = defineProps({ period: Object, counts: Object })
 
@@ -14,7 +16,7 @@ const busy = ref(false)
 const error = ref('')
 const gate = ref(null) // { incomplete: n } when close is blocked
 
-const TABS = [{ key: 'overview', label: 'Overview' }, { key: 'monitoring', label: 'Monitoring' }, { key: 'results', label: 'Results' }]
+const TABS = [{ key: 'overview', label: 'Overview' }, { key: 'monitoring', label: 'Monitoring' }, { key: 'results', label: 'Results' }, { key: 'followup', label: 'Follow-up' }, { key: 'filing', label: 'Filing' }]
 const STATUS = {
   draft: 'bg-slate-100 text-slate-600', open: 'bg-emerald-50 text-emerald-700',
   closed: 'bg-amber-50 text-amber-700', finalized: 'bg-sky-50 text-sky-700',
@@ -97,6 +99,11 @@ async function act(name, payload = {}) {
       </section>
       <MonitoringTab v-else-if="tab === 'monitoring'" :period="period" :key="period.status" />
       <ResultsTab v-else-if="tab === 'results'" :period="period" :key="period.status" />
+      <template v-else-if="tab === 'followup' || tab === 'filing'">
+        <p v-if="period.status !== 'finalized'" class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Follow-up starts once results are finalized and released.</p>
+        <FollowUpTab v-else-if="tab === 'followup'" :period="period" />
+        <FilingTab v-else :period="period" />
+      </template>
     </div>
 
     <div v-if="gate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="gate = null">

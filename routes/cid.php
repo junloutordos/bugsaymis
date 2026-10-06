@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\CID\CompetitionController;
 use App\Http\Controllers\CID\MyTeacherEvaluationController;
+use App\Http\Controllers\CID\MyFollowUpController;
+use App\Http\Controllers\CID\TeacherEvaluationFollowUpController;
+use App\Http\Controllers\CID\UnitFollowUpController;
 use App\Http\Controllers\CID\TeacherEvaluationFormController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
 use App\Http\Controllers\CID\UnitTeacherEvaluationController;
@@ -81,6 +84,16 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::get('/{period}/reports/consolidated/{format}',      [TeacherEvaluationReportController::class, 'consolidated'])->name('reports.consolidated')->whereNumber('period')->where('format', 'pdf|xlsx');
         Route::get('/{period}/reports/summary-xlsx',               [TeacherEvaluationReportController::class, 'summaryXlsx'])->name('reports.summary-xlsx')->whereNumber('period');
         Route::get('/{period}/reports/completion/{format}',        [TeacherEvaluationReportController::class, 'completion'])->name('reports.completion')->whereNumber('period')->where('format', 'pdf|xlsx');
+        Route::get('/{period}/followup',                           [TeacherEvaluationFollowUpController::class, 'board'])->name('followup')->whereNumber('period');
+        Route::get('/{period}/followup/{teacher}',                 [TeacherEvaluationFollowUpController::class, 'detail'])->name('followup.detail')->whereNumber(['period', 'teacher']);
+        Route::post('/{period}/conferences/{conference}/schedule', [TeacherEvaluationFollowUpController::class, 'schedule'])->name('conferences.schedule')->whereNumber(['period', 'conference']);
+        Route::post('/{period}/conferences/{conference}/record',   [TeacherEvaluationFollowUpController::class, 'record'])->name('conferences.record')->whereNumber(['period', 'conference']);
+        Route::post('/{period}/conferences/{conference}/cancel',   [TeacherEvaluationFollowUpController::class, 'cancel'])->name('conferences.cancel')->whereNumber(['period', 'conference']);
+        Route::post('/{period}/plans/{plan}/approve',              [TeacherEvaluationFollowUpController::class, 'approve'])->name('plans.approve')->whereNumber(['period', 'plan']);
+        Route::post('/{period}/plans/{plan}/return',               [TeacherEvaluationFollowUpController::class, 'returnPlan'])->name('plans.return')->whereNumber(['period', 'plan']);
+        Route::get('/{period}/filing',                             [TeacherEvaluationFollowUpController::class, 'filing'])->name('filing')->whereNumber('period');
+        Route::post('/{period}/filing',                            [TeacherEvaluationFollowUpController::class, 'file'])->name('filing.file')->whereNumber('period');
+        Route::post('/{period}/filing/scan',                       [TeacherEvaluationFollowUpController::class, 'scan'])->name('filing.scan')->whereNumber('period');
     });
 
 // Teachers: own released results. AUHs: released results of their unit.
@@ -90,6 +103,10 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.view-own'])
         Route::get('/',                [MyTeacherEvaluationController::class, 'index'])->name('index');
         Route::get('/{period}',        [MyTeacherEvaluationController::class, 'show'])->name('show')->whereNumber('period');
         Route::get('/{period}/pdf',    [MyTeacherEvaluationController::class, 'pdf'])->name('pdf')->whereNumber('period');
+        Route::post('/{period}/conference/acknowledge',                  [MyFollowUpController::class, 'acknowledge'])->name('conference.acknowledge')->whereNumber('period');
+        Route::post('/{period}/plan/agree',                              [MyFollowUpController::class, 'agree'])->name('plan.agree')->whereNumber('period');
+        Route::post('/{period}/plan/return',                             [MyFollowUpController::class, 'returnPlan'])->name('plan.return')->whereNumber('period');
+        Route::put('/{period}/plan/actions/{action}/progress',           [MyFollowUpController::class, 'progress'])->name('plan.progress')->whereNumber(['period', 'action']);
     });
 
 Route::middleware(['auth', 'permission:cid.teacher-eval.view-unit'])
@@ -112,4 +129,26 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/{form}/sections/{section}/items', [TeacherEvaluationFormController::class, 'addItem'])->name('item.add')->whereNumber(['form', 'section']);
         Route::delete('/{form}/items/{item}',    [TeacherEvaluationFormController::class, 'removeItem'])->name('item.remove')->whereNumber(['form', 'item']);
         Route::post('/{form}/publish',           [TeacherEvaluationFormController::class, 'publish'])->name('publish')->whereNumber('form');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.manage|cid.teacher-eval.view-filing'])
+    ->prefix('cid/teacher-evaluations')->name('cid.teacher-evaluations.')
+    ->group(function () {
+        Route::get('/{period}/filing/packet', [TeacherEvaluationFollowUpController::class, 'packet'])->name('filing.packet')->whereNumber('period');
+        Route::get('/{period}/filing/scan',   [TeacherEvaluationFollowUpController::class, 'scanDownload'])->name('filing.scan.download')->whereNumber('period');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.plan'])
+    ->prefix('unit-evaluations/{period}/teachers/{teacher}')->name('unit-evaluations.')
+    ->whereNumber(['period', 'teacher'])
+    ->group(function () {
+        Route::get('/followup',                            [UnitFollowUpController::class, 'show'])->name('followup');
+        Route::post('/plan/actions',                       [UnitFollowUpController::class, 'storeAction'])->name('plan.actions.store');
+        Route::put('/plan/actions/{action}',               [UnitFollowUpController::class, 'updateAction'])->name('plan.actions.update')->whereNumber('action');
+        Route::delete('/plan/actions/{action}',            [UnitFollowUpController::class, 'destroyAction'])->name('plan.actions.destroy')->whereNumber('action');
+        Route::put('/plan/actions/{action}/progress',      [UnitFollowUpController::class, 'progress'])->name('plan.progress')->whereNumber('action');
+        Route::post('/plan/send',                          [UnitFollowUpController::class, 'send'])->name('plan.send');
+        Route::post('/plan/confirm',                       [UnitFollowUpController::class, 'confirm'])->name('plan.confirm');
+        Route::post('/plan/return',                        [UnitFollowUpController::class, 'returnPlan'])->name('plan.return');
+        Route::post('/plan/complete',                      [UnitFollowUpController::class, 'complete'])->name('plan.complete');
     });

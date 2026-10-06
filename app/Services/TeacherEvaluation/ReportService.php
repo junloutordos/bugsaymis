@@ -2,6 +2,8 @@
 
 namespace App\Services\TeacherEvaluation;
 
+use App\Models\TeacherEvaluation\Conference;
+use App\Models\TeacherEvaluation\ImprovementPlan;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
 use App\Models\User;
@@ -97,6 +99,7 @@ class ReportService
                 'name' => $name,
                 'rows' => $group->sortBy(fn ($r) => $r->teacher->name.'|'.$r->subject?->name)->values()->map(fn ($r) => [
                     'result_id' => $r->id,
+                    'teacher_id' => (int) $r->teacher_id,
                     'teacher' => $r->teacher->name,
                     'grade_level' => (int) $r->grade_level,
                     'subject' => $r->subject?->name,
@@ -149,6 +152,65 @@ class ReportService
             $this->moderation->teacherComments($result),
             $result->comments_visible_to_teacher ? $this->approvedRemarks($result) : null,
         ];
+    }
+
+    /** One row per teacher for the filing packet. Conference notes and the teacher's comment are confidential and excluded. */
+    public function followUpData(Period $period): array
+    {
+        // HR only ever receives what the teachers themselves have been shown: released results, approved plans.
+        $teacherIds = Result::where('period_id', $period->id)->whereNotNull('released_at')->pluck('teacher_id')->unique();
+        $teachers = User::whereIn('id', $teacherIds)->orderBy('name')->get();
+        $conferences = Conference::where('period_id', $period->id)->get(['teacher_id', 'auh_id', 'status', 'scheduled_at', 'venue', 'held_at', 'conducted_by', 'teacher_ack_at'])->keyBy('teacher_id');
+        $plans = ImprovementPlan::where('period_id', $period->id)->with('actions')->get()->keyBy('teacher_id');
+        $names = User::whereIn('id', $conferences->pluck('conducted_by')->merge($conferences->pluck('auh_id'))->filter()->unique())->pluck('name', 'id');
+
+        $rows = $teachers->map(function (User $t) use ($conferences, $plans, $names) {
+            $c = $conferences[$t->id] ?? null;
+            $p = $plans[$t->id] ?? null;
+
+            return [
+                'teacher' => $t->name,
+                'conference' => $c ? [
+                    'status' => $c->status,
+                    'held_at' => $c->held_at?->format('F j, Y g:i A'),
+                    'venue' => $c->venue,
+                    'conducted_by' => $names[$c->conducted_by] ?? null,
+                    'auh' => $names[$c->auh_id] ?? null,
+                    'acknowledged' => $c->teacher_ack_at !== null,
+                ] : null,
+                'plan' => $p ? [
+                    'status' => $p->status,
+                    'approved' => in_array($p->status, ['approved', 'completed'], true),
+                    'actions' => ! in_array($p->status, ['approved', 'completed'], true) ? [] : $p->actions->map(fn ($a) => [
+                        'focus' => $a->focus, 'action' => $a->action, 'timeline' => $a->timeline,
+                        'due' => $a->due_date?->format('F j, Y'), 'status' => $a->status,
+                    ])->all(),
+                ] : null,
+            ];
+        })->values()->all();
+
+        return ['period' => ['name' => $period->name, 'range' => $this->dateRange($period), 'school_year' => $period->schoolYear?->name], 'rows' => $rows];
+    }
+
+    /** The consolidated report as HR receives it: released results only, remarks from the release snapshot. */
+    public function filingConsolidatedData(Period $period): array
+    {
+        return $this->consolidatedData($period, null, true);
+    }
+
+    /** The R-13-CID-206 packet: cover, consolidated report, then per-teacher conference record and approved plan. Landscape. */
+    public function filingPacketPdf(Period $period): string
+    {
+        $data = $this->followUpData($period);
+        $pages = [
+            view('teacher-evaluation.pdf.filing_cover', ['d' => $data + ['file_code' => 'R-13-CID-206', 'filed_on' => now()->format('F j, Y')]])->render(),
+            view('teacher-evaluation.pdf.consolidated', ['d' => $this->filingConsolidatedData($period)])->render(),
+        ];
+        foreach ($data['rows'] as $row) {
+            $pages[] = view('teacher-evaluation.pdf.filing_teacher', ['d' => $row])->render();
+        }
+
+        return $this->pdf($pages, 'L');
     }
 
     // ── PDF ─────────────────────────────────────────────────────────────────

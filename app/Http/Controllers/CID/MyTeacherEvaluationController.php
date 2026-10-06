@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Result;
 use App\Services\AuditLogger;
+use App\Services\TeacherEvaluation\FollowUpPresenter;
 use App\Services\TeacherEvaluation\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -13,7 +14,7 @@ use Inertia\Inertia;
 
 class MyTeacherEvaluationController extends Controller
 {
-    public function __construct(private ReportService $reports) {}
+    public function __construct(private ReportService $reports, private FollowUpPresenter $presenter) {}
 
     public function index(Request $request)
     {
@@ -41,6 +42,7 @@ class MyTeacherEvaluationController extends Controller
             'period' => ['id' => $period->id, 'name' => $period->name, 'range' => $this->reports->dateRange($period)],
             'summary' => $this->reports->teacherSummaryData($period, $user, true),
             'sheets' => $results->map(fn ($r) => $this->reports->resultSheetData($r, true))->values(),
+            'followup' => $this->presenter->detail($period, $user, $user),
         ]);
     }
 
