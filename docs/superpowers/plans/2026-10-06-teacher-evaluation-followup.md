@@ -3449,7 +3449,7 @@ class FollowUpAccessTest extends TestCase
         $this->postJson($this->mine('plan.return'), ['note' => 'Dates are too tight'])->assertOk();
         $this->assertSame('draft', $this->plan->fresh()->status);
 
-        $this->plan->update(['status' => 'awaiting_teacher']);
+        $this->plan->refresh()->update(['status' => 'awaiting_teacher']); // refresh: the endpoint changed the row behind this instance
         $this->postJson($this->mine('plan.agree'))->assertOk();
         $this->assertSame('awaiting_auh', $this->plan->fresh()->status);
 

@@ -99,6 +99,7 @@ class ReportService
                 'name' => $name,
                 'rows' => $group->sortBy(fn ($r) => $r->teacher->name.'|'.$r->subject?->name)->values()->map(fn ($r) => [
                     'result_id' => $r->id,
+                    'teacher_id' => (int) $r->teacher_id,
                     'teacher' => $r->teacher->name,
                     'grade_level' => (int) $r->grade_level,
                     'subject' => $r->subject?->name,

@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\CID\CompetitionController;
 use App\Http\Controllers\CID\MyTeacherEvaluationController;
+use App\Http\Controllers\CID\MyFollowUpController;
 use App\Http\Controllers\CID\TeacherEvaluationFollowUpController;
+use App\Http\Controllers\CID\UnitFollowUpController;
 use App\Http\Controllers\CID\TeacherEvaluationFormController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
 use App\Http\Controllers\CID\UnitTeacherEvaluationController;
@@ -101,6 +103,10 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.view-own'])
         Route::get('/',                [MyTeacherEvaluationController::class, 'index'])->name('index');
         Route::get('/{period}',        [MyTeacherEvaluationController::class, 'show'])->name('show')->whereNumber('period');
         Route::get('/{period}/pdf',    [MyTeacherEvaluationController::class, 'pdf'])->name('pdf')->whereNumber('period');
+        Route::post('/{period}/conference/acknowledge',                  [MyFollowUpController::class, 'acknowledge'])->name('conference.acknowledge')->whereNumber('period');
+        Route::post('/{period}/plan/agree',                              [MyFollowUpController::class, 'agree'])->name('plan.agree')->whereNumber('period');
+        Route::post('/{period}/plan/return',                             [MyFollowUpController::class, 'returnPlan'])->name('plan.return')->whereNumber('period');
+        Route::put('/{period}/plan/actions/{action}/progress',           [MyFollowUpController::class, 'progress'])->name('plan.progress')->whereNumber(['period', 'action']);
     });
 
 Route::middleware(['auth', 'permission:cid.teacher-eval.view-unit'])
@@ -130,4 +136,19 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage|cid.teacher-eval.
     ->group(function () {
         Route::get('/{period}/filing/packet', [TeacherEvaluationFollowUpController::class, 'packet'])->name('filing.packet')->whereNumber('period');
         Route::get('/{period}/filing/scan',   [TeacherEvaluationFollowUpController::class, 'scanDownload'])->name('filing.scan.download')->whereNumber('period');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.plan'])
+    ->prefix('unit-evaluations/{period}/teachers/{teacher}')->name('unit-evaluations.')
+    ->whereNumber(['period', 'teacher'])
+    ->group(function () {
+        Route::get('/followup',                            [UnitFollowUpController::class, 'show'])->name('followup');
+        Route::post('/plan/actions',                       [UnitFollowUpController::class, 'storeAction'])->name('plan.actions.store');
+        Route::put('/plan/actions/{action}',               [UnitFollowUpController::class, 'updateAction'])->name('plan.actions.update')->whereNumber('action');
+        Route::delete('/plan/actions/{action}',            [UnitFollowUpController::class, 'destroyAction'])->name('plan.actions.destroy')->whereNumber('action');
+        Route::put('/plan/actions/{action}/progress',      [UnitFollowUpController::class, 'progress'])->name('plan.progress')->whereNumber('action');
+        Route::post('/plan/send',                          [UnitFollowUpController::class, 'send'])->name('plan.send');
+        Route::post('/plan/confirm',                       [UnitFollowUpController::class, 'confirm'])->name('plan.confirm');
+        Route::post('/plan/return',                        [UnitFollowUpController::class, 'returnPlan'])->name('plan.return');
+        Route::post('/plan/complete',                      [UnitFollowUpController::class, 'complete'])->name('plan.complete');
     });
