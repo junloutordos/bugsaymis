@@ -5,6 +5,7 @@ import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
 import MonitoringTab from './Partials/MonitoringTab.vue'
+import ResultsTab from './Partials/ResultsTab.vue'
 
 const props = defineProps({ period: Object, counts: Object })
 
@@ -13,7 +14,7 @@ const busy = ref(false)
 const error = ref('')
 const gate = ref(null) // { incomplete: n } when close is blocked
 
-const TABS = [{ key: 'overview', label: 'Overview' }, { key: 'monitoring', label: 'Monitoring' }]
+const TABS = [{ key: 'overview', label: 'Overview' }, { key: 'monitoring', label: 'Monitoring' }, { key: 'results', label: 'Results' }]
 const STATUS = {
   draft: 'bg-slate-100 text-slate-600', open: 'bg-emerald-50 text-emerald-700',
   closed: 'bg-amber-50 text-amber-700', finalized: 'bg-sky-50 text-sky-700',
@@ -62,6 +63,7 @@ async function act(name, payload = {}) {
           <button v-if="period.status === 'open'" :disabled="busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60" @click="act('sync')">Sync students</button>
           <button v-if="period.status === 'open'" :disabled="busy" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-60" @click="act('close')">Close evaluation</button>
           <button v-if="period.status === 'closed'" :disabled="busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60" @click="act('reopen')">Reopen</button>
+          <button v-if="period.status === 'closed'" :disabled="busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60" @click="act('finalize')">Finalize results</button>
         </div>
       </div>
 
@@ -84,6 +86,7 @@ async function act(name, payload = {}) {
         </div>
       </section>
       <MonitoringTab v-else-if="tab === 'monitoring'" :period="period" :key="period.status" />
+      <ResultsTab v-else-if="tab === 'results'" :period="period" :key="period.status" />
     </div>
 
     <div v-if="gate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="gate = null">

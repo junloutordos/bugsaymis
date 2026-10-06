@@ -3,6 +3,7 @@
 use App\Http\Controllers\CID\CompetitionController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
 use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
+use App\Http\Controllers\CID\TeacherEvaluationResultController;
 use App\Http\Controllers\CidDashboardController;
 use App\Http\Controllers\SchoolCalendarController;
 use Illuminate\Support\Facades\Route;
@@ -62,4 +63,6 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/{period}/tasks/{task}/excuse',            [TeacherEvaluationMonitoringController::class, 'excuse'])->name('tasks.excuse')->whereNumber(['period', 'task']);
         Route::post('/{period}/tasks/{task}/unexcuse',          [TeacherEvaluationMonitoringController::class, 'unexcuse'])->name('tasks.unexcuse')->whereNumber(['period', 'task']);
         Route::post('/{period}/students/{student}/excuse',      [TeacherEvaluationMonitoringController::class, 'excuseStudent'])->name('students.excuse')->whereNumber(['period', 'student']);
+        Route::post('/{period}/finalize', [TeacherEvaluationPeriodController::class, 'finalize'])->name('finalize')->whereNumber('period');
+        Route::get('/{period}/results',   [TeacherEvaluationResultController::class, 'index'])->name('results')->whereNumber('period');
     });

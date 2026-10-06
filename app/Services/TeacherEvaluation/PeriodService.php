@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class PeriodService
 {
-    public function __construct(private TaskGenerationService $tasks) {}
+    public function __construct(private TaskGenerationService $tasks, private ResultService $results) {}
 
     public function create(array $data): Period
     {
@@ -92,6 +92,20 @@ class PeriodService
         $period->update(['status' => 'open', 'closed_at' => null, 'closed_by' => null]);
 
         return $period;
+    }
+
+    public function finalize(Period $period, User $by): Period
+    {
+        if ($period->status !== 'closed') {
+            throw new \DomainException('Close the evaluation before finalizing results.');
+        }
+
+        return DB::transaction(function () use ($period, $by) {
+            $this->results->compute($period);
+            $period->update(['status' => 'finalized', 'finalized_at' => now(), 'finalized_by' => $by->id]);
+
+            return $period;
+        });
     }
 
     private function assertPublished(int $formId): void

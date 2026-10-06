@@ -16,8 +16,6 @@ use Illuminate\Support\Facades\DB;
 
 trait CreatesTeacherEvaluationFixtures
 {
-    private static int $evalStudentSeq = 700000;
-
     protected function sy(): SchoolYear
     {
         return SchoolYear::firstOrCreate(['name' => '2025-2026'], [
@@ -79,7 +77,8 @@ trait CreatesTeacherEvaluationFixtures
     {
         $ids = [];
         for ($i = 0; $i < $count; $i++) {
-            $id = ++self::$evalStudentSeq;
+            // `students` is MyISAM (not rolled back between tests), so derive the next id from the table itself.
+            $id = max(700000, (int) DB::table('students')->max('id')) + 1;
             DB::table('students')->insert(['id' => $id, 'pisaysystemID' => "PS{$id}", 'firstname' => "First{$id}", 'lastname' => "Last{$id}"]);
             StudentEnrollment::create([
                 'student_id' => $id, 'school_year_id' => $this->sy()->id, 'section_id' => $section->id,

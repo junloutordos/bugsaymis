@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Services\TeacherEvaluation;
+
+use App\Models\FacultyLoading\AcademicUnit;
+use App\Models\FacultyLoading\SchoolYear;
+use App\Models\User;
+use App\Services\PerformanceManagement\IPCRWorkflowService;
+
+/**
+ * Teacher → academic unit. Wraps the resolver IPCR/DTR/Leave already use
+ * (IPCRWorkflowService::academicUnitHeadFor); never reads subjects.academic_unit_id (not synced).
+ */
+class UnitResolver
+{
+    /** @var array<int, ?AcademicUnit> */
+    private array $memo = [];
+
+    public function __construct(private IPCRWorkflowService $workflow) {}
+
+    public function unitFor(User $teacher): ?AcademicUnit
+    {
+        if (array_key_exists($teacher->id, $this->memo)) {
+            return $this->memo[$teacher->id];
+        }
+
+        $syId = SchoolYear::where('is_current', true)->value('id');
+        $units = fn () => AcademicUnit::active()->where('school_year_id', $syId);
+
+        // A teacher who heads a unit belongs to it.
+        $unit = $units()->where('head_user_id', $teacher->id)->first();
+        if (! $unit) {
+            $head = $this->workflow->academicUnitHeadFor($teacher);
+            $unit = $head ? $units()->where('head_user_id', $head->id)->first() : null;
+        }
+
+        return $this->memo[$teacher->id] = $unit;
+    }
+
+    public function isInUnitOf(User $head, User $teacher): bool
+    {
+        $unit = $this->unitFor($teacher);
+
+        return $unit !== null && (int) $unit->head_user_id === (int) $head->id;
+    }
+}

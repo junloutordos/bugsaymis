@@ -630,8 +630,6 @@ use Illuminate\Support\Facades\DB;
 
 trait CreatesTeacherEvaluationFixtures
 {
-    private static int $evalStudentSeq = 700000;
-
     protected function sy(): SchoolYear
     {
         return SchoolYear::firstOrCreate(['name' => '2025-2026'], [
@@ -693,7 +691,8 @@ trait CreatesTeacherEvaluationFixtures
     {
         $ids = [];
         for ($i = 0; $i < $count; $i++) {
-            $id = ++self::$evalStudentSeq;
+            // `students` is MyISAM (not rolled back between tests), so derive the next id from the table itself.
+            $id = max(700000, (int) DB::table('students')->max('id')) + 1;
             DB::table('students')->insert(['id' => $id, 'pisaysystemID' => "PS{$id}", 'firstname' => "First{$id}", 'lastname' => "Last{$id}"]);
             StudentEnrollment::create([
                 'student_id' => $id, 'school_year_id' => $this->sy()->id, 'section_id' => $section->id,
@@ -3760,7 +3759,7 @@ class ResultServiceTest extends TestCase
             ->getJson(route('cid.teacher-evaluations.results', $period))
             ->assertOk()
             ->assertJsonPath('results.0.teacher', 'Mary Ann Ganzon')
-            ->assertJsonPath('results.0.gwa', 3.0)
+            ->assertJsonPath('results.0.gwa', 3)
             ->assertJsonPath('results.0.low', true)
             ->assertJsonPath('results.0.small', true)
             ->assertJsonPath('results.0.released', false);
@@ -6183,7 +6182,7 @@ class TeacherViewsTest extends TestCase
 
         $this->release('Mary Ann Ganzon');
         $this->asTeacher($this->ganzon)->get(route('my-evaluations.index'))
-            ->assertInertia(fn ($p) => $p->has('periods', 1)->where('periods.0.name', '2nd Semester Evaluation')->where('periods.0.overall', 5.0));
+            ->assertInertia(fn ($p) => $p->has('periods', 1)->where('periods.0.name', '2nd Semester Evaluation')->where('periods.0.overall', 5));
 
         $this->asTeacher($this->abando)->get(route('my-evaluations.index'))
             ->assertInertia(fn ($p) => $p->has('periods', 0));
@@ -6247,7 +6246,7 @@ class TeacherViewsTest extends TestCase
             ->assertInertia(fn ($p) => $p->where('selected.name', '2nd Semester Evaluation')
                 ->has('data.units', 1)->where('data.units.0.name', 'Research Unit')
                 ->has('data.units.0.rows', 1)->where('data.units.0.rows.0.teacher', 'Mary Ann Ganzon')
-                ->where('unit_mean', 5.0));
+                ->where('unit_mean', 5));
     }
 
     public function test_auh_cannot_open_results_outside_their_unit_or_unreleased_ones(): void

@@ -110,6 +110,11 @@ class TeacherEvaluationPeriodController extends Controller
         return $this->run('sync', $period, fn () => $this->periods->sync($period));
     }
 
+    public function finalize(Request $request, Period $period): JsonResponse
+    {
+        return $this->run('finalize', $period, fn () => $this->periods->finalize($period, $request->user()));
+    }
+
     private function run(string $action, Period $period, callable $fn): JsonResponse
     {
         try {
