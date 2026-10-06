@@ -2925,7 +2925,7 @@ class FollowUpEndpointsTest extends TestCase
         $this->postJson($this->url('plans.return', [$plan]), ['note' => 'Add measurable targets'])->assertOk();
         $this->assertSame('draft', $plan->fresh()->status);
 
-        $plan->update(['status' => 'awaiting_chief']);
+        $plan->refresh()->update(['status' => 'awaiting_chief']); // refresh: the controller changed the row behind this instance
         $this->postJson($this->url('plans.approve', [$plan]))->assertOk();
         $this->assertSame('approved', $plan->fresh()->status);
     }

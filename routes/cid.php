@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CID\CompetitionController;
 use App\Http\Controllers\CID\MyTeacherEvaluationController;
+use App\Http\Controllers\CID\TeacherEvaluationFollowUpController;
 use App\Http\Controllers\CID\TeacherEvaluationFormController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
 use App\Http\Controllers\CID\UnitTeacherEvaluationController;
@@ -81,6 +82,16 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::get('/{period}/reports/consolidated/{format}',      [TeacherEvaluationReportController::class, 'consolidated'])->name('reports.consolidated')->whereNumber('period')->where('format', 'pdf|xlsx');
         Route::get('/{period}/reports/summary-xlsx',               [TeacherEvaluationReportController::class, 'summaryXlsx'])->name('reports.summary-xlsx')->whereNumber('period');
         Route::get('/{period}/reports/completion/{format}',        [TeacherEvaluationReportController::class, 'completion'])->name('reports.completion')->whereNumber('period')->where('format', 'pdf|xlsx');
+        Route::get('/{period}/followup',                           [TeacherEvaluationFollowUpController::class, 'board'])->name('followup')->whereNumber('period');
+        Route::get('/{period}/followup/{teacher}',                 [TeacherEvaluationFollowUpController::class, 'detail'])->name('followup.detail')->whereNumber(['period', 'teacher']);
+        Route::post('/{period}/conferences/{conference}/schedule', [TeacherEvaluationFollowUpController::class, 'schedule'])->name('conferences.schedule')->whereNumber(['period', 'conference']);
+        Route::post('/{period}/conferences/{conference}/record',   [TeacherEvaluationFollowUpController::class, 'record'])->name('conferences.record')->whereNumber(['period', 'conference']);
+        Route::post('/{period}/conferences/{conference}/cancel',   [TeacherEvaluationFollowUpController::class, 'cancel'])->name('conferences.cancel')->whereNumber(['period', 'conference']);
+        Route::post('/{period}/plans/{plan}/approve',              [TeacherEvaluationFollowUpController::class, 'approve'])->name('plans.approve')->whereNumber(['period', 'plan']);
+        Route::post('/{period}/plans/{plan}/return',               [TeacherEvaluationFollowUpController::class, 'returnPlan'])->name('plans.return')->whereNumber(['period', 'plan']);
+        Route::get('/{period}/filing',                             [TeacherEvaluationFollowUpController::class, 'filing'])->name('filing')->whereNumber('period');
+        Route::post('/{period}/filing',                            [TeacherEvaluationFollowUpController::class, 'file'])->name('filing.file')->whereNumber('period');
+        Route::post('/{period}/filing/scan',                       [TeacherEvaluationFollowUpController::class, 'scan'])->name('filing.scan')->whereNumber('period');
     });
 
 // Teachers: own released results. AUHs: released results of their unit.
@@ -112,4 +123,11 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/{form}/sections/{section}/items', [TeacherEvaluationFormController::class, 'addItem'])->name('item.add')->whereNumber(['form', 'section']);
         Route::delete('/{form}/items/{item}',    [TeacherEvaluationFormController::class, 'removeItem'])->name('item.remove')->whereNumber(['form', 'item']);
         Route::post('/{form}/publish',           [TeacherEvaluationFormController::class, 'publish'])->name('publish')->whereNumber('form');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.manage|cid.teacher-eval.view-filing'])
+    ->prefix('cid/teacher-evaluations')->name('cid.teacher-evaluations.')
+    ->group(function () {
+        Route::get('/{period}/filing/packet', [TeacherEvaluationFollowUpController::class, 'packet'])->name('filing.packet')->whereNumber('period');
+        Route::get('/{period}/filing/scan',   [TeacherEvaluationFollowUpController::class, 'scanDownload'])->name('filing.scan.download')->whereNumber('period');
     });
