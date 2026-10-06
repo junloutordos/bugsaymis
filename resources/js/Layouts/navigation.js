@@ -1435,6 +1435,22 @@ export const menuItems = [
   },
 
   {
+    label: "My Evaluations",
+    routeName: "my-evaluations.index",
+    href: route("my-evaluations.index"),
+    icon: StarIcon,
+    permissions: ["cid.teacher-eval.view-own"],
+  },
+
+  {
+    label: "Unit Evaluation Results",
+    routeName: "unit-evaluations.index",
+    href: route("unit-evaluations.index"),
+    icon: ClipboardDocumentCheckIcon,
+    permissions: ["cid.teacher-eval.view-unit"],
+  },
+
+  {
     label: "Alternative Learning Program",
     routeName: "alp.index",
     href: route("alp.index"),

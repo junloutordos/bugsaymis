@@ -6156,7 +6156,7 @@ class TeacherViewsTest extends TestCase
 
     private function release(string $teacherName, bool $approvedRemarks = true): void
     {
-        $this->result($teacherName)->update([
+        $this->resultOf($teacherName)->update([
             'released_at' => now(), 'release_version' => 1,
             'remarks_positive' => 'Clear lessons.', 'remarks_status' => $approvedRemarks ? 'approved' : 'draft',
         ]);

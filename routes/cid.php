@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\CID\CompetitionController;
+use App\Http\Controllers\CID\MyTeacherEvaluationController;
 use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
+use App\Http\Controllers\CID\UnitTeacherEvaluationController;
 use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
 use App\Http\Controllers\CID\TeacherEvaluationReleaseController;
 use App\Http\Controllers\CID\TeacherEvaluationReportController;
@@ -78,4 +80,22 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::get('/{period}/reports/consolidated/{format}',      [TeacherEvaluationReportController::class, 'consolidated'])->name('reports.consolidated')->whereNumber('period')->where('format', 'pdf|xlsx');
         Route::get('/{period}/reports/summary-xlsx',               [TeacherEvaluationReportController::class, 'summaryXlsx'])->name('reports.summary-xlsx')->whereNumber('period');
         Route::get('/{period}/reports/completion/{format}',        [TeacherEvaluationReportController::class, 'completion'])->name('reports.completion')->whereNumber('period')->where('format', 'pdf|xlsx');
+    });
+
+// Teachers: own released results. AUHs: released results of their unit.
+Route::middleware(['auth', 'permission:cid.teacher-eval.view-own'])
+    ->prefix('my-evaluations')->name('my-evaluations.')
+    ->group(function () {
+        Route::get('/',                [MyTeacherEvaluationController::class, 'index'])->name('index');
+        Route::get('/{period}',        [MyTeacherEvaluationController::class, 'show'])->name('show')->whereNumber('period');
+        Route::get('/{period}/pdf',    [MyTeacherEvaluationController::class, 'pdf'])->name('pdf')->whereNumber('period');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.view-unit'])
+    ->prefix('unit-evaluations')->name('unit-evaluations.')
+    ->group(function () {
+        Route::get('/',                                [UnitTeacherEvaluationController::class, 'index'])->name('index');
+        Route::get('/{period}',                        [UnitTeacherEvaluationController::class, 'show'])->name('show')->whereNumber('period');
+        Route::get('/{period}/results/{result}/pdf',   [UnitTeacherEvaluationController::class, 'result'])->name('result')->whereNumber(['period', 'result']);
+        Route::get('/{period}/consolidated/pdf',       [UnitTeacherEvaluationController::class, 'consolidated'])->name('consolidated')->whereNumber('period');
     });
