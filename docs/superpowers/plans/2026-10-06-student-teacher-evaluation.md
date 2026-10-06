@@ -34,7 +34,7 @@
 2. **Student with no open period / zero tasks:** portal shows an empty state, not 404/500 — Task 5.
 3. **Teacher with 1–4 respondents:** comments hidden from teacher, AUH and PDFs, still visible to the CID — Tasks 8 and 10.
 4. **Double submit / submit after close / another student's task:** exactly one response; 403/404 otherwise — Task 5.
-5. **Teacher reassigned or student withdrawn mid-period, and a teacher-subject with zero responses:** Sync keeps submitted tasks, removes only stale pending ones, never duplicates; results skip groups with no responses (no divide-by-zero) — Tasks 3 and 8.
+5. **Teacher reassigned or student withdrawn mid-period, and a teacher-subject with zero responses:** Sync keeps submitted tasks, removes only stale pending ones, never duplicates (including one teacher with parallel Science Core classes); classes with an empty roster are listed in Monitoring; results skip groups with no responses (no divide-by-zero) — Tasks 3 and 8.
 6. **Release after moderation edit / released results vs recompute:** released rows are frozen against recompute; re-release bumps `release_version`; one teacher's mail failure never blocks others — Task 11.
 
 ## File Structure
@@ -630,8 +630,6 @@ use Illuminate\Support\Facades\DB;
 
 trait CreatesTeacherEvaluationFixtures
 {
-    private static int $evalStudentSeq = 700000;
-
     protected function sy(): SchoolYear
     {
         return SchoolYear::firstOrCreate(['name' => '2025-2026'], [
@@ -693,7 +691,8 @@ trait CreatesTeacherEvaluationFixtures
     {
         $ids = [];
         for ($i = 0; $i < $count; $i++) {
-            $id = ++self::$evalStudentSeq;
+            // `students` is MyISAM (not rolled back between tests), so derive the next id from the table itself.
+            $id = max(700000, (int) DB::table('students')->max('id')) + 1;
             DB::table('students')->insert(['id' => $id, 'pisaysystemID' => "PS{$id}", 'firstname' => "First{$id}", 'lastname' => "Last{$id}"]);
             StudentEnrollment::create([
                 'student_id' => $id, 'school_year_id' => $this->sy()->id, 'section_id' => $section->id,
@@ -950,7 +949,7 @@ Claude-Session: https://claude.ai/code/session_01BSuvABTjqeH3SeHEMmACqZ"
 
 **Interfaces:**
 - Consumes: models (Task 1)
-- Produces: `TaskGenerationService::generate(Period $period): array{created:int, removed:int, updated:int}`; permissions `cid.teacher-eval.manage`, `cid.teacher-eval.view-unit`, `cid.teacher-eval.view-own`.
+- Produces: `TaskGenerationService::generate(Period $period): array{created:int, removed:int, updated:int}`, `TaskGenerationService::emptyAssignments(Period $period): array<array{teacher:?string,subject:?string,section:?string}>`; permissions `cid.teacher-eval.manage`, `cid.teacher-eval.view-unit`, `cid.teacher-eval.view-own`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -962,6 +961,7 @@ Claude-Session: https://claude.ai/code/session_01BSuvABTjqeH3SeHEMmACqZ"
 namespace Tests\Feature\TeacherEvaluation;
 
 use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\GradingOption;
 use App\Models\TeacherEvaluation\Task;
 use App\Services\TeacherEvaluation\TaskGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -972,6 +972,11 @@ use Tests\TestCase;
 class TaskGenerationTest extends TestCase
 {
     use RefreshDatabase, CreatesTeacherEvaluationFixtures;
+
+    private function gradingOptionId(): int
+    {
+        return GradingOption::firstOrCreate(['name' => 'Standard'], ['is_active' => true])->id;
+    }
 
     public function test_generates_one_task_per_enrolled_student_per_teacher_subject(): void
     {
@@ -1055,7 +1060,7 @@ class TaskGenerationTest extends TestCase
 
         $record = ClassRecord::create([
             'subject_id' => $elective->id, 'section_id' => null, 'teacher_id' => $teacher->id,
-            'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => 'AYP Elective',
+            'grading_option_id' => $this->gradingOptionId(), 'year_level_section' => 'G-10 Test', 'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => 'AYP Elective',
             'status' => 'draft',
         ]);
         $quarterId = DB::table('class_record_quarters')->insertGetId([
@@ -1080,6 +1085,96 @@ class TaskGenerationTest extends TestCase
         $result = app(TaskGenerationService::class)->generate($this->period());
 
         $this->assertSame(['created' => 0, 'removed' => 0, 'updated' => 0], $result);
+    }
+
+    private function roster($teacher, $subject, $section, array $studentIds): void
+    {
+        $record = ClassRecord::create([
+            'subject_id' => $subject->id, 'section_id' => $section->id, 'teacher_id' => $teacher->id,
+            'grading_option_id' => $this->gradingOptionId(), 'year_level_section' => 'G-10 Test', 'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => $subject->name, 'status' => 'draft',
+        ]);
+        $quarterId = DB::table('class_record_quarters')->insertGetId([
+            'class_record_id' => $record->id, 'quarter' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach ($studentIds as $i => $sid) {
+            DB::table('class_record_students')->insert([
+                'class_record_quarter_id' => $quarterId, 'student_id' => $sid, 'family_name' => 'L', 'given_name' => 'F',
+                'sex' => 'M', 'sequence_number' => $i + 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+    }
+
+    public function test_science_core_parallel_classes_only_reach_their_own_roster(): void
+    {
+        $ids = $this->enroll($this->section('Emerald', 11), 4);
+        $subject = $this->subject('Biology 3 Level 2', 'science_core', 11);
+        $sci1 = $this->section('SCI-BIO3L2-G11-1', 11);
+        $sci2 = $this->section('SCI-BIO3L2-G11-2', 11);
+        $one = $this->teacher('Teacher One');
+        $two = $this->teacher('Teacher Two');
+        $this->teach($one, $subject, $sci1);
+        $this->teach($two, $subject, $sci2);
+        $this->roster($one, $subject, $sci1, [$ids[0], $ids[1]]);
+        $this->roster($two, $subject, $sci2, [$ids[2], $ids[3]]);
+
+        app(TaskGenerationService::class)->generate($this->period());
+
+        $this->assertSame(4, Task::count());
+        $this->assertEqualsCanonicalizing([$ids[0], $ids[1]], Task::where('teacher_id', $one->id)->pluck('student_id')->all());
+        $this->assertEqualsCanonicalizing([$ids[2], $ids[3]], Task::where('teacher_id', $two->id)->pluck('student_id')->all());
+        $this->assertSame(11, (int) Task::first()->grade_level);
+    }
+
+    public function test_one_teacher_with_two_parallel_science_core_classes_never_doubles_a_student_up(): void
+    {
+        $ids = $this->enroll($this->section('Emerald', 11), 4);
+        $subject = $this->subject('Biology 3 Level 2', 'science_core', 11);
+        $sci1 = $this->section('SCI-BIO3L2-G11-1', 11);
+        $sci2 = $this->section('SCI-BIO3L2-G11-2', 11);
+        $teacher = $this->teacher();
+        $this->teach($teacher, $subject, $sci1);
+        $this->teach($teacher, $subject, $sci2);
+        $this->roster($teacher, $subject, $sci1, [$ids[0], $ids[1]]);
+        $this->roster($teacher, $subject, $sci2, [$ids[2], $ids[3]]);
+
+        app(TaskGenerationService::class)->generate($this->period());
+
+        $this->assertSame(4, Task::count());
+        $this->assertSame(4, Task::distinct()->count('student_id'));
+    }
+
+    public function test_a_student_in_a_homeroom_subject_and_a_science_core_class_gets_a_task_for_each(): void
+    {
+        $homeroom = $this->section('Emerald', 11);
+        [$sid] = $this->enroll($homeroom, 1);
+        $this->teach($this->teacher('Homeroom Teacher'), $this->subject('Statistics', 'lecture', 11), $homeroom);
+        $subject = $this->subject('Physics 3 Level 2', 'science_core', 11);
+        $sci = $this->section('SCI-PHY3L2-G11-1', 11);
+        $physics = $this->teacher('Physics Teacher');
+        $this->teach($physics, $subject, $sci);
+        $this->roster($physics, $subject, $sci, [$sid]);
+
+        app(TaskGenerationService::class)->generate($this->period());
+
+        $this->assertSame(2, Task::where('student_id', $sid)->count());
+    }
+
+    public function test_empty_assignments_lists_classes_whose_roster_produced_no_tasks(): void
+    {
+        $subject = $this->subject('Chemistry 3 Level 2', 'science_core', 11);
+        $sci = $this->section('SCI-CHEM3L2-G11-1', 11);
+        $this->teach($this->teacher('Chem Teacher'), $subject, $sci); // no class record / roster yet
+        $homeroom = $this->section('Emerald');
+        $this->enroll($homeroom, 1);
+        $this->teach($this->teacher('Regular Teacher'), $this->subject('Biology 4'), $homeroom);
+        $period = $this->period();
+        $svc = app(TaskGenerationService::class);
+        $svc->generate($period);
+
+        $this->assertSame(
+            [['teacher' => 'Chem Teacher', 'subject' => 'Chemistry 3 Level 2', 'section' => 'SCI-CHEM3L2-G11-1']],
+            $svc->emptyAssignments($period),
+        );
     }
 }
 ```
@@ -1164,6 +1259,26 @@ class TaskGenerationService
         return compact('created', 'removed', 'updated');
     }
 
+    /**
+     * Teaching loads that produced no tasks (typically an elective / science-core class whose
+     * class-record roster is empty). Surfaced in Monitoring so the CID can chase the roster.
+     *
+     * @return array<int, array{teacher:?string, subject:?string, section:?string}>
+     */
+    public function emptyAssignments(Period $period): array
+    {
+        $withTasks = Task::where('period_id', $period->id)->whereNotNull('load_assignment_id')
+            ->distinct()->pluck('load_assignment_id')->all();
+
+        return LoadAssignment::query()
+            ->where('assignment_type', 'teaching')->where('academic_term_id', $period->academic_term_id)
+            ->whereNotNull('subject_id')->whereNotNull('user_id')
+            ->whereNotIn('id', $withTasks)
+            ->with(['faculty:id,name', 'subject:id,name', 'section:id,sectionname'])->get()
+            ->map(fn ($a) => ['teacher' => $a->faculty?->name, 'subject' => $a->subject?->name, 'section' => $a->section?->sectionname])
+            ->sortBy(fn ($r) => ($r['teacher'] ?? '').'|'.($r['subject'] ?? ''))->values()->all();
+    }
+
     private function roster(LoadAssignment $a, Period $period): Collection
     {
         $query = DB::table('student_enrollments as se')
@@ -1172,7 +1287,9 @@ class TaskGenerationService
 
         if ($this->isCrossSection($a)) {
             // Electives / science-core: the teacher's own class-record roster is the source of truth.
-            // Matched on subject + teacher (not section) because legacy elective loads can have a NULL section.
+            // Science Core has parallel classes of one subject (synthetic SCI-<code>-<n> sections), so when the
+            // load has a section the class record must be that section's; only a legacy record whose
+            // section_id is still NULL (pre-backfill electives) matches on subject + teacher alone.
             $query->whereIn('se.student_id', function ($sub) use ($a, $period) {
                 $sub->select('crs.student_id')
                     ->from('class_record_students as crs')
@@ -1181,6 +1298,9 @@ class TaskGenerationService
                     ->where('cr.subject_id', $a->subject_id)
                     ->where('cr.teacher_id', $a->user_id)
                     ->where('cr.school_year_id', $period->school_year_id)
+                    ->when($a->section_id, fn ($q) => $q->where(
+                        fn ($w) => $w->where('cr.section_id', $a->section_id)->orWhereNull('cr.section_id')
+                    ))
                     ->where('crs.is_active', true)
                     ->whereNotNull('crs.student_id');
             });
@@ -3009,7 +3129,7 @@ class MonitoringTest extends TestCase
 
         $this->actingAs($this->viewerWith(['cid.teacher-eval.manage']))
             ->getJson(route('cid.teacher-evaluations.monitoring', $this->period))
-            ->assertOk()->assertJsonStructure(['overview' => ['counts', 'by_grade', 'by_day'], 'matrix', 'pending']);
+            ->assertOk()->assertJsonStructure(['overview' => ['counts', 'by_grade', 'by_day'], 'matrix', 'pending', 'empty_assignments']);
     }
 
     public function test_task_must_belong_to_the_period_in_the_url(): void
@@ -3170,12 +3290,13 @@ use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Task;
 use App\Services\AuditLogger;
 use App\Services\TeacherEvaluation\MonitoringService;
+use App\Services\TeacherEvaluation\TaskGenerationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TeacherEvaluationMonitoringController extends Controller
 {
-    public function __construct(private MonitoringService $monitoring) {}
+    public function __construct(private MonitoringService $monitoring, private TaskGenerationService $tasks) {}
 
     public function data(Period $period): JsonResponse
     {
@@ -3183,6 +3304,7 @@ class TeacherEvaluationMonitoringController extends Controller
             'overview' => $this->monitoring->overview($period),
             'matrix' => $this->monitoring->matrix($period),
             'pending' => $this->monitoring->pendingStudents($period),
+            'empty_assignments' => $this->tasks->emptyAssignments($period),
         ]);
     }
 
@@ -3249,7 +3371,7 @@ const props = defineProps({ period: Object })
 const PER_PAGE = 15
 
 const loading = ref(true)
-const data = ref({ overview: { counts: {}, by_grade: [], by_day: [] }, matrix: [], pending: [] })
+const data = ref({ overview: { counts: {}, by_grade: [], by_day: [] }, matrix: [], pending: [], empty_assignments: [] })
 const view = ref('pending') // pending | matrix
 const search = ref('')
 const grade = ref('')
@@ -3305,6 +3427,14 @@ async function confirmExcuse() {
 
 <template>
   <div class="space-y-5">
+    <div v-if="data.empty_assignments.length" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      <p class="font-medium">{{ data.empty_assignments.length }} class(es) have no students to evaluate</p>
+      <p class="mt-0.5 text-amber-800">Electives and Science Core follow the teacher's class-record roster. Ask the teacher to complete the roster, then use “Sync students”.</p>
+      <ul class="mt-2 space-y-0.5">
+        <li v-for="(a, i) in data.empty_assignments" :key="i">{{ a.teacher }} — {{ a.subject }}<span v-if="a.section" class="text-amber-700"> ({{ a.section }})</span></li>
+      </ul>
+    </div>
+
     <div class="grid gap-4 lg:grid-cols-2">
       <div class="rounded-xl border border-slate-200 bg-white p-4">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Completion by grade level</h3>
@@ -3629,7 +3759,7 @@ class ResultServiceTest extends TestCase
             ->getJson(route('cid.teacher-evaluations.results', $period))
             ->assertOk()
             ->assertJsonPath('results.0.teacher', 'Mary Ann Ganzon')
-            ->assertJsonPath('results.0.gwa', 3.0)
+            ->assertJsonPath('results.0.gwa', 3)
             ->assertJsonPath('results.0.low', true)
             ->assertJsonPath('results.0.small', true)
             ->assertJsonPath('results.0.released', false);
@@ -3782,13 +3912,16 @@ class UnitResolver
             return $this->memo[$teacher->id];
         }
 
+        // Callers often eager-load a partial user (id,name); the resolver needs academic_unit_id / office_id.
+        $full = array_key_exists('academic_unit_id', $teacher->getAttributes()) ? $teacher : (User::find($teacher->id) ?? $teacher);
+
         $syId = SchoolYear::where('is_current', true)->value('id');
         $units = fn () => AcademicUnit::active()->where('school_year_id', $syId);
 
         // A teacher who heads a unit belongs to it.
         $unit = $units()->where('head_user_id', $teacher->id)->first();
         if (! $unit) {
-            $head = $this->workflow->academicUnitHeadFor($teacher);
+            $head = $this->workflow->academicUnitHeadFor($full);
             $unit = $head ? $units()->where('head_user_id', $head->id)->first() : null;
         }
 
@@ -4818,7 +4951,7 @@ class ReportServiceTest extends TestCase
         $this->finalizePeriod($this->period);
     }
 
-    private function result(string $teacherName): Result
+    private function resultOf(string $teacherName): Result
     {
         return Result::whereHas('teacher', fn ($q) => $q->where('name', $teacherName))->firstOrFail();
     }
@@ -4837,8 +4970,8 @@ class ReportServiceTest extends TestCase
     public function test_result_sheet_shows_comments_to_cid_but_withholds_them_from_small_class_teachers(): void
     {
         $svc = app(ReportService::class);
-        $big = $this->result('Mary Ann Ganzon');   // 5 respondents
-        $small = $this->result('Darrell Abando');  // 2 respondents
+        $big = $this->resultOf('Mary Ann Ganzon');   // 5 respondents
+        $small = $this->resultOf('Darrell Abando');  // 2 respondents
 
         $this->assertContains('Funny and clear', $svc->resultSheetData($big, true)['comments']['strengths']);
         $this->assertFalse($svc->resultSheetData($big, true)['comments_withheld']);
@@ -4852,7 +4985,7 @@ class ReportServiceTest extends TestCase
     public function test_remarks_appear_only_when_approved(): void
     {
         $svc = app(ReportService::class);
-        $r = $this->result('Mary Ann Ganzon');
+        $r = $this->resultOf('Mary Ann Ganzon');
         $r->update(['remarks_positive' => 'Clear lessons.', 'remarks_suggestions' => 'More icebreakers.', 'remarks_status' => 'draft']);
         $this->assertNull($svc->resultSheetData($r->fresh(), true)['remarks']);
 
@@ -4866,7 +4999,7 @@ class ReportServiceTest extends TestCase
 
         $this->assertSame([], $svc->teacherSummaryData($this->period, $this->ganzon, true)['rows']);
 
-        $this->result('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
         $data = $svc->teacherSummaryData($this->period, $this->ganzon, true);
 
         $this->assertCount(1, $data['rows']);
@@ -4895,8 +5028,8 @@ class ReportServiceTest extends TestCase
 
         // AUH sees only own unit and only released results.
         $this->assertSame([], $svc->consolidatedData($this->period, $auh, true)['units']);
-        $this->result('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
-        $this->result('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Mary Ann Ganzon')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
         $scoped = $svc->consolidatedData($this->period, $auh, true);
         $this->assertSame(['Engineering and Research Unit'], collect($scoped['units'])->pluck('name')->all());
         $this->assertSame('Mary Ann Ganzon', $scoped['units'][0]['rows'][0]['teacher']);
@@ -4905,7 +5038,7 @@ class ReportServiceTest extends TestCase
     public function test_pdf_and_excel_outputs_are_real_files(): void
     {
         $svc = app(ReportService::class);
-        $r = $this->result('Mary Ann Ganzon');
+        $r = $this->resultOf('Mary Ann Ganzon');
 
         $this->assertStringStartsWith('%PDF', $svc->resultSheetPdf($r, false));
         $this->assertStringStartsWith('%PDF', $svc->teacherPacketPdf($this->period, $this->ganzon, false));
@@ -4918,7 +5051,7 @@ class ReportServiceTest extends TestCase
 
     public function test_report_endpoints_require_permission_and_write_an_audit_entry(): void
     {
-        $r = $this->result('Mary Ann Ganzon');
+        $r = $this->resultOf('Mary Ann Ganzon');
         $url = route('cid.teacher-evaluations.reports.result', [$this->period, $r]);
 
         $this->actingAs($this->viewerWith([]))->get($url)->assertForbidden();
@@ -5493,7 +5626,7 @@ class ReleaseTest extends TestCase
         $this->finalizePeriod($this->period);
     }
 
-    private function result(string $teacherName): Result
+    private function resultOf(string $teacherName): Result
     {
         return Result::whereHas('teacher', fn ($q) => $q->where('name', $teacherName))->firstOrFail();
     }
@@ -5506,7 +5639,7 @@ class ReleaseTest extends TestCase
     public function test_release_marks_results_bumps_the_version_and_queues_one_job_per_teacher(): void
     {
         Bus::fake();
-        $ganzon = $this->result('Mary Ann Ganzon');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
         $ganzon->update(['remarks_positive' => 'Clear.', 'remarks_status' => 'approved']);
         $by = $this->by();
 
@@ -5523,7 +5656,7 @@ class ReleaseTest extends TestCase
     {
         Bus::fake();
         $svc = app(ReleaseService::class);
-        $ganzon = $this->result('Mary Ann Ganzon');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
 
         $out = $svc->release($this->period, [$ganzon->id], $this->by());
         $this->assertSame(0, $out['released']);
@@ -5538,7 +5671,7 @@ class ReleaseTest extends TestCase
     {
         Bus::fake();
 
-        $out = app(ReleaseService::class)->release($this->period, [$this->result('Darrell Abando')->id], $this->by());
+        $out = app(ReleaseService::class)->release($this->period, [$this->resultOf('Darrell Abando')->id], $this->by());
 
         $this->assertSame(1, $out['released']);
     }
@@ -5548,7 +5681,7 @@ class ReleaseTest extends TestCase
         $this->period->update(['status' => 'closed']);
 
         $this->expectException(\DomainException::class);
-        app(ReleaseService::class)->release($this->period, [$this->result('Darrell Abando')->id], $this->by());
+        app(ReleaseService::class)->release($this->period, [$this->resultOf('Darrell Abando')->id], $this->by());
     }
 
     public function test_results_of_another_period_cannot_be_released_through_this_one(): void
@@ -5559,7 +5692,7 @@ class ReleaseTest extends TestCase
             'name' => 'Other', 'status' => 'finalized',
         ]);
 
-        $out = app(ReleaseService::class)->release($other, [$this->result('Darrell Abando')->id], $this->by());
+        $out = app(ReleaseService::class)->release($other, [$this->resultOf('Darrell Abando')->id], $this->by());
 
         $this->assertSame(0, $out['released']);
     }
@@ -5567,7 +5700,7 @@ class ReleaseTest extends TestCase
     public function test_re_release_bumps_the_version_again(): void
     {
         Bus::fake();
-        $abando = $this->result('Darrell Abando');
+        $abando = $this->resultOf('Darrell Abando');
         $svc = app(ReleaseService::class);
 
         $svc->release($this->period, [$abando->id], $this->by());
@@ -5581,7 +5714,7 @@ class ReleaseTest extends TestCase
     {
         Mail::fake();
         Storage::fake('s3');
-        $abando = $this->result('Darrell Abando');
+        $abando = $this->resultOf('Darrell Abando');
         $abando->update(['released_at' => now(), 'release_version' => 1]);
 
         (new SendTeacherEvaluationRelease($this->period->id, $this->abando->id))->handle(app(\App\Services\TeacherEvaluation\ReportService::class));
@@ -5589,14 +5722,14 @@ class ReleaseTest extends TestCase
         Storage::disk('s3')->assertExists("teacher-evaluations/{$this->period->id}/{$this->abando->id}/results-v1.pdf");
         Mail::assertSent(TeacherEvaluationReleasedMail::class, fn ($m) => $m->hasTo($this->abando->email));
         $this->assertSame(1, $this->abando->notifications()->count());
-        $this->assertStringContainsString("/my-evaluations/{$this->period->id}", json_encode($this->abando->notifications()->first()->data));
+        $this->assertStringContainsString("/my-evaluations/{$this->period->id}", $this->abando->notifications()->first()->data['url']);
     }
 
     public function test_a_mail_failure_does_not_stop_the_in_app_notification(): void
     {
         Storage::fake('s3');
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('smtp down'));
-        $this->result('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
+        $this->resultOf('Darrell Abando')->update(['released_at' => now(), 'release_version' => 1]);
 
         (new SendTeacherEvaluationRelease($this->period->id, $this->abando->id))->handle(app(\App\Services\TeacherEvaluation\ReportService::class));
 
@@ -5618,7 +5751,7 @@ class ReleaseTest extends TestCase
     {
         Bus::fake();
         $cid = $this->viewerWith(['cid.teacher-eval.manage']);
-        $ganzon = $this->result('Mary Ann Ganzon');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
         $url = route('cid.teacher-evaluations.release', $this->period);
 
         $this->actingAs($this->viewerWith([]))->postJson($url, ['all' => true])->assertForbidden();
@@ -6016,14 +6149,14 @@ class TeacherViewsTest extends TestCase
         DB::table('users')->where('id', $this->ganzon->id)->update(['academic_unit_id' => $unit->id]);
     }
 
-    private function result(string $teacherName): Result
+    private function resultOf(string $teacherName): Result
     {
         return Result::whereHas('teacher', fn ($q) => $q->where('name', $teacherName))->firstOrFail();
     }
 
     private function release(string $teacherName, bool $approvedRemarks = true): void
     {
-        $this->result($teacherName)->update([
+        $this->resultOf($teacherName)->update([
             'released_at' => now(), 'release_version' => 1,
             'remarks_positive' => 'Clear lessons.', 'remarks_status' => $approvedRemarks ? 'approved' : 'draft',
         ]);
@@ -6052,7 +6185,7 @@ class TeacherViewsTest extends TestCase
 
         $this->release('Mary Ann Ganzon');
         $this->asTeacher($this->ganzon)->get(route('my-evaluations.index'))
-            ->assertInertia(fn ($p) => $p->has('periods', 1)->where('periods.0.name', '2nd Semester Evaluation')->where('periods.0.overall', 5.0));
+            ->assertInertia(fn ($p) => $p->has('periods', 1)->where('periods.0.name', '2nd Semester Evaluation')->where('periods.0.overall', 5));
 
         $this->asTeacher($this->abando)->get(route('my-evaluations.index'))
             ->assertInertia(fn ($p) => $p->has('periods', 0));
@@ -6116,14 +6249,14 @@ class TeacherViewsTest extends TestCase
             ->assertInertia(fn ($p) => $p->where('selected.name', '2nd Semester Evaluation')
                 ->has('data.units', 1)->where('data.units.0.name', 'Research Unit')
                 ->has('data.units.0.rows', 1)->where('data.units.0.rows.0.teacher', 'Mary Ann Ganzon')
-                ->where('unit_mean', 5.0));
+                ->where('unit_mean', 5));
     }
 
     public function test_auh_cannot_open_results_outside_their_unit_or_unreleased_ones(): void
     {
         $auh = $this->grantTo($this->auh, ['cid.teacher-eval.view-unit']);
-        $ganzon = $this->result('Mary Ann Ganzon');
-        $abando = $this->result('Darrell Abando');
+        $ganzon = $this->resultOf('Mary Ann Ganzon');
+        $abando = $this->resultOf('Darrell Abando');
 
         $this->actingAs($auh)->get(route('unit-evaluations.result', [$this->period, $ganzon]))->assertNotFound(); // unreleased
         $this->release('Mary Ann Ganzon');

@@ -3030,6 +3030,11 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
         Route::get('/praise-surveys/{praiseSurveyRoster}', [\App\Http\Controllers\StudentPortal\PraiseSurveyController::class, 'show'])->name('praise-surveys.show');
         Route::post('/praise-surveys/{praiseSurveyRoster}', [\App\Http\Controllers\StudentPortal\PraiseSurveyController::class, 'submit'])->name('praise-surveys.submit');
 
+        Route::get('/teacher-evaluations',                [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'index'])->name('teacher-evaluations.index');
+        Route::get('/teacher-evaluations/{task}',         [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'show'])->name('teacher-evaluations.show')->whereNumber('task');
+        Route::put('/teacher-evaluations/{task}/draft',   [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'draft'])->name('teacher-evaluations.draft')->whereNumber('task');
+        Route::post('/teacher-evaluations/{task}/submit', [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'submit'])->name('teacher-evaluations.submit')->whereNumber('task');
+
         Route::get('/profile',                   [\App\Http\Controllers\StudentPortal\ProfileController::class, 'show'])->name('profile');
         Route::post('/profile/{section}',        [\App\Http\Controllers\StudentPortal\ProfileController::class, 'saveSection'])->name('profile.save')
             ->where('section', 'academic|activities|social|career|residence|health');

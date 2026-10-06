@@ -1,6 +1,14 @@
 <?php
 
 use App\Http\Controllers\CID\CompetitionController;
+use App\Http\Controllers\CID\MyTeacherEvaluationController;
+use App\Http\Controllers\CID\TeacherEvaluationFormController;
+use App\Http\Controllers\CID\TeacherEvaluationMonitoringController;
+use App\Http\Controllers\CID\UnitTeacherEvaluationController;
+use App\Http\Controllers\CID\TeacherEvaluationPeriodController;
+use App\Http\Controllers\CID\TeacherEvaluationReleaseController;
+use App\Http\Controllers\CID\TeacherEvaluationReportController;
+use App\Http\Controllers\CID\TeacherEvaluationResultController;
 use App\Http\Controllers\CidDashboardController;
 use App\Http\Controllers\SchoolCalendarController;
 use Illuminate\Support\Facades\Route;
@@ -41,4 +49,67 @@ Route::middleware(['auth', 'permission:cid.competitions.view|cid.competitions.ma
         Route::post('/',                [CompetitionController::class, 'store'])->name('store');
         Route::put('/{competition}',    [CompetitionController::class, 'update'])->name('update');
         Route::delete('/{competition}', [CompetitionController::class, 'destroy'])->name('destroy');
+    });
+
+// Student Evaluation of Teaching Performance (CID-17) — CID workspace.
+Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
+    ->prefix('cid/teacher-evaluations')
+    ->name('cid.teacher-evaluations.')
+    ->group(function () {
+        Route::get('/',                   [TeacherEvaluationPeriodController::class, 'index'])->name('index');
+        Route::post('/',                  [TeacherEvaluationPeriodController::class, 'store'])->name('store');
+        Route::get('/{period}',           [TeacherEvaluationPeriodController::class, 'show'])->name('show')->whereNumber('period');
+        Route::put('/{period}',           [TeacherEvaluationPeriodController::class, 'update'])->name('update')->whereNumber('period');
+        Route::post('/{period}/open',     [TeacherEvaluationPeriodController::class, 'open'])->name('open')->whereNumber('period');
+        Route::post('/{period}/close',    [TeacherEvaluationPeriodController::class, 'close'])->name('close')->whereNumber('period');
+        Route::post('/{period}/reopen',   [TeacherEvaluationPeriodController::class, 'reopen'])->name('reopen')->whereNumber('period');
+        Route::post('/{period}/sync',     [TeacherEvaluationPeriodController::class, 'sync'])->name('sync')->whereNumber('period');
+        Route::get('/{period}/monitoring',                      [TeacherEvaluationMonitoringController::class, 'data'])->name('monitoring')->whereNumber('period');
+        Route::post('/{period}/tasks/{task}/excuse',            [TeacherEvaluationMonitoringController::class, 'excuse'])->name('tasks.excuse')->whereNumber(['period', 'task']);
+        Route::post('/{period}/tasks/{task}/unexcuse',          [TeacherEvaluationMonitoringController::class, 'unexcuse'])->name('tasks.unexcuse')->whereNumber(['period', 'task']);
+        Route::post('/{period}/students/{student}/excuse',      [TeacherEvaluationMonitoringController::class, 'excuseStudent'])->name('students.excuse')->whereNumber(['period', 'student']);
+        Route::post('/{period}/finalize', [TeacherEvaluationPeriodController::class, 'finalize'])->name('finalize')->whereNumber('period');
+        Route::get('/{period}/results',   [TeacherEvaluationResultController::class, 'index'])->name('results')->whereNumber('period');
+        Route::post('/{period}/release', [TeacherEvaluationReleaseController::class, 'store'])->name('release')->whereNumber('period');
+        Route::get('/{period}/results/{result}',                      [TeacherEvaluationResultController::class, 'show'])->name('results.show')->whereNumber(['period', 'result']);
+        Route::post('/{period}/results/{result}/comments/{handle}', [TeacherEvaluationResultController::class, 'moderate'])->name('results.comments')->whereNumber(['period', 'result'])->where('handle', '[A-Za-z0-9]+');
+        Route::post('/{period}/results/{result}/remarks/draft',       [TeacherEvaluationResultController::class, 'draftRemarks'])->name('results.remarks.draft')->whereNumber(['period', 'result']);
+        Route::put('/{period}/results/{result}/remarks',              [TeacherEvaluationResultController::class, 'saveRemarks'])->name('results.remarks.save')->whereNumber(['period', 'result']);
+        Route::post('/{period}/results/{result}/remarks/approve',     [TeacherEvaluationResultController::class, 'approveRemarks'])->name('results.remarks.approve')->whereNumber(['period', 'result']);
+        Route::get('/{period}/reports/result/{result}',            [TeacherEvaluationReportController::class, 'result'])->name('reports.result')->whereNumber(['period', 'result']);
+        Route::get('/{period}/reports/summary/{teacher}',          [TeacherEvaluationReportController::class, 'summary'])->name('reports.summary')->whereNumber(['period', 'teacher']);
+        Route::get('/{period}/reports/consolidated/{format}',      [TeacherEvaluationReportController::class, 'consolidated'])->name('reports.consolidated')->whereNumber('period')->where('format', 'pdf|xlsx');
+        Route::get('/{period}/reports/summary-xlsx',               [TeacherEvaluationReportController::class, 'summaryXlsx'])->name('reports.summary-xlsx')->whereNumber('period');
+        Route::get('/{period}/reports/completion/{format}',        [TeacherEvaluationReportController::class, 'completion'])->name('reports.completion')->whereNumber('period')->where('format', 'pdf|xlsx');
+    });
+
+// Teachers: own released results. AUHs: released results of their unit.
+Route::middleware(['auth', 'permission:cid.teacher-eval.view-own'])
+    ->prefix('my-evaluations')->name('my-evaluations.')
+    ->group(function () {
+        Route::get('/',                [MyTeacherEvaluationController::class, 'index'])->name('index');
+        Route::get('/{period}',        [MyTeacherEvaluationController::class, 'show'])->name('show')->whereNumber('period');
+        Route::get('/{period}/pdf',    [MyTeacherEvaluationController::class, 'pdf'])->name('pdf')->whereNumber('period');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.view-unit'])
+    ->prefix('unit-evaluations')->name('unit-evaluations.')
+    ->group(function () {
+        Route::get('/',                                [UnitTeacherEvaluationController::class, 'index'])->name('index');
+        Route::get('/{period}',                        [UnitTeacherEvaluationController::class, 'show'])->name('show')->whereNumber('period');
+        Route::get('/{period}/results/{result}/pdf',   [UnitTeacherEvaluationController::class, 'result'])->name('result')->whereNumber(['period', 'result']);
+        Route::get('/{period}/consolidated/pdf',       [UnitTeacherEvaluationController::class, 'consolidated'])->name('consolidated')->whereNumber('period');
+    });
+
+Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
+    ->prefix('cid/teacher-evaluation-forms')->name('cid.teacher-evaluation-forms.')
+    ->group(function () {
+        Route::get('/',                          [TeacherEvaluationFormController::class, 'index'])->name('index');
+        Route::get('/{form}',                    [TeacherEvaluationFormController::class, 'show'])->name('show')->whereNumber('form');
+        Route::post('/{form}/clone',             [TeacherEvaluationFormController::class, 'clone'])->name('clone')->whereNumber('form');
+        Route::put('/{form}/sections/{section}', [TeacherEvaluationFormController::class, 'section'])->name('section')->whereNumber(['form', 'section']);
+        Route::put('/{form}/items/{item}',       [TeacherEvaluationFormController::class, 'updateItem'])->name('item.update')->whereNumber(['form', 'item']);
+        Route::post('/{form}/sections/{section}/items', [TeacherEvaluationFormController::class, 'addItem'])->name('item.add')->whereNumber(['form', 'section']);
+        Route::delete('/{form}/items/{item}',    [TeacherEvaluationFormController::class, 'removeItem'])->name('item.remove')->whereNumber(['form', 'item']);
+        Route::post('/{form}/publish',           [TeacherEvaluationFormController::class, 'publish'])->name('publish')->whereNumber('form');
     });
