@@ -202,7 +202,7 @@ class GradingSubcategoryQuarterTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_quarter_option_blocked_when_quarter_has_assessments(): void
+    public function test_quarter_option_blocked_when_quarter_has_plotted_assessments(): void
     {
         $teacher = User::factory()->create();
         $default = $this->option();
@@ -218,6 +218,7 @@ class GradingSubcategoryQuarterTest extends TestCase
             'assessment_type' => 'formative',
             'assessment_number' => 1,
             'title' => 'Quiz 1',
+            'activity_date' => '2026-10-08',
             'max_score' => 10,
             'sort_order' => 0,
         ]);
@@ -229,6 +230,36 @@ class GradingSubcategoryQuarterTest extends TestCase
             ->assertStatus(422);
 
         $this->assertSame($default->id, $quarter->fresh()->grading_option_id);
+    }
+
+    public function test_quarter_option_change_clears_blank_unplotted_assessments(): void
+    {
+        $teacher = User::factory()->create();
+        $default = $this->option();
+        $cat = GradingCategory::create(['grading_option_id' => $default->id, 'name' => 'All', 'code' => 'AL', 'weight' => 1.0, 'max_assessments' => 5, 'sort_order' => 0]);
+        $other = $this->option();
+        GradingCategory::create(['grading_option_id' => $other->id, 'name' => 'All', 'code' => 'AL', 'weight' => 1.0, 'max_assessments' => 5, 'sort_order' => 0]);
+
+        $record = $this->record($teacher, $default);
+        $quarter = ClassRecordQuarter::create(['class_record_id' => $record->id, 'quarter' => 1, 'grading_option_id' => $default->id, 'is_locked' => false]);
+        $blank = ClassRecordAssessment::create([
+            'class_record_quarter_id' => $quarter->id,
+            'grading_category_id' => $cat->id,
+            'assessment_type' => 'formative',
+            'assessment_number' => 1,
+            'title' => 'FA1',
+            'max_score' => 25,
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs($teacher)
+            ->putJson(route('class-records.quarters.grading-option', ['classRecord' => $record->id, 'q' => 1]), [
+                'grading_option_id' => $other->id,
+            ])
+            ->assertOk();
+
+        $this->assertSame($other->id, $quarter->fresh()->grading_option_id);
+        $this->assertDatabaseMissing('class_record_assessments', ['id' => $blank->id]);
     }
 
     public function test_non_owner_cannot_change_quarter_option(): void

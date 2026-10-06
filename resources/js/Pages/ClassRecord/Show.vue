@@ -839,6 +839,12 @@ const currentHasAssessments = computed(() =>
   (currentQuarterData.value?.assessments?.length ?? 0) > 0
 )
 
+// Blank placeholder rows (no plotted date) don't block a grading-option change;
+// the server clears them and still rejects when scores exist.
+const currentHasPlottedAssessments = computed(() =>
+  (currentQuarterData.value?.assessments ?? []).some(a => (a.activity_dates?.length ?? 0) > 0)
+)
+
 const quartersWithAssessments = computed(() =>
   (props.classRecord.quarters ?? [])
     .filter(q => q.quarter !== activeQuarter.value && (q.assessments?.length ?? 0) > 0)
@@ -1463,8 +1469,8 @@ async function saveQuarterOption() {
               <span class="text-slate-400">· weights total {{ Math.round(currentLeafCategories.reduce((s, c) => s + Number(c.weight || 0), 0) * 100) }}%</span>
             </div>
             <AppButton v-if="!isLocked && !isReadOnly" variant="secondary" size="sm"
-              :disabled="currentHasAssessments"
-              :title="currentHasAssessments ? 'Clear this quarter\'s assessments before changing its grading option' : ''"
+              :disabled="currentHasPlottedAssessments"
+              :title="currentHasPlottedAssessments ? 'Clear this quarter\'s assessments before changing its grading option' : ''"
               @click="openQuarterOptionModal">
               <Cog6ToothIcon class="h-3.5 w-3.5" /> Change Q{{ activeQuarter }} Grading Option
             </AppButton>
