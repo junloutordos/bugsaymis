@@ -151,7 +151,7 @@ const validateField = (field) => {
         const [y, m, d] = form.date_start.split('-').map(Number)
         const picked = new Date(y, m - 1, d)
         const minD   = new Date(minEventDate.value)
-        if (picked < minD) fieldErrors.date_start = 'Event date must be at least 3 days from today.'
+        if (picked < minD) fieldErrors.date_start = 'Event date must be at least 2 days from today.'
       }
       if (form.date_start && form.date_end) {
         fieldErrors.date_end = (new Date(form.date_end) < new Date(form.date_start)) ? 'End date cannot be before start date' : '';
@@ -254,10 +254,10 @@ const openModal = (req = null) => {
 
 const closeModal = () => { showModal.value = false; editingRequest.value = null; form.reset(); };
 
-// Layer 1: min date for event date pickers — today + 3 days
+// Layer 1: min date for event date pickers — today + 2 days
 const minEventDate = computed(() => {
   const d = new Date()
-  d.setDate(d.getDate() + 3)
+  d.setDate(d.getDate() + 2)
   return d.toISOString().slice(0, 10)
 })
 
@@ -345,8 +345,8 @@ function openPinModal() {
   if (form.date_start) {
     const [y, m, d] = form.date_start.split('-').map(Number)
     const picked = new Date(y, m - 1, d)
-    const minD   = new Date(); minD.setDate(minD.getDate() + 3); minD.setHours(0, 0, 0, 0)
-    if (picked < minD) { Swal.fire('Filing Not Allowed', 'Facility requests must be filed at least 3 days before the event date.', 'error'); return }
+    const minD   = new Date(); minD.setDate(minD.getDate() + 2); minD.setHours(0, 0, 0, 0)
+    if (picked < minD) { Swal.fire('Filing Not Allowed', 'Facility requests must be filed at least 2 days before the event date.', 'error'); return }
   }
   showSubmitPin.value = true
 }
@@ -372,9 +372,9 @@ const submit = () => {
   if (form.date_start) {
     const [y, m, d] = form.date_start.split('-').map(Number)
     const picked = new Date(y, m - 1, d)
-    const minD   = new Date(); minD.setDate(minD.getDate() + 3); minD.setHours(0, 0, 0, 0)
+    const minD   = new Date(); minD.setDate(minD.getDate() + 2); minD.setHours(0, 0, 0, 0)
     if (picked < minD) {
-      Swal.fire('Filing Not Allowed', 'Facility requests must be filed at least 3 days before the event date.', 'error')
+      Swal.fire('Filing Not Allowed', 'Facility requests must be filed at least 2 days before the event date.', 'error')
       return
     }
   }

@@ -795,7 +795,7 @@ code { font-family: DejaVu Sans Mono, Courier New, monospace; font-size: 7.5pt; 
       <div class="task-title">Filing a request</div>
       <ol>
         <li>Go to <strong>IT Job Requests → New Request</strong>, describe the issue, and submit.</li>
-        <li>For Technical Assistance on Events, file at least 3 days in advance — late requests may not be accommodated.</li>
+        <li>For Technical Assistance on Events, file at least 2 days in advance — late requests may not be accommodated.</li>
         <li>MIS assesses and assigns priority; you'll be notified as it's actioned.</li>
         <li>Rate the service via CSM feedback once resolved.</li>
       </ol>
@@ -818,7 +818,7 @@ code { font-family: DejaVu Sans Mono, Courier New, monospace; font-size: 7.5pt; 
       <div class="task-title">Filing a request</div>
       <ol>
         <li>Choose the relevant request type and submit with your details and preferred date/time.</li>
-        <li>Facility and Vehicle requests need at least 3 days' advance filing.</li>
+        <li>Facility requests need at least 2 days' and Vehicle requests at least 3 days' advance filing.</li>
         <li>Track approval stages; printed forms carry a QR verification code.</li>
       </ol>
     </div>
@@ -1115,7 +1115,7 @@ code { font-family: DejaVu Sans Mono, Courier New, monospace; font-size: 7.5pt; 
   <div class="diagram">
     <table class="diagram-row">
       <tr>
-        <td><div class="diagram-title">1. You File</div><div class="diagram-note">Describe the issue; 3-day advance rule for event support</div></td>
+        <td><div class="diagram-title">1. You File</div><div class="diagram-note">Describe the issue; 2-day advance rule for event support</div></td>
         <td class="arrow">→</td>
         <td><div class="diagram-title">2. Division Chief Approves</div><div class="diagram-note">First-stage review</div></td>
         <td class="arrow">→</td>

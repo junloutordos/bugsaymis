@@ -214,7 +214,7 @@ return [
         'route'    => 'facility-requests.index',
         'audience' => ['All employees', 'Division chiefs', 'GSU', 'FAD', 'Campus Director'],
         'overview' => [
-            'A facility request reserves a venue for an activity. It is approved in order by your Division Chief, GSU, FAD and the Campus Director. File at least 3 days ahead. If the event needs IT technical assistance, the request can create an IT job request for you.',
+            'A facility request reserves a venue for an activity. It is approved in order by your Division Chief, GSU, FAD and the Campus Director. File at least 2 days ahead. If the event needs IT technical assistance, the request can create an IT job request for you.',
         ],
         'flow' => ['You file', 'Division Chief approves', 'GSU approves', 'FAD reviews', 'Campus Director approves'],
         'tasks' => [

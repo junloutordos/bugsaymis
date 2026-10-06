@@ -24,7 +24,7 @@ return [
                 'steps' => [
                     'Open IT Job Requests and choose + New Request.',
                     'Select the request type, then give it a title, describe the problem in the description, and set the urgency. MIS may adjust the final priority based on workload.',
-                    'For technical assistance at an event, enter the date of the event. File at least 3 days ahead; later requests may not be accommodated.',
+                    'For technical assistance at an event, enter the date of the event. File at least 2 days ahead; later requests may not be accommodated.',
                     'Save. The request goes to your Division Chief for approval, and MIS personnel are assigned by workload afterwards.',
                 ],
             ],

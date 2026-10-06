@@ -182,7 +182,7 @@ const modules = [
     permissions: ['it.view', 'it.manage'],
     description: 'Technical assistance requests with 3-stage approval (Division Chief → OCD → MIS). Priority queue system, MIS assessment modal, PDF generation, CSM feedback integration.',
     workflow: 'Submit → DC approve → OCD approve → MIS assess → MIS acts → User confirms → CSM rating',
-    rules: ['Technical Assistance on Events: 3-day filing rule', 'Priority: urgent > high > normal > low'],
+    rules: ['Technical Assistance on Events: 2-day filing rule', 'Priority: urgent > high > normal > low'],
   },
   {
     name: 'Document Tracking',
@@ -230,9 +230,9 @@ const modules = [
     controller: 'VehicleRequestController, FacilityRequestController, ServiceRequestController, MessengerialController',
     models: ['VehicleRequest', 'FacilityRequest', 'ServiceRequest', 'MessengerialRequest'],
     permissions: ['vehicles.view', 'facilities.view'],
-    description: 'Campus service requests with approval workflows. Facility and vehicle requests require 3-day advance filing. Messengerial has transmittal slip PDF.',
+    description: 'Campus service requests with approval workflows. Facility requests require 2-day and vehicle requests 3-day advance filing. Messengerial has transmittal slip PDF.',
     workflow: 'Request → DC approve → OCD/FAD approve → fulfillment',
-    rules: ['Facility/Vehicle: 3-day minimum advance filing', 'Messengerial: signature on transmittal (not in "Received By")'],
+    rules: ['Facility: 2-day, Vehicle: 3-day minimum advance filing', 'Messengerial: signature on transmittal (not in "Received By")'],
   },
   {
     name: 'Chat',
