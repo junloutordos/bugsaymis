@@ -34,7 +34,7 @@
 2. **Student with no open period / zero tasks:** portal shows an empty state, not 404/500 — Task 5.
 3. **Teacher with 1–4 respondents:** comments hidden from teacher, AUH and PDFs, still visible to the CID — Tasks 8 and 10.
 4. **Double submit / submit after close / another student's task:** exactly one response; 403/404 otherwise — Task 5.
-5. **Teacher reassigned or student withdrawn mid-period, and a teacher-subject with zero responses:** Sync keeps submitted tasks, removes only stale pending ones, never duplicates; results skip groups with no responses (no divide-by-zero) — Tasks 3 and 8.
+5. **Teacher reassigned or student withdrawn mid-period, and a teacher-subject with zero responses:** Sync keeps submitted tasks, removes only stale pending ones, never duplicates (including one teacher with parallel Science Core classes); classes with an empty roster are listed in Monitoring; results skip groups with no responses (no divide-by-zero) — Tasks 3 and 8.
 6. **Release after moderation edit / released results vs recompute:** released rows are frozen against recompute; re-release bumps `release_version`; one teacher's mail failure never blocks others — Task 11.
 
 ## File Structure
@@ -950,7 +950,7 @@ Claude-Session: https://claude.ai/code/session_01BSuvABTjqeH3SeHEMmACqZ"
 
 **Interfaces:**
 - Consumes: models (Task 1)
-- Produces: `TaskGenerationService::generate(Period $period): array{created:int, removed:int, updated:int}`; permissions `cid.teacher-eval.manage`, `cid.teacher-eval.view-unit`, `cid.teacher-eval.view-own`.
+- Produces: `TaskGenerationService::generate(Period $period): array{created:int, removed:int, updated:int}`, `TaskGenerationService::emptyAssignments(Period $period): array<array{teacher:?string,subject:?string,section:?string}>`; permissions `cid.teacher-eval.manage`, `cid.teacher-eval.view-unit`, `cid.teacher-eval.view-own`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1081,6 +1081,96 @@ class TaskGenerationTest extends TestCase
 
         $this->assertSame(['created' => 0, 'removed' => 0, 'updated' => 0], $result);
     }
+
+    private function roster($teacher, $subject, $section, array $studentIds): void
+    {
+        $record = ClassRecord::create([
+            'subject_id' => $subject->id, 'section_id' => $section->id, 'teacher_id' => $teacher->id,
+            'school_year_id' => $this->sy()->id, 'school_year' => '2025-2026', 'subject_name' => $subject->name, 'status' => 'draft',
+        ]);
+        $quarterId = DB::table('class_record_quarters')->insertGetId([
+            'class_record_id' => $record->id, 'quarter' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach ($studentIds as $i => $sid) {
+            DB::table('class_record_students')->insert([
+                'class_record_quarter_id' => $quarterId, 'student_id' => $sid, 'family_name' => 'L', 'given_name' => 'F',
+                'sex' => 'M', 'sequence_number' => $i + 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+    }
+
+    public function test_science_core_parallel_classes_only_reach_their_own_roster(): void
+    {
+        $ids = $this->enroll($this->section('Emerald', 11), 4);
+        $subject = $this->subject('Biology 3 Level 2', 'science_core', 11);
+        $sci1 = $this->section('SCI-BIO3L2-G11-1', 11);
+        $sci2 = $this->section('SCI-BIO3L2-G11-2', 11);
+        $one = $this->teacher('Teacher One');
+        $two = $this->teacher('Teacher Two');
+        $this->teach($one, $subject, $sci1);
+        $this->teach($two, $subject, $sci2);
+        $this->roster($one, $subject, $sci1, [$ids[0], $ids[1]]);
+        $this->roster($two, $subject, $sci2, [$ids[2], $ids[3]]);
+
+        app(TaskGenerationService::class)->generate($this->period());
+
+        $this->assertSame(4, Task::count());
+        $this->assertEqualsCanonicalizing([$ids[0], $ids[1]], Task::where('teacher_id', $one->id)->pluck('student_id')->all());
+        $this->assertEqualsCanonicalizing([$ids[2], $ids[3]], Task::where('teacher_id', $two->id)->pluck('student_id')->all());
+        $this->assertSame(11, (int) Task::first()->grade_level);
+    }
+
+    public function test_one_teacher_with_two_parallel_science_core_classes_never_doubles_a_student_up(): void
+    {
+        $ids = $this->enroll($this->section('Emerald', 11), 4);
+        $subject = $this->subject('Biology 3 Level 2', 'science_core', 11);
+        $sci1 = $this->section('SCI-BIO3L2-G11-1', 11);
+        $sci2 = $this->section('SCI-BIO3L2-G11-2', 11);
+        $teacher = $this->teacher();
+        $this->teach($teacher, $subject, $sci1);
+        $this->teach($teacher, $subject, $sci2);
+        $this->roster($teacher, $subject, $sci1, [$ids[0], $ids[1]]);
+        $this->roster($teacher, $subject, $sci2, [$ids[2], $ids[3]]);
+
+        app(TaskGenerationService::class)->generate($this->period());
+
+        $this->assertSame(4, Task::count());
+        $this->assertSame(4, Task::distinct()->count('student_id'));
+    }
+
+    public function test_a_student_in_a_homeroom_subject_and_a_science_core_class_gets_a_task_for_each(): void
+    {
+        $homeroom = $this->section('Emerald', 11);
+        [$sid] = $this->enroll($homeroom, 1);
+        $this->teach($this->teacher('Homeroom Teacher'), $this->subject('Statistics', 'lecture', 11), $homeroom);
+        $subject = $this->subject('Physics 3 Level 2', 'science_core', 11);
+        $sci = $this->section('SCI-PHY3L2-G11-1', 11);
+        $physics = $this->teacher('Physics Teacher');
+        $this->teach($physics, $subject, $sci);
+        $this->roster($physics, $subject, $sci, [$sid]);
+
+        app(TaskGenerationService::class)->generate($this->period());
+
+        $this->assertSame(2, Task::where('student_id', $sid)->count());
+    }
+
+    public function test_empty_assignments_lists_classes_whose_roster_produced_no_tasks(): void
+    {
+        $subject = $this->subject('Chemistry 3 Level 2', 'science_core', 11);
+        $sci = $this->section('SCI-CHEM3L2-G11-1', 11);
+        $this->teach($this->teacher('Chem Teacher'), $subject, $sci); // no class record / roster yet
+        $homeroom = $this->section('Emerald');
+        $this->enroll($homeroom, 1);
+        $this->teach($this->teacher('Regular Teacher'), $this->subject('Biology 4'), $homeroom);
+        $period = $this->period();
+        $svc = app(TaskGenerationService::class);
+        $svc->generate($period);
+
+        $this->assertSame(
+            [['teacher' => 'Chem Teacher', 'subject' => 'Chemistry 3 Level 2', 'section' => 'SCI-CHEM3L2-G11-1']],
+            $svc->emptyAssignments($period),
+        );
+    }
 }
 ```
 
@@ -1164,6 +1254,26 @@ class TaskGenerationService
         return compact('created', 'removed', 'updated');
     }
 
+    /**
+     * Teaching loads that produced no tasks (typically an elective / science-core class whose
+     * class-record roster is empty). Surfaced in Monitoring so the CID can chase the roster.
+     *
+     * @return array<int, array{teacher:?string, subject:?string, section:?string}>
+     */
+    public function emptyAssignments(Period $period): array
+    {
+        $withTasks = Task::where('period_id', $period->id)->whereNotNull('load_assignment_id')
+            ->distinct()->pluck('load_assignment_id')->all();
+
+        return LoadAssignment::query()
+            ->where('assignment_type', 'teaching')->where('academic_term_id', $period->academic_term_id)
+            ->whereNotNull('subject_id')->whereNotNull('user_id')
+            ->whereNotIn('id', $withTasks)
+            ->with(['faculty:id,name', 'subject:id,name', 'section:id,sectionname'])->get()
+            ->map(fn ($a) => ['teacher' => $a->faculty?->name, 'subject' => $a->subject?->name, 'section' => $a->section?->sectionname])
+            ->sortBy(fn ($r) => ($r['teacher'] ?? '').'|'.($r['subject'] ?? ''))->values()->all();
+    }
+
     private function roster(LoadAssignment $a, Period $period): Collection
     {
         $query = DB::table('student_enrollments as se')
@@ -1172,7 +1282,9 @@ class TaskGenerationService
 
         if ($this->isCrossSection($a)) {
             // Electives / science-core: the teacher's own class-record roster is the source of truth.
-            // Matched on subject + teacher (not section) because legacy elective loads can have a NULL section.
+            // Science Core has parallel classes of one subject (synthetic SCI-<code>-<n> sections), so when the
+            // load has a section the class record must be that section's; only a legacy record whose
+            // section_id is still NULL (pre-backfill electives) matches on subject + teacher alone.
             $query->whereIn('se.student_id', function ($sub) use ($a, $period) {
                 $sub->select('crs.student_id')
                     ->from('class_record_students as crs')
@@ -1181,6 +1293,9 @@ class TaskGenerationService
                     ->where('cr.subject_id', $a->subject_id)
                     ->where('cr.teacher_id', $a->user_id)
                     ->where('cr.school_year_id', $period->school_year_id)
+                    ->when($a->section_id, fn ($q) => $q->where(
+                        fn ($w) => $w->where('cr.section_id', $a->section_id)->orWhereNull('cr.section_id')
+                    ))
                     ->where('crs.is_active', true)
                     ->whereNotNull('crs.student_id');
             });
@@ -3009,7 +3124,7 @@ class MonitoringTest extends TestCase
 
         $this->actingAs($this->viewerWith(['cid.teacher-eval.manage']))
             ->getJson(route('cid.teacher-evaluations.monitoring', $this->period))
-            ->assertOk()->assertJsonStructure(['overview' => ['counts', 'by_grade', 'by_day'], 'matrix', 'pending']);
+            ->assertOk()->assertJsonStructure(['overview' => ['counts', 'by_grade', 'by_day'], 'matrix', 'pending', 'empty_assignments']);
     }
 
     public function test_task_must_belong_to_the_period_in_the_url(): void
@@ -3170,12 +3285,13 @@ use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Task;
 use App\Services\AuditLogger;
 use App\Services\TeacherEvaluation\MonitoringService;
+use App\Services\TeacherEvaluation\TaskGenerationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TeacherEvaluationMonitoringController extends Controller
 {
-    public function __construct(private MonitoringService $monitoring) {}
+    public function __construct(private MonitoringService $monitoring, private TaskGenerationService $tasks) {}
 
     public function data(Period $period): JsonResponse
     {
@@ -3183,6 +3299,7 @@ class TeacherEvaluationMonitoringController extends Controller
             'overview' => $this->monitoring->overview($period),
             'matrix' => $this->monitoring->matrix($period),
             'pending' => $this->monitoring->pendingStudents($period),
+            'empty_assignments' => $this->tasks->emptyAssignments($period),
         ]);
     }
 
@@ -3249,7 +3366,7 @@ const props = defineProps({ period: Object })
 const PER_PAGE = 15
 
 const loading = ref(true)
-const data = ref({ overview: { counts: {}, by_grade: [], by_day: [] }, matrix: [], pending: [] })
+const data = ref({ overview: { counts: {}, by_grade: [], by_day: [] }, matrix: [], pending: [], empty_assignments: [] })
 const view = ref('pending') // pending | matrix
 const search = ref('')
 const grade = ref('')
@@ -3305,6 +3422,14 @@ async function confirmExcuse() {
 
 <template>
   <div class="space-y-5">
+    <div v-if="data.empty_assignments.length" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      <p class="font-medium">{{ data.empty_assignments.length }} class(es) have no students to evaluate</p>
+      <p class="mt-0.5 text-amber-800">Electives and Science Core follow the teacher's class-record roster. Ask the teacher to complete the roster, then use “Sync students”.</p>
+      <ul class="mt-2 space-y-0.5">
+        <li v-for="(a, i) in data.empty_assignments" :key="i">{{ a.teacher }} — {{ a.subject }}<span v-if="a.section" class="text-amber-700"> ({{ a.section }})</span></li>
+      </ul>
+    </div>
+
     <div class="grid gap-4 lg:grid-cols-2">
       <div class="rounded-xl border border-slate-200 bg-white p-4">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Completion by grade level</h3>
