@@ -1299,7 +1299,16 @@ class ClassRecordAssessmentController extends Controller
                 ->reject(fn ($date) => $date === $deletionRequest->activity_date->toDateString())
                 ->values()
                 ->all();
-            $assessment->syncActivityDates($remainingDates);
+            $hasScores = ClassRecordScore::where('class_record_assessment_id', $assessment->id)
+                ->whereNotNull('score')->exists();
+
+            // Removing an assessment's only date must not strand an empty,
+            // undated shell that still counts as an assessment in the quarter.
+            if (empty($remainingDates) && ! $hasScores) {
+                $assessment->delete();
+            } else {
+                $assessment->syncActivityDates($remainingDates);
+            }
         } elseif ($assessment) {
             $assessment->delete();
         }

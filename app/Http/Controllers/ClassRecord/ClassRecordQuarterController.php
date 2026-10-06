@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordAssessment;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\ClassRecordScore;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\StanineLookup;
 use App\Services\ClassRecord\ClassRecordExcelService;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ClassRecordQuarterController extends Controller
@@ -111,16 +113,30 @@ class ClassRecordQuarterController extends Controller
         abort_unless($option->appliesToQuarter($q), 422, "This grading option does not apply to Quarter {$q}.");
 
         // Changing the option re-defines the categories that assessments/scores
-        // hang off — block while this quarter still has assessments so nothing
-        // is silently orphaned. The teacher must clear them first.
-        $hasAssessments = ClassRecordAssessment::where('class_record_quarter_id', $quarter->id)->exists();
-        abort_if(
-            $hasAssessments,
-            422,
-            'This quarter already has assessments under the current grading option. Clear this quarter\'s assessments before changing its grading option.',
+        // hang off — block while this quarter still has real work (a plotted
+        // date or an entered score) so nothing is silently orphaned. Blank
+        // placeholder rows (no date, no scores) carry nothing and are cleared.
+        $assessments = ClassRecordAssessment::with('dates')
+            ->where('class_record_quarter_id', $quarter->id)
+            ->get();
+        $scored = ClassRecordScore::whereIn('class_record_assessment_id', $assessments->pluck('id'))
+            ->whereNotNull('score')
+            ->pluck('class_record_assessment_id')
+            ->flip();
+        $blank = $assessments->reject(
+            fn ($a) => $scored->has($a->id) || $a->activityDateStrings()->isNotEmpty()
         );
 
-        $quarter->update(['grading_option_id' => $option->id]);
+        abort_if(
+            $blank->count() < $assessments->count(),
+            422,
+            'This quarter already has plotted or scored assessments under the current grading option. Clear this quarter\'s assessments before changing its grading option.',
+        );
+
+        DB::transaction(function () use ($blank, $quarter, $option) {
+            ClassRecordAssessment::whereIn('id', $blank->pluck('id'))->delete();
+            $quarter->update(['grading_option_id' => $option->id]);
+        });
 
         return response()->json([
             'message' => "Quarter {$q} grading option updated.",

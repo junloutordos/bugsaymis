@@ -348,6 +348,30 @@ class ClassRecordAssessmentDeletionTest extends TestCase
         ]);
     }
 
+    public function test_approving_removal_of_the_only_date_deletes_the_assessment_instead_of_leaving_an_undated_shell(): void
+    {
+        $teacher = User::factory()->create();
+        $acidaa = $this->makeAcidaaUser();
+        $quarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $this->makeSubject());
+        $assessment = $this->makeAssessment($quarter, 1, 'FA1', '2026-09-09');
+        $assessment->syncActivityDates(['2026-09-09']);
+
+        $this->actingAs($teacher)
+            ->postJson(route('class-records.assessments.request-deletion', [
+                'classRecord' => $quarter->class_record_id, 'q' => 1, 'assessment' => $assessment->id,
+            ]), ['reason' => 'Need to change grading option.', 'activity_date' => '2026-09-09'])
+            ->assertOk();
+
+        $deletionRequest = ClassRecordAssessmentDeletionRequest::where('class_record_assessment_id', $assessment->id)->firstOrFail();
+
+        $this->actingAs($acidaa)
+            ->postJson(route('approvals.approve', ['type' => 'assessment_deletion_requests', 'id' => $deletionRequest->id]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('class_record_assessments', ['id' => $assessment->id]);
+        $this->assertSame('approved', $deletionRequest->fresh()->status);
+    }
+
     public function test_non_acidaa_user_cannot_approve_a_deletion_request(): void
     {
         $teacher = User::factory()->create();
