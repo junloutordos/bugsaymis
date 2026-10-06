@@ -2859,6 +2859,7 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
 
     // Students
     Route::get('/class-records/{classRecord}/quarters/{q}/students/from-enrollment', [\App\Http\Controllers\ClassRecord\ClassRecordStudentController::class, 'fromEnrollment'])->name('class-records.students.from-enrollment');
+    Route::put('/class-records/{classRecord}/cross-grade', [\App\Http\Controllers\ClassRecord\ClassRecordStudentController::class, 'setCrossGrade'])->name('class-records.cross-grade');
     Route::get('/class-records/{classRecord}/quarters/{q}/students/candidates', [\App\Http\Controllers\ClassRecord\ClassRecordStudentController::class, 'candidates'])->name('class-records.students.candidates');
     Route::get('/class-records/{classRecord}/quarters/{q}/students',          [\App\Http\Controllers\ClassRecord\ClassRecordStudentController::class, 'index'])->name('class-records.students.index');
     Route::post('/class-records/{classRecord}/quarters/{q}/students',         [\App\Http\Controllers\ClassRecord\ClassRecordStudentController::class, 'upsert'])->name('class-records.students.upsert');

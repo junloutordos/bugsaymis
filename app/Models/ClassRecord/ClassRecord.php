@@ -23,6 +23,7 @@ class ClassRecord extends Model
         'school_year',
         'subject_name',
         'category_label',
+        'allow_cross_grade',
         'year_level_section',
         'status',
         'submitted_at',
@@ -38,6 +39,7 @@ class ClassRecord extends Model
     protected $casts = [
         'subject_id' => 'integer',
         'section_id' => 'integer',
+        'allow_cross_grade' => 'boolean',
         'submitted_at' => 'datetime',
         'auh_checked_at' => 'datetime',
         'checked_at' => 'datetime',

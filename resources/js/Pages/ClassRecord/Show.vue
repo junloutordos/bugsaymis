@@ -1654,6 +1654,7 @@ async function saveQuarterOption() {
             :previous-grades="{}"
             :is-locked="isLocked || isReadOnly"
             :subject-type="classRecord.subject?.subject_type ?? null"
+            :allow-cross-grade="!!classRecord.allow_cross_grade"
             :section-id="classRecord.section_id ?? null"
             :siblings="props.siblings"
             :owned-subject-ids="ownedSubjectIds"

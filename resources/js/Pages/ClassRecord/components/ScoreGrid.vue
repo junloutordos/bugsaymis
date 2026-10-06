@@ -28,6 +28,7 @@ const props = defineProps({
   gradingScheme:   { type: String,  default: 'legacy' },
   isLocked:        { type: Boolean, default: false },
   subjectType:     { type: String,  default: null },
+  allowCrossGrade: { type: Boolean, default: false },
   sectionId:       { type: Number,  default: null },
   siblings:        { type: Array,   default: () => [] },
   // On a shared (e.g. PEHM) record, the subject_id(s) the CURRENT user owns —
@@ -862,8 +863,10 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
     :quarter="quarterNumber"
     :initial-students="students"
     :subject-type="subjectType"
+    :allow-cross-grade="allowCrossGrade"
     :section-id="sectionId"
     :siblings="siblings"
+    @cross-grade-changed="emit('reload')"
     @close="showStudentsModal = false"
     @saved="onStudentsSaved"
   />
