@@ -24,6 +24,8 @@ const props = defineProps({
   gradingOption:   { type: Object,  required: true },    // { categories: [...] }
   stanineLookup:   { type: Array,   required: true },
   previousGrades:  { type: Object,  default: () => ({}) }, // { studentId: runningGrade }
+  // 'v2' = CIM 4.6 Rev 2 cumulative grading (SY 2026-2027+); 'legacy' = stanine GE + 2dp running grade.
+  gradingScheme:   { type: String,  default: 'legacy' },
   isLocked:        { type: Boolean, default: false },
   subjectType:     { type: String,  default: null },
   sectionId:       { type: Number,  default: null },
@@ -203,6 +205,34 @@ async function loadScores() {
 onMounted(loadScores)
 watch(() => props.quarterData?.id, loadScores)
 
+// The previous quarter's Final Grade per student (the ⅓ term for Q2–Q4), taken from the
+// server's cumulative computation so the grid can never drift from the PDF/Excel export.
+const previousFinals = ref({}) // { quarter-student row id: previous Final Grade }
+
+async function loadPreviousFinals() {
+  previousFinals.value = {}
+  if (props.quarterNumber <= 1 || props.isComplianceMode || !props.quarterData) return
+  try {
+    const { data } = await axios.get(
+      route('class-records.quarters.grades', { classRecord: props.classRecordId, q: props.quarterNumber - 1 })
+    )
+    const byMaster = {}
+    for (const s of data.students ?? []) {
+      if (s.masterStudentId != null && s.runningGrade != null) byMaster[s.masterStudentId] = Number(s.runningGrade)
+    }
+    const map = {}
+    for (const st of students.value) {
+      if (st.student_id != null && byMaster[st.student_id] != null) map[st.id] = byMaster[st.student_id]
+    }
+    previousFinals.value = map
+  } catch (err) {
+    console.error('Failed to load previous quarter grades', err)
+  }
+}
+
+onMounted(loadPreviousFinals)
+watch(() => [props.quarterData?.id, props.quarterNumber], loadPreviousFinals)
+
 function scoreKey(studentId, assessmentId) {
   return `${studentId}_${assessmentId}`
 }
@@ -343,13 +373,14 @@ const computedGrades = computed(() => {
       continue
     }
 
-    const prevGrade = props.previousGrades[sid] ?? null
+    const prevGrade = props.previousGrades[sid] ?? previousFinals.value[sid] ?? null
     result[sid] = computeStudentGrade(
       catsForComputation,
       scoreMap,
       props.stanineLookup,
       prevGrade,
       props.quarterNumber,
+      props.gradingScheme,
     )
   }
   return result
@@ -476,6 +507,16 @@ function scoreOutOfRange(studentId, assessment) {
 }
 
 const showRunning = computed(() => props.quarterNumber > 1)
+const isV2 = computed(() => props.gradingScheme === 'v2' && !props.isComplianceMode)
+// V2 Q2–Q4: TW% + Current(GE, ×2/3) + Previous(GE, ×1/3) + Final(Sum, GE, Adjectival) = 8 columns
+const v2Cumulative = computed(() => isV2.value && showRunning.value)
+const summaryColspan = computed(() => {
+  if (props.isComplianceMode) return 2
+  if (isV2.value) return showRunning.value ? 8 : 3
+  return showRunning.value ? 6 : 3
+})
+const fmt3 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(3)
+const fmt4 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(4)
 </script>
 
 <template>
@@ -566,7 +607,13 @@ const showRunning = computed(() => props.quarterNumber > 1)
             </th>
 
             <!-- Summary group -->
-            <th :colspan="isComplianceMode ? 2 : (showRunning ? 6 : 3)"
+            <template v-if="v2Cumulative">
+              <th rowspan="2" class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 bg-slate-50 min-w-[52px]">TW%</th>
+              <th colspan="2" class="border border-slate-200 px-2 py-1.5 text-center font-bold text-slate-600 bg-slate-50">Q{{ quarterNumber }}</th>
+              <th colspan="2" class="border border-slate-200 px-2 py-1.5 text-center font-bold text-slate-600 bg-slate-50">Q{{ quarterNumber - 1 }}</th>
+              <th colspan="3" class="border border-slate-200 px-2 py-1.5 text-center font-bold text-emerald-700 bg-emerald-50">Final Grade</th>
+            </template>
+            <th v-else :colspan="summaryColspan"
               class="border border-slate-200 px-2 py-1.5 text-center font-bold text-slate-600 bg-slate-50">
               Summary
             </th>
@@ -592,6 +639,20 @@ const showRunning = computed(() => props.quarterNumber > 1)
             <template v-if="isComplianceMode">
               <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[70px]">Compliance %</th>
               <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[100px]">Remarks</th>
+            </template>
+            <template v-else-if="v2Cumulative">
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[44px]">GE</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[56px]">× 2/3</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[44px]">GE</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[56px]">× 1/3</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[52px]">Sum</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[44px]">GE</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[90px]">Adjectival</th>
+            </template>
+            <template v-else-if="isV2">
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[52px]">TW%</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[44px]">GE</th>
+              <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[90px]">Adjectival</th>
             </template>
             <template v-else>
               <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[52px]">TW%</th>
@@ -690,6 +751,29 @@ const showRunning = computed(() => props.quarterNumber > 1)
                 {{ computedGrades[student.id].remark }}
               </td>
             </template>
+            <template v-else-if="computedGrades[student.id] && v2Cumulative">
+              <td class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-700 bg-indigo-50/50 tabular-nums">
+                {{ (computedGrades[student.id].twPct * 100).toFixed(2) }}%
+              </td>
+              <td class="border border-slate-200 px-2 py-1 text-center text-slate-700 tabular-nums">{{ fmtGE(computedGrades[student.id].gradeEquivalent) }}</td>
+              <td class="border border-slate-200 px-2 py-1 text-center text-slate-500 tabular-nums">{{ fmt4(computedGrades[student.id].currentWeighted) }}</td>
+              <td class="border border-slate-200 px-2 py-1 text-center text-slate-700 tabular-nums">{{ fmtGE(computedGrades[student.id].previousGrade) }}</td>
+              <td class="border border-slate-200 px-2 py-1 text-center text-slate-500 tabular-nums">{{ fmt4(computedGrades[student.id].previousWeighted) }}</td>
+              <td class="border border-slate-200 px-2 py-1 text-center text-slate-700 tabular-nums">{{ fmt3(computedGrades[student.id].average) }}</td>
+              <td class="border border-slate-200 px-2 py-1 text-center font-bold text-slate-800 bg-emerald-50/50 tabular-nums">{{ fmtGE(computedGrades[student.id].runningGrade) }}</td>
+              <td :class="['border border-slate-200 px-2 py-1 text-center text-[11px]', adjectivalColor(computedGrades[student.id].runningAdjectival)]">
+                {{ computedGrades[student.id].runningAdjectival }}
+              </td>
+            </template>
+            <template v-else-if="computedGrades[student.id] && isV2">
+              <td class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-700 bg-indigo-50/50 tabular-nums">
+                {{ (computedGrades[student.id].twPct * 100).toFixed(2) }}%
+              </td>
+              <td class="border border-slate-200 px-2 py-1 text-center font-bold text-slate-800 bg-indigo-50/50 tabular-nums">{{ fmtGE(computedGrades[student.id].gradeEquivalent) }}</td>
+              <td :class="['border border-slate-200 px-2 py-1 text-center text-[11px]', adjectivalColor(computedGrades[student.id].adjectivalEquivalent)]">
+                {{ computedGrades[student.id].adjectivalEquivalent }}
+              </td>
+            </template>
             <template v-else-if="computedGrades[student.id]">
               <td class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-700 bg-indigo-50/50 tabular-nums">
                 {{ (computedGrades[student.id].twPct * 100).toFixed(2) }}%
@@ -718,7 +802,7 @@ const showRunning = computed(() => props.quarterNumber > 1)
               </template>
             </template>
             <template v-else>
-              <td v-for="_ in isComplianceMode ? 2 : (showRunning ? 6 : 3)" :key="_" class="border border-slate-200 px-2 py-1 text-center text-slate-300">—</td>
+              <td v-for="_ in summaryColspan" :key="_" class="border border-slate-200 px-2 py-1 text-center text-slate-300">—</td>
             </template>
           </tr>
         </tbody>

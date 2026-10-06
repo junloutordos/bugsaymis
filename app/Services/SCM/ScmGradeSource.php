@@ -180,6 +180,8 @@ class ScmGradeSource
                 $prev = $result[$row->student_id][$q - 1] ?? null;
                 $result[$row->student_id][$q] = match (true) {
                     $ge === null => null,
+                    $record->gradingScheme() === GradeComputationService::SCHEME_V2
+                        => $this->grader->computeCumulativeGrade($ge, $prev, $q)['finalGrade'],   // CIM 4.6 Rev 2 cumulative + transmuted
                     $q === 1 || $prev === null => $this->grader->truncateGrade($ge),
                     default => $this->grader->truncateGrade(($ge * 2 / 3) + ($prev / 3)),   // same STA-9 truncation as the class record
                 };
@@ -211,6 +213,7 @@ class ScmGradeSource
                 ])->toArray(),
             ]],
             'stanineLookup' => $stanine,
+            'gradingScheme' => $record->gradingScheme(),
             'previousQuarterGrades' => [],
         ]);
 

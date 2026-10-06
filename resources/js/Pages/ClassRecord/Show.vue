@@ -51,6 +51,7 @@ const props = defineProps({
   signoff:            { type: Object,  default: () => ({ stage: 'draft', canAuhCheck: false, canFinalCheck: false }) },
   gradingOptions:     { type: Array, default: () => [] },
   stanineLookup:      { type: Array, default: () => [] },
+  gradingScheme:      { type: String, default: 'legacy' },
   isCurrentSY:        { type: Boolean, default: true },
   currentSYName:      { type: String, default: null },
   sameSubjectRecords: { type: Array, default: () => [] },
@@ -1033,6 +1034,7 @@ const finalGrades        = ref([])
 const finalGradesLoading = ref(false)
 const finalGradesError   = ref(null)
 const finalGradesMode    = ref('numeric')  // 'numeric' | 'compliance' — set from the API response
+const finalGradesScheme  = ref('legacy')   // 'legacy' | 'v2' (CIM 4.6 Rev 2 cumulative) — set from the API response
 
 const allQuartersExist = computed(() =>
   [1, 2, 3, 4].every(q => (props.classRecord.quarters ?? []).some(qt => qt.quarter === q))
@@ -1058,6 +1060,7 @@ async function loadFinalGrades() {
     const { data } = await axios.get(route('class-records.final-grades', props.classRecord.id))
     finalGrades.value = data.students ?? []
     finalGradesMode.value = data.gradingMode ?? 'numeric'
+    finalGradesScheme.value = data.gradingScheme ?? 'legacy'
     if (data.message && !data.students?.length) {
       finalGradesError.value = data.message
     }
@@ -1641,6 +1644,7 @@ async function saveQuarterOption() {
             :quarter-data="currentQuarterData"
             :grading-option="currentGradingOption"
             :stanine-lookup="stanineLookup"
+            :grading-scheme="gradingScheme"
             :previous-grades="{}"
             :is-locked="isLocked || isReadOnly"
             :subject-type="classRecord.subject?.subject_type ?? null"
@@ -1710,6 +1714,10 @@ async function saveQuarterOption() {
                 School-year remark is computed from Q1–Q4 compliance percentages per the grading option's
                 configured rule ({{ finalGradesSyRuleLabel }}).
               </template>
+              <template v-else-if="finalGradesScheme === 'v2'">
+                Grades are cumulative (CIM 4.6): each quarter's Final Grade = ⅔ of that quarter's GE + ⅓ of the previous
+                quarter's Final Grade. The annual Final Grade is the Q4 Final Grade.
+              </template>
               <template v-else>
                 Final annual grade = simple average of Q1–Q4 grade equivalents, rounded to 3 decimal places.
               </template>
@@ -1729,10 +1737,11 @@ async function saveQuarterOption() {
                       <th class="px-3 py-2.5 text-left text-xs font-semibold text-slate-500">Remark</th>
                     </template>
                     <template v-else>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q1 GE</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q2 GE</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q3 GE</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q4 GE</th>
+                      <!-- V2 is cumulative: each quarter column is that quarter's Final Grade; the annual grade is Q4's -->
+                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q1 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
+                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q2 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
+                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q3 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
+                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q4 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
                       <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-20">Final GE</th>
                       <th class="px-3 py-2.5 text-left text-xs font-semibold text-slate-500">Rating</th>
                     </template>

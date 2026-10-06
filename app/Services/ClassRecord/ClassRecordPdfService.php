@@ -115,6 +115,7 @@ class ClassRecordPdfService
             'gradingOption' => ['categories' => $categories],
             'students' => $studentsData,
             'stanineLookup' => $stanine,
+            'gradingScheme' => $classRecord->gradingScheme(),
             'previousQuarterGrades' => $previousGrades,
         ]);
 
@@ -209,6 +210,7 @@ class ClassRecordPdfService
             'gradingOption' => ['categories' => $categories],
             'students' => $studentsData,
             'stanineLookup' => $stanine,
+            'gradingScheme' => $classRecord->gradingScheme(),
             'previousQuarterGrades' => $prevPrev,
         ]);
 
@@ -234,6 +236,11 @@ class ClassRecordPdfService
         array $scoreLookup,
         array $stanine,
     ): string {
+
+        // CIM 4.6 Rev 2 (SY 2026-2027+) cumulative layout vs. the legacy QGE / R.GE layout.
+        $v2 = $classRecord->gradingScheme() === GradeComputationService::SCHEME_V2;
+        $cumulative = $v2 && $quarter->quarter > 1;
+        $summaryCols = ! $v2 ? 4 : ($cumulative ? 8 : 3);
 
         $th = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#e4eaf6; font-weight:bold;';
         $thG = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#cdd8f0; font-weight:bold;';
@@ -266,9 +273,18 @@ class ClassRecordPdfService
         }
 
         $out .= '<th rowspan="3" style="'.$th.' width:8mm;">TW%</th>';
-        $out .= '<th rowspan="3" style="'.$th.' width:9mm;">QGE</th>';
-        $out .= '<th rowspan="3" style="'.$th.' width:9mm;">R.GE</th>';
-        $out .= '<th rowspan="3" style="'.$th.' width:13mm;">Rating</th>';
+        if (! $v2) {
+            $out .= '<th rowspan="3" style="'.$th.' width:9mm;">QGE</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:9mm;">R.GE</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:13mm;">Rating</th>';
+        } elseif ($cumulative) {
+            $out .= '<th colspan="2" style="'.$thG.'">Q'.$quarter->quarter.'</th>';
+            $out .= '<th colspan="2" style="'.$thG.'">Q'.($quarter->quarter - 1).'</th>';
+            $out .= '<th colspan="3" style="'.$thG.'">Final Grade</th>';
+        } else {
+            $out .= '<th rowspan="3" style="'.$th.' width:9mm;">GE</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:16mm;">Adjectival Equivalent</th>';
+        }
         $out .= '</tr>';
 
         // Header Row 2 — assessment codes
@@ -278,6 +294,11 @@ class ClassRecordPdfService
                 $out .= '<th style="'.$th.' width:7mm;">'.htmlspecialchars($cat['code']).$a['num'].'</th>';
             }
             $out .= '<th style="'.$thP.' width:8mm;">%</th>';
+        }
+        if ($cumulative) {
+            foreach ([['GE', 9], ['× 2/3', 11], ['GE', 9], ['× 1/3', 11], ['Sum', 11], ['GE', 9], ['Adjectival Eq.', 16]] as [$label, $w]) {
+                $out .= '<th rowspan="2" style="'.$th.' width:'.$w.'mm;">'.$label.'</th>';
+            }
         }
         $out .= '</tr>';
 
@@ -336,14 +357,25 @@ class ClassRecordPdfService
 
                 $twPct = round($grade['totalWeightedPercentage'] * 100, 2).'%';
                 $out .= '<td style="'.$td.' font-weight:bold;">'.$twPct.'</td>';
-                $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($this->grader->truncateGrade($grade['gradeEquivalent']), 2).'</td>';
-                $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['runningGrade'], 2).'</td>';
+                if ($cumulative) {
+                    $out .= '<td style="'.$td.'">'.number_format($grade['gradeEquivalent'], 2).'</td>';
+                    $out .= '<td style="'.$td.'">'.number_format($grade['currentWeighted'], 4).'</td>';
+                    $out .= '<td style="'.$td.'">'.number_format($grade['previousGrade'], 2).'</td>';
+                    $out .= '<td style="'.$td.'">'.number_format($grade['previousWeighted'], 4).'</td>';
+                    $out .= '<td style="'.$td.'">'.number_format($grade['average'], 3).'</td>';
+                    $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['runningGrade'], 2).'</td>';
+                } elseif ($v2) {
+                    $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['gradeEquivalent'], 2).'</td>';
+                } else {
+                    $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($this->grader->truncateGrade($grade['gradeEquivalent']), 2).'</td>';
+                    $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($grade['runningGrade'], 2).'</td>';
+                }
 
                 $adj = $grade['runningAdjectival'] ?? $grade['adjectivalEquivalent'] ?? '—';
                 $adjColor = $this->adjColor($adj);
                 $out .= '<td style="'.$td.' color:'.$adjColor.'; font-weight:bold;">'.htmlspecialchars($adj).'</td>';
             } else {
-                $blankCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + 4;
+                $blankCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + $summaryCols;
                 $out .= '<td colspan="'.$blankCols.'" style="'.$td.'">—</td>';
             }
 
@@ -351,7 +383,7 @@ class ClassRecordPdfService
         }
 
         if ($rowNum === 0) {
-            $totalCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + 6;
+            $totalCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + 2 + $summaryCols;
             $out .= '<tr><td colspan="'.$totalCols.'" style="'.$td.' text-align:center; color:#999; padding:6px;">No students found.</td></tr>';
         }
 
@@ -361,7 +393,7 @@ class ClassRecordPdfService
         $out .= $this->footerHtml($classRecord, $quarter);
 
         // ── Stanine legend ────────────────────────────────────────────────────
-        $out .= $this->buildStanineLegend($stanine);
+        $out .= $v2 ? $this->buildV2Legend() : $this->buildStanineLegend($stanine);
 
         $out .= '</div></body></html>';
 
@@ -530,6 +562,31 @@ class ClassRecordPdfService
         return view('class-record.quarter-footer', [
             'footer' => $this->footer->build($classRecord, $quarter),
         ])->render();
+    }
+
+    /** CIM 4.6 Rev 2 §3.3 percent → Grade Equivalent scale, with the cumulative formula note. */
+    private function buildV2Legend(): string
+    {
+        $scale = [
+            ['Excellent', '96–100', '1.00'],
+            ['Very Good', '90–95.99', '1.25'], ['Very Good', '84–89.99', '1.50'],
+            ['Good', '78–83.99', '1.75'], ['Good', '72–77.99', '2.00'],
+            ['Satisfactory', '66–71.99', '2.25'], ['Satisfactory', '60–65.99', '2.50'],
+            ['Fair', '55–59.99', '2.75'], ['Fair', '50–54.99', '3.00'],
+            ['Failed on Condition', '40–49.99', '4.00'],
+            ['Failed', 'Below 40', '5.00'],
+        ];
+
+        $parts = array_map(fn ($r) => '<span style="color:'.$this->adjColor($r[0]).';">'
+            .htmlspecialchars($r[0]).': '.$r[1].'% = '.$r[2].'</span>', $scale);
+
+        return '<div style="margin-top:5px; font-size:5.5pt; line-height:1.5;">'
+            .'<b>Grading Scale (CIM 4.6):</b>&nbsp;'.implode(' &nbsp;|&nbsp; ', $parts)
+            .'<br><b>Final Grade (Q2–Q4):</b> (Current Quarter GE × 2/3) + (Previous Quarter Final Grade × 1/3), '
+            .'truncated to 3 decimals, then transmuted: 1.000–1.125 = 1.00 | 1.126–1.375 = 1.25 | 1.376–1.625 = 1.50 | '
+            .'1.626–1.875 = 1.75 | 1.876–2.125 = 2.00 | 2.126–2.375 = 2.25 | 2.376–2.625 = 2.50 | 2.626–2.875 = 2.75 | '
+            .'2.876–3.500 = 3.00 | 3.501–4.500 = 4.00 | 4.501–5.000 = 5.00'
+            .'</div>';
     }
 
     private function buildStanineLegend(array $stanine): string
