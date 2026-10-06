@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import TeacherEvaluationCard from '@/Pages/StudentPortal/TeacherEvaluationCard.vue'
 import {
     AcademicCapIcon, TrophyIcon, UserGroupIcon, BriefcaseIcon,
     HomeIcon, HeartIcon, ShieldCheckIcon, ExclamationTriangleIcon,
@@ -11,6 +12,7 @@ import {
 
 const props = defineProps({
     student:         Object,
+    teacher_evaluation: Object,
     grade_level:     Number,
     school_year:     String,
     completion:      Array,
@@ -62,6 +64,8 @@ function clearanceLabel(status) {
     <Head title="Student Portal — Dashboard" />
     <StudentPortalLayout>
         <div class="space-y-6">
+
+            <TeacherEvaluationCard :card="teacher_evaluation" />
 
             <!-- Student banner -->
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-wrap gap-4 items-center">
