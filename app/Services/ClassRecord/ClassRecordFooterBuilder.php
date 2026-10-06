@@ -44,9 +44,12 @@ class ClassRecordFooterBuilder
             ->get()
             ->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
 
-        $teacherSig = $sigs->get(ClassRecordSignoffService::STAGE_TEACHER);
-        $auhSig = $sigs->get(ClassRecordSignoffService::STAGE_AUH);
-        $cidSig = $sigs->get(ClassRecordSignoffService::STAGE_CID);
+        // A stage's signature only counts while the record still stands at that stage. Signature
+        // rows are an append-only audit trail, so after a record is reverted to draft the old
+        // ones remain in the table but must not print as if the stage were still signed.
+        $teacherSig = $record->submitted_at ? $sigs->get(ClassRecordSignoffService::STAGE_TEACHER) : null;
+        $auhSig = $record->auh_checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_AUH) : null;
+        $cidSig = $record->checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_CID) : null;
 
         $auhHolder = $this->unitHeadOf($teacher);
         $cidHolder = User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
@@ -74,7 +77,7 @@ class ClassRecordFooterBuilder
             'legend' => $this->legend($record, $quarter),
             'verify_url' => $url,
             'qr_svg_base64' => base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url)),
-            'has_signature' => $sigs->isNotEmpty(),
+            'has_signature' => $teacherSig !== null || $auhSig !== null || $cidSig !== null,
         ];
     }
 
