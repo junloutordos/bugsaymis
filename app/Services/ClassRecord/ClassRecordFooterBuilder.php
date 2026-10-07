@@ -5,7 +5,6 @@ namespace App\Services\ClassRecord;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\DigitalSignature;
-use App\Models\Office;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
 use App\Services\PersonNameFormatter;
@@ -30,6 +29,7 @@ class ClassRecordFooterBuilder
     public function __construct(
         private readonly DigitalSignatureService $signatures,
         private readonly PersonNameFormatter $names,
+        private readonly ClassRecordSignoffService $signoff,
     ) {}
 
     public function build(ClassRecord $record, ClassRecordQuarter $quarter): array
@@ -51,7 +51,7 @@ class ClassRecordFooterBuilder
         $auhSig = $record->auh_checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_AUH) : null;
         $cidSig = $record->checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_CID) : null;
 
-        $auhHolder = $this->unitHeadOf($teacher);
+        $auhHolder = $this->signoff->auhApprover($record);
         $cidHolder = User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
             ->where('status', '<>', 'inactive')->first();
 
@@ -59,7 +59,7 @@ class ClassRecordFooterBuilder
             $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, [
                 ['Date submitted:', $record->submitted_at],
             ]),
-            $this->row('auh', 'Checked by:', 'Academic Unit Head', $auhSig, $auhHolder, [
+            $this->row('auh', 'Checked by:', $this->signoff->auhPosition($record), $auhSig, $auhHolder, [
                 ['Date received:', $record->submitted_at],
                 ['Date checked:', $record->auh_checked_at],
             ]),
@@ -98,15 +98,6 @@ class ClassRecordFooterBuilder
                 'value' => $d[1] instanceof Carbon ? $d[1]->timezone('Asia/Manila')->format('F j, Y') : '',
             ], $dates),
         ];
-    }
-
-    /** The unit head of the Office the teacher belongs to (users.office_id — the ->office relation is shadowed on User). */
-    private function unitHeadOf(?User $teacher): ?User
-    {
-        $officeId = $teacher?->office_id;
-        $headId = $officeId ? Office::whereKey($officeId)->value('unit_head') : null;
-
-        return $headId ? User::find($headId) : null;
     }
 
     private function legend(ClassRecord $record, ClassRecordQuarter $quarter): array

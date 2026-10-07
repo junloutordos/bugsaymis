@@ -285,6 +285,7 @@ class ClassRecordPageController extends Controller
             'hasPin' => ! empty($user->signature_pin),
             'signoff' => [
                 'stage' => $this->signoff->stage($classRecord),
+                'auhPosition' => $this->signoff->auhPosition($classRecord),
                 'canAuhCheck' => $this->signoff->canAuhCheck($classRecord, $user),
                 'canFinalCheck' => $this->signoff->canFinalCheck($classRecord, $user),
             ],

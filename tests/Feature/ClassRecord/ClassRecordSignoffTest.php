@@ -139,6 +139,83 @@ class ClassRecordSignoffTest extends TestCase
         $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
     }
 
+    /** A teacher who is the head of the unit they sit in. */
+    private function unitHeadTeacher(): User
+    {
+        $teacher = User::factory()->create();
+        $office = Office::create(['name' => 'Unit '.uniqid(), 'unit_head' => $teacher->id]);
+        $teacher->forceFill(['office_id' => $office->id])->save();
+
+        return $teacher;
+    }
+
+    public function test_unit_head_teachers_record_is_checked_by_the_acidaa(): void
+    {
+        $teacher = $this->unitHeadTeacher();
+        $acidaa = $this->makeAcidaa();
+        $cid = $this->cidChief();
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+        $signoff = app(\App\Services\ClassRecord\ClassRecordSignoffService::class);
+        $this->assertSame($acidaa->id, $signoff->auhApprover($record->fresh())->id);
+        $this->assertSame('Assistant CID Chief for Academic Affairs', $signoff->auhPosition($record->fresh()));
+
+        // The teacher cannot check their own record; the ACIDAA can open it read-only and check it.
+        $this->actingAs($teacher)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+        $this->actingAs($acidaa)->get(route('class-records.page.show', $record->id))->assertOk();
+        $this->actingAs($acidaa)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+
+        $record->refresh();
+        $this->assertSame($acidaa->id, (int) $record->auh_checked_by_id);
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertOk();
+        $this->assertSame(['teacher_submission', 'auh_check', 'cid_chief_check'], $this->stages($record));
+    }
+
+    public function test_acidaa_cannot_check_a_record_that_has_a_regular_unit_head(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $acidaa = $this->makeAcidaa();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->actingAs($acidaa)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+        $this->actingAs($acidaa)->get(route('class-records.page.show', $record->id))->assertForbidden();
+        $this->assertSame($auh->id, app(\App\Services\ClassRecord\ClassRecordSignoffService::class)->auhApprover($record)->id);
+    }
+
+    public function test_unit_head_teacher_without_an_acidaa_leaves_the_record_to_admins(): void
+    {
+        $teacher = $this->unitHeadTeacher();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->assertNull(app(\App\Services\ClassRecord\ClassRecordSignoffService::class)->auhApprover($record));
+        $this->actingAs($teacher)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+    }
+
+    public function test_acidaa_who_teaches_the_record_cannot_check_it(): void
+    {
+        $teacher = $this->unitHeadTeacher();
+        $this->makeAcidaa($teacher);
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->assertNull(app(\App\Services\ClassRecord\ClassRecordSignoffService::class)->auhApprover($record));
+        $this->actingAs($teacher)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+    }
+
+    public function test_acidaa_is_not_granted_a_shared_record_that_another_unit_head_covers(): void
+    {
+        $headTeacher = $this->unitHeadTeacher();
+        $coTeacher = User::factory()->create();
+        $auh = $this->unitHeadFor($coTeacher);
+        $acidaa = $this->makeAcidaa();
+        $record = $this->makeRecord($headTeacher, status: 'submitted');
+        ClassRecordTeacher::create(['class_record_id' => $record->id, 'user_id' => $coTeacher->id, 'subject_id' => $record->subject_id]);
+
+        $this->actingAs($acidaa)->postJson(route('class-records.check-auh', $record->id))->assertForbidden();
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+    }
+
     public function test_admin_can_finalize_without_the_auh_stage(): void
     {
         $teacher = User::factory()->create();

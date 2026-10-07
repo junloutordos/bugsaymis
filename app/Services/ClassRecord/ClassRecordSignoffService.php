@@ -4,6 +4,9 @@ namespace App\Services\ClassRecord;
 
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\FacultyLoading\Designation;
+use App\Models\FacultyLoading\LoadAssignment;
+use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Office;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
@@ -38,10 +41,96 @@ class ClassRecordSignoffService
     }
 
     /**
-     * Only the head of a unit that covers a teacher on this record. Deliberately NOT
-     * ClassRecordMonitorScopeService::canView(): that is campus-wide for admins and
-     * CID Chiefs, which would let any of them who happens to head some office do the
-     * AUH check on every record.
+     * Heads of the units that cover a teacher on this record, excluding the record's own
+     * teachers (a teacher never checks their own work).
+     *
+     * @return array<int>
+     */
+    private function unitHeadIds(ClassRecord $record): array
+    {
+        $teacherIds = $record->allTeacherIds();
+        $officeIds = User::whereIn('id', $teacherIds)->whereNotNull('office_id')->pluck('office_id');
+
+        return Office::whereIn('id', $officeIds)
+            ->whereNotNull('unit_head')
+            ->pluck('unit_head')
+            ->map(fn ($id) => (int) $id)
+            ->reject(fn ($id) => in_array($id, $teacherIds, true))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * True when the record's own teacher is a unit head and no other head covers it: the
+     * "Checked by" would repeat the teacher's name, so the Assistant CID Chief for Academic
+     * Affairs checks it instead.
+     */
+    public function auhIsAcidaa(ClassRecord $record): bool
+    {
+        return $this->unitHeadIds($record) === []
+            && Office::whereIn('unit_head', $record->allTeacherIds())->exists();
+    }
+
+    /** Current-school-year holder of the ACIDAA designation, unless they are a teacher on the record. */
+    private function acidaaFor(ClassRecord $record): ?User
+    {
+        $schoolYearId = $record->school_year_id ?? SchoolYear::where('is_current', true)->value('id');
+        if (! $schoolYearId) {
+            return null;
+        }
+
+        $designationIds = Designation::whereIn('code', ['ACIDAA', 'SUP-ACIDAA'])
+            ->orWhere('name', 'like', 'Assistant CID Chief for Academic Affairs%')
+            ->pluck('id');
+
+        $userId = LoadAssignment::whereIn('designation_id', $designationIds)
+            ->where('school_year_id', $schoolYearId)
+            ->latest('id')
+            ->value('user_id');
+
+        if (! $userId || in_array((int) $userId, $record->allTeacherIds(), true)) {
+            return null;
+        }
+
+        return User::find($userId);
+    }
+
+    /**
+     * Who does the "Checked by" (AUH) stage for this record: the head of the teacher's unit, or
+     * the ACIDAA when the teacher is the unit head. Null when nobody can (only an admin then).
+     */
+    public function auhApprover(ClassRecord $record): ?User
+    {
+        if ($this->auhIsAcidaa($record)) {
+            return $this->acidaaFor($record);
+        }
+
+        $headIds = $this->unitHeadIds($record);
+        $primaryOfficeId = $record->teacher_id ? User::whereKey($record->teacher_id)->value('office_id') : null;
+        $primaryHead = $primaryOfficeId ? (int) Office::whereKey($primaryOfficeId)->value('unit_head') : 0;
+        $headId = in_array($primaryHead, $headIds, true) ? $primaryHead : ($headIds[0] ?? null);
+
+        return $headId ? User::find($headId) : null;
+    }
+
+    /** Position title printed for the AUH stage. */
+    public function auhPosition(ClassRecord $record): string
+    {
+        return $this->auhIsAcidaa($record) ? 'Assistant CID Chief for Academic Affairs' : 'Academic Unit Head';
+    }
+
+    /** Read-only access for the ACIDAA on a record they approve in place of the AUH. */
+    public function isAcidaaApprover(ClassRecord $record, User $user): bool
+    {
+        return $this->auhIsAcidaa($record) && $this->acidaaFor($record)?->id === $user->id;
+    }
+
+    /**
+     * Only the head of a unit that covers a teacher on this record, or — when that head is the
+     * teacher — the ACIDAA. Deliberately NOT ClassRecordMonitorScopeService::canView(): that is
+     * campus-wide for admins and CID Chiefs, which would let any of them who happens to head
+     * some office do the AUH check on every record.
      */
     public function canAuhCheck(ClassRecord $record, User $user): bool
     {
@@ -49,15 +138,12 @@ class ClassRecordSignoffService
             return false;
         }
 
-        $teacherIds = $record->allTeacherIds();
-        if (in_array((int) $user->id, $teacherIds, true)) {
+        if (in_array((int) $user->id, $record->allTeacherIds(), true)) {
             return false;
         }
 
-        $officeIds = Office::where('unit_head', $user->id)->pluck('id');
-
-        return $officeIds->isNotEmpty()
-            && User::whereIn('id', $teacherIds)->whereIn('office_id', $officeIds)->exists();
+        return in_array((int) $user->id, $this->unitHeadIds($record), true)
+            || $this->isAcidaaApprover($record, $user);
     }
 
     public function canFinalCheck(ClassRecord $record, User $user): bool

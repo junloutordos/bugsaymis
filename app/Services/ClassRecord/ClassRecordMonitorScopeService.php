@@ -17,6 +17,8 @@ use App\Models\User;
  */
 class ClassRecordMonitorScopeService
 {
+    public function __construct(private readonly ClassRecordSignoffService $signoff) {}
+
     public function isCidChiefOrAdmin(User $user): bool
     {
         return $user->hasPermission('class-records.admin') || $user->hasRole('CID Chief');
@@ -64,6 +66,10 @@ class ClassRecordMonitorScopeService
      */
     public function canView(User $user, ClassRecord $classRecord): bool
     {
+        if ($this->signoff->isAcidaaApprover($classRecord, $user)) {
+            return true;
+        }
+
         if (! $this->canMonitor($user)) {
             return false;
         }

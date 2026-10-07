@@ -50,6 +50,21 @@ class ClassRecordFooterTest extends TestCase
         $this->assertSame('', $prepared['dates'][0]['value']);
     }
 
+    public function test_footer_names_the_acidaa_when_the_teacher_is_the_unit_head(): void
+    {
+        $teacher = User::factory()->create(['name' => 'Hank Head']);
+        $office = \App\Models\Office::create(['name' => 'Unit '.uniqid(), 'unit_head' => $teacher->id]);
+        $teacher->forceFill(['office_id' => $office->id])->save();
+        $this->makeAcidaa(User::factory()->create(['name' => 'Alma Acidaa']));
+        $record = $this->makeRecord($teacher);
+
+        $auhRow = $this->footer($record, $this->makeQuarter($record))['signatories'][1];
+
+        $this->assertSame('Assistant CID Chief for Academic Affairs', $auhRow['position']);
+        $this->assertStringContainsStringIgnoringCase('ALMA', $auhRow['name']);
+        $this->assertStringNotContainsStringIgnoringCase('HANK', $auhRow['name']);
+    }
+
     public function test_no_unit_head_and_no_cid_chief_renders_blank_names_without_error(): void
     {
         $teacher = User::factory()->create();

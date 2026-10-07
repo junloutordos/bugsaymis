@@ -134,6 +134,7 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
 Route::middleware(['auth', 'permission:cid.teacher-eval.manage|cid.teacher-eval.view-filing'])
     ->prefix('cid/teacher-evaluations')->name('cid.teacher-evaluations.')
     ->group(function () {
+        Route::get('/filed',                  [TeacherEvaluationFollowUpController::class, 'filed'])->name('filed');
         Route::get('/{period}/filing/packet', [TeacherEvaluationFollowUpController::class, 'packet'])->name('filing.packet')->whereNumber('period');
         Route::get('/{period}/filing/scan',   [TeacherEvaluationFollowUpController::class, 'scanDownload'])->name('filing.scan.download')->whereNumber('period');
     });

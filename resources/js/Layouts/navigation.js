@@ -1427,27 +1427,52 @@ export const menuItems = [
   },
 
   {
-    label: "Teacher Evaluations",
-    routeName: "cid.teacher-evaluations.index",
-    href: route("cid.teacher-evaluations.index"),
+    label: "Teaching Evaluations",
     icon: ClipboardDocumentCheckIcon,
-    permissions: ["cid.teacher-eval.manage"],
-  },
-
-  {
-    label: "My Evaluations",
-    routeName: "my-evaluations.index",
-    href: route("my-evaluations.index"),
-    icon: StarIcon,
-    permissions: ["cid.teacher-eval.view-own"],
-  },
-
-  {
-    label: "Unit Evaluation Results",
-    routeName: "unit-evaluations.index",
-    href: route("unit-evaluations.index"),
-    icon: ClipboardDocumentCheckIcon,
-    permissions: ["cid.teacher-eval.view-unit"],
+    permissions: [
+      "cid.teacher-eval.manage",
+      "cid.teacher-eval.view-own",
+      "cid.teacher-eval.view-unit",
+      "cid.teacher-eval.view-filing",
+    ],
+    children: [
+      {
+        label: "My Evaluations",
+        routeName: "my-evaluations.index",
+        href: route("my-evaluations.index"),
+        icon: StarIcon,
+        permissions: ["cid.teacher-eval.view-own"],
+        pinToTop: true,
+      },
+      {
+        label: "Teacher Evaluations",
+        routeName: "cid.teacher-evaluations.index",
+        href: route("cid.teacher-evaluations.index"),
+        icon: ClipboardDocumentCheckIcon,
+        permissions: ["cid.teacher-eval.manage"],
+      },
+      {
+        label: "Evaluation Forms",
+        routeName: "cid.teacher-evaluation-forms.index",
+        href: route("cid.teacher-evaluation-forms.index"),
+        icon: DocumentTextIcon,
+        permissions: ["cid.teacher-eval.manage"],
+      },
+      {
+        label: "Filed Records",
+        routeName: "cid.teacher-evaluations.filed",
+        href: route("cid.teacher-evaluations.filed"),
+        icon: ArchiveBoxIcon,
+        permissions: ["cid.teacher-eval.view-filing"],
+      },
+      {
+        label: "Unit Evaluation Results",
+        routeName: "unit-evaluations.index",
+        href: route("unit-evaluations.index"),
+        icon: UserGroupIcon,
+        permissions: ["cid.teacher-eval.view-unit"],
+      },
+    ],
   },
 
   {
