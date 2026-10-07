@@ -134,4 +134,13 @@ class ScmAdjustmentControllerTest extends TestCase
 
         $this->assertSame('Original', $foreign->fresh()->offense);
     }
+
+    public function test_lock_holder_without_view_scope_cannot_override_another_section(): void
+    {
+        $scoped = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.lock']);
+        $this->assignAdviser($scoped, $this->makeScmSection(7));
+
+        $this->actingAs($scoped)->putJson(route('scm.packets.adjustments.attendance', $this->packet), $this->att())->assertForbidden();
+        $this->assertSame(0, ScmAttendanceOverride::count());
+    }
 }

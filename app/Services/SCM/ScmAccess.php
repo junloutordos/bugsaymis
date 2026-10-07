@@ -61,7 +61,7 @@ class ScmAccess
     public function canOverrideSection(User $user, int $sectionId, ?int $schoolYearId = null): bool
     {
         return $user->isSuperAdmin()
-            || $user->hasPermission('scm.packet.lock')
+            || ($user->hasPermission('scm.packet.lock') && $this->canViewSection($user, $sectionId, $schoolYearId))
             || $this->canEditSection($user, $sectionId, $schoolYearId);
     }
 

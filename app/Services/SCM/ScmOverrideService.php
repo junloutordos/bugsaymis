@@ -119,6 +119,7 @@ class ScmOverrideService
         foreach ($caseMap as &$list) {
             usort($list, fn ($a, $b) => strcmp($a['date'], $b['date']));
         }
+        unset($list);
 
         return [$caseMap, $contextMap, $adjustments];
     }
