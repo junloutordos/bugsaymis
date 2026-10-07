@@ -254,3 +254,17 @@ Route::prefix('dyna')->name('dyna.')->group(function () {
         Route::get('/conversations/{id}', [DynaController::class, 'show'])->name('conversations.show');
     });
 });
+
+/*
+|--------------------------------------------------------------------------
+| Software Requests — Claude Code pickup API
+|--------------------------------------------------------------------------
+| Static bearer token (SHA-256 stored in config). Prefix: /api/software-requests-agent
+*/
+
+Route::middleware(['swr.agent', 'throttle:60,1'])->prefix('software-requests-agent')->group(function () {
+    Route::get('/queue', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'queue']);
+    Route::get('/{requestNo}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'show']);
+    Route::get('/{requestNo}/attachments/{attachment}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'attachment'])->whereNumber('attachment');
+    Route::post('/{requestNo}/status', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'status']);
+});

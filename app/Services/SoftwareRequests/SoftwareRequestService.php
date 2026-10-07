@@ -166,6 +166,28 @@ class SoftwareRequestService
         return $request;
     }
 
+    /**
+     * Status write-back from the Claude Code pickup flow. Forward only: approved → in_development → released.
+     *
+     * @throws \DomainException on a move that is not allowed
+     */
+    public function agentTransition(SoftwareRequest $request, string $status, ?string $note): SoftwareRequest
+    {
+        $allowed = ['in_development' => ['approved', 'in_development'], 'released' => ['in_development']];
+        if (! isset($allowed[$status]) || ! in_array($request->status, $allowed[$status], true)) {
+            throw new \DomainException("Cannot move a request from {$request->status} to {$status}.");
+        }
+
+        $request->update(['status' => $status, 'agent_note' => $note ?? $request->agent_note]);
+        $this->addEvent($request, $status === 'released' ? 'released' : 'agent_status', $note, null, ['status' => $status]);
+
+        if ($status === 'released') {
+            $this->notifyRequester($request, 'Released', $note);
+        }
+
+        return $request;
+    }
+
     public function requestTriage(SoftwareRequest $request): void
     {
         $request->update(['triage_status' => 'pending', 'triage_error' => null]);
