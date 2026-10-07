@@ -72,6 +72,22 @@ class AdjustmentController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function reasons(Request $request, ScmPacket $packet)
+    {
+        $this->guard($request, $packet);
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(ScmOverrideService::REASON_KINDS)],
+            'rows' => ['present', 'array', 'max:30'],
+            'rows.*.reason' => ['required', 'string', 'max:255'],
+            'rows.*.count' => ['required', 'integer', 'between:1,999'],
+            'justification' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->overrides->saveReasons($packet, $data['kind'], $data['rows'], $data['justification'] ?? null, $request->user()->id);
+
+        return response()->json(['ok' => true]);
+    }
+
     private function guard(Request $request, ScmPacket $packet): void
     {
         abort_unless($this->access->canOverrideSection($request->user(), $packet->section_id, $packet->school_year_id), 403);

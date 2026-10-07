@@ -142,8 +142,14 @@ class ScmExcelService
                 $c['name'], $c['date'], $c['offense'], ucfirst(str_replace('_', ' ', $c['status'])), (string) $c['sanction'], $c['reason'],
             ], $adj['cases'] ?? []));
 
-        $this->adjustmentBlock($sheet, $row, 'Scholar category', ['Student', 'System', 'Adjusted', 'Reason'],
+        $row = $this->adjustmentBlock($sheet, $row, 'Scholar category', ['Student', 'System', 'Adjusted', 'Reason'],
             array_map(fn ($p) => [$p['name'], $p['system'], $p['value'], $p['reason']], $adj['profile'] ?? []));
+
+        $this->adjustmentBlock($sheet, $row, 'Underlying reasons (manual lists replace the system list)', ['Table', 'System responses', 'Manual list', 'Reason for manual list'],
+            array_map(fn ($r) => [
+                ScmOverrideService::REASON_LABELS[$r['kind']] ?? $r['kind'], $r['system_total'],
+                implode('; ', array_map(fn ($x) => $x['reason'].' ('.$x['count'].')', $r['rows'])), $r['reason'],
+            ], $adj['reasons'] ?? []));
 
         for ($i = 1; $i <= 6; $i++) {
             $sheet->getColumnDimensionByColumn($i)->setAutoSize(true);

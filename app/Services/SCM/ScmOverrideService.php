@@ -7,6 +7,7 @@ use App\Models\HomeroomAttendance\AttendanceSetting;
 use App\Models\SCM\ScmAttendanceOverride;
 use App\Models\SCM\ScmManualCase;
 use App\Models\SCM\ScmPacket;
+use App\Models\SCM\ScmReasonOverride;
 use App\Models\SCM\ScmStudentOverride;
 use App\Services\AuditLogger;
 use App\Services\HomeroomAttendance\RosterService;
@@ -30,6 +31,10 @@ class ScmOverrideService
     ];
 
     public const SCHOLAR_VALUES = ['City', 'Regional', 'None'];
+
+    public const REASON_KINDS = ['tardies', 'absences', 'cutting'];
+
+    public const REASON_LABELS = ['tardies' => 'Tardies', 'absences' => 'Absences', 'cutting' => 'Cutting class'];
 
     public function __construct(
         private RosterService $roster,
@@ -116,6 +121,68 @@ class ScmOverrideService
         }
 
         return [$caseMap, $contextMap, $adjustments];
+    }
+
+    /**
+     * @param  array{tardies:array<string,int>,absences:array<string,int>,cutting:array<string,int>}  $reasons  system reasons
+     * @return array{0:array,1:list<array>} [reasons, adjustments] — a kind with a manual list is replaced wholesale
+     */
+    public function applyReasons(array $reasons, int $sectionId, int $schoolYearId, int $quarter): array
+    {
+        $byKind = ScmReasonOverride::where('section_id', $sectionId)->where('school_year_id', $schoolYearId)->where('quarter', $quarter)
+            ->orderByDesc('count')->orderBy('id')->get()->groupBy('kind');
+
+        $adjustments = [];
+        foreach (self::REASON_KINDS as $kind) {
+            if (! isset($byKind[$kind])) {
+                continue;
+            }
+            $rows = $byKind[$kind]->map(fn ($r) => ['reason' => $r->reason, 'count' => (int) $r->count])->values()->all();
+            $adjustments[] = [
+                'kind' => $kind, 'system_total' => (int) array_sum($reasons[$kind] ?? []),
+                'rows' => $rows, 'reason' => $byKind[$kind]->first()->justification,
+            ];
+            $reasons[$kind] = array_column($rows, 'count', 'reason');
+        }
+
+        return [$reasons, $adjustments];
+    }
+
+    /** @param list<array{reason:string,count:int}> $rows an empty list resets the kind to the system reasons */
+    public function saveReasons(ScmPacket $p, string $kind, array $rows, ?string $justification, int $userId): void
+    {
+        if (! in_array($kind, self::REASON_KINDS, true)) {
+            throw ValidationException::withMessages(['kind' => 'Unknown reasons table.']);
+        }
+
+        $merged = [];
+        foreach ($rows as $r) {
+            $text = mb_strtolower(trim((string) $r['reason']));
+            if ($text === '') {
+                throw ValidationException::withMessages(['rows' => 'Every reason needs text.']);
+            }
+            if ((int) $r['count'] < 1 || (int) $r['count'] > 999) {
+                throw ValidationException::withMessages(['rows' => 'Counts must be between 1 and 999.']);
+            }
+            $merged[$text] = ($merged[$text] ?? 0) + (int) $r['count'];
+        }
+        $justification = trim((string) $justification);
+        if ($merged !== [] && $justification === '') {
+            throw ValidationException::withMessages(['justification' => 'A reason for the manual list is required.']);
+        }
+
+        DB::transaction(function () use ($p, $kind, $merged, $justification, $userId) {
+            $scope = ['section_id' => $p->section_id, 'school_year_id' => $p->school_year_id, 'quarter' => $p->quarter, 'kind' => $kind];
+            ScmReasonOverride::where($scope)->delete();
+            foreach ($merged as $text => $count) {
+                ScmReasonOverride::create($scope + ['reason' => mb_substr($text, 0, 255), 'count' => $count, 'justification' => $justification, 'updated_by' => $userId]);
+            }
+            AuditLogger::log([
+                'user_id' => $userId, 'action' => 'scm.adjustments.reasons',
+                'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
+                'new_values' => ['kind' => $kind, 'justification' => $justification, 'rows' => $merged],
+            ]);
+        });
     }
 
     /** `students.schocat` is free text; the documents only know Regional / City / none. */
@@ -332,6 +399,18 @@ class ScmOverrideService
             ];
         }
 
+        $systemReasons = $this->attendance->reasonsForSection($p->section_id, $start, $end);
+        $manualByKind = ScmReasonOverride::where('section_id', $p->section_id)->where('school_year_id', $p->school_year_id)
+            ->where('quarter', $p->quarter)->orderByDesc('count')->orderBy('id')->get()->groupBy('kind');
+        $reasons = [];
+        foreach (self::REASON_KINDS as $kind) {
+            $reasons[$kind] = [
+                'system' => collect($systemReasons[$kind] ?? [])->map(fn ($n, $r) => ['reason' => (string) $r, 'count' => (int) $n])->values()->all(),
+                'manual' => isset($manualByKind[$kind]) ? $manualByKind[$kind]->map(fn ($r) => ['reason' => $r->reason, 'count' => (int) $r->count])->values()->all() : null,
+                'justification' => isset($manualByKind[$kind]) ? $manualByKind[$kind]->first()->justification : null,
+            ];
+        }
+
         return [
             'students' => array_map(fn ($id) => ['id' => $id, 'name' => $names[$id]], $ids),
             'months' => $months,
@@ -340,6 +419,7 @@ class ScmOverrideService
             'cases' => $cases,
             'quarter' => ['start' => $start, 'end' => $end],
             'scholars' => $scholars,
+            'reasons' => $reasons,
         ];
     }
 

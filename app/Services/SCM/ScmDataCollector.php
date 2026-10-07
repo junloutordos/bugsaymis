@@ -152,12 +152,17 @@ class ScmDataCollector
         // The roster service ranks sex with a strict 'M' test; normalise here so boys always come first.
         usort($students, fn ($a, $b) => [$a['sex'] === 'M' ? 0 : 1, $a['last'], $a['first']] <=> [$b['sex'] === 'M' ? 0 : 1, $b['last'], $b['first']]);
 
+        [$reasons, $reasonAdjustments] = $this->overrides->applyReasons(
+            $this->attendance->reasonsForSection($section->id, $start, $end), $section->id, $schoolYear->id, $packet->quarter,
+        );
+
         $nameById = array_column($students, 'name', 'id');
         $named = fn (array $a) => $a + ['name' => $nameById[$a['student_id']] ?? ''];
         $adjustments = [
             'attendance' => array_map($named, $attendanceAdjustments),
             'cases' => array_map($named, $caseAdjustments),
             'profile' => array_map($named, $profileAdjustments),
+            'reasons' => $reasonAdjustments,
         ];
 
         return [
@@ -174,7 +179,7 @@ class ScmDataCollector
                 'compliance' => isset($complianceLabels[$i->label]),
             ])->values()->all(),
             'students' => $students,
-            'reasons' => $this->attendance->reasonsForSection($section->id, $start, $end),
+            'reasons' => $reasons,
             'adjustments' => $adjustments,
         ];
     }

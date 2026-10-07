@@ -3,6 +3,7 @@
   $att = $adj['attendance'] ?? [];
   $cases = $adj['cases'] ?? [];
   $prof = $adj['profile'] ?? [];
+  $reasons = $adj['reasons'] ?? [];
 @endphp
 <div class="notes">These values were entered manually by the adviser or an authorised reviewer. The system-computed value is shown beside each adjusted value.</div>
 @if ($att !== [])
@@ -44,6 +45,20 @@
     @foreach ($prof as $p)
       <tr class="{{ $loop->even ? 'alt' : '' }}">
         <td class="l">{{ $p['name'] }}</td><td class="c">{{ $p['system'] }}</td><td class="c"><b>{{ $p['value'] }}</b></td><td class="l">{{ $p['reason'] }}</td>
+      </tr>
+    @endforeach
+  </table>
+@endif
+@if ($reasons !== [])
+  <div class="tbl-title">Underlying reasons (manual lists replace the system list)</div>
+  <table class="grid">
+    <tr><th class="l">Table</th><th class="c">System responses</th><th class="l">Manual list</th><th class="l">Reason for manual list</th></tr>
+    @foreach ($reasons as $r)
+      <tr class="{{ $loop->even ? 'alt' : '' }}">
+        <td class="l">{{ \App\Services\SCM\ScmOverrideService::REASON_LABELS[$r['kind']] ?? $r['kind'] }}</td>
+        <td class="c">{{ $r['system_total'] }}</td>
+        <td class="l">{{ collect($r['rows'])->map(fn ($x) => $x['reason'].' ('.$x['count'].')')->implode('; ') }}</td>
+        <td class="l">{{ $r['reason'] }}</td>
       </tr>
     @endforeach
   </table>
