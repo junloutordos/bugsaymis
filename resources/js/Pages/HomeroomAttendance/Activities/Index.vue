@@ -52,8 +52,6 @@ function printQuarter() {
 }
 
 const shortDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
-const isMale = s => ['M', 'MALE'].includes(String(s.sex || '').toUpperCase())
-const groupStart = idx => idx === 0 || isMale(students.value[idx]) !== isMale(students.value[idx - 1])
 const SESSION = {
   present: { code: 'P', cls: 'bg-emerald-100 text-emerald-700' },
   absent: { code: 'A', cls: 'bg-red-100 text-red-700' },
@@ -126,12 +124,6 @@ const SESSION = {
             </thead>
             <tbody>
               <template v-for="(s, idx) in students" :key="s.student_id">
-                <tr v-if="groupStart(idx)">
-                  <td :colspan="4 + activities.length * 2"
-                    class="sticky left-0 bg-slate-50/80 px-4 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wide border-y border-slate-100">
-                    {{ isMale(s) ? 'Boys' : 'Girls' }}
-                  </td>
-                </tr>
                 <tr class="border-b border-slate-100" :class="idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'">
                   <td class="sticky left-0 z-10 px-3 py-2 text-slate-400 text-center border-r border-slate-100 bg-inherit">{{ idx + 1 }}</td>
                   <td class="sticky left-8 z-10 px-4 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap bg-inherit">{{ s.name }}</td>

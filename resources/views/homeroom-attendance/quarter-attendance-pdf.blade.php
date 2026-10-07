@@ -19,7 +19,6 @@
     table.grid th, table.grid td { border: 0.4pt solid #64748b; padding: 0.7mm 0.4mm; text-align: center; font-size: 6.5pt; }
     table.grid th { background: #f1f5f9; font-weight: bold; }
     table.grid td.name { text-align: left; padding-left: 1.2mm; white-space: nowrap; }
-    table.grid td.group { text-align: left; background: #f8fafc; font-weight: bold; font-size: 6.5pt; text-transform: uppercase; }
     table.grid th.sub { font-size: 5pt; font-weight: normal; }
     .exc { color: #b91c1c; font-weight: bold; }
     .note { margin-top: 2mm; font-size: 6.5pt; color: #475569; }
@@ -64,24 +63,17 @@
       </tr>
     </thead>
     <tbody>
-      @php($n = 0)
-      @foreach ([['Boys', $boys], ['Girls', $girls]] as [$groupLabel, $group])
-        @if (count($group))
-          <tr><td class="group" colspan="{{ $colspan }}">{{ $groupLabel }}</td></tr>
-          @foreach ($group as $row)
-            @php($n++)
-            <tr>
-              <td>{{ $n }}</td>
-              <td class="name">{{ $row['name'] }}</td>
-              @foreach ($row['cells'] as $cell)
-                <td @class(['exc' => $cell !== 'P' && $cell !== '' && $cell !== '–' && $cell !== 'P*'])>{{ $cell }}</td>
-              @endforeach
-              @foreach ($row['totals'] as $t)
-                <td>{{ $t }}</td>
-              @endforeach
-            </tr>
+      @foreach (array_merge($boys, $girls) as $i => $row)
+        <tr>
+          <td>{{ $i + 1 }}</td>
+          <td class="name">{{ $row['name'] }}</td>
+          @foreach ($row['cells'] as $cell)
+            <td @class(['exc' => $cell !== 'P' && $cell !== '' && $cell !== '–' && $cell !== 'P*'])>{{ $cell }}</td>
           @endforeach
-        @endif
+          @foreach ($row['totals'] as $t)
+            <td>{{ $t }}</td>
+          @endforeach
+        </tr>
       @endforeach
       @if (! count($boys) && ! count($girls))
         <tr><td colspan="{{ $colspan }}" style="padding:4mm;">No students on this roster.</td></tr>

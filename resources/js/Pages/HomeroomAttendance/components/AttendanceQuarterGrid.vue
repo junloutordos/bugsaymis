@@ -305,8 +305,6 @@ const rangeLabel = tab => {
   if (!tab || (!tab.start_date && !tab.end_date)) return null
   return `${tab.start_date ? shortDate(tab.start_date) : '…'} – ${tab.end_date ? shortDate(tab.end_date) : '…'}`
 }
-const isMale = s => ['M', 'MALE'].includes(String(s.sex || '').toUpperCase())
-const groupStart = idx => idx === 0 || isMale(students.value[idx]) !== isMale(students.value[idx - 1])
 </script>
 
 <template>
@@ -446,12 +444,6 @@ const groupStart = idx => idx === 0 || isMale(students.value[idx]) !== isMale(st
         </thead>
         <tbody>
           <template v-for="(student, idx) in students" :key="student.student_id">
-            <tr v-if="groupStart(idx)">
-              <td :colspan="2 + columns.length + (isDaily ? 6 : 3)"
-                class="sticky left-0 bg-slate-50/80 px-4 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wide border-y border-slate-100">
-                {{ isMale(student) ? 'Boys' : 'Girls' }}
-              </td>
-            </tr>
             <tr class="group hover:bg-indigo-50/70 transition-colors border-b border-slate-100"
               :class="rapMismatchFor(student.student_id).length ? 'bg-amber-50/60' : (idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40')">
               <td class="sticky left-0 z-10 px-3 py-2 text-slate-400 text-center border-r border-slate-100 bg-inherit">{{ idx + 1 }}</td>
