@@ -157,6 +157,35 @@ class ClassRecordFooterTest extends TestCase
         $this->assertStringContainsString('2025-08-11', $f['legend']['activities'][0]['date']);
     }
 
+    public function test_legend_numbers_by_date_and_skips_non_graded(): void
+    {
+        $record = $this->makeRecord(User::factory()->create());
+        $quarter = $this->makeQuarter($record);
+        // Stored numbers are out of date order; #3 is non-graded.
+        foreach ([[1, 'Late', '2025-09-20', true], [2, 'Early', '2025-08-05', true], [3, 'Ungraded', '2025-08-01', false]] as [$n, $title, $date, $graded]) {
+            ClassRecordAssessment::create([
+                'class_record_quarter_id' => $quarter->id, 'grading_category_id' => $this->category->id,
+                'assessment_type' => 'formative', 'is_graded' => $graded, 'is_major' => false,
+                'assessment_number' => $n, 'title' => $title, 'activity_date' => $date,
+                'max_score' => 10, 'sort_order' => $n,
+            ]);
+        }
+
+        $f = $this->footer($record, $quarter->fresh());
+
+        $this->assertSame(['FA1', 'FA2'], array_column($f['legend']['activities'], 'label'));
+        $this->assertSame(['Early', 'Late'], array_column($f['legend']['activities'], 'title'));
+        $this->assertTrue(collect($f['legend']['abbreviations'])->contains(fn ($r) => $r['abbr'] === 'FA1,2'));
+    }
+
+    public function test_display_number_follows_date_position_but_exams_keep_stored_number(): void
+    {
+        $a = new ClassRecordAssessment(['assessment_number' => 2]);
+
+        $this->assertSame(1, $a->displayNumber('WW', 0));
+        $this->assertSame(2, $a->displayNumber('QE', 0));
+    }
+
     public function test_quarter_without_assessments_has_an_empty_activity_list(): void
     {
         $record = $this->makeRecord(User::factory()->create());

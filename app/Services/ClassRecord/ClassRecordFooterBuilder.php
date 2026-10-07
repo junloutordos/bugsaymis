@@ -120,7 +120,8 @@ class ClassRecordFooterBuilder
         foreach ($option?->leafCategories() ?? [] as $category) {
             $assessments = $quarter->assessments
                 ->where('grading_category_id', $category->id)
-                ->sortBy('assessment_number')
+                ->where('is_graded', true)
+                ->sortBy(fn ($assessment) => $assessment->chronologicalSortKey())
                 ->values();
 
             $n = $assessments->count();
@@ -128,9 +129,9 @@ class ClassRecordFooterBuilder
                 'abbr' => $category->code.($n > 1 ? implode(',', range(1, $n)) : ''),
                 'meaning' => $category->name,
             ];
-            foreach ($assessments as $a) {
+            foreach ($assessments as $i => $a) {
                 $activities[] = [
-                    'label' => $category->code.$a->assessment_number,
+                    'label' => $category->code.$a->displayNumber($category->code, $i),
                     'title' => (string) $a->title,
                     'date' => $a->activityDateStrings()->implode(', '),
                 ];
