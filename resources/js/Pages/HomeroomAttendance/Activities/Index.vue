@@ -124,9 +124,9 @@ const SESSION = {
             </thead>
             <tbody>
               <template v-for="(s, idx) in students" :key="s.student_id">
-                <tr class="border-b border-slate-100" :class="idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'">
-                  <td class="sticky left-0 z-10 px-3 py-2 text-slate-400 text-center border-r border-slate-100 bg-inherit">{{ idx + 1 }}</td>
-                  <td class="sticky left-8 z-10 px-4 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap bg-inherit">{{ s.name }}</td>
+                <tr class="border-b border-slate-100" :class="idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'">
+                  <td class="sticky left-0 z-10 px-3 py-2 text-slate-400 text-center border-r border-slate-100" :class="idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'">{{ idx + 1 }}</td>
+                  <td class="sticky left-8 z-10 px-4 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap shadow-[1px_0_0_0_#e2e8f0]" :class="idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'">{{ s.name }}</td>
                   <template v-for="a in activities" :key="`c${a.id}`">
                     <template v-if="s.cells[a.id]">
                       <td class="px-0.5 py-1.5 text-center border-r border-slate-100">

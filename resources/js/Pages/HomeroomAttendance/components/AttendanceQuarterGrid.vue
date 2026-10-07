@@ -218,6 +218,11 @@ const noneLogged = computed(() => compliance.value?.noneLoggedDays ?? [])
 
 const rapChecks = computed(() => data.value?.rapChecks ?? [])
 const staleChecks = computed(() => rapChecks.value.filter(c => c.stale))
+// Sticky name cells must be fully opaque — a translucent row tint lets the
+// date cells show through while swiping sideways.
+const stickyBg = (student, idx) => (rapMismatchFor(student.student_id).length
+  ? 'bg-amber-50'
+  : (idx % 2 === 0 ? 'bg-white' : 'bg-slate-50')) + ' group-hover:bg-indigo-50'
 const rapMismatchFor = studentId => {
   const out = []
   for (const c of staleChecks.value) {
@@ -446,8 +451,8 @@ const rangeLabel = tab => {
           <template v-for="(student, idx) in students" :key="student.student_id">
             <tr class="group hover:bg-indigo-50/70 transition-colors border-b border-slate-100"
               :class="rapMismatchFor(student.student_id).length ? 'bg-amber-50/60' : (idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40')">
-              <td class="sticky left-0 z-10 px-3 py-2 text-slate-400 text-center border-r border-slate-100 bg-inherit">{{ idx + 1 }}</td>
-              <td class="sticky left-8 z-10 px-4 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap bg-inherit"
+              <td class="sticky left-0 z-10 px-3 py-2 text-slate-400 text-center border-r border-slate-100" :class="stickyBg(student, idx)">{{ idx + 1 }}</td>
+              <td class="sticky left-8 z-10 px-4 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap shadow-[1px_0_0_0_#e2e8f0]" :class="stickyBg(student, idx)"
                 :title="rapMismatchFor(student.student_id).join('\n')">
                 {{ student.name }}
                 <span v-if="rapMismatchFor(student.student_id).length"
