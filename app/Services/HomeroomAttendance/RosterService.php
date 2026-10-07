@@ -93,6 +93,19 @@ class RosterService
     }
 
     /**
+     * The one section a request targets, or 403 — same scope rule as
+     * accessibleSections() (admin: any active homeroom; others: designation
+     * scope). Shared by every quarter-grid endpoint.
+     */
+    public function authorizedSection(User $user, int $sectionId, SchoolYear $sy, AcademicTerm $term): Section
+    {
+        $section = $this->accessibleSections($user, $term->id, $sy->id)->firstWhere('id', $sectionId);
+        abort_unless($section, 403, 'You do not have access to that section.');
+
+        return $section;
+    }
+
+    /**
      * Sections the user is literally the assigned adviser of — "My
      * Advisory" scope. Deliberately narrower than accessibleSections(): no
      * homeroom-attendance.admin bypass and no grade-wide COORD-* widening,

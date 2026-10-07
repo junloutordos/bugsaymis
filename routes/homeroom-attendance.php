@@ -3,6 +3,7 @@
 use App\Http\Controllers\HomeroomAttendance\ActivityAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\AdmissionSlipController;
 use App\Http\Controllers\HomeroomAttendance\AdmissionSlipRequestController;
+use App\Http\Controllers\HomeroomAttendance\ComplianceController;
 use App\Http\Controllers\HomeroomAttendance\DailyAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\FlagAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\MonthlyReportController;
@@ -33,17 +34,29 @@ Route::middleware(['auth', 'permission:homeroom-attendance.log'])
     ->prefix('homeroom-attendance')
     ->name('homeroom-attendance.')
     ->group(function () {
+        // Daily Attendance — class-record-style quarter grid (page shell +
+        // JSON endpoints, same shape as Class Record's attendance tab).
         Route::get('/', [DailyAttendanceController::class, 'index'])->name('index');
-        Route::post('/', [DailyAttendanceController::class, 'store'])->name('store');
+        Route::get('/daily/grid', [DailyAttendanceController::class, 'gridData'])->name('daily.grid');
+        Route::post('/daily/dates', [DailyAttendanceController::class, 'addDate'])->name('daily.dates.store');
+        Route::delete('/daily/dates/{date}', [DailyAttendanceController::class, 'deleteDate'])->name('daily.dates.destroy');
+        Route::post('/daily/records', [DailyAttendanceController::class, 'saveRecords'])->name('daily.records.store');
+        Route::get('/daily/print', [DailyAttendanceController::class, 'print'])->name('daily.print');
 
         Route::get('/my-advisory', [MyAdvisoryController::class, 'index'])->name('my-advisory');
 
         Route::get('/activities', [ActivityAttendanceController::class, 'index'])->name('activities.index');
+        Route::get('/activities/grid', [ActivityAttendanceController::class, 'gridData'])->name('activities.grid');
+        Route::get('/activities/print', [ActivityAttendanceController::class, 'print'])->name('activities.print');
         Route::get('/activities/create', [ActivityAttendanceController::class, 'create'])->name('activities.create');
         Route::post('/activities', [ActivityAttendanceController::class, 'store'])->name('activities.store');
 
         Route::get('/flag', [FlagAttendanceController::class, 'index'])->name('flag.index');
-        Route::post('/flag', [FlagAttendanceController::class, 'store'])->name('flag.store');
+        Route::get('/flag/grid', [FlagAttendanceController::class, 'gridData'])->name('flag.grid');
+        Route::post('/flag/dates', [FlagAttendanceController::class, 'addDate'])->name('flag.dates.store');
+        Route::delete('/flag/dates/{date}', [FlagAttendanceController::class, 'deleteDate'])->name('flag.dates.destroy');
+        Route::post('/flag/records', [FlagAttendanceController::class, 'saveRecords'])->name('flag.records.store');
+        Route::get('/flag/print', [FlagAttendanceController::class, 'printQuarter'])->name('flag.print-quarter');
         Route::get('/flag/{date}/print', [FlagAttendanceController::class, 'print'])->name('flag.print');
 
         Route::get('/monthly-report', [MonthlyReportController::class, 'show'])->name('monthly-report.show');
@@ -59,6 +72,26 @@ Route::middleware(['auth', 'permission:homeroom-attendance.coordinator-review'])
         Route::get('/coordinator', [MonthlyReportController::class, 'coordinatorQueue'])->name('coordinator.index');
         Route::post('/monthly-report/{report}/approve', [MonthlyReportController::class, 'approve'])->name('monthly-report.approve');
         Route::post('/monthly-report/{report}/return', [MonthlyReportController::class, 'returnToDraft'])->name('monthly-report.return');
+    });
+
+// Subject-teacher attendance compliance. The per-section matrix and reminders
+// serve advisers (own section) and coordinators/admin; the all-sections
+// overview is coordinator/admin only. Section scope is enforced in the
+// controller via RosterService::authorizedSection().
+Route::middleware(['auth', 'permission:homeroom-attendance.log|homeroom-attendance.coordinator-review'])
+    ->prefix('homeroom-attendance')
+    ->name('homeroom-attendance.')
+    ->group(function () {
+        Route::get('/compliance/matrix', [ComplianceController::class, 'matrix'])->name('compliance.matrix');
+        Route::post('/compliance/remind', [ComplianceController::class, 'remind'])->name('compliance.remind');
+    });
+
+Route::middleware(['auth', 'permission:homeroom-attendance.coordinator-review|homeroom-attendance.admin'])
+    ->prefix('homeroom-attendance')
+    ->name('homeroom-attendance.')
+    ->group(function () {
+        Route::get('/compliance', [ComplianceController::class, 'index'])->name('compliance.index');
+        Route::get('/compliance/overview', [ComplianceController::class, 'overview'])->name('compliance.overview');
     });
 
 Route::middleware(['auth', 'permission:homeroom-attendance.admission-slip.issue'])

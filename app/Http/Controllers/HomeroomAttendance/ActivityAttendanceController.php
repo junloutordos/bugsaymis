@@ -7,15 +7,24 @@ use App\Models\FacultyLoading\Section;
 use App\Models\HomeroomAttendance\ActivityLog;
 use App\Services\HomeroomAttendance\ActivityAttendanceService;
 use App\Services\HomeroomAttendance\RosterService;
+use App\Http\Controllers\HomeroomAttendance\Concerns\ResolvesGridContext;
+use App\Services\HomeroomAttendance\QuarterAttendancePdfService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
 class ActivityAttendanceController extends Controller
 {
+    use ResolvesGridContext;
+
     public function __construct(
         private RosterService $roster,
         private ActivityAttendanceService $activity,
+        private QuarterAttendancePdfService $pdf,
     ) {
     }
 
@@ -23,26 +32,73 @@ class ActivityAttendanceController extends Controller
 
     public function index(Request $request)
     {
-        $user = Auth::user();
-        $sy = $this->roster->currentSchoolYear();
-        $term = $this->roster->currentAcademicTerm($sy);
-
-        $sections = $this->roster->accessibleSections($user, $term->id, $sy->id);
-        abort_if($sections->isEmpty(), 403, 'You have no homeroom advisory sections assigned.');
-
-        $sectionId = (int) $request->query('section', $sections->first()->id);
-        abort_unless($sections->pluck('id')->contains($sectionId), 403, 'You do not have access to that section.');
-
-        $logs = ActivityLog::where('section_id', $sectionId)
-            ->withCount('records')
-            ->orderByDesc('activity_date')
-            ->get(['id', 'section_id', 'title', 'activity_date', 'is_off_campus']);
+        [, $sy, $sections] = $this->shellContext();
 
         return Inertia::render('HomeroomAttendance/Activities/Index', [
-            'sections'  => $sections->map(fn (Section $s) => ['id' => $s->id, 'name' => $s->sectionname, 'level' => $s->levelid]),
-            'sectionId' => $sectionId,
-            'logs'      => $logs,
+            'sections'   => $this->shellSections($sections),
+            'sectionId'  => $this->sectionFromQuery($request, $sections),
+            'schoolYear' => $sy->only(['id', 'name']),
         ]);
+    }
+
+    // ── GET /homeroom-attendance/activities/grid ───────────────────────────────
+
+    public function gridData(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'section' => ['required', 'integer'],
+            'quarter' => ['nullable', 'in:0,1,2,3,4'],
+        ]);
+        [, $sy, $section] = $this->sectionContext((int) $data['section']);
+
+        return response()->json($this->activity->grid($section, $sy, $data['quarter'] ?? null));
+    }
+
+    // ── GET /homeroom-attendance/activities/print ──────────────────────────────
+
+    public function print(Request $request): StreamedResponse
+    {
+        $data = $request->validate([
+            'section' => ['required', 'integer'],
+            'quarter' => ['required', 'in:0,1,2,3,4'],
+        ]);
+        [$user, $sy, $section] = $this->sectionContext((int) $data['section']);
+
+        $grid = $this->activity->grid($section, $sy, $data['quarter']);
+
+        $headers = [];
+        foreach ($grid['activities'] as $a) {
+            $when = Carbon::parse($a['date'])->format('M j');
+            $title = Str::limit($a['title'], 16);
+            $headers[] = ['label' => $title, 'sub' => $when.' AM'];
+            $headers[] = ['label' => $title, 'sub' => $when.' PM'];
+        }
+
+        $code = ['present' => 'P', 'absent' => 'A'];
+        $rows = array_map(function ($student) use ($grid, $code) {
+            $cells = [];
+            foreach ($grid['activities'] as $a) {
+                $cell = $student['cells'][$a['id']] ?? null;
+                $cells[] = $cell ? $code[$cell['am']] : '–';
+                $cells[] = $cell ? $code[$cell['pm']] : '–';
+            }
+
+            return [
+                'name'   => $student['name'],
+                'sex'    => $student['sex'],
+                'cells'  => $cells,
+                'totals' => [$student['totals']['attended'], $student['totals']['missed']],
+            ];
+        }, $grid['students']);
+
+        return $this->pdf->render(
+            'Attendance During Activities',
+            $section, $sy, $grid['quarter'], $headers, $rows,
+            ['Attended', 'Missed'],
+            $this->advisoryUserFor($user, $sy, $section),
+            'Activity-Attendance',
+            'P = Present, A = Absent, – = not logged. Each activity is split into AM and PM sessions.',
+        );
     }
 
     // ── GET /homeroom-attendance/activities/create ─────────────────────────────

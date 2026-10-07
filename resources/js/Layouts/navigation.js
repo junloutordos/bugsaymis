@@ -1636,6 +1636,14 @@ export const menuItems = [
         permissions: ["homeroom-attendance.coordinator-review"],
       },
       {
+        label: "Subject Attendance Monitoring",
+        routeName: "homeroom-attendance.compliance.index",
+        href: route("homeroom-attendance.compliance.index"),
+        icon: ClipboardDocumentCheckIcon,
+        roles: [],
+        permissions: ["homeroom-attendance.coordinator-review", "homeroom-attendance.admin"],
+      },
+      {
         label: "Class Admission Slips",
         routeName: "homeroom-attendance.admission-slips.index",
         href: route("homeroom-attendance.admission-slips.index"),
