@@ -23,6 +23,8 @@ const props = defineProps({
   eventType: { type: String, default: null },
 })
 
+const emit = defineEmits(['loaded'])
+
 const isDaily = computed(() => props.mode === 'daily')
 
 const ROUTES = {
@@ -94,6 +96,7 @@ async function load(requestedQuarter = null) {
     data.value = payload
     quarter.value = String(payload.quarter)
     cells.value = buildCells(payload)
+    emit('loaded', payload)
     pending.clear()
     confirmedDates.clear()
   } catch (err) {
@@ -191,6 +194,25 @@ const totalsByStudent = computed(() => Object.fromEntries(students.value.map(s =
 
 const fmtNum = n => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
 const presentCountForDate = date => students.value.filter(s => cell(s.student_id, date).status === 'present').length
+
+// ── Subject-teacher compliance strip (daily only) ───────────────────────────
+
+const compliance = computed(() => data.value?.compliance ?? null)
+const complianceFor = date => compliance.value?.byDate?.[date] ?? null
+function complianceTone(c) {
+  if (!c) return 'text-slate-300'
+  if (c.missing.length) return 'text-red-600'
+  if (c.pending) return 'text-slate-500'
+  return 'text-emerald-600'
+}
+function complianceTitle(c) {
+  if (!c) return 'No class scheduled for this section on this day'
+  const lines = [`${c.logged}/${c.expected} subject teachers logged attendance`]
+  if (c.missing.length) lines.push('Not logged: ' + c.missing.map(m => `${m.subject} — ${m.teacher}`).join('; '))
+  if (c.pending) lines.push(`${c.pending} still due today`)
+  return lines.join('\n')
+}
+const noneLogged = computed(() => compliance.value?.noneLoggedDays ?? [])
 
 // ── RAP cross-check (daily only) ─────────────────────────────────────────────
 
@@ -341,6 +363,14 @@ const groupStart = idx => idx === 0 || isMale(students.value[idx]) !== isMale(st
       </div>
     </div>
 
+    <!-- School days nobody logged -->
+    <div v-if="isDaily && noneLogged.length" class="mb-4 rounded-xl bg-red-50 ring-1 ring-red-200 px-4 py-2.5 text-xs text-red-800">
+      <strong>{{ noneLogged.length }} school day{{ noneLogged.length === 1 ? '' : 's' }}</strong> this quarter had classes but no subject teacher logged attendance, so
+      {{ noneLogged.length === 1 ? 'it has' : 'they have' }} no column here:
+      {{ noneLogged.slice(0, 6).map(shortDate).join(', ') }}<template v-if="noneLogged.length > 6"> and {{ noneLogged.length - 6 }} more</template>.
+      Open <em>Subject Attendance</em> below to see which classes are missing.
+    </div>
+
     <!-- RAP cross-check -->
     <div v-if="isDaily && rapChecks.length" class="mb-4 space-y-2">
       <div v-for="check in rapChecks" :key="`${check.year}-${check.month}`"
@@ -390,6 +420,11 @@ const groupStart = idx => idx === 0 || isMale(students.value[idx]) !== isMale(st
                 </button>
               </div>
               <div class="text-[9px] font-normal text-slate-400">{{ weekday(col.date) }}</div>
+              <div v-if="isDaily" class="mt-0.5 text-[9px] font-semibold cursor-help" :class="complianceTone(complianceFor(col.date))"
+                :title="complianceTitle(complianceFor(col.date))">
+                <template v-if="complianceFor(col.date)">{{ complianceFor(col.date).logged }}/{{ complianceFor(col.date).expected }} subj</template>
+                <template v-else>—</template>
+              </div>
               <button v-if="!col.saved && !confirmedDates.has(col.date)" type="button" @click="confirmColumn(col.date)"
                 class="mt-0.5 text-[9px] font-semibold text-amber-700 underline underline-offset-2">Confirm</button>
               <div v-else-if="!col.saved" class="mt-0.5 text-[9px] font-semibold text-indigo-600">Unsaved</div>

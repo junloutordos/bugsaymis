@@ -37,6 +37,7 @@ class DailyGridService
         private MonthlyReportService $reports,
         private SchoolCalendarService $calendar,
         private DailyAttendanceService $daily,
+        private SubjectComplianceService $compliance,
     ) {
     }
 
@@ -129,7 +130,24 @@ class DailyGridService
             'columns'    => $columns->all(),
             'students'   => $rows->all(),
             'deductions' => $deductions,
+            'compliance' => $this->complianceFor($section, $sy, $quarter),
             'rapChecks'  => $this->rapChecks($section, $sy, $students, $savedDates, $incidents, $inQuarter, $deductions),
+        ];
+    }
+
+    /**
+     * Per-date "who has / hasn't logged their class attendance" for the column
+     * strip, plus school days nobody logged at all. The full subject × date
+     * matrix is a separate lazy endpoint.
+     */
+    private function complianceFor(Section $section, SchoolYear $sy, int $quarter): array
+    {
+        $matrix = $this->compliance->matrix($section, $sy, $quarter);
+
+        return [
+            'byDate'         => (object) $matrix['byDate'],
+            'noneLoggedDays' => $matrix['noneLoggedDays'],
+            'summary'        => $matrix['summary'],
         ];
     }
 

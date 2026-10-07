@@ -5,6 +5,8 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AttendanceQuarterGrid from './components/AttendanceQuarterGrid.vue'
+import SubjectComplianceMatrix from './components/SubjectComplianceMatrix.vue'
+import { ChevronDownIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   sections: { type: Array, required: true },
@@ -13,6 +15,8 @@ const props = defineProps({
 })
 
 const sectionModel = ref(String(props.sectionId))
+const quarter = ref(null)
+const showCompliance = ref(false)
 
 function goto() {
   router.get(route('homeroom-attendance.index'), { section: sectionModel.value }, { preserveState: false })
@@ -36,7 +40,20 @@ function goto() {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
-      <AttendanceQuarterGrid mode="daily" :section-id="sectionId" />
+      <AttendanceQuarterGrid mode="daily" :section-id="sectionId" @loaded="quarter = $event.quarter" />
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 mt-4">
+      <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" @click="showCompliance = !showCompliance">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-800">Subject Attendance</h3>
+          <p class="text-xs text-slate-500">Which subject teachers logged their class attendance on each school day of this quarter.</p>
+        </div>
+        <ChevronDownIcon class="h-4 w-4 text-slate-400 transition-transform" :class="showCompliance ? 'rotate-180' : ''" />
+      </button>
+      <div v-if="showCompliance && quarter !== null" class="border-t border-slate-100 p-4">
+        <SubjectComplianceMatrix :section-id="sectionId" :quarter="quarter" />
+      </div>
     </div>
   </AdminLayout>
 </template>

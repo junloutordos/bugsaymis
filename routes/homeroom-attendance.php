@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HomeroomAttendance\ActivityAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\AdmissionSlipController;
+use App\Http\Controllers\HomeroomAttendance\ComplianceController;
 use App\Http\Controllers\HomeroomAttendance\DailyAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\FlagAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\MonthlyReportController;
@@ -70,6 +71,26 @@ Route::middleware(['auth', 'permission:homeroom-attendance.coordinator-review'])
         Route::get('/coordinator', [MonthlyReportController::class, 'coordinatorQueue'])->name('coordinator.index');
         Route::post('/monthly-report/{report}/approve', [MonthlyReportController::class, 'approve'])->name('monthly-report.approve');
         Route::post('/monthly-report/{report}/return', [MonthlyReportController::class, 'returnToDraft'])->name('monthly-report.return');
+    });
+
+// Subject-teacher attendance compliance. The per-section matrix and reminders
+// serve advisers (own section) and coordinators/admin; the all-sections
+// overview is coordinator/admin only. Section scope is enforced in the
+// controller via RosterService::authorizedSection().
+Route::middleware(['auth', 'permission:homeroom-attendance.log|homeroom-attendance.coordinator-review'])
+    ->prefix('homeroom-attendance')
+    ->name('homeroom-attendance.')
+    ->group(function () {
+        Route::get('/compliance/matrix', [ComplianceController::class, 'matrix'])->name('compliance.matrix');
+        Route::post('/compliance/remind', [ComplianceController::class, 'remind'])->name('compliance.remind');
+    });
+
+Route::middleware(['auth', 'permission:homeroom-attendance.coordinator-review|homeroom-attendance.admin'])
+    ->prefix('homeroom-attendance')
+    ->name('homeroom-attendance.')
+    ->group(function () {
+        Route::get('/compliance', [ComplianceController::class, 'index'])->name('compliance.index');
+        Route::get('/compliance/overview', [ComplianceController::class, 'overview'])->name('compliance.overview');
     });
 
 Route::middleware(['auth', 'permission:homeroom-attendance.admission-slip.issue'])

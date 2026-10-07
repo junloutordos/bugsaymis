@@ -1,0 +1,429 @@
+<?php
+
+namespace Tests\Feature\HomeroomAttendance;
+
+use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\ClassRecordAttendanceDate;
+use App\Models\ClassRecord\ClassRecordAttendanceRecord;
+use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\ClassRecord\GradingOption;
+use App\Models\ClassRecord\SchoolYearQuarter;
+use App\Models\FacultyLoading\AcademicTerm;
+use App\Models\FacultyLoading\ClassSchedule;
+use App\Models\FacultyLoading\Designation;
+use App\Models\FacultyLoading\DesignationCategory;
+use App\Models\FacultyLoading\FacultyLoad;
+use App\Models\FacultyLoading\LoadAssignment;
+use App\Models\FacultyLoading\SchoolYear;
+use App\Models\FacultyLoading\Section;
+use App\Models\FacultyLoading\Subject;
+use App\Models\HomeroomAttendance\AttendanceReminder;
+use App\Models\Permission;
+use App\Models\Registrar\StudentEnrollment;
+use App\Models\Role;
+use App\Models\SchoolCalendarEvent;
+use App\Models\Student;
+use App\Models\User;
+use App\Notifications\RequestStatusNotification;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+/**
+ * Subject-teacher attendance compliance: expected (weekly schedule) vs logged
+ * (teacher-originated Class Record rows), the grid strip, the coordinator
+ * overview and the reminders.
+ *
+ * "Today" is frozen to Wed 2025-10-08. Math meets Mon + Wed.
+ *   Mon 2025-10-06 / Wed 2025-10-08 are the interesting days; Q1 = Aug 1 – Oct 31.
+ */
+class SubjectComplianceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private SchoolYear $sy;
+    private AcademicTerm $term;
+    private Section $section;
+    private User $adviser;
+    private User $mathTeacher;
+    private Subject $math;
+    private ClassRecordQuarter $mathQuarter;
+    private Student $juan;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2025-10-08 10:00:00');
+
+        $this->sy = SchoolYear::create([
+            'name' => '2025-2026', 'start_date' => '2025-08-01', 'end_date' => '2026-06-30',
+            'is_current' => true, 'status' => 'active',
+        ]);
+        $this->term = AcademicTerm::create([
+            'school_year_id' => $this->sy->id, 'name' => '1st Semester', 'term_type' => '1st_semester',
+            'start_date' => '2025-08-01', 'end_date' => '2025-12-31', 'is_current' => true,
+        ]);
+        SchoolYearQuarter::create(['school_year_id' => $this->sy->id, 'quarter' => 1, 'start_date' => '2025-08-01', 'end_date' => '2025-10-31']);
+
+        $this->section = $this->makeSection();
+        $this->adviser = $this->makeAdviser($this->section);
+        $this->juan = $this->enroll($this->section);
+
+        $this->mathTeacher = User::factory()->create(['name' => 'Ms. Math']);
+        $this->math = $this->makeSubject('Math');
+        $this->schedule($this->section, $this->math, $this->mathTeacher, ['Monday', 'Wednesday']);
+        $this->mathQuarter = $this->classRecordQuarter($this->section, $this->math, $this->mathTeacher);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    // ── helpers ────────────────────────────────────────────────────────────────
+
+    private function makeSection(): Section
+    {
+        return Section::create([
+            'levelid' => 8, 'sectionname' => 'Sec-'.uniqid(), 'syid' => $this->sy->id,
+            'school_year_id' => $this->sy->id, 'is_active' => true,
+        ]);
+    }
+
+    private function grant(User $user, string $permissionName): void
+    {
+        $permission = Permission::firstOrCreate(['name' => $permissionName], ['module' => 'Homeroom Attendance', 'description' => $permissionName]);
+        $role = Role::create(['name' => 'Role_'.uniqid()]);
+        $role->permissions()->attach($permission->id);
+        $user->roles()->attach($role->id);
+    }
+
+    private function designate(User $user, ?Section $section, string $categoryCode, string $code): void
+    {
+        $category = DesignationCategory::firstOrCreate(['code' => $categoryCode], ['name' => $categoryCode, 'is_active' => true]);
+        $designation = Designation::create([
+            'designation_category_id' => $category->id, 'section_id' => $section?->id,
+            'code' => $code, 'name' => 'Homeroom', 'load_units' => 3, 'assignment_type' => 'admin', 'is_active' => true,
+        ]);
+        $facultyLoad = FacultyLoad::firstOrCreate(
+            ['user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id],
+        );
+        LoadAssignment::create([
+            'faculty_load_id' => $facultyLoad->id, 'user_id' => $user->id,
+            'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
+            'assignment_type' => 'admin', 'section_id' => $section?->id, 'load_units' => 3,
+            'description' => 'Homeroom', 'designation_id' => $designation->id,
+        ]);
+    }
+
+    private function makeAdviser(Section $section): User
+    {
+        $user = User::factory()->create();
+        $this->designate($user, $section, 'HR_ADV', 'HRA-'.uniqid());
+        $this->grant($user, 'homeroom-attendance.log');
+
+        return $user;
+    }
+
+    private function enroll(Section $section): Student
+    {
+        $id = DB::table('students')->insertGetId([
+            'lastname' => 'Cruz', 'firstname' => 'Juan '.uniqid(), 'middlename' => '', 'sex' => 'M', 'batch' => '2026',
+        ]);
+        StudentEnrollment::create([
+            'student_id' => $id, 'section_id' => $section->id, 'school_year_id' => $this->sy->id,
+            'status' => 'enrolled', 'grade_level' => 8, 'enrollment_date' => '2025-08-01',
+        ]);
+
+        return Student::find($id);
+    }
+
+    private function makeSubject(string $name): Subject
+    {
+        return Subject::create([
+            'school_year_id' => $this->sy->id, 'code' => 'SUBJ-'.uniqid(), 'name' => $name,
+            'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture',
+            'grade_level' => 8, 'sessions_per_week' => 5, 'minutes_per_session' => 60, 'is_active' => true,
+        ]);
+    }
+
+    private function schedule(Section $section, Subject $subject, User $teacher, array $days, array $override = []): void
+    {
+        foreach ($days as $day) {
+            ClassSchedule::create(array_merge([
+                'user_id' => $teacher->id, 'subject_id' => $subject->id, 'section_id' => $section->id,
+                'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
+                'entry_type' => 'class', 'session_type' => 'regular', 'day_of_week' => $day,
+                'start_time' => '08:00', 'end_time' => '09:00', 'status' => 'active',
+            ], $override));
+        }
+    }
+
+    private function classRecordQuarter(Section $section, Subject $subject, User $teacher): ClassRecordQuarter
+    {
+        $option = GradingOption::firstOrCreate(['name' => 'Default'], ['is_active' => true]);
+        $record = ClassRecord::create([
+            'subject_id' => $subject->id, 'section_id' => $section->id, 'grading_option_id' => $option->id,
+            'school_year_id' => $this->sy->id, 'school_year' => $this->sy->name, 'subject_name' => $subject->name,
+            'year_level_section' => 'G-8', 'teacher_id' => $teacher->id, 'status' => 'draft',
+        ]);
+
+        return ClassRecordQuarter::create([
+            'class_record_id' => $record->id, 'grading_option_id' => $option->id, 'quarter' => 1, 'is_locked' => false,
+        ]);
+    }
+
+    /** Teacher logs a date for a student row; $synced = true simulates Homeroom's own pre-fill. */
+    private function log(ClassRecordQuarter $quarter, string $date, Student $student, bool $synced = false): void
+    {
+        $cad = ClassRecordAttendanceDate::firstOrCreate(
+            ['class_record_quarter_id' => $quarter->id, 'date' => $date], ['sort_order' => 1],
+        );
+        $crs = ClassRecordStudent::firstOrCreate(
+            ['class_record_quarter_id' => $quarter->id, 'student_id' => $student->id],
+            ['family_name' => 'X', 'given_name' => 'Y', 'sequence_number' => 1, 'is_active' => true],
+        );
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $cad->id, 'class_record_student_id' => $crs->id,
+            'status' => 'present', 'synced_from_homeroom' => $synced,
+        ]);
+    }
+
+    private function matrix(?Section $section = null, ?User $as = null, int $quarter = 1): \Illuminate\Testing\TestResponse
+    {
+        return $this->actingAs($as ?? $this->adviser)->getJson(route('homeroom-attendance.compliance.matrix', [
+            'section' => ($section ?? $this->section)->id, 'quarter' => $quarter,
+        ]));
+    }
+
+    private function cellState(array $json, string $date): ?string
+    {
+        return $json['cells'][$this->math->id.'_'.$this->mathTeacher->id][$date] ?? null;
+    }
+
+    // ── matrix ─────────────────────────────────────────────────────────────────
+
+    public function test_logged_missing_pending_and_unscheduled_days(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan);
+
+        $json = $this->matrix()->assertOk()->json();
+
+        $this->assertSame('logged', $this->cellState($json, '2025-10-06'));    // Mon, teacher logged
+        $this->assertSame('missing', $this->cellState($json, '2025-10-01'));   // Wed, nobody logged
+        $this->assertSame('pending', $this->cellState($json, '2025-10-08'));   // today
+        $this->assertNull($this->cellState($json, '2025-10-07'));              // Tue — Math doesn't meet
+        $this->assertNotContains('2025-10-09', $json['dates']);                // future
+    }
+
+    public function test_rows_prefilled_by_the_adviser_do_not_count_as_logged(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan, true);
+
+        $json = $this->matrix()->json();
+
+        $this->assertSame('missing', $this->cellState($json, '2025-10-06'));
+    }
+
+    public function test_a_teacher_editing_a_prefilled_cell_counts_as_logged(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan, true);
+        ClassRecordAttendanceRecord::query()->update(['synced_from_homeroom' => false, 'status' => 'absent']);
+
+        $this->assertSame('logged', $this->cellState($this->matrix()->json(), '2025-10-06'));
+    }
+
+    public function test_days_nobody_logged_are_listed_even_though_they_have_no_grid_column(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan);
+
+        $json = $this->matrix()->json();
+
+        $this->assertContains('2025-10-01', $json['noneLoggedDays']);
+        $this->assertNotContains('2025-10-06', $json['noneLoggedDays']);
+        $this->assertNotContains('2025-10-08', $json['noneLoggedDays']); // today is still pending
+    }
+
+    public function test_holidays_and_non_active_schedules_are_not_expected(): void
+    {
+        SchoolCalendarEvent::create(['date' => '2025-10-01', 'event_type' => 'holiday', 'grade_level' => null, 'title' => 'Holiday', 'created_by' => $this->adviser->id]);
+        $tentativeTeacher = User::factory()->create(['name' => 'Tentative T']);
+        $this->schedule($this->section, $this->makeSubject('Art'), $tentativeTeacher, ['Monday'], ['status' => 'tentative']);
+        $this->schedule($this->section, $this->makeSubject('ILP'), $tentativeTeacher, ['Monday'], ['session_type' => 'ilp']);
+
+        $json = $this->matrix()->json();
+
+        $this->assertNotContains('2025-10-01', $json['dates']);
+        $this->assertSame(['Math'], array_column($json['subjects'], 'subject_name'));
+    }
+
+    public function test_per_subject_and_summary_totals(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan);
+
+        $json = $this->matrix()->json();
+        $row = $json['subjects'][0];
+
+        $this->assertSame(1, $row['logged']);
+        $this->assertSame(1, $row['pending']);
+        $this->assertGreaterThan(1, $row['missing']);
+        $this->assertSame($row['logged'], $json['summary']['logged']);
+        $this->assertSame((int) round(1 / (1 + $row['missing']) * 100), $row['rate']);
+    }
+
+    public function test_daily_grid_payload_carries_the_per_date_strip(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan);
+
+        $grid = $this->actingAs($this->adviser)->getJson(route('homeroom-attendance.daily.grid', [
+            'section' => $this->section->id, 'quarter' => 1,
+        ]))->assertOk()->json('compliance');
+
+        $this->assertSame(1, $grid['byDate']['2025-10-06']['logged']);
+        $this->assertSame(1, $grid['byDate']['2025-10-06']['expected']);
+        $this->assertSame([], $grid['byDate']['2025-10-06']['missing']);
+        $this->assertSame('Math', $grid['byDate']['2025-10-01']['missing'][0]['subject']);
+        $this->assertContains('2025-10-01', $grid['noneLoggedDays']);
+    }
+
+    public function test_an_adviser_cannot_read_another_sections_matrix(): void
+    {
+        $other = $this->makeSection();
+        $stranger = $this->makeAdviser($other);
+
+        $this->matrix($this->section, $stranger)->assertForbidden();
+        $this->matrix($other, $stranger)->assertOk();
+    }
+
+    // ── overview (coordinator / admin) ─────────────────────────────────────────
+
+    private function coordinator(): User
+    {
+        $user = User::factory()->create();
+        $this->designate($user, null, 'COORD', 'COORD-HRG8');
+        $this->grant($user, 'homeroom-attendance.coordinator-review');
+        $this->grant($user, 'homeroom-attendance.log');
+
+        return $user;
+    }
+
+    public function test_overview_is_coordinator_only(): void
+    {
+        $this->actingAs($this->adviser)->getJson(route('homeroom-attendance.compliance.overview'))->assertForbidden();
+        $this->actingAs($this->adviser)->get(route('homeroom-attendance.compliance.index'))->assertForbidden();
+    }
+
+    public function test_coordinator_overview_ranks_sections_and_teachers(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan);
+
+        $second = $this->makeSection();
+        $this->enroll($second);
+        $sciTeacher = User::factory()->create(['name' => 'Mr. Sci']);
+        $sci = $this->makeSubject('Science');
+        $this->schedule($second, $sci, $sciTeacher, ['Monday', 'Wednesday']);
+
+        $json = $this->actingAs($this->coordinator())->getJson(route('homeroom-attendance.compliance.overview', ['quarter' => 1]))
+            ->assertOk()->json();
+
+        $this->assertCount(2, $json['sections']);
+        // The section where nobody logged anything ranks first (most missing).
+        $this->assertSame($second->id, $json['sections'][0]['section_id']);
+        $this->assertGreaterThan($json['sections'][1]['missing'], $json['sections'][0]['missing']);
+
+        $this->assertSame('Mr. Sci', $json['teachers'][0]['teacher_name']);
+        $this->assertSame(0, $json['teachers'][0]['rate']);
+        $this->assertContains('Ms. Math', array_column($json['teachers'], 'teacher_name'));
+    }
+
+    // ── reminders ──────────────────────────────────────────────────────────────
+
+    public function test_adviser_can_remind_a_teacher_for_their_own_section_once_per_day(): void
+    {
+        Notification::fake();
+
+        $this->actingAs($this->adviser)->postJson(route('homeroom-attendance.compliance.remind'), [
+            'teacher_id' => $this->mathTeacher->id, 'section_id' => $this->section->id, 'quarter' => 1,
+        ])->assertOk()->assertJson(['sent_sections' => 1]);
+
+        Notification::assertSentTo($this->mathTeacher, RequestStatusNotification::class, function ($n) {
+            return $n->requestType === 'Class Attendance Reminder' && str_contains((string) $n->remarks, 'Math');
+        });
+        $reminder = AttendanceReminder::first();
+        $this->assertSame($this->adviser->id, $reminder->sent_by);
+        $this->assertSame('Math', $reminder->subjects[0]['subject']);
+
+        $this->actingAs($this->adviser)->postJson(route('homeroom-attendance.compliance.remind'), [
+            'teacher_id' => $this->mathTeacher->id, 'section_id' => $this->section->id, 'quarter' => 1,
+        ])->assertStatus(422);
+        $this->assertSame(1, AttendanceReminder::count());
+
+        $this->assertArrayHasKey($this->mathTeacher->id, $this->matrix()->json('lastReminded'));
+    }
+
+    public function test_cannot_remind_someone_who_does_not_teach_the_section(): void
+    {
+        Notification::fake();
+        $bystander = User::factory()->create();
+
+        $this->actingAs($this->adviser)->postJson(route('homeroom-attendance.compliance.remind'), [
+            'teacher_id' => $bystander->id, 'section_id' => $this->section->id, 'quarter' => 1,
+        ])->assertStatus(422);
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_cannot_remind_a_teacher_who_is_fully_caught_up(): void
+    {
+        Notification::fake();
+
+        // Every Mon/Wed from the start of the quarter through Mon 10-06 logged;
+        // Wed 10-08 is today, so it is pending rather than missing.
+        for ($d = Carbon::parse('2025-08-01'); $d->lte(Carbon::parse('2025-10-06')); $d = $d->addDay()) {
+            if (in_array($d->format('l'), ['Monday', 'Wednesday'], true)) {
+                $this->log($this->mathQuarter, $d->toDateString(), $this->juan);
+            }
+        }
+
+        $json = $this->matrix()->json();
+        $this->assertSame(0, $json['summary']['missing']);
+        $this->assertSame(100, $json['summary']['rate']);
+
+        $this->actingAs($this->adviser)->postJson(route('homeroom-attendance.compliance.remind'), [
+            'teacher_id' => $this->mathTeacher->id, 'section_id' => $this->section->id, 'quarter' => 1,
+        ])->assertStatus(422);
+
+        Notification::assertNothingSent();
+        $this->assertSame(0, AttendanceReminder::count());
+    }
+
+    public function test_cannot_remind_for_a_section_you_do_not_have_access_to(): void
+    {
+        Notification::fake();
+        $stranger = $this->makeAdviser($this->makeSection());
+
+        $this->actingAs($stranger)->postJson(route('homeroom-attendance.compliance.remind'), [
+            'teacher_id' => $this->mathTeacher->id, 'section_id' => $this->section->id, 'quarter' => 1,
+        ])->assertForbidden();
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_coordinator_reminds_once_across_all_their_sections(): void
+    {
+        Notification::fake();
+        $second = $this->makeSection();
+        $this->schedule($second, $this->math, $this->mathTeacher, ['Monday']);
+
+        $this->actingAs($this->coordinator())->postJson(route('homeroom-attendance.compliance.remind'), [
+            'teacher_id' => $this->mathTeacher->id, 'quarter' => 1,
+        ])->assertOk()->assertJson(['sent_sections' => 2]);
+
+        Notification::assertSentToTimes($this->mathTeacher, RequestStatusNotification::class, 1);
+        $this->assertSame(2, AttendanceReminder::count());
+    }
+}
