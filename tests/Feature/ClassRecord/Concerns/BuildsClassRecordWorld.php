@@ -99,6 +99,31 @@ trait BuildsClassRecordWorld
         return $head;
     }
 
+    /** Seats $user (or a new user) as the current school year's ACIDAA. */
+    protected function makeAcidaa(?User $user = null): User
+    {
+        $user ??= User::factory()->create();
+        $category = \App\Models\FacultyLoading\DesignationCategory::firstOrCreate(
+            ['code' => 'SUPV'],
+            ['name' => 'Supervisory', 'description' => 'Supervisory roles', 'sort_order' => 11, 'is_active' => true],
+        );
+        $designation = \App\Models\FacultyLoading\Designation::firstOrCreate(
+            ['code' => 'ACIDAA'],
+            ['designation_category_id' => $category->id, 'name' => 'Assistant CID Chief for Academic Affairs',
+                'load_units' => 9, 'assignment_type' => 'admin', 'is_active' => true],
+        );
+        $term = \App\Models\FacultyLoading\AcademicTerm::where('school_year_id', $this->sy->id)->first();
+        $load = \App\Models\FacultyLoading\FacultyLoad::create([
+            'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $term->id,
+        ]);
+        \App\Models\FacultyLoading\LoadAssignment::create([
+            'faculty_load_id' => $load->id, 'academic_term_id' => $term->id, 'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'designation_id' => $designation->id,
+            'assignment_type' => 'admin', 'load_units' => 9,
+        ]);
+
+        return $user;
+    }
+
     protected function adminUser(): User
     {
         $permission = Permission::firstOrCreate(

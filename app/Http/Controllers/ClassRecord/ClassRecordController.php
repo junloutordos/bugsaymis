@@ -816,10 +816,7 @@ class ClassRecordController extends Controller
 
     private function notifyUnitHead(ClassRecord $classRecord): void
     {
-        $classRecord->loadMissing('teacher');
-        $officeId = $classRecord->teacher?->office_id;       // column, NOT the ->office relation (shadowed on User)
-        $headId = $officeId ? Office::whereKey($officeId)->value('unit_head') : null;
-        $head = $headId ? User::find($headId) : null;
+        $head = $this->signoff->auhApprover($classRecord);
         if (! $head || $head->id === Auth::id()) {
             return;
         }

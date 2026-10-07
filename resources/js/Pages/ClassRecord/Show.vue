@@ -48,7 +48,7 @@ const props = defineProps({
   isAdmin:            { type: Boolean, default: false },
   isMonitorView:      { type: Boolean, default: false },
   hasPin:             { type: Boolean, default: false },
-  signoff:            { type: Object,  default: () => ({ stage: 'draft', canAuhCheck: false, canFinalCheck: false }) },
+  signoff:            { type: Object,  default: () => ({ stage: 'draft', auhPosition: 'Academic Unit Head', canAuhCheck: false, canFinalCheck: false }) },
   gradingOptions:     { type: Array, default: () => [] },
   stanineLookup:      { type: Array, default: () => [] },
   gradingScheme:      { type: String, default: 'legacy' },
@@ -1130,7 +1130,7 @@ async function postSignoff(routeName, pin, failMessage) {
 async function submitRecord() {
   const confirmed = await confirmAction({
     title: 'Submit for Review?',
-    text: 'The class record will be signed, locked for editing, and sent to the Academic Unit Head for review.',
+    text: `The class record will be signed, locked for editing, and sent to the ${props.signoff.auhPosition} for review.`,
     confirmText: 'Yes, Submit',
   })
   if (!confirmed) return
@@ -1138,7 +1138,7 @@ async function submitRecord() {
 }
 
 function checkAsUnitHead() {
-  requestPin((pin) => postSignoff('class-records.check-auh', pin, 'Failed to check as Academic Unit Head.'))
+  requestPin((pin) => postSignoff('class-records.check-auh', pin, `Failed to check as ${props.signoff.auhPosition}.`))
 }
 
 function checkRecord() {
@@ -1310,12 +1310,12 @@ async function saveQuarterOption() {
             Submit for Review
           </AppButton>
           <AppButton v-if="signoff.canAuhCheck" variant="success" :disabled="signing" @click="checkAsUnitHead">
-            <CheckCircleIcon class="h-4 w-4" /> Check as Academic Unit Head
+            <CheckCircleIcon class="h-4 w-4" /> Check as {{ signoff.auhPosition }}
           </AppButton>
           <AppButton v-if="signoff.canFinalCheck" variant="success" :disabled="signing" @click="checkRecord">
             <CheckCircleIcon class="h-4 w-4" /> Mark as Checked
           </AppButton>
-          <AppBadge v-if="signoff.stage === 'awaiting_auh'" color="amber">Awaiting Academic Unit Head</AppBadge>
+          <AppBadge v-if="signoff.stage === 'awaiting_auh'" color="amber">Awaiting {{ signoff.auhPosition }}</AppBadge>
           <AppBadge v-else-if="signoff.stage === 'awaiting_cid'" color="amber">Awaiting CID Chief</AppBadge>
         </template>
       </AppPageHeader>
