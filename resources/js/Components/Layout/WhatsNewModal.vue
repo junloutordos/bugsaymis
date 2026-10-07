@@ -39,6 +39,19 @@ function fmtDate(d) {
   return new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
+// Subtle pointer parallax on the hero's background layers. Skipped for touch
+// and reduced-motion users; the CSS vars simply stay at 0.
+const heroEl = ref(null)
+const canParallax = typeof window !== 'undefined'
+  && window.matchMedia?.('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches
+
+function onHeroMove(e) {
+  if (!canParallax || !heroEl.value) return
+  const r = heroEl.value.getBoundingClientRect()
+  heroEl.value.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3))
+  heroEl.value.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3))
+}
+
 function dismiss() {
   show.value = false
   const id = entry.value?.id
@@ -59,31 +72,72 @@ function dismiss() {
     panel-class="overflow-hidden"
     @close="dismiss"
   >
-    <!-- Hero: same navy/dot-grid illustration system as the login page, so a
-         release announcement reads as one consistent Atlas visual identity.
-         The scene is release-specific (not reused from login): a route
-         crossing past waypoints to a newly-reached, pulsing marker. -->
-    <div class="wn-hero">
+    <!-- Hero: same navy/dot-grid system as the login page. Scene is
+         release-specific: a route climbs through past waypoints to the
+         newly-reached marker. Plays a one-shot ~1.6s reveal, then settles
+         into a single ambient light sweep + ring pulse. -->
+    <div ref="heroEl" class="wn-hero" @pointermove="onHeroMove">
       <div class="wn-hero-dotgrid" aria-hidden="true" />
-      <div class="wn-hero-glow" aria-hidden="true" />
+
+      <svg class="wn-scene" viewBox="0 0 560 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="wn-route-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#92CBFC" stop-opacity=".15" />
+            <stop offset="1" stop-color="#92CBFC" stop-opacity=".95" />
+          </linearGradient>
+          <radialGradient id="wn-bloom" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#019FE6" stop-opacity=".55" />
+            <stop offset="1" stop-color="#019FE6" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <!-- contour layer (parallax, far) -->
+        <g class="wn-contours">
+          <path d="M-20,138 C90,128 170,132 260,112 S420,84 580,92" />
+          <path d="M-20,118 C80,108 190,114 280,92 S430,62 580,70" />
+          <path d="M-20,98 C100,90 200,94 300,72 S440,44 580,50" />
+        </g>
+
+        <!-- route (parallax, near) -->
+        <g class="wn-near">
+          <path class="wn-route-base" d="M30,122 C90,122 110,96 160,92 S250,80 300,66 S400,40 470,34" />
+          <path class="wn-route-draw" pathLength="1" d="M30,122 C90,122 110,96 160,92 S250,80 300,66 S400,40 470,34" />
+          <circle class="wn-spark" r="3" />
+
+          <circle class="wn-waypoint wn-wp-0" cx="30" cy="122" r="3.5" />
+          <circle class="wn-waypoint wn-wp-1" cx="160" cy="92" r="3.5" />
+          <circle class="wn-waypoint wn-wp-2" cx="300" cy="66" r="3.5" />
+
+          <g class="wn-marker">
+            <circle class="wn-bloom" cx="470" cy="34" r="46" fill="url(#wn-bloom)" />
+            <circle class="wn-pulse-ring" cx="470" cy="34" r="11" />
+            <circle class="wn-pulse-ring wn-pulse-ring-delay" cx="470" cy="34" r="11" />
+            <circle class="wn-node-outer" cx="470" cy="34" r="11" />
+            <circle class="wn-node-inner" cx="470" cy="34" r="4.5" />
+          </g>
+        </g>
+      </svg>
 
       <button type="button" class="wn-close" aria-label="Close" title="Close" @click="dismiss">
         <XMarkIcon class="h-4 w-4" />
       </button>
 
-      <svg class="wn-illustration" viewBox="0 0 300 120" aria-hidden="true">
-        <path class="wn-route" d="M20,96 C58,96 66,68 108,64 S168,36 202,28" />
-        <circle class="wn-waypoint" cx="58" cy="90" r="3" />
-        <circle class="wn-waypoint" cx="116" cy="57" r="3" />
-        <circle class="wn-pulse-ring" cx="222" cy="17" r="8" />
-        <circle class="wn-pulse-ring wn-pulse-ring-delay" cx="222" cy="17" r="8" />
-        <path class="wn-pin" transform="translate(210, 8)" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z" />
-      </svg>
-
       <div class="wn-hero-text">
-        <p class="wn-kicker"><span class="wn-kicker-dot" />New release</p>
-        <p class="wn-version font-heading">v{{ entry?.version }}</p>
-        <p class="wn-date">{{ fmtDate(entry?.date) }}</p>
+        <p class="wn-kicker wn-in" style="--d: 1.2s"><span class="wn-kicker-dot" />New release</p>
+        <p class="wn-version font-heading wn-in" style="--d: 1.05s">v{{ entry?.version }}</p>
+        <p class="wn-date wn-in" style="--d: 1.35s">{{ fmtDate(entry?.date) }}</p>
+
+        <div v-if="groups.length" class="wn-chips">
+          <span
+            v-for="(g, i) in groups"
+            :key="g.key"
+            class="wn-chip wn-in"
+            :style="{ '--d': `${1.5 + i * 0.1}s` }"
+          >
+            <component :is="g.icon" class="h-3.5 w-3.5" />
+            {{ g.items.length }} {{ g.label }}
+          </span>
+        </div>
       </div>
     </div>
 
@@ -92,18 +146,7 @@ function dismiss() {
 
       <PreviewNotice class="mt-4" :preview="entry?.changes?.preview" />
 
-      <div v-if="groups.length" class="mt-4 flex flex-wrap gap-2">
-        <span
-          v-for="g in groups"
-          :key="g.key"
-          class="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200"
-        >
-          <span class="h-1.5 w-1.5 rounded-full" :class="g.dot" />
-          {{ g.items.length }} {{ g.label }}
-        </span>
-      </div>
-
-      <div v-for="g in groups" :key="g.key" class="mt-5">
+      <div v-for="(g, gi) in groups" :key="g.key" class="wn-rise mt-5" :style="{ '--d': `${1.7 + gi * 0.12}s` }">
         <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <component :is="g.icon" class="h-3.5 w-3.5" /> {{ g.label }}
         </p>
@@ -125,12 +168,27 @@ function dismiss() {
 
 <style scoped>
 .wn-hero {
+  --px: 0;
+  --py: 0;
   position: relative;
   overflow: hidden;
-  padding: 28px 24px 22px;
+  min-height: 236px;
+  padding: 150px 24px 24px;
   text-align: center;
   background: linear-gradient(155deg, #061A3D 0%, #0A2A5E 45%, #073E85 78%, #0867DB 130%);
+  animation: wn-hero-in 500ms ease-out both;
 }
+.wn-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(146, 203, 252, .45), transparent);
+}
+@keyframes wn-hero-in { from { opacity: 0; } to { opacity: 1; } }
+
 .wn-hero-dotgrid {
   position: absolute;
   inset: 0;
@@ -138,11 +196,110 @@ function dismiss() {
   background-size: 16px 16px;
   -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 80%);
   mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 80%);
+  transform: translate(calc(var(--px) * -4px), calc(var(--py) * -4px));
 }
-.wn-hero-glow {
+
+.wn-scene {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 60% 46% at 68% 20%, rgba(1, 159, 230, .18), transparent 70%);
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 150px;
+}
+.wn-contours,
+.wn-near {
+  transition: transform 300ms ease-out;
+}
+.wn-contours { transform: translate(calc(var(--px) * -8px), calc(var(--py) * -5px)); }
+.wn-near     { transform: translate(calc(var(--px) * 10px), calc(var(--py) * 6px)); }
+
+.wn-contours path {
+  fill: none;
+  stroke: rgba(146, 203, 252, .16);
+  stroke-width: 1;
+}
+.wn-contours path:nth-child(2) { stroke: rgba(146, 203, 252, .11); }
+.wn-contours path:nth-child(3) { stroke: rgba(146, 203, 252, .07); }
+
+.wn-route-base {
+  fill: none;
+  stroke: rgba(255, 255, 255, .16);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 6;
+  stroke-linecap: round;
+}
+.wn-route-draw {
+  fill: none;
+  stroke: url(#wn-route-grad);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: wn-draw 1000ms cubic-bezier(.45, .05, .25, 1) 200ms forwards;
+}
+@keyframes wn-draw { to { stroke-dashoffset: 0; } }
+
+.wn-waypoint {
+  fill: #0A2A5E;
+  stroke: rgba(255, 255, 255, .6);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wn-pop 380ms cubic-bezier(.3, 1.5, .5, 1) forwards;
+}
+.wn-wp-0 { animation-delay: 200ms; }
+.wn-wp-1 { animation-delay: 520ms; }
+.wn-wp-2 { animation-delay: 820ms; }
+@keyframes wn-pop {
+  from { opacity: 0; transform: scale(0); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.wn-marker {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wn-land 600ms cubic-bezier(.3, 1.6, .5, 1) 1000ms forwards;
+}
+@keyframes wn-land {
+  from { opacity: 0; transform: scale(.3) translateY(-10px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.wn-node-outer { fill: #0867DB; stroke: #92CBFC; stroke-width: 2; }
+.wn-node-inner { fill: #fff; }
+
+/* One ring ripple on landing, then the slow ambient pulse. */
+.wn-pulse-ring {
+  fill: none;
+  stroke: #019FE6;
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wn-pulse 2.8s ease-out 1.3s infinite;
+}
+.wn-pulse-ring-delay { animation-delay: 2.7s; }
+@keyframes wn-pulse {
+  0%   { transform: scale(.7); opacity: .65; }
+  80%  { transform: scale(2.2); opacity: 0; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+/* Slow light sweep travelling the route. */
+.wn-spark {
+  fill: #fff;
+  opacity: 0;
+  offset-path: path('M30,122 C90,122 110,96 160,92 S250,80 300,66 S400,40 470,34');
+  offset-rotate: 0deg;
+  filter: drop-shadow(0 0 6px #92CBFC);
+  animation: wn-sweep 4.5s ease-in-out 2.4s infinite;
+}
+@keyframes wn-sweep {
+  0%   { offset-distance: 0%;   opacity: 0; }
+  10%  { opacity: .9; }
+  80%  { opacity: .9; }
+  100% { offset-distance: 100%; opacity: 0; }
 }
 
 .wn-close {
@@ -164,55 +321,18 @@ function dismiss() {
   background: rgba(255, 255, 255, .12);
 }
 
-.wn-illustration {
-  position: relative;
-  z-index: 1;
-  width: 220px;
-  height: 88px;
-  margin: 0 auto;
-}
-.wn-route {
-  fill: none;
-  stroke: rgba(255, 255, 255, .35);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-dasharray: 4 5;
-}
-.wn-waypoint {
-  fill: none;
-  stroke: rgba(255, 255, 255, .45);
-  stroke-width: 1.5;
-}
-.wn-pin {
-  fill: #92CBFC;
-}
-/* The pulsing ring around the newly-reached marker is this hero's one
-   deliberate ambient motion — mirrors the login page's single-orbit rule. */
-.wn-pulse-ring {
-  fill: none;
-  stroke: #019FE6;
-  stroke-width: 1.5;
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: wn-pulse 2.6s ease-out infinite;
-}
-.wn-pulse-ring-delay {
-  animation-delay: 1.3s;
-}
-@keyframes wn-pulse {
-  0%   { transform: scale(.5); opacity: .7; }
-  80%  { transform: scale(1.9); opacity: 0; }
-  100% { transform: scale(1.9); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .wn-pulse-ring { animation: none; opacity: .35; }
-}
-
 .wn-hero-text {
   position: relative;
   z-index: 1;
-  margin-top: 10px;
+}
+.wn-in,
+.wn-rise {
+  opacity: 0;
+  animation: wn-fade-up 480ms cubic-bezier(.2, .8, .3, 1) var(--d, 0s) forwards;
+}
+@keyframes wn-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 .wn-kicker {
   display: inline-flex;
@@ -228,14 +348,51 @@ function dismiss() {
   background: #019FE6;
 }
 .wn-version {
-  margin-top: 4px;
-  font-size: 22px;
+  margin-top: 2px;
+  font-size: 32px;
+  line-height: 1.1;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: #fff;
 }
 .wn-date {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 12px;
   color: rgba(255, 255, 255, .55);
+}
+.wn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.wn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .85);
+  border: 1px solid rgba(146, 203, 252, .3);
+}
+
+@media (max-width: 480px) {
+  .wn-hero { padding-top: 130px; }
+  .wn-scene { height: 130px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wn-hero,
+  .wn-route-draw,
+  .wn-waypoint,
+  .wn-marker,
+  .wn-in,
+  .wn-rise { animation: none; opacity: 1; }
+  .wn-route-draw { stroke-dashoffset: 0; }
+  .wn-pulse-ring { animation: none; opacity: .3; }
+  .wn-spark { animation: none; opacity: 0; }
 }
 </style>
