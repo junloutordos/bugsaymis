@@ -14,7 +14,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ScmExcelService
 {
-    private const FORMATS = ['g3' => '0.000', 'g2' => '0.00', 'pts' => '0.00', 'pct' => '0.0%', 'int' => '0'];
+    private const FORMATS = ['g2' => '0.00', 'pts' => '0.00', 'pct' => '0.0%', 'int' => '0'];
 
     /** @return string path of a temporary .xlsx (caller deletes it) */
     public function build(array $vm): string

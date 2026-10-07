@@ -1,4 +1,4 @@
-@php($g = fn ($v) => $v === null ? '—' : number_format($v, 3))
+@php($g = fn ($v) => $v === null ? '—' : \App\Services\SCM\ScmDocumentTables::gradeText($v))
 @forelse ($doc['entries'] as $e)
   @if (! $loop->first)
     <pagebreak />
@@ -11,7 +11,7 @@
   @if ($e['breakdown'])
     <table class="grid">
       <thead><tr><th class="l">Grade breakdown</th><th class="r" width="18%">Score</th><th class="r" width="18%">Weighted</th></tr></thead>
-      <tbody>@foreach ($e['breakdown'] as $b)<tr><td>{{ $b['label'] }}</td><td class="r">{{ $b['score'] }}</td><td class="r">{{ number_format($b['weighted'], 4) }}</td></tr>@endforeach</tbody>
+      <tbody>@foreach ($e['breakdown'] as $b)<tr><td>{{ $b['label'] }}</td><td class="r">{{ $b['score'] }}</td><td class="r">{{ \App\Services\SCM\ScmDocumentTables::gradeText($b['weighted']) }}</td></tr>@endforeach</tbody>
     </table>
   @endif
   <div class="box"><b>Observable signs — academic</b><br>{!! nl2br(e($e['observable']['academic'])) !!}</div>

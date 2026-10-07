@@ -48,8 +48,11 @@ function generate(s) {
     <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900">SCM Documents</h1>
+          <h1 class="text-xl font-semibold tracking-tight text-slate-900">SCM Documents</h1>
           <p class="text-sm text-slate-500">Scholarship Committee Meeting packets · {{ progress.done }} of {{ progress.total }} sections submitted</p>
+          <div class="mt-2 h-1.5 w-64 max-w-full overflow-hidden rounded-full bg-slate-100">
+            <div class="h-full rounded-full bg-indigo-600 transition-all" :style="{ width: (progress.total ? (progress.done / progress.total) * 100 : 0) + '%' }" />
+          </div>
         </div>
         <div class="flex items-center gap-2">
           <select :class="input" :value="schoolYear.id" @change="go({ school_year_id: $event.target.value })">
@@ -70,10 +73,10 @@ function generate(s) {
         No sections are available to you for this school year.
       </p>
 
-      <section v-for="[level, list] in groups" :key="level" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <section v-for="[level, list] in groups" :key="level" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <header class="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Grade {{ level }}</header>
         <ul class="divide-y divide-slate-100">
-          <li v-for="s in list" :key="s.id" class="flex items-center justify-between gap-3 px-4 py-3">
+          <li v-for="s in list" :key="s.id" class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70">
             <span class="font-medium text-slate-900">{{ s.name }}</span>
             <span class="flex items-center gap-3">
               <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="chip[s.packet?.status ?? null][1]">{{ chip[s.packet?.status ?? null][0] }}</span>
