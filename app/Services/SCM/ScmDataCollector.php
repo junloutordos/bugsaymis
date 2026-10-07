@@ -29,6 +29,7 @@ class ScmDataCollector
         private ScmDisciplineSource $discipline,
         private ScmGuidanceSource $guidance,
         private ScmComputeService $compute,
+        private ScmOverrideService $overrides,
     ) {
     }
 
@@ -58,9 +59,15 @@ class ScmDataCollector
         $ids = $roster->pluck('id')->map(fn ($i) => (int) $i)->all();
         $gradeMap = $this->grades->forSection($section->id, $schoolYear->id, $packet->quarter, $items);
         $attendanceMap = $this->attendance->forSection($section->id, $ids, $ytdFrom->toDateString(), $end);
+        [$attendanceMap, $attendanceAdjustments] = $this->overrides->applyAttendance(
+            $attendanceMap, $section->id, $schoolYear->id, $ids, array_column($ytdMonths, 'key'),
+        );
         $quarterKeys = array_flip(array_column($months, 'key'));
         $caseMap = $this->discipline->casesFor($ids, $start, $end);
         $contextMap = $this->discipline->contextCounts($ids, $start, $end);
+        [$caseMap, $contextMap, $caseAdjustments] = $this->overrides->mergeCases(
+            $caseMap, $contextMap, $section->id, $schoolYear->id, $ids, $start, $end,
+        );
         $guidanceMap = $this->guidance->forStudents($ids, $start, $end);
 
         // A slot is "compliance" for the whole section when any student's record for it is compliance-graded.
@@ -135,6 +142,10 @@ class ScmDataCollector
         // The roster service ranks sex with a strict 'M' test; normalise here so boys always come first.
         usort($students, fn ($a, $b) => [$a['sex'] === 'M' ? 0 : 1, $a['last'], $a['first']] <=> [$b['sex'] === 'M' ? 0 : 1, $b['last'], $b['first']]);
 
+        $nameById = array_column($students, 'name', 'id');
+        $named = fn (array $a) => $a + ['name' => $nameById[$a['student_id']] ?? ''];
+        $adjustments = ['attendance' => array_map($named, $attendanceAdjustments), 'cases' => array_map($named, $caseAdjustments)];
+
         return [
             'meta' => [
                 'section_id' => $section->id, 'section' => (string) $section->sectionname, 'level' => (int) $section->levelid,
@@ -150,6 +161,7 @@ class ScmDataCollector
             ])->values()->all(),
             'students' => $students,
             'reasons' => $this->attendance->reasonsForSection($section->id, $start, $end),
+            'adjustments' => $adjustments,
         ];
     }
 

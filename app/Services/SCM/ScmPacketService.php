@@ -78,6 +78,7 @@ class ScmPacketService
                 ->map(fn ($s) => ['role_key' => $s->role_key, 'name' => $s->display_name, 'title' => $s->title])->all(),
             'narratives' => $narratives,
             'ratings' => $ratings,
+            'adjustments' => $data['adjustments'],
             'context' => collect($data['students'])->mapWithKeys(fn ($s) => [$s['id'] => $s['context'] + ['guidance' => $s['guidance']]])->all(),
         ];
     }
