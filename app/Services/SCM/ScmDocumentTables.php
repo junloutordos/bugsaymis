@@ -49,7 +49,6 @@ class ScmDocumentTables
         }
 
         return match ($type) {
-            'g3' => number_format($value, 3, '.', ''),
             'g2', 'pts' => number_format($value, 2, '.', ''),
             'pct' => number_format($value * 100, 1, '.', '').'%',
             default => (string) $value,
@@ -63,8 +62,32 @@ class ScmDocumentTables
         return ['key' => $key, 'label' => $label, 'type' => $type, 'align' => $align ?? ($type === 'text' ? 'left' : 'right')];
     }
 
+    /** Grades are shown truncated (never rounded up) to 2 decimals. */
+    public static function truncGrade(float|int $value): float
+    {
+        return floor(round($value * 100, 6)) / 100;
+    }
+
+    /** Truncated 2-decimal text for grades embedded in sentences and PDF-only views. */
+    public static function gradeText(float|int|string|null $value): string
+    {
+        return $value === null || $value === '' ? '' : number_format(self::truncGrade((float) $value), 2, '.', '');
+    }
+
     private static function table(array $columns, array $rows, ?string $title = null, array $notes = [], bool $dense = false): array
     {
+        $gradeKeys = array_column(array_filter($columns, fn ($c) => $c['type'] === 'g2'), 'key');
+        if ($gradeKeys) {
+            foreach ($rows as &$row) {
+                foreach ($gradeKeys as $k) {
+                    if (isset($row[$k]) && (is_int($row[$k]) || is_float($row[$k]))) {
+                        $row[$k] = self::truncGrade($row[$k]);
+                    }
+                }
+            }
+            unset($row);
+        }
+
         return ['title' => $title, 'columns' => $columns, 'rows' => $rows, 'notes' => $notes, 'dense' => $dense];
     }
 
@@ -200,9 +223,9 @@ class ScmDocumentTables
     {
         $cols = [self::col('no', '#', 'int', 'center'), self::col('name', 'Name')];
         foreach ($doc['columns'] as $i => $label) {
-            $cols[] = self::col("s{$i}", $label, 'g3');
+            $cols[] = self::col("s{$i}", $label, 'g2');
         }
-        array_push($cols, self::col('smct', 'SMCT average', 'g3'), self::col('gwa', 'GWA', 'g3'), self::col('trunc', 'TRUNC', 'g2'));
+        array_push($cols, self::col('smct', 'SMCT average', 'g2'), self::col('gwa', 'GWA', 'g2'), self::col('trunc', 'TRUNC', 'g2'));
 
         $map = function (array $r) use ($doc): array {
             $row = ['no' => $r['no'], 'name' => $r['name'], 'smct' => $r['smct'], 'gwa' => $r['gwa'], 'trunc' => $r['trunc']];
@@ -232,7 +255,7 @@ class ScmDocumentTables
     {
         return [self::table(
             [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('subject', 'Subject'), self::col('units', 'Units', 'g2'),
-                self::col('grade', 'Grade', 'g3'), self::col('smct', 'SMCT ave', 'g3'), self::col('gwa', 'GWA', 'g3'), self::col('total_units', 'Total units', 'g2')],
+                self::col('grade', 'Grade', 'g2'), self::col('smct', 'SMCT ave', 'g2'), self::col('gwa', 'GWA', 'g2'), self::col('total_units', 'Total units', 'g2')],
             $doc['rows'], null, [$doc['none'] ? 'None' : $doc['footer']],
         )];
     }
@@ -241,14 +264,14 @@ class ScmDocumentTables
     {
         $rows = array_map(fn ($r) => [
             'name' => $r['name'], 'sex' => $r['sex'],
-            'subjects' => implode('; ', array_map(fn ($s) => "{$s['subject']} ({$s['units']}u) ".number_format($s['grade'], 2), $r['subjects'])),
+            'subjects' => implode('; ', array_map(fn ($s) => "{$s['subject']} ({$s['units']}u) ".self::gradeText($s['grade']), $r['subjects'])),
             'smct' => $r['smct'], 'gwa' => $r['gwa'], 'problem' => $r['problem'],
             'actions_adviser' => $r['actions_adviser'], 'actions_teacher' => $r['actions_teacher'],
         ], $doc['rows']);
 
         return [self::table(
-            [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('subjects', 'Subject / units / grade'), self::col('smct', 'SMCT ave', 'g3'),
-                self::col('gwa', 'GWA', 'g3'), self::col('problem', 'Problem'), self::col('actions_adviser', 'Actions by the adviser'), self::col('actions_teacher', 'Actions by the subject teacher')],
+            [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('subjects', 'Subject / units / grade'), self::col('smct', 'SMCT ave', 'g2'),
+                self::col('gwa', 'GWA', 'g2'), self::col('problem', 'Problem'), self::col('actions_adviser', 'Actions by the adviser'), self::col('actions_teacher', 'Actions by the subject teacher')],
             $rows, null, [$doc['none'] ? 'None' : $doc['footer']],
         )];
     }
@@ -257,11 +280,11 @@ class ScmDocumentTables
     {
         $tables = [];
         foreach ($doc['entries'] as $e) {
-            $prev = $e['previous_grade'] === null ? '' : ', previous '.number_format($e['previous_grade'], 3);
+            $prev = $e['previous_grade'] === null ? '' : ', previous '.self::gradeText($e['previous_grade']);
             $tables[] = self::table(
-                [self::col('label', 'Grade breakdown'), self::col('score', 'Score', 'text'), self::col('weighted', 'Weighted', 'g3')],
+                [self::col('label', 'Grade breakdown'), self::col('score', 'Score', 'text'), self::col('weighted', 'Weighted', 'g2')],
                 array_map(fn ($b) => ['label' => $b['label'], 'score' => $b['score'], 'weighted' => $b['weighted']], $e['breakdown']),
-                "{$e['name']} — {$e['subject']} (present ".number_format((float) $e['present_grade'], 3)."{$prev})",
+                "{$e['name']} — {$e['subject']} (present ".self::gradeText($e['present_grade'])."{$prev})",
             );
         }
 
@@ -271,7 +294,7 @@ class ScmDocumentTables
     private static function anecdotalReport(array $doc): array
     {
         return [self::table(
-            [self::col('name', 'Name'), self::col('smct', 'SMCT ave', 'g3'), self::col('gwa', 'GWA', 'g3'), self::col('narrative', 'Narrative'), self::col('status', 'Status')],
+            [self::col('name', 'Name'), self::col('smct', 'SMCT ave', 'g2'), self::col('gwa', 'GWA', 'g2'), self::col('narrative', 'Narrative'), self::col('status', 'Status')],
             array_map(fn ($r) => ['name' => $r['name'], 'smct' => $r['smct'], 'gwa' => $r['gwa'], 'narrative' => $r['narrative'], 'status' => $r['status']], $doc['rows']),
             null, $doc['none'] ? ['NONE'] : [],
         )];

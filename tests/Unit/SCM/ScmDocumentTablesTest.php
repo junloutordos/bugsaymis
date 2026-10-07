@@ -99,12 +99,20 @@ class ScmDocumentTablesTest extends TestCase
         $this->assertStringContainsString('CHARLIE', ScmDocumentTables::forViewModel($data)['low_grade_report'][0]['title']);
     }
 
+    public function test_grades_truncate_to_two_decimals_never_round_up(): void
+    {
+        $this->assertSame(89.99, ScmDocumentTables::truncGrade(89.996));
+        $this->assertSame(1.52, ScmDocumentTables::truncGrade(1.526));
+        $this->assertSame('89.99', ScmDocumentTables::gradeText(89.999));
+        $this->assertSame('', ScmDocumentTables::gradeText(null));
+    }
+
     public function test_format(): void
     {
-        $this->assertSame('1.500', ScmDocumentTables::format('g3', 1.5));
+        $this->assertSame('1.50', ScmDocumentTables::format('g2', 1.5));
         $this->assertSame('1.52', ScmDocumentTables::format('g2', 1.52));
         $this->assertSame('25.0%', ScmDocumentTables::format('pct', 0.25));
-        $this->assertSame('Comp', ScmDocumentTables::format('g3', 'Comp'));
+        $this->assertSame('Comp', ScmDocumentTables::format('g2', 'Comp'));
         $this->assertSame('', ScmDocumentTables::format('g3', null));
         $this->assertSame('✓', ScmDocumentTables::format('text', true));
         $this->assertSame('', ScmDocumentTables::format('text', false));

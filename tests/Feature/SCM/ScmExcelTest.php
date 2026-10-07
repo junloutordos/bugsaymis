@@ -67,7 +67,7 @@ class ScmExcelTest extends TestCase
         $this->assertNotNull($found, 'student row present on SoG');
         $cell = $sheet->getCell('C'.$found);                                          // first subject column
         $this->assertIsNumeric($cell->getValue());
-        $this->assertSame('0.000', $cell->getStyle()->getNumberFormat()->getFormatCode());
+        $this->assertSame('0.00', $cell->getStyle()->getNumberFormat()->getFormatCode());
     }
 
     public function test_directors_list_sheet_only_has_qualifying_students(): void
