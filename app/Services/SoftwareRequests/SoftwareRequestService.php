@@ -243,6 +243,7 @@ class SoftwareRequestService
             'title'         => $r->title,
             'description'   => $r->description,
             'module_key'    => $r->module_key,
+            'module_label'  => $r->module_key ? config('software_requests.modules.' . $r->module_key, $r->module_key) : null,
             'justification' => $r->justification,
             'urgency'       => $r->urgency,
             'affected_roles' => $r->affected_roles,
