@@ -129,6 +129,59 @@ return [
         'updated' => '2026-10-05',
     ],
     [
+        'slug'     => 'software-requests',
+        'title'    => 'Software requests',
+        'group'    => 'mis',
+        'icon'     => 'WrenchScrewdriverIcon',
+        'summary'  => 'Ask for a new module, an enhancement or a change to an existing feature, and follow it until it is released.',
+        'keywords' => ['software request', 'new module', 'enhancement', 'modification', 'flowchart', 'development', 'swr', 'request a feature', 'system change'],
+        'access'   => ['permissions' => [], 'roles' => []],
+        'route'    => 'software-requests.index',
+        'audience' => ['Everyone', 'Administrators (queue)'],
+        'overview' => [
+            'Use Software Requests when you need something built or changed in the MIS. Each request gets a reference number in the form SWR-2026-0001. The MIS team reviews an analysis of your request, may ask you a question, and tells you when it is approved, deferred or declined. You can follow progress until it is released.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'file-request',
+                'title' => 'File a request',
+                'steps' => [
+                    'Open Software Requests and choose New request.',
+                    'Pick what you need: New module, Enhancement or Modification. For the last two, choose the module it is about.',
+                    'Write a clear title and describe what should happen, who uses it and why it is needed.',
+                    'Attach your flowchart as a PNG, JPEG, WebP or PDF (up to 4 MB each, six files at most). You can drag files in or paste an image.',
+                    'Choose Send request. You are taken to the request page, where you can follow it.',
+                ],
+                'tip' => 'A flowchart of the steps you want makes the biggest difference to how quickly a request can be reviewed.',
+            ],
+            [
+                'id'    => 'answer-question',
+                'title' => 'Answer a question from the MIS team',
+                'steps' => [
+                    'When a request shows Needs info, open it and read the note at the top.',
+                    'Write your answer under Reply to the MIS team and choose Send reply. The request goes back into review.',
+                ],
+            ],
+            [
+                'id'    => 'review-queue',
+                'title' => 'Review the queue',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Open Software Request Queue and choose a request under Needs review.',
+                    'Read the analysis: summary, overlap with existing modules, the flow, impact, risks and open questions.',
+                    'Edit the implementation plan if needed, then choose Approve, Ask for clarification, Defer or Decline. Declining or asking for clarification needs a note for the requester.',
+                    'Approved requests are queued for Claude Code to pick up. Nothing is built or deployed until you start it.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'My attachment is rejected.', 'a' => 'Only PNG, JPEG, WebP and PDF files up to 4 MB can be attached. Export large diagrams as a smaller image or a PDF.'],
+            ['q' => 'The request says In review for a long time.', 'a' => 'The MIS administrator decides each request personally. You are notified by email and in the app as soon as there is a decision or a question.'],
+        ],
+        'related' => ['error-reports', 'it-job-requests'],
+        'updated' => '2026-10-08',
+    ],
+    [
         'slug'     => 'csm-feedback',
         'title'    => 'Client satisfaction feedback (CSM)',
         'group'    => 'mis',
