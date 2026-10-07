@@ -233,7 +233,7 @@ class ClassRecordExcelService
             $cc = $catCols[$cat->id];
             foreach ($cc['assmnts'] as $i => $a) {
                 $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['assCols'][$i]).'11',
-                    $cat->code.$a->assessment_number);
+                    $cat->code.$a->displayNumber($cat->code, $i));
             }
             $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['tCol']).'11', 'T');
             $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['pctCol']).'11', '%');
@@ -556,7 +556,7 @@ class ClassRecordExcelService
         foreach ($categories as $cat) {
             $cc = $catCols[$cat->id];
             foreach ($cc['assmnts'] as $i => $a) {
-                $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['assCols'][$i]).'11', $cat->code.$a->assessment_number);
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['assCols'][$i]).'11', $cat->code.$a->displayNumber($cat->code, $i));
             }
             $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['pctCol']).'11', '%');
             $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['wPctCol']).'11', 'W%');

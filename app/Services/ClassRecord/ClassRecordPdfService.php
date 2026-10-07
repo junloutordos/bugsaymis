@@ -151,10 +151,11 @@ class ClassRecordPdfService
                     ->where('grading_category_id', $cat->id)
                     ->where('is_graded', true)
                     ->sortBy(fn ($assessment) => $assessment->chronologicalSortKey())
-                    ->map(fn ($a) => [
+                    ->values()
+                    ->map(fn ($a, $i) => [
                         'id' => $a->id,
                         'maxScore' => (float) $a->max_score,
-                        'num' => $a->assessment_number,
+                        'num' => $a->displayNumber($cat->code, $i),
                     ])
                     ->values()
                     ->toArray(),

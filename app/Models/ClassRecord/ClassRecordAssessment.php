@@ -78,6 +78,25 @@ class ClassRecordAssessment extends Model
         ];
     }
 
+    /**
+     * Exam categories keep their stored number: it is policy identity
+     * (Long Test 1/2 — see WatRuleService::deriveType()). Mirrors
+     * EXAM_CATEGORY_CODES in ScoreGrid.vue and Show.vue.
+     */
+    public const EXAM_CATEGORY_CODES = ['QE', 'SE', 'PE'];
+
+    /**
+     * The number printed in a column header (the "2" in "WW2"): the 1-based
+     * position in the category's date-sorted graded list, matching the app's
+     * grid. $position is that 0-based index in chronologicalSortKey() order.
+     */
+    public function displayNumber(string $categoryCode, int $position): int
+    {
+        return in_array($categoryCode, self::EXAM_CATEGORY_CODES, true)
+            ? (int) $this->assessment_number
+            : $position + 1;
+    }
+
     public function dates(): HasMany
     {
         return $this->hasMany(ClassRecordAssessmentDate::class)
