@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SCM\AdjustmentController;
 use App\Http\Controllers\SCM\CharacterRatingController;
 use App\Http\Controllers\SCM\ExportController;
 use App\Http\Controllers\SCM\NarrativeController;
@@ -37,6 +38,10 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::post('/packets/{packet}/unlock', [PacketController::class, 'unlock'])->name('packets.unlock');
         Route::post('/packets/{packet}/return', [PacketController::class, 'returnToDraft'])->name('packets.return');
         Route::get('/packets/{packet}/completeness', [PacketController::class, 'completeness'])->name('packets.completeness');
+        Route::put('/packets/{packet}/adjustments/attendance', [AdjustmentController::class, 'attendance'])->name('packets.adjustments.attendance');
+        Route::post('/packets/{packet}/adjustments/cases', [AdjustmentController::class, 'storeCase'])->name('packets.adjustments.cases.store');
+        Route::put('/packets/{packet}/adjustments/cases/{manualCase}', [AdjustmentController::class, 'updateCase'])->name('packets.adjustments.cases.update');
+        Route::delete('/packets/{packet}/adjustments/cases/{manualCase}', [AdjustmentController::class, 'destroyCase'])->name('packets.adjustments.cases.destroy');
     });
 
     Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])

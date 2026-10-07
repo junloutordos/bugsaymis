@@ -56,6 +56,15 @@ class ScmAccess
         return $termId !== null && in_array($sectionId, $this->scope->directAdvisorySectionIds($user, $termId), true);
     }
 
+
+    /** Adviser of the section, Administrator, or SSD Chief (identified by `scm.packet.lock`, per SCMPermissionSeeder). */
+    public function canOverrideSection(User $user, int $sectionId, ?int $schoolYearId = null): bool
+    {
+        return $user->isSuperAdmin()
+            || $user->hasPermission('scm.packet.lock')
+            || $this->canEditSection($user, $sectionId, $schoolYearId);
+    }
+
     /** The academic term whose advisory assignments define scope for a school year (its current term, else its latest). */
     private function termId(?int $schoolYearId): ?int
     {
