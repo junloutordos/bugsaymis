@@ -6,8 +6,10 @@ use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
+use App\Models\FacultyLoading\Subject;
 use App\Models\HomeroomAttendance\AttendanceReminder;
 use App\Models\User;
+use App\Services\ClassRecord\ClassRecordRosterService;
 use App\Services\NotificationService;
 use App\Services\SchoolCalendarService;
 use Carbon\Carbon;
@@ -28,9 +30,12 @@ use Illuminate\Support\Facades\DB;
  *
  * Today is "pending", not "missing" — the teacher still has the day.
  *
- * Known limit: only subjects scheduled against the homeroom section itself
- * are covered; Science Core/Elective classes run under their own synthetic
- * sections and are not part of this section's expected list.
+ * Shared classes: Science Core and elective classes run under their own
+ * synthetic SCI-/ELEC- sections, so each is counted in the homeroom of every
+ * student who belongs to it (student_enrollments.section_id), as an extra row.
+ * For those rows "logged" is judged on that homeroom's own students — a
+ * teacher who logged the class for other homerooms but skipped this one's
+ * students is flagged to this homeroom. No homeroom is created for them.
  */
 class SubjectComplianceService
 {
@@ -38,6 +43,7 @@ class SubjectComplianceService
         private QuarterService $quarters,
         private SchoolCalendarService $calendar,
         private RosterService $roster,
+        private ClassRecordRosterService $classRoster,
     ) {
     }
 
@@ -49,7 +55,10 @@ class SubjectComplianceService
         $dates = $this->schoolDays($section, $sy, $quarter, $today);
 
         $subjects = $this->expectedSubjects($section, $sy);
+        $shared = $this->sharedClasses($section, $sy, $subjects);
+        $subjects += $shared['rows'];
         $logged = $this->loggedSet($section, $sy, $dates);
+        $sharedLogged = $this->sharedLoggedSet($section, $sy, $dates, array_column($shared['rows'], 'record_id'));
 
         $cells = [];
         $byDate = [];
@@ -64,7 +73,9 @@ class SubjectComplianceService
                     continue;
                 }
 
-                $isLogged = isset($logged[$date.'|'.$subject['subject_id']]);
+                $isLogged = isset($subject['record_id'])
+                    ? isset($sharedLogged[$date.'|'.$subject['record_id']])
+                    : isset($logged[$date.'|'.$subject['subject_id']]);
                 $state = $isLogged ? 'logged' : ($date < $today ? 'missing' : 'pending');
 
                 $cells[$key][$date] = $state;
@@ -78,10 +89,14 @@ class SubjectComplianceService
                 } elseif ($state === 'pending') {
                     $byDate[$date]['pending']++;
                 } else {
+                    $label = $subject['subject_name'].(isset($subject['shared']) ? ' ('.$subject['class_label'].')' : '');
                     $byDate[$date]['missing'][] = [
-                        'subject' => $subject['subject_name'], 'teacher' => $subject['teacher_name'], 'teacher_id' => $subject['teacher_id'],
+                        'subject' => $label, 'teacher' => $subject['teacher_name'], 'teacher_id' => $subject['teacher_id'],
                     ];
-                    $teacherSubjectMissing[$subject['teacher_id']][$subject['subject_name']][] = $date;
+                    $teacherSubjectMissing[$subject['teacher_id']][$key] ??= [
+                        'label' => $label, 'record_id' => $subject['record_id'] ?? null, 'dates' => [],
+                    ];
+                    $teacherSubjectMissing[$subject['teacher_id']][$key]['dates'][] = $date;
                 }
             }
 
@@ -114,6 +129,7 @@ class SubjectComplianceService
                 ->filter(fn ($d, $date) => $date < $today && $d['logged'] === 0 && $d['expected'] > 0)
                 ->keys()->values()->all(),
             'teacherMissing' => $teacherSubjectMissing,
+            'unscheduledShared' => $shared['unscheduled'],
             'lastReminded'   => $this->lastReminded($section->id),
         ];
     }
@@ -203,6 +219,142 @@ class SubjectComplianceService
     }
 
     /**
+     * Science Core / elective classes that have at least one active member
+     * currently enrolled in this homeroom, as extra expected rows, plus those
+     * that can't be checked because no schedule was found.
+     *
+     * @param  array<string, array>  $own  the homeroom's own expected rows (to avoid double counting)
+     * @return array{rows: array<string, array>, unscheduled: array<int, array{subject_name:string, class_label:string, members:int}>}
+     */
+    private function sharedClasses(Section $section, SchoolYear $sy, array $own): array
+    {
+        $records = DB::table('class_record_students as crs')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
+            ->join('subjects as sub', 'sub.id', '=', 'cr.subject_id')
+            ->join('student_enrollments as se', 'se.student_id', '=', 'crs.student_id')
+            ->leftJoin('sections as cs', 'cs.id', '=', 'cr.section_id')
+            ->where('cr.school_year_id', $sy->id)
+            ->where('se.school_year_id', $sy->id)
+            ->where('se.status', 'enrolled')
+            ->where('se.section_id', $section->id)
+            ->where('crs.is_active', true)
+            ->where(function ($q) use ($section) {
+                $q->whereNull('cr.section_id')->orWhere('cr.section_id', '<>', $section->id);
+            })
+            ->where(function ($q) {
+                $q->whereIn('sub.subject_type', ['science_core', 'elective'])
+                    ->orWhere('cs.sectionname', 'like', 'SCI-%')
+                    ->orWhere('cs.sectionname', 'like', 'ELEC-%');
+            })
+            ->groupBy('cr.id', 'cr.section_id', 'cr.subject_id', 'sub.name', 'sub.code', 'sub.subject_type', 'cs.sectionname')
+            ->select(
+                'cr.id as record_id', 'cr.section_id', 'cr.subject_id', 'sub.name as subject_name', 'sub.code', 'sub.subject_type',
+                'cs.sectionname', DB::raw('COUNT(DISTINCT crs.student_id) as members'),
+            )
+            ->get();
+
+        if ($records->isEmpty()) {
+            return ['rows' => [], 'unscheduled' => []];
+        }
+
+        // Schedule lives on the synthetic section; a sectionless elective's
+        // record may not point at it, so fall back to the subject's ELEC- section.
+        $scheduleSection = [];
+        foreach ($records as $r) {
+            $synthetic = str_starts_with((string) $r->sectionname, 'SCI-') || str_starts_with((string) $r->sectionname, 'ELEC-');
+            $scheduleSection[$r->record_id] = $synthetic
+                ? (int) $r->section_id
+                : ($r->subject_type === 'elective'
+                    ? $this->classRoster->electiveSectionId((new Subject)->forceFill(['id' => $r->subject_id, 'code' => $r->code, 'subject_type' => $r->subject_type]), $sy->id)
+                    : null);
+        }
+
+        $schedules = ClassSchedule::classes()
+            ->whereIn('section_id', array_filter(array_unique($scheduleSection)))
+            ->where('school_year_id', $sy->id)
+            ->where('status', 'active')
+            ->where('session_type', 'regular')
+            ->whereNotNull('subject_id')
+            ->whereNotNull('user_id')
+            ->with('faculty:id,name')
+            ->get();
+
+        $ownKeys = collect($own)->map(fn ($r) => $r['subject_id'].'_'.$r['teacher_id'])->all();
+        $rows = [];
+        $unscheduled = [];
+
+        foreach ($records as $r) {
+            $label = $r->subject_type === 'science_core' || str_starts_with((string) $r->sectionname, 'SCI-') ? 'Science Core' : 'Elective';
+            $matching = $schedules->filter(fn ($s) => (int) $s->section_id === (int) $scheduleSection[$r->record_id] && (int) $s->subject_id === (int) $r->subject_id);
+
+            if ($matching->isEmpty()) {
+                $unscheduled[] = ['subject_name' => $r->subject_name, 'class_label' => $label, 'members' => (int) $r->members];
+                continue;
+            }
+
+            foreach ($matching->groupBy('user_id') as $userId => $teacherRows) {
+                if (in_array($r->subject_id.'_'.$userId, $ownKeys, true)) {
+                    continue;
+                }
+                $key = 'x'.$r->record_id.'_'.$userId;
+                $rows[$key] = [
+                    'subject_id'   => (int) $r->subject_id,
+                    'subject_name' => $r->subject_name,
+                    'teacher_id'   => (int) $userId,
+                    'teacher_name' => $teacherRows->first()->faculty?->name ?? 'Unassigned',
+                    'weekdays'     => $teacherRows->pluck('day_of_week')->unique()->values()->all(),
+                    'shared'       => $label === 'Science Core' ? 'science_core' : 'elective',
+                    'class_label'  => $label,
+                    'members'      => (int) $r->members,
+                    'record_id'    => (int) $r->record_id,
+                ];
+            }
+        }
+
+        uasort($rows, fn ($a, $b) => strcmp($a['subject_name'], $b['subject_name']));
+
+        return ['rows' => $rows, 'unscheduled' => $unscheduled];
+    }
+
+    /**
+     * Shared-class attendance judged on THIS homeroom's own students: a
+     * teacher-originated row for at least one of them on the date.
+     *
+     * @param  array<int, string>  $dates
+     * @param  array<int, int>  $recordIds
+     * @return array<string, true>  "Y-m-d|class_record_id" => true
+     */
+    private function sharedLoggedSet(Section $section, SchoolYear $sy, array $dates, array $recordIds): array
+    {
+        if ($dates === [] || $recordIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('class_record_attendance_records as car')
+            ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
+            ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('student_enrollments as se', 'se.student_id', '=', 'crs.student_id')
+            ->where('se.school_year_id', $sy->id)
+            ->where('se.status', 'enrolled')
+            ->where('se.section_id', $section->id)
+            ->whereIn('crq.class_record_id', $recordIds)
+            ->where('car.synced_from_homeroom', false)
+            ->whereBetween('cad.date', [min($dates), max($dates)])
+            ->select('cad.date', 'crq.class_record_id as record_id')
+            ->distinct()
+            ->get();
+
+        $set = [];
+        foreach ($rows as $row) {
+            $set[Carbon::parse($row->date)->toDateString().'|'.$row->record_id] = true;
+        }
+
+        return $set;
+    }
+
+    /**
      * Teacher-originated attendance only (see class docblock).
      *
      * @param  array<int, string>  $dates
@@ -242,6 +394,7 @@ class SubjectComplianceService
 
         $sectionRows = [];
         $teachers = [];
+        $sharedByClass = []; // record_id|teacher_id => union across homerooms
 
         foreach ($sections as $section) {
             $matrix = $this->matrix($section, $sy, $quarter);
@@ -257,6 +410,7 @@ class SubjectComplianceService
                 'pending'         => $s['pending'],
                 'rate'            => $s['rate'],
                 'none_logged_days' => count($matrix['noneLoggedDays']),
+                'unscheduled_shared' => count($matrix['unscheduledShared']),
             ];
 
             foreach ($matrix['subjects'] as $row) {
@@ -265,6 +419,33 @@ class SubjectComplianceService
                     'teacher_id' => $id, 'teacher_name' => $row['teacher_name'],
                     'expected' => 0, 'logged' => 0, 'missing' => 0, 'classes' => [], 'last_reminded' => null,
                 ];
+
+                $reminded = $matrix['lastReminded'][$id] ?? null;
+                if ($reminded && ($teachers[$id]['last_reminded'] === null || $reminded > $teachers[$id]['last_reminded'])) {
+                    $teachers[$id]['last_reminded'] = $reminded;
+                }
+
+                if (isset($row['record_id'])) {
+                    // A shared class is one class however many homerooms its
+                    // students come from — take the union of its expected and
+                    // missing dates so the teacher is not counted once per homeroom.
+                    $k = $row['record_id'].'|'.$id;
+                    $sharedByClass[$k] ??= [
+                        'teacher_id' => $id, 'subject' => $row['subject_name'], 'class_label' => $row['class_label'],
+                        'expected' => [], 'missing' => [], 'pending' => [], 'homerooms' => [],
+                    ];
+                    $sharedByClass[$k]['homerooms'][] = "Grade {$section->levelid} - {$section->sectionname}";
+                    foreach ($matrix['cells'][$row['key']] ?? [] as $date => $state) {
+                        $sharedByClass[$k]['expected'][$date] = true;
+                        if ($state === 'missing') {
+                            $sharedByClass[$k]['missing'][$date] = true;
+                        } elseif ($state === 'pending') {
+                            $sharedByClass[$k]['pending'][$date] = true;
+                        }
+                    }
+                    continue;
+                }
+
                 $teachers[$id]['expected'] += $row['expected'];
                 $teachers[$id]['logged'] += $row['logged'];
                 $teachers[$id]['missing'] += $row['missing'];
@@ -274,10 +455,22 @@ class SubjectComplianceService
                         'subject' => $row['subject_name'], 'missing' => $row['missing'],
                     ];
                 }
-                $reminded = $matrix['lastReminded'][$id] ?? null;
-                if ($reminded && ($teachers[$id]['last_reminded'] === null || $reminded > $teachers[$id]['last_reminded'])) {
-                    $teachers[$id]['last_reminded'] = $reminded;
-                }
+            }
+        }
+
+        foreach ($sharedByClass as $c) {
+            $id = $c['teacher_id'];
+            $missing = count($c['missing']);
+            $teachers[$id]['expected'] += count($c['expected']);
+            $teachers[$id]['missing'] += $missing;
+            $teachers[$id]['logged'] += count($c['expected']) - $missing - count($c['pending']);
+            if ($missing > 0) {
+                $homerooms = array_values(array_unique($c['homerooms']));
+                $teachers[$id]['classes'][] = [
+                    'section_id' => null,
+                    'section'    => $c['class_label'].' · shared by '.count($homerooms).' homeroom'.(count($homerooms) === 1 ? '' : 's').' ('.implode(', ', $homerooms).')',
+                    'subject'    => $c['subject'], 'missing' => $missing,
+                ];
             }
         }
 
@@ -312,6 +505,7 @@ class SubjectComplianceService
         $sections = $onlySection ? collect([$onlySection]) : $this->roster->accessibleSections($sender, $term->id, $sy->id);
 
         $lines = [];
+        $sharedDates = []; // record_id => ['label' => ..., 'dates' => union]
         $toLog = [];
         $skipped = 0;
 
@@ -333,13 +527,28 @@ class SubjectComplianceService
 
             $parts = [];
             $logged = [];
-            foreach ($missing as $subject => $dates) {
+            foreach ($missing as $entry) {
+                $dates = $entry['dates'];
                 sort($dates);
-                $parts[] = $subject.' ('.$this->describeDates($dates).')';
-                $logged[] = ['subject' => $subject, 'dates' => $dates];
+                $logged[] = ['subject' => $entry['label'], 'dates' => $dates];
+
+                if ($entry['record_id']) {
+                    // One line per shared class however many homerooms asked.
+                    $sharedDates[$entry['record_id']]['label'] = $entry['label'];
+                    $sharedDates[$entry['record_id']]['dates'] = array_values(array_unique(array_merge($sharedDates[$entry['record_id']]['dates'] ?? [], $dates)));
+                    continue;
+                }
+                $parts[] = $entry['label'].' ('.$this->describeDates($dates).')';
             }
-            $lines[] = "Grade {$section->levelid} - {$section->sectionname}: ".implode('; ', $parts);
+            if ($parts) {
+                $lines[] = "Grade {$section->levelid} - {$section->sectionname}: ".implode('; ', $parts);
+            }
             $toLog[$section->id] = $logged;
+        }
+
+        foreach ($sharedDates as $shared) {
+            sort($shared['dates']);
+            $lines[] = $shared['label'].': '.$this->describeDates($shared['dates']);
         }
 
         abort_if(

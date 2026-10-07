@@ -142,11 +142,11 @@ class SubjectComplianceTest extends TestCase
         return Student::find($id);
     }
 
-    private function makeSubject(string $name): Subject
+    private function makeSubject(string $name, string $type = 'lecture'): Subject
     {
         return Subject::create([
             'school_year_id' => $this->sy->id, 'code' => 'SUBJ-'.uniqid(), 'name' => $name,
-            'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture',
+            'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => $type,
             'grade_level' => 8, 'sessions_per_week' => 5, 'minutes_per_session' => 60, 'is_active' => true,
         ]);
     }
@@ -425,5 +425,142 @@ class SubjectComplianceTest extends TestCase
 
         Notification::assertSentToTimes($this->mathTeacher, RequestStatusNotification::class, 1);
         $this->assertSame(2, AttendanceReminder::count());
+    }
+
+    // ── Science Core / elective classes (shared, counted per originating homeroom) ──
+
+    /** A SCI- class with one student from each given homeroom; returns [quarter, teacher, subject, students[]]. */
+    private function sharedClass(array $homerooms, array $days = ['Monday'], bool $scheduled = true): array
+    {
+        $synthetic = Section::create([
+            'levelid' => 8, 'sectionname' => 'SCI-BIO-'.uniqid(), 'syid' => $this->sy->id,
+            'school_year_id' => $this->sy->id, 'is_active' => true,
+        ]);
+        $teacher = User::factory()->create(['name' => 'Mr. Bio']);
+        $subject = $this->makeSubject('Biology 3', 'science_core');
+        if ($scheduled) {
+            $this->schedule($synthetic, $subject, $teacher, $days);
+        }
+        $quarter = $this->classRecordQuarter($synthetic, $subject, $teacher);
+
+        $students = [];
+        foreach ($homerooms as $homeroom) {
+            $student = $homeroom->id === $this->section->id ? $this->juan : $this->enroll($homeroom);
+            ClassRecordStudent::create([
+                'class_record_quarter_id' => $quarter->id, 'student_id' => $student->id,
+                'family_name' => 'X', 'given_name' => 'Y', 'sequence_number' => 1, 'is_active' => true,
+            ]);
+            $students[$homeroom->id] = $student;
+        }
+
+        return [$quarter, $teacher, $subject, $students];
+    }
+
+    private function sharedRow(array $json): ?array
+    {
+        return collect($json['subjects'])->firstWhere('shared', 'science_core');
+    }
+
+    public function test_a_shared_class_is_counted_in_every_homeroom_its_students_come_from_but_not_others(): void
+    {
+        $other = $this->makeSection();
+        $unrelated = $this->makeSection();
+        $this->enroll($unrelated);
+        $this->sharedClass([$this->section, $other]);
+
+        $mine = $this->sharedRow($this->matrix()->json());
+        $this->assertSame('Biology 3', $mine['subject_name']);
+        $this->assertSame('Science Core', $mine['class_label']);
+        $this->assertSame(1, $mine['members']);
+
+        $theirs = $this->sharedRow($this->matrix($other, $this->makeAdviser($other))->json());
+        $this->assertNotNull($theirs);
+
+        $this->assertNull($this->sharedRow($this->matrix($unrelated, $this->makeAdviser($unrelated))->json()));
+    }
+
+    public function test_shared_class_is_judged_on_this_homerooms_own_students(): void
+    {
+        $other = $this->makeSection();
+        [$quarter, , , $students] = $this->sharedClass([$this->section, $other]);
+
+        // The teacher logs Monday 10-06 for the OTHER homeroom's student only.
+        $this->log($quarter, '2025-10-06', $students[$other->id]);
+
+        $mine = $this->matrix()->json();
+        $row = $this->sharedRow($mine);
+        $this->assertSame('missing', $mine['cells'][$row['key']]['2025-10-06']);
+        $this->assertContains('Biology 3 (Science Core)', array_column($mine['byDate']['2025-10-06']['missing'], 'subject'));
+
+        $theirs = $this->matrix($other, $this->makeAdviser($other))->json();
+        $this->assertSame('logged', $theirs['cells'][$this->sharedRow($theirs)['key']]['2025-10-06']);
+    }
+
+    public function test_homeroom_prefill_does_not_count_for_a_shared_class(): void
+    {
+        [$quarter, , , $students] = $this->sharedClass([$this->section]);
+        $this->log($quarter, '2025-10-06', $students[$this->section->id], true);
+
+        $json = $this->matrix()->json();
+
+        $this->assertSame('missing', $json['cells'][$this->sharedRow($json)['key']]['2025-10-06']);
+    }
+
+    public function test_a_shared_class_without_a_schedule_is_listed_as_unchecked_not_counted(): void
+    {
+        $this->sharedClass([$this->section], ['Monday'], false);
+
+        $json = $this->matrix()->json();
+
+        $this->assertNull($this->sharedRow($json));
+        $this->assertSame([['subject_name' => 'Biology 3', 'class_label' => 'Science Core', 'members' => 1]], $json['unscheduledShared']);
+    }
+
+    public function test_a_shared_class_already_on_the_homerooms_own_schedule_is_not_counted_twice(): void
+    {
+        [, $teacher, $subject] = $this->sharedClass([$this->section]);
+        $this->schedule($this->section, $subject, $teacher, ['Monday']);
+
+        $json = $this->matrix()->json();
+
+        $this->assertCount(1, array_filter($json['subjects'], fn ($r) => $r['subject_name'] === 'Biology 3'));
+    }
+
+    public function test_coordinator_overview_counts_a_shared_class_once_per_teacher(): void
+    {
+        $other = $this->makeSection();
+        $this->sharedClass([$this->section, $other]);
+
+        $json = $this->actingAs($this->coordinator())->getJson(route('homeroom-attendance.compliance.overview', ['quarter' => 1]))
+            ->assertOk()->json();
+
+        // Every Monday from Aug 1 through Oct 6 (Oct 8, a Wednesday, is irrelevant; Monday 10-13 is future).
+        $mondays = 0;
+        for ($d = Carbon::parse('2025-08-01'); $d->lte(Carbon::parse('2025-10-08')); $d = $d->addDay()) {
+            $mondays += $d->isMonday() ? 1 : 0;
+        }
+
+        $bio = collect($json['teachers'])->firstWhere('teacher_name', 'Mr. Bio');
+        $this->assertSame($mondays, $bio['missing']);                // not 2 × $mondays
+        $this->assertStringContainsString('shared by 2 homerooms', $bio['classes'][0]['section']);
+
+        // Each homeroom's own row still counts the class in full.
+        $sectionRow = collect($json['sections'])->firstWhere('section_id', $other->id);
+        $this->assertSame($mondays, $sectionRow['missing']);
+    }
+
+    public function test_one_reminder_line_for_a_shared_class_across_homerooms(): void
+    {
+        Notification::fake();
+        $other = $this->makeSection();
+        [, $teacher] = $this->sharedClass([$this->section, $other]);
+
+        $this->actingAs($this->coordinator())->postJson(route('homeroom-attendance.compliance.remind'), [
+            'teacher_id' => $teacher->id, 'quarter' => 1,
+        ])->assertOk()->assertJson(['sent_sections' => 2]);
+
+        Notification::assertSentToTimes($teacher, RequestStatusNotification::class, 1);
+        Notification::assertSentTo($teacher, RequestStatusNotification::class, fn ($n) => substr_count((string) $n->remarks, 'Biology 3') === 1);
+        $this->assertSame(2, AttendanceReminder::where('teacher_id', $teacher->id)->count());
     }
 }

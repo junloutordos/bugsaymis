@@ -116,6 +116,13 @@ defineExpose({ reload: load })
           These days don't appear as columns on the Daily grid.
         </div>
 
+        <div v-if="matrix.unscheduledShared?.length" class="mb-3 rounded-xl bg-slate-50 px-4 py-2.5 text-xs text-slate-600 ring-1 ring-slate-200">
+          <strong>Can't be checked (no active schedule found):</strong>
+          <span v-for="(c, i) in matrix.unscheduledShared" :key="i">
+            {{ i ? '; ' : ' ' }}{{ c.subject_name }} ({{ c.class_label }}, {{ c.members }} of your student{{ c.members === 1 ? '' : 's' }})
+          </span>
+        </div>
+
         <div class="overflow-x-auto rounded-xl border border-slate-100">
           <table class="min-w-full text-xs border-collapse">
             <thead class="bg-slate-50">
@@ -138,8 +145,16 @@ defineExpose({ reload: load })
                 <td class="sticky left-0 z-10 bg-white px-4 py-2 border-r border-slate-200">
                   <div class="flex items-center justify-between gap-3">
                     <div class="min-w-0">
-                      <div class="font-medium text-slate-700 truncate">{{ row.subject_name }}</div>
-                      <div class="text-[11px] text-slate-400 truncate">{{ row.teacher_name }}</div>
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-medium text-slate-700 truncate">{{ row.subject_name }}</span>
+                        <span v-if="row.shared" class="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700"
+                          :title="`${row.class_label} classes run under their own section and mix students from several homerooms. Judged on this homeroom's students only.`">
+                          {{ row.class_label }}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-slate-400 truncate">
+                        {{ row.teacher_name }}<template v-if="row.shared"> · {{ row.members }} of your student{{ row.members === 1 ? '' : 's' }}</template>
+                      </div>
                     </div>
                     <div v-if="allowRemind && row.missing > 0" class="shrink-0 text-right">
                       <AppButton size="sm" variant="secondary" :disabled="reminding === row.teacher_id || reminderLabel(row)?.sameDay" @click="remind(row)">
@@ -167,7 +182,8 @@ defineExpose({ reload: load })
 
         <p class="mt-2 text-xs text-slate-400">
           A class counts as logged when the subject teacher created the date or marked a cell on Class Record Attendance.
-          Entries Homeroom pre-fills when the adviser saves the day don't count. Based on the section's active weekly schedule; science core/elective classes run under their own sections and aren't listed.
+          Entries Homeroom pre-fills when the adviser saves the day don't count. Based on the active weekly schedule.
+          Science Core and elective classes are included for every homeroom that has students in them, and are judged on this homeroom's students only.
         </p>
       </template>
     </template>
