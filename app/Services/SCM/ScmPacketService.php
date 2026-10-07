@@ -77,6 +77,7 @@ class ScmPacketService
             'signatories' => $this->signatories->resolve($packet->section_id, $packet->school_year_id),
             'narratives' => $narratives,
             'ratings' => $ratings,
+            'adjustments' => $data['adjustments'],
             'context' => collect($data['students'])->mapWithKeys(fn ($s) => [$s['id'] => $s['context'] + ['guidance' => $s['guidance']]])->all(),
         ];
     }

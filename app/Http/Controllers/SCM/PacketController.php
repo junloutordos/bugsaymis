@@ -13,6 +13,7 @@ use App\Services\SCM\ScmCompleteness;
 use App\Services\SCM\ScmDataCollector;
 use App\Services\SCM\ScmDocuments;
 use App\Services\SCM\ScmDocumentTables;
+use App\Services\SCM\ScmOverrideService;
 use App\Services\SCM\ScmPacketService;
 use DomainException;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ class PacketController extends Controller
     public function __construct(
         private ScmAccess $access,
         private ScmPacketService $packets,
+        private ScmOverrideService $overrides,
     ) {
     }
 
@@ -56,6 +58,7 @@ class PacketController extends Controller
         $user = $request->user();
         abort_unless($this->access->canViewSection($user, $packet->section_id, $packet->school_year_id), 403);
 
+        $abilities = $this->abilities($user, $packet);
         $blocked = null;
         $viewModel = null;
         try {
@@ -72,7 +75,8 @@ class PacketController extends Controller
             'packet' => $packet->only(['id', 'status', 'section_id', 'quarter', 'school_year_id', 'snapshot_at', 'submitted_at', 'checked_at', 'locked_at']),
             'viewModel' => $viewModel,
             'blocked' => $blocked,
-            'abilities' => $this->abilities($user, $packet),
+            'abilities' => $abilities,
+            'adjustmentsPanel' => ($viewModel && $abilities['override']) ? $this->overrides->panel($packet) : null,
             'docOrder' => $viewModel ? array_values(array_filter(ScmDocuments::ORDER, fn ($k) => isset($viewModel['documents'][$k]))) : [],
             'docTitles' => ScmDocuments::TITLES,
             'tables' => $viewModel ? ScmDocumentTables::forViewModel($viewModel) : [],
@@ -160,7 +164,7 @@ class PacketController extends Controller
         return $user->isSuperAdmin() || $user->hasPermission($permission);
     }
 
-    /** @return array{edit:bool,submit:bool,check:bool,lock:bool,unlock:bool,return:bool,settings:bool} */
+    /** @return array{edit:bool,submit:bool,check:bool,lock:bool,unlock:bool,return:bool,settings:bool,override:bool} */
     private function abilities(User $user, ScmPacket $packet): array
     {
         $draft = $packet->status === 'draft';
@@ -174,6 +178,7 @@ class PacketController extends Controller
             'unlock' => $packet->status === 'locked' && $this->can($user, 'scm.packet.unlock'),
             'return' => in_array($packet->status, ['submitted', 'checked'], true) && $this->access->canCheck($user, $packet->section_id, $packet->school_year_id),
             'settings' => $this->can($user, 'scm.config.manage'),
+            'override' => $draft && $this->access->canOverrideSection($user, $packet->section_id, $packet->school_year_id),
         ];
     }
 }

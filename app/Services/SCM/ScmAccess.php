@@ -62,6 +62,14 @@ class ScmAccess
         return $termId !== null && in_array($sectionId, $this->scope->directAdvisorySectionIds($user, $termId), true);
     }
 
+    /** Adviser of the section, Administrator, or SSD Chief (lock permission or SSD office, per canLock). */
+    public function canOverrideSection(User $user, int $sectionId, ?int $schoolYearId = null): bool
+    {
+        return $user->isSuperAdmin()
+            || $this->canLock($user, $sectionId, $schoolYearId)
+            || $this->canEditSection($user, $sectionId, $schoolYearId);
+    }
+
     /** Offices that review every section: the ACIDs, CID Chief, SSD Chief and any division chief. */
     public function isReviewer(User $user, ?int $schoolYearId = null): bool
     {

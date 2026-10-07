@@ -29,6 +29,7 @@ class ScmDataCollector
         private ScmDisciplineSource $discipline,
         private ScmGuidanceSource $guidance,
         private ScmComputeService $compute,
+        private ScmOverrideService $overrides,
     ) {
     }
 
@@ -58,10 +59,18 @@ class ScmDataCollector
         $ids = $roster->pluck('id')->map(fn ($i) => (int) $i)->all();
         $gradeMap = $this->grades->forSection($section->id, $schoolYear->id, $packet->quarter, $items, $ids);
         $attendanceMap = $this->attendance->forSection($section->id, $ids, $ytdFrom->toDateString(), $end);
+        [$attendanceMap, $attendanceAdjustments] = $this->overrides->applyAttendance(
+            $attendanceMap, $section->id, $schoolYear->id, $ids, array_column($ytdMonths, 'key'),
+        );
         $quarterKeys = array_flip(array_column($months, 'key'));
         $caseMap = $this->discipline->casesFor($ids, $start, $end);
         $contextMap = $this->discipline->contextCounts($ids, $start, $end);
+        [$caseMap, $contextMap, $caseAdjustments] = $this->overrides->mergeCases(
+            $caseMap, $contextMap, $section->id, $schoolYear->id, $ids, $start, $end,
+        );
         $guidanceMap = $this->guidance->forStudents($ids, $start, $end);
+        $scholarOverrides = $this->overrides->scholarOverrides($schoolYear->id, $ids);
+        $profileAdjustments = [];
 
         // A slot is "compliance" for the whole section when any student's record for it is compliance-graded.
         $complianceLabels = [];
@@ -74,6 +83,14 @@ class ScmDataCollector
         $students = [];
         foreach ($roster as $st) {
             $sid = (int) $st->id;
+            $systemScholar = $this->scholar($st->schocat);
+            $scholar = isset($scholarOverrides[$sid]) ? $scholarOverrides[$sid]['value'] : $systemScholar;
+            if (isset($scholarOverrides[$sid])) {
+                $profileAdjustments[] = [
+                    'student_id' => $sid, 'field' => 'scholar', 'system' => $systemScholar ?? 'None',
+                    'value' => $scholar ?? 'None', 'reason' => $scholarOverrides[$sid]['reason'],
+                ];
+            }
             $grades = [];
             $gwaGrades = $gwaWeights = $smctGrades = $smctWeights = [];
             foreach ($items as $item) {
@@ -115,7 +132,7 @@ class ScmDataCollector
                 'name' => trim("{$last}, {$first}".($mi !== '' ? " {$mi}." : '')),
                 'last' => $last, 'first' => $first, 'mi' => $mi,
                 'sex' => strtoupper(substr((string) $st->sex, 0, 1)) === 'M' ? 'M' : 'F',
-                'scholar' => $this->scholar($st->schocat),
+                'scholar' => $scholar,
                 'dormer' => $this->isDormer($st->dormer, $st->dormer1 ?? null),
                 'grades' => $grades,
                 'smct' => $smct, 'gwa' => $gwa,
@@ -135,6 +152,19 @@ class ScmDataCollector
         // The roster service ranks sex with a strict 'M' test; normalise here so boys always come first.
         usort($students, fn ($a, $b) => [$a['sex'] === 'M' ? 0 : 1, $a['last'], $a['first']] <=> [$b['sex'] === 'M' ? 0 : 1, $b['last'], $b['first']]);
 
+        [$reasons, $reasonAdjustments] = $this->overrides->applyReasons(
+            $this->attendance->reasonsForSection($section->id, $start, $end), $section->id, $schoolYear->id, $packet->quarter,
+        );
+
+        $nameById = array_column($students, 'name', 'id');
+        $named = fn (array $a) => $a + ['name' => $nameById[$a['student_id']] ?? ''];
+        $adjustments = [
+            'attendance' => array_map($named, $attendanceAdjustments),
+            'cases' => array_map($named, $caseAdjustments),
+            'profile' => array_map($named, $profileAdjustments),
+            'reasons' => $reasonAdjustments,
+        ];
+
         return [
             'meta' => [
                 'section_id' => $section->id, 'section' => (string) $section->sectionname, 'level' => (int) $section->levelid,
@@ -149,7 +179,8 @@ class ScmDataCollector
                 'compliance' => isset($complianceLabels[$i->label]),
             ])->values()->all(),
             'students' => $students,
-            'reasons' => $this->attendance->reasonsForSection($section->id, $start, $end),
+            'reasons' => $reasons,
+            'adjustments' => $adjustments,
         ];
     }
 
@@ -187,9 +218,7 @@ class ScmDataCollector
 
     private function scholar(?string $code): ?string
     {
-        $c = mb_strtolower((string) $code);
-
-        return str_contains($c, 'region') ? 'Regional' : (str_contains($c, 'city') ? 'City' : null);
+        return ScmOverrideService::scholarLabel($code);
     }
 
     private function adviserName(Section $section, SchoolYear $schoolYear): ?string

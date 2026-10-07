@@ -49,5 +49,13 @@
     @include('scm._signatures', ['blocks' => $signatures[$key]])
   </div>
 @endforeach
+@php($adj = $vm['adjustments'] ?? [])
+@if (($withAdjustments ?? false) && array_filter($adj) !== [])
+  <pagebreak orientation="P" margin-left="0mm" margin-right="0mm" margin-top="{{ $letterhead['P']['top'] }}mm" margin-bottom="{{ $letterhead['P']['bottom'] }}mm" margin-header="0mm" margin-footer="0mm" odd-header-name="hdrP" odd-header-value="1" odd-footer-name="ftrP" odd-footer-value="1" />
+  <div class="P">
+    @include('scm._header', ['title' => 'Adjustments to System Data'])
+    @include('scm._adjustments', ['adj' => $adj])
+  </div>
+@endif
 </body>
 </html>

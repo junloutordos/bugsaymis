@@ -27,6 +27,11 @@ class ScmExcelService
             $sheet->setTitle(ScmDocuments::SHEET_NAMES[$key]);
             $this->fill($sheet, $key, $tables, $vm['meta']);
         }
+        $adj = $vm['adjustments'] ?? [];
+        if (array_filter($adj) !== []) {
+            $this->adjustmentsSheet($book->createSheet(), $vm['meta'], $adj);
+        }
+
         $book->setActiveSheetIndex(0);
 
         $path = sys_get_temp_dir().'/scm-'.bin2hex(random_bytes(6)).'.xlsx';
@@ -116,6 +121,63 @@ class ScmExcelService
             ->setOrientation(in_array($key, ScmDocuments::LANDSCAPE, true) ? PageSetup::ORIENTATION_LANDSCAPE : PageSetup::ORIENTATION_PORTRAIT)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToPage(true)->setFitToWidth(1)->setFitToHeight(0);
+    }
+
+    private function adjustmentsSheet(Worksheet $sheet, array $meta, array $adj): void
+    {
+        $sheet->setTitle('Adjustments');
+        $this->text($sheet, [1, 1], 'ADJUSTMENTS TO SYSTEM DATA');
+        $this->text($sheet, [1, 2], mb_strtoupper($meta['quarter_label']).' · S.Y. '.$meta['school_year']);
+        $this->text($sheet, [1, 3], 'GRADE '.$meta['level'].' – '.mb_strtoupper($meta['section']));
+        $sheet->getStyle('A1:A3')->getFont()->setBold(true);
+
+        $row = 5;
+        $row = $this->adjustmentBlock($sheet, $row, 'Attendance counts', ['Student', 'Month', 'Item', 'System', 'Adjusted', 'Reason'],
+            array_map(fn ($a) => [
+                $a['name'], ScmOverrideService::monthLabel($a['month']), ScmOverrideService::CATEGORY_LABELS[$a['category']] ?? $a['category'],
+                $a['system'], $a['value'], $a['reason'],
+            ], $adj['attendance'] ?? []));
+        $row = $this->adjustmentBlock($sheet, $row, 'Manually recorded discipline cases', ['Student', 'Date', 'Offense', 'Status', 'Action taken', 'Reason'],
+            array_map(fn ($c) => [
+                $c['name'], $c['date'], $c['offense'], ucfirst(str_replace('_', ' ', $c['status'])), (string) $c['sanction'], $c['reason'],
+            ], $adj['cases'] ?? []));
+
+        $row = $this->adjustmentBlock($sheet, $row, 'Scholar category', ['Student', 'System', 'Adjusted', 'Reason'],
+            array_map(fn ($p) => [$p['name'], $p['system'], $p['value'], $p['reason']], $adj['profile'] ?? []));
+
+        $this->adjustmentBlock($sheet, $row, 'Underlying reasons (manual lists replace the system list)', ['Table', 'System responses', 'Manual list', 'Reason for manual list'],
+            array_map(fn ($r) => [
+                ScmOverrideService::REASON_LABELS[$r['kind']] ?? $r['kind'], $r['system_total'],
+                implode('; ', array_map(fn ($x) => $x['reason'].' ('.$x['count'].')', $r['rows'])), $r['reason'],
+            ], $adj['reasons'] ?? []));
+
+        for ($i = 1; $i <= 6; $i++) {
+            $sheet->getColumnDimensionByColumn($i)->setAutoSize(true);
+        }
+    }
+
+    /** @param list<list<string|int>> $rows */
+    private function adjustmentBlock(Worksheet $sheet, int $row, string $title, array $head, array $rows): int
+    {
+        if ($rows === []) {
+            return $row;
+        }
+        $this->text($sheet, [1, $row], $title);
+        $sheet->getStyle([1, $row])->getFont()->setBold(true);
+        $row++;
+        foreach ($head as $i => $h) {
+            $this->text($sheet, [$i + 1, $row], $h);
+        }
+        $sheet->getStyle([1, $row, count($head), $row])->getFont()->setBold(true);
+        $row++;
+        foreach ($rows as $r) {
+            foreach ($r as $i => $v) {
+                is_int($v) ? $sheet->getCell([$i + 1, $row])->setValue($v) : $this->text($sheet, [$i + 1, $row], (string) $v);
+            }
+            $row++;
+        }
+
+        return $row + 1;
     }
 
     /** Writes user/document text as a literal string: PhpSpreadsheet would otherwise treat a leading "=" as a formula. */

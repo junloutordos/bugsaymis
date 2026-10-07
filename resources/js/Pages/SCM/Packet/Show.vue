@@ -8,10 +8,12 @@ import DocTable from './../components/DocTable.vue'
 import AttendanceChart from './../components/AttendanceChart.vue'
 import NarrativeSection from './../components/NarrativeSection.vue'
 import CharacterGrid from './../components/CharacterGrid.vue'
-import { ArrowLeftIcon, ArrowDownTrayIcon, ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
+import AdjustmentsPanel from './../components/AdjustmentsPanel.vue'
+import { AdjustmentsHorizontalIcon, ArrowLeftIcon, ArrowDownTrayIcon, ChevronDownIcon, ExclamationTriangleIcon, InformationCircleIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   packet: Object, viewModel: Object, blocked: String, abilities: Object, docOrder: Array, docTitles: Object, tables: Object,
+  adjustmentsPanel: { type: Object, default: null },
 })
 
 const primary = 'bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50'
@@ -32,6 +34,21 @@ const doc = computed(() => (tab.value ? props.viewModel.documents[tab.value] : n
 const tabTables = computed(() => (tab.value ? props.tables?.[tab.value] ?? [] : []))
 const frozen = computed(() => props.packet.status !== 'draft')
 const busy = ref(false)
+const adjustmentCount = computed(() => Object.values(props.viewModel?.adjustments ?? {}).reduce((n, list) => n + list.length, 0))
+const panelRef = ref(null)
+// Which Adjustments sub-tab fixes the data a document is built from. Grade documents follow the Class Record module.
+const ADJUST_TARGET = {
+  class_profile: ['profile', 'Scholar category (attendance rows follow the attendance counts)'],
+  attendance_graph: ['attendance', 'Attendance counts'],
+  attendance_infraction: ['reasons', 'Underlying reasons (counts follow the attendance counts)'],
+  attendance_summary: ['attendance', 'Attendance counts'],
+  unexcused_summary: ['attendance', 'Attendance counts'],
+  directors_list: ['profile', "Scholar category (the attendance cap follows the attendance counts)"],
+  academic_behavior_summary: ['cases', 'Discipline cases'],
+}
+const GRADE_DOCS = ['grading_sheet', 'low_grade_summary', 'low_grade_report', 'smct_gwa_summary']
+const canOverride = computed(() => !!props.abilities.override)
+const adjustTarget = computed(() => (canOverride.value ? ADJUST_TARGET[tab.value] ?? null : null))
 
 const missing = ref([])
 const reasonFor = ref(null)      // 'unlock' | 'return'
@@ -131,6 +148,15 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
           <div class="mt-2 flex gap-2"><button :class="ghost" @click="reasonFor = null">Cancel</button><button :class="primary" :disabled="!reason.trim()" @click="sendReason">Confirm</button></div>
         </div>
 
+        <AdjustmentsPanel
+          v-if="abilities.override || adjustmentCount"
+          ref="panelRef"
+          :packet-id="packet.id"
+          :panel="adjustmentsPanel"
+          :adjustments="viewModel.adjustments || {}"
+          :editable="abilities.override"
+        />
+
         <div class="space-y-3">
           <div class="inline-flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
             <button v-for="g in groups" :key="g.key" class="rounded-md px-3.5 py-1.5 transition-colors"
@@ -142,6 +168,14 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
               :class="tab === k ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'"
               @click="tab = k">{{ docTitles[k] }}</button>
           </nav>
+        </div>
+
+        <div v-if="adjustTarget" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm text-indigo-900">
+          <span class="inline-flex items-center gap-2"><AdjustmentsHorizontalIcon class="h-4 w-4" /> Data for this document can be adjusted: {{ adjustTarget[1] }}.</span>
+          <button :class="ghost" @click="panelRef?.focus(adjustTarget[0])">Adjust data</button>
+        </div>
+        <div v-else-if="GRADE_DOCS.includes(tab)" class="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-4 py-2 text-sm text-slate-600">
+          <InformationCircleIcon class="h-4 w-4 text-slate-400" /> Grades come from the Class Record module and cannot be adjusted here.
         </div>
 
         <AttendanceChart v-if="tab === 'attendance_graph'" :months="doc.months" :series="doc.series" />
