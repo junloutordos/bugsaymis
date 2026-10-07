@@ -2839,6 +2839,7 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::post('/class-records/{classRecord}/submit',  [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'submit'])->name('class-records.submit');
     Route::post('/class-records/{classRecord}/check',   [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'check'])->name('class-records.check');
     Route::post('/class-records/{classRecord}/check-auh', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'checkAsUnitHead'])->name('class-records.check-auh');
+    Route::post('/class-records/{classRecord}/check-acidaa', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'checkAsAcidaa'])->name('class-records.check-acidaa');
 
     // Quarter management
     Route::get('/class-records/{classRecord}/quarters/{q}',        [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'show'])->name('class-records.quarters.show');

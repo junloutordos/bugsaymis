@@ -674,7 +674,7 @@ class ClassRecordExcelService
      */
     private function writeFooter(Worksheet $ws, int $row, array $footer, ?string $extraLine = null): int
     {
-        $cols = ['prepared' => 'B', 'auh' => 'H', 'cid' => 'P'];
+        $cols = ['prepared' => 'B', 'auh' => 'H', 'acidaa' => 'L', 'cid' => 'P'];
         $bold = fn (string $cell) => $ws->getStyle($cell)->getFont()->setBold(true);
 
         $ws->setCellValue("B{$row}", 'Prepared by:');

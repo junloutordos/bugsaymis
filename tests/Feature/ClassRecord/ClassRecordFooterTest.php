@@ -227,6 +227,23 @@ class ClassRecordFooterTest extends TestCase
         $this->assertStringNotContainsString('Scan to verify', $html);   // no signature yet → no QR
     }
 
+    public function test_pdf_and_excel_footers_carry_the_acidaa_signatory(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $this->makeAcidaa(User::factory()->create(['name' => 'Alma Acidaa']));
+        $record = $this->makeRecord($teacher);
+        $quarter = $this->makeQuarter($record);
+
+        $html = app(\App\Services\ClassRecord\ClassRecordPdfService::class)->footerHtml($record->fresh(), $quarter);
+        $text = $this->sheetText(app(\App\Services\ClassRecord\ClassRecordExcelService::class)->exportQuarter($record->fresh(), 1));
+
+        foreach ([$html, $text] as $out) {
+            $this->assertStringContainsString('Assistant CID Chief for Academic Affairs', $out);
+            $this->assertStringContainsStringIgnoringCase('ALMA', $out);
+        }
+    }
+
     public function test_pdf_footer_shows_qr_once_something_is_signed(): void
     {
         $teacher = User::factory()->create();

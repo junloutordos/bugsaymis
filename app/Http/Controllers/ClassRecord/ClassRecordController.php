@@ -775,9 +775,30 @@ class ClassRecordController extends Controller
         $request->validate(['pin' => 'nullable|string']);
         $this->signoff->auhCheck($classRecord, Auth::user(), $request->input('pin'));
 
-        $this->notifyCidChiefs($classRecord);
+        $acidaa = $this->signoff->needsAcidaaStage($classRecord) ? $this->signoff->acidaaFor($classRecord) : null;
+        if ($acidaa) {
+            $this->notifyAcidaa($classRecord, $acidaa);
+
+            return response()->json(['message' => 'Checked as Academic Unit Head. Forwarded to the Assistant CID Chief for Academic Affairs.']);
+        }
+
+        $this->notifyCidChiefs($classRecord, 'Checked by Academic Unit Head — awaiting your check');
 
         return response()->json(['message' => 'Checked as Academic Unit Head. Forwarded to the CID Chief.']);
+    }
+
+    // ── POST /class-records/{classRecord}/check-acidaa ────────────────────────
+
+    public function checkAsAcidaa(Request $request, ClassRecord $classRecord): JsonResponse
+    {
+        abort_unless($this->signoff->canAcidaaCheck($classRecord, Auth::user()), 403, 'You cannot check this class record as Assistant CID Chief for Academic Affairs.');
+
+        $request->validate(['pin' => 'nullable|string']);
+        $this->signoff->acidaaCheck($classRecord, Auth::user(), $request->input('pin'));
+
+        $this->notifyCidChiefs($classRecord, 'Checked by Assistant CID Chief for Academic Affairs — awaiting your check');
+
+        return response()->json(['message' => 'Checked as Assistant CID Chief for Academic Affairs. Forwarded to the CID Chief.']);
     }
 
     // ── POST /class-records/{classRecord}/check ───────────────────────────────
@@ -830,7 +851,18 @@ class ClassRecordController extends Controller
         );
     }
 
-    private function notifyCidChiefs(ClassRecord $classRecord): void
+    private function notifyAcidaa(ClassRecord $classRecord, User $acidaa): void
+    {
+        NotificationService::notifyUser(
+            user: $acidaa,
+            requestType: 'Class Record',
+            referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
+            newStatus: 'Checked by Academic Unit Head — awaiting your check',
+            url: route('class-records.page.show', $classRecord),
+        );
+    }
+
+    private function notifyCidChiefs(ClassRecord $classRecord, string $status): void
     {
         User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
             ->where('status', '<>', 'inactive')
@@ -839,7 +871,7 @@ class ClassRecordController extends Controller
                 user: $chief,
                 requestType: 'Class Record',
                 referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
-                newStatus: 'Checked by Academic Unit Head — awaiting your check',
+                newStatus: $status,
                 url: route('class-records.page.show', $classRecord),
             ));
     }

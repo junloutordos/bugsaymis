@@ -29,6 +29,8 @@ class ClassRecord extends Model
         'submitted_at',
         'auh_checked_at',
         'auh_checked_by_id',
+        'acidaa_checked_at',
+        'acidaa_checked_by_id',
         'checked_at',
         'checked_by_id',
         'archived_at',
@@ -42,6 +44,7 @@ class ClassRecord extends Model
         'allow_cross_grade' => 'boolean',
         'submitted_at' => 'datetime',
         'auh_checked_at' => 'datetime',
+        'acidaa_checked_at' => 'datetime',
         'checked_at' => 'datetime',
         'archived_at' => 'datetime',
     ];
@@ -278,6 +281,11 @@ class ClassRecord extends Model
     public function auhCheckedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'auh_checked_by_id');
+    }
+
+    public function acidaaCheckedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'acidaa_checked_by_id');
     }
 
     public function archivedBy(): BelongsTo
