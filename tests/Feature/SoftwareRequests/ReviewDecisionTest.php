@@ -138,4 +138,14 @@ class ReviewDecisionTest extends TestCase
         $this->get(route('software-requests.manage.review', $r))->assertOk();
         $this->get(route('software-requests.manage.spec', $r))->assertOk()->assertHeader('Content-Type', 'text/markdown; charset=UTF-8');
     }
+
+    public function test_retriage_is_refused_once_the_request_is_decided(): void
+    {
+        Queue::fake();
+        $r = $this->triaged(null, 'approved');
+
+        $this->actingAs($this->admin())->postJson(route('software-requests.manage.retriage', $r))->assertStatus(409);
+
+        Queue::assertNothingPushed();
+    }
 }

@@ -108,6 +108,10 @@ class SoftwareRequestReviewController extends Controller
     {
         $this->authorize('software-requests.manage');
 
+        if (! in_array($softwareRequest->status, SoftwareRequest::DECIDABLE, true)) {
+            return response()->json(['message' => 'This request has already been decided; its analysis is locked.'], 409);
+        }
+
         $this->service->requestTriage($softwareRequest);
 
         return response()->json(['ok' => true]);

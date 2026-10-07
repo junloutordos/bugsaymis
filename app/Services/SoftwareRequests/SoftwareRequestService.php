@@ -18,6 +18,8 @@ class SoftwareRequestService
 {
     public const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
     public const MAX_ATTACHMENTS = 6;
+    // Base64 inflates by a third; nginx accepts 20 MB bodies, so keep the raw total well under that.
+    public const MAX_TOTAL_BYTES = 14 * 1024 * 1024;
 
     private const ALLOWED_MIMES = [
         'image/png'       => 'png',
@@ -36,6 +38,10 @@ class SoftwareRequestService
     {
         // Decode + verify everything first so a bad file never leaves a half-created request behind.
         $decoded = array_map(fn ($a) => $this->decodeAttachment($a['data_uri']) + ['kind' => $a['kind'], 'name' => $a['name']], $attachments);
+
+        if (array_sum(array_map(fn ($f) => strlen($f['bytes']), $decoded)) > self::MAX_TOTAL_BYTES) {
+            throw ValidationException::withMessages(['attachments' => 'Attachments together must be 14 MB or smaller.']);
+        }
 
         $request = DB::transaction(function () use ($user, $data) {
             return SoftwareRequest::create([

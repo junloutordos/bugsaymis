@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -28,6 +28,10 @@ onBeforeUnmount(() => clearInterval(timer))
 const plan = ref(props.request.plan_md ?? '')
 const savedPlan = ref(props.request.plan_md ?? '')
 const planDirty = computed(() => plan.value !== savedPlan.value)
+// The AI draft arrives while this page is open: adopt it unless the administrator has typed something.
+watch(() => props.request.plan_md, (incoming) => {
+  if (!planDirty.value) { plan.value = incoming ?? ''; savedPlan.value = incoming ?? '' }
+})
 const savingPlan = ref(false)
 async function savePlan() {
   savingPlan.value = true
@@ -71,6 +75,7 @@ async function confirm() {
 }
 
 async function retriage() {
+  if (!props.decidable) return
   await axios.post(route('software-requests.manage.retriage', props.request.id))
   router.reload({ only: ['request'] })
 }
@@ -92,7 +97,7 @@ const isImage = (a) => a.mime.startsWith('image/')
         <template #actions>
           <StatusPill :status="request.status" />
           <AppButton variant="secondary" size="sm" as="a" :href="route('software-requests.manage.spec', request.id)"><ArrowDownTrayIcon class="h-4 w-4" />Spec (.md)</AppButton>
-          <AppButton variant="secondary" size="sm" @click="retriage"><ArrowPathIcon class="h-4 w-4" />Re-run analysis</AppButton>
+          <AppButton v-if="decidable" variant="secondary" size="sm" @click="retriage"><ArrowPathIcon class="h-4 w-4" />Re-run analysis</AppButton>
         </template>
       </AppPageHeader>
 

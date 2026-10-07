@@ -14,7 +14,8 @@ class TriageSoftwareRequestJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable;
 
     public int $tries = 2;
-    public int $timeout = 120;
+    // Kept below the queue's retry_after (90s) so a slow Bedrock call is never re-reserved by a second worker.
+    public int $timeout = 80;
     public int $backoff = 30;
 
     public function __construct(public int $requestId) {}

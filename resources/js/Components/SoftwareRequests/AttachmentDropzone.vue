@@ -9,6 +9,7 @@ const emit = defineEmits(['update:modelValue'])
 
 const MAX_FILES = 6
 const MAX_BYTES = 4 * 1024 * 1024
+const MAX_TOTAL = 14 * 1024 * 1024
 const ACCEPT = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
 
 const dragging = ref(false)
@@ -31,6 +32,7 @@ async function addFiles(fileList) {
     if (next.length >= MAX_FILES) { problems.value.push(`You can attach up to ${MAX_FILES} files.`); break }
     if (!ACCEPT.includes(file.type)) { problems.value.push(`${file.name}: only PNG, JPEG, WebP or PDF files can be attached.`); continue }
     if (file.size > MAX_BYTES) { problems.value.push(`${file.name}: files must be 4 MB or smaller (this one is ${formatSize(file.size)}).`); continue }
+    if (next.reduce((sum, f) => sum + f.size, 0) + file.size > MAX_TOTAL) { problems.value.push(`${file.name}: attachments together must be 14 MB or smaller.`); continue }
     try {
       const data_uri = await read(file)
       next.push({
@@ -68,7 +70,7 @@ function remove(id) { emit('update:modelValue', props.modelValue.filter(f => f.i
     >
       <ArrowUpTrayIcon class="h-6 w-6 text-slate-400" />
       <span class="mt-2 text-sm font-medium text-slate-700">Drop your flowchart or documents here</span>
-      <span class="mt-0.5 text-xs text-slate-500">or click to browse, or paste an image. PNG, JPEG, WebP or PDF, up to 4 MB each.</span>
+      <span class="mt-0.5 text-xs text-slate-500">or click to browse, or paste an image. PNG, JPEG, WebP or PDF, up to 4 MB each and 14 MB in total.</span>
     </button>
     <input ref="input" type="file" class="hidden" multiple accept="image/png,image/jpeg,image/webp,application/pdf" @change="addFiles($event.target.files); $event.target.value = ''" />
 

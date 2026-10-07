@@ -4,6 +4,7 @@ namespace App\Services\SoftwareRequests;
 
 use App\Models\SoftwareRequest;
 use App\Services\Atlas\Dyna\DynaBedrockClientFactory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class TriageService
@@ -26,10 +27,15 @@ TXT;
 
     public function run(SoftwareRequest $request): SoftwareRequest
     {
+        // A decided request keeps the analysis the administrator approved on.
+        if (! in_array($request->fresh()?->status, SoftwareRequest::DECIDABLE, true)) {
+            return $request;
+        }
+
         $request->update(['triage_status' => 'running', 'triage_error' => null]);
 
         try {
-            $response = $this->bedrock->make()->converse([
+            $response = $this->bedrock->make(['http' => ['timeout' => 60, 'connect_timeout' => 5]])->converse([
                 'modelId'         => config('services.bedrock.inference_profile_id'),
                 'system'          => [['text' => self::SYSTEM_PROMPT]],
                 'messages'        => [['role' => 'user', 'content' => $this->content($request)]],
@@ -63,14 +69,20 @@ TXT;
         }
 
         $triage = $this->normalize($input);
-        $request->update([
-            'triage'        => $triage,
-            'triage_status' => 'done',
-            'triaged_at'    => now(),
-            // Only a request that is still waiting moves to "triaged"; never touch a decided one.
-            'status'        => in_array($request->status, ['submitted', 'needs_info'], true) ? 'triaged' : $request->status,
-            'plan_md'       => $request->plan_md ?: $this->planToMarkdown($triage['plan']),
-        ]);
+
+        // The model call can take a minute: re-read the row under a lock so an administrator
+        // decision or plan edit made meanwhile is never overwritten by this stale copy.
+        DB::transaction(function () use ($request, $triage) {
+            $fresh = SoftwareRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $fresh->update([
+                'triage'        => $triage,
+                'triage_status' => 'done',
+                'triaged_at'    => now(),
+                'status'        => $fresh->status === 'submitted' ? 'triaged' : $fresh->status,
+                'plan_md'       => $fresh->plan_md ?: $this->planToMarkdown($triage['plan']),
+            ]);
+        });
+        $request->refresh();
         $this->requests->addEvent($request, 'triaged');
 
         return $request;

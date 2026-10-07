@@ -41,6 +41,8 @@ async function submit() {
     if (e.response?.status === 422) {
       errors.value = Object.fromEntries(Object.entries(e.response.data.errors ?? {}).map(([k, v]) => [k.split('.')[0], v[0]]))
       failure.value = 'Please fix the highlighted fields and send again.'
+    } else if (e.response?.status === 413) {
+      failure.value = 'Your attachments are too large to send together. Remove a file or use smaller images.'
     } else {
       failure.value = 'We could not send your request. Check your connection and try again.'
     }

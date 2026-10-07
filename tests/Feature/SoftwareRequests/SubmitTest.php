@@ -98,4 +98,17 @@ class SubmitTest extends TestCase
 
         $this->actingAs($student)->postJson(route('software-requests.store'), $this->payload())->assertForbidden();
     }
+
+    public function test_total_attachment_size_is_capped_below_the_server_body_limit(): void
+    {
+        Storage::fake('s3');
+        Queue::fake();
+        $file = fn ($n) => ['kind' => 'document', 'name' => "p{$n}.png", 'data_uri' => 'data:image/png;base64,' . base64_encode(base64_decode(self::PNG) . str_repeat("\0", (int) (3.8 * 1024 * 1024)))];
+
+        $this->actingAs($this->employee())->postJson(route('software-requests.store'), $this->payload([
+            'attachments' => [$file(1), $file(2), $file(3), $file(4)],
+        ]))->assertStatus(422)->assertJsonValidationErrors('attachments');
+
+        $this->assertSame(0, SoftwareRequest::count());
+    }
 }

@@ -147,4 +147,59 @@ class TriageServiceTest extends TestCase
         $this->assertStringContainsString('untrusted', strtolower($captured['system'][0]['text']));
         $this->assertSame('record_triage', $captured['toolConfig']['toolChoice']['tool']['name']);
     }
+
+    public function test_admin_decision_made_during_the_bedrock_call_is_not_overwritten(): void
+    {
+        $r = $this->makeRequest();
+        $client = Mockery::mock(BedrockRuntimeClient::class);
+        $client->shouldReceive('converse')->once()->andReturnUsing(function () use ($r) {
+            // The administrator approves and edits the plan while the model is still thinking.
+            SoftwareRequest::whereKey($r->id)->update(['status' => 'approved', 'plan_md' => 'ADMIN PLAN', 'decided_by' => 1]);
+
+            return ['output' => ['message' => ['content' => [['toolUse' => ['input' => $this->valid()]]]]]];
+        });
+        $factory = Mockery::mock(DynaBedrockClientFactory::class);
+        $factory->shouldReceive('make')->andReturn($client);
+        $this->app->instance(DynaBedrockClientFactory::class, $factory);
+
+        app(TriageService::class)->run($r);
+
+        $r->refresh();
+        $this->assertSame('approved', $r->status);
+        $this->assertSame('ADMIN PLAN', $r->plan_md);
+        $this->assertSame('M', $r->triage['effort']); // analysis itself is still recorded
+    }
+
+    public function test_a_request_that_is_no_longer_decidable_is_not_re_analysed(): void
+    {
+        $factory = Mockery::mock(DynaBedrockClientFactory::class);
+        $factory->shouldNotReceive('make');
+        $this->app->instance(DynaBedrockClientFactory::class, $factory);
+        $r = $this->makeRequest(['status' => 'approved', 'triage' => ['effort' => 'S'], 'triage_status' => 'done']);
+
+        app(TriageService::class)->run($r);
+
+        $this->assertSame('S', $r->fresh()->triage['effort']);
+    }
+
+    public function test_re_triage_keeps_needs_info_status(): void
+    {
+        $this->fakeBedrock($this->valid());
+        $r = $this->makeRequest(['status' => 'needs_info']);
+
+        app(TriageService::class)->run($r);
+
+        $this->assertSame('needs_info', $r->fresh()->status);
+    }
+
+    public function test_bedrock_client_is_built_with_a_bounded_http_timeout(): void
+    {
+        $client = Mockery::mock(BedrockRuntimeClient::class);
+        $client->shouldReceive('converse')->andReturn(['output' => ['message' => ['content' => [['toolUse' => ['input' => $this->valid()]]]]]]);
+        $factory = Mockery::mock(DynaBedrockClientFactory::class);
+        $factory->shouldReceive('make')->once()->with(Mockery::on(fn ($o) => ($o['http']['timeout'] ?? 999) <= 60 && isset($o['http']['connect_timeout'])))->andReturn($client);
+        $this->app->instance(DynaBedrockClientFactory::class, $factory);
+
+        app(TriageService::class)->run($this->makeRequest());
+    }
 }
