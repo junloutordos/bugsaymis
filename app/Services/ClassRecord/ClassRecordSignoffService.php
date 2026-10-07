@@ -12,9 +12,11 @@ use App\Models\User;
 use App\Services\DigitalSignatureService;
 
 /**
- * Teacher → Academic Unit Head → CID Chief sign-off for a class record.
- * Status values stay draft/submitted/checked; the AUH stage lives in
- * auh_checked_at/auh_checked_by_id. Every stage verifies the signer's PIN
+ * Teacher → Academic Unit Head → Assistant CID Chief for Academic Affairs (ACIDAA) →
+ * CID Chief sign-off for a class record. Status values stay draft/submitted/checked; the AUH
+ * stage lives in auh_checked_at/auh_checked_by_id and the ACIDAA stage in
+ * acidaa_checked_at/acidaa_checked_by_id. The ACIDAA stage is skipped when the ACIDAA already
+ * acts as the AUH, when nobody holds the designation, or when they teach the record. Every stage verifies the signer's PIN
  * (when they have one) BEFORE any state change, then signs the record's
  * score hash. A signing failure (e.g. dev has a KMS ARN but no AWS
  * credentials) is logged and never blocks the workflow — the stage prints
@@ -24,16 +26,19 @@ class ClassRecordSignoffService
 {
     public const STAGE_TEACHER = 'teacher_submission';
     public const STAGE_AUH = 'auh_check';
+    public const STAGE_ACIDAA = 'acidaa_check';
     public const STAGE_CID = 'cid_chief_check';
 
     public function __construct(
         private readonly DigitalSignatureService $signatures,
     ) {}
 
-    /** draft | awaiting_auh | awaiting_cid | checked | archived */
+    /** draft | awaiting_auh | awaiting_acidaa | awaiting_cid | checked | archived */
     public function stage(ClassRecord $record): string
     {
         return match (true) {
+            $record->status === 'submitted' && $record->auh_checked_at !== null
+                && $record->acidaa_checked_at === null && $this->needsAcidaaStage($record) => 'awaiting_acidaa',
             $record->status === 'submitted' && $record->auh_checked_at !== null => 'awaiting_cid',
             $record->status === 'submitted' => 'awaiting_auh',
             default => (string) $record->status,
@@ -73,7 +78,7 @@ class ClassRecordSignoffService
     }
 
     /** Current-school-year holder of the ACIDAA designation, unless they are a teacher on the record. */
-    private function acidaaFor(ClassRecord $record): ?User
+    public function acidaaFor(ClassRecord $record): ?User
     {
         $schoolYearId = $record->school_year_id ?? SchoolYear::where('is_current', true)->value('id');
         if (! $schoolYearId) {
@@ -120,10 +125,46 @@ class ClassRecordSignoffService
         return $this->auhIsAcidaa($record) ? 'Assistant CID Chief for Academic Affairs' : 'Academic Unit Head';
     }
 
-    /** Read-only access for the ACIDAA on a record they approve in place of the AUH. */
+    /**
+     * Whether the ACIDAA stage is part of this record's chain. Once the record is checked it
+     * only counts if the ACIDAA actually signed (records checked before the stage existed, or
+     * by an admin, keep their three signatories).
+     */
+    public function needsAcidaaStage(ClassRecord $record): bool
+    {
+        if ($record->acidaa_checked_at !== null) {
+            return true;
+        }
+        if ($record->status === 'checked' || $this->auhIsAcidaa($record)) {
+            return false;
+        }
+
+        $acidaa = $this->acidaaFor($record);
+
+        return $acidaa !== null && (int) $record->auh_checked_by_id !== (int) $acidaa->id;
+    }
+
+    /**
+     * Read-only access for the ACIDAA: on a record they approve in place of the AUH, and on
+     * every record that has reached (or passed) their own stage.
+     */
     public function isAcidaaApprover(ClassRecord $record, User $user): bool
     {
-        return $this->auhIsAcidaa($record) && $this->acidaaFor($record)?->id === $user->id;
+        if ($this->acidaaFor($record)?->id !== $user->id) {
+            return false;
+        }
+
+        return $this->auhIsAcidaa($record)
+            || ($record->auh_checked_at !== null && in_array($record->status, ['submitted', 'checked'], true));
+    }
+
+    public function canAcidaaCheck(ClassRecord $record, User $user): bool
+    {
+        return $record->status === 'submitted'
+            && $record->auh_checked_at !== null
+            && $record->acidaa_checked_at === null
+            && $this->needsAcidaaStage($record)
+            && $this->acidaaFor($record)?->id === $user->id;
     }
 
     /**
@@ -157,7 +198,9 @@ class ClassRecordSignoffService
 
         return $user->hasRole('CID Chief')
             && $record->auh_checked_at !== null
+            && ($record->acidaa_checked_at !== null || ! $this->needsAcidaaStage($record))
             && (int) $record->auh_checked_by_id !== (int) $user->id          // never both "Checked by" signatures
+            && (int) $record->acidaa_checked_by_id !== (int) $user->id
             && ! in_array((int) $user->id, $record->allTeacherIds(), true);
     }
 
@@ -175,6 +218,14 @@ class ClassRecordSignoffService
 
         $this->transition($record, ['status' => 'submitted', 'auh_checked_at' => null], ['auh_checked_at' => now(), 'auh_checked_by_id' => $user->id]);
         $this->sign($record, $user, self::STAGE_AUH);
+    }
+
+    public function acidaaCheck(ClassRecord $record, User $user, ?string $pin): void
+    {
+        $this->signatures->assertSigningPin($user, $pin);
+
+        $this->transition($record, ['status' => 'submitted', 'acidaa_checked_at' => null], ['acidaa_checked_at' => now(), 'acidaa_checked_by_id' => $user->id]);
+        $this->sign($record, $user, self::STAGE_ACIDAA);
     }
 
     public function finalCheck(ClassRecord $record, User $user, ?string $pin): void

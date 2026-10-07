@@ -287,6 +287,7 @@ class ClassRecordPageController extends Controller
                 'stage' => $this->signoff->stage($classRecord),
                 'auhPosition' => $this->signoff->auhPosition($classRecord),
                 'canAuhCheck' => $this->signoff->canAuhCheck($classRecord, $user),
+                'canAcidaaCheck' => $this->signoff->canAcidaaCheck($classRecord, $user),
                 'canFinalCheck' => $this->signoff->canFinalCheck($classRecord, $user),
             ],
             'gradingOptions' => $classRecord->subject

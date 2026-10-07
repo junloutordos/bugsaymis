@@ -48,7 +48,7 @@ const props = defineProps({
   isAdmin:            { type: Boolean, default: false },
   isMonitorView:      { type: Boolean, default: false },
   hasPin:             { type: Boolean, default: false },
-  signoff:            { type: Object,  default: () => ({ stage: 'draft', auhPosition: 'Academic Unit Head', canAuhCheck: false, canFinalCheck: false }) },
+  signoff:            { type: Object,  default: () => ({ stage: 'draft', auhPosition: 'Academic Unit Head', canAuhCheck: false, canAcidaaCheck: false, canFinalCheck: false }) },
   gradingOptions:     { type: Array, default: () => [] },
   stanineLookup:      { type: Array, default: () => [] },
   gradingScheme:      { type: String, default: 'legacy' },
@@ -1141,6 +1141,10 @@ function checkAsUnitHead() {
   requestPin((pin) => postSignoff('class-records.check-auh', pin, `Failed to check as ${props.signoff.auhPosition}.`))
 }
 
+function checkAsAcidaa() {
+  requestPin((pin) => postSignoff('class-records.check-acidaa', pin, 'Failed to check as Assistant CID Chief for Academic Affairs.'))
+}
+
 function checkRecord() {
   requestPin((pin) => postSignoff('class-records.check', pin, 'Failed to mark as checked.'))
 }
@@ -1312,10 +1316,14 @@ async function saveQuarterOption() {
           <AppButton v-if="signoff.canAuhCheck" variant="success" :disabled="signing" @click="checkAsUnitHead">
             <CheckCircleIcon class="h-4 w-4" /> Check as {{ signoff.auhPosition }}
           </AppButton>
+          <AppButton v-if="signoff.canAcidaaCheck" variant="success" :disabled="signing" @click="checkAsAcidaa">
+            <CheckCircleIcon class="h-4 w-4" /> Check as Assistant CID Chief for Academic Affairs
+          </AppButton>
           <AppButton v-if="signoff.canFinalCheck" variant="success" :disabled="signing" @click="checkRecord">
             <CheckCircleIcon class="h-4 w-4" /> Mark as Checked
           </AppButton>
           <AppBadge v-if="signoff.stage === 'awaiting_auh'" color="amber">Awaiting {{ signoff.auhPosition }}</AppBadge>
+          <AppBadge v-else-if="signoff.stage === 'awaiting_acidaa'" color="amber">Awaiting Assistant CID Chief for Academic Affairs</AppBadge>
           <AppBadge v-else-if="signoff.stage === 'awaiting_cid'" color="amber">Awaiting CID Chief</AppBadge>
         </template>
       </AppPageHeader>

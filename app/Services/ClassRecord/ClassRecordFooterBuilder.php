@@ -49,6 +49,7 @@ class ClassRecordFooterBuilder
         // ones remain in the table but must not print as if the stage were still signed.
         $teacherSig = $record->submitted_at ? $sigs->get(ClassRecordSignoffService::STAGE_TEACHER) : null;
         $auhSig = $record->auh_checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_AUH) : null;
+        $acidaaSig = $record->acidaa_checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_ACIDAA) : null;
         $cidSig = $record->checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_CID) : null;
 
         $auhHolder = $this->signoff->auhApprover($record);
@@ -63,11 +64,18 @@ class ClassRecordFooterBuilder
                 ['Date received:', $record->submitted_at],
                 ['Date checked:', $record->auh_checked_at],
             ]),
-            $this->row('cid', 'Checked by:', 'Curriculum and Instruction Division Chief', $cidSig, $cidHolder, [
-                ['Date received:', $record->auh_checked_at],
-                ['Date checked:', $record->checked_at],
-            ]),
         ];
+        $hasAcidaaStage = $this->signoff->needsAcidaaStage($record);
+        if ($hasAcidaaStage) {
+            $signatories[] = $this->row('acidaa', 'Checked by:', 'Assistant CID Chief for Academic Affairs', $acidaaSig, $this->signoff->acidaaFor($record), [
+                ['Date received:', $record->auh_checked_at],
+                ['Date checked:', $record->acidaa_checked_at],
+            ]);
+        }
+        $signatories[] = $this->row('cid', 'Checked by:', 'Curriculum and Instruction Division Chief', $cidSig, $cidHolder, [
+            ['Date received:', $hasAcidaaStage ? $record->acidaa_checked_at : $record->auh_checked_at],
+            ['Date checked:', $record->checked_at],
+        ]);
 
         $url = route('document.verify.doc', ['type' => 'class-record', 'id' => $record->id]);
 
@@ -77,7 +85,7 @@ class ClassRecordFooterBuilder
             'legend' => $this->legend($record, $quarter),
             'verify_url' => $url,
             'qr_svg_base64' => base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url)),
-            'has_signature' => $teacherSig !== null || $auhSig !== null || $cidSig !== null,
+            'has_signature' => $teacherSig !== null || $auhSig !== null || $acidaaSig !== null || $cidSig !== null,
         ];
     }
 

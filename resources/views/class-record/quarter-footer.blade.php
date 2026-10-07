@@ -3,16 +3,18 @@
     $cell = 'vertical-align:top; padding:0 6px;';
     $activities = collect($footer['legend']['activities']);
     $perColumn = (int) max(1, ceil($activities->count() / 2));
+    $sigCount = count($footer['signatories']);
+    $sigWidth = floor(100 / $sigCount);
 @endphp
 <div style="page-break-inside: avoid; margin-top:10px; font-size:7pt; color:#111;">
     <table style="width:100%; border-collapse:collapse;" autosize="1">
         <tr>
-            <td style="{{ $cell }} width:34%;"><b>{{ $footer['signatories'][0]['label'] }}</b></td>
-            <td style="{{ $cell }} width:66%;" colspan="2"><b>{{ $footer['signatories'][1]['label'] }}</b></td>
+            <td style="{{ $cell }} width:{{ $sigWidth }}%;"><b>{{ $footer['signatories'][0]['label'] }}</b></td>
+            <td style="{{ $cell }} width:{{ 100 - $sigWidth }}%;" colspan="{{ $sigCount - 1 }}"><b>{{ $footer['signatories'][1]['label'] }}</b></td>
         </tr>
         <tr>
             @foreach ($footer['signatories'] as $s)
-                <td style="{{ $cell }} padding-top:2mm;">
+                <td style="{{ $cell }} padding-top:2mm; width:{{ $sigWidth }}%;">
                     <div style="height:18mm; vertical-align:bottom;">
                         @if ($s['signature_uri'])
                             <img src="{{ $s['signature_uri'] }}" style="max-height:15mm; max-width:50mm;">

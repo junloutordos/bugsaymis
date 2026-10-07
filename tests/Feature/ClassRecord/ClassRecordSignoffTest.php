@@ -216,6 +216,115 @@ class ClassRecordSignoffTest extends TestCase
         $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
     }
 
+    public function test_four_stage_chain_runs_in_order_and_signs_each_stage_once(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $acidaa = $this->makeAcidaa();
+        $cid = $this->cidChief();
+        $record = $this->makeRecord($teacher);
+        $signoff = app(\App\Services\ClassRecord\ClassRecordSignoffService::class);
+
+        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+        $this->actingAs($acidaa)->postJson(route('class-records.check-acidaa', $record->id))->assertForbidden(); // AUH first
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+
+        $this->assertSame('awaiting_acidaa', $signoff->stage($record->fresh()));
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertForbidden(); // not before the ACIDAA
+        $this->actingAs($auh)->postJson(route('class-records.check-acidaa', $record->id))->assertForbidden();
+        $this->actingAs($acidaa)->get(route('class-records.page.show', $record->id))->assertOk();
+
+        $this->actingAs($acidaa)->postJson(route('class-records.check-acidaa', $record->id))->assertOk();
+        $this->actingAs($acidaa)->postJson(route('class-records.check-acidaa', $record->id))->assertForbidden();
+        $this->assertSame('awaiting_cid', $signoff->stage($record->fresh()));
+
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertOk();
+        $record->refresh();
+        $this->assertSame($acidaa->id, (int) $record->acidaa_checked_by_id);
+        $this->assertSame(['teacher_submission', 'auh_check', 'acidaa_check', 'cid_chief_check'], $this->stages($record));
+
+        $footer = app(\App\Services\ClassRecord\ClassRecordFooterBuilder::class)->build($record, $this->makeQuarter($record));
+        $this->assertSame(['prepared', 'auh', 'acidaa', 'cid'], array_column($footer['signatories'], 'key'));
+    }
+
+    public function test_a_record_already_awaiting_the_cid_chief_goes_through_the_acidaa(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $acidaa = $this->makeAcidaa();
+        $cid = $this->cidChief();
+        $admin = $this->adminUser();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+        $record->forceFill(['auh_checked_at' => now(), 'auh_checked_by_id' => User::factory()->create()->id])->save();
+
+        $this->assertSame('awaiting_acidaa', app(\App\Services\ClassRecord\ClassRecordSignoffService::class)->stage($record->fresh()));
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertForbidden();
+        $this->actingAs($acidaa)->postJson(route('class-records.check-acidaa', $record->id))->assertOk();
+        $this->actingAs($admin)->postJson(route('class-records.check', $record->id))->assertOk(); // admins keep their bypass
+    }
+
+    public function test_records_checked_before_the_stage_existed_keep_three_signatories(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $this->makeAcidaa();
+        $record = $this->makeRecord($teacher, status: 'checked');
+        $record->forceFill(['submitted_at' => now(), 'auh_checked_at' => now(), 'checked_at' => now()])->save();
+
+        $footer = app(\App\Services\ClassRecord\ClassRecordFooterBuilder::class)->build($record->fresh(), $this->makeQuarter($record));
+
+        $this->assertSame(['prepared', 'auh', 'cid'], array_column($footer['signatories'], 'key'));
+    }
+
+    public function test_the_stage_is_skipped_without_a_usable_acidaa(): void
+    {
+        $signoff = app(\App\Services\ClassRecord\ClassRecordSignoffService::class);
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $cid = $this->cidChief();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        // Nobody holds the designation.
+        $this->assertFalse($signoff->needsAcidaaStage($record));
+        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
+        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertOk();
+
+        // The ACIDAA teaches the record.
+        $acidaaTeacher = $this->makeAcidaa();
+        $own = $this->makeRecord($acidaaTeacher, status: 'submitted');
+        $this->assertFalse($signoff->needsAcidaaStage($own));
+
+        // The ACIDAA already checked as the unit's AUH.
+        $headTeacher = User::factory()->create();
+        $office = Office::create(['name' => 'Unit '.uniqid(), 'unit_head' => $acidaaTeacher->id]);
+        $headTeacher->forceFill(['office_id' => $office->id])->save();
+        $theirs = $this->makeRecord($headTeacher, status: 'submitted');
+        $this->actingAs($acidaaTeacher)->postJson(route('class-records.check-auh', $theirs->id))->assertOk();
+        $this->assertFalse($signoff->needsAcidaaStage($theirs->fresh()));
+    }
+
+    public function test_unit_head_teachers_record_keeps_three_signatories(): void
+    {
+        $teacher = $this->unitHeadTeacher();
+        $this->makeAcidaa();
+        $record = $this->makeRecord($teacher);
+
+        $footer = app(\App\Services\ClassRecord\ClassRecordFooterBuilder::class)->build($record, $this->makeQuarter($record));
+
+        $this->assertSame(['prepared', 'auh', 'cid'], array_column($footer['signatories'], 'key'));
+        $this->assertSame('Assistant CID Chief for Academic Affairs', $footer['signatories'][1]['position']);
+    }
+
+    public function test_acidaa_cannot_open_a_record_that_has_not_reached_their_stage(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $acidaa = $this->makeAcidaa();
+        $record = $this->makeRecord($teacher, status: 'submitted');
+
+        $this->actingAs($acidaa)->get(route('class-records.page.show', $record->id))->assertForbidden();
+    }
+
     public function test_admin_can_finalize_without_the_auh_stage(): void
     {
         $teacher = User::factory()->create();
