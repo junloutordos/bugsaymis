@@ -3124,6 +3124,7 @@ require __DIR__.'/meetings.php';
 require __DIR__.'/discipline.php';
 require __DIR__.'/residence-hall.php';
 require __DIR__.'/alp.php';
+require __DIR__.'/software-requests.php';
 // ── Atlas Module Monitor ──────────────────────────────────────────────────────
 Route::middleware(['auth', 'permission:atlas.modules.view'])
     ->prefix('atlas')

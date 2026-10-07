@@ -6,7 +6,7 @@ use Aws\BedrockRuntime\BedrockRuntimeClient;
 
 class DynaBedrockClientFactory
 {
-    public function make(): BedrockRuntimeClient
+    public function make(array $options = []): BedrockRuntimeClient
     {
         $config = [
             'region' => config('services.bedrock.region', 'us-east-1'),
@@ -23,6 +23,6 @@ class DynaBedrockClientFactory
             ];
         }
 
-        return new BedrockRuntimeClient($config);
+        return new BedrockRuntimeClient(array_replace_recursive($config, $options));
     }
 }

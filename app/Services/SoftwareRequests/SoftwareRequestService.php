@@ -1,0 +1,283 @@
+<?php
+
+namespace App\Services\SoftwareRequests;
+
+use App\Jobs\SoftwareRequests\TriageSoftwareRequestJob;
+use App\Models\SoftwareRequest;
+use App\Models\SoftwareRequestAttachment;
+use App\Models\SoftwareRequestEvent;
+use App\Mail\SoftwareRequestDecisionMail;
+use App\Models\User;
+use App\Services\NotificationService;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+class SoftwareRequestService
+{
+    public const MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
+    public const MAX_ATTACHMENTS = 6;
+    // Base64 inflates by a third; nginx accepts 20 MB bodies, so keep the raw total well under that.
+    public const MAX_TOTAL_BYTES = 14 * 1024 * 1024;
+
+    private const ALLOWED_MIMES = [
+        'image/png'       => 'png',
+        'image/jpeg'      => 'jpg',
+        'image/webp'      => 'webp',
+        'application/pdf' => 'pdf',
+    ];
+
+    /** Events a requester may see on their own timeline (AI triage stays admin-only). */
+    private const REQUESTER_VISIBLE_EVENTS = ['submitted', 'comment', 'needs_info', 'approved', 'declined', 'deferred', 'agent_status', 'released'];
+
+    /**
+     * @param  array<int, array{kind:string,name:string,data_uri:string}>  $attachments
+     */
+    public function create(User $user, array $data, array $attachments): SoftwareRequest
+    {
+        // Decode + verify everything first so a bad file never leaves a half-created request behind.
+        $decoded = array_map(fn ($a) => $this->decodeAttachment($a['data_uri']) + ['kind' => $a['kind'], 'name' => $a['name']], $attachments);
+
+        if (array_sum(array_map(fn ($f) => strlen($f['bytes']), $decoded)) > self::MAX_TOTAL_BYTES) {
+            throw ValidationException::withMessages(['attachments' => 'Attachments together must be 14 MB or smaller.']);
+        }
+
+        $request = DB::transaction(function () use ($user, $data) {
+            return SoftwareRequest::create([
+                'request_no'     => $this->generateNo(),
+                'user_id'        => $user->id,
+                'type'           => $data['type'],
+                'title'          => $data['title'],
+                'description'    => $data['description'],
+                'module_key'     => $data['module_key'] ?? null,
+                'justification'  => $data['justification'] ?? null,
+                'urgency'        => $data['urgency'] ?? 'normal',
+                'affected_roles' => $data['affected_roles'] ?? null,
+            ]);
+        });
+
+        foreach ($decoded as $file) {
+            $this->storeDecoded($request, $file);
+        }
+
+        $this->addEvent($request, 'submitted', null, $user->id);
+
+        TriageSoftwareRequestJob::dispatch($request->id)->afterCommit();
+
+        return $request;
+    }
+
+    public function generateNo(): string
+    {
+        $prefix = 'SWR-' . now()->format('Y');
+
+        $seq = SoftwareRequest::where('request_no', 'like', "{$prefix}-%")
+            ->lockForUpdate()
+            ->select(DB::raw("MAX(CAST(SUBSTRING_INDEX(request_no, '-', -1) AS UNSIGNED)) as seq"))
+            ->value('seq') ?? 0;
+
+        return sprintf('%s-%04d', $prefix, $seq + 1);
+    }
+
+    /** @return array{mime:string,bytes:string} */
+    public function decodeAttachment(string $dataUri): array
+    {
+        if (! preg_match('#^data:([a-z]+/[a-z+.-]+);base64,(.+)$#s', $dataUri, $m) || ! isset(self::ALLOWED_MIMES[$m[1]])) {
+            throw ValidationException::withMessages(['attachments' => 'Attachments must be PNG, JPEG, WebP or PDF files.']);
+        }
+
+        $bytes = base64_decode($m[2], true);
+        if ($bytes === false || $bytes === '') {
+            throw ValidationException::withMessages(['attachments' => 'An attachment could not be read.']);
+        }
+        if (strlen($bytes) > self::MAX_ATTACHMENT_BYTES) {
+            throw ValidationException::withMessages(['attachments' => 'Each attachment must be 4 MB or smaller.']);
+        }
+
+        $actual = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        if ($actual !== $m[1]) {
+            throw ValidationException::withMessages(['attachments' => 'An attachment does not match its declared file type.']);
+        }
+
+        return ['mime' => $m[1], 'bytes' => $bytes];
+    }
+
+    public function storeAttachment(SoftwareRequest $request, string $kind, string $name, string $dataUri): SoftwareRequestAttachment
+    {
+        return $this->storeDecoded($request, $this->decodeAttachment($dataUri) + ['kind' => $kind, 'name' => $name]);
+    }
+
+    private function storeDecoded(SoftwareRequest $request, array $file): SoftwareRequestAttachment
+    {
+        $ext = self::ALLOWED_MIMES[$file['mime']];
+        $key = sprintf('software-requests/%s/%d/%s.%s', now()->format('Y/m'), $request->id, bin2hex(random_bytes(8)), $ext);
+        Storage::disk('s3')->put($key, $file['bytes']);
+
+        return $request->attachments()->create([
+            'kind'          => in_array($file['kind'], ['flowchart', 'document'], true) ? $file['kind'] : 'document',
+            'original_name' => mb_substr(basename($file['name']), 0, 255),
+            'mime'          => $file['mime'],
+            'size'          => strlen($file['bytes']),
+            's3_key'        => $key,
+        ]);
+    }
+
+    public function addEvent(SoftwareRequest $request, string $type, ?string $body = null, ?int $userId = null, ?array $meta = null): SoftwareRequestEvent
+    {
+        return $request->events()->create(['type' => $type, 'body' => $body, 'user_id' => $userId, 'meta' => $meta]);
+    }
+
+    private const DECISIONS = [
+        'approve'    => ['status' => 'approved',   'event' => 'approved',   'label' => 'Approved'],
+        'decline'    => ['status' => 'declined',   'event' => 'declined',   'label' => 'Declined'],
+        'defer'      => ['status' => 'deferred',   'event' => 'deferred',   'label' => 'Deferred'],
+        'needs_info' => ['status' => 'needs_info', 'event' => 'needs_info', 'label' => 'More information needed'],
+    ];
+
+    /**
+     * Record the administrator's decision. Only a request still awaiting a decision can be decided;
+     * a second call (double-click, concurrent tab) throws instead of re-notifying the requester.
+     *
+     * @throws \DomainException when the request has already been decided
+     */
+    public function decide(SoftwareRequest $request, User $admin, string $action, ?string $note, ?string $planMd): SoftwareRequest
+    {
+        $rule = self::DECISIONS[$action] ?? throw new \InvalidArgumentException("Unknown decision [{$action}].");
+        $note = $note !== null ? trim($note) : null;
+
+        if (in_array($action, ['decline', 'needs_info'], true) && ($note === null || $note === '')) {
+            throw ValidationException::withMessages(['note' => 'A note for the requester is required.']);
+        }
+
+        DB::transaction(function () use ($request, $admin, $rule, $note, $planMd) {
+            $locked = SoftwareRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, SoftwareRequest::DECIDABLE, true)) {
+                throw new \DomainException('This request has already been decided.');
+            }
+
+            $locked->update([
+                'status'        => $rule['status'],
+                'decision_note' => $note,
+                'decided_by'    => $admin->id,
+                'decided_at'    => now(),
+                'plan_md'       => $planMd !== null ? $planMd : $locked->plan_md,
+            ]);
+            $this->addEvent($locked, $rule['event'], $note, $admin->id);
+        });
+
+        $request->refresh();
+        $this->notifyRequester($request, $rule['label'], $note);
+
+        return $request;
+    }
+
+    /**
+     * Status write-back from the Claude Code pickup flow. Forward only: approved → in_development → released.
+     *
+     * @throws \DomainException on a move that is not allowed
+     */
+    public function agentTransition(SoftwareRequest $request, string $status, ?string $note): SoftwareRequest
+    {
+        $allowed = ['in_development' => ['approved', 'in_development'], 'released' => ['in_development']];
+        if (! isset($allowed[$status]) || ! in_array($request->status, $allowed[$status], true)) {
+            throw new \DomainException("Cannot move a request from {$request->status} to {$status}.");
+        }
+
+        $request->update(['status' => $status, 'agent_note' => $note ?? $request->agent_note]);
+        $this->addEvent($request, $status === 'released' ? 'released' : 'agent_status', $note, null, ['status' => $status]);
+
+        if ($status === 'released') {
+            $this->notifyRequester($request, 'Released', $note);
+        }
+
+        return $request;
+    }
+
+    public function requestTriage(SoftwareRequest $request): void
+    {
+        $request->update(['triage_status' => 'pending', 'triage_error' => null]);
+        TriageSoftwareRequestJob::dispatch($request->id)->afterCommit();
+    }
+
+    /** A requester answers a clarification: the request goes back into the queue and is re-analysed. */
+    public function addRequesterComment(SoftwareRequest $request, User $user, string $body): void
+    {
+        $this->addEvent($request, 'comment', $body, $user->id);
+
+        if ($request->status === 'needs_info' && $request->user_id === $user->id) {
+            $request->update(['status' => 'submitted']);
+            $this->requestTriage($request);
+        }
+    }
+
+    private function notifyRequester(SoftwareRequest $request, string $label, ?string $note): void
+    {
+        $owner = $request->reporter;
+        if (! $owner) {
+            return;
+        }
+
+        try {
+            if ($owner->email) {
+                Mail::to($owner->email)->queue(new SoftwareRequestDecisionMail($request, $label, $note));
+            }
+            NotificationService::notifyUser($owner, 'Software Request', $request->request_no, $label, route('software-requests.show', $request), $note);
+        } catch (\Throwable $e) {
+            logger()->error('Software request notification failed', ['request_id' => $request->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    public function mapRequest(SoftwareRequest $r, bool $forAdmin = false): array
+    {
+        $r->loadMissing(['reporter', 'attachments', 'events.actor']);
+
+        $events = $r->events
+            ->when(! $forAdmin, fn ($c) => $c->filter(fn ($e) => in_array($e->type, self::REQUESTER_VISIBLE_EVENTS, true)))
+            ->map(fn ($e) => [
+                'id'         => $e->id,
+                'type'       => $e->type,
+                'body'       => $e->body,
+                'actor'      => $e->user_id ? ($e->actor?->name ?? 'User') : 'System',
+                'created_at' => $e->created_at?->toIso8601String(),
+            ])->values()->all();
+
+        $out = [
+            'id'            => $r->id,
+            'request_no'    => $r->request_no,
+            'type'          => $r->type,
+            'title'         => $r->title,
+            'description'   => $r->description,
+            'module_key'    => $r->module_key,
+            'module_label'  => $r->module_key ? config('software_requests.modules.' . $r->module_key, $r->module_key) : null,
+            'justification' => $r->justification,
+            'urgency'       => $r->urgency,
+            'affected_roles' => $r->affected_roles,
+            'status'        => $r->status,
+            'decision_note' => $r->decision_note,
+            'created_at'    => $r->created_at?->toIso8601String(),
+            'reporter'      => ['name' => $r->reporter?->name],
+            'attachments'   => $r->attachments->map(fn ($a) => [
+                'id'    => $a->id,
+                'kind'  => $a->kind,
+                'name'  => $a->original_name,
+                'mime'  => $a->mime,
+                'size'  => $a->size,
+                'url'   => route('software-requests.attachments.show', [$r, $a]),
+            ])->values()->all(),
+            'events'        => $events,
+        ];
+
+        if ($forAdmin) {
+            $out += [
+                'triage_status' => $r->triage_status,
+                'triage'        => $r->triage,
+                'triage_error'  => $r->triage_error,
+                'plan_md'       => $r->plan_md,
+                'agent_note'    => $r->agent_note,
+            ];
+        }
+
+        return $out;
+    }
+}
