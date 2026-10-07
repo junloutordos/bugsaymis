@@ -123,4 +123,15 @@ class ScmAdjustmentControllerTest extends TestCase
         $this->actingAs($registrar)->get(route('scm.packets.show', $this->packet))
             ->assertInertia(fn ($page) => $page->where('abilities.override', false)->where('adjustmentsPanel', null));
     }
+
+    public function test_cases_of_another_section_cannot_be_updated_or_deleted_through_this_packet(): void
+    {
+        $foreign = ScmManualCase::create(['section_id' => $this->makeScmSection(7)->id, 'school_year_id' => $this->sy->id, 'student_id' => $this->sid,
+            'incident_date' => '2026-08-05', 'offense' => 'Original', 'status' => 'filed', 'reason' => 'x']);
+
+        $this->actingAs($this->adviser)->putJson(route('scm.packets.adjustments.cases.update', [$this->packet, $foreign]), $this->caseBody(['offense' => 'Hijacked']))->assertNotFound();
+        $this->actingAs($this->adviser)->deleteJson(route('scm.packets.adjustments.cases.destroy', [$this->packet, $foreign]))->assertNotFound();
+
+        $this->assertSame('Original', $foreign->fresh()->offense);
+    }
 }
