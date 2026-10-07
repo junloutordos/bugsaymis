@@ -8,6 +8,7 @@ use App\Models\HomeroomAttendance\AttendanceSetting;
 use App\Models\HomeroomAttendance\MonthlyReport;
 use App\Models\HomeroomAttendance\MonthlyReportLine;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -66,41 +67,16 @@ class MonthlyReportService
             $students = $this->roster->studentsForSection($sectionId, $schoolYearId);
 
             foreach ($students as $student) {
-                $studentRecords = $recordsByStudent->get($student->id, collect());
-
-                $excusedAbsences = $studentRecords->where('status', 'absent')->where('excused_status', 'excused')->count();
-                $unexcusedAbsences = $studentRecords->where('status', 'absent')->where('excused_status', '!=', 'excused')->count();
-                // Cutting counts both a teacher-asserted Cut Class status and
-                // the detected Absent+Present/Tardy mismatch safety net (see
-                // cuttingCountsForMonth()).
-                $cutting = (int) ($cuttingCountsByStudent[$student->id] ?? 0);
-                $tardy = $studentRecords->where('status', 'tardy')->count();
-                $incUniform = $studentRecords->where('incomplete_uniform', true)->count();
-
-                $deductionPoints = round(
-                    ($tardy * $deductions['tardy'])
-                    + ($cutting * $deductions['cutting'])
-                    + ($unexcusedAbsences * $deductions['absence']),
-                    2,
+                $tally = $this->tally(
+                    $recordsByStudent->get($student->id, collect()),
+                    (int) ($cuttingCountsByStudent[$student->id] ?? 0),
+                    $schoolDaysCount,
+                    $deductions,
                 );
-
-                $daysPresent = max(0, round($schoolDaysCount - $deductionPoints, 2));
-
-                $isPerfect = $excusedAbsences === 0 && $unexcusedAbsences === 0 && $cutting === 0 && $tardy === 0 && $incUniform === 0;
 
                 MonthlyReportLine::updateOrCreate(
                     ['homeroom_monthly_report_id' => $report->id, 'student_id' => $student->id],
-                    [
-                        'days_present'          => $daysPresent,
-                        'excused_absences'      => $excusedAbsences,
-                        'unexcused_absences'    => $unexcusedAbsences,
-                        'cutting_count'         => $cutting,
-                        'tardy_count'           => $tardy,
-                        'inc_uniform_count'     => $incUniform,
-                        'deduction_points'      => $deductionPoints,
-                        'remarks'               => $isPerfect ? 'Perfect Attendance' : null,
-                        'is_perfect_attendance' => $isPerfect,
-                    ],
+                    $tally + ['remarks' => $tally['is_perfect_attendance'] ? 'Perfect Attendance' : null],
                 );
             }
 
@@ -109,6 +85,42 @@ class MonthlyReportService
 
             return $report->load('lines.student');
         });
+    }
+
+    /**
+     * The single place the CIM 7.0 Days Present formula lives — used by the
+     * stored monthly report AND by the Daily Attendance grid's live check
+     * against it, so the two can never drift apart.
+     *
+     * @param  Collection<int, AttendanceRecord>  $studentRecords  one student's homeroom records for the period
+     * @param  int  $cutting  derived cutting incidents for the same period
+     * @param  array{tardy: float, cutting: float, absence: float}  $deductions
+     * @return array{days_present: float, excused_absences: int, unexcused_absences: int, cutting_count: int, tardy_count: int, inc_uniform_count: int, deduction_points: float, is_perfect_attendance: bool}
+     */
+    public function tally(Collection $studentRecords, int $cutting, int $schoolDaysCount, array $deductions): array
+    {
+        $excusedAbsences = $studentRecords->where('status', 'absent')->where('excused_status', 'excused')->count();
+        $unexcusedAbsences = $studentRecords->where('status', 'absent')->where('excused_status', '!=', 'excused')->count();
+        $tardy = $studentRecords->where('status', 'tardy')->count();
+        $incUniform = $studentRecords->where('incomplete_uniform', true)->count();
+
+        $deductionPoints = round(
+            ($tardy * $deductions['tardy'])
+            + ($cutting * $deductions['cutting'])
+            + ($unexcusedAbsences * $deductions['absence']),
+            2,
+        );
+
+        return [
+            'days_present'          => max(0, round($schoolDaysCount - $deductionPoints, 2)),
+            'excused_absences'      => $excusedAbsences,
+            'unexcused_absences'    => $unexcusedAbsences,
+            'cutting_count'         => $cutting,
+            'tardy_count'           => $tardy,
+            'inc_uniform_count'     => $incUniform,
+            'deduction_points'      => $deductionPoints,
+            'is_perfect_attendance' => $excusedAbsences === 0 && $unexcusedAbsences === 0 && $cutting === 0 && $tardy === 0 && $incUniform === 0,
+        ];
     }
 
     /**
@@ -134,6 +146,21 @@ class MonthlyReportService
      */
     private function cuttingCountsForMonth(int $sectionId, Carbon $start, Carbon $end): array
     {
+        return $this->cuttingIncidents($sectionId, $start, $end)
+            ->groupBy('student_id')
+            ->map(fn ($rows) => $rows->count())
+            ->all();
+    }
+
+    /**
+     * One row per cutting incident (student_id, date, car_id) in the range —
+     * the per-date form of the counts above, used by the attendance grid to
+     * mark the exact day.
+     *
+     * @return Collection<int, object{car_id:int, student_id:int, date:string}>
+     */
+    public function cuttingIncidents(int $sectionId, Carbon $start, Carbon $end): Collection
+    {
         $assertedRows = DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
             ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
@@ -143,7 +170,7 @@ class MonthlyReportService
             ->where('car.status', 'cut_class')
             ->where('car.excused_status', '!=', 'excused')
             ->whereBetween('cad.date', [$start->toDateString(), $end->toDateString()])
-            ->select('car.id as car_id', 'crs.student_id');
+            ->select('car.id as car_id', 'crs.student_id', 'cad.date as date');
 
         $suspectedRows = DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
@@ -159,15 +186,14 @@ class MonthlyReportService
             ->where('car.excused_status', '!=', 'excused')
             ->whereIn('har.status', ['present', 'tardy'])
             ->whereBetween('cad.date', [$start->toDateString(), $end->toDateString()])
-            ->select('car.id as car_id', 'crs.student_id');
+            ->select('car.id as car_id', 'crs.student_id', 'cad.date as date');
 
         return DB::query()
             ->fromSub($assertedRows->union($suspectedRows), 'cutting_rows')
-            ->groupBy('student_id')
-            ->select('student_id', DB::raw('COUNT(DISTINCT car_id) as cutting_count'))
-            ->pluck('cutting_count', 'student_id')
-            ->map(fn ($count) => (int) $count)
-            ->all();
+            ->select('car_id', 'student_id', 'date')
+            ->get()
+            ->unique('car_id')
+            ->values();
     }
 
     public function submit(MonthlyReport $report, int $userId): MonthlyReport

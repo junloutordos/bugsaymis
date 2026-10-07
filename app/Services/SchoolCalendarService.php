@@ -32,6 +32,37 @@ class SchoolCalendarService
     }
 
     /**
+     * Bulk form of isSchoolDay() for a set of dates (one query) — the subset
+     * of $dates that are NOT school days (weekend, campus-wide or grade-level
+     * holiday/suspension).
+     *
+     * @param  array<int, string>  $dates  Y-m-d
+     * @return array<int, string>
+     */
+    public function nonSchoolDays(array $dates, ?int $gradeLevel = null): array
+    {
+        if ($dates === []) {
+            return [];
+        }
+
+        $closed = SchoolCalendarEvent::whereIn('date', $dates)
+            ->where(function ($query) use ($gradeLevel) {
+                $query->whereNull('grade_level');
+                if ($gradeLevel !== null) {
+                    $query->orWhere('grade_level', $gradeLevel);
+                }
+            })
+            ->get(['date'])
+            ->map(fn ($event) => CarbonImmutable::parse($event->date)->toDateString())
+            ->all();
+
+        return array_values(array_filter(
+            array_unique($dates),
+            fn (string $date) => CarbonImmutable::parse($date)->isWeekend() || in_array($date, $closed, true),
+        ));
+    }
+
+    /**
      * Find the next weekday on which every requested grade has classes.
      * Campus-wide and grade-specific academic-calendar events are respected.
      *
