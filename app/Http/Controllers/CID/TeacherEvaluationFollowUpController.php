@@ -20,6 +20,7 @@ use App\Services\TeacherEvaluation\PlanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Inertia\Inertia;
 
 class TeacherEvaluationFollowUpController extends Controller
 {
@@ -79,6 +80,26 @@ class TeacherEvaluationFollowUpController extends Controller
         $note = $request->validate(['note' => 'required|string|max:2000'])['note'];
 
         return $this->run('plan.return', $period, fn () => $this->plans->returnToDraft($plan, $request->user(), $note));
+    }
+
+    /** Read-only register of filed R-13-CID-206 packets (HR's entry point; CID reads it too). */
+    public function filed()
+    {
+        $filings = Filing::with(['period:id,name', 'filer:id,name'])
+            ->orderByDesc('filed_at')
+            ->get()
+            ->map(fn (Filing $f) => [
+                'period_id' => $f->period_id,
+                'period' => $f->period?->name,
+                'file_code' => $f->file_code,
+                'version' => $f->version,
+                'filed_at' => $f->filed_at?->toIso8601String(),
+                'filed_by' => $f->filer?->name,
+                'incomplete_count' => $f->incomplete_count,
+                'has_scan' => $f->scan_s3_key !== null,
+            ]);
+
+        return Inertia::render('CID/TeacherEvaluation/FiledRecords', ['filings' => $filings]);
     }
 
     public function filing(Period $period): JsonResponse

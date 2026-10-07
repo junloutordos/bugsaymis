@@ -192,6 +192,24 @@ class FollowUpEndpointsTest extends TestCase
         $this->actingAs($secretary)->postJson($this->url('filing.scan'), ['file' => 'data:text/html;base64,PGI+'])->assertStatus(422);
     }
 
+    public function test_filed_records_register_is_open_to_hr_and_cid_but_not_others(): void
+    {
+        $secretary = $this->userWithRole('CID Secretary', ['cid.teacher-eval.manage']);
+        $this->actingAs($secretary)->postJson($this->url('filing.file'), ['force' => true])->assertOk();
+
+        $this->actingAs($this->hr)->get(route('cid.teacher-evaluations.filed'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('CID/TeacherEvaluation/FiledRecords')
+                ->has('filings', 1)
+                ->where('filings.0.period_id', $this->period->id)
+                ->where('filings.0.version', 1)
+                ->where('filings.0.has_scan', false));
+        $this->actingAs($this->chief)->get(route('cid.teacher-evaluations.filed'))->assertOk();
+        $this->actingAs($this->nobody)->get(route('cid.teacher-evaluations.filed'))->assertForbidden();
+        $this->actingAs($this->auh)->get(route('cid.teacher-evaluations.filed'))->assertForbidden();
+    }
+
     public function test_scan_upload_needs_a_filing_first(): void
     {
         $secretary = $this->userWithRole('CID Secretary', ['cid.teacher-eval.manage']);
