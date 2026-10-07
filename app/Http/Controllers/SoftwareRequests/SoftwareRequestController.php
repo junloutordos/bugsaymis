@@ -87,7 +87,7 @@ class SoftwareRequestController extends Controller
         $this->authorizeView($softwareRequest);
 
         $data = $request->validate(['body' => 'required|string|max:2000']);
-        $this->service->addEvent($softwareRequest, 'comment', $data['body'], Auth::id());
+        $this->service->addRequesterComment($softwareRequest, Auth::user(), $data['body']);
 
         return response()->json(['ok' => true]);
     }

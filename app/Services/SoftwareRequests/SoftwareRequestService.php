@@ -6,7 +6,10 @@ use App\Jobs\SoftwareRequests\TriageSoftwareRequestJob;
 use App\Models\SoftwareRequest;
 use App\Models\SoftwareRequestAttachment;
 use App\Models\SoftwareRequestEvent;
+use App\Mail\SoftwareRequestDecisionMail;
 use App\Models\User;
+use App\Services\NotificationService;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -117,6 +120,84 @@ class SoftwareRequestService
     public function addEvent(SoftwareRequest $request, string $type, ?string $body = null, ?int $userId = null, ?array $meta = null): SoftwareRequestEvent
     {
         return $request->events()->create(['type' => $type, 'body' => $body, 'user_id' => $userId, 'meta' => $meta]);
+    }
+
+    private const DECISIONS = [
+        'approve'    => ['status' => 'approved',   'event' => 'approved',   'label' => 'Approved'],
+        'decline'    => ['status' => 'declined',   'event' => 'declined',   'label' => 'Declined'],
+        'defer'      => ['status' => 'deferred',   'event' => 'deferred',   'label' => 'Deferred'],
+        'needs_info' => ['status' => 'needs_info', 'event' => 'needs_info', 'label' => 'More information needed'],
+    ];
+
+    /**
+     * Record the administrator's decision. Only a request still awaiting a decision can be decided;
+     * a second call (double-click, concurrent tab) throws instead of re-notifying the requester.
+     *
+     * @throws \DomainException when the request has already been decided
+     */
+    public function decide(SoftwareRequest $request, User $admin, string $action, ?string $note, ?string $planMd): SoftwareRequest
+    {
+        $rule = self::DECISIONS[$action] ?? throw new \InvalidArgumentException("Unknown decision [{$action}].");
+        $note = $note !== null ? trim($note) : null;
+
+        if (in_array($action, ['decline', 'needs_info'], true) && ($note === null || $note === '')) {
+            throw ValidationException::withMessages(['note' => 'A note for the requester is required.']);
+        }
+
+        DB::transaction(function () use ($request, $admin, $rule, $note, $planMd) {
+            $locked = SoftwareRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, SoftwareRequest::DECIDABLE, true)) {
+                throw new \DomainException('This request has already been decided.');
+            }
+
+            $locked->update([
+                'status'        => $rule['status'],
+                'decision_note' => $note,
+                'decided_by'    => $admin->id,
+                'decided_at'    => now(),
+                'plan_md'       => $planMd !== null ? $planMd : $locked->plan_md,
+            ]);
+            $this->addEvent($locked, $rule['event'], $note, $admin->id);
+        });
+
+        $request->refresh();
+        $this->notifyRequester($request, $rule['label'], $note);
+
+        return $request;
+    }
+
+    public function requestTriage(SoftwareRequest $request): void
+    {
+        $request->update(['triage_status' => 'pending', 'triage_error' => null]);
+        TriageSoftwareRequestJob::dispatch($request->id)->afterCommit();
+    }
+
+    /** A requester answers a clarification: the request goes back into the queue and is re-analysed. */
+    public function addRequesterComment(SoftwareRequest $request, User $user, string $body): void
+    {
+        $this->addEvent($request, 'comment', $body, $user->id);
+
+        if ($request->status === 'needs_info' && $request->user_id === $user->id) {
+            $request->update(['status' => 'submitted']);
+            $this->requestTriage($request);
+        }
+    }
+
+    private function notifyRequester(SoftwareRequest $request, string $label, ?string $note): void
+    {
+        $owner = $request->reporter;
+        if (! $owner) {
+            return;
+        }
+
+        try {
+            if ($owner->email) {
+                Mail::to($owner->email)->queue(new SoftwareRequestDecisionMail($request, $label, $note));
+            }
+            NotificationService::notifyUser($owner, 'Software Request', $request->request_no, $label, route('software-requests.show', $request), $note);
+        } catch (\Throwable $e) {
+            logger()->error('Software request notification failed', ['request_id' => $request->id, 'error' => $e->getMessage()]);
+        }
     }
 
     public function mapRequest(SoftwareRequest $r, bool $forAdmin = false): array
