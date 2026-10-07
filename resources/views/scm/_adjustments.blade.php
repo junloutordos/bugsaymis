@@ -2,6 +2,7 @@
   $labels = \App\Services\SCM\ScmOverrideService::CATEGORY_LABELS;
   $att = $adj['attendance'] ?? [];
   $cases = $adj['cases'] ?? [];
+  $prof = $adj['profile'] ?? [];
 @endphp
 <div class="notes">These values were entered manually by the adviser or an authorised reviewer. The system-computed value is shown beside each adjusted value.</div>
 @if ($att !== [])
@@ -32,6 +33,17 @@
         <td class="l">{{ ucfirst(str_replace('_', ' ', $c['status'])) }}</td>
         <td class="l">{{ $c['sanction'] }}</td>
         <td class="l">{{ $c['reason'] }}</td>
+      </tr>
+    @endforeach
+  </table>
+@endif
+@if ($prof !== [])
+  <div class="tbl-title">Scholar category</div>
+  <table class="grid">
+    <tr><th class="l">Student</th><th class="c">System</th><th class="c">Adjusted</th><th class="l">Reason</th></tr>
+    @foreach ($prof as $p)
+      <tr class="{{ $loop->even ? 'alt' : '' }}">
+        <td class="l">{{ $p['name'] }}</td><td class="c">{{ $p['system'] }}</td><td class="c"><b>{{ $p['value'] }}</b></td><td class="l">{{ $p['reason'] }}</td>
       </tr>
     @endforeach
   </table>

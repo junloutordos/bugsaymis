@@ -57,6 +57,21 @@ class AdjustmentController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function profile(Request $request, ScmPacket $packet)
+    {
+        $this->guard($request, $packet);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+            'changes' => ['required', 'array', 'min:1', 'max:200'],
+            'changes.*.student_id' => ['required', 'integer'],
+            'changes.*.value' => ['present', 'nullable', Rule::in(ScmOverrideService::SCHOLAR_VALUES)],
+        ]);
+
+        $this->overrides->saveScholar($packet, $data['changes'], $data['reason'] ?? null, $request->user()->id);
+
+        return response()->json(['ok' => true]);
+    }
+
     private function guard(Request $request, ScmPacket $packet): void
     {
         abort_unless($this->access->canOverrideSection($request->user(), $packet->section_id, $packet->school_year_id), 403);

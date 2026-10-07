@@ -7,6 +7,7 @@ use App\Models\HomeroomAttendance\AttendanceSetting;
 use App\Models\SCM\ScmAttendanceOverride;
 use App\Models\SCM\ScmManualCase;
 use App\Models\SCM\ScmPacket;
+use App\Models\SCM\ScmStudentOverride;
 use App\Services\AuditLogger;
 use App\Services\HomeroomAttendance\RosterService;
 use Carbon\Carbon;
@@ -27,6 +28,8 @@ class ScmOverrideService
         'ET' => 'Excused tardy', 'UT' => 'Unexcused tardy', 'ECC' => 'Excused cutting',
         'UCC' => 'Unexcused cutting', 'EA' => 'Excused absence', 'UA' => 'Unexcused absence',
     ];
+
+    public const SCHOLAR_VALUES = ['City', 'Regional', 'None'];
 
     public function __construct(
         private RosterService $roster,
@@ -113,6 +116,66 @@ class ScmOverrideService
         }
 
         return [$caseMap, $contextMap, $adjustments];
+    }
+
+    /** `students.schocat` is free text; the documents only know Regional / City / none. */
+    public static function scholarLabel(?string $code): ?string
+    {
+        $c = mb_strtolower((string) $code);
+
+        return str_contains($c, 'region') ? 'Regional' : (str_contains($c, 'city') ? 'City' : null);
+    }
+
+    /** @param list<int> $studentIds @return array<int,array{value:?string,reason:string,updated_by:?int}> */
+    public function scholarOverrides(int $schoolYearId, array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach (ScmStudentOverride::where('school_year_id', $schoolYearId)->where('field', 'scholar')
+            ->whereIn('student_id', $studentIds)->get() as $o) {
+            $out[(int) $o->student_id] = ['value' => $o->value === 'None' ? null : $o->value, 'reason' => $o->reason, 'updated_by' => $o->updated_by];
+        }
+
+        return $out;
+    }
+
+    /** @param list<array{student_id:int,value:?string}> $changes null value resets to the system category */
+    public function saveScholar(ScmPacket $p, array $changes, ?string $reason, int $userId): void
+    {
+        $reason = trim((string) $reason);
+        $roster = $this->rosterIds($p);
+
+        foreach ($changes as $c) {
+            if (! in_array((int) $c['student_id'], $roster, true)) {
+                throw ValidationException::withMessages(['changes' => 'A student in the changes is not on this section\'s roster.']);
+            }
+            if ($c['value'] !== null && ! in_array($c['value'], self::SCHOLAR_VALUES, true)) {
+                throw ValidationException::withMessages(['changes' => 'Scholar category must be City, Regional or None.']);
+            }
+        }
+        if ($reason === '' && collect($changes)->contains(fn ($c) => $c['value'] !== null)) {
+            throw ValidationException::withMessages(['reason' => 'A reason is required when changing a value.']);
+        }
+
+        DB::transaction(function () use ($p, $changes, $reason, $userId) {
+            foreach ($changes as $c) {
+                $key = ['school_year_id' => $p->school_year_id, 'student_id' => (int) $c['student_id'], 'field' => 'scholar'];
+                if ($c['value'] === null) {
+                    ScmStudentOverride::where($key)->delete();
+
+                    continue;
+                }
+                ScmStudentOverride::updateOrCreate($key, ['value' => $c['value'], 'reason' => $reason, 'updated_by' => $userId]);
+            }
+            AuditLogger::log([
+                'user_id' => $userId, 'action' => 'scm.adjustments.scholar',
+                'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
+                'new_values' => ['reason' => $reason, 'changes' => $changes],
+            ]);
+        });
     }
 
     /** @return list<string> YYYY-MM from the school year's first quarter start through the packet quarter's end */
@@ -258,6 +321,17 @@ class ScmOverrideService
                 'action_taken' => $c->action_taken, 'reason' => $c->reason,
             ])->values()->all();
 
+        $scholarOv = $this->scholarOverrides($p->school_year_id, $ids);
+        $scholars = [];
+        foreach ($roster as $s) {
+            $sid = (int) $s->id;
+            $scholars[$sid] = [
+                'system' => self::scholarLabel($s->schocat) ?? 'None',
+                'override' => isset($scholarOv[$sid]) ? ($scholarOv[$sid]['value'] ?? 'None') : null,
+                'reason' => $scholarOv[$sid]['reason'] ?? null,
+            ];
+        }
+
         return [
             'students' => array_map(fn ($id) => ['id' => $id, 'name' => $names[$id]], $ids),
             'months' => $months,
@@ -265,6 +339,7 @@ class ScmOverrideService
             'overrides' => $overrides,
             'cases' => $cases,
             'quarter' => ['start' => $start, 'end' => $end],
+            'scholars' => $scholars,
         ];
     }
 

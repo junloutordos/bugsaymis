@@ -28,7 +28,7 @@ class ScmExcelService
             $this->fill($sheet, $key, $tables, $vm['meta']);
         }
         $adj = $vm['adjustments'] ?? [];
-        if (($adj['attendance'] ?? []) !== [] || ($adj['cases'] ?? []) !== []) {
+        if (array_filter($adj) !== []) {
             $this->adjustmentsSheet($book->createSheet(), $vm['meta'], $adj);
         }
 
@@ -137,10 +137,13 @@ class ScmExcelService
                 $a['name'], ScmOverrideService::monthLabel($a['month']), ScmOverrideService::CATEGORY_LABELS[$a['category']] ?? $a['category'],
                 $a['system'], $a['value'], $a['reason'],
             ], $adj['attendance'] ?? []));
-        $this->adjustmentBlock($sheet, $row, 'Manually recorded discipline cases', ['Student', 'Date', 'Offense', 'Status', 'Action taken', 'Reason'],
+        $row = $this->adjustmentBlock($sheet, $row, 'Manually recorded discipline cases', ['Student', 'Date', 'Offense', 'Status', 'Action taken', 'Reason'],
             array_map(fn ($c) => [
                 $c['name'], $c['date'], $c['offense'], ucfirst(str_replace('_', ' ', $c['status'])), (string) $c['sanction'], $c['reason'],
             ], $adj['cases'] ?? []));
+
+        $this->adjustmentBlock($sheet, $row, 'Scholar category', ['Student', 'System', 'Adjusted', 'Reason'],
+            array_map(fn ($p) => [$p['name'], $p['system'], $p['value'], $p['reason']], $adj['profile'] ?? []));
 
         for ($i = 1; $i <= 6; $i++) {
             $sheet->getColumnDimensionByColumn($i)->setAutoSize(true);

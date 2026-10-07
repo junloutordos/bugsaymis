@@ -69,6 +69,8 @@ class ScmDataCollector
             $caseMap, $contextMap, $section->id, $schoolYear->id, $ids, $start, $end,
         );
         $guidanceMap = $this->guidance->forStudents($ids, $start, $end);
+        $scholarOverrides = $this->overrides->scholarOverrides($schoolYear->id, $ids);
+        $profileAdjustments = [];
 
         // A slot is "compliance" for the whole section when any student's record for it is compliance-graded.
         $complianceLabels = [];
@@ -81,6 +83,14 @@ class ScmDataCollector
         $students = [];
         foreach ($roster as $st) {
             $sid = (int) $st->id;
+            $systemScholar = $this->scholar($st->schocat);
+            $scholar = isset($scholarOverrides[$sid]) ? $scholarOverrides[$sid]['value'] : $systemScholar;
+            if (isset($scholarOverrides[$sid])) {
+                $profileAdjustments[] = [
+                    'student_id' => $sid, 'field' => 'scholar', 'system' => $systemScholar ?? 'None',
+                    'value' => $scholar ?? 'None', 'reason' => $scholarOverrides[$sid]['reason'],
+                ];
+            }
             $grades = [];
             $gwaGrades = $gwaWeights = $smctGrades = $smctWeights = [];
             foreach ($items as $item) {
@@ -122,7 +132,7 @@ class ScmDataCollector
                 'name' => trim("{$last}, {$first}".($mi !== '' ? " {$mi}." : '')),
                 'last' => $last, 'first' => $first, 'mi' => $mi,
                 'sex' => strtoupper(substr((string) $st->sex, 0, 1)) === 'M' ? 'M' : 'F',
-                'scholar' => $this->scholar($st->schocat),
+                'scholar' => $scholar,
                 'dormer' => $this->isDormer($st->dormer, $st->dormer1 ?? null),
                 'grades' => $grades,
                 'smct' => $smct, 'gwa' => $gwa,
@@ -144,7 +154,11 @@ class ScmDataCollector
 
         $nameById = array_column($students, 'name', 'id');
         $named = fn (array $a) => $a + ['name' => $nameById[$a['student_id']] ?? ''];
-        $adjustments = ['attendance' => array_map($named, $attendanceAdjustments), 'cases' => array_map($named, $caseAdjustments)];
+        $adjustments = [
+            'attendance' => array_map($named, $attendanceAdjustments),
+            'cases' => array_map($named, $caseAdjustments),
+            'profile' => array_map($named, $profileAdjustments),
+        ];
 
         return [
             'meta' => [
@@ -199,9 +213,7 @@ class ScmDataCollector
 
     private function scholar(?string $code): ?string
     {
-        $c = mb_strtolower((string) $code);
-
-        return str_contains($c, 'region') ? 'Regional' : (str_contains($c, 'city') ? 'City' : null);
+        return ScmOverrideService::scholarLabel($code);
     }
 
     private function adviserName(Section $section, SchoolYear $schoolYear): ?string
