@@ -181,53 +181,115 @@ class DocumentTrackingController extends Controller
 
     // ── Index ─────────────────────────────────────────────────────────────────
 
-    public function index()
+    private const INDEX_PER_PAGE = 15;
+
+    /** Documents the user may see in the list (before tab / search filters). */
+    private function visibleDocumentsQuery(User $user)
+    {
+        $query = Document::query();
+
+        if ($user->hasPermission('documents.approve')) {
+            return $query;
+        }
+
+        $uid     = $user->id;
+        $inRoute = fn($q) => $q->where('created_by', $uid)
+            ->orWhereHas('routings', fn($r) =>
+                $r->where('sender_id', $uid)->orWhere('receiver_id', $uid)
+            );
+
+        if ($user->hasRole('Records')) {
+            // Records sees all docs they are involved in (including external)
+            return $query->where($inRoute);
+        }
+
+        // All other roles: internal docs only; external docs accessed via notification link
+        return $query->where('origin_type', 'internal')->where($inRoute);
+    }
+
+    private function awaitingMyActionScope($query, int $uid)
+    {
+        return $query->whereHas('routings', fn($r) =>
+            $r->where('receiver_id', $uid)->whereIn('status', ['Pending', 'Received'])
+        );
+    }
+
+    public function index(Request $request)
     {
         $user      = Auth::user();
         $isAdmin   = $user->hasPermission('documents.approve');
         $isRecords = $user->hasRole('Records');
+        $canSeeExternal = $isAdmin || $isRecords;
 
-        $query = Document::with([
-            'documentType:id,name,code',
-            'creator:id,name',
-            'currentHolder:id,name',
-            'attachments',
-            'routings' => fn($q) => $q->orderBy('sequence'),
-            'routings.sender:id,name',
-            'routings.receiver:id,name',
-        ])->latest();
+        $tab      = (string) $request->query('tab', 'all');
+        $search   = trim((string) $request->query('search', ''));
+        $typeId   = $request->query('type_id');
+        $priority = (string) $request->query('priority', '');
 
-        if (! $isAdmin) {
-            $uid = $user->id;
-            if ($isRecords) {
-                // Records sees all docs they are involved in (including external)
-                $query->where(fn($q) => $q->where('created_by', $uid)
-                    ->orWhereHas('routings', fn($r) =>
-                        $r->where('sender_id', $uid)->orWhere('receiver_id', $uid)
-                    )
-                );
-            } else {
-                // All other roles: internal docs only; external docs accessed via notification link
-                $query->where('origin_type', 'internal')
-                      ->where(fn($q) => $q->where('created_by', $uid)
-                          ->orWhereHas('routings', fn($r) =>
-                              $r->where('sender_id', $uid)->orWhere('receiver_id', $uid)
-                          )
-                      );
-            }
+        $query = $this->visibleDocumentsQuery($user);
+
+        // Counted before the tab filter so the "For My Action" badge is stable across tabs.
+        $myActionCount = $this->awaitingMyActionScope(clone $query, $user->id)->count();
+
+        match ($tab) {
+            'external'  => $query->where('origin_type', 'external'),
+            'internal'  => $query->where('origin_type', 'internal'),
+            'completed' => $query->where('overall_status', 'Completed'),
+            'mine'      => $this->awaitingMyActionScope($query, $user->id),
+            default     => null,
+        };
+
+        if ($typeId !== null && $typeId !== '') {
+            $query->where('document_type_id', (int) $typeId);
+        }
+        if (in_array($priority, ['Normal', 'Urgent', 'Rush'], true)) {
+            $query->where('priority', $priority);
+        }
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '\\%_') . '%';
+            $query->where(fn($q) => $q->where('tracking_no', 'like', $like)
+                ->orWhere('subject', 'like', $like)
+                ->orWhere('source_office', 'like', $like)
+                ->orWhere('sender_name', 'like', $like)
+                ->orWhere('document_number', 'like', $like)
+                ->orWhereHas('documentType', fn($t) => $t->where('name', 'like', $like)));
         }
 
-        $documents = $query->get()->map(fn($d) => $this->formatDoc($d));
+        $page = $query->with([
+            'documentType:id,name,code',
+            'currentHolder:id,name',
+            'routings:id,document_id,status,due_at',
+        ])->latest()->paginate(self::INDEX_PER_PAGE)->withQueryString();
+
+        // Only the visible page is serialised; the full routing/attachment trees live on Show.
+        $page->through(fn(Document $d) => [
+            'id'              => $d->id,
+            'tracking_no'     => $d->tracking_no,
+            'subject'         => $d->subject,
+            'origin_type'     => $d->origin_type,
+            'source_office'   => $d->source_office,
+            'document_number' => $d->document_number,
+            'priority'        => $d->priority,
+            'is_confidential' => $d->is_confidential,
+            'overall_status'  => $d->overall_status,
+            'date_received'   => $d->date_received?->toDateString(),
+            'created_at'      => $d->created_at?->toISOString(),
+            'document_type'   => $d->documentType?->only('id', 'name'),
+            'current_holder'  => $d->currentHolder?->only('id', 'name'),
+            'has_overdue'     => $d->routings->contains(fn($r) => $r->is_overdue),
+            'has_pending'     => $d->routings->contains(fn($r) => $r->status === 'Pending'),
+        ]);
 
         return Inertia::render('DocumentTracking/Index', [
-            'documents'       => $documents,
-            'documentTypes'   => DocumentType::where('is_active', true)->orderBy('name')
+            'documents'       => $page,
+            'filters'         => ['tab' => $tab, 'search' => $search, 'type_id' => $typeId ?? '', 'priority' => $priority],
+            'myActionCount'   => $myActionCount,
+            'documentTypes'   => fn() => DocumentType::where('is_active', true)->orderBy('name')
                                     ->with(['routingSteps.office', 'routingSteps.assignedUser'])
                                     ->get(['id', 'name', 'code', 'routing_type', 'applicable_to', 'lead_time_hours']),
-            'users'           => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
-            'offices'         => \App\Models\Office::orderBy('name')->get(['id', 'name']),
+            'users'           => fn() => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
             'canLogExternal'  => $isAdmin || $isRecords,
-            'canSeeExternal'  => $isAdmin || $isRecords,
+            'canSeeExternal'  => $canSeeExternal,
             'isAdmin'         => $isAdmin,
         ]);
     }

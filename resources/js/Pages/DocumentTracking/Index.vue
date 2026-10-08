@@ -19,7 +19,9 @@ import {
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
-  documents:       Array,
+  documents:       Object,   // Laravel paginator: { data, current_page, last_page, total }
+  filters:         Object,
+  myActionCount:   Number,
   documentTypes:   Array,
   users:           Array,
   canLogExternal:  Boolean,
@@ -27,11 +29,8 @@ const props = defineProps({
   isAdmin:         Boolean,
 })
 
-const page          = usePage()
-const currentUserId = computed(() => page.props.auth?.user?.id)
-
 // ── Tabs ───────────────────────────────────────────────────────────────────
-const activeTab = ref('all')
+const activeTab = ref(props.filters?.tab ?? 'all')
 const tabs = computed(() => [
   { key: 'all',       label: 'All' },
   { key: 'mine',      label: 'For My Action' },
@@ -40,66 +39,49 @@ const tabs = computed(() => [
   { key: 'completed', label: 'Completed' },
 ])
 
-const myActionCount = computed(() =>
-  (props.documents ?? []).filter(d =>
-    d.routings?.some(r => r.receiver?.id === currentUserId.value && ['Pending', 'Received'].includes(r.status))
-  ).length
-)
+// ── Filters (applied server-side; the list is paginated there) ──────────────
+const search          = ref(props.filters?.search ?? '')
+const filterTypeId    = ref(props.filters?.type_id ?? '')
+const filterPriority  = ref(props.filters?.priority ?? '')
 
-// ── Filters ────────────────────────────────────────────────────────────────
-const search          = ref('')
-const filterTypeId    = ref('')
-const filterPriority  = ref('')
-const currentPage     = ref(1)
-const PER_PAGE        = 15
+const displayed   = computed(() => props.documents?.data ?? [])
+const currentPage = computed(() => props.documents?.current_page ?? 1)
+const totalPages  = computed(() => props.documents?.last_page ?? 1)
+const totalDocs   = computed(() => props.documents?.total ?? 0)
 
-watch([search, filterTypeId, filterPriority, activeTab], () => { currentPage.value = 1 })
-
-function matchesTab(doc) {
-  if (activeTab.value === 'external')  return doc.origin_type === 'external'
-  if (activeTab.value === 'internal')  return doc.origin_type === 'internal'
-  if (activeTab.value === 'completed') return doc.overall_status === 'Completed'
-  if (activeTab.value === 'mine')
-    return doc.routings?.some(r => r.receiver?.id === currentUserId.value && ['Pending', 'Received'].includes(r.status))
-  return true
+function load(page = 1) {
+  router.get(route('document-tracking.index'), {
+    tab:      activeTab.value === 'all' ? undefined : activeTab.value,
+    search:   search.value.trim() || undefined,
+    type_id:  filterTypeId.value || undefined,
+    priority: filterPriority.value || undefined,
+    page:     page > 1 ? page : undefined,
+  }, {
+    preserveState: true,
+    preserveScroll: true,
+    replace: true,
+    only: ['documents', 'filters', 'myActionCount'],
+  })
 }
 
-const filtered = computed(() => {
-  const q = search.value.toLowerCase().trim()
-  return (props.documents ?? []).filter(doc => {
-    if (!matchesTab(doc)) return false
-    if (filterTypeId.value  && doc.document_type?.id !== +filterTypeId.value)  return false
-    if (filterPriority.value && doc.priority !== filterPriority.value)          return false
-    if (!q) return true
-    return (doc.tracking_no    ?? '').toLowerCase().includes(q)
-        || (doc.subject        ?? '').toLowerCase().includes(q)
-        || (doc.source_office  ?? '').toLowerCase().includes(q)
-        || (doc.sender_name    ?? '').toLowerCase().includes(q)
-        || (doc.document_number?? '').toLowerCase().includes(q)
-        || (doc.document_type?.name ?? '').toLowerCase().includes(q)
-  })
-})
-
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed  = computed(() => {
-  const s = (currentPage.value - 1) * PER_PAGE
-  return filtered.value.slice(s, s + PER_PAGE)
-})
+let searchTimer
+watch(search, () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 300) })
+watch([filterTypeId, filterPriority, activeTab], () => load())
 
 // ── Status helpers ─────────────────────────────────────────────────────────
 // Returns an AppBadge color key (not a raw Tailwind class).
 function overallBadge(doc) {
   if (doc.overall_status === 'Completed') return 'green'
   if (doc.overall_status === 'Returned')  return 'red'
-  if (doc.routings?.some(r => r.is_overdue)) return 'red'
-  if (doc.routings?.some(r => r.status === 'Pending')) return 'amber'
+  if (doc.has_overdue) return 'red'
+  if (doc.has_pending) return 'amber'
   return 'blue'
 }
 function overallLabel(doc) {
   if (doc.overall_status === 'Completed') return 'Completed'
   if (doc.overall_status === 'Returned')  return 'Returned'
-  if (doc.routings?.some(r => r.is_overdue)) return 'Overdue'
-  if (doc.routings?.some(r => r.status === 'Pending')) return 'Pending Action'
+  if (doc.has_overdue) return 'Overdue'
+  if (doc.has_pending) return 'Pending Action'
   return doc.overall_status
 }
 function priorityColor(priority) {
@@ -267,7 +249,7 @@ const needsManualReceiver = computed(() =>
           <td class="px-4 py-3 max-w-[220px]">
             <div class="flex items-center gap-1">
               <LockClosedIcon v-if="doc.is_confidential" class="h-3.5 w-3.5 text-purple-500 shrink-0" />
-              <ExclamationTriangleIcon v-if="doc.routings?.some(r => r.is_overdue)" class="h-3.5 w-3.5 text-red-500 shrink-0" />
+              <ExclamationTriangleIcon v-if="doc.has_overdue" class="h-3.5 w-3.5 text-red-500 shrink-0" />
               <span class="font-medium text-slate-800 truncate text-xs">{{ doc.subject }}</span>
             </div>
             <div v-if="doc.source_office" class="text-[11px] text-emerald-600 mt-0.5">{{ doc.source_office }}</div>
@@ -301,7 +283,7 @@ const needsManualReceiver = computed(() =>
                 <span class="font-mono text-xs font-bold text-indigo-600">{{ doc.tracking_no }}</span>
                 <div class="flex items-center gap-1 mt-0.5">
                   <LockClosedIcon v-if="doc.is_confidential" class="h-3.5 w-3.5 text-purple-500 shrink-0" />
-                  <ExclamationTriangleIcon v-if="doc.routings?.some(r => r.is_overdue)" class="h-3.5 w-3.5 text-red-500 shrink-0" />
+                  <ExclamationTriangleIcon v-if="doc.has_overdue" class="h-3.5 w-3.5 text-red-500 shrink-0" />
                   <p class="font-medium text-slate-800 text-sm truncate">{{ doc.subject }}</p>
                 </div>
                 <p v-if="doc.source_office" class="text-[11px] text-emerald-600 mt-0.5">{{ doc.source_office }}</p>
@@ -326,8 +308,8 @@ const needsManualReceiver = computed(() =>
 
         <template #footer>
           <PaginationControl
-            :current-page="currentPage" :total-pages="totalPages" :total="filtered.length"
-            @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
+            :current-page="currentPage" :total-pages="totalPages" :total="totalDocs"
+            @prev="load(currentPage - 1)" @next="load(currentPage + 1)" @page="load($event)" />
         </template>
       </AppTable>
 

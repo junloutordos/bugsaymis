@@ -166,6 +166,10 @@ class AppServiceProvider extends ServiceProvider
 
         Vite::prefetch(concurrency: 3);
 
+        // Cloudflare Rocket Loader rewrites script types and only restores them via an injected loader.
+        // On very large HTML it rewrites but never injects the loader, leaving the app blank. Opt out.
+        Vite::useScriptTagAttributes(['data-cfasync' => 'false']);
+
         // Ensure preload tags for CSS use the correct `as` attribute so browsers
         // don't warn about preloaded stylesheets that are not used immediately.
         Vite::usePreloadTagAttributes(function ($src, $url, $chunk, $manifest) {
