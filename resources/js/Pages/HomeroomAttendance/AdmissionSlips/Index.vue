@@ -185,6 +185,7 @@ function formatDate(d) {
             </span>
             <span v-if="record.infraction_type === 'cut_class'" class="ml-1 text-[10px] text-orange-500 normal-case">(marked by subject teacher)</span>
             <span v-else-if="record.infraction_type === 'cutting_suspected'" class="ml-1 text-[10px] text-slate-400 normal-case">(detected — subject absent, homeroom present)</span>
+            <span v-else-if="record.type === 'subject_only'" class="ml-1 text-[10px] text-slate-400 normal-case">(marked by subject teacher, no homeroom record)</span>
           </td>
           <td class="px-4 py-2 text-slate-500 text-xs">{{ record.subjects?.length ? record.subjects.join(', ') : '—' }}</td>
           <td class="px-4 py-2 text-right">

@@ -85,7 +85,7 @@ class AdmissionSlipController extends Controller
             'student_id'            => ['required', 'integer'],
             'section_id'            => ['required', 'integer'],
             'infraction_date'       => ['required', 'date'],
-            'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected'],
+            'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy'],
             'excused_status'        => ['required', 'in:excused,unexcused'],
             'reason'                => ['nullable', 'string', 'max:255'],
             'offense_count'         => ['nullable', 'integer', 'min:1'],
