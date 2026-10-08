@@ -8,6 +8,7 @@ use App\Http\Controllers\FacultyLoading\ClassScheduleApprovalController;
 use App\Http\Controllers\HR\LeaveApplicationController;
 use App\Http\Controllers\HumanResource\GatePassController;
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
+use App\Models\ClassRecord\ClassRecordQuarterApproval;
 use App\Models\Administration\CoaVisit;
 use App\Models\ComputerLabScheduleApproval;
 use App\Models\Division;
@@ -52,6 +53,8 @@ class ApprovalInboxController extends Controller
         'class_schedules',
         'computer_lab_schedules',
         'assessment_deletion_requests',
+        'class_record_quarters',
+        'class_record_unlock_requests',
         'hr_document_requests',
         'coa_requests',
     ];
@@ -204,7 +207,17 @@ class ApprovalInboxController extends Controller
             || str_contains($user->position ?? '', 'FAD')
             || $user->hasPermission('hr.leave.approve')
             || $this->holdsAcidaaDesignation($user)
-            || $this->holdsAcademicUnitHeadship($user);
+            || $this->holdsAcademicUnitHeadship($user)
+            || $this->holdsClassRecordApproval($user);
+    }
+
+    /** CID Chief, or the snapshotted AUH/ACIDAA of any open class-record quarter approval. */
+    private function holdsClassRecordApproval($user): bool
+    {
+        return $user->hasRole('CID Chief')
+            || ClassRecordQuarterApproval::open()
+                ->where(fn ($q) => $q->where('auh_user_id', $user->id)->orWhere('acidaa_user_id', $user->id))
+                ->exists();
     }
 
     /**
@@ -344,6 +357,17 @@ class ApprovalInboxController extends Controller
                 }
 
                 return [ClassRecordAssessmentDeletionRequest::class, $record];
+
+            case 'class_record_quarters':
+            case 'class_record_unlock_requests':
+                $record = ClassRecordQuarterApproval::with('classRecord')
+                    ->where('type', $type === 'class_record_quarters' ? ClassRecordQuarterApproval::TYPE_SUBMISSION : ClassRecordQuarterApproval::TYPE_UNLOCK)
+                    ->find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [ClassRecordQuarterApproval::class, $record];
 
             case 'hr_document_requests':
                 $record = HrDocumentRequest::with('type')->find($id);
@@ -526,6 +550,15 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'class_record_quarters':
+            case 'class_record_unlock_requests':
+                // A finished item falls through so checkPending() answers 409 "already acted upon".
+                if (! $record->isOpen()
+                    || app(\App\Services\ClassRecord\QuarterApprovalService::class)->actingStage($record, $user) !== null) {
+                    break;
+                }
+                abort(403);
+
             case 'hr_document_requests':
                 if ($isOCD && $user->hasPermission('hr.document-requests.ocd-approve')) {
                     break;
@@ -558,6 +591,8 @@ class ApprovalInboxController extends Controller
             'class_schedules' => ['pending_ocd'],
             'computer_lab_schedules' => ['pending_approval'],
             'assessment_deletion_requests' => ['pending'],
+            'class_record_quarters' => ClassRecordQuarterApproval::OPEN_STATUSES,
+            'class_record_unlock_requests' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
         ];
@@ -696,6 +731,15 @@ class ApprovalInboxController extends Controller
                 return app(ClassRecordAssessmentController::class)
                     ->approveDeletionRequest($request, $record);
 
+            case 'class_record_quarters':
+            case 'class_record_unlock_requests':
+                app(\App\Services\ClassRecord\QuarterApprovalService::class)
+                    ->approve($record, $user, $request->input('pin'));
+
+                return back()->with('success', $record->fresh()->status === ClassRecordQuarterApproval::STATUS_APPROVED
+                    ? 'Approved and signed.'
+                    : 'Signed and forwarded to the next approver.');
+
             case 'hr_document_requests':
                 app(HrDocumentRequestService::class)
                     ->approveByOcd($record, $user, (string) $request->input('pin'));
@@ -833,6 +877,13 @@ class ApprovalInboxController extends Controller
             case 'assessment_deletion_requests':
                 return app(ClassRecordAssessmentController::class)
                     ->declineDeletionRequest($request, $record);
+
+            case 'class_record_quarters':
+            case 'class_record_unlock_requests':
+                app(\App\Services\ClassRecord\QuarterApprovalService::class)
+                    ->returnToTeacher($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'Returned to the teacher.');
 
             case 'hr_document_requests':
                 app(HrDocumentRequestService::class)

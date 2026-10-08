@@ -70,6 +70,14 @@ class ClassRecordMonitorScopeService
             return true;
         }
 
+        // Anyone snapshotted as an approver on one of this record's quarter approvals — or a CID Chief
+        // when the record has been submitted at all — may read it so they can review before signing.
+        $approvals = \App\Models\ClassRecord\ClassRecordQuarterApproval::where('class_record_id', $classRecord->id);
+        if ((clone $approvals)->where(fn ($q) => $q->where('auh_user_id', $user->id)->orWhere('acidaa_user_id', $user->id))->exists()
+            || ($user->hasRole('CID Chief') && $approvals->exists())) {
+            return true;
+        }
+
         if (! $this->canMonitor($user)) {
             return false;
         }

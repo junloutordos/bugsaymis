@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
+use App\Models\ClassRecord\ClassRecordQuarterApproval;
 use App\Models\ComputerLabScheduleApproval;
 use App\Models\Division;
 use App\Models\Facility;
@@ -354,6 +355,27 @@ class ApprovalInboxService
                 ->map(fn ($r) => $this->normaliseAssessmentDeletionRequest($r))->values()->all();
             $this->mergeOrAddTab($tabs, 'assessment_deletion_requests', 'Assessment Deletion Requests', $deletionRequests);
         }
+
+        // ── Class record quarters: AUH / ACIDAA / CID Chief stages + unlock requests ──
+        $classRecordApprovals = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        $crQuery = ClassRecordQuarterApproval::open()
+            ->with(['classRecord.section', 'classRecord.teacher:id,name', 'requestedBy:id,name', 'auhUser:id,name', 'acidaaUser:id,name', 'auhBy:id,name', 'acidaaBy:id,name', 'cidBy:id,name'])
+            ->latest('id');
+        if (! $isAdmin) {
+            $crQuery->where(function ($w) use ($user, $isCidChief) {
+                $w->where('auh_user_id', $user->id)->orWhere('acidaa_user_id', $user->id);
+                if ($isCidChief) {
+                    $w->orWhere('status', ClassRecordQuarterApproval::STATUS_AWAITING_CID);
+                }
+            });
+        }
+        $crMine = $crQuery->get()->filter(fn ($a) => $isAdmin || $classRecordApprovals->actingStage($a, $user) !== null);
+        $this->addTab($tabs, 'class_record_quarters', 'Class Records for Check',
+            $crMine->where('type', ClassRecordQuarterApproval::TYPE_SUBMISSION)
+                ->map(fn ($a) => $this->normaliseClassRecordQuarter($a))->values()->all());
+        $this->addTab($tabs, 'class_record_unlock_requests', 'Unlock Requests',
+            $crMine->where('type', ClassRecordQuarterApproval::TYPE_UNLOCK)
+                ->map(fn ($a) => $this->normaliseClassRecordQuarter($a))->values()->all());
 
         // ── HR Officer ────────────────────────────────────────────────────────
         if ($isHROfficer) {
@@ -770,6 +792,51 @@ class ApprovalInboxService
                     ],
                 ],
             ],
+        ];
+    }
+
+    private function normaliseClassRecordQuarter(ClassRecordQuarterApproval $a): array
+    {
+        $svc = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        $record = $a->classRecord;
+        $section = $record?->section;
+        $sectionLabel = $section ? "G-{$section->levelid} {$section->sectionname}" : ($record?->year_level_section ?? '—');
+        $isUnlock = $a->type === ClassRecordQuarterApproval::TYPE_UNLOCK;
+        $stageLabel = match ($a->status) {
+            ClassRecordQuarterApproval::STATUS_AWAITING_AUH => 'Awaiting '.app(\App\Services\ClassRecord\ClassRecordSignoffService::class)->auhPosition($record),
+            ClassRecordQuarterApproval::STATUS_AWAITING_ACIDAA => 'Awaiting Assistant CID Chief for Academic Affairs',
+            default => 'Awaiting CID Chief',
+        };
+
+        $sections = [[
+            'title' => $isUnlock ? 'Unlock request' : 'Quarter submission',
+            'fields' => array_values(array_filter([
+                ['label' => 'Subject', 'value' => $record?->subject_name ?? '—'],
+                ['label' => 'Section', 'value' => $sectionLabel],
+                ['label' => 'Quarter', 'value' => 'Q'.$a->quarter.($a->cycle > 1 ? ' · submission '.$a->cycle : '')],
+                ['label' => 'Teacher', 'value' => $record?->teacher?->name ?? '—'],
+                ['label' => $isUnlock ? 'Requested by' : 'Submitted by', 'value' => $a->requestedBy?->name ?? '—'],
+                ['label' => $isUnlock ? 'Requested at' : 'Submitted at', 'value' => $a->requested_at?->format('M d, Y h:i A')],
+                $isUnlock ? ['label' => 'Reason', 'value' => $a->reason, 'full' => true] : null,
+                $isUnlock && count($a->cascade_quarters ?? []) > 1
+                    ? ['label' => 'Reopens together', 'value' => collect($a->cascade_quarters)->map(fn ($n) => "Q{$n}")->implode(', '), 'full' => true]
+                    : null,
+            ])),
+        ]];
+
+        return [
+            'id' => $a->id,
+            'type' => $isUnlock ? 'class_record_unlock_requests' : 'class_record_quarters',
+            'reference_no' => "CR-{$a->class_record_id} · Q{$a->quarter}",
+            'requester_name' => $a->requestedBy?->name ?? '—',
+            'filed_at' => $a->requested_at?->toISOString(),
+            'status' => $stageLabel,
+            'summary' => ($record?->subject_name ?? '—')." — {$sectionLabel} · Q{$a->quarter}",
+            'view_url' => $record ? route('class-records.page.show', $record->id) : null,
+            'sections' => $sections,
+            'stats' => $record ? $svc->quarterStats($record, $a->quarter) : null,
+            'timeline' => $svc->timelineFor($a),
+            'overdue' => false,
         ];
     }
 

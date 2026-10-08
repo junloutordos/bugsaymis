@@ -320,6 +320,17 @@ class HandleInertiaRequests extends Middleware
                 return Cache::remember('badge.auh.u'.$user->id, 300, fn () => AcademicUnit::where('head_user_id', $user->id)->where('is_active', true)->exists()
                 );
             },
+            'isClassRecordApprover' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) {
+                    return false;
+                }
+
+                return Cache::remember('badge.cr_approver.u'.$user->id, 60, fn () => $user->hasRole('CID Chief')
+                    || \App\Models\ClassRecord\ClassRecordQuarterApproval::open()
+                        ->where(fn ($q) => $q->where('auh_user_id', $user->id)->orWhere('acidaa_user_id', $user->id))->exists()
+                );
+            },
             'hasAdvisoryScheduleScope' => function () use ($request) {
                 $user = $request->user();
                 if (! $user) {

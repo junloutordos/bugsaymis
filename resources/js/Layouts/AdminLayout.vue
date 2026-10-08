@@ -44,6 +44,7 @@ const roleNames = computed(() => {
     // Synthetic roles: committee head / SA coordinator, AUH, advisory-schedule scope.
     ...(page.props.isPMRater ? ['PMRater'] : []),
     ...(page.props.isAUH ? ['AUH'] : []),
+    ...(page.props.isClassRecordApprover ? ['ClassRecordApprover'] : []),
     ...(page.props.hasAdvisoryScheduleScope ? ['ScheduleAdvisory'] : []),
   ];
 });

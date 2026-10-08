@@ -116,7 +116,7 @@ export const menuItems = [
     routeName: "approvals.inbox",
     href: route("approvals.inbox"),
     icon: InboxIcon,
-    roles: ["Administrator", "DivisionChief", "OCD", "GSU Head", "FAD Chief", "HR", "AUH"],
+    roles: ["Administrator", "DivisionChief", "OCD", "GSU Head", "FAD Chief", "HR", "AUH", "ClassRecordApprover"],
   },
   {
     label: "Data Management",
