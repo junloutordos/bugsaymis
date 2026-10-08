@@ -36,6 +36,7 @@ class ClassRecordIlaController extends Controller
         private readonly ClassRecordIlaPdfService $pdfService,
         private readonly PersonNameFormatter $nameFormatter,
         private readonly AdvisoryScheduleScopeService $advisoryScope,
+        private readonly \App\Services\ClassRecord\ClassRecordSignoffService $signoff,
     ) {}
 
     private function isAdmin(): bool
@@ -134,9 +135,7 @@ class ClassRecordIlaController extends Controller
 
         $acidaaUserId = $this->acidaaAssignmentQuery($classRecord->school_year_id)
             ->latest('id')->value('user_id');
-        $cidChief = User::whereHas('roles', fn ($sq) => $sq->where('name', 'CID Chief'))
-            ->where('status', '<>', 'inactive')
-            ->first();
+        $cidChief = $this->signoff->cidChiefFor($classRecord);
 
         // Scoped to the class record's OWN school year (not "current") so
         // printing a past quarter still shows whoever was HR Coordinator

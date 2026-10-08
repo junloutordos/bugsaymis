@@ -395,7 +395,7 @@ class QuarterApprovalService
             return false;
         }
         if ($a->status === Approval::STATUS_AWAITING_CID) {
-            return ! User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))->where('status', '<>', 'inactive')->exists();
+            return $this->resolver->cidChiefFor($a->classRecord) === null;
         }
         $approverId = $a->status === Approval::STATUS_AWAITING_AUH ? $a->auh_user_id : $a->acidaa_user_id;
 
@@ -591,7 +591,7 @@ class QuarterApprovalService
                 'state' => $state($acidaaRequired, $a->acidaa_at, $cur === Approval::STATUS_AWAITING_ACIDAA),
                 'note' => $acidaaRequired ? null : 'Not required', 'verify_token' => $token(self::STAGE_ACIDAA)],
             ['key' => 'cid', 'label' => 'Approved by', 'position' => 'Curriculum and Instruction Division Chief',
-                'name' => $a->cidBy?->name, 'at' => $a->cid_at?->toISOString(),
+                'name' => ($a->cidBy ?? $this->resolver->cidChiefFor($a->classRecord))?->name, 'at' => $a->cid_at?->toISOString(),
                 'state' => $state(true, $a->cid_at, $cur === Approval::STATUS_AWAITING_CID),
                 'note' => null, 'verify_token' => $token(self::STAGE_CID)],
         ];

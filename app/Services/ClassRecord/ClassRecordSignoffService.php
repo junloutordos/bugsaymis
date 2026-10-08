@@ -102,6 +102,34 @@ class ClassRecordSignoffService
     }
 
     /**
+     * Holder of the CID Chief designation (Faculty Loading → Supervisory) for a school year
+     * (current one when null). Unlike acidaaFor() there is no teacher exclusion: the chief
+     * signs the last stage regardless.
+     */
+    public function cidChiefForSchoolYear(?int $schoolYearId): ?User
+    {
+        $schoolYearId ??= SchoolYear::where('is_current', true)->value('id');
+        if (! $schoolYearId) {
+            return null;
+        }
+
+        $designationIds = Designation::where('code', 'CID-Chief')->pluck('id');
+
+        $userId = LoadAssignment::whereIn('designation_id', $designationIds)
+            ->where('school_year_id', $schoolYearId)
+            ->whereHas('faculty', fn ($q) => $q->where('status', '<>', 'inactive'))
+            ->latest('id')
+            ->value('user_id');
+
+        return $userId ? User::find($userId) : null;
+    }
+
+    public function cidChiefFor(ClassRecord $record): ?User
+    {
+        return $this->cidChiefForSchoolYear($record->school_year_id);
+    }
+
+    /**
      * Who does the "Checked by" (AUH) stage for this record: the head of the teacher's unit, or
      * the ACIDAA when the teacher is the unit head. Null when nobody can (only an admin then).
      */

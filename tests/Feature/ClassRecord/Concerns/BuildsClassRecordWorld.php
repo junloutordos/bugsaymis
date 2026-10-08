@@ -85,6 +85,7 @@ trait BuildsClassRecordWorld
     {
         $user = User::factory()->create();
         $user->roles()->attach(Role::firstOrCreate(['name' => 'CID Chief'])->id);
+        $this->seatCidChiefDesignation($user);
 
         return $user->fresh();
     }
@@ -102,14 +103,25 @@ trait BuildsClassRecordWorld
     /** Seats $user (or a new user) as the current school year's ACIDAA. */
     protected function makeAcidaa(?User $user = null): User
     {
+        return $this->seatDesignation('ACIDAA', 'Assistant CID Chief for Academic Affairs', $user);
+    }
+
+    /** Seats $user as the current school year's holder of the CID-Chief designation (Supervisory). */
+    protected function seatCidChiefDesignation(?User $user = null): User
+    {
+        return $this->seatDesignation('CID-Chief', 'Curriculum and Instruction Division Chief', $user);
+    }
+
+    private function seatDesignation(string $code, string $name, ?User $user): User
+    {
         $user ??= User::factory()->create();
         $category = \App\Models\FacultyLoading\DesignationCategory::firstOrCreate(
             ['code' => 'SUPV'],
             ['name' => 'Supervisory', 'description' => 'Supervisory roles', 'sort_order' => 11, 'is_active' => true],
         );
         $designation = \App\Models\FacultyLoading\Designation::firstOrCreate(
-            ['code' => 'ACIDAA'],
-            ['designation_category_id' => $category->id, 'name' => 'Assistant CID Chief for Academic Affairs',
+            ['code' => $code],
+            ['designation_category_id' => $category->id, 'name' => $name,
                 'load_units' => 9, 'assignment_type' => 'admin', 'is_active' => true],
         );
         $term = \App\Models\FacultyLoading\AcademicTerm::where('school_year_id', $this->sy->id)->first();
