@@ -212,9 +212,15 @@ class QuarterApprovalService
         }
     }
 
-    /** Final CID approval. Submission: the quarter stays locked. */
+    /** Final CID approval. Submission: the quarter stays locked. Unlock: the cascade reopens. */
     private function finalize(Approval $a): void
     {
+        if ($a->type === Approval::TYPE_UNLOCK) {
+            $this->applyUnlock($a->classRecord, $a->cascade_quarters ?: [$a->quarter], $a->quarter);
+            $this->notifier->unlockDecided($a);
+
+            return;
+        }
         $this->syncRecordStatus($a->classRecord);
         $this->notifier->approved($a);
     }
@@ -229,7 +235,9 @@ class QuarterApprovalService
             $this->setLock($a->classRecord, $a->quarter, false);
         }
         $this->syncRecordStatus($a->classRecord);
-        $this->notifier->returned($a, $user);
+        $a->type === Approval::TYPE_UNLOCK
+            ? $this->notifier->unlockDecided($a)
+            : $this->notifier->returned($a, $user);
     }
 
     public function cancel(Approval $a, User $user): void
@@ -243,6 +251,108 @@ class QuarterApprovalService
             $this->setLock($a->classRecord, $a->quarter, false);
         }
         $this->syncRecordStatus($a->classRecord);
+    }
+
+    /** Unlock rows are unique per (record, quarter, cycle); a declined or repeated request takes the next free number. */
+    private function unlockCycle(ClassRecord $record, int $quarter): int
+    {
+        $cycle = (int) (Approval::where('class_record_id', $record->id)->where('quarter', $quarter)
+            ->where('type', Approval::TYPE_SUBMISSION)->max('cycle') ?: 1);
+        while (Approval::where('class_record_id', $record->id)->where('quarter', $quarter)
+            ->where('type', Approval::TYPE_UNLOCK)->where('cycle', $cycle)->exists()) {
+            $cycle++;
+        }
+
+        return $cycle;
+    }
+
+    /** @return int[] the quarter itself plus every later quarter that is currently locked */
+    private function cascadeFor(ClassRecord $record, int $quarter): array
+    {
+        return array_merge([$quarter], ClassRecordQuarter::where('class_record_id', $record->id)
+            ->where('quarter', '>', $quarter)->where('is_locked', true)->orderBy('quarter')
+            ->pluck('quarter')->map(fn ($q) => (int) $q)->all());
+    }
+
+    public function requestUnlock(ClassRecord $record, int $quarter, User $user, string $reason, ?string $pin): Approval
+    {
+        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true) || $this->isAdmin($user), 403, 'Only a teacher on this record can request an unlock.');
+        abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
+        abort_if(trim($reason) === '', 422, 'Please give the reason for unlocking.');
+
+        $latest = $this->latestSubmission($record, $quarter);
+        abort_unless($latest && $latest->status === Approval::STATUS_APPROVED, 422, 'Only an approved quarter can be unlocked.');
+        abort_if(Approval::where('class_record_id', $record->id)->where('quarter', $quarter)->open()->exists(), 422, 'An approval is already open for this quarter.');
+
+        $this->signatures->assertSigningPin($user, $pin);
+
+        $route = $this->resolveRoute($record);
+        $row = Approval::create([
+            'class_record_id' => $record->id,
+            'class_record_quarter_id' => $latest->class_record_quarter_id,
+            'quarter' => $quarter,
+            'type' => Approval::TYPE_UNLOCK,
+            'cycle' => $this->unlockCycle($record, $quarter),
+            'status' => $this->firstStatus($route),
+            'requested_by_id' => $user->id,
+            'requested_at' => now(),
+            'reason' => trim($reason),
+            'auh_user_id' => $route['auh_user_id'],
+            'acidaa_user_id' => $route['acidaa_user_id'],
+            'cascade_quarters' => $this->cascadeFor($record, $quarter),
+            'content_hash' => $this->contentHash($record, $quarter),
+        ]);
+
+        $this->sign($row, $user, self::STAGE_TEACHER);
+        $this->notifier->handoff($row);
+
+        return $row;
+    }
+
+    /** Reopen the listed quarters; any in-review submission in them is cancelled. */
+    private function applyUnlock(ClassRecord $record, array $quarters, int $origin): void
+    {
+        foreach ($quarters as $q) {
+            Approval::where('class_record_id', $record->id)->where('quarter', $q)
+                ->where('type', Approval::TYPE_SUBMISSION)->open()
+                ->update(['status' => Approval::STATUS_CANCELLED, 'reason' => "Reopened by an unlock of Q{$origin}"]);
+            $this->setLock($record, (int) $q, false);
+        }
+        $this->syncRecordStatus($record);
+    }
+
+    public function emergencyUnlock(ClassRecord $record, int $quarter, User $admin, string $reason, ?string $pin): Approval
+    {
+        abort_unless($this->isAdmin($admin), 403, 'Only an administrator can force an unlock.');
+        abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
+        abort_if(trim($reason) === '', 422, 'A reason is required for an emergency unlock.');
+        $q = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $quarter)->first();
+        abort_unless($q && $q->is_locked, 422, 'This quarter is not locked.');
+        $this->signatures->assertSigningPin($admin, $pin);
+
+        $cascade = $this->cascadeFor($record, $quarter);
+        $row = Approval::create([
+            'class_record_id' => $record->id, 'class_record_quarter_id' => $q->id, 'quarter' => $quarter,
+            'type' => Approval::TYPE_UNLOCK, 'cycle' => $this->unlockCycle($record, $quarter), 'status' => Approval::STATUS_APPROVED,
+            'requested_by_id' => $admin->id, 'requested_at' => now(), 'reason' => trim($reason),
+            'cid_by_id' => $admin->id, 'cid_at' => now(), 'acting_as' => 'admin',
+            'cascade_quarters' => $cascade, 'content_hash' => $this->contentHash($record, $quarter),
+        ]);
+        $this->sign($row, $admin, self::STAGE_CID, ['acting_as' => 'admin', 'emergency' => true]);
+        $this->applyUnlock($record, $cascade, $quarter);
+        $this->notifier->unlockDecided($row);
+
+        return $row;
+    }
+
+    public function reassign(Approval $a, string $stage, User $newApprover, User $admin): void
+    {
+        abort_unless($this->isAdmin($admin), 403, 'Only an administrator can reassign an approver.');
+        abort_unless($a->isOpen(), 422, 'This approval is no longer open.');
+        abort_unless(in_array($stage, ['auh', 'acidaa'], true), 422, 'Invalid stage.');
+        $a->update($stage === 'auh' ? ['auh_user_id' => $newApprover->id] : ['acidaa_user_id' => $newApprover->id]);
+        logger()->info('Class record approval reassigned', ['approval_id' => $a->id, 'stage' => $stage, 'to' => $newApprover->id, 'by' => $admin->id]);
+        $this->notifier->handoff($a->fresh());
     }
 
     /** Signing failure is logged and never blocks (same contract as ClassRecordSignoffService::sign()). */
