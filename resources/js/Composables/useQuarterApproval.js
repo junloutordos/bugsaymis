@@ -41,5 +41,8 @@ export function useQuarterApproval(classRecordId) {
   const emergencyUnlock = (q, reason, pin) =>
     run('class-records.quarters.approval.emergency-unlock', { classRecord: classRecordId, q }, { reason, pin }, 'Could not unlock this quarter.')
 
-  return { busy, error, submit, approve, returnTo, cancel, requestUnlock, emergencyUnlock }
+  const reassign = (approvalId, stage, userId) =>
+    run('class-records.quarters.approval.reassign', { approval: approvalId }, { stage, user_id: userId }, 'Could not reassign the approver.')
+
+  return { busy, error, submit, approve, returnTo, cancel, requestUnlock, emergencyUnlock, reassign }
 }

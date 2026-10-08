@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { LockClosedIcon, LockOpenIcon, PaperAirplaneIcon, ArrowUturnLeftIcon, CheckCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { LockClosedIcon, LockOpenIcon, PaperAirplaneIcon, ArrowUturnLeftIcon, CheckCircleIcon, XMarkIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
 import AppButton from '@/Components/AppButton.vue'
 import QuarterStatusChip from './QuarterStatusChip.vue'
 import ApprovalTimeline from './ApprovalTimeline.vue'
@@ -10,7 +10,7 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false },    // past school year / monitor view without a stage to act on
   verifyUrl: { type: Function, default: null },
 })
-const emit = defineEmits(['submit', 'withdraw', 'request-unlock', 'emergency-unlock', 'approve', 'return'])
+const emit = defineEmits(['submit', 'withdraw', 'request-unlock', 'emergency-unlock', 'approve', 'return', 'reassign'])
 
 const q = computed(() => props.quarter)
 const inReview = computed(() => ['awaiting_auh', 'awaiting_acidaa', 'awaiting_cid'].includes(q.value.state))
@@ -47,6 +47,9 @@ function dateLabel(iso) {
         </AppButton>
         <AppButton v-if="q.can_cancel" size="sm" variant="secondary" @click="emit('withdraw')">
           <XMarkIcon class="h-3.5 w-3.5" /> Withdraw
+        </AppButton>
+        <AppButton v-if="q.can_reassign" size="sm" variant="secondary" @click="emit('reassign')">
+          <UserPlusIcon class="h-3.5 w-3.5" /> Reassign approver
         </AppButton>
         <AppButton v-if="q.can_request_unlock" size="sm" variant="secondary" @click="emit('request-unlock')">
           <LockOpenIcon class="h-3.5 w-3.5" /> Request unlock

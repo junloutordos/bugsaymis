@@ -186,6 +186,7 @@ class QuarterApprovalHttpTest extends TestCase
     {
         $teacher = User::factory()->create();
         $this->makeRecord($teacher);
+        $this->actingAs($teacher)->get(route('class-records.page.index'))->assertOk();   // warm the cached shared props
         \Illuminate\Support\Facades\DB::enableQueryLog();
         $this->actingAs($teacher)->get(route('class-records.page.index'))->assertOk();
         $few = collect(\Illuminate\Support\Facades\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'class_record_quarter_approvals'))->count();
@@ -198,6 +199,25 @@ class QuarterApprovalHttpTest extends TestCase
         $many = collect(\Illuminate\Support\Facades\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'class_record_quarter_approvals'))->count();
 
         $this->assertSame($few, $many);
+    }
+
+    public function test_admin_gets_reassign_options_for_a_stuck_stage_and_others_do_not(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]))->assertOk();
+
+        $this->actingAs($this->adminUser())->get(route('class-records.page.show', $record->id))
+            ->assertInertia(fn ($p) => $p
+                ->where('panel.quarters.1.can_reassign', true)
+                ->where('panel.quarters.1.reassign_stage', 'auh')
+                ->where('panel.quarters.1.reassign_candidates', fn ($c) => collect($c)->pluck('id')->contains($auh->id)));
+
+        $this->actingAs($auh)->get(route('class-records.page.show', $record->id))
+            ->assertInertia(fn ($p) => $p
+                ->where('panel.quarters.1.can_reassign', false)
+                ->where('panel.quarters.1.reassign_candidates', []));
     }
 
     public function test_old_manual_lock_endpoint_is_gone_and_unlock_is_admin_emergency_only(): void

@@ -43,6 +43,7 @@ import QuarterStatusChip from './components/QuarterStatusChip.vue'
 import SubmitQuarterModal from './components/SubmitQuarterModal.vue'
 import UnlockRequestModal from './components/UnlockRequestModal.vue'
 import ReturnReasonModal from './components/ReturnReasonModal.vue'
+import ReassignApproverModal from './components/ReassignApproverModal.vue'
 import { adjectivalColor, fmtGE } from '@/Utils/ClassRecord/gradeUtils.js'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
@@ -1089,6 +1090,7 @@ const showSubmitModal = ref(false)
 const showUnlockModal = ref(false)
 const unlockMode = ref('request')
 const showReturnModal = ref(false)
+const showReassignModal = ref(false)
 const approvePin = ref({ show: false, loading: false, error: '' })
 
 // Later quarters that are locked reopen together with this one (server enforces the same rule).
@@ -1150,6 +1152,16 @@ async function confirmApprove(pin) {
   approvePin.value.loading = false
   if (done) approvePin.value.show = false
   else approvePin.value.error = approval.error.value
+}
+
+function openReassign() {
+  approval.error.value = ''
+  showReassignModal.value = true
+}
+
+async function confirmReassign(userId) {
+  const q = panelQuarter.value
+  if (await approval.reassign(q.open_approval_id, q.reassign_stage, userId)) showReassignModal.value = false
 }
 
 function openReturn() {
@@ -1389,7 +1401,8 @@ async function saveQuarterOption() {
           @request-unlock="openUnlock('request')"
           @emergency-unlock="openUnlock('emergency')"
           @approve="openApprove"
-          @return="openReturn" />
+          @return="openReturn"
+          @reassign="openReassign" />
         <!-- Quarter export buttons -->
         <div class="flex justify-end gap-1 px-4 pt-2">
           <a :href="route('class-records.quarters.export', { classRecord: classRecord.id, q: activeQuarter })"
@@ -2021,6 +2034,15 @@ async function saveQuarterOption() {
     :error="approval.error.value"
     @close="showUnlockModal = false"
     @confirm="confirmUnlock" />
+
+  <ReassignApproverModal
+    :show="showReassignModal"
+    :stage="panelQuarter?.reassign_stage ?? 'auh'"
+    :candidates="panelQuarter?.reassign_candidates ?? []"
+    :busy="approval.busy.value"
+    :error="approval.error.value"
+    @close="showReassignModal = false"
+    @confirm="confirmReassign" />
 
   <ReturnReasonModal
     :show="showReturnModal"

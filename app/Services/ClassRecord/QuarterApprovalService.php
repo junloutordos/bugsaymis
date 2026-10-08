@@ -399,6 +399,20 @@ class QuarterApprovalService
         return $out;
     }
 
+    /** People an administrator may hand a stuck AUH/ACIDAA stage to: unit heads and the current ACIDAA. */
+    private function reassignCandidates(ClassRecord $record): array
+    {
+        $ids = \App\Models\Office::whereNotNull('unit_head')->pluck('unit_head')->map(fn ($id) => (int) $id);
+        if ($acidaa = $this->resolver->acidaaFor($record)) {
+            $ids->push((int) $acidaa->id);
+        }
+        $teachers = $record->allTeacherIds();
+
+        return User::whereIn('id', $ids->unique()->reject(fn ($id) => in_array($id, $teachers, true))->all())
+            ->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name'])
+            ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values()->all();
+    }
+
     /** Everything the record page needs about the four quarters, for the viewer. */
     public function panel(ClassRecord $record, User $user): array
     {
@@ -410,6 +424,7 @@ class QuarterApprovalService
         $sigs = \App\Models\DigitalSignature::where('signable_type', Approval::class)
             ->whereIn('signable_id', $rows->pluck('id'))->get()->groupBy('signable_id');
         $out = [];
+        $candidates = null;
 
         foreach ([1, 2, 3, 4] as $q) {
             $qRows = $rows->where('quarter', $q);
@@ -430,6 +445,11 @@ class QuarterApprovalService
                 default => null,
             };
 
+            $reassignStage = ($open && $this->isAdmin($user)) ? match ($open->status) {
+                Approval::STATUS_AWAITING_AUH => 'auh',
+                Approval::STATUS_AWAITING_ACIDAA => 'acidaa',
+                default => null,
+            } : null;
             $show = $openUnlock ?? $open ?? $sub;
             $out[$q] = [
                 'quarter' => $q,
@@ -444,6 +464,9 @@ class QuarterApprovalService
                 'can_cancel' => $open !== null && $open->status === Approval::STATUS_AWAITING_AUH && $open->auh_by_id === null
                     && ((int) $open->requested_by_id === (int) $user->id || $this->isAdmin($user)),
                 'acting_stage' => $open ? $this->actingStage($open, $user) : null,
+                'can_reassign' => $reassignStage !== null,
+                'reassign_stage' => $reassignStage,
+                'reassign_candidates' => $reassignStage ? ($candidates ??= $this->reassignCandidates($record)) : [],
                 'open_approval_id' => $open?->id,
                 'returned_reason' => $state === 'returned' ? $sub->reason : null,
                 'unlock' => $openUnlock ? ['id' => $openUnlock->id, 'reason' => $openUnlock->reason, 'cascade' => $openUnlock->cascade_quarters ?? [], 'status' => $openUnlock->status] : null,
