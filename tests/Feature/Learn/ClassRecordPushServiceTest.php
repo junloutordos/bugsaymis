@@ -313,4 +313,27 @@ class ClassRecordPushServiceTest extends TestCase
         $this->assertEquals($originalActivityDate, $assessment->activity_date);
         $this->assertEquals($originalPlottedAt, $assessment->plotted_at);
     }
+
+    public function test_push_into_a_locked_quarter_is_refused_and_writes_nothing(): void
+    {
+        $assessment = $this->makeAssessment(40);
+        $assignment = $this->makeAssignment(40);
+        $studentId = $this->enrollAndRoster();
+        Submission::create([
+            'learn_assignment_id' => $assignment->id, 'student_id' => $studentId,
+            'text_body' => 'x', 'submitted_at' => now(), 'score' => 35, 'graded_at' => now(),
+        ]);
+        $service = app(ClassRecordPushService::class);
+        $service->link($assignment, $assessment->id, $this->teacher);
+        $this->quarter->update(['is_locked' => true, 'locked_at' => now()]);
+
+        try {
+            $service->push($assignment, $this->teacher);
+            $this->fail('a locked quarter must refuse the push');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+
+        $this->assertSame(0, ClassRecordScore::where('class_record_assessment_id', $assessment->id)->count());
+    }
 }

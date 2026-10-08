@@ -631,9 +631,6 @@ class ClassRecordController extends Controller
     {
         abort_unless($classRecord->canEdit(Auth::user()), 403);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record belongs to a past school year and cannot be modified.');
-        abort_if($classRecord->status === 'submitted' && ! $this->isAdmin(), 403,
-            'Cannot edit a submitted class record.');
-
         $validated = $request->validate([
             'subject_id' => 'nullable|integer|exists:subjects,id',
             'section_id' => 'nullable|integer',
@@ -643,6 +640,13 @@ class ClassRecordController extends Controller
             'category_label' => 'sometimes|nullable|string|max:100',
             'year_level_section' => 'sometimes|string|max:255',
         ]);
+
+        // Label/name edits are harmless, but changing what the record IS (subject, section, grading
+        // option) would rewrite quarters that are in review or approved.
+        $structural = collect(['subject_id', 'section_id', 'grading_option_id'])
+            ->contains(fn ($f) => array_key_exists($f, $validated) && $validated[$f] != $classRecord->{$f});
+        abort_if($structural && ! $this->isAdmin() && $classRecord->quarters()->where('is_locked', true)->exists(), 403,
+            'A quarter of this record is submitted or locked. Its subject, section and grading option cannot change.');
 
         if (array_key_exists('category_label', $validated)) {
             $validated['category_label'] = trim((string) ($validated['category_label'] ?? '')) ?: null;

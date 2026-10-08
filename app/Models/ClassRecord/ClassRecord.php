@@ -98,7 +98,7 @@ class ClassRecord extends Model
         if (! $this->isCurrentSchoolYear()) {
             return false;
         }
-        if ($this->status === 'submitted' && ! $isAdmin) {
+        if ($this->quarters()->where('is_locked', true)->exists() && ! $isAdmin) {
             return false;
         }
 

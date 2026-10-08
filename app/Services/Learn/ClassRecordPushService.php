@@ -70,6 +70,7 @@ class ClassRecordPushService
 
         abort_unless($item->canEdit($user), 403);
         abort_unless($assessment->gradingCategory->canEditOn($assessment->quarter->classRecord, $user), 403);
+        abort_if($assessment->quarter->is_locked, 403, 'Quarter is locked. Its scores cannot be changed.');
 
         $scores = $item->gradedStudentScores();
 

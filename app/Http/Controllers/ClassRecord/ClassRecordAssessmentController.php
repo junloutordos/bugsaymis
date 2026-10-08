@@ -1292,6 +1292,8 @@ class ClassRecordAssessmentController extends Controller
         $assessment = $deletionRequest->assessment;
         $classRecord = $deletionRequest->quarter?->classRecord;
 
+        abort_if($deletionRequest->quarter?->is_locked, 422, 'Quarter is locked. Unlock it before deleting this assessment.');
+
         if ($assessment && $deletionRequest->assessmentDate) {
             $remainingDates = $assessment->activityDateStrings()
                 ->reject(fn ($date) => $date === $deletionRequest->activity_date->toDateString())
