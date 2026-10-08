@@ -288,7 +288,10 @@ class HandleInertiaRequests extends Middleware
                     return 0;
                 }
             },
-            'borrowingsOverdueCount' => function () {
+            'borrowingsOverdueCount' => function () use ($request) {
+                if (! $request->user()) {
+                    return 0;
+                }
                 try {
                     return Cache::remember('badge.borrowings_overdue', 300, fn () => Borrowing::whereNull('return_date')->whereNotNull('due_date')
                         ->whereDate('due_date', '<', Carbon::today())->count()
@@ -402,9 +405,11 @@ class HandleInertiaRequests extends Middleware
                         }
                     }
 
+                    // Guests only need the version number (login/developer footer);
+                    // the changelog stays behind authentication.
                     return [
                         'current' => $data['current'],
-                        'history' => $data['history'],
+                        'history' => $user ? $data['history'] : [],
                         'unseen' => $unseen,
                     ];
                 } catch (\Throwable $e) {
@@ -413,10 +418,10 @@ class HandleInertiaRequests extends Middleware
             },
             'atlasGoVersion' => config('atlasgo.mobile_version'),
             'canRecordMeetings' => fn () => $request->user()?->can('record', \App\Models\Meetings\Meeting::class) ?? false,
-            'sosConfig' => [
+            'sosConfig' => ($request->user() || $request->session()->has('student_pisaysystemID')) ? [
                 'holdConfirmSeconds' => config('sos.hold_confirm_seconds'),
                 'countdownSeconds'   => config('sos.countdown_seconds'),
-            ],
+            ] : null,
             'actingAs' => function () use ($request) {
                 try {
                     $substitution = app(ActingAsService::class)->currentSubstitution($request);

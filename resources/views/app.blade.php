@@ -14,8 +14,9 @@
         <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|figtree:400,500,600|poppins:600,700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
-        {{-- data-cfasync=false: keep Cloudflare Rocket Loader away from the Ziggy script --}}
-        {!! str_replace('<script ', '<script data-cfasync="false" ', app(\Tighten\Ziggy\BladeRouteGenerator::class)->generate()) !!}
+        {{-- Guests get only the public route map (config/ziggy.php); signed-in users get all routes.
+             data-cfasync=false: keep Cloudflare Rocket Loader away from the Ziggy script --}}
+        {!! str_replace('<script ', '<script data-cfasync="false" ', app(\Tighten\Ziggy\BladeRouteGenerator::class)->generate(auth()->check() ? null : 'guest')) !!}
         @php
             $viteEntries = ['resources/js/app.js'];
             if (!empty($page['component'] ?? null)) {
