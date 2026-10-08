@@ -100,19 +100,18 @@ class QuarterApprovalInboxTest extends TestCase
         $this->assertArrayNotHasKey('class_record_quarters', $tabs);
     }
 
-    public function test_items_carry_stats_and_a_timeline(): void
+    public function test_list_items_are_light_and_point_at_the_record(): void
     {
-        $a = $this->submitted();
+        $this->submitted();
 
         $item = $this->tabs($this->auh)['class_record_quarters']['items'][0];
 
-        $this->assertArrayHasKey('stats', $item);
-        $this->assertSame(0, $item['stats']['enrolled']);
-        $this->assertCount(4, $item['timeline']);
-        $this->assertSame('current', $item['timeline'][1]['state']);
         $this->assertStringContainsString('Q1', $item['summary']);
         $this->assertNotEmpty($item['view_url']);
         $this->assertFalse($item['overdue']);
+        $this->assertArrayNotHasKey('stats', $item);              // loaded on demand, see approvals.class-record-detail
+        $this->assertArrayNotHasKey('timeline', $item);
+        $this->assertNotEmpty($item['detail_url']);
     }
 
     public function test_approving_through_the_inbox_signs_and_advances(): void

@@ -263,6 +263,7 @@ import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { ArrowTopRightOnSquareIcon, MagnifyingGlassIcon, EyeIcon, CheckCircleIcon, XCircleIcon, XMarkIcon, PrinterIcon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
+import axios from 'axios'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
@@ -386,6 +387,17 @@ function openModal(item) {
   showDecline.value  = false
   declineReason.value = ''
   showModal.value    = true
+  if (item.detail_url) loadDetail(item)
+}
+
+// Class record approvals list light; their quarter stats and signer timeline load when opened.
+async function loadDetail(item) {
+  try {
+    const { data } = await axios.get(item.detail_url)
+    if (selectedItem.value?.id === item.id && selectedItem.value?.type === item.type) {
+      selectedItem.value = { ...selectedItem.value, ...data, status: data.status_label ?? selectedItem.value.status }
+    }
+  } catch { /* the drawer still works without the extras */ }
 }
 
 function closeModal() {

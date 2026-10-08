@@ -175,7 +175,7 @@ class QuarterApprovalChainTest extends TestCase
     public function test_admin_can_act_on_any_stage_and_is_recorded_as_acting_as_admin(): void
     {
         ['a' => $a] = $this->world();
-        $admin = $this->adminUser();
+        $admin = $this->superAdmin();
 
         $this->svc->approve($a, $admin, null);
 

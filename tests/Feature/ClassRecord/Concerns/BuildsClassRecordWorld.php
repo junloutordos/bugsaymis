@@ -137,4 +137,28 @@ trait BuildsClassRecordWorld
 
         return $user->fresh();
     }
+
+    /** The "Administrator" role — the only user who may act on any approval stage or submit for anyone. */
+    protected function superAdmin(): User
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::firstOrCreate(['name' => 'Administrator'])->id);
+
+        return $user->fresh();
+    }
+
+    /** A CID Chief exactly as the seeder grants it: role plus the class-records.admin permission. */
+    protected function seededCidChief(): User
+    {
+        $permission = Permission::firstOrCreate(
+            ['name' => 'class-records.admin'],
+            ['module' => 'Class Records', 'description' => 'Admin'],
+        );
+        $role = Role::firstOrCreate(['name' => 'CID Chief']);
+        $role->permissions()->syncWithoutDetaching([$permission->id]);
+        $user = User::factory()->create();
+        $user->roles()->attach($role->id);
+
+        return $user->fresh();
+    }
 }

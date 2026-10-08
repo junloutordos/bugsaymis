@@ -36,9 +36,12 @@ class ClassRecordFooterBuilder
     public function build(ClassRecord $record, ClassRecordQuarter $quarter): array
     {
         $approval = $this->approvalFor($quarter);
+        // Record-level sign-off is only the source for a record that never entered the per-quarter flow;
+        // once any quarter has an approval, the others print blank rather than an old whole-record signoff.
+        $usesQuarterFlow = $approval !== null || Approval::where('class_record_id', $record->id)->exists();
         [$signatories, $hasSignature, $url] = $approval
             ? $this->fromApproval($record, $approval)
-            : $this->fromRecord($record);
+            : $this->fromRecord($usesQuarterFlow ? $this->blankSignoff($record) : $record);
 
         return [
             'signatories' => $signatories,
@@ -61,7 +64,7 @@ class ClassRecordFooterBuilder
         $a = Approval::where('class_record_id', $quarter->class_record_id)->where('quarter', $quarter->quarter)
             ->where('type', Approval::TYPE_SUBMISSION)->orderByDesc('cycle')->first();
 
-        if (! $a || $a->legacy_record_signoff || ! $quarter->is_locked) {
+        if (! $a || ! $quarter->is_locked) {
             return null;
         }
 
@@ -75,6 +78,14 @@ class ClassRecordFooterBuilder
         $sigs = DigitalSignature::where('signable_type', Approval::class)->where('signable_id', $a->id)
             ->with('signer')->orderBy('signed_at')->get()
             ->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
+        if ($a->legacy_record_signoff) {
+            // Stages signed before per-quarter approval live on the record itself; later stages on the approval.
+            $sigs = DigitalSignature::where('signable_type', ClassRecord::class)->where('signable_id', $record->id)
+                ->with('signer')->orderBy('signed_at')->get()
+                ->keyBy(fn ($s) => $s->metadata['stage'] ?? '')
+                ->toBase()   // Eloquent collections merge by model key; we need the stage keys
+                ->merge($sigs->toBase());
+        }
         $teacherSig = $sigs->get(ClassRecordSignoffService::STAGE_TEACHER);
         $auhSig = $a->auh_at ? $sigs->get(ClassRecordSignoffService::STAGE_AUH) : null;
         $acidaaSig = $a->acidaa_at ? $sigs->get(ClassRecordSignoffService::STAGE_ACIDAA) : null;
@@ -115,6 +126,20 @@ class ClassRecordFooterBuilder
             $teacherSig !== null || $auhSig !== null || $acidaaSig !== null || $cidSig !== null,
             route('document.verify.doc', ['type' => 'class-record-quarter', 'id' => $a->id]),
         ];
+    }
+
+    /** A copy of the record with its record-level sign-off cleared, so fromRecord() prints the blank template. */
+    private function blankSignoff(ClassRecord $record): ClassRecord
+    {
+        $blank = $record->replicate();
+        $blank->setAttribute('id', $record->id);
+        $blank->exists = true;
+        $blank->forceFill([
+            'status' => 'draft', 'submitted_at' => null, 'auh_checked_at' => null, 'auh_checked_by_id' => null,
+            'acidaa_checked_at' => null, 'acidaa_checked_by_id' => null, 'checked_at' => null, 'checked_by_id' => null,
+        ]);
+
+        return $blank;
     }
 
     /** Record-level signoff (data from before per-quarter approval, or a never-submitted quarter). */

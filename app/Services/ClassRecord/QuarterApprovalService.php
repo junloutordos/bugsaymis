@@ -80,7 +80,7 @@ class QuarterApprovalService
     public function submit(ClassRecord $record, int $quarter, User $user, ?string $pin): Approval
     {
         abort_unless($quarter >= 1 && $quarter <= 4, 422, 'Invalid quarter.');
-        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true) || $this->isAdmin($user), 403, 'Only a teacher on this record can submit a quarter.');
+        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true) || $user->isSuperAdmin(), 403, 'Only a teacher on this record can submit a quarter.');
         abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
         $opens = $this->submitOpensOn($record, $quarter);
@@ -96,7 +96,8 @@ class QuarterApprovalService
                 ['is_locked' => false],
             );
             $locked = ClassRecordQuarter::whereKey($row->id)->lockForUpdate()->first();
-            abort_if($locked->is_locked, 422, "Quarter {$quarter} is already submitted or locked.");
+            // A lock with no approval behind it is a leftover of the old Lock button: it may be submitted.
+            abort_if($locked->is_locked && $this->hasStandingSubmission($record, $quarter), 422, "Quarter {$quarter} is already submitted or locked.");
             abort_if(Approval::where('class_record_id', $record->id)->where('quarter', $quarter)->open()->exists(), 422, 'An approval is already open for this quarter.');
 
             $route = $this->resolveRoute($record);
@@ -128,6 +129,14 @@ class QuarterApprovalService
         return $approval;
     }
 
+    /** The quarter's latest submission is in review or approved (so its lock means something). */
+    private function hasStandingSubmission(ClassRecord $record, int $quarter): bool
+    {
+        $sub = $this->latestSubmission($record, $quarter);
+
+        return $sub !== null && ($sub->isOpen() || $sub->status === Approval::STATUS_APPROVED);
+    }
+
     public function latestSubmission(ClassRecord $record, int $quarter): ?Approval
     {
         return Approval::where('class_record_id', $record->id)->where('quarter', $quarter)
@@ -143,11 +152,17 @@ class QuarterApprovalService
         };
     }
 
-    /** @return 'auh'|'acidaa'|'cid'|null the stage $user may act on right now */
+    /**
+     * @return 'auh'|'acidaa'|'cid'|null the stage $user may act on right now.
+     *
+     * Only the stage's designated person (AUH/ACIDAA snapshotted at submit, CID Chief by role) or the
+     * Administrator role may sign it. `class-records.admin` is NOT enough: the CID Chief holds it, and
+     * must not be able to sign the unit-head or ACIDAA stage, a record they teach, or a second stage.
+     */
     public function actingStage(Approval $a, User $user): ?string
     {
-        $admin = $this->isAdmin($user);
-        if (! $admin && in_array((int) $user->id, $a->classRecord->allTeacherIds(), true)) {
+        $super = $user->isSuperAdmin();
+        if (! $super && in_array((int) $user->id, $a->classRecord->allTeacherIds(), true)) {
             return null;
         }
         $stage = match ($a->status) {
@@ -159,7 +174,7 @@ class QuarterApprovalService
         if ($stage === null) {
             return null;
         }
-        if ($admin) {
+        if ($super) {
             return $stage;
         }
         // never two signatures from one person in one cycle
@@ -191,7 +206,7 @@ class QuarterApprovalService
         $this->signatures->assertSigningPin($user, $pin);
 
         $from = $a->status;
-        $actingAsAdmin = $this->isAdmin($user) && ! $this->designated($a, $user, $stage);
+        $actingAsAdmin = $user->isSuperAdmin() && ! $this->designated($a, $user, $stage);
         [$set, $sigStage] = match ($stage) {
             'auh' => [['auh_by_id' => $user->id, 'auh_at' => now(),
                 'status' => $a->acidaa_user_id ? Approval::STATUS_AWAITING_ACIDAA : Approval::STATUS_AWAITING_CID], self::STAGE_AUH],
@@ -216,7 +231,9 @@ class QuarterApprovalService
     private function finalize(Approval $a): void
     {
         if ($a->type === Approval::TYPE_UNLOCK) {
-            $this->applyUnlock($a->classRecord, $a->cascade_quarters ?: [$a->quarter], $a->quarter);
+            // Quarters locked since the request was filed (e.g. a later quarter approved meanwhile) reopen too.
+            $cascade = collect($a->cascade_quarters ?: [$a->quarter])->merge($this->cascadeFor($a->classRecord, $a->quarter))->unique()->sort()->values()->all();
+            $this->applyUnlock($a->classRecord, $cascade, $a->quarter);
             $this->notifier->unlockDecided($a);
 
             return;
@@ -242,7 +259,7 @@ class QuarterApprovalService
 
     public function cancel(Approval $a, User $user): void
     {
-        $isRequester = (int) $a->requested_by_id === (int) $user->id || $this->isAdmin($user);
+        $isRequester = (int) $a->requested_by_id === (int) $user->id || $user->isSuperAdmin();
         abort_unless($isRequester, 403, 'Only the person who filed this can withdraw it.');
         abort_unless($a->status === Approval::STATUS_AWAITING_AUH && $a->auh_by_id === null, 422, 'It can no longer be withdrawn — an approver has already acted.');
 
@@ -276,7 +293,7 @@ class QuarterApprovalService
 
     public function requestUnlock(ClassRecord $record, int $quarter, User $user, string $reason, ?string $pin): Approval
     {
-        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true) || $this->isAdmin($user), 403, 'Only a teacher on this record can request an unlock.');
+        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true) || $user->isSuperAdmin(), 403, 'Only a teacher on this record can request an unlock.');
         abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
         abort_if(trim($reason) === '', 422, 'Please give the reason for unlocking.');
 
@@ -316,6 +333,10 @@ class QuarterApprovalService
             Approval::where('class_record_id', $record->id)->where('quarter', $q)
                 ->where('type', Approval::TYPE_SUBMISSION)->open()
                 ->update(['status' => Approval::STATUS_CANCELLED, 'reason' => "Reopened by an unlock of Q{$origin}"]);
+            // An unlock request for a quarter that is being reopened anyway has nothing left to ask for.
+            Approval::where('class_record_id', $record->id)->where('quarter', $q)
+                ->where('type', Approval::TYPE_UNLOCK)->open()
+                ->update(['status' => Approval::STATUS_CANCELLED, 'reason' => "Quarter reopened by an unlock of Q{$origin}"]);
             $this->setLock($record, (int) $q, false);
         }
         $this->syncRecordStatus($record);
@@ -442,7 +463,7 @@ class QuarterApprovalService
     /** Everything the record page needs about the four quarters, for the viewer. */
     public function panel(ClassRecord $record, User $user): array
     {
-        $isTeacher = in_array((int) $user->id, $record->allTeacherIds(), true) || $this->isAdmin($user);
+        $isTeacher = in_array((int) $user->id, $record->allTeacherIds(), true) || $user->isSuperAdmin();
         $quarters = ClassRecordQuarter::where('class_record_id', $record->id)->get()->keyBy('quarter');
         $rows = Approval::where('class_record_id', $record->id)
             ->with(['classRecord', 'requestedBy', 'auhUser', 'acidaaUser', 'auhBy', 'acidaaBy', 'cidBy'])
@@ -466,7 +487,7 @@ class QuarterApprovalService
             $blocked = match (true) {
                 ! $isTeacher => 'Only the teacher can submit.',
                 ! $record->isCurrentSchoolYear() => 'Past school year — read-only.',
-                $locked || $open !== null => 'Already submitted or locked.',
+                ($locked && $sub && ($sub->isOpen() || $sub->status === Approval::STATUS_APPROVED)) || $open !== null => 'Already submitted or locked.',
                 $opens && now()->startOfDay()->lt($opens) => 'Opens on '.$opens->format('F j, Y').'.',
                 default => null,
             };
@@ -488,7 +509,7 @@ class QuarterApprovalService
                 'can_request_unlock' => $isTeacher && $state === 'approved' && $open === null && $record->isCurrentSchoolYear(),
                 'can_emergency_unlock' => $this->isAdmin($user) && $locked && $record->isCurrentSchoolYear(),
                 'can_cancel' => $open !== null && $open->status === Approval::STATUS_AWAITING_AUH && $open->auh_by_id === null
-                    && ((int) $open->requested_by_id === (int) $user->id || $this->isAdmin($user)),
+                    && ((int) $open->requested_by_id === (int) $user->id || $user->isSuperAdmin()),
                 'acting_stage' => $open ? $this->actingStage($open, $user) : null,
                 'can_reassign' => $reassignStage !== null,
                 'reassign_stage' => $reassignStage,

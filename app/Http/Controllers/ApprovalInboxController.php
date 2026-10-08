@@ -199,6 +199,36 @@ class ApprovalInboxController extends Controller
         }
     }
 
+    /**
+     * GET /inbox/class-record-approvals/{approval}/detail — the quarter stats and signer timeline the
+     * inbox drawer shows, loaded when an item is opened rather than for every item in the list.
+     */
+    public function classRecordDetail(Request $request, ClassRecordQuarterApproval $approval)
+    {
+        $user = $request->user();
+        $svc = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        abort_unless(
+            $user->isSuperAdmin()
+                || $user->hasRole('CID Chief')
+                || in_array((int) $user->id, [(int) $approval->auh_user_id, (int) $approval->acidaa_user_id], true)
+                || $svc->actingStage($approval, $user) !== null,
+            403,
+        );
+
+        $record = $approval->classRecord;
+
+        return response()->json([
+            'stats' => $svc->quarterStats($record, $approval->quarter),
+            'timeline' => $svc->timelineFor($approval),
+            'status_label' => match ($approval->status) {
+                ClassRecordQuarterApproval::STATUS_AWAITING_AUH => 'Awaiting '.app(\App\Services\ClassRecord\ClassRecordSignoffService::class)->auhPosition($record),
+                ClassRecordQuarterApproval::STATUS_AWAITING_ACIDAA => 'Awaiting Assistant CID Chief for Academic Affairs',
+                ClassRecordQuarterApproval::STATUS_AWAITING_CID => 'Awaiting CID Chief',
+                default => ucfirst(str_replace('_', ' ', $approval->status)),
+            },
+        ]);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private function isApprover($user): bool

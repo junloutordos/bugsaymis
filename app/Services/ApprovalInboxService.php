@@ -359,7 +359,7 @@ class ApprovalInboxService
         // ── Class record quarters: AUH / ACIDAA / CID Chief stages + unlock requests ──
         $classRecordApprovals = app(\App\Services\ClassRecord\QuarterApprovalService::class);
         $crQuery = ClassRecordQuarterApproval::open()
-            ->with(['classRecord.section', 'classRecord.teacher:id,name', 'requestedBy:id,name', 'auhUser:id,name', 'acidaaUser:id,name', 'auhBy:id,name', 'acidaaBy:id,name', 'cidBy:id,name'])
+            ->with(['classRecord.section', 'classRecord.teacher:id,name', 'classRecord.coTeachers', 'requestedBy:id,name'])
             ->latest('id');
         if (! $isAdmin) {
             $crQuery->where(function ($w) use ($user, $isCidChief) {
@@ -795,6 +795,11 @@ class ApprovalInboxService
         ];
     }
 
+    /**
+     * A light list card. The quarter stats and signer timeline load on demand through
+     * ApprovalInboxController::classRecordDetail() — computing them here would cost a dozen queries per
+     * approval on every inbox visit and every sidebar badge refresh.
+     */
     private function normaliseClassRecordQuarter(ClassRecordQuarterApproval $a): array
     {
         $svc = app(\App\Services\ClassRecord\QuarterApprovalService::class);
@@ -803,7 +808,7 @@ class ApprovalInboxService
         $sectionLabel = $section ? "G-{$section->levelid} {$section->sectionname}" : ($record?->year_level_section ?? '—');
         $isUnlock = $a->type === ClassRecordQuarterApproval::TYPE_UNLOCK;
         $stageLabel = match ($a->status) {
-            ClassRecordQuarterApproval::STATUS_AWAITING_AUH => 'Awaiting '.app(\App\Services\ClassRecord\ClassRecordSignoffService::class)->auhPosition($record),
+            ClassRecordQuarterApproval::STATUS_AWAITING_AUH => 'Awaiting unit head check',
             ClassRecordQuarterApproval::STATUS_AWAITING_ACIDAA => 'Awaiting Assistant CID Chief for Academic Affairs',
             default => 'Awaiting CID Chief',
         };
@@ -833,9 +838,8 @@ class ApprovalInboxService
             'status' => $stageLabel,
             'summary' => ($record?->subject_name ?? '—')." — {$sectionLabel} · Q{$a->quarter}",
             'view_url' => $record ? route('class-records.page.show', $record->id) : null,
+            'detail_url' => route('approvals.class-record-detail', $a->id),
             'sections' => $sections,
-            'stats' => $record ? $svc->quarterStats($record, $a->quarter) : null,
-            'timeline' => $svc->timelineFor($a),
             'overdue' => $svc->isOverdue($a),
         ];
     }

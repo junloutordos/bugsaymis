@@ -518,6 +518,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::get('/inbox/print', [ApprovalInboxController::class, 'print'])->name('approvals.print');
     Route::post('/inbox/{type}/{id}/approve', [ApprovalInboxController::class, 'approve'])->name('approvals.approve');
     Route::post('/inbox/{type}/{id}/decline', [ApprovalInboxController::class, 'decline'])->name('approvals.decline');
+    Route::get('/inbox/class-record-approvals/{approval}/detail', [ApprovalInboxController::class, 'classRecordDetail'])->name('approvals.class-record-detail');
 
     // Schedule (Human Resource)
     Route::get('/schedules', [\App\Http\Controllers\HumanResource\ScheduleController::class, 'index'])

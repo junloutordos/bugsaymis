@@ -59,7 +59,7 @@ class QuarterApprovalRulesTest extends TestCase
 
         $this->assertNull($a->auh_user_id);
         $this->assertTrue($this->svc->isStranded($a));
-        $this->assertSame('auh', $this->svc->actingStage($a, $this->adminUser()));
+        $this->assertSame('auh', $this->svc->actingStage($a, $this->superAdmin()));
         $this->assertNull($this->svc->actingStage($a, $this->cidChief()));
     }
 
