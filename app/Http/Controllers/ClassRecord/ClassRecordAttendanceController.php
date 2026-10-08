@@ -36,13 +36,19 @@ class ClassRecordAttendanceController extends Controller
             || $this->monitorScope->canView(Auth::user(), $classRecord);
     }
 
+    /**
+     * The quarter row only exists once the teacher has touched that quarter
+     * elsewhere in the class record, so write paths create it on demand (as
+     * every other class-record controller does) instead of 404ing.
+     */
     private function resolveQuarter(ClassRecord $classRecord, int $q): ClassRecordQuarter
     {
         abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
 
-        return ClassRecordQuarter::where('class_record_id', $classRecord->id)
-            ->where('quarter', $q)
-            ->firstOrFail();
+        return ClassRecordQuarter::firstOrCreate(
+            ['class_record_id' => $classRecord->id, 'quarter' => $q],
+            ['is_locked' => false]
+        );
     }
 
     /**
@@ -89,8 +95,14 @@ class ClassRecordAttendanceController extends Controller
     {
         abort_unless($this->canView($classRecord), 403);
 
-        $quarter = $this->resolveQuarter($classRecord, $q);
+        abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
         $subjectId = $this->resolveSubjectId($classRecord, $request->integer('subject_id') ?: null);
+
+        // Read-only (monitors/admins land here too): never create the row.
+        $quarter = ClassRecordQuarter::where('class_record_id', $classRecord->id)->where('quarter', $q)->first();
+        if (! $quarter) {
+            return response()->json(['dates' => [], 'records' => [], 'subject_id' => $subjectId]);
+        }
 
         $dates = ClassRecordAttendanceDate::where('class_record_quarter_id', $quarter->id)
             ->where('subject_id', $subjectId)
