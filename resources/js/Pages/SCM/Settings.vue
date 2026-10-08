@@ -34,7 +34,10 @@ function newGroup() {
 function editGroup(g) {
   editing.value = {
     id: g.id, level_id: g.level_id, strand: g.strand, label: g.label,
-    items: g.items.map((i) => ({ label: i.label, patterns: i.patterns, weight: Number(i.weight), in_smct: !!i.in_smct })),
+    items: g.items.map((i) => ({
+      label: i.label, patterns: i.patterns, weight: Number(i.weight), in_smct: !!i.in_smct,
+      slot_key: i.slot_key ?? null, subject_ids: i.subject_ids ?? null, source_names: i.source_names ?? [],
+    })),
   }
 }
 function move(i, d) {
@@ -54,8 +57,15 @@ function removeGroup(g) {
   if (confirm(`Remove "${g.label}"? Existing frozen packets are not affected.`))
     router.delete(route('scm.settings.groups.destroy', g.id), { preserveScroll: true })
 }
-function copyForward() {
-  router.post(route('scm.settings.groups.copy-forward'), { school_year_id: props.schoolYear.id }, { preserveScroll: true })
+// Columns come from the Subjects module (Faculty Loading): sync builds them, the admin only reviews weights/SMCT.
+function syncLevel() {
+  router.post(route('scm.settings.groups.sync'), { school_year_id: props.schoolYear.id, level_id: level.value }, { preserveScroll: true })
+}
+function syncAll() {
+  router.post(route('scm.settings.groups.sync'), { school_year_id: props.schoolYear.id }, { preserveScroll: true })
+}
+function equalWeights() {
+  editing.value.items.forEach((i) => (i.weight = 1))
 }
 
 // ── Rules ────────────────────────────────────────────────────────────────
@@ -73,7 +83,8 @@ function saveRules() {
 }
 
 // ── Signatories ──────────────────────────────────────────────────────────
-const sigs = ref(props.signatories.map((s) => ({ role_key: s.role_key, display_name: s.display_name, title: s.title })))
+const sigs = ref(props.signatories.map((s) => ({ role_key: s.role_key, display_name: s.display_name, title: s.title, mode: s.mode || 'auto' })))
+const previewFor = (key) => props.signatories.find((s) => s.role_key === key)?.preview
 const savingSigs = ref(false)
 function saveSigs() {
   savingSigs.value = true
@@ -113,13 +124,14 @@ function saveSigs() {
               @click="level = l; editing = null">G{{ l }}</button>
           </div>
           <div class="flex gap-2">
-            <button :class="ghost" @click="copyForward"><DocumentDuplicateIcon class="mr-1 inline h-4 w-4" />Copy from last school year</button>
-            <button :class="primary" @click="newGroup"><PlusIcon class="mr-1 inline h-4 w-4" />Add group</button>
+            <button :class="primary" @click="syncLevel"><DocumentDuplicateIcon class="mr-1 inline h-4 w-4" />Sync Grade {{ level }} from Subjects</button>
+            <button :class="ghost" @click="syncAll">Sync all grades</button>
+            <button :class="ghost" @click="newGroup"><PlusIcon class="mr-1 inline h-4 w-4" />Add group by hand</button>
           </div>
         </div>
 
         <p v-if="!levelGroups.length && !editing" class="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-          No subject group for Grade {{ level }} yet. Packets for these sections cannot be generated until one exists.
+          No subject group for Grade {{ level }} yet. Click "Sync Grade {{ level }} from Subjects" to build it from the Subjects module — packets cannot be generated until it exists.
         </p>
 
         <div v-for="g in levelGroups" :key="g.id" class="rounded-xl border border-slate-200 bg-white p-4">
@@ -127,6 +139,7 @@ function saveSigs() {
             <div>
               <div class="font-medium text-slate-900">{{ g.label }} <span v-if="g.strand" class="text-slate-500">· {{ g.strand }}</span></div>
               <div class="text-xs text-slate-500">{{ g.items.map((i) => i.label).join(' · ') }}</div>
+              <div v-if="g.items.some((i) => i.slot_key)" class="mt-0.5 text-[11px] text-indigo-600">Built from the Subjects module · review weights and the SMCT ticks</div>
             </div>
             <div class="flex gap-2">
               <button :class="ghost" @click="editGroup(g)">Edit</button>
@@ -151,7 +164,10 @@ function saveSigs() {
             <tbody>
               <tr v-for="(it, i) in editing.items" :key="i" class="align-top">
                 <td class="pr-2 pb-2"><input v-model="it.label" :class="input" placeholder="MATH 5" /></td>
-                <td class="pr-2 pb-2"><input v-model="it.patterns" :class="input" placeholder="math 5  (use | for alternatives: biology|chemistry|physics)" /></td>
+                <td class="pr-2 pb-2">
+                  <input v-model="it.patterns" :class="input" placeholder="math 5  (use | for alternatives: biology|chemistry|physics)" />
+                  <p v-if="it.source_names?.length" class="mt-1 text-xs text-slate-400">From Subjects: {{ it.source_names.join(', ') }}</p>
+                </td>
                 <td class="pr-2 pb-2"><input v-model.number="it.weight" type="number" step="0.1" min="0.1" :class="input" /></td>
                 <td class="pb-2 text-center"><input v-model="it.in_smct" type="checkbox" class="mt-2.5 h-4 w-4 rounded border-slate-300 text-indigo-600" /></td>
                 <td class="pb-2 text-right">
@@ -163,10 +179,13 @@ function saveSigs() {
             </tbody>
           </table>
           <div class="flex items-center justify-between">
-            <button :class="ghost" @click="editing.items.push(blankItem())"><PlusIcon class="mr-1 inline h-4 w-4" />Add subject</button>
+            <div class="flex gap-2">
+              <button :class="ghost" @click="editing.items.push(blankItem())"><PlusIcon class="mr-1 inline h-4 w-4" />Add subject</button>
+              <button :class="ghost" title="Plain average — every column weighs 1 (Grade 9 convention)" @click="equalWeights">Equal weights</button>
+            </div>
             <div class="flex gap-2"><button :class="ghost" @click="editing = null">Cancel</button><button :class="primary" @click="saveGroup">Save group</button></div>
           </div>
-          <p class="text-xs text-slate-500">Weights are the subject units. Subjects marked SMCT count toward the SMCT average; all non-compliance subjects count toward GWA.</p>
+          <p class="text-xs text-slate-500">Default weight is the subject's units ÷ 3 (5u = 1.7, 4u = 1.3, 3u = 1.0); Research is 2.0. Subjects ticked SMCT count toward the SMCT average; every non-compliance subject counts toward GWA. Syncing again keeps your edits and only refreshes the source subjects.</p>
         </div>
       </section>
 
@@ -184,17 +203,25 @@ function saveSigs() {
 
       <!-- Signatories -->
       <section v-if="tab === 'sigs'" class="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-        <div v-for="(s, i) in sigs" :key="i" class="grid gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]">
-          <input v-model="s.role_key" :class="input" placeholder="role_key" />
-          <input v-model="s.display_name" :class="input" placeholder="FULL NAME, PhD" />
-          <input v-model="s.title" :class="input" placeholder="Title" />
-          <button class="p-2 text-slate-400 hover:text-red-600" @click="sigs.splice(i, 1)"><TrashIcon class="h-4 w-4" /></button>
+        <div v-for="(s, i) in sigs" :key="i" class="space-y-1 rounded-lg border border-slate-100 p-2">
+          <div class="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_8.5rem_auto]">
+            <input v-model="s.role_key" :class="input" placeholder="role_key" />
+            <input v-model="s.display_name" :class="input" :placeholder="s.mode === 'auto' ? 'Typed name (used only if nobody holds the office)' : 'FULL NAME, PhD'" />
+            <input v-model="s.title" :class="input" placeholder="Title" />
+            <select v-model="s.mode" :class="input"><option value="auto">Automatic</option><option value="manual">Manual</option></select>
+            <button class="p-2 text-slate-400 hover:text-red-600" @click="sigs.splice(i, 1)"><TrashIcon class="h-4 w-4" /></button>
+          </div>
+          <p v-if="s.mode === 'auto'" class="px-1 text-xs text-slate-500">
+            Today resolves to:
+            <span v-if="previewFor(s.role_key)" class="font-medium text-slate-700">{{ previewFor(s.role_key) }}</span>
+            <span v-else class="text-amber-700">nobody currently holds this office — the typed name is used</span>
+          </p>
         </div>
         <div class="flex items-center justify-between pt-2">
-          <button :class="ghost" @click="sigs.push({ role_key: '', display_name: '', title: '' })"><PlusIcon class="mr-1 inline h-4 w-4" />Add signatory</button>
+          <button :class="ghost" @click="sigs.push({ role_key: '', display_name: '', title: '', mode: 'manual' })"><PlusIcon class="mr-1 inline h-4 w-4" />Add signatory</button>
           <button :class="primary" :disabled="savingSigs" @click="saveSigs">Save signatories</button>
         </div>
-        <p class="text-xs text-slate-500">Names are copied into each packet when it is submitted, so later edits never change a frozen packet.</p>
+        <p class="text-xs text-slate-500">Automatic rows follow the school's Designations and Division chiefs (the homeroom coordinator is resolved per section from its grade range). Names are copied into each packet when it is submitted, so later changes never alter a frozen packet.</p>
       </section>
     </div>
   </AdminLayout>

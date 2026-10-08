@@ -3,8 +3,11 @@
 namespace App\Services\HomeroomAttendance;
 
 use App\Models\ClassRecord\ClassRecordAttendanceRecord;
+use App\Models\FacultyLoading\SchoolYear;
+use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AttendanceRecord;
+use App\Models\Registrar\StudentEnrollment;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
@@ -43,9 +46,51 @@ class AdmissionSlipService
     /** Infractions still awaiting a slip — whole-day (homeroom), teacher-asserted cut class, and detected mismatch, newest first. */
     public function pending(int $sectionId): Collection
     {
+        return $this->collectPending($sectionId, null, null);
+    }
+
+    public function currentEnrollment(int $studentId): ?StudentEnrollment
+    {
+        $sy = SchoolYear::where('is_current', true)->first();
+        if (! $sy) {
+            return null;
+        }
+
+        return StudentEnrollment::where('student_id', $studentId)
+            ->where('school_year_id', $sy->id)
+            ->where('status', 'enrolled')
+            ->first();
+    }
+
+    /**
+     * The same queue scoped to one student. Subject-level rows are matched by
+     * the student's own class-record membership, NOT by section, so Science
+     * Core / Elective classes (whose class_records.section_id is a synthetic
+     * section) are included. Each item carries request_status = 'pending'
+     * when an open student request already covers it.
+     */
+    public function pendingForStudent(int $studentId): Collection
+    {
+        $enrollment = $this->currentEnrollment($studentId);
+        if (! $enrollment) {
+            return collect();
+        }
+
+        $openKeys = AdmissionSlipRequest::where('student_id', $studentId)->where('status', 'pending')->get()
+            ->flatMap(fn ($r) => collect($r->items)->map(fn ($i) => $i['type'].':'.$i['reference_id']))
+            ->all();
+
+        return $this->collectPending((int) $enrollment->section_id, $studentId, (int) $enrollment->school_year_id)
+            ->map(fn (array $item) => $item + ['request_status' => in_array($item['item_key'], $openKeys, true) ? 'pending' : null])
+            ->values();
+    }
+
+    private function collectPending(int $sectionId, ?int $studentId, ?int $schoolYearId): Collection
+    {
         $homeroom = AttendanceRecord::query()
             ->whereIn('status', AttendanceRecord::INFRACTION_STATUSES)
             ->where('excused_status', 'n_a')
+            ->when($studentId, fn ($q) => $q->where('student_id', $studentId))
             ->whereHas('attendanceDate', fn ($q) => $q->where('section_id', $sectionId))
             ->with(['attendanceDate', 'student'])
             ->get()
@@ -55,6 +100,7 @@ class AdmissionSlipService
                 $date = $r->attendanceDate->date->toDateString();
 
                 return [
+                    'item_key' => 'homeroom:'.$r->id,
                     'type' => 'homeroom',
                     'reference_id' => $r->id,
                     'student_id' => $r->student_id,
@@ -67,22 +113,26 @@ class AdmissionSlipService
             });
 
         return $homeroom
-            ->concat($this->pendingAssertedCutClass($sectionId))
-            ->concat($this->pendingSuspectedCuttingInstances($sectionId))
-            ->concat($this->pendingSubjectOnly($sectionId))
+            ->concat($this->pendingAssertedCutClass($sectionId, $studentId, $schoolYearId))
+            ->concat($this->pendingSuspectedCuttingInstances($sectionId, $studentId, $schoolYearId))
+            ->concat($this->pendingSubjectOnly($sectionId, $studentId, $schoolYearId))
             ->sortByDesc('date')
             ->values();
     }
 
     /** Subject teacher directly marked Cut Class (CIM 3.6/3.6.2) — not yet resolved. */
-    private function pendingAssertedCutClass(int $sectionId): Collection
+    private function pendingAssertedCutClass(int $sectionId, ?int $studentId, ?int $schoolYearId): Collection
     {
         $rows = DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
             ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
             ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
             ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
-            ->where('cr.section_id', $sectionId)
+            ->when(
+                $studentId === null,
+                fn ($q) => $q->where('cr.section_id', $sectionId),
+                fn ($q) => $q->where('crs.student_id', $studentId)->where('cr.school_year_id', $schoolYearId),
+            )
             ->where('car.status', 'cut_class')
             ->where('car.excused_status', 'n_a')
             ->select('car.id as class_record_attendance_record_id', 'crs.student_id', 'cad.date', 'cr.subject_name')
@@ -93,7 +143,7 @@ class AdmissionSlipService
     }
 
     /** Subject Absent + Homeroom Present/Tardy on the same date, not yet resolved — a secondary safety net for a teacher who didn't use the Cut Class status directly. */
-    private function pendingSuspectedCuttingInstances(int $sectionId): Collection
+    private function pendingSuspectedCuttingInstances(int $sectionId, ?int $studentId, ?int $schoolYearId): Collection
     {
         $rows = DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
@@ -107,6 +157,7 @@ class AdmissionSlipService
                 $join->on('har.homeroom_attendance_date_id', '=', 'had.id')
                     ->on('har.student_id', '=', 'crs.student_id');
             })
+            ->when($studentId !== null, fn ($q) => $q->where('crs.student_id', $studentId)->where('cr.school_year_id', $schoolYearId))
             ->where('car.status', 'absent')
             ->where('car.excused_status', 'n_a')
             ->whereIn('har.status', ['present', 'tardy'])
@@ -124,14 +175,18 @@ class AdmissionSlipService
      * teacher's mark never reaches the Registrar. One row per student, date
      * and status, listing every affected subject.
      */
-    private function pendingSubjectOnly(int $sectionId): Collection
+    private function pendingSubjectOnly(int $sectionId, ?int $studentId, ?int $schoolYearId): Collection
     {
         $rows = DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
             ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
             ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
             ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
-            ->where('cr.section_id', $sectionId)
+            ->when(
+                $studentId === null,
+                fn ($q) => $q->where('cr.section_id', $sectionId),
+                fn ($q) => $q->where('crs.student_id', $studentId)->where('cr.school_year_id', $schoolYearId),
+            )
             ->whereIn('car.status', ['absent', 'tardy'])
             ->where('car.excused_status', 'n_a')
             ->whereNotExists(function ($q) {
@@ -152,20 +207,23 @@ class AdmissionSlipService
         $students = Student::whereIn('id', $rows->pluck('student_id')->unique())->get()->keyBy('id');
 
         return $rows
-            ->groupBy(fn ($r) => $r->student_id.'|'.$r->date.'|'.$r->status)
+            ->groupBy(fn ($r) => $r->student_id.'|'.$r->date)
             ->map(function (Collection $group) use ($students) {
                 $first = $group->first();
                 $student = $students->get($first->student_id);
 
+                $referenceId = $group->min('record_id');
+
                 return [
+                    'item_key' => 'subject_only:'.$referenceId,
                     'type' => 'subject_only',
-                    'reference_id' => $group->min('record_id'),
+                    'reference_id' => $referenceId,
                     'student_id' => $first->student_id,
                     'student_name' => $student
                         ? trim("{$student->lastname}, {$student->firstname} {$student->middlename}")
                         : 'Unknown Student',
                     'date' => $first->date,
-                    'infraction_type' => $first->status === 'absent' ? 'subject_absence' : 'subject_tardy',
+                    'infraction_type' => $group->contains('status', 'absent') ? 'subject_absence' : 'subject_tardy',
                     'subjects' => $group->pluck('subject_name')->unique()->values()->all(),
                 ];
             })
@@ -181,17 +239,28 @@ class AdmissionSlipService
 
         $students = Student::whereIn('id', $rows->pluck('student_id')->unique())->get()->keyBy('id');
 
-        return $rows->map(fn ($row) => [
-            'type' => 'subject_cutting',
-            'reference_id' => $row->class_record_attendance_record_id,
-            'student_id' => $row->student_id,
-            'student_name' => $students->has($row->student_id)
-                ? trim("{$students[$row->student_id]->lastname}, {$students[$row->student_id]->firstname} {$students[$row->student_id]->middlename}")
-                : 'Unknown Student',
-            'date' => $row->date,
-            'infraction_type' => $infractionType,
-            'subjects' => [$row->subject_name],
-        ]);
+        // One incident per student and date: every subject involved goes on the same slip.
+        return $rows
+            ->groupBy(fn ($row) => $row->student_id.'|'.$row->date)
+            ->map(function (Collection $group) use ($students, $infractionType) {
+                $first = $group->first();
+                $student = $students->get($first->student_id);
+                $referenceId = $group->min('class_record_attendance_record_id');
+
+                return [
+                    'item_key' => 'subject_cutting:'.$referenceId,
+                    'type' => 'subject_cutting',
+                    'reference_id' => $referenceId,
+                    'student_id' => $first->student_id,
+                    'student_name' => $student
+                        ? trim("{$student->lastname}, {$student->firstname} {$student->middlename}")
+                        : 'Unknown Student',
+                    'date' => $first->date,
+                    'infraction_type' => $infractionType,
+                    'subjects' => $group->pluck('subject_name')->unique()->values()->all(),
+                ];
+            })
+            ->values();
     }
 
     /**
@@ -204,7 +273,7 @@ class AdmissionSlipService
      *
      * @return Collection<int, object{record_id:int, subject_name:string, teacher_id:int}>
      */
-    private function subjectTeacherRows(int $studentId, string $date, string $status): Collection
+    private function subjectTeacherRows(int $studentId, string $date, string|array $status): Collection
     {
         return DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
@@ -213,13 +282,14 @@ class AdmissionSlipService
             ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
             ->where('crs.student_id', $studentId)
             ->where('cad.date', $date)
-            ->where('car.status', $status)
+            ->whereIn('car.status', (array) $status)
             ->where('car.excused_status', 'n_a')
             ->select('car.id as record_id', 'cr.subject_name', 'cr.teacher_id')
             ->get();
     }
 
-    public function issue(array $data, int $issuedByUserId, int $academicTermId): AdmissionSlip
+    /** @param bool $notify false when the caller issues inside its own transaction and will call notifyRecipients() after it commits */
+    public function issue(array $data, int $issuedByUserId, int $academicTermId, bool $notify = true): AdmissionSlip
     {
         $slip = DB::transaction(function () use ($data, $issuedByUserId, $academicTermId) {
             $slip = AdmissionSlip::create([
@@ -242,6 +312,7 @@ class AdmissionSlipService
                 $subjectStatus = match ($data['infraction_type']) {
                     'cut_class' => 'cut_class',
                     'subject_tardy' => 'tardy',
+                    'subject_absence' => ['absent', 'tardy'], // one slip covers the whole day's subject absences and tardies
                     default => 'absent',
                 };
                 $rows = $this->subjectTeacherRows($data['student_id'], $data['infraction_date'], $subjectStatus);
@@ -254,6 +325,11 @@ class AdmissionSlipService
 
                 ClassRecordAttendanceRecord::whereIn('id', $rows->pluck('record_id'))
                     ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
+
+                // One slip covers every subject of the incident, so the default count is the number of classes.
+                if (empty($data['offense_count']) && $data['infraction_type'] !== 'subject_tardy') {
+                    $slip->update(['offense_count' => $rows->pluck('subject_name')->unique()->count()]);
+                }
             } else {
                 $wholeDayStatus = $data['infraction_type'] === 'absence' ? 'absent' : 'tardy';
 
@@ -297,12 +373,46 @@ class AdmissionSlipService
             return $slip;
         });
 
-        $this->notifyRecipients($slip);
+        $this->closeCoveredRequests($slip, $issuedByUserId);
+
+        if ($notify) {
+            $this->notifyRecipients($slip);
+        }
 
         return $slip;
     }
 
-    private function notifyRecipients(AdmissionSlip $slip): void
+    /**
+     * A student's pending request whose items are now ALL resolved (this slip, or one issued
+     * directly by the Registrar) is closed as approved, so it never lingers as "pending".
+     */
+    private function closeCoveredRequests(AdmissionSlip $slip, int $issuedByUserId): void
+    {
+        $open = AdmissionSlipRequest::where('student_id', $slip->student_id)->where('status', 'pending')->get();
+        if ($open->isEmpty()) {
+            return;
+        }
+
+        $stillPending = $this->pendingForStudent((int) $slip->student_id)->pluck('item_key')->all();
+
+        foreach ($open as $request) {
+            $unresolved = collect($request->items)
+                ->contains(fn ($i) => in_array($i['type'].':'.$i['reference_id'], $stillPending, true));
+            if ($unresolved) {
+                continue;
+            }
+
+            $request->update([
+                'status' => 'approved',
+                'reviewed_by' => $issuedByUserId,
+                'reviewed_at' => now(),
+                'decision_note' => 'A Class Admission Slip was issued by the Registrar.',
+                'admission_slip_ids' => [$slip->id],
+            ]);
+        }
+    }
+
+    public function notifyRecipients(AdmissionSlip $slip): void
     {
         if (empty($slip->notified_user_ids)) {
             return;

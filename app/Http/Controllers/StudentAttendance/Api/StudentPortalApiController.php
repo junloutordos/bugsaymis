@@ -72,6 +72,8 @@ class StudentPortalApiController extends Controller
 
         $overview = $service->overview($student->pisaysystemID, GradeLevel::compute((int) $student->batch));
         $overview['student'] = $this->basicStudent($student);
+        $overview['admission_slip_badge'] = app(\App\Services\HomeroomAttendance\AdmissionSlipService::class)
+            ->pendingForStudent((int) $student->id)->whereNull('request_status')->count();
 
         return response()->json($overview);
     }

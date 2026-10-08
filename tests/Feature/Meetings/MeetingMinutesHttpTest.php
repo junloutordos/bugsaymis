@@ -134,4 +134,39 @@ class MeetingMinutesHttpTest extends TestCase
         $this->actingAs($this->guest)->get(route('meetings.show', $this->meeting->id))
             ->assertInertia(fn ($p) => $p->where('minutes.revision', 1)->where('minutes.status', 'draft')->has('minutes.action_items', 1));
     }
+
+    public function test_editing_keeps_the_detailed_fields_and_regenerate_passes_the_detail_level(): void
+    {
+        $this->draft();
+        $this->actingAs($this->organizer)->patchJson(route('meetings.minutes.update', $this->meeting->id), [
+            'summary' => 's', 'opening' => 'Called to order.', 'adjournment' => 'Adjourned 10 AM.', 'announcements' => ['Flag ceremony'],
+            'agenda_items' => [['title' => 'Budget', 'discussion' => "A\n\nB", 'key_points' => ['Point'], 'concerns' => ['Worry'],
+                'decision' => 'Approved', 'start_ms' => 1000, 'end_ms' => 9000]],
+        ])->assertOk();
+
+        $c = $this->meeting->minutes()->first()->content;
+        $this->assertSame('Called to order.', $c['opening']);
+        $this->assertSame(['Point'], $c['agenda_items'][0]['key_points']);
+        $this->assertSame('Approved', $c['agenda_items'][0]['decision']);
+        $this->assertSame(9000, $c['agenda_items'][0]['end_ms']);
+        $this->assertSame(['Flag ceremony'], $c['announcements']);
+
+        $this->meeting->segments()->create(['idx' => 0, 'speaker_label' => 'spk_0', 'start_ms' => 0, 'end_ms' => 1000, 'text' => 'x']);
+        Queue::fake();
+        $this->actingAs($this->organizer)->postJson(route('meetings.minutes.regenerate', $this->meeting->id), ['level' => 'verbatim'])->assertOk();
+        Queue::assertPushed(GenerateMinutesJob::class, fn ($j) => $j->level === 'verbatim');
+        Meeting::whereKey($this->meeting->id)->update(['status' => 'ready']);
+        $this->actingAs($this->organizer)->postJson(route('meetings.minutes.regenerate', $this->meeting->id), ['level' => 'bogus'])->assertStatus(422);
+    }
+
+    public function test_redrafting_a_section_needs_manage_access_a_draft_and_a_transcript_range(): void
+    {
+        $m = $this->draft();
+        $m->update(['content' => ['summary' => 's', 'decisions' => [], 'agenda_items' => [['title' => 'Manual', 'discussion' => 'd']]]]);
+
+        $this->actingAs($this->guest)->postJson(route('meetings.minutes.items.regenerate', [$this->meeting->id, 0]))->assertForbidden();
+        $this->actingAs($this->organizer)->postJson(route('meetings.minutes.items.regenerate', [$this->meeting->id, 0]))->assertStatus(422); // no start_ms/end_ms
+        $m->update(['status' => 'approved']);
+        $this->actingAs($this->organizer)->postJson(route('meetings.minutes.items.regenerate', [$this->meeting->id, 0]))->assertStatus(409);
+    }
 }

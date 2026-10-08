@@ -8,5 +8,5 @@ class ScmSignatory extends Model
 {
     protected $table = 'scm_signatories';
 
-    protected $fillable = ['role_key', 'display_name', 'title', 'user_id', 'sort'];
+    protected $fillable = ['role_key', 'display_name', 'title', 'mode', 'user_id', 'sort'];
 }

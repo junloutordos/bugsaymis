@@ -33,7 +33,7 @@ class MeetingRecordingService
                 'title' => $data['title'],
                 'agenda' => $data['agenda'] ?? null,
                 'venue' => $data['venue'] ?? null,
-                'language_mode' => $data['language_mode'] ?? 'multi',
+                'language_mode' => $data['language_mode'] ?? Meeting::LANG_MULTI3,
                 'status' => Meeting::STATUS_RECORDING,
                 'started_at' => now(),
                 'last_chunk_at' => now(),

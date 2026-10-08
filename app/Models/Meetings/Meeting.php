@@ -17,11 +17,14 @@ class Meeting extends Model
     public const STATUS_FAILED = 'failed';
     public const STATUS_PENDING = 'pending';
 
+    /** English + Filipino + Bisaya mixed. Amazon Transcribe has no Bisaya, so it runs as `multi`; the flag tells the cleanup and minutes prompts to expect Bisaya. */
+    public const LANG_MULTI3 = 'multi3';
+
     protected $fillable = [
         'organizer_id', 'title', 'agenda', 'venue', 'language_mode', 'status', 'stage',
         'started_at', 'ended_at', 'ended_reason', 'last_chunk_at', 'duration_ms', 'chunk_count',
         'gaps', 'audio_s3_key', 'audio_format', 'upload_files', 'source', 'audio_purge_after', 'consent_attested_at',
-        'transcribe_job_name', 'speaker_names', 'error_message',
+        'transcribe_job_name', 'transcript_cleaned_at', 'speaker_names', 'speaker_suggestions', 'error_message',
         'billable_minutes', 'charged_minutes', 'transcribe_started_at', 'max_duration_ms', 'archived_at', 'archived_by',
     ];
 
@@ -34,6 +37,8 @@ class Meeting extends Model
         'gaps' => 'array',
         'upload_files' => 'array',
         'speaker_names' => 'array',
+        'speaker_suggestions' => 'array',
+        'transcript_cleaned_at' => 'datetime',
         'duration_ms' => 'integer',
         'chunk_count' => 'integer',
         'transcribe_started_at' => 'datetime',

@@ -57,7 +57,7 @@ class ScmDataCollector
 
         $roster = $this->roster->studentsForSection($section->id, $schoolYear->id);
         $ids = $roster->pluck('id')->map(fn ($i) => (int) $i)->all();
-        $gradeMap = $this->grades->forSection($section->id, $schoolYear->id, $packet->quarter, $items);
+        $gradeMap = $this->grades->forSection($section->id, $schoolYear->id, $packet->quarter, $items, $ids);
         $attendanceMap = $this->attendance->forSection($section->id, $ids, $ytdFrom->toDateString(), $end);
         [$attendanceMap, $attendanceAdjustments] = $this->overrides->applyAttendance(
             $attendanceMap, $section->id, $schoolYear->id, $ids, array_column($ytdMonths, 'key'),

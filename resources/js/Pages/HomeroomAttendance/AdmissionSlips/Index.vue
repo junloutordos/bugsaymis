@@ -28,6 +28,7 @@ const props = defineProps({
   sectionId: { type: [Number, String, null], default: null },
   pending: { type: Array, default: () => [] },
   issued: { type: Array, default: () => [] },
+  requests: { type: Array, default: () => [] },
 })
 
 const sectionModel = ref(props.sectionId ? String(props.sectionId) : '')
@@ -136,6 +137,54 @@ function viewDocument(slip) {
   window.open(slip.document_url, '_blank')
 }
 
+// ── Student Requests (submitted from AtlasGo) ──────────────────────────────
+const activeTab = ref('queue')
+const showReviewModal = ref(false)
+const reviewing = ref(null)
+const reviewDecision = ref('excused')
+const reviewAttachment = ref('')
+const reviewNote = ref('')
+const reviewOffense = ref('')
+const reviewSubmitting = ref(false)
+
+function openReview(req) {
+  reviewing.value = req
+  reviewDecision.value = 'excused'
+  reviewAttachment.value = req.attachment_type ?? ''
+  reviewNote.value = ''
+  reviewOffense.value = ''
+  showReviewModal.value = true
+}
+
+function approveRequest() {
+  reviewSubmitting.value = true
+  router.post(route('homeroom-attendance.admission-slip-requests.approve', reviewing.value.id), {
+    excused_status: reviewDecision.value,
+    attachment_type: reviewAttachment.value || null,
+    offense_count: reviewOffense.value || null,
+    note: reviewNote.value || null,
+  }, {
+    preserveScroll: true,
+    onSuccess: () => { showReviewModal.value = false },
+    onFinish: () => { reviewSubmitting.value = false },
+  })
+}
+
+function rejectRequest() {
+  reviewSubmitting.value = true
+  router.post(route('homeroom-attendance.admission-slip-requests.reject', reviewing.value.id), {
+    note: reviewNote.value,
+  }, {
+    preserveScroll: true,
+    onSuccess: () => { showReviewModal.value = false },
+    onFinish: () => { reviewSubmitting.value = false },
+  })
+}
+
+function viewRequestDocument(req) {
+  window.open(req.document_url, '_blank')
+}
+
 function formatDate(d) {
   return new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
 }
@@ -160,6 +209,49 @@ function formatDate(d) {
         </AppCard>
       </div>
 
+      <div class="flex gap-2 mb-4">
+        <button type="button" @click="activeTab = 'queue'"
+          :class="activeTab === 'queue' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+          class="px-4 py-2 rounded-lg text-sm font-medium">Queue</button>
+        <button type="button" @click="activeTab = 'requests'"
+          :class="activeTab === 'requests' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+          class="px-4 py-2 rounded-lg text-sm font-medium">
+          Student Requests
+          <span v-if="requests.length" class="ml-1 rounded-full bg-amber-100 text-amber-700 px-2 text-xs">{{ requests.length }}</span>
+        </button>
+      </div>
+
+      <div v-show="activeTab === 'requests'">
+        <AppTable :is-empty="!requests.length" :skeleton-cols="5" card>
+          <template #head>
+            <tr>
+              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
+              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Items</th>
+              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Reason</th>
+              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Attachment</th>
+              <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Action</th>
+            </tr>
+          </template>
+          <tr v-for="req in requests" :key="req.id" class="hover:bg-slate-50">
+            <td class="px-4 py-2 text-slate-700">{{ req.student_name }}</td>
+            <td class="px-4 py-2 text-slate-500 text-xs">
+              <div v-for="(it, i) in req.items" :key="i">{{ formatDate(it.date) }} — {{ it.label }}</div>
+            </td>
+            <td class="px-4 py-2 text-slate-500 text-xs">{{ req.reason }}</td>
+            <td class="px-4 py-2 text-slate-500 text-xs">
+              <button v-if="req.document_url" type="button" class="text-indigo-600 hover:underline" @click="viewRequestDocument(req)">
+                {{ req.attachment_type_label ?? 'View file' }}
+              </button>
+              <span v-else>—</span>
+            </td>
+            <td class="px-4 py-2 text-right">
+              <AppButton @click="openReview(req)">Review</AppButton>
+            </td>
+          </tr>
+        </AppTable>
+      </div>
+
+      <div v-show="activeTab === 'queue'">
       <h2 class="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-2">Awaiting Admission Slip</h2>
       <AppFilterBar class="mb-2">
         <input v-model="pendingSearch" type="text" placeholder="Search student or infraction..."
@@ -235,6 +327,7 @@ function formatDate(d) {
             @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
         </template>
       </AppTable>
+      </div>
     </template>
 
     <AppModal :show="showModal" @close="showModal = false" title="Issue Class Admission Slip" size="lg">
@@ -291,6 +384,46 @@ function formatDate(d) {
       <template #footer>
         <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>
         <AppButton :loading="submitting" @click="issueSlip">Issue Slip</AppButton>
+      </template>
+    </AppModal>
+    <AppModal :show="showReviewModal" @close="showReviewModal = false" title="Review Slip Request" size="lg">
+      <div v-if="reviewing" class="space-y-3">
+        <p class="text-sm text-slate-600">
+          <span class="font-medium">{{ reviewing.student_name }}</span> — {{ reviewing.items.length }} item(s)
+        </p>
+        <p class="text-sm text-slate-500">Student's reason: {{ reviewing.reason }}</p>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Determination</label>
+          <div class="flex gap-4 text-sm">
+            <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="reviewDecision" /> Excused</label>
+            <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="reviewDecision" /> Unexcused</label>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Attachment type</label>
+            <select v-model="reviewAttachment" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">None</option>
+              <option value="medical_certificate">Medical Certificate</option>
+              <option value="parent_letter">Letter from parent/guardian</option>
+            </select>
+          </div>
+          <div v-if="reviewing.items.length === 1">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Count (optional, e.g. minutes late)</label>
+            <input type="number" min="1" v-model="reviewOffense"
+              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Note to student (required to reject)</label>
+          <input type="text" v-model="reviewNote" maxlength="255"
+            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+      <template #footer>
+        <AppButton variant="secondary" @click="showReviewModal = false">Cancel</AppButton>
+        <AppButton variant="secondary" :loading="reviewSubmitting" :disabled="!reviewNote.trim()" @click="rejectRequest">Reject</AppButton>
+        <AppButton :loading="reviewSubmitting" @click="approveRequest">Approve &amp; Issue</AppButton>
       </template>
     </AppModal>
   </AdminLayout>

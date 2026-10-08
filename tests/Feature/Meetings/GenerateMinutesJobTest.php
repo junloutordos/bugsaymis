@@ -14,6 +14,12 @@ class GenerateMinutesJobTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['meetings.cleanup_enabled' => false]); // the cleanup pass has its own tests
+    }
+
     private function processing(): Meeting
     {
         return Meeting::create(['organizer_id' => User::factory()->create()->id, 'title' => 'T', 'status' => 'processing',
@@ -24,7 +30,7 @@ class GenerateMinutesJobTest extends TestCase
     {
         $m = $this->processing();
         $svc = Mockery::mock(MeetingMinutesService::class);
-        $svc->shouldReceive('generate')->once()->with(Mockery::on(fn ($x) => $x->id === $m->id))->andReturn(null);
+        $svc->shouldReceive('generate')->once()->with(Mockery::on(fn ($x) => $x->id === $m->id), 'detailed')->andReturn(null);
 
         (new GenerateMinutesJob($m->id))->handle($svc);
 
@@ -56,5 +62,19 @@ class GenerateMinutesJobTest extends TestCase
         (new GenerateMinutesJob($m->id))->handle($svc);
 
         $this->assertSame('failed', $m->fresh()->status);
+    }
+
+    public function test_cleanup_runs_once_before_the_minutes_and_not_again_on_regenerate(): void
+    {
+        config(['meetings.cleanup_enabled' => true]);
+        $m = $this->processing();
+        $svc = Mockery::mock(MeetingMinutesService::class);
+        $svc->shouldReceive('generate')->twice()->andReturn(null);
+        $cleanup = Mockery::mock(\App\Services\Meetings\MeetingTranscriptCleanupService::class);
+        $cleanup->shouldReceive('run')->once()->andReturnUsing(fn ($meeting) => $meeting->update(['transcript_cleaned_at' => now()]));
+
+        (new GenerateMinutesJob($m->id))->handle($svc, $cleanup);
+        Meeting::whereKey($m->id)->update(['status' => 'processing']);
+        (new GenerateMinutesJob($m->id))->handle($svc, $cleanup);   // regenerate: already cleaned
     }
 }

@@ -107,10 +107,33 @@ class ScmSettingsTest extends TestCase
         ScmSignatory::create(['role_key' => 'old', 'display_name' => 'OLD', 'title' => 'Old', 'sort' => 0]);
 
         $this->actingAs($this->admin)->put(route('scm.settings.signatories.update'), ['signatories' => [
-            ['role_key' => 'registrar', 'display_name' => 'MARIFE D. MALLONGA', 'title' => 'Registrar'],
-            ['role_key' => 'cid_chief', 'display_name' => 'MICHELLE B. FERNANDO, PhD', 'title' => 'CID Chief'],
+            ['role_key' => 'registrar', 'display_name' => 'MARIFE D. MALLONGA', 'title' => 'Registrar', 'mode' => 'auto'],
+            ['role_key' => 'cid_chief', 'display_name' => 'MICHELLE B. FERNANDO, PhD', 'title' => 'CID Chief', 'mode' => 'manual'],
         ]])->assertRedirect();
 
         $this->assertSame(['registrar', 'cid_chief'], ScmSignatory::orderBy('sort')->pluck('role_key')->all());
+        $this->assertSame(['auto', 'manual'], ScmSignatory::orderBy('sort')->pluck('mode')->all());
+    }
+
+    public function test_an_unknown_signatory_mode_is_rejected(): void
+    {
+        $this->actingAs($this->admin)->put(route('scm.settings.signatories.update'), ['signatories' => [
+            ['role_key' => 'registrar', 'display_name' => 'X', 'title' => 'Registrar', 'mode' => 'whatever'],
+        ]])->assertSessionHasErrors('signatories.0.mode');
+    }
+
+    public function test_index_previews_who_each_signatory_resolves_to_today(): void
+    {
+        $aa = User::factory()->create(['name' => 'Alma Academic']);
+        $this->assignDesignation($aa, 'ACIDAA');
+        ScmSignatory::create(['role_key' => 'acid_aa', 'display_name' => 'OLD NAME', 'title' => 'ACID', 'mode' => 'auto', 'sort' => 0]);
+        ScmSignatory::create(['role_key' => 'homeroom_coordinator', 'display_name' => 'TYPED', 'title' => 'Coordinator', 'mode' => 'auto', 'sort' => 1]);
+
+        $this->actingAs($this->admin)->get(route('scm.settings.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('signatories.0.mode', 'auto')
+                ->where('signatories.0.preview', app(\App\Services\PersonNameFormatter::class)->formal($aa))
+                ->where('signatories.1.preview', 'Resolved per section from its grade-range coordinator'));
     }
 }
