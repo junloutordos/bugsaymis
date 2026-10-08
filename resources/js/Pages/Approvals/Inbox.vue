@@ -94,6 +94,7 @@
             <td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap">{{ formatDate(item.filed_at) }}</td>
             <td class="px-4 py-3">
               <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
+              <AppBadge v-if="item.overdue" color="red" class="ml-1">Overdue</AppBadge>
             </td>
             <td class="px-4 py-3 text-center">
               <AppButton size="sm" @click="openModal(item)" title="View details and take action">
@@ -184,6 +185,20 @@
               </div>
             </template>
 
+            <!-- Class record quarter: how complete is it, and where is it in the chain -->
+            <div v-if="selectedItem.stats" class="border-t border-slate-100 pt-4 mb-4">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Quarter at a glance</p>
+              <dl class="grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-center">
+                <div><dt class="text-xs text-slate-500">Students</dt><dd class="text-lg font-semibold text-slate-900">{{ selectedItem.stats.enrolled }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Assessments</dt><dd class="text-lg font-semibold text-slate-900">{{ selectedItem.stats.assessments }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Scores entered</dt><dd class="text-lg font-semibold text-slate-900">{{ selectedItem.stats.completeness_pct == null ? '—' : selectedItem.stats.completeness_pct + '%' }}</dd></div>
+              </dl>
+            </div>
+            <div v-if="selectedItem.timeline?.length" class="border-t border-slate-100 pt-4 mb-4">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Approval route</p>
+              <ApprovalTimeline :steps="selectedItem.timeline" />
+            </div>
+
             <!-- Decline textarea (shown when showDecline is true) -->
             <div v-if="showDecline" class="border-t border-slate-100 pt-4 mt-2">
               <label class="block text-sm font-medium text-slate-700 mb-2">
@@ -205,7 +220,7 @@
                 Close
               </AppButton>
               <AppButton v-if="selectedItem.view_url" variant="secondary" as="a" :href="selectedItem.view_url" target="_blank">
-                <ArrowTopRightOnSquareIcon class="w-4 h-4" /> View Full Record
+                <ArrowTopRightOnSquareIcon class="w-4 h-4" /> {{ selectedItem.stats ? 'Open record (read-only)' : 'View Full Record' }}
               </AppButton>
               <AppButton variant="danger" :disabled="isSubmitting" @click="showDecline = true">
                 <XCircleIcon class="w-4 h-4" /> Decline
@@ -256,6 +271,7 @@ import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import ApprovalTimeline from '@/Pages/ClassRecord/components/ApprovalTimeline.vue'
 
 const props = defineProps({
   tabs:         { type: Array,   default: () => [] },
@@ -343,6 +359,8 @@ function statusColor(status) {
   ].includes(s)) return 'red'
 
   if (['for rating', 'rated'].includes(s)) return 'purple'
+
+  if (s.startsWith('awaiting')) return 'amber'
 
   return 'slate'
 }
