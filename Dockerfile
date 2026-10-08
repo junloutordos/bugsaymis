@@ -52,7 +52,7 @@ ENV VITE_PUSHER_APP_CLUSTER=${VITE_PUSHER_APP_CLUSTER}
 ENV VITE_VAPID_PUBLIC_KEY=${VITE_VAPID_PUBLIC_KEY}
 
 RUN npm ci --prefer-offline 2>/dev/null || npm install \
-    && npm run build \
+    && NODE_OPTIONS=--max-old-space-size=4096 npm run build \
     && rm -f /var/www/public/hot \
     && rm -rf /var/www/node_modules
 
