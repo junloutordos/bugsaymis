@@ -63,6 +63,21 @@ class QuarterApprovalChainTest extends TestCase
         $this->assertSame(['teacher_submission', 'auh_check', 'acidaa_check', 'cid_chief_check'], $stages);
     }
 
+    public function test_pending_cid_step_shows_the_supervisory_designation_holder(): void
+    {
+        ['cid' => $cid, 'a' => $a] = $this->world();
+        $a->forceFill(['status' => Approval::STATUS_AWAITING_CID])->save();
+        $row = fn () => collect($this->svc->timelineFor($a->fresh()))->firstWhere('key', 'cid');
+
+        $this->assertSame($cid->name, $row()['name']);
+        $this->assertFalse($this->svc->isStranded($a->fresh()));
+
+        \App\Models\FacultyLoading\LoadAssignment::whereHas('designation', fn ($q) => $q->where('code', 'CID-Chief'))->delete();
+
+        $this->assertNull($row()['name']);
+        $this->assertTrue($this->svc->isStranded($a->fresh()));
+    }
+
     public function test_stage_skipping_and_wrong_people_are_refused(): void
     {
         ['teacher' => $teacher, 'auh' => $auh, 'acidaa' => $acidaa, 'cid' => $cid, 'a' => $a] = $this->world();

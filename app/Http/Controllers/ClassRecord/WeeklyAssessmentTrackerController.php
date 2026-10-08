@@ -44,6 +44,7 @@ class WeeklyAssessmentTrackerController extends Controller
     public function __construct(
         private AdvisoryScheduleScopeService $advisoryScope,
         private PersonNameFormatter $nameFormatter,
+        private \App\Services\ClassRecord\ClassRecordSignoffService $signoff,
     ) {}
 
     // ── GET /class-records/wat ────────────────────────────────────────────────
@@ -161,9 +162,7 @@ class WeeklyAssessmentTrackerController extends Controller
 
         $acidaaUserId = $this->acidaaAssignmentQuery($sy->id)->latest('id')->value('user_id');
 
-        $cidChief = User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
-            ->where('status', '<>', 'inactive')
-            ->first();
+        $cidChief = $this->signoff->cidChiefForSchoolYear($sy->id);
 
         $section = $sections->firstWhere('id', $sectionId);
         $wat = WatRuleService::weekData($sectionId, $sy->id, $weekStart);

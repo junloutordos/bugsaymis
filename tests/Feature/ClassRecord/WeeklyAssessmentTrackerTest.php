@@ -420,8 +420,7 @@ class WeeklyAssessmentTrackerTest extends TestCase
         $coordinator = User::factory()->create();
         $teacher = User::factory()->create();
         $cidChief = User::factory()->create(['name' => 'Chief Person']);
-        $role = Role::create(['name' => 'CID Chief']);
-        $cidChief->roles()->attach($role->id);
+        $this->assignCoordinator($cidChief, 'SUPV', 'CID-Chief', 'Curriculum and Instruction Division Chief');
         $section = $this->makeSection();
         $subject = $this->makeSubject();
         $this->assignCoordinator($coordinator, 'HR_ADV', 'HRA-G8-EMERALD', 'HR Adviser — G8 Emerald', $section);

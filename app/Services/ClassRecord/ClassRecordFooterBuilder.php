@@ -92,8 +92,7 @@ class ClassRecordFooterBuilder
         $cidSig = $a->cid_at ? $sigs->get(ClassRecordSignoffService::STAGE_CID) : null;
         $approved = $a->status === Approval::STATUS_APPROVED;
 
-        $cidHolder = $a->cidBy ?? User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
-            ->where('status', '<>', 'inactive')->first();
+        $cidHolder = $a->cidBy ?? $this->signoff->cidChiefFor($record);
         $hasAcidaa = $a->acidaa_user_id !== null || $a->acidaa_at !== null;
 
         $signatories = [
@@ -164,8 +163,7 @@ class ClassRecordFooterBuilder
         $cidSig = $record->checked_at ? $sigs->get(ClassRecordSignoffService::STAGE_CID) : null;
 
         $auhHolder = $this->signoff->auhApprover($record);
-        $cidHolder = User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
-            ->where('status', '<>', 'inactive')->first();
+        $cidHolder = $this->signoff->cidChiefFor($record);
 
         $signatories = [
             $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, [
