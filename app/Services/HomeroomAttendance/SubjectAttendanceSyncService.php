@@ -5,6 +5,7 @@ namespace App\Services\HomeroomAttendance;
 use App\Models\ClassRecord\ClassRecordAttendanceDate;
 use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\HomeroomAttendance\AttendanceDate;
@@ -48,6 +49,13 @@ class SubjectAttendanceSyncService
                 continue;
             }
 
+            // Every quarter of a record carries the student now (rosters are
+            // seeded per quarter), so only the quarter the day belongs to may
+            // receive it — otherwise Q1 attendance reappears in Q2-Q4.
+            if ($quarter->quarter !== $this->targetQuarterNumber($classRecord, $classRecordStudents, $date)) {
+                continue;
+            }
+
             // A shared PEHM record has one independent schedule per subject
             // (PE/Health/Music each meet on their own days) — sync into
             // whichever of them actually meet today, each under its own
@@ -62,6 +70,34 @@ class SubjectAttendanceSyncService
                 $this->syncSubjectForDay($classRecord, $quarter, $classRecordStudent, $subjectId, $dayOfWeek, $date, $status);
             }
         }
+    }
+
+    /**
+     * The one quarter a day's attendance belongs to. Uses the school-year
+     * quarter calendar (only ranges with at least one bound set, so unset
+     * Q3/Q4 rows can't swallow every date). With no usable calendar match it
+     * falls back to the lowest still-open quarter of the record.
+     */
+    private function targetQuarterNumber($classRecord, $classRecordStudents, string $date): ?int
+    {
+        $openQuarters = $classRecordStudents
+            ->filter(fn ($s) => $s->quarter?->class_record_id === $classRecord->id)
+            ->map(fn ($s) => $s->quarter->quarter);
+
+        if ($classRecord->school_year_id) {
+            $fromCalendar = SchoolYearQuarter::where('school_year_id', $classRecord->school_year_id)
+                ->where(fn ($q) => $q->whereNotNull('start_date')->orWhereNotNull('end_date'))
+                ->where(fn ($q) => $q->whereNull('start_date')->orWhere('start_date', '<=', $date))
+                ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', $date))
+                ->orderBy('quarter')
+                ->value('quarter');
+
+            if ($fromCalendar !== null) {
+                return (int) $fromCalendar;
+            }
+        }
+
+        return $openQuarters->min();
     }
 
     private function syncSubjectForDay($classRecord, $quarter, $classRecordStudent, int $subjectId, string $dayOfWeek, string $date, string $status): void
