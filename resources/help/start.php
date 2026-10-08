@@ -61,11 +61,11 @@ return [
         'icon'     => 'InboxIcon',
         'summary'  => 'One queue for everything waiting on your approval or signature, across leave, requests, schedules and documents.',
         'keywords' => ['approve', 'approval', 'sign', 'pin', 'decline', 'pending', 'inbox', 'forwarded'],
-        'access'   => ['roles' => ['Administrator', 'DivisionChief', 'OCD', 'GSU Head', 'FAD Chief', 'HR', 'AUH']],
+        'access'   => ['roles' => ['Administrator', 'DivisionChief', 'OCD', 'GSU Head', 'FAD Chief', 'HR', 'AUH', 'ClassRecordApprover']],
         'route'    => 'approvals.inbox',
         'audience' => ['Division chiefs', 'Campus Director', 'GSU and FAD heads', 'HR', 'Academic unit heads'],
         'overview' => [
-            'Requests that need a decision from you appear here as tabs, one per type: IT job requests, vehicle, facility, work and service requests, messengerial requests, gate passes, leave, IPCR schedules, class schedules, computer-lab schedules, assessment deletions, HR document requests and employee-filed Certificates of Appearance. Each tab only lists items waiting at your stage.',
+            'Requests that need a decision from you appear here as tabs, one per type: IT job requests, vehicle, facility, work and service requests, messengerial requests, gate passes, leave, IPCR schedules, class schedules, computer-lab schedules, assessment deletions, class record quarters for check, class record unlock requests, HR document requests and employee-filed Certificates of Appearance. Each tab only lists items waiting at your stage.',
             'Approving is a signed act. When you approve, Atlas asks for your signing PIN and records your signature on the request. Declining asks for a reason, which the requester sees.',
         ],
         'tasks' => [
@@ -96,8 +96,8 @@ return [
             ['q' => 'It says I need to upload my signature.', 'a' => 'Approving needs a signature on file. Add one in your profile, then retry.'],
             ['q' => 'Two people approved the same item.', 'a' => 'The second attempt is refused with a message that the item was already acted on. The first decision stands.'],
         ],
-        'related' => ['signing-in', 'leave-applications'],
-        'updated' => '2026-10-05',
+        'related' => ['signing-in', 'leave-applications', 'class-records'],
+        'updated' => '2026-10-08',
     ],
     [
         'slug'     => 'reporting-a-problem',
