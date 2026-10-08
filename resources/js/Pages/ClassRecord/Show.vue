@@ -565,7 +565,7 @@ const calendarDaysWithPending = computed(() => {
           occurrence_total: (row.activity_dates ?? []).length,
         })
         entry.count += 1
-        if (row.is_graded) {
+        if (row.is_graded && !isSetupComplianceMode.value) {
           entry.graded_count = (entry.graded_count ?? 0) + 1
           if (isMajorRow(row)) entry.major_count = (entry.major_count ?? 0) + 1
         }
@@ -651,10 +651,12 @@ function onDateChange(row) {
     return
   }
   const counts = dateCounts.value.get(date) ?? { graded: 0, major: 0 }
-  if (row.is_graded && counts.graded >= WAT.dailyGraded) {
+  // Compliance rows (Values Education) are exempt from the graded cap.
+  const countsAsGraded = row.is_graded && !isSetupComplianceMode.value
+  if (countsAsGraded && counts.graded >= WAT.dailyGraded) {
     row._dateWarning  = `Section already has ${WAT.dailyGraded} graded assessments on ${date} — pick another date.`
     row._dateInput = ''
-  } else if (row.is_graded && isMajorRow(row) && counts.major >= WAT.dailyMajor) {
+  } else if (countsAsGraded && isMajorRow(row) && counts.major >= WAT.dailyMajor) {
     row._dateWarning  = `Section already has ${WAT.dailyMajor} major assessments on ${date} — pick another date.`
     row._dateInput = ''
   } else if (!props.isAdmin && new Date() > plottingDeadline(date)) {
