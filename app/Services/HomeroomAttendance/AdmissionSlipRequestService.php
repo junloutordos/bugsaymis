@@ -173,7 +173,7 @@ class AdmissionSlipRequestService
     {
         return match ($infractionType) {
             'absence' => 1,
-            'tardy' => null,
+            'tardy', 'subject_tardy' => null,
             default => $itemsInGroup, // cut_class / cutting_suspected
         };
     }

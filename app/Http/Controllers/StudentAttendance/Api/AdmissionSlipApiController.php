@@ -24,6 +24,8 @@ class AdmissionSlipApiController extends Controller
         'cut_class' => 'Cut Class',
         'cutting_suspected' => 'Cut Class — for verification',
         'cutting' => 'Cut Class',
+        'subject_absence' => 'Absent in subject',
+        'subject_tardy' => 'Tardy in subject',
     ];
 
     public function __construct(

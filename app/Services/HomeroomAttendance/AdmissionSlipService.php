@@ -115,6 +115,7 @@ class AdmissionSlipService
         return $homeroom
             ->concat($this->pendingAssertedCutClass($sectionId, $studentId, $schoolYearId))
             ->concat($this->pendingSuspectedCuttingInstances($sectionId, $studentId, $schoolYearId))
+            ->concat($this->pendingSubjectOnly($sectionId, $studentId, $schoolYearId))
             ->sortByDesc('date')
             ->values();
     }
@@ -165,6 +166,68 @@ class AdmissionSlipService
             ->get();
 
         return $this->mapCuttingRows($rows, 'cutting_suspected');
+    }
+
+    /**
+     * Subject-teacher Absent/Tardy with NO homeroom record for that student
+     * and date (adviser never took homeroom, or the student has no row) —
+     * the other three sources all need a homeroom row, so without this the
+     * teacher's mark never reaches the Registrar. One row per student, date
+     * and status, listing every affected subject.
+     */
+    private function pendingSubjectOnly(int $sectionId, ?int $studentId, ?int $schoolYearId): Collection
+    {
+        $rows = DB::table('class_record_attendance_records as car')
+            ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
+            ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
+            ->when(
+                $studentId === null,
+                fn ($q) => $q->where('cr.section_id', $sectionId),
+                fn ($q) => $q->where('crs.student_id', $studentId)->where('cr.school_year_id', $schoolYearId),
+            )
+            ->whereIn('car.status', ['absent', 'tardy'])
+            ->where('car.excused_status', 'n_a')
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('homeroom_attendance_records as har')
+                    ->join('homeroom_attendance_dates as had', 'had.id', '=', 'har.homeroom_attendance_date_id')
+                    ->whereColumn('har.student_id', 'crs.student_id')
+                    ->whereColumn('had.date', 'cad.date');
+            })
+            ->select('car.id as record_id', 'car.status', 'crs.student_id', 'cad.date', 'cr.subject_name')
+            ->distinct()
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+
+        $students = Student::whereIn('id', $rows->pluck('student_id')->unique())->get()->keyBy('id');
+
+        return $rows
+            ->groupBy(fn ($r) => $r->student_id.'|'.$r->date.'|'.$r->status)
+            ->map(function (Collection $group) use ($students) {
+                $first = $group->first();
+                $student = $students->get($first->student_id);
+
+                $referenceId = $group->min('record_id');
+
+                return [
+                    'item_key' => 'subject_only:'.$referenceId,
+                    'type' => 'subject_only',
+                    'reference_id' => $referenceId,
+                    'student_id' => $first->student_id,
+                    'student_name' => $student
+                        ? trim("{$student->lastname}, {$student->firstname} {$student->middlename}")
+                        : 'Unknown Student',
+                    'date' => $first->date,
+                    'infraction_type' => $first->status === 'absent' ? 'subject_absence' : 'subject_tardy',
+                    'subjects' => $group->pluck('subject_name')->unique()->values()->all(),
+                ];
+            })
+            ->values();
     }
 
     /** @param Collection<int, object{class_record_attendance_record_id:int, student_id:int, date:string, subject_name:string}> $rows */
@@ -235,13 +298,19 @@ class AdmissionSlipService
                 'issued_at' => now(),
             ]);
 
-            if (in_array($data['infraction_type'], ['cut_class', 'cutting_suspected'], true)) {
-                $subjectStatus = $data['infraction_type'] === 'cut_class' ? 'cut_class' : 'absent';
+            if (in_array($data['infraction_type'], ['cut_class', 'cutting_suspected', 'subject_absence', 'subject_tardy'], true)) {
+                $subjectStatus = match ($data['infraction_type']) {
+                    'cut_class' => 'cut_class',
+                    'subject_tardy' => 'tardy',
+                    default => 'absent',
+                };
                 $rows = $this->subjectTeacherRows($data['student_id'], $data['infraction_date'], $subjectStatus);
 
-                abort_if($rows->isEmpty(), 422, $data['infraction_type'] === 'cut_class'
-                    ? 'This Cut Class incident has already been resolved.'
-                    : 'This suspected Cut Class incident has already been resolved.');
+                abort_if($rows->isEmpty(), 422, match ($data['infraction_type']) {
+                    'cut_class' => 'This Cut Class incident has already been resolved.',
+                    'cutting_suspected' => 'This suspected Cut Class incident has already been resolved.',
+                    default => 'This subject attendance record has already been resolved.',
+                });
 
                 ClassRecordAttendanceRecord::whereIn('id', $rows->pluck('record_id'))
                     ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);

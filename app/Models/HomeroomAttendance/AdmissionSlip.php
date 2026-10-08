@@ -61,6 +61,8 @@ class AdmissionSlip extends Model
         'cutting'           => 'Cut Class',
         'cut_class'         => 'Cut Class',
         'cutting_suspected' => 'Cut Class (suspected)',
+        'subject_absence'   => 'Absence (subject)',
+        'subject_tardy'     => 'Tardy (subject)',
     ];
 
     /** The QMS form's offense-count unit per infraction type ("2 day/s", "15 min/s", "1 class/es"). */
@@ -70,6 +72,8 @@ class AdmissionSlip extends Model
         'cutting'           => 'class/es',
         'cut_class'         => 'class/es',
         'cutting_suspected' => 'class/es',
+        'subject_absence'   => 'class/es',
+        'subject_tardy'     => 'min/s',
     ];
 
     public const ATTACHMENT_TYPE_LABELS = [
