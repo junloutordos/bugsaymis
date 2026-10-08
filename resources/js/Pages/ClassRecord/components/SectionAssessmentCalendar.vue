@@ -117,8 +117,10 @@ function scheduleFeasibility(date) {
   if (!scheduleCheck.ok) return scheduleCheck
   // Generic graded/non-major check — the real is_major/is_graded value is
   // only known once the row exists; this is a "is the day even open" gate,
-  // same conservative check cellFeasible() uses.
-  return checkWatCap(countsMap.value, date, true, false)
+  // same conservative check cellFeasible() uses. Compliance-mode rows
+  // (e.g. Values Education) never consume the graded cap, so they're open
+  // on any day — mirrors WatRuleService::countsTowardGradedCap().
+  return checkWatCap(countsMap.value, date, !props.isComplianceMode, false)
 }
 
 function cellFeasible(date) {
