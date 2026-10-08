@@ -51,6 +51,11 @@ class ClassRecord extends Model
 
     protected $appends = ['display_name'];
 
+    public function quarterApprovals(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ClassRecordQuarterApproval::class);
+    }
+
     public function schoolYear(): BelongsTo
     {
         return $this->belongsTo(SchoolYear::class, 'school_year_id');
