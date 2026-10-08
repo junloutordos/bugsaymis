@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordAssessment;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Services\ClassRecord\QuarterRosterSeeder;
 use App\Models\ClassRecord\ClassRecordScore;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\StanineLookup;
@@ -45,10 +46,7 @@ class ClassRecordQuarterController extends Controller
     {
         abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
 
-        return ClassRecordQuarter::firstOrCreate(
-            ['class_record_id' => $classRecord->id, 'quarter' => $q],
-            ['is_locked' => false]
-        );
+        return app(QuarterRosterSeeder::class)->resolve($classRecord, $q);
     }
 
     // ── GET /class-records/{classRecord}/quarters/{q} ─────────────────────────

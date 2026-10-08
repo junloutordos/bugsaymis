@@ -7,6 +7,7 @@ use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordAttendanceDate;
 use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Services\ClassRecord\QuarterRosterSeeder;
 use App\Models\ClassRecord\ClassRecordStudent;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
 use App\Services\ClassRecord\ClinicExcusedCutClassService;
@@ -45,10 +46,7 @@ class ClassRecordAttendanceController extends Controller
     {
         abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
 
-        return ClassRecordQuarter::firstOrCreate(
-            ['class_record_id' => $classRecord->id, 'quarter' => $q],
-            ['is_locked' => false]
-        );
+        return app(QuarterRosterSeeder::class)->resolve($classRecord, $q);
     }
 
     /**
