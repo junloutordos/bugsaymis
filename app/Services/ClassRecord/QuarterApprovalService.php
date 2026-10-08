@@ -355,6 +355,50 @@ class QuarterApprovalService
         $this->notifier->handoff($a->fresh());
     }
 
+    /** @return string draft|awaiting_*|approved|returned|unlock_pending|reopened */
+    private function deriveState(?Approval $latestSubmission, bool $unlockOpen, bool $locked): string
+    {
+        $sub = $latestSubmission;
+
+        return match (true) {
+            $unlockOpen => 'unlock_pending',
+            $sub && $sub->isOpen() => $sub->status,
+            $sub && $sub->status === Approval::STATUS_APPROVED && $locked => 'approved',
+            $sub && $sub->status === Approval::STATUS_APPROVED => 'reopened',
+            $sub && $sub->status === Approval::STATUS_RETURNED => 'returned',
+            default => 'draft',
+        };
+    }
+
+    /**
+     * Quarter states for many records in two queries (the records list).
+     *
+     * @param  iterable<ClassRecord>  $records
+     * @return array<int, array<int, string>> [recordId => [1 => state, 2 => state, 3 => state, 4 => state]]
+     */
+    public function stateMap(iterable $records): array
+    {
+        $ids = collect($records)->pluck('id')->all();
+        $rows = Approval::whereIn('class_record_id', $ids)->get(['id', 'class_record_id', 'quarter', 'type', 'cycle', 'status'])
+            ->groupBy('class_record_id');
+        $locks = ClassRecordQuarter::whereIn('class_record_id', $ids)->get(['class_record_id', 'quarter', 'is_locked'])
+            ->groupBy('class_record_id');
+
+        $out = [];
+        foreach ($ids as $id) {
+            $mine = $rows->get($id, collect());
+            $myLocks = $locks->get($id, collect())->keyBy('quarter');
+            foreach ([1, 2, 3, 4] as $q) {
+                $qRows = $mine->where('quarter', $q);
+                $sub = $qRows->where('type', Approval::TYPE_SUBMISSION)->sortByDesc('cycle')->first();
+                $unlockOpen = $qRows->where('type', Approval::TYPE_UNLOCK)->contains(fn ($r) => $r->isOpen());
+                $out[$id][$q] = $this->deriveState($sub, $unlockOpen, (bool) ($myLocks[$q]->is_locked ?? false));
+            }
+        }
+
+        return $out;
+    }
+
     /** Everything the record page needs about the four quarters, for the viewer. */
     public function panel(ClassRecord $record, User $user): array
     {
@@ -376,14 +420,7 @@ class QuarterApprovalService
             $open = $qRows->first(fn ($r) => $r->isOpen());
             $opens = $this->submitOpensOn($record, $q);
 
-            $state = match (true) {
-                $openUnlock !== null => 'unlock_pending',
-                $sub && $sub->isOpen() => $sub->status,
-                $sub && $sub->status === Approval::STATUS_APPROVED && $locked => 'approved',
-                $sub && $sub->status === Approval::STATUS_APPROVED => 'reopened',
-                $sub && $sub->status === Approval::STATUS_RETURNED => 'returned',
-                default => 'draft',
-            };
+            $state = $this->deriveState($sub, $openUnlock !== null, $locked);
 
             $blocked = match (true) {
                 ! $isTeacher => 'Only the teacher can submit.',

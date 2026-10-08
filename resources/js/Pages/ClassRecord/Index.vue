@@ -91,6 +91,7 @@
           <td class="px-4 py-3">
             <div class="flex items-center gap-1">
               <span v-for="q in [1,2,3,4]" :key="q"
+                :title="quarterTitle(r, q)"
                 :class="['inline-flex items-center justify-center h-5 w-5 rounded-full text-[9px] font-bold', quarterDot(r, q)]">
                 Q{{ q }}
               </span>
@@ -127,6 +128,7 @@
             <p class="text-xs text-slate-500">{{ r.grading_option?.name ?? '—' }}</p>
             <div class="flex items-center gap-1">
               <span v-for="q in [1,2,3,4]" :key="q"
+                :title="quarterTitle(r, q)"
                 :class="['inline-flex items-center justify-center h-5 w-5 rounded-full text-[9px] font-bold', quarterDot(r, q)]">
                 Q{{ q }}
               </span>
@@ -637,11 +639,23 @@ async function restoreRecord(record, event) {
 }
 
 // ── Quarter progress dots ──────────────────────────────────────────────────────
+const QUARTER_DOT = {
+  draft:           ['bg-slate-100 text-slate-500', 'Draft'],
+  awaiting_auh:    ['bg-warning-500 text-white', 'In review'],
+  awaiting_acidaa: ['bg-warning-500 text-white', 'In review'],
+  awaiting_cid:    ['bg-warning-500 text-white', 'In review'],
+  approved:        ['bg-success-500 text-white', 'Approved and locked'],
+  returned:        ['bg-danger-500 text-white', 'Returned for correction'],
+  unlock_pending:  ['bg-warning-500 text-white ring-2 ring-warning-200', 'Unlock requested'],
+  reopened:        ['bg-indigo-100 text-indigo-700', 'Reopened'],
+}
+
 function quarterDot(record, q) {
-  const quarter = record.quarters?.find(qt => qt.quarter === q)
-  if (!quarter)          return 'bg-slate-200 text-slate-400'
-  if (quarter.is_locked) return 'bg-success-500 text-white'
-  return 'bg-warning-500 text-white'
+  return (QUARTER_DOT[record.quarter_states?.[q] ?? 'draft'] ?? QUARTER_DOT.draft)[0]
+}
+
+function quarterTitle(record, q) {
+  return `Quarter ${q}: ${(QUARTER_DOT[record.quarter_states?.[q] ?? 'draft'] ?? QUARTER_DOT.draft)[1]}`
 }
 
 // ── Create modal ──────────────────────────────────────────────────────────────

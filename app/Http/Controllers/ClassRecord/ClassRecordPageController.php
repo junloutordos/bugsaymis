@@ -60,6 +60,8 @@ class ClassRecordPageController extends Controller
         }
 
         $records = $query->get();
+        $states = app(\App\Services\ClassRecord\QuarterApprovalService::class)->stateMap($records);
+        $records->each(fn ($r) => $r->setAttribute('quarter_states', $states[$r->id] ?? []));
 
         $currentSY = SchoolYear::where('is_current', true)->first();
         $user = Auth::user();

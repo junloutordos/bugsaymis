@@ -163,6 +163,43 @@ class QuarterApprovalHttpTest extends TestCase
                 ->where('panel.quarters.2.stats.enrolled', 0));
     }
 
+    public function test_list_page_gives_each_record_its_four_quarter_states(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]))->assertOk();
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 3]))->assertOk();
+        $q3 = Approval::where('quarter', 3)->first();
+        $this->actingAs($auh)->postJson(route('class-records.quarters.approval.return', $q3->id), ['reason' => 'Fix'])->assertOk();
+
+        $this->actingAs($teacher)->get(route('class-records.page.index'))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p
+                ->where('classRecords.0.quarter_states.1', 'awaiting_auh')
+                ->where('classRecords.0.quarter_states.2', 'draft')
+                ->where('classRecords.0.quarter_states.3', 'returned')
+                ->where('classRecords.0.quarter_states.4', 'draft'));
+    }
+
+    public function test_list_page_state_lookup_does_not_grow_with_the_number_of_records(): void
+    {
+        $teacher = User::factory()->create();
+        $this->makeRecord($teacher);
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        $this->actingAs($teacher)->get(route('class-records.page.index'))->assertOk();
+        $few = collect(\Illuminate\Support\Facades\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'class_record_quarter_approvals'))->count();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->makeRecord($teacher);
+        }
+        \Illuminate\Support\Facades\DB::flushQueryLog();
+        $this->actingAs($teacher)->get(route('class-records.page.index'))->assertOk();
+        $many = collect(\Illuminate\Support\Facades\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'class_record_quarter_approvals'))->count();
+
+        $this->assertSame($few, $many);
+    }
+
     public function test_old_manual_lock_endpoint_is_gone_and_unlock_is_admin_emergency_only(): void
     {
         $teacher = User::factory()->create();
