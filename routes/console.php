@@ -34,6 +34,7 @@ Schedule::command('payroll:accrue-leave')->monthlyOn(1, '00:10')->withoutOverlap
 // ── Log health check: disk, file sizes, error spikes ─────────────────────
 Schedule::command('log:health')->dailyAt('06:00');
 Schedule::command('teacher-eval:send-reminders')->dailyAt('06:30')->withoutOverlapping(); // in-app reminders; CID board shows the last run
+Schedule::command('class-records:send-approval-reminders')->dailyAt('06:45')->withoutOverlapping(); // class record approvals; Monitor shows the last run
 
 // ── Backup recency check: was a backup uploaded to Drive in the last 25h? ─
 Schedule::command('backup:verify')->dailyAt('06:30')->withoutOverlapping();

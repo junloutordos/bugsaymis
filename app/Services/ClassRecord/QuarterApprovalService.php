@@ -355,6 +355,18 @@ class QuarterApprovalService
         $this->notifier->handoff($a->fresh());
     }
 
+    /** When the approval reached the stage it is waiting at (the latest signature, or the filing itself). */
+    public function stageEnteredAt(Approval $a): \Illuminate\Support\Carbon
+    {
+        return collect([$a->requested_at, $a->auh_at, $a->acidaa_at])->filter()->max() ?? $a->created_at;
+    }
+
+    /** An open approval that has sat at its current stage for 5 days or more. */
+    public function isOverdue(Approval $a): bool
+    {
+        return $a->isOpen() && $this->stageEnteredAt($a)->lte(now()->subDays(5));
+    }
+
     /** @return string draft|awaiting_*|approved|returned|unlock_pending|reopened */
     private function deriveState(?Approval $latestSubmission, bool $unlockOpen, bool $locked): string
     {
