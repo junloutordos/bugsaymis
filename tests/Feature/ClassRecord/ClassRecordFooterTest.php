@@ -83,11 +83,12 @@ class ClassRecordFooterTest extends TestCase
         $record = $this->makeRecord($teacher);
         $quarter = $this->makeQuarter($record);
 
-        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
-        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
-        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertOk();
+        $svc = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        $a = $svc->submit($record, 1, $teacher, null);
+        $svc->approve($a, $auh, null);
+        $svc->approve($a->fresh(), $cid, null);
 
-        $f = $this->footer($record, $quarter);
+        $f = $this->footer($record, $quarter->fresh());
 
         $this->assertTrue($f['has_signature']);
         foreach ($f['signatories'] as $row) {
@@ -96,27 +97,23 @@ class ClassRecordFooterTest extends TestCase
         }
         $this->assertSame(['Date received:', 'Date checked:'], array_column($f['signatories'][1]['dates'], 'label'));
         $this->assertNotSame('', $f['signatories'][1]['dates'][1]['value']);
-        $this->assertStringContainsString('/verify/doc/class-record/'.$record->id, $f['verify_url']);
+        $this->assertStringContainsString('/verify/doc/class-record-quarter/'.$a->id, $f['verify_url']);
     }
 
-    public function test_signatures_do_not_print_after_the_record_is_reverted_to_draft(): void
+    public function test_signatures_do_not_print_after_the_quarter_is_returned_to_the_teacher(): void
     {
         $teacher = User::factory()->create();
         $auh = $this->unitHeadFor($teacher);
-        $cid = $this->cidChief();
+        $this->cidChief();
         $record = $this->makeRecord($teacher);
         $quarter = $this->makeQuarter($record);
 
-        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
-        $this->actingAs($auh)->postJson(route('class-records.check-auh', $record->id))->assertOk();
-        $this->actingAs($cid)->postJson(route('class-records.check', $record->id))->assertOk();
+        $svc = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        $a = $svc->submit($record, 1, $teacher, null);
+        $svc->approve($a, $auh, null);
+        $svc->returnToTeacher($a->fresh(), $this->cidChief(), 'Redo the scores');
 
-        $record->forceFill([
-            'status' => 'draft', 'submitted_at' => null, 'auh_checked_at' => null,
-            'auh_checked_by_id' => null, 'checked_at' => null, 'checked_by_id' => null,
-        ])->save();
-
-        $f = $this->footer($record, $quarter);
+        $f = $this->footer($record, $quarter->fresh());
 
         $this->assertFalse($f['has_signature']);
         foreach ($f['signatories'] as $row) {
@@ -249,9 +246,9 @@ class ClassRecordFooterTest extends TestCase
         $teacher = User::factory()->create();
         $record = $this->makeRecord($teacher);
         $quarter = $this->makeQuarter($record);
-        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+        app(\App\Services\ClassRecord\QuarterApprovalService::class)->submit($record, 1, $teacher, null);
 
-        $html = app(\App\Services\ClassRecord\ClassRecordPdfService::class)->footerHtml($record->fresh(), $quarter);
+        $html = app(\App\Services\ClassRecord\ClassRecordPdfService::class)->footerHtml($record->fresh(), $quarter->fresh());
 
         $this->assertStringContainsString('Digitally signed', $html);
         $this->assertStringContainsString('Scan to verify', $html);
@@ -336,12 +333,13 @@ class ClassRecordFooterTest extends TestCase
         $teacher = User::factory()->create();
         $record = $this->makeRecord($teacher);
         $this->makeQuarter($record);
-        $this->actingAs($teacher)->postJson(route('class-records.submit', $record->id))->assertOk();
+        $a = app(\App\Services\ClassRecord\QuarterApprovalService::class)->submit($record, 1, $teacher, null);
 
         $text = $this->sheetText(app(\App\Services\ClassRecord\ClassRecordExcelService::class)->exportQuarter($record->fresh(), 1));
 
         $this->assertStringContainsString('Digitally signed', $text);
-        $this->assertStringContainsString('/verify/doc/class-record/'.$record->id, $text);
+        $this->assertStringContainsString('Pending approval', $text);
+        $this->assertStringContainsString('/verify/doc/class-record-quarter/'.$a->id, $text);
     }
 
     public function test_export_all_puts_the_footer_on_every_quarter_sheet(): void

@@ -24,6 +24,8 @@
                     <div>{{ $s['position'] }}</div>
                     @if ($s['signed'])
                         <div style="font-size:6pt; color:#444;">Digitally signed{{ $s['signed_at'] ? ' · '.$s['signed_at'] : '' }}</div>
+                    @elseif (! empty($s['pending']))
+                        <div style="font-size:6pt; color:#444;">Pending approval</div>
                     @endif
                     @foreach ($s['dates'] as $d)
                         <div>{{ $d['label'] }} <span style="border-bottom:0.4pt solid #666;">{!! $d['value'] !== '' ? e($d['value']) : str_repeat('&nbsp;', 22) !!}</span></div>

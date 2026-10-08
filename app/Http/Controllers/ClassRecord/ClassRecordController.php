@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\ClassRecord;
 
 use App\Http\Controllers\Controller;
-use App\Mail\ClassRecord\ClassRecordCheckedMail;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordTeacher;
 use App\Models\ClassRecord\GradingOption;
@@ -17,12 +16,10 @@ use App\Services\ClassRecord\ClassRecordRosterService;
 use App\Services\ClassRecord\ClassRecordSignoffService;
 use App\Services\ClassRecord\GradingOptionScopeService;
 use App\Services\DigitalSignatureService;
-use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 
 class ClassRecordController extends Controller
 {
@@ -754,129 +751,40 @@ class ClassRecordController extends Controller
         return response()->json(['message' => 'Class record restored.']);
     }
 
-    // ── POST /class-records/{classRecord}/submit ──────────────────────────────
+    // ── Record-level sign-off endpoints (retired) ─────────────────────────────
+    // Class records are approved per quarter now (ClassRecordQuarterApprovalController). These stay
+    // for one release so a browser tab opened before the deploy fails gracefully: `submit` has no
+    // unambiguous quarter, so it asks for a refresh; the approver actions act on the record's single
+    // open quarter approval (the old Q1-only flow) and ask for a refresh when there is not exactly one.
 
     public function submit(Request $request, ClassRecord $classRecord): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
-        abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
-        abort_if($classRecord->status !== 'draft', 422, 'Only draft records can be submitted.');
-
-        $request->validate(['pin' => 'nullable|string']);
-        $this->signoff->submit($classRecord, Auth::user(), $request->input('pin'));
-
-        $this->notifyUnitHead($classRecord);
-
-        return response()->json(['message' => 'Class record submitted for checking.']);
+        return response()->json(['message' => 'Class records are now submitted per quarter. Please refresh the page.'], 410);
     }
-
-    // ── POST /class-records/{classRecord}/check-auh ───────────────────────────
 
     public function checkAsUnitHead(Request $request, ClassRecord $classRecord): JsonResponse
     {
-        abort_unless($this->signoff->canAuhCheck($classRecord, Auth::user()), 403, 'You cannot check this class record as Academic Unit Head.');
-
-        $request->validate(['pin' => 'nullable|string']);
-        $this->signoff->auhCheck($classRecord, Auth::user(), $request->input('pin'));
-
-        $acidaa = $this->signoff->needsAcidaaStage($classRecord) ? $this->signoff->acidaaFor($classRecord) : null;
-        if ($acidaa) {
-            $this->notifyAcidaa($classRecord, $acidaa);
-
-            return response()->json(['message' => 'Checked as Academic Unit Head. Forwarded to the Assistant CID Chief for Academic Affairs.']);
-        }
-
-        $this->notifyCidChiefs($classRecord, 'Checked by Academic Unit Head — awaiting your check');
-
-        return response()->json(['message' => 'Checked as Academic Unit Head. Forwarded to the CID Chief.']);
+        return $this->legacyApprove($request, $classRecord);
     }
-
-    // ── POST /class-records/{classRecord}/check-acidaa ────────────────────────
 
     public function checkAsAcidaa(Request $request, ClassRecord $classRecord): JsonResponse
     {
-        abort_unless($this->signoff->canAcidaaCheck($classRecord, Auth::user()), 403, 'You cannot check this class record as Assistant CID Chief for Academic Affairs.');
-
-        $request->validate(['pin' => 'nullable|string']);
-        $this->signoff->acidaaCheck($classRecord, Auth::user(), $request->input('pin'));
-
-        $this->notifyCidChiefs($classRecord, 'Checked by Assistant CID Chief for Academic Affairs — awaiting your check');
-
-        return response()->json(['message' => 'Checked as Assistant CID Chief for Academic Affairs. Forwarded to the CID Chief.']);
+        return $this->legacyApprove($request, $classRecord);
     }
-
-    // ── POST /class-records/{classRecord}/check ───────────────────────────────
 
     public function check(Request $request, ClassRecord $classRecord): JsonResponse
     {
-        abort_if($classRecord->status !== 'submitted' && $this->isAdmin(), 422, 'Record must be submitted first.');
-        abort_unless($this->signoff->canFinalCheck($classRecord, Auth::user()), 403, 'You cannot mark this class record as checked.');
+        return $this->legacyApprove($request, $classRecord);
+    }
+
+    private function legacyApprove(Request $request, ClassRecord $classRecord): JsonResponse
+    {
+        $open = \App\Models\ClassRecord\ClassRecordQuarterApproval::where('class_record_id', $classRecord->id)->open()->get();
+        abort_if($open->count() !== 1, 410, 'Class records are now approved per quarter. Please refresh the page.');
 
         $request->validate(['pin' => 'nullable|string']);
-        $this->signoff->finalCheck($classRecord, Auth::user(), $request->input('pin'));
+        app(\App\Services\ClassRecord\QuarterApprovalService::class)->approve($open->first(), Auth::user(), $request->input('pin'));
 
-        $classRecord->load('teacher', 'coTeachers.user');
-        $checker = Auth::user();
-
-        // On a shared (e.g. PEHM) record every co-teacher gets notified, not
-        // just the primary teacher_id — each of them owns part of what was
-        // just checked. allTeacherIds() already de-dupes and falls back to
-        // just [teacher_id] for a normal single-teacher record.
-        $recipients = User::whereIn('id', $classRecord->allTeacherIds())->get();
-
-        foreach ($recipients as $recipient) {
-            NotificationService::notifyUser(
-                user: $recipient,
-                requestType: 'Class Record',
-                referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
-                newStatus: 'Checked',
-                url: route('class-records.page.show', $classRecord),
-            );
-
-            Mail::to($recipient)->queue(new ClassRecordCheckedMail($classRecord, $checker, $recipient));
-        }
-
-        return response()->json(['message' => 'Class record marked as checked.']);
-    }
-
-    private function notifyUnitHead(ClassRecord $classRecord): void
-    {
-        $head = $this->signoff->auhApprover($classRecord);
-        if (! $head || $head->id === Auth::id()) {
-            return;
-        }
-
-        NotificationService::notifyUser(
-            user: $head,
-            requestType: 'Class Record',
-            referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
-            newStatus: 'Submitted — awaiting your check',
-            url: route('class-records.page.show', $classRecord),
-        );
-    }
-
-    private function notifyAcidaa(ClassRecord $classRecord, User $acidaa): void
-    {
-        NotificationService::notifyUser(
-            user: $acidaa,
-            requestType: 'Class Record',
-            referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
-            newStatus: 'Checked by Academic Unit Head — awaiting your check',
-            url: route('class-records.page.show', $classRecord),
-        );
-    }
-
-    private function notifyCidChiefs(ClassRecord $classRecord, string $status): void
-    {
-        User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
-            ->where('status', '<>', 'inactive')
-            ->get()
-            ->each(fn (User $chief) => NotificationService::notifyUser(
-                user: $chief,
-                requestType: 'Class Record',
-                referenceNo: "{$classRecord->subject_name} — {$classRecord->year_level_section}",
-                newStatus: $status,
-                url: route('class-records.page.show', $classRecord),
-            ));
+        return response()->json(['message' => 'Signed.']);
     }
 }

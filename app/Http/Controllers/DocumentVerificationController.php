@@ -413,6 +413,7 @@ class DocumentVerificationController extends Controller
         'alp-officer'  => ['class' => AlpOfficer::class,          'signable_type' => AlpOfficer::class,         'label' => 'ALP Officer Certification', 'title_field' => 'position'],
         'alp-report'   => ['class' => AlpReport::class,           'signable_type' => AlpReport::class,          'label' => 'ALP Report',           'title_field' => 'report_type'],
         'alp-activity' => ['class' => AlpActivity::class,         'signable_type' => AlpActivity::class,        'label' => 'ALP Activity',         'title_field' => 'title'],
+        'class-record-quarter' => ['class' => \App\Models\ClassRecord\ClassRecordQuarterApproval::class, 'signable_type' => \App\Models\ClassRecord\ClassRecordQuarterApproval::class, 'label' => 'Class Record Quarter', 'title_field' => null],
         'class-record' => ['class' => \App\Models\ClassRecord\ClassRecord::class, 'signable_type' => \App\Models\ClassRecord\ClassRecord::class, 'label' => 'Class Record', 'title_field' => 'subject_name'],
     ];
 }

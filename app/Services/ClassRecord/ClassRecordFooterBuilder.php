@@ -4,6 +4,7 @@ namespace App\Services\ClassRecord;
 
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\ClassRecordQuarterApproval as Approval;
 use App\Models\DigitalSignature;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
@@ -33,6 +34,91 @@ class ClassRecordFooterBuilder
     ) {}
 
     public function build(ClassRecord $record, ClassRecordQuarter $quarter): array
+    {
+        $approval = $this->approvalFor($quarter);
+        [$signatories, $hasSignature, $url] = $approval
+            ? $this->fromApproval($record, $approval)
+            : $this->fromRecord($record);
+
+        return [
+            'signatories' => $signatories,
+            'certifications' => self::CERTIFICATIONS,
+            'legend' => $this->legend($record, $quarter),
+            'verify_url' => $url,
+            'qr_svg_base64' => base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url)),
+            'has_signature' => $hasSignature,
+        ];
+    }
+
+    /**
+     * The quarter's own submission, but only while it still stands: in review, or approved and still
+     * locked. A returned/withdrawn submission, or an approved one that was since unlocked for
+     * correction, prints as an unsigned template (its signatures are an audit trail, not a signoff).
+     * Records backfilled from the old record-level flow keep printing from the record's own columns.
+     */
+    private function approvalFor(ClassRecordQuarter $quarter): ?Approval
+    {
+        $a = Approval::where('class_record_id', $quarter->class_record_id)->where('quarter', $quarter->quarter)
+            ->where('type', Approval::TYPE_SUBMISSION)->orderByDesc('cycle')->first();
+
+        if (! $a || $a->legacy_record_signoff || ! $quarter->is_locked) {
+            return null;
+        }
+
+        return in_array($a->status, [...Approval::OPEN_STATUSES, Approval::STATUS_APPROVED], true) ? $a : null;
+    }
+
+    /** @return array{0: array, 1: bool, 2: string} signatories, has_signature, verify url */
+    private function fromApproval(ClassRecord $record, Approval $a): array
+    {
+        $teacher = $record->teacher_id ? User::find($record->teacher_id) : null;
+        $sigs = DigitalSignature::where('signable_type', Approval::class)->where('signable_id', $a->id)
+            ->with('signer')->orderBy('signed_at')->get()
+            ->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
+        $teacherSig = $sigs->get(ClassRecordSignoffService::STAGE_TEACHER);
+        $auhSig = $a->auh_at ? $sigs->get(ClassRecordSignoffService::STAGE_AUH) : null;
+        $acidaaSig = $a->acidaa_at ? $sigs->get(ClassRecordSignoffService::STAGE_ACIDAA) : null;
+        $cidSig = $a->cid_at ? $sigs->get(ClassRecordSignoffService::STAGE_CID) : null;
+        $approved = $a->status === Approval::STATUS_APPROVED;
+
+        $cidHolder = $a->cidBy ?? User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))
+            ->where('status', '<>', 'inactive')->first();
+        $hasAcidaa = $a->acidaa_user_id !== null || $a->acidaa_at !== null;
+
+        $signatories = [
+            $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, [
+                ['Date submitted:', $a->requested_at],
+            ]),
+            $this->row('auh', 'Checked by:', $this->signoff->auhPosition($record), $auhSig, $a->auhBy ?? $a->auhUser, [
+                ['Date received:', $a->requested_at],
+                ['Date checked:', $a->auh_at],
+            ]),
+        ];
+        if ($hasAcidaa) {
+            $signatories[] = $this->row('acidaa', 'Checked by:', 'Assistant CID Chief for Academic Affairs', $acidaaSig, $a->acidaaBy ?? $a->acidaaUser, [
+                ['Date received:', $a->auh_at],
+                ['Date checked:', $a->acidaa_at],
+            ]);
+        }
+        $signatories[] = $this->row('cid', 'Checked by:', 'Curriculum and Instruction Division Chief', $cidSig, $cidHolder, [
+            ['Date received:', $hasAcidaa ? $a->acidaa_at : $a->auh_at],
+            ['Date checked:', $a->cid_at],
+        ]);
+        if (! $approved) {
+            foreach ($signatories as $i => $row) {
+                $signatories[$i]['pending'] = $row['key'] !== 'prepared' && ! $row['signed'];
+            }
+        }
+
+        return [
+            $signatories,
+            $teacherSig !== null || $auhSig !== null || $acidaaSig !== null || $cidSig !== null,
+            route('document.verify.doc', ['type' => 'class-record-quarter', 'id' => $a->id]),
+        ];
+    }
+
+    /** Record-level signoff (data from before per-quarter approval, or a never-submitted quarter). */
+    private function fromRecord(ClassRecord $record): array
     {
         // Always the full teacher row: callers (e.g. the PDF controller) may have eager-loaded a
         // column-restricted `teacher:id,name,position`, which has no office_id or titles.
@@ -79,13 +165,11 @@ class ClassRecordFooterBuilder
 
         $url = route('document.verify.doc', ['type' => 'class-record', 'id' => $record->id]);
 
+
         return [
-            'signatories' => $signatories,
-            'certifications' => self::CERTIFICATIONS,
-            'legend' => $this->legend($record, $quarter),
-            'verify_url' => $url,
-            'qr_svg_base64' => base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url)),
-            'has_signature' => $teacherSig !== null || $auhSig !== null || $acidaaSig !== null || $cidSig !== null,
+            $signatories,
+            $teacherSig !== null || $auhSig !== null || $acidaaSig !== null || $cidSig !== null,
+            $url,
         ];
     }
 
@@ -99,6 +183,7 @@ class ClassRecordFooterBuilder
             'name' => $person ? mb_strtoupper($this->names->formal($person)) : '',
             'position' => $position,
             'signed' => $sig !== null,
+            'pending' => false,
             'signature_uri' => $sig?->signer ? $this->signatures->getSignatureDataUri($sig->signer) : null,
             'signed_at' => $sig?->signed_at?->timezone('Asia/Manila')->format('F j, Y'),
             'dates' => array_map(fn ($d) => [

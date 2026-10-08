@@ -135,9 +135,10 @@ class ClassRecordMonitorTest extends TestCase
             ->putJson(route('class-records.update', $record->id), ['grading_option_id' => $this->option->id])
             ->assertForbidden();
 
+        // The record-level "check" endpoint is retired: with nothing open to approve it says so.
         $this->actingAs($cid)
             ->postJson(route('class-records.check', $record->id))
-            ->assertForbidden();
+            ->assertStatus(410);
     }
 
     public function test_cid_chief_can_view_scores_attendance_and_ila_endpoints(): void
