@@ -367,6 +367,20 @@ class QuarterApprovalService
         return $a->isOpen() && $this->stageEnteredAt($a)->lte(now()->subDays(5));
     }
 
+    /** An open approval whose current stage has nobody able to act on it (no approver, or they are inactive). */
+    public function isStranded(Approval $a): bool
+    {
+        if (! $a->isOpen()) {
+            return false;
+        }
+        if ($a->status === Approval::STATUS_AWAITING_CID) {
+            return ! User::whereHas('roles', fn ($q) => $q->where('name', 'CID Chief'))->where('status', '<>', 'inactive')->exists();
+        }
+        $approverId = $a->status === Approval::STATUS_AWAITING_AUH ? $a->auh_user_id : $a->acidaa_user_id;
+
+        return ! $approverId || ! User::whereKey($approverId)->where('status', '<>', 'inactive')->exists();
+    }
+
     /** @return string draft|awaiting_*|approved|returned|unlock_pending|reopened */
     private function deriveState(?Approval $latestSubmission, bool $unlockOpen, bool $locked): string
     {

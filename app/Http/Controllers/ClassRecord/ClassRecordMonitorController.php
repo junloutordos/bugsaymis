@@ -4,9 +4,12 @@ namespace App\Http\Controllers\ClassRecord;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\ClassRecordQuarterApproval;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
+use App\Services\ClassRecord\QuarterApprovalService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,6 +38,7 @@ class ClassRecordMonitorController extends Controller
                 'stats' => $this->emptyStats(),
                 'rows' => [],
                 'isCidChief' => $this->monitorScope->isCidChiefOrAdmin(Auth::user()),
+                'remindersLastRun' => Cache::get('class-records.reminders.last-run'),
             ]);
         }
 
@@ -61,7 +65,15 @@ class ClassRecordMonitorController extends Controller
             ->get(['id', 'teacher_id', 'subject_id', 'section_id', 'status', 'checked_at', 'category_label'])
             ->groupBy(fn ($r) => "{$r->teacher_id}_{$r->subject_id}_{$r->section_id}");
 
-        $rows = $assignments->map(function (LoadAssignment $la) use ($recordsByPair) {
+        $approvals = app(QuarterApprovalService::class);
+        $states = $approvals->stateMap($recordsByPair->flatten());
+        $openByRecord = ClassRecordQuarterApproval::open()
+            ->whereIn('class_record_id', $recordsByPair->flatten()->pluck('id'))->get()->groupBy('class_record_id');
+        // Display precedence when one pairing has several category records: the most advanced state wins.
+        $stateRank = ['draft' => 0, 'returned' => 1, 'reopened' => 1, 'unlock_pending' => 2, 'awaiting_auh' => 3,
+            'awaiting_acidaa' => 4, 'awaiting_cid' => 5, 'approved' => 6];
+
+        $rows = $assignments->map(function (LoadAssignment $la) use ($recordsByPair, $states, $openByRecord, $stateRank, $approvals) {
             $key = "{$la->user_id}_{$la->subject_id}_{$la->section_id}";
             $records = $recordsByPair->get($key, collect());
             // A subject can be split into multiple category-labeled records
@@ -74,6 +86,13 @@ class ClassRecordMonitorController extends Controller
             $sectionLabel = $la->section?->sectionname
                 ?? ($grade === 0 ? 'Grades 11–12 — Cross-section' : "Grade {$grade} — Cross-section");
 
+            $quarters = [];
+            foreach ([1, 2, 3, 4] as $q) {
+                $quarters[$q] = $records->map(fn ($r) => $states[$r->id][$q] ?? 'draft')
+                    ->sortByDesc(fn ($st) => $stateRank[$st] ?? 0)->first() ?? 'draft';
+            }
+            $open = $records->flatMap(fn ($r) => $openByRecord->get($r->id, collect()));
+
             return [
                 'teacher_id' => $la->user_id,
                 'teacher_name' => $la->faculty?->name,
@@ -82,6 +101,9 @@ class ClassRecordMonitorController extends Controller
                 'status' => $best?->status ?? 'not_created',
                 'class_record_id' => $best?->id,
                 'record_count' => $records->count(),
+                'quarters' => $quarters,
+                'overdue' => $open->contains(fn ($a) => $approvals->isOverdue($a)),
+                'stranded' => $open->contains(fn ($a) => $approvals->isStranded($a)),
             ];
         })->values();
 
@@ -99,6 +121,7 @@ class ClassRecordMonitorController extends Controller
             'stats' => $stats,
             'rows' => $rows,
             'isCidChief' => $this->monitorScope->isCidChiefOrAdmin(Auth::user()),
+            'remindersLastRun' => Cache::get('class-records.reminders.last-run'),
         ]);
     }
 

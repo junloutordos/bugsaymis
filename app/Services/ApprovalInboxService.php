@@ -836,7 +836,7 @@ class ApprovalInboxService
             'sections' => $sections,
             'stats' => $record ? $svc->quarterStats($record, $a->quarter) : null,
             'timeline' => $svc->timelineFor($a),
-            'overdue' => false,
+            'overdue' => $svc->isOverdue($a),
         ];
     }
 

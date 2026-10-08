@@ -20,6 +20,7 @@ const props = defineProps({
   stats: { type: Object, required: true },
   rows: { type: Array, default: () => [] },
   isCidChief: { type: Boolean, default: false },
+  remindersLastRun: { type: String, default: null },
 })
 
 const STATUS_LABEL = {
@@ -35,6 +36,33 @@ const STATUS_COLOR = {
   checked: 'green',
 }
 
+const QUARTER_DOT = {
+  draft:           ['bg-slate-100 text-slate-500', 'Draft'],
+  awaiting_auh:    ['bg-warning-500 text-white', 'In review (Academic Unit Head)'],
+  awaiting_acidaa: ['bg-warning-500 text-white', 'In review (Assistant CID Chief)'],
+  awaiting_cid:    ['bg-warning-500 text-white', 'In review (CID Chief)'],
+  approved:        ['bg-success-500 text-white', 'Approved and locked'],
+  returned:        ['bg-danger-500 text-white', 'Returned for correction'],
+  unlock_pending:  ['bg-warning-500 text-white ring-2 ring-warning-200', 'Unlock requested'],
+  reopened:        ['bg-indigo-100 text-indigo-700', 'Reopened'],
+}
+const dotClass = (state) => (QUARTER_DOT[state] ?? QUARTER_DOT.draft)[0]
+const dotTitle = (q, state) => `Quarter ${q}: ${(QUARTER_DOT[state] ?? QUARTER_DOT.draft)[1]}`
+
+const overdueCount = computed(() => props.rows.filter(r => r.overdue).length)
+const strandedCount = computed(() => props.rows.filter(r => r.stranded).length)
+
+// The reminder command runs daily; more than ~36 hours of silence means it has stopped.
+const remindersState = computed(() => {
+  if (!props.remindersLastRun) return { ok: false, text: 'Approval reminders have not run yet.' }
+  const last = new Date(props.remindersLastRun)
+  const hours = (Date.now() - last.getTime()) / 36e5
+  const when = last.toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return hours > 36
+    ? { ok: false, text: `Approval reminders last ran ${when} — they may have stopped.` }
+    : { ok: true, text: `Approval reminders last ran ${when}.` }
+})
+
 const completionPct = computed(() => {
   if (!props.stats.total_assignments) return 0
   return Math.round((props.stats.created / props.stats.total_assignments) * 100)
@@ -45,7 +73,11 @@ const search = ref('')
 
 const filtered = computed(() => {
   let rows = props.rows
-  if (statusFilter.value !== 'all') {
+  if (statusFilter.value === 'overdue') {
+    rows = rows.filter(r => r.overdue)
+  } else if (statusFilter.value === 'stranded') {
+    rows = rows.filter(r => r.stranded)
+  } else if (statusFilter.value !== 'all') {
     rows = rows.filter(r => r.status === statusFilter.value)
   }
   const q = search.value.trim().toLowerCase()
@@ -80,6 +112,19 @@ function viewRecord(row) {
     </div>
 
     <div v-else class="space-y-5">
+      <!-- Reminder health + approvals that need attention -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span :class="['rounded-full px-2.5 py-1 font-medium', remindersState.ok ? 'bg-slate-100 text-slate-600' : 'bg-danger-50 text-danger-600']">
+          {{ remindersState.text }}
+        </span>
+        <button v-if="overdueCount" type="button" class="rounded-full bg-danger-50 px-2.5 py-1 font-medium text-danger-600 hover:bg-danger-100" @click="statusFilter = 'overdue'">
+          {{ overdueCount }} overdue approval{{ overdueCount === 1 ? '' : 's' }}
+        </button>
+        <button v-if="strandedCount" type="button" class="rounded-full bg-warning-50 px-2.5 py-1 font-medium text-warning-700 hover:bg-warning-100" @click="statusFilter = 'stranded'">
+          {{ strandedCount }} with no one to approve
+        </button>
+      </div>
+
       <!-- Stat cards -->
       <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <AppCard class="p-4">
@@ -138,17 +183,20 @@ function viewRecord(row) {
               <option value="draft">Draft</option>
               <option value="submitted">Submitted</option>
               <option value="checked">Checked</option>
+              <option value="overdue">Overdue approvals</option>
+              <option value="stranded">No approver available</option>
             </select>
           </div>
         </div>
 
-        <AppTable :is-empty="!filtered.length" :skeleton-cols="5">
+        <AppTable :is-empty="!filtered.length" :skeleton-cols="6">
           <template #head>
             <tr>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Teacher</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Subject</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Section</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Quarters</th>
               <th class="px-4 py-3"></th>
             </tr>
           </template>
@@ -158,6 +206,14 @@ function viewRecord(row) {
             <td class="px-4 py-3 text-slate-600">{{ r.section_label ?? '—' }}</td>
             <td class="px-4 py-3">
               <AppBadge :color="STATUS_COLOR[r.status]">{{ STATUS_LABEL[r.status] }}</AppBadge>
+              <AppBadge v-if="r.overdue" color="red" class="ml-1">Overdue</AppBadge>
+              <AppBadge v-if="r.stranded" color="amber" class="ml-1">No approver</AppBadge>
+            </td>
+            <td class="px-4 py-3">
+              <div v-if="r.quarters" class="flex items-center gap-1">
+                <span v-for="q in [1,2,3,4]" :key="q" :title="dotTitle(q, r.quarters[q])"
+                  :class="['inline-flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold', dotClass(r.quarters[q])]">Q{{ q }}</span>
+              </div>
             </td>
             <td class="px-4 py-3 text-right">
               <button v-if="r.class_record_id" @click="viewRecord(r)"
