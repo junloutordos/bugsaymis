@@ -347,21 +347,6 @@ class ClassRecordSignoffTest extends TestCase
         $this->actingAs($this->adminUser())->postJson(route('class-records.check', $record->id))->assertStatus(422);
     }
 
-    public function test_page_exposes_signoff_state_for_the_viewer(): void
-    {
-        $teacher = User::factory()->create();
-        $auh = $this->unitHeadFor($teacher);
-        $record = $this->makeRecord($teacher, status: 'submitted');
-
-        $this->actingAs($auh)->get(route('class-records.page.show', $record->id))
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->where('signoff.stage', 'awaiting_auh')
-                ->where('signoff.canAuhCheck', true)
-                ->where('signoff.canFinalCheck', false)
-                ->where('hasPin', false));
-    }
-
     public function test_an_admin_or_cid_chief_heading_an_unrelated_office_cannot_auh_check_outside_their_unit(): void
     {
         $teacher = User::factory()->create();

@@ -10,7 +10,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppTabs from '@/Components/AppTabs.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
-import { usePinConfirm } from '@/Composables/usePinConfirm.js'
+import { useQuarterApproval } from '@/Composables/useQuarterApproval.js'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { isWithinScheduledWeek, watCountsFromCalendarDays } from '@/Utils/ClassRecord/watUtils.js'
 import Swal from 'sweetalert2'
@@ -38,6 +38,11 @@ import AttendanceGrid from './components/AttendanceGrid.vue'
 import IlaGrid from './components/IlaGrid.vue'
 import SectionAssessmentCalendar from './components/SectionAssessmentCalendar.vue'
 import GradingOptionDetails from './components/GradingOptionDetails.vue'
+import QuarterApprovalPanel from './components/QuarterApprovalPanel.vue'
+import QuarterStatusChip from './components/QuarterStatusChip.vue'
+import SubmitQuarterModal from './components/SubmitQuarterModal.vue'
+import UnlockRequestModal from './components/UnlockRequestModal.vue'
+import ReturnReasonModal from './components/ReturnReasonModal.vue'
 import { adjectivalColor, fmtGE } from '@/Utils/ClassRecord/gradeUtils.js'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
@@ -48,7 +53,7 @@ const props = defineProps({
   isAdmin:            { type: Boolean, default: false },
   isMonitorView:      { type: Boolean, default: false },
   hasPin:             { type: Boolean, default: false },
-  signoff:            { type: Object,  default: () => ({ stage: 'draft', auhPosition: 'Academic Unit Head', canAuhCheck: false, canAcidaaCheck: false, canFinalCheck: false }) },
+  panel:              { type: Object,  default: () => ({ has_pin: false, quarters: {} }) },
   gradingOptions:     { type: Array, default: () => [] },
   stanineLookup:      { type: Array, default: () => [] },
   gradingScheme:      { type: String, default: 'legacy' },
@@ -62,15 +67,6 @@ const props = defineProps({
 })
 
 const page = usePage()
-
-// ── Status badge ──────────────────────────────────────────────────────────────
-function statusBadge(status) {
-  return {
-    draft:     'slate',
-    submitted: 'blue',
-    checked:   'green',
-  }[status] ?? 'slate'
-}
 
 function hostQuiz(quiz) {
   if (quiz.question_count === 0) {
@@ -1084,69 +1080,85 @@ function openFinalGrades() {
   }
 }
 
-// ── Quarter lock / unlock ─────────────────────────────────────────────────────
-async function lockQuarter() {
-  const confirmed = await confirmAction({
-    title: `Lock Quarter ${activeQuarter.value}?`,
-    text: 'Score entry will be disabled after locking. Admins can unlock it.',
-    confirmText: 'Lock',
+// ── Quarter approval (submit → AUH → ACIDAA → CID Chief, lock, unlock) ─────────
+const approval = useQuarterApproval(props.classRecord.id)
+const panelQuarter = computed(() => props.panel.quarters?.[activeQuarter.value] ?? null)
+const scoreGridRef = ref(null)
+
+const showSubmitModal = ref(false)
+const showUnlockModal = ref(false)
+const unlockMode = ref('request')
+const showReturnModal = ref(false)
+const approvePin = ref({ show: false, loading: false, error: '' })
+
+// Later quarters that are locked reopen together with this one (server enforces the same rule).
+const alsoReopens = computed(() =>
+  [1, 2, 3, 4].filter(n => n > activeQuarter.value && props.panel.quarters?.[n]?.is_locked)
+)
+
+function stateOf(n) {
+  return props.panel.quarters?.[n]?.state ?? 'draft'
+}
+
+function openSubmit() {
+  approval.error.value = ''
+  showSubmitModal.value = true
+}
+
+async function confirmSubmit(pin) {
+  // Unsaved scores are not part of what the approvers will see — flush them first.
+  const saved = await (scoreGridRef.value?.flushPendingScores?.() ?? true)
+  if (saved === false) {
+    approval.error.value = 'Some scores have not been saved yet. Wait for "Saved ✓" in the score grid, then try again.'
+    return
+  }
+  if (await approval.submit(activeQuarter.value, pin)) showSubmitModal.value = false
+}
+
+async function withdrawSubmission() {
+  const ok = await confirmAction({
+    title: `Withdraw Quarter ${activeQuarter.value}?`,
+    text: 'The quarter unlocks again so you can keep editing. Nobody has signed it yet.',
+    confirmText: 'Withdraw',
   })
-  if (!confirmed) return
-
-  try {
-    await axios.post(route('class-records.quarters.lock', { classRecord: props.classRecord.id, q: activeQuarter.value }))
-    router.reload({ only: ['classRecord'] })
-  } catch (err) {
-    showError(err, { fallback: 'Failed to lock quarter.' })
-  }
+  if (!ok) return
+  const result = await approval.cancel(panelQuarter.value.open_approval_id)
+  if (!result) showError({ response: { data: { message: approval.error.value } } }, { fallback: 'Could not withdraw.' })
 }
 
-async function unlockQuarter() {
-  try {
-    await axios.post(route('class-records.quarters.unlock', { classRecord: props.classRecord.id, q: activeQuarter.value }))
-    router.reload({ only: ['classRecord'] })
-  } catch (err) {
-    showError(err, { fallback: 'Failed to unlock quarter.' })
-  }
+function openUnlock(mode) {
+  unlockMode.value = mode
+  approval.error.value = ''
+  showUnlockModal.value = true
 }
 
-// ── Workflow: submit / check ──────────────────────────────────────────────────
-const { showPinModal, requestPin, confirmPin, cancelPin } = usePinConfirm()
-const signing = ref(false)
-
-// Every sign-off asks for the signer's PIN (if they have one) and posts it with the action.
-async function postSignoff(routeName, pin, failMessage) {
-  signing.value = true
-  try {
-    await axios.post(route(routeName, props.classRecord.id), { pin })
-    router.reload()
-  } catch (err) {
-    Swal.fire('Error', err.response?.data?.errors?.pin?.[0] ?? err.response?.data?.message ?? failMessage, 'error')
-  } finally {
-    signing.value = false
-  }
+async function confirmUnlock({ reason, pin }) {
+  const q = activeQuarter.value
+  const done = unlockMode.value === 'emergency'
+    ? await approval.emergencyUnlock(q, reason, pin)
+    : await approval.requestUnlock(q, reason, pin)
+  if (done) showUnlockModal.value = false
 }
 
-async function submitRecord() {
-  const confirmed = await confirmAction({
-    title: 'Submit for Review?',
-    text: `The class record will be signed, locked for editing, and sent to the ${props.signoff.auhPosition} for review.`,
-    confirmText: 'Yes, Submit',
-  })
-  if (!confirmed) return
-  requestPin((pin) => postSignoff('class-records.submit', pin, 'Failed to submit.'))
+function openApprove() {
+  approvePin.value = { show: true, loading: false, error: '' }
 }
 
-function checkAsUnitHead() {
-  requestPin((pin) => postSignoff('class-records.check-auh', pin, `Failed to check as ${props.signoff.auhPosition}.`))
+async function confirmApprove(pin) {
+  approvePin.value.loading = true
+  const done = await approval.approve(panelQuarter.value.open_approval_id, pin)
+  approvePin.value.loading = false
+  if (done) approvePin.value.show = false
+  else approvePin.value.error = approval.error.value
 }
 
-function checkAsAcidaa() {
-  requestPin((pin) => postSignoff('class-records.check-acidaa', pin, 'Failed to check as Assistant CID Chief for Academic Affairs.'))
+function openReturn() {
+  approval.error.value = ''
+  showReturnModal.value = true
 }
 
-function checkRecord() {
-  requestPin((pin) => postSignoff('class-records.check', pin, 'Failed to mark as checked.'))
+async function confirmReturn(reason) {
+  if (await approval.returnTo(panelQuarter.value.open_approval_id, reason)) showReturnModal.value = false
 }
 
 // Print = the same server-rendered PDF, sent to the browser's print dialog via a hidden same-origin iframe.
@@ -1301,30 +1313,12 @@ async function saveQuarterOption() {
           { label: classRecord.display_name },
         ]">
         <template #actions>
-          <AppBadge :color="statusBadge(classRecord.status)">
-            {{ classRecord.status === 'checked' ? 'Checked ✓' : classRecord.status.charAt(0).toUpperCase() + classRecord.status.slice(1) }}
-          </AppBadge>
           <AppButton v-if="classRecord.can_change_grading_option" variant="secondary" @click="openChangeGradingOptionModal">
             <Cog6ToothIcon class="h-4 w-4" /> Change Grading Option
           </AppButton>
           <AppButton variant="secondary" as="a" :href="route('class-records.export', classRecord.id)">
             <ArrowDownTrayIcon class="h-4 w-4" /> Export All
           </AppButton>
-          <AppButton v-if="classRecord.status === 'draft' && isCurrentSY && !isMonitorView" :disabled="signing" @click="submitRecord">
-            Submit for Review
-          </AppButton>
-          <AppButton v-if="signoff.canAuhCheck" variant="success" :disabled="signing" @click="checkAsUnitHead">
-            <CheckCircleIcon class="h-4 w-4" /> Check as {{ signoff.auhPosition }}
-          </AppButton>
-          <AppButton v-if="signoff.canAcidaaCheck" variant="success" :disabled="signing" @click="checkAsAcidaa">
-            <CheckCircleIcon class="h-4 w-4" /> Check as Assistant CID Chief for Academic Affairs
-          </AppButton>
-          <AppButton v-if="signoff.canFinalCheck" variant="success" :disabled="signing" @click="checkRecord">
-            <CheckCircleIcon class="h-4 w-4" /> Mark as Checked
-          </AppButton>
-          <AppBadge v-if="signoff.stage === 'awaiting_auh'" color="amber">Awaiting {{ signoff.auhPosition }}</AppBadge>
-          <AppBadge v-else-if="signoff.stage === 'awaiting_acidaa'" color="amber">Awaiting Assistant CID Chief for Academic Affairs</AppBadge>
-          <AppBadge v-else-if="signoff.stage === 'awaiting_cid'" color="amber">Awaiting CID Chief</AppBadge>
         </template>
       </AppPageHeader>
 
@@ -1368,8 +1362,7 @@ async function saveQuarterOption() {
                 : 'border-transparent text-slate-500 hover:text-slate-700',
             ]">
             Quarter {{ q }}
-            <span v-if="classRecord.quarters?.find(qt => qt.quarter === q)?.is_locked"
-              class="ml-1.5 inline-flex"><LockClosedIcon class="h-3 w-3 text-amber-500" /></span>
+            <span class="ml-2 inline-flex items-center align-middle"><QuarterStatusChip variant="dot" :state="stateOf(q)" /></span>
           </button>
           <button
             @click="openFinalGrades"
@@ -1387,6 +1380,16 @@ async function saveQuarterOption() {
         </div>
 
         <template v-if="!showFinalGrades">
+        <QuarterApprovalPanel
+          v-if="panelQuarter"
+          :quarter="panelQuarter"
+          :read-only="!isCurrentSY"
+          @submit="openSubmit"
+          @withdraw="withdrawSubmission"
+          @request-unlock="openUnlock('request')"
+          @emergency-unlock="openUnlock('emergency')"
+          @approve="openApprove"
+          @return="openReturn" />
         <!-- Quarter export buttons -->
         <div class="flex justify-end gap-1 px-4 pt-2">
           <a :href="route('class-records.quarters.export', { classRecord: classRecord.id, q: activeQuarter })"
@@ -1452,18 +1455,10 @@ async function saveQuarterOption() {
                 @click="showSectionCalendar = true">
                 <CalendarDaysIcon class="h-3.5 w-3.5" /> {{ pendingAssessmentCategories.length ? 'Schedule via Calendar' : 'View Section Calendar' }}
               </AppButton>
-              <template v-if="!isReadOnly">
-                <AppButton v-if="!isLocked" variant="warning" size="sm" @click="lockQuarter">
-                  <LockClosedIcon class="h-3.5 w-3.5" /> Lock Quarter
-                </AppButton>
-                <AppButton v-if="isLocked && isAdmin" variant="secondary" size="sm" @click="unlockQuarter">
-                  <LockOpenIcon class="h-3.5 w-3.5" /> Unlock
-                </AppButton>
-                <AppBadge v-if="isLocked && !isAdmin" color="amber">
-                  <span class="inline-flex items-center gap-1"><LockClosedIcon class="h-3 w-3" /> Locked</span>
-                </AppBadge>
-              </template>
-              <AppBadge v-else color="amber">
+              <AppBadge v-if="isLocked && isCurrentSY" color="amber">
+                <span class="inline-flex items-center gap-1"><LockClosedIcon class="h-3 w-3" /> Locked</span>
+              </AppBadge>
+              <AppBadge v-else-if="!isCurrentSY" color="amber">
                 <span class="inline-flex items-center gap-1"><LockClosedIcon class="h-3 w-3" /> Past School Year</span>
               </AppBadge>
             </div>
@@ -1653,6 +1648,7 @@ async function saveQuarterOption() {
         <!-- ── Scores & Grades sub-tab ───────────────────────────────────── -->
         <div v-if="activeSubTab === 'scores'" class="p-5">
           <ScoreGrid
+            ref="scoreGridRef"
             :class-record-id="classRecord.id"
             :quarter-number="activeQuarter"
             :quarter-data="currentQuarterData"
@@ -1994,15 +1990,44 @@ async function saveQuarterOption() {
     </template>
   </AppModal>
 
-  <!-- Sign-off PIN (submit / AUH check / final check) -->
+  <!-- Approve & sign (approver) -->
   <DigitalSignaturePin
-    :show="showPinModal"
-    :has-pin="hasPin"
-    :loading="signing"
-    confirm-label="Sign & Continue"
-    @confirm="confirmPin"
-    @cancel="cancelPin"
+    :show="approvePin.show"
+    :has-pin="panel.has_pin"
+    :loading="approvePin.loading"
+    :server-error="approvePin.error"
+    confirm-label="Sign and approve"
+    @confirm="confirmApprove"
+    @cancel="approvePin.show = false"
   />
+
+  <SubmitQuarterModal
+    :show="showSubmitModal"
+    :quarter="activeQuarter"
+    :stats="panelQuarter?.stats ?? {}"
+    :has-pin="panel.has_pin"
+    :busy="approval.busy.value"
+    :error="approval.error.value"
+    @close="showSubmitModal = false"
+    @confirm="confirmSubmit" />
+
+  <UnlockRequestModal
+    :show="showUnlockModal"
+    :quarter="activeQuarter"
+    :also-reopens="alsoReopens"
+    :mode="unlockMode"
+    :has-pin="panel.has_pin"
+    :busy="approval.busy.value"
+    :error="approval.error.value"
+    @close="showUnlockModal = false"
+    @confirm="confirmUnlock" />
+
+  <ReturnReasonModal
+    :show="showReturnModal"
+    :busy="approval.busy.value"
+    :error="approval.error.value"
+    @close="showReturnModal = false"
+    @confirm="confirmReturn" />
 
   <!-- Section assessment calendar -->
   <SectionAssessmentCalendar

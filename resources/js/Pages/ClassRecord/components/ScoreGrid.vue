@@ -10,12 +10,9 @@ import {
 } from '@/Utils/ClassRecord/gradeUtils.js'
 import ManageStudentsModal from './ManageStudentsModal.vue'
 import AppButton from '@/Components/AppButton.vue'
-import { confirmAction } from '@/Composables/useConfirm.js'
 import { sessionExpired } from '@/Composables/useSession.js'
 import { LockClosedIcon, UsersIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
-import { useErrorHandler } from '@/Composables/useErrorHandler'
 
-const { showError } = useErrorHandler()
 
 const props = defineProps({
   classRecordId:   { type: Number,  required: true },
@@ -460,35 +457,13 @@ function onKeydown(e, studentIdx, assessmentIdx) {
   // Tab is handled by browser naturally
 }
 
-// ── Quarter lock ──────────────────────────────────────────────────────────────
-
-const locking = ref(false)
-
-async function lockQuarter() {
-  const confirmed = await confirmAction({
-    title: `Lock Quarter ${props.quarterNumber}?`,
-    text: 'Score entry will be disabled. Administrators can unlock it.',
-    confirmText: 'Yes, Lock',
-  })
-  if (!confirmed) return
-
-  locking.value = true
-  try {
-    await flushSave()
-    if (dirtyKeys.value.size) {
-      Swal.fire('Error', 'Some scores could not be saved yet — fix the connection issue above and try locking again once "Saved ✓" shows.', 'error')
-      return
-    }
-    await axios.post(
-      route('class-records.quarters.lock', { classRecord: props.classRecordId, q: props.quarterNumber })
-    )
-    emit('reload')
-  } catch (err) {
-    showError(err, { fallback: 'Failed to lock.' })
-  } finally {
-    locking.value = false
-  }
+// Called by the record page before a quarter is submitted: write any unsaved scores now.
+// Resolves false when something could not be saved, so the submission is held back.
+async function flushPendingScores() {
+  await flushSave()
+  return dirtyKeys.value.size === 0
 }
+defineExpose({ flushPendingScores })
 
 // ── Student management modal ──────────────────────────────────────────────────
 
@@ -569,7 +544,7 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
     <div v-if="isLocked"
       class="flex items-center gap-2 bg-warning-50 border border-warning-100 text-warning-700 rounded-lg px-4 py-2.5 text-sm">
       <LockClosedIcon class="h-4 w-4 shrink-0" />
-      This quarter is locked. Unlock it (admin only) to allow score changes.
+      This quarter is submitted or approved, so scores are read-only. To change them, request an unlock above.
     </div>
 
     <!-- Loading -->
@@ -844,14 +819,6 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
           <span class="text-slate-400">({{ ((count / classStats.count) * 100).toFixed(0) }}%)</span>
         </div>
       </div>
-    </div>
-
-    <!-- Lock button -->
-    <div v-if="!isLocked && students.length && allAssessments.length" class="flex justify-end">
-      <AppButton variant="warning" :loading="locking" @click="lockQuarter">
-        <LockClosedIcon v-if="!locking" class="h-4 w-4" />
-        {{ locking ? 'Locking…' : `Lock Quarter ${quarterNumber}` }}
-      </AppButton>
     </div>
 
   </div>

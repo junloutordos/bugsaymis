@@ -284,13 +284,6 @@ class ClassRecordPageController extends Controller
             'isMonitorView' => $isMonitorView,
             'hasPin' => ! empty($user->signature_pin),
             'panel' => app(\App\Services\ClassRecord\QuarterApprovalService::class)->panel($classRecord, $user),
-            'signoff' => [
-                'stage' => $this->signoff->stage($classRecord),
-                'auhPosition' => $this->signoff->auhPosition($classRecord),
-                'canAuhCheck' => $this->signoff->canAuhCheck($classRecord, $user),
-                'canAcidaaCheck' => $this->signoff->canAcidaaCheck($classRecord, $user),
-                'canFinalCheck' => $this->signoff->canFinalCheck($classRecord, $user),
-            ],
             'gradingOptions' => $classRecord->subject
                 ? $this->optionScope->selectableForSubject($classRecord->subject, Auth::user())
                 : GradingOption::with('categories')
