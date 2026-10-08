@@ -410,6 +410,7 @@ class QuarterApprovalService
                 'open_approval_id' => $open?->id,
                 'returned_reason' => $state === 'returned' ? $sub->reason : null,
                 'unlock' => $openUnlock ? ['id' => $openUnlock->id, 'reason' => $openUnlock->reason, 'cascade' => $openUnlock->cascade_quarters ?? [], 'status' => $openUnlock->status] : null,
+                'stats' => $this->quarterStats($record, $q),
                 'timeline' => $show ? $this->timelineFromSigs($show, $sigs->get($show->id, collect())) : [],
                 'history' => $qRows->sortByDesc('id')->values()->map(fn ($r) => [
                     'cycle' => $r->cycle, 'type' => $r->type, 'status' => $r->status,
@@ -419,6 +420,32 @@ class QuarterApprovalService
         }
 
         return ['has_pin' => ! empty($user->signature_pin), 'quarters' => $out];
+    }
+
+    /** Headcount and score-entry completeness for one quarter (graded assessments x active students). */
+    public function quarterStats(ClassRecord $record, int $quarter): array
+    {
+        $empty = ['enrolled' => 0, 'assessments' => 0, 'expected_scores' => 0, 'entered_scores' => 0, 'completeness_pct' => null];
+        $q = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $quarter)->first();
+        if (! $q) {
+            return $empty;
+        }
+
+        $studentIds = \App\Models\ClassRecord\ClassRecordStudent::where('class_record_quarter_id', $q->id)
+            ->where('is_active', true)->pluck('id');
+        $assessmentIds = \App\Models\ClassRecord\ClassRecordAssessment::where('class_record_quarter_id', $q->id)
+            ->where('is_graded', true)->pluck('id');
+        $expected = $studentIds->count() * $assessmentIds->count();
+        $entered = $expected === 0 ? 0 : \App\Models\ClassRecord\ClassRecordScore::whereIn('class_record_assessment_id', $assessmentIds)
+            ->whereIn('class_record_student_id', $studentIds)->whereNotNull('score')->count();
+
+        return [
+            'enrolled' => $studentIds->count(),
+            'assessments' => $assessmentIds->count(),
+            'expected_scores' => $expected,
+            'entered_scores' => $entered,
+            'completeness_pct' => $expected === 0 ? null : (int) round($entered / $expected * 100),
+        ];
     }
 
     /** Signer timeline for one approval (loads its own signatures). Used by the inbox. */

@@ -130,6 +130,39 @@ class QuarterApprovalHttpTest extends TestCase
                 ->where('panel.quarters.1.timeline.2.state', 'skipped'));
     }
 
+    public function test_panel_stats_count_students_assessments_and_entered_scores(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+        $quarter = $this->makeQuarter($record, 1);
+        $studentIds = [];
+        foreach ([1, 2] as $n) {
+            $sid = \Illuminate\Support\Facades\DB::table('students')->insertGetId([
+                'pisaysystemID' => 'PS'.str_pad((string) mt_rand(1, 999999999), 9, '0', STR_PAD_LEFT),
+                'lastname' => "Cruz{$n}", 'firstname' => 'Juan', 'sex' => 'M',
+            ]);
+            $studentIds[] = \App\Models\ClassRecord\ClassRecordStudent::create([
+                'class_record_quarter_id' => $quarter->id, 'student_id' => $sid,
+                'family_name' => "Cruz{$n}", 'given_name' => 'Juan', 'sequence_number' => $n, 'is_active' => true,
+            ])->id;
+        }
+        $assessment = \App\Models\ClassRecord\ClassRecordAssessment::create([
+            'class_record_quarter_id' => $quarter->id, 'grading_category_id' => $this->category->id,
+            'assessment_type' => 'formative', 'is_graded' => true, 'is_major' => false,
+            'assessment_number' => 1, 'title' => 'Quiz 1', 'max_score' => 10, 'sort_order' => 1,
+        ]);
+        \App\Models\ClassRecord\ClassRecordScore::create(['class_record_student_id' => $studentIds[0], 'class_record_assessment_id' => $assessment->id, 'score' => 8]);
+
+        $this->actingAs($teacher)->get(route('class-records.page.show', $record->id))
+            ->assertInertia(fn ($p) => $p
+                ->where('panel.quarters.1.stats.enrolled', 2)
+                ->where('panel.quarters.1.stats.assessments', 1)
+                ->where('panel.quarters.1.stats.expected_scores', 2)
+                ->where('panel.quarters.1.stats.entered_scores', 1)
+                ->where('panel.quarters.1.stats.completeness_pct', 50)
+                ->where('panel.quarters.2.stats.enrolled', 0));
+    }
+
     public function test_old_manual_lock_endpoint_is_gone_and_unlock_is_admin_emergency_only(): void
     {
         $teacher = User::factory()->create();
