@@ -27,6 +27,22 @@ class CoaEmployeeRequestTest extends TestCase
         Storage::fake('s3');
     }
 
+    public function test_seeder_grants_request_to_every_employee_role_but_not_mobile_accounts(): void
+    {
+        foreach (['Staff', 'GSU Head', 'Registrar', 'Parent', 'Student'] as $name) {
+            Role::firstOrCreate(['name' => $name]);
+        }
+
+        $this->seed(\Database\Seeders\AdministrationModulesPermissionSeeder::class);
+
+        $has = fn (string $r) => Role::where('name', $r)->first()->permissions()->where('name', 'coa.request')->exists();
+        $this->assertTrue($has('Staff'));
+        $this->assertTrue($has('GSU Head'));
+        $this->assertTrue($has('Registrar'));
+        $this->assertFalse($has('Parent'));
+        $this->assertFalse($has('Student'));
+    }
+
     public function test_employee_files_a_request_and_ocd_is_notified(): void
     {
         $ocd = $this->ocd();
