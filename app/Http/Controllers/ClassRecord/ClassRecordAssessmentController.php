@@ -549,7 +549,10 @@ class ClassRecordAssessmentController extends Controller
                 ], 422);
             }
 
+            // Clearing a score in the grid leaves a row with score = NULL;
+            // only real scores block removal (the FK cascades the empty rows).
             $blockedIds = ClassRecordScore::whereIn('class_record_assessment_id', $toDeleteIds)
+                ->whereNotNull('score')
                 ->distinct()
                 ->pluck('class_record_assessment_id');
 
