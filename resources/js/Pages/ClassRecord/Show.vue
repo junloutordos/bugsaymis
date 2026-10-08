@@ -1102,6 +1102,12 @@ function stateOf(n) {
   return props.panel.quarters?.[n]?.state ?? 'draft'
 }
 
+const QUARTER_STATE_LABEL = {
+  draft: 'draft', awaiting_auh: 'in review', awaiting_acidaa: 'in review', awaiting_cid: 'in review',
+  returned: 'returned', unlock_pending: 'unlock requested', reopened: 'reopened',
+}
+const unapprovedQuarters = computed(() => [1, 2, 3, 4].filter(n => stateOf(n) !== 'approved'))
+
 function openSubmit() {
   approval.error.value = ''
   showSubmitModal.value = true
@@ -1715,6 +1721,16 @@ async function saveQuarterOption() {
 
         <!-- ── Final Grades tab ──────────────────────────────────────────── -->
         <div v-if="showFinalGrades" class="p-5">
+
+          <!-- Annual grades are only final once every quarter is approved -->
+          <div v-if="unapprovedQuarters.length"
+            class="mb-4 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-sm text-warning-700">
+            <p class="font-medium">These annual grades are provisional.</p>
+            <p class="mt-0.5">
+              {{ unapprovedQuarters.map(n => `Q${n} (${QUARTER_STATE_LABEL[stateOf(n)] ?? 'not approved'})`).join(', ') }}
+              {{ unapprovedQuarters.length === 1 ? 'is' : 'are' }} not approved and locked yet.
+            </p>
+          </div>
 
           <!-- Loading -->
           <div v-if="finalGradesLoading"
