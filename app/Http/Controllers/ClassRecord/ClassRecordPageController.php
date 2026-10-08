@@ -283,6 +283,7 @@ class ClassRecordPageController extends Controller
             'isAdmin' => $this->isAdmin(),
             'isMonitorView' => $isMonitorView,
             'hasPin' => ! empty($user->signature_pin),
+            'panel' => app(\App\Services\ClassRecord\QuarterApprovalService::class)->panel($classRecord, $user),
             'signoff' => [
                 'stage' => $this->signoff->stage($classRecord),
                 'auhPosition' => $this->signoff->auhPosition($classRecord),

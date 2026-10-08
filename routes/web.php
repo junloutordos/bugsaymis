@@ -2840,6 +2840,13 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::post('/class-records/{classRecord}/check',   [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'check'])->name('class-records.check');
     Route::post('/class-records/{classRecord}/check-auh', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'checkAsUnitHead'])->name('class-records.check-auh');
     Route::post('/class-records/{classRecord}/check-acidaa', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'checkAsAcidaa'])->name('class-records.check-acidaa');
+    Route::post('/class-records/{classRecord}/quarters/{q}/approval/submit', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'submit'])->name('class-records.quarters.approval.submit');
+    Route::post('/class-records/{classRecord}/quarters/{q}/approval/request-unlock', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'requestUnlock'])->name('class-records.quarters.approval.request-unlock');
+    Route::post('/class-records/{classRecord}/quarters/{q}/approval/emergency-unlock', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'emergencyUnlock'])->name('class-records.quarters.approval.emergency-unlock');
+    Route::post('/class-record-approvals/{approval}/approve', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'approve'])->name('class-records.quarters.approval.approve');
+    Route::post('/class-record-approvals/{approval}/return', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'return'])->name('class-records.quarters.approval.return');
+    Route::post('/class-record-approvals/{approval}/cancel', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'cancel'])->name('class-records.quarters.approval.cancel');
+    Route::post('/class-record-approvals/{approval}/reassign', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'reassign'])->name('class-records.quarters.approval.reassign');
 
     // Quarter management
     Route::get('/class-records/{classRecord}/quarters/{q}',        [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'show'])->name('class-records.quarters.show');

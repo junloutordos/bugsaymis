@@ -355,6 +355,114 @@ class QuarterApprovalService
         $this->notifier->handoff($a->fresh());
     }
 
+    /** Everything the record page needs about the four quarters, for the viewer. */
+    public function panel(ClassRecord $record, User $user): array
+    {
+        $isTeacher = in_array((int) $user->id, $record->allTeacherIds(), true) || $this->isAdmin($user);
+        $quarters = ClassRecordQuarter::where('class_record_id', $record->id)->get()->keyBy('quarter');
+        $rows = Approval::where('class_record_id', $record->id)
+            ->with(['classRecord', 'requestedBy', 'auhUser', 'acidaaUser', 'auhBy', 'acidaaBy', 'cidBy'])
+            ->orderBy('cycle')->get();
+        $sigs = \App\Models\DigitalSignature::where('signable_type', Approval::class)
+            ->whereIn('signable_id', $rows->pluck('id'))->get()->groupBy('signable_id');
+        $out = [];
+
+        foreach ([1, 2, 3, 4] as $q) {
+            $qRows = $rows->where('quarter', $q);
+            $sub = $qRows->where('type', Approval::TYPE_SUBMISSION)->sortByDesc('cycle')->first();
+            $unlock = $qRows->where('type', Approval::TYPE_UNLOCK)->sortByDesc('id')->first();
+            $openUnlock = $unlock && $unlock->isOpen() ? $unlock : null;
+            $locked = (bool) ($quarters[$q]->is_locked ?? false);
+            $open = $qRows->first(fn ($r) => $r->isOpen());
+            $opens = $this->submitOpensOn($record, $q);
+
+            $state = match (true) {
+                $openUnlock !== null => 'unlock_pending',
+                $sub && $sub->isOpen() => $sub->status,
+                $sub && $sub->status === Approval::STATUS_APPROVED && $locked => 'approved',
+                $sub && $sub->status === Approval::STATUS_APPROVED => 'reopened',
+                $sub && $sub->status === Approval::STATUS_RETURNED => 'returned',
+                default => 'draft',
+            };
+
+            $blocked = match (true) {
+                ! $isTeacher => 'Only the teacher can submit.',
+                ! $record->isCurrentSchoolYear() => 'Past school year — read-only.',
+                $locked || $open !== null => 'Already submitted or locked.',
+                $opens && now()->startOfDay()->lt($opens) => 'Opens on '.$opens->format('F j, Y').'.',
+                default => null,
+            };
+
+            $show = $openUnlock ?? $open ?? $sub;
+            $out[$q] = [
+                'quarter' => $q,
+                'state' => $state,
+                'cycle' => $sub?->cycle,
+                'is_locked' => $locked,
+                'opens_on' => $opens?->toDateString(),
+                'can_submit' => $blocked === null,
+                'submit_blocked_reason' => $blocked,
+                'can_request_unlock' => $isTeacher && $state === 'approved' && $open === null && $record->isCurrentSchoolYear(),
+                'can_emergency_unlock' => $this->isAdmin($user) && $locked && $record->isCurrentSchoolYear(),
+                'can_cancel' => $open !== null && $open->status === Approval::STATUS_AWAITING_AUH && $open->auh_by_id === null
+                    && ((int) $open->requested_by_id === (int) $user->id || $this->isAdmin($user)),
+                'acting_stage' => $open ? $this->actingStage($open, $user) : null,
+                'open_approval_id' => $open?->id,
+                'returned_reason' => $state === 'returned' ? $sub->reason : null,
+                'unlock' => $openUnlock ? ['id' => $openUnlock->id, 'reason' => $openUnlock->reason, 'cascade' => $openUnlock->cascade_quarters ?? [], 'status' => $openUnlock->status] : null,
+                'timeline' => $show ? $this->timelineFromSigs($show, $sigs->get($show->id, collect())) : [],
+                'history' => $qRows->sortByDesc('id')->values()->map(fn ($r) => [
+                    'cycle' => $r->cycle, 'type' => $r->type, 'status' => $r->status,
+                    'at' => ($r->cid_at ?? $r->requested_at)?->toISOString(), 'reason' => $r->reason,
+                ])->all(),
+            ];
+        }
+
+        return ['has_pin' => ! empty($user->signature_pin), 'quarters' => $out];
+    }
+
+    /** Signer timeline for one approval (loads its own signatures). Used by the inbox. */
+    public function timelineFor(Approval $a): array
+    {
+        $a->loadMissing(['classRecord', 'requestedBy', 'auhUser', 'acidaaUser', 'auhBy', 'acidaaBy', 'cidBy']);
+
+        return $this->timelineFromSigs($a, \App\Models\DigitalSignature::where('signable_type', Approval::class)->where('signable_id', $a->id)->get());
+    }
+
+    private function timelineFromSigs(Approval $a, $sigs): array
+    {
+        $token = fn (string $stage) => optional($sigs->first(fn ($s) => ($s->metadata['stage'] ?? null) === $stage))->verification_token;
+        $state = function (bool $required, $done, bool $isCurrent): string {
+            if (! $required) {
+                return 'skipped';
+            }
+            if ($done) {
+                return 'done';
+            }
+
+            return $isCurrent ? 'current' : 'pending';
+        };
+        $cur = $a->status;
+        $acidaaRequired = $a->acidaa_user_id !== null || $a->acidaa_at !== null;
+
+        return [
+            ['key' => 'teacher', 'label' => 'Submitted by', 'position' => 'Subject Teacher', 'name' => $a->requestedBy?->name,
+                'at' => $a->requested_at?->toISOString(), 'state' => 'done', 'note' => null, 'verify_token' => $token(self::STAGE_TEACHER)],
+            ['key' => 'auh', 'label' => 'Checked by', 'position' => $this->resolver->auhPosition($a->classRecord),
+                'name' => ($a->auhBy ?? $a->auhUser)?->name, 'at' => $a->auh_at?->toISOString(),
+                'state' => $state(true, $a->auh_at, $cur === Approval::STATUS_AWAITING_AUH),
+                'note' => $a->auh_user_id ? null : 'No approver assigned', 'verify_token' => $token(self::STAGE_AUH)],
+            ['key' => 'acidaa', 'label' => 'Checked by', 'position' => 'Assistant CID Chief for Academic Affairs',
+                'name' => ($a->acidaaBy ?? $a->acidaaUser)?->name, 'at' => $a->acidaa_at?->toISOString(),
+                'state' => $state($acidaaRequired, $a->acidaa_at, $cur === Approval::STATUS_AWAITING_ACIDAA),
+                'note' => $acidaaRequired ? null : 'Not required', 'verify_token' => $token(self::STAGE_ACIDAA)],
+            ['key' => 'cid', 'label' => 'Approved by', 'position' => 'Curriculum and Instruction Division Chief',
+                'name' => $a->cidBy?->name, 'at' => $a->cid_at?->toISOString(),
+                'state' => $state(true, $a->cid_at, $cur === Approval::STATUS_AWAITING_CID),
+                'note' => null, 'verify_token' => $token(self::STAGE_CID)],
+        ];
+    }
+
     /** Signing failure is logged and never blocks (same contract as ClassRecordSignoffService::sign()). */
     private function sign(Approval $a, User $user, string $stage, array $extra = []): void
     {

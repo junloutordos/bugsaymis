@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature\ClassRecord;
+
+use App\Models\ClassRecord\ClassRecordQuarterApproval as Approval;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\ClassRecord\Concerns\BuildsClassRecordWorld;
+use Tests\TestCase;
+
+class QuarterApprovalHttpTest extends TestCase
+{
+    use BuildsClassRecordWorld;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpWorld();
+    }
+
+    public function test_full_http_flow(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $cid = $this->cidChief();
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]))
+            ->assertOk()->assertJsonPath('approval.status', 'awaiting_auh');
+        $a = Approval::first();
+
+        $this->actingAs($cid)->postJson(route('class-records.quarters.approval.approve', $a->id))->assertForbidden();
+        $this->actingAs($auh)->postJson(route('class-records.quarters.approval.approve', $a->id))->assertOk();
+        $this->actingAs($cid)->postJson(route('class-records.quarters.approval.approve', $a->id))->assertOk();
+
+        $this->assertSame('approved', $a->fresh()->status);
+    }
+
+    public function test_return_requires_reason(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]))->assertOk();
+        $a = Approval::first();
+
+        $this->actingAs($auh)->postJson(route('class-records.quarters.approval.return', $a->id), [])->assertStatus(422);
+        $this->actingAs($auh)->postJson(route('class-records.quarters.approval.return', $a->id), ['reason' => 'Incomplete'])->assertOk();
+        $this->assertSame('returned', $a->fresh()->status);
+    }
+
+    public function test_cancel_unlock_request_and_emergency_unlock_endpoints(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $cid = $this->cidChief();
+        $admin = $this->adminUser();
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 2]))->assertOk();
+        $q2 = Approval::first();
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.cancel', $q2->id))->assertOk();
+        $this->assertSame('cancelled', $q2->fresh()->status);
+
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]))->assertOk();
+        $a = Approval::where('quarter', 1)->first();
+        $this->actingAs($auh)->postJson(route('class-records.quarters.approval.approve', $a->id))->assertOk();
+        $this->actingAs($cid)->postJson(route('class-records.quarters.approval.approve', $a->id))->assertOk();
+
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.request-unlock', [$record->id, 1]), [])->assertStatus(422);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.request-unlock', [$record->id, 1]), ['reason' => 'Fix a score'])
+            ->assertOk()->assertJsonPath('approval.type', 'unlock');
+
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.emergency-unlock', [$record->id, 1]), ['reason' => 'x'])->assertForbidden();
+        $this->actingAs($admin)->postJson(route('class-records.quarters.approval.emergency-unlock', [$record->id, 1]), ['reason' => 'Deadline'])->assertOk();
+    }
+
+    public function test_reassign_endpoint_is_admin_only(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]))->assertOk();
+        $a = Approval::first();
+        $other = User::factory()->create();
+
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.reassign', $a->id), ['stage' => 'auh', 'user_id' => $other->id])->assertForbidden();
+        $this->actingAs($this->adminUser())->postJson(route('class-records.quarters.approval.reassign', $a->id), ['stage' => 'auh', 'user_id' => $other->id])->assertOk();
+        $this->assertSame($other->id, (int) $a->fresh()->auh_user_id);
+    }
+
+    public function test_wrong_pin_is_a_422_with_pin_error(): void
+    {
+        $teacher = User::factory()->create();
+        $teacher->forceFill(['signature_pin' => '123456'])->save();
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher->fresh())->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]), ['pin' => '000000'])
+            ->assertStatus(422)->assertJsonValidationErrors('pin');
+    }
+
+    public function test_page_receives_the_panel_prop(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher)->get(route('class-records.page.show', $record->id))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->has('panel.quarters.1.state')->where('panel.quarters.1.state', 'draft')
+                ->where('panel.quarters.1.can_submit', true)
+                ->where('panel.quarters.2.is_locked', false));
+    }
+
+    public function test_panel_reflects_review_state_timeline_and_the_viewers_stage(): void
+    {
+        $teacher = User::factory()->create();
+        $auh = $this->unitHeadFor($teacher);
+        $record = $this->makeRecord($teacher);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$record->id, 1]))->assertOk();
+
+        $this->actingAs($auh)->get(route('class-records.page.show', $record->id))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p
+                ->where('panel.quarters.1.state', 'awaiting_auh')
+                ->where('panel.quarters.1.acting_stage', 'auh')
+                ->where('panel.quarters.1.can_submit', false)
+                ->where('panel.quarters.1.timeline.0.state', 'done')
+                ->where('panel.quarters.1.timeline.1.state', 'current')
+                ->where('panel.quarters.1.timeline.2.state', 'skipped'));
+    }
+
+    public function test_old_manual_lock_endpoint_is_gone_and_unlock_is_admin_emergency_only(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+        $this->makeQuarter($record, 1);
+
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.lock', [$record->id, 1]))->assertStatus(410);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.unlock', [$record->id, 1]))->assertForbidden();
+    }
+}

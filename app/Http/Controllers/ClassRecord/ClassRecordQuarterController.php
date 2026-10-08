@@ -68,26 +68,19 @@ class ClassRecordQuarterController extends Controller
 
     public function lock(ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
-        abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
-
-        $quarter = $this->resolveQuarter($classRecord, $q);
-        abort_if($quarter->is_locked, 422, 'Quarter is already locked.');
-
-        $quarter->update(['is_locked' => true, 'locked_at' => now()]);
-
-        return response()->json(['message' => "Quarter {$q} locked successfully."]);
+        return response()->json(['message' => 'Quarters now lock automatically when they are submitted for approval.'], 410);
     }
 
     // ── POST /class-records/{classRecord}/quarters/{q}/unlock ─────────────────
+    // Admin emergency unlock only; teachers file an unlock request instead.
 
-    public function unlock(ClassRecord $classRecord, int $q): JsonResponse
+    public function unlock(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($this->isAdmin(), 403, 'Only administrators can unlock a quarter.');
-        abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
+        abort_unless($this->isAdmin(), 403, 'Only administrators can unlock a quarter directly.');
+        $request->validate(['reason' => 'required|string|min:1|max:1000', 'pin' => 'nullable|string']);
 
-        $quarter = $this->resolveQuarter($classRecord, $q);
-        $quarter->update(['is_locked' => false, 'locked_at' => null]);
+        app(\App\Services\ClassRecord\QuarterApprovalService::class)
+            ->emergencyUnlock($classRecord, $q, Auth::user(), (string) $request->input('reason'), $request->input('pin'));
 
         return response()->json(['message' => "Quarter {$q} unlocked."]);
     }
