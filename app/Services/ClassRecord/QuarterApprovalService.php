@@ -128,6 +128,123 @@ class QuarterApprovalService
         return $approval;
     }
 
+    public function latestSubmission(ClassRecord $record, int $quarter): ?Approval
+    {
+        return Approval::where('class_record_id', $record->id)->where('quarter', $quarter)
+            ->where('type', Approval::TYPE_SUBMISSION)->orderByDesc('cycle')->first();
+    }
+
+    private function designated(Approval $a, User $user, string $stage): bool
+    {
+        return match ($stage) {
+            'auh' => (int) $a->auh_user_id === (int) $user->id,
+            'acidaa' => (int) $a->acidaa_user_id === (int) $user->id,
+            'cid' => $user->hasRole('CID Chief'),
+        };
+    }
+
+    /** @return 'auh'|'acidaa'|'cid'|null the stage $user may act on right now */
+    public function actingStage(Approval $a, User $user): ?string
+    {
+        $admin = $this->isAdmin($user);
+        if (! $admin && in_array((int) $user->id, $a->classRecord->allTeacherIds(), true)) {
+            return null;
+        }
+        $stage = match ($a->status) {
+            Approval::STATUS_AWAITING_AUH => 'auh',
+            Approval::STATUS_AWAITING_ACIDAA => 'acidaa',
+            Approval::STATUS_AWAITING_CID => 'cid',
+            default => null,
+        };
+        if ($stage === null) {
+            return null;
+        }
+        if ($admin) {
+            return $stage;
+        }
+        // never two signatures from one person in one cycle
+        if ((int) $a->auh_by_id === (int) $user->id || (int) $a->acidaa_by_id === (int) $user->id) {
+            return null;
+        }
+
+        return $this->designated($a, $user, $stage) ? $stage : null;
+    }
+
+    /** Atomic compare-and-set on status; a racing or stale caller gets 409 (same contract as ClassRecordSignoffService::transition). */
+    private function cas(Approval $a, string $from, array $set): void
+    {
+        $n = Approval::whereKey($a->id)->where('status', $from)->update($set);
+        abort_if($n !== 1, 409, 'This approval was just updated by someone else. Refresh the page.');
+        $a->forceFill($set)->syncOriginal();
+    }
+
+    private function setLock(ClassRecord $record, int $quarter, bool $locked): void
+    {
+        ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $quarter)
+            ->update(['is_locked' => $locked, 'locked_at' => $locked ? now() : null]);
+    }
+
+    public function approve(Approval $a, User $user, ?string $pin): void
+    {
+        $stage = $this->actingStage($a, $user);
+        abort_if($stage === null, 403, 'You cannot act on this approval at its current stage.');
+        $this->signatures->assertSigningPin($user, $pin);
+
+        $from = $a->status;
+        $actingAsAdmin = $this->isAdmin($user) && ! $this->designated($a, $user, $stage);
+        [$set, $sigStage] = match ($stage) {
+            'auh' => [['auh_by_id' => $user->id, 'auh_at' => now(),
+                'status' => $a->acidaa_user_id ? Approval::STATUS_AWAITING_ACIDAA : Approval::STATUS_AWAITING_CID], self::STAGE_AUH],
+            'acidaa' => [['acidaa_by_id' => $user->id, 'acidaa_at' => now(), 'status' => Approval::STATUS_AWAITING_CID], self::STAGE_ACIDAA],
+            'cid' => [['cid_by_id' => $user->id, 'cid_at' => now(), 'status' => Approval::STATUS_APPROVED], self::STAGE_CID],
+        };
+        if ($actingAsAdmin) {
+            $set['acting_as'] = 'admin';
+        }
+
+        $this->cas($a, $from, $set);
+        $this->sign($a, $user, $sigStage, $actingAsAdmin ? ['acting_as' => 'admin'] : []);
+
+        if ($a->status === Approval::STATUS_APPROVED) {
+            $this->finalize($a);
+        } else {
+            $this->notifier->handoff($a);
+        }
+    }
+
+    /** Final CID approval. Submission: the quarter stays locked. */
+    private function finalize(Approval $a): void
+    {
+        $this->syncRecordStatus($a->classRecord);
+        $this->notifier->approved($a);
+    }
+
+    public function returnToTeacher(Approval $a, User $user, string $reason): void
+    {
+        abort_if(trim($reason) === '', 422, 'A reason is required to return this to the teacher.');
+        abort_if($this->actingStage($a, $user) === null, 403, 'You cannot return this approval.');
+
+        $this->cas($a, $a->status, ['status' => Approval::STATUS_RETURNED, 'reason' => trim($reason)]);
+        if ($a->type === Approval::TYPE_SUBMISSION) {
+            $this->setLock($a->classRecord, $a->quarter, false);
+        }
+        $this->syncRecordStatus($a->classRecord);
+        $this->notifier->returned($a, $user);
+    }
+
+    public function cancel(Approval $a, User $user): void
+    {
+        $isRequester = (int) $a->requested_by_id === (int) $user->id || $this->isAdmin($user);
+        abort_unless($isRequester, 403, 'Only the person who filed this can withdraw it.');
+        abort_unless($a->status === Approval::STATUS_AWAITING_AUH && $a->auh_by_id === null, 422, 'It can no longer be withdrawn — an approver has already acted.');
+
+        $this->cas($a, Approval::STATUS_AWAITING_AUH, ['status' => Approval::STATUS_CANCELLED]);
+        if ($a->type === Approval::TYPE_SUBMISSION) {
+            $this->setLock($a->classRecord, $a->quarter, false);
+        }
+        $this->syncRecordStatus($a->classRecord);
+    }
+
     /** Signing failure is logged and never blocks (same contract as ClassRecordSignoffService::sign()). */
     private function sign(Approval $a, User $user, string $stage, array $extra = []): void
     {
