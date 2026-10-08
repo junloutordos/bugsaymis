@@ -164,4 +164,39 @@ class SubjectAttendanceSyncQuarterTest extends TestCase
         $this->assertSame(1, $this->datesIn($q[1]));
         $this->assertSame(0, $this->datesIn($q[2]));
     }
+
+    public function test_purge_command_deletes_forward_leaks_and_moves_stranded_rows(): void
+    {
+        [$student, $q] = $this->setUpRecordWithTwoQuarters();
+        SchoolYearQuarter::create(['school_year_id' => $this->sy->id, 'quarter' => 1, 'start_date' => '2026-06-01', 'end_date' => '2026-08-14']);
+        SchoolYearQuarter::create(['school_year_id' => $this->sy->id, 'quarter' => 2, 'start_date' => '2026-08-17', 'end_date' => '2026-10-30']);
+        $crs = fn ($n) => ClassRecordStudent::where('class_record_quarter_id', $q[$n]->id)->first();
+
+        $mk = function (int $n, string $day) use ($q, $crs) {
+            $d = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $q[$n]->id, 'date' => $day, 'sort_order' => 1]);
+            ClassRecordAttendanceRecord::create([
+                'class_record_attendance_date_id' => $d->id, 'class_record_student_id' => $crs($n)->id,
+                'status' => 'absent', 'synced_from_homeroom' => true,
+            ]);
+
+            return $d;
+        };
+
+        $leaked = $mk(2, '2026-08-03');     // Q1 day leaked into Q2
+        $stranded = $mk(1, '2026-08-24');   // Q2 day stuck in Q1
+        $edited = $mk(2, '2026-08-04');     // Q1 day in Q2, but teacher-edited
+        ClassRecordAttendanceRecord::where('class_record_attendance_date_id', $edited->id)->update(['synced_from_homeroom' => false]);
+
+        $this->artisan('class-record:purge-misplaced-attendance')->assertSuccessful();
+        $this->assertNotNull(ClassRecordAttendanceDate::find($leaked->id), 'dry run must not write');
+
+        $this->artisan('class-record:purge-misplaced-attendance', ['--apply' => true])->assertSuccessful();
+
+        $this->assertNull(ClassRecordAttendanceDate::find($leaked->id));
+        $this->assertNull(ClassRecordAttendanceDate::find($stranded->id));
+        $this->assertNotNull(ClassRecordAttendanceDate::find($edited->id), 'teacher-edited cell must be kept');
+        $moved = ClassRecordAttendanceDate::where('class_record_quarter_id', $q[2]->id)->where('date', '2026-08-24')->first();
+        $this->assertNotNull($moved);
+        $this->assertSame('absent', $moved->records()->first()->status);
+    }
 }
