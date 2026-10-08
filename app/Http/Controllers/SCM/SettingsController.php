@@ -5,17 +5,20 @@ namespace App\Http\Controllers\SCM;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
+use App\Models\FacultyLoading\Subject;
 use App\Models\SCM\ScmSignatory;
 use App\Models\SCM\ScmStandingRule;
 use App\Models\SCM\ScmSubjectGroup;
 use App\Services\SCM\ScmRules;
+use App\Services\SCM\ScmSignatoryResolver;
+use App\Services\SCM\ScmSubjectSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class SettingsController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ScmSignatoryResolver $resolver)
     {
         $schoolYears = SchoolYear::orderByDesc('start_date')->get(['id', 'name', 'is_current']);
         $sy = $request->filled('school_year_id')
@@ -26,11 +29,11 @@ class SettingsController extends Controller
         return Inertia::render('SCM/Settings', [
             'schoolYears' => $schoolYears,
             'schoolYear' => ['id' => $sy->id, 'name' => $sy->name],
-            'groups' => ScmSubjectGroup::with('items')->where('school_year_id', $sy->id)
-                ->orderBy('level_id')->orderBy('strand')->get(),
+            'groups' => $this->groupsWithSources($sy->id),
             'strands' => Section::whereNotNull('strand')->where('strand', '!=', '')->distinct()->orderBy('strand')->pluck('strand'),
             'rules' => ScmRules::forSchoolYear($sy->id)->all(),
-            'signatories' => ScmSignatory::orderBy('sort')->get(['id', 'role_key', 'display_name', 'title']),
+            'signatories' => ScmSignatory::orderBy('sort')->get(['id', 'role_key', 'display_name', 'title', 'mode'])
+                ->map(fn ($s) => $s->toArray() + ['preview' => $resolver->preview($s)])->values(),
         ]);
     }
 
@@ -94,6 +97,43 @@ class SettingsController extends Controller
         return back()->with('success', "Copied subject groups from {$source->name}.");
     }
 
+    /** Builds (or refreshes) grade-sheet groups from the Subjects module for one grade level, or for all of 7–12. */
+    public function syncGroups(Request $request, ScmSubjectSync $sync)
+    {
+        $data = $request->validate([
+            'school_year_id' => ['required', 'integer', 'exists:school_years,id'],
+            'level_id' => ['nullable', 'integer', 'between:7,12'],
+        ]);
+        $levels = isset($data['level_id']) ? [(int) $data['level_id']] : [7, 8, 9, 10, 11, 12];
+
+        $lines = [];
+        $skipped = [];
+        $failed = [];
+        foreach ($levels as $level) {
+            try {
+                $r = $sync->sync((int) $data['school_year_id'], $level);
+            } catch (\Throwable $e) {
+                report($e);                                 // one grade must not hide the others' result behind a 500
+                $failed[] = "Grade {$level} failed: ".$e->getMessage();
+
+                continue;
+            }
+            if (! $r['group']) {
+                $skipped[] = "Grade {$level}";
+
+                continue;
+            }
+            $line = "Grade {$level}: ".($r['added'] + $r['updated']).' columns ('.$r['added'].' new)';
+            $r['orphaned'] && $line .= '; no longer in Subjects: '.implode(', ', $r['orphaned']);
+            $r['unmatched'] && $line .= '; class records NOT covered: '.implode(', ', $r['unmatched']);
+            $lines[] = $line;
+        }
+        $skipped && $lines[] = 'No subjects found for '.implode(', ', $skipped).'.';
+        $lines = array_merge($lines, $failed);
+
+        return back()->with('success', 'Synced from Subjects. '.implode(' · ', $lines));
+    }
+
     public function updateRules(Request $request)
     {
         $keys = array_keys(ScmRules::DEFAULTS);
@@ -117,6 +157,7 @@ class SettingsController extends Controller
             'signatories.*.role_key' => ['required', 'string', 'max:40', 'distinct'],
             'signatories.*.display_name' => ['required', 'string', 'max:255'],
             'signatories.*.title' => ['required', 'string', 'max:255'],
+            'signatories.*.mode' => ['sometimes', 'in:auto,manual'],
         ]);
 
         DB::transaction(function () use ($data) {
@@ -129,6 +170,23 @@ class SettingsController extends Controller
         return back()->with('success', 'Signatories saved.');
     }
 
+    /** Groups with each item's source subject names, so the admin can see what a column was built from. */
+    private function groupsWithSources(int $schoolYearId)
+    {
+        $groups = ScmSubjectGroup::with('items')->where('school_year_id', $schoolYearId)->orderBy('level_id')->orderBy('strand')->get();
+        $names = Subject::whereIn('id', $groups->flatMap(fn ($g) => $g->items->flatMap(fn ($i) => $i->subject_ids ?? []))->unique()->all())
+            ->pluck('name', 'id');
+
+        return $groups->map(function ($g) use ($names) {
+            $arr = $g->toArray();
+            foreach ($arr['items'] as $k => $item) {
+                $arr['items'][$k]['source_names'] = collect($item['subject_ids'] ?? [])->map(fn ($id) => $names[$id] ?? null)->filter()->values()->all();
+            }
+
+            return $arr;
+        })->values();
+    }
+
     private function validateGroup(Request $request, bool $creating): array
     {
         return $request->validate([
@@ -138,9 +196,12 @@ class SettingsController extends Controller
             'label' => ['required', 'string', 'max:100'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.label' => ['required', 'string', 'max:100'],
-            'items.*.patterns' => ['required', 'string', 'max:255'],
+            'items.*.patterns' => ['required', 'string', 'max:2000'],
             'items.*.weight' => ['required', 'numeric', 'gt:0', 'max:99'],
             'items.*.in_smct' => ['boolean'],
+            'items.*.slot_key' => ['nullable', 'string', 'max:60'],
+            'items.*.subject_ids' => ['nullable', 'array'],
+            'items.*.subject_ids.*' => ['integer'],
         ]);
     }
 
@@ -151,6 +212,7 @@ class SettingsController extends Controller
             $group->items()->create([
                 'label' => $item['label'], 'patterns' => $item['patterns'], 'weight' => $item['weight'],
                 'in_smct' => (bool) ($item['in_smct'] ?? false), 'sort' => $i,
+                'slot_key' => $item['slot_key'] ?? null, 'subject_ids' => $item['subject_ids'] ?? null,
             ]);
         }
     }

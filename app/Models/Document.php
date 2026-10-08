@@ -72,6 +72,11 @@ class Document extends Model
         return $this->hasMany(DocumentRouting::class)->orderBy('sequence');
     }
 
+    public function routingSlips()
+    {
+        return $this->hasMany(DocumentRoutingSlip::class)->orderBy('id');
+    }
+
     public function latestRouting()
     {
         return $this->hasOne(DocumentRouting::class)->latestOfMany();

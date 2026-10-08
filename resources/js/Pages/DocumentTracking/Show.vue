@@ -20,6 +20,7 @@ import {
   CheckCircleIcon, ClockIcon, ArrowRightIcon,
   PaperClipIcon, PencilSquareIcon, EyeIcon, DocumentCheckIcon,
   UserIcon, ArrowTopRightOnSquareIcon, MagnifyingGlassIcon,
+  ClipboardDocumentListIcon, PrinterIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -33,6 +34,9 @@ const props = defineProps({
   latestActionTaker:     Object,
   canCompleteAsReceiver: Boolean,
   canCompleteAndFile:    Boolean,
+  slipActions:           { type: Array, default: () => [] },
+  routingSlip:           { type: Object, default: null },
+  canPrintSlip:          Boolean,
 })
 
 const page = usePage()
@@ -50,6 +54,10 @@ const myActiveRouting = computed(() =>
     ['Pending', 'Received'].includes(r.status)
   )
 )
+
+// External-document staged flow: ocd_review → records_dispatch → recipient
+const myStage   = computed(() => myActiveRouting.value?.stage ?? null)
+const slipStage = computed(() => ['ocd_review', 'records_dispatch'].includes(myStage.value))
 
 const isCompleted   = computed(() => props.document.overall_status === 'Completed')
 const isPending     = computed(() => myActiveRouting.value?.status === 'Pending')
@@ -114,16 +122,21 @@ const reviewForm       = ref({
   return_target_routing_id:  null,
   return_reason:             '',
   forward_to:                null,
+  forward_to_ids:            [],
   instructions:              '',
   completion_notes:          '',
 })
 
 // Decision tabs shown in the Review & Process modal
-const reviewTabs = computed(() => [
-  { key: 'forward', label: 'Forward' },
-  { key: 'return',  label: 'Return to Sender' },
-  ...(props.canCompleteAsReceiver ? [{ key: 'complete', label: 'Complete' }] : []),
-])
+const reviewTabs = computed(() => {
+  if (myStage.value === 'ocd_review')       return [{ key: 'forward', label: 'Return to Records' }]
+  if (myStage.value === 'records_dispatch') return [{ key: 'forward', label: 'Dispatch to Recipients' }]
+  return [
+    { key: 'forward', label: 'Forward' },
+    { key: 'return',  label: 'Return to Sender' },
+    ...(props.canCompleteAsReceiver ? [{ key: 'complete', label: 'Complete' }] : []),
+  ]
+})
 
 // User search for forward-to field
 const forwardSearch = ref('')
@@ -145,6 +158,7 @@ function openReviewModal() {
     return_target_routing_id: null,
     return_reason:            '',
     forward_to:               null,
+    forward_to_ids:           [],
     instructions:             '',
     completion_notes:         '',
   }
@@ -182,7 +196,8 @@ async function doReview() {
     }
     payload.return_reason = reviewForm.value.return_reason
   } else if (reviewTab.value === 'forward') {
-    payload.forward_to   = reviewForm.value.forward_to
+    if (myStage.value === 'records_dispatch') payload.forward_to_ids = reviewForm.value.forward_to_ids
+    else if (myStage.value !== 'ocd_review')  payload.forward_to     = reviewForm.value.forward_to
     payload.instructions = reviewForm.value.instructions
   } else {
     payload.completion_notes = reviewForm.value.completion_notes
@@ -195,6 +210,58 @@ async function doReview() {
     preserveScroll: true,
   })
 }
+
+// ── Routing Slip (PSHS-00-F-RMU-01) ──────────────────────────────────────
+const SLIP_MAX_FILES = 6
+const SLIP_MAX_BYTES = 8 * 1024 * 1024
+const slipOpen       = ref(false)
+const slipSubmitting = ref(false)
+const slipErrors     = ref({})
+const slipForm       = ref({ actions: [], instructions: '', due_date: '', files: [] })
+
+function openSlipModal() {
+  slipForm.value  = { actions: [], instructions: '', due_date: '', files: [] }
+  slipErrors.value = {}
+  slipOpen.value  = true
+}
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload  = e => resolve(e.target.result)
+    r.onerror = reject
+    r.readAsDataURL(file)
+  })
+}
+
+async function onSlipFiles(e) {
+  const picked = Array.from(e.target.files ?? [])
+  e.target.value = ''
+  slipErrors.value = {}
+  for (const f of picked) {
+    if (slipForm.value.files.length >= SLIP_MAX_FILES) { slipErrors.value = { scans: `At most ${SLIP_MAX_FILES} scans.` }; break }
+    if (f.size > SLIP_MAX_BYTES) { slipErrors.value = { scans: `${f.name} is over 8 MB.` }; continue }
+    slipForm.value.files.push({ filename: f.name, size: f.size, base64: await readAsDataUrl(f) })
+  }
+}
+
+function submitSlip() {
+  slipSubmitting.value = true
+  slipErrors.value     = {}
+  router.post(route('document-tracking.routing-slip.store', props.document.id), {
+    actions:      slipForm.value.actions,
+    instructions: slipForm.value.instructions || null,
+    due_date:     slipForm.value.due_date || null,
+    scans:        slipForm.value.files.map(f => ({ base64: f.base64, filename: f.filename })),
+  }, {
+    preserveScroll: true,
+    onSuccess: () => { slipOpen.value = false },
+    onError:   e  => { slipErrors.value = e },
+    onFinish:  () => { slipSubmitting.value = false },
+  })
+}
+
+const attachmentLabel = att => ({ routing_slip: 'Routing Slip scan', packet: 'Routing Packet (original + slip)' })[att.kind] ?? null
 
 // ── Acknowledge (with auto-preview) ──────────────────────────────────────
 const acknowledging = ref(false)
@@ -434,6 +501,16 @@ const overallBadgeCls = computed(() => {
               @click="!isPending && openModal('annotate')">
               <PencilSquareIcon class="h-4 w-4" /> Add Note
             </AppButton>
+
+            <!-- Record the hand-written Routing Slip — OCD review / Records dispatch steps -->
+            <AppButton
+              v-if="slipStage"
+              variant="secondary"
+              :disabled="isPending"
+              :title="isPending ? 'Acknowledge receipt first' : ''"
+              @click="!isPending && openSlipModal()">
+              <ClipboardDocumentListIcon class="h-4 w-4" /> {{ routingSlip ? 'Re-record Routing Slip' : 'Record Routing Slip' }}
+            </AppButton>
           </div>
 
           <!-- Hint shown while status is Pending -->
@@ -451,6 +528,29 @@ const overallBadgeCls = computed(() => {
         </div>
       </AppCard>
 
+      <!-- ── Routing Slip ─────────────────────────────────────────────────── -->
+      <AppCard v-if="document.origin_type === 'external' && (routingSlip || canPrintSlip)">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+            <ClipboardDocumentListIcon class="h-4 w-4 text-slate-400" /> Routing Slip
+          </h2>
+          <AppButton v-if="canPrintSlip" as="a" :href="route('document-tracking.routing-slip.pdf', document.id)" target="_blank" variant="secondary" size="sm">
+            <PrinterIcon class="h-3.5 w-3.5" /> Print Blank Slip
+          </AppButton>
+        </div>
+        <div v-if="routingSlip" class="text-sm space-y-2">
+          <div v-if="routingSlip.actions?.length" class="flex flex-wrap gap-1.5">
+            <AppBadge v-for="a in routingSlip.actions" :key="a" color="blue">{{ a }}</AppBadge>
+          </div>
+          <p v-if="routingSlip.instructions" class="text-slate-700 whitespace-pre-line">{{ routingSlip.instructions }}</p>
+          <p class="text-xs text-slate-400">
+            <template v-if="routingSlip.due_date">Due {{ new Date(routingSlip.due_date).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }} · </template>
+            Recorded by {{ routingSlip.recorded_by }} · {{ routingSlip.scan_count }} scan{{ routingSlip.scan_count === 1 ? '' : 's' }}
+          </p>
+        </div>
+        <p v-else class="text-sm text-slate-500">No routing slip recorded yet. Print the blank slip for the OCD to write on, then record it here with its scan.</p>
+      </AppCard>
+
       <!-- ── Attachments / Scans ──────────────────────────────────────────── -->
       <AppCard v-if="document.attachments?.length">
         <h2 class="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-1.5">
@@ -463,7 +563,9 @@ const overallBadgeCls = computed(() => {
               <span class="text-lg shrink-0">{{ (att.mime_type ?? '').includes('pdf') ? '📋' : '🖼️' }}</span>
               <div class="min-w-0">
                 <p class="text-sm font-medium text-slate-800 truncate">{{ att.file_name }}</p>
-                <p class="text-xs text-slate-400">{{ fmtSize(att.file_size) }}</p>
+                <p class="text-xs text-slate-400">
+                  <span v-if="attachmentLabel(att)" class="font-medium text-slate-500">{{ attachmentLabel(att) }} · </span>{{ fmtSize(att.file_size) }}
+                </p>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -638,8 +740,47 @@ const overallBadgeCls = computed(() => {
             placeholder="Explain why this document is being returned…" />
         </template>
 
+        <!-- Forward tab: OCD → Records -->
+        <template v-if="reviewTab === 'forward' && myStage === 'ocd_review'">
+          <div v-if="routingSlip" class="p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-sm text-emerald-800">
+            Routing slip recorded by {{ routingSlip.recorded_by }} ({{ routingSlip.scan_count }} scan{{ routingSlip.scan_count === 1 ? '' : 's' }}). This returns the document to Records for dispatch.
+          </div>
+          <div v-else class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
+            Record the Routing Slip (actions and signed scan) before returning this to Records.
+          </div>
+          <p v-if="reviewErrors.forward_to" class="text-xs text-red-500">{{ reviewErrors.forward_to }}</p>
+        </template>
+
+        <!-- Forward tab: Records → recipients (multiple) -->
+        <template v-else-if="reviewTab === 'forward' && myStage === 'records_dispatch'">
+          <div v-if="!routingSlip" class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
+            No routing slip is recorded yet. Record it (with its scan) before dispatching.
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">
+              Dispatch To <span class="text-red-500">*</span>
+              <span class="text-xs font-normal text-slate-400 ml-1">{{ reviewForm.forward_to_ids.length }} selected</span>
+            </label>
+            <div class="relative mb-1">
+              <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none z-10" />
+              <AppInput v-model="forwardSearch" placeholder="Search name…" class="[&_input]:pl-9" />
+            </div>
+            <div class="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+              <label v-for="u in filteredUsers" :key="u.id" class="flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
+                <input type="checkbox" :value="u.id" v-model="reviewForm.forward_to_ids" class="rounded border-slate-300" />
+                {{ userDisplayName(u, users) }}
+              </label>
+            </div>
+            <p v-if="reviewErrors.forward_to_ids" class="text-xs text-red-500 mt-1">{{ reviewErrors.forward_to_ids }}</p>
+            <p v-if="reviewErrors.forward_to" class="text-xs text-red-500 mt-1">{{ reviewErrors.forward_to }}</p>
+          </div>
+          <AppTextarea v-model="reviewForm.instructions" :rows="2" label="Additional instructions (optional)"
+            placeholder="Leave blank to send the routing slip's actions and instructions." />
+          <p class="text-xs text-slate-400">Recipients receive one merged PDF: the original scan followed by the routing slip.</p>
+        </template>
+
         <!-- Forward tab -->
-        <template v-if="reviewTab === 'forward'">
+        <template v-else-if="reviewTab === 'forward'">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Forward To <span class="text-red-500">*</span></label>
             <div class="relative mb-1">
@@ -675,7 +816,7 @@ const overallBadgeCls = computed(() => {
           :disabled="reviewSubmitting"
           :variant="{ forward: 'primary', return: 'danger', complete: 'success' }[reviewTab]"
           @click="doReview()">
-          {{ { forward: 'Forward Document', return: 'Return Document', complete: 'Complete Document' }[reviewTab] }}
+          {{ myStage === 'ocd_review' ? 'Return to Records' : myStage === 'records_dispatch' ? 'Dispatch Document' : { forward: 'Forward Document', return: 'Return Document', complete: 'Complete Document' }[reviewTab] }}
         </AppButton>
       </template>
     </AppModal>
@@ -702,6 +843,42 @@ const overallBadgeCls = computed(() => {
           @click="{ annotate: doAnnotate, complete: doComplete }[modal]()">
           {{ { annotate: 'Save Note', complete: 'Complete & File' }[modal] }}
         </AppButton>
+      </template>
+    </AppModal>
+
+    <!-- ── Record Routing Slip Modal ──────────────────────────────────────── -->
+    <AppModal :show="slipOpen" title="Record Routing Slip" subtitle="PSHS-00-F-RMU-01" size="lg" body-class="px-6 py-5 space-y-4" @close="slipOpen = false">
+      <div>
+        <p class="text-sm font-medium text-slate-700 mb-2">Actions ticked on the slip</p>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+          <label v-for="a in slipActions" :key="a" class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input type="checkbox" :value="a" v-model="slipForm.actions" class="rounded border-slate-300" /> {{ a }}
+          </label>
+        </div>
+        <p v-if="slipErrors.actions" class="text-xs text-red-500 mt-1">{{ slipErrors.actions }}</p>
+      </div>
+      <AppTextarea v-model="slipForm.instructions" :rows="3" label="Other instructions" placeholder="As written on the slip…" />
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Due date</label>
+        <input type="date" v-model="slipForm.due_date"
+          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-auto" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Scanned slip <span class="text-red-500">*</span></label>
+        <input type="file" multiple accept="application/pdf,image/jpeg,image/png" @change="onSlipFiles"
+          class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-slate-200" />
+        <ul v-if="slipForm.files.length" class="mt-2 space-y-1">
+          <li v-for="(f, i) in slipForm.files" :key="i" class="flex items-center justify-between text-sm text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+            <span class="truncate">{{ f.filename }} <span class="text-xs text-slate-400">({{ fmtSize(f.size) }})</span></span>
+            <button type="button" class="text-xs text-red-500 hover:underline shrink-0 ml-3" @click="slipForm.files.splice(i, 1)">Remove</button>
+          </li>
+        </ul>
+        <p class="text-xs text-slate-400 mt-1">PDF, JPG or PNG · up to 6 files · 8 MB each</p>
+        <p v-if="slipErrors.scans" class="text-xs text-red-500 mt-1">{{ slipErrors.scans }}</p>
+      </div>
+      <template #footer>
+        <AppButton variant="secondary" @click="slipOpen = false">Cancel</AppButton>
+        <AppButton :loading="slipSubmitting" :disabled="slipSubmitting || !slipForm.files.length" @click="submitSlip()">Save Routing Slip</AppButton>
       </template>
     </AppModal>
 

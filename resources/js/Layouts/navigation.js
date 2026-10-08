@@ -62,6 +62,8 @@ import {
   InboxArrowDownIcon,
   ArrowUpCircleIcon,
   BugAntIcon,
+  CodeBracketSquareIcon,
+  InboxStackIcon,
   PuzzlePieceIcon,
   MegaphoneIcon,
   PresentationChartLineIcon,
@@ -262,6 +264,19 @@ export const menuItems = [
         routeName: "error-reports.my",
         href: route("error-reports.my"),
         icon: BugAntIcon,
+      },
+      {
+        label: "Software Requests",
+        routeName: "software-requests.index",
+        href: route("software-requests.index"),
+        icon: CodeBracketSquareIcon,
+      },
+      {
+        label: "Software Request Queue",
+        routeName: "software-requests.manage.queue",
+        href: route("software-requests.manage.queue"),
+        icon: InboxStackIcon,
+        permissions: ["software-requests.manage"],
       },
       {
         label: "IT Job Requests",

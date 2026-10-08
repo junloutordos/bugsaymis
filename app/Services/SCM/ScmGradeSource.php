@@ -15,21 +15,36 @@ class ScmGradeSource
     }
 
     /**
+     * Class records are found by the STUDENTS' membership, not only by the packet's section: electives and the
+     * science core are pooled under other sections (~30% of Grade 11–12 grade rows). Where several records fit one
+     * column for the same student, the shared record (PEHM has co-teachers) wins over legacy component records.
+     *
      * @param  iterable<ScmSubjectGroupItem>  $items
+     * @param  list<int>|null  $studentIds  roster ids; when null only the section's own class records are read
      * @return array<int, array<string, array{grade:?float, subject:string, compliance:bool, class_record_id:int}>>
      *         students.id => item label => entry. A label is absent when the student has no matching class record row.
      */
-    public function forSection(int $sectionId, int $schoolYearId, int $quarter, iterable $items): array
+    public function forSection(int $sectionId, int $schoolYearId, int $quarter, iterable $items, ?array $studentIds = null): array
     {
         $items = collect($items);
-        $records = ClassRecord::with('gradingOption.categories')
-            ->where('section_id', $sectionId)->where('school_year_id', $schoolYearId)
-            ->whereNull('archived_at')->orderBy('id')->get();
+        $records = ClassRecord::with('gradingOption.categories')->withCount('coTeachers')
+            ->where('school_year_id', $schoolYearId)->whereNull('archived_at')
+            ->where(function ($q) use ($sectionId, $studentIds) {
+                $q->where('section_id', $sectionId);
+                if ($studentIds) {
+                    $q->orWhereIn('id', function ($sub) use ($studentIds) {
+                        $sub->select('qq.class_record_id')->from('class_record_students as crs')
+                            ->join('class_record_quarters as qq', 'qq.id', '=', 'crs.class_record_quarter_id')
+                            ->whereIn('crs.student_id', $studentIds);
+                    });
+                }
+            })
+            ->orderByDesc('co_teachers_count')->orderBy('id')->get();
 
         $out = [];
         foreach ($records as $record) {
             $this->records[$record->id] = $record;
-            $item = $this->matchItem($items, (string) $record->subject_name);
+            $item = $this->matchItem($items, $record->subject_id, (string) $record->subject_name);
             if (! $item || ! $record->gradingOption) {
                 continue;
             }
@@ -88,8 +103,16 @@ class ScmGradeSource
         return rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
     }
 
-    private function matchItem($items, string $subjectName): ?ScmSubjectGroupItem
+    /** A slot built from the Subjects module claims its class records by subject id; name patterns are the fallback. */
+    private function matchItem($items, ?int $subjectId, string $subjectName): ?ScmSubjectGroupItem
     {
+        if ($subjectId !== null) {
+            $byId = $items->first(fn (ScmSubjectGroupItem $item) => in_array($subjectId, array_map('intval', $item->subject_ids ?? []), true));
+            if ($byId) {
+                return $byId;
+            }
+        }
+
         $haystack = mb_strtolower($subjectName);
 
         return $items->first(function (ScmSubjectGroupItem $item) use ($haystack) {

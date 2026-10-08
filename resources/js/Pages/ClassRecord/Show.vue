@@ -327,7 +327,8 @@ async function removeAssessmentRow(catId, idx) {
       const { data } = await axios.get(
         route('class-records.scores.index', { classRecord: props.classRecord.id, q: activeQuarter.value })
       )
-      const hasScores = Object.keys(data).some(k => k.startsWith(`_${row._db_id}`) || k.endsWith(`_${row._db_id}`))
+      // Keys are "studentId_assessmentId"; cleared scores remain as null values.
+      const hasScores = Object.entries(data).some(([k, v]) => v !== null && k.endsWith(`_${row._db_id}`))
       if (hasScores) {
         await Swal.fire('Cannot Remove', 'This assessment already has scores entered. Clear all scores for it first.', 'warning')
         return

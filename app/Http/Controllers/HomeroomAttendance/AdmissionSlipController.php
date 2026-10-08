@@ -5,6 +5,8 @@ namespace App\Http\Controllers\HomeroomAttendance;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\Section;
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Models\HomeroomAttendance\AdmissionSlipRequest;
+use App\Services\HomeroomAttendance\AdmissionSlipDocumentStore;
 use App\Services\HomeroomAttendance\AdmissionSlipPdfService;
 use App\Services\HomeroomAttendance\AdmissionSlipService;
 use App\Services\HomeroomAttendance\RosterService;
@@ -17,11 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AdmissionSlipController extends Controller
 {
     /** Extension → Content-Type allowlist for supporting documents — no SVG/HTML, ever. */
-    private const DOCUMENT_TYPES = [
-        'pdf' => 'application/pdf',
-        'png' => 'image/png',
-        'jpg' => 'image/jpeg',
-    ];
+    private const DOCUMENT_TYPES = AdmissionSlipDocumentStore::TYPES;
 
     public function __construct(
         private AdmissionSlipService $slips,
@@ -53,8 +51,26 @@ class AdmissionSlipController extends Controller
                 ->get()
             : collect();
 
+        $requests = $sectionId
+            ? AdmissionSlipRequest::pending()->where('section_id', $sectionId)->with('student')->oldest()->get()
+                ->map(fn (AdmissionSlipRequest $r) => [
+                    'id' => $r->id,
+                    'student_name' => $r->student ? trim("{$r->student->lastname}, {$r->student->firstname}") : 'Unknown Student',
+                    'reason' => $r->reason,
+                    'attachment_type' => $r->attachment_type,
+                    'attachment_type_label' => AdmissionSlip::ATTACHMENT_TYPE_LABELS[$r->attachment_type] ?? null,
+                    'document_url' => $r->supporting_document_path ? route('homeroom-attendance.admission-slip-requests.document', $r) : null,
+                    'created_at' => $r->created_at?->toDateString(),
+                    'items' => collect($r->items)->map(fn ($i) => [
+                        'date' => $i['date'],
+                        'label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$i['infraction_type']] ?? $i['infraction_type'],
+                    ])->values(),
+                ])->values()
+            : collect();
+
         return Inertia::render('HomeroomAttendance/AdmissionSlips/Index', [
             'sections'  => $sections,
+            'requests'  => $requests,
             'sectionId' => $sectionId,
             'pending'   => $pending->map(fn ($item) => [
                 ...$item,
@@ -85,7 +101,7 @@ class AdmissionSlipController extends Controller
             'student_id'            => ['required', 'integer'],
             'section_id'            => ['required', 'integer'],
             'infraction_date'       => ['required', 'date'],
-            'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected'],
+            'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy'],
             'excused_status'        => ['required', 'in:excused,unexcused'],
             'reason'                => ['nullable', 'string', 'max:255'],
             'offense_count'         => ['nullable', 'integer', 'min:1'],
@@ -173,16 +189,6 @@ class AdmissionSlipController extends Controller
 
     private function storeDocument(string $dataUri, int $studentId): string
     {
-        [, $base64] = str_contains($dataUri, ',') ? explode(',', $dataUri, 2) : [null, $dataUri];
-        $imageData = base64_decode($base64);
-
-        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->buffer($imageData);
-        $extension = array_search($mimeType, self::DOCUMENT_TYPES, true);
-        abort_unless($extension, 422, 'Unsupported file type. Only PDF, PNG, and JPEG are allowed.');
-
-        $s3Key = 'homeroom-attendance/admission-slips/'.$studentId.'/'.uniqid('doc_', true).'.'.$extension;
-        Storage::disk('s3')->put($s3Key, $imageData);
-
-        return $s3Key;
+        return app(AdmissionSlipDocumentStore::class)->store($dataUri, $studentId);
     }
 }

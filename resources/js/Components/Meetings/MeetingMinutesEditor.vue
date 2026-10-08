@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
-import { CheckBadgeIcon, PlusIcon, TrashIcon, SparklesIcon, ArrowUturnLeftIcon, PlayIcon, PrinterIcon, DocumentArrowDownIcon } from '@heroicons/vue/24/outline'
+import { ExclamationTriangleIcon, CheckBadgeIcon, PlusIcon, TrashIcon, SparklesIcon, ArrowUturnLeftIcon, PlayIcon, PrinterIcon, DocumentArrowDownIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   meeting: { type: Object, required: true },
@@ -26,7 +26,15 @@ function load() {
   const c = props.minutes.content
   form.value = {
     summary: c.summary || '',
-    agenda_items: (c.agenda_items || []).map((a) => ({ ...a })),
+    opening: c.opening || '',
+    adjournment: c.adjournment || '',
+    announcements: (c.announcements || []).join('\n'),
+    review_flags: c.review_flags || [],
+    agenda_items: (c.agenda_items || []).map((a) => ({
+      title: a.title || '', discussion: a.discussion || '', decision: a.decision || '',
+      key_points: (a.key_points || []).join('\n'), concerns: (a.concerns || []).join('\n'),
+      start_ms: a.start_ms ?? null, end_ms: a.end_ms ?? null,
+    })),
     decisions: (c.decisions || []).map((d) => ({ ...d })),
     next_meeting: c.next_meeting || '',
     action_items: props.minutes.action_items.map((a) => ({ id: a.id, task: a.task, owner_id: a.owner_id, owner_name: a.owner_name, due_date: a.due_date, source_ms: a.source_ms, done: a.done })),
@@ -39,6 +47,7 @@ watch(() => props.minutes, () => { if (dirty.value) return; load(); queueMicrota
 watch(form, () => { dirty.value = true }, { deep: true, flush: 'post' })
 dirty.value = false
 
+const lines = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean)
 const ownerValue = (a) => (a.owner_id ? `u:${a.owner_id}` : a.owner_name ? `n:${a.owner_name}` : '')
 function setOwner(a, v) {
   if (v.startsWith('u:')) { a.owner_id = Number(v.slice(2)); a.owner_name = null }
@@ -56,7 +65,11 @@ async function save() {
   try {
     await axios.patch(route('meetings.minutes.update', props.meeting.id), {
       summary: form.value.summary,
-      agenda_items: form.value.agenda_items,
+      opening: form.value.opening || null,
+      adjournment: form.value.adjournment || null,
+      announcements: lines(form.value.announcements),
+      review_flags: form.value.review_flags,
+      agenda_items: form.value.agenda_items.map((a) => ({ ...a, decision: a.decision || null, key_points: lines(a.key_points), concerns: lines(a.concerns) })),
       decisions: form.value.decisions,
       next_meeting: form.value.next_meeting || null,
       action_items: form.value.action_items
@@ -73,7 +86,25 @@ async function save() {
 }
 
 const post = (name) => axios.post(route(name, props.meeting.id)).then(() => router.reload({ preserveScroll: true })).catch((e) => { error.value = e.response?.data?.message || 'Request failed.' })
-const regenerate = () => { if (confirm('Regenerate the minutes from the transcript? Your edits to this draft will be replaced.')) post('meetings.minutes.regenerate') }
+const level = ref('detailed')
+const regenerate = () => {
+  if (!confirm('Regenerate the minutes from the transcript? Your edits to this draft will be replaced.')) return
+  axios.post(route('meetings.minutes.regenerate', props.meeting.id), { level: level.value })
+    .then(() => router.reload({ preserveScroll: true }))
+    .catch((e) => { error.value = e.response?.data?.message || 'Request failed.' })
+}
+const redrafting = ref(null)
+async function redraft(i) {
+  if (dirty.value && !(await save())) return
+  if (!confirm('Redraft this section from its part of the transcript? Your edits to this section will be replaced.')) return
+  redrafting.value = i; error.value = ''
+  try {
+    await axios.post(route('meetings.minutes.items.regenerate', [props.meeting.id, i]), { level: level.value })
+    dirty.value = false
+    router.reload({ only: ['minutes', 'revisions'], preserveScroll: true })
+  } catch (e) { error.value = e.response?.data?.message || 'Could not redraft this section.' }
+  finally { redrafting.value = null }
+}
 const approve = async () => { if (dirty.value && !(await save())) return; if (confirm('Approve these minutes? They will be locked. You can start a new revision later.')) post('meetings.minutes.approve') }
 const revise = () => post('meetings.minutes.revise')
 // Update the checkbox from the response — reloading the minutes prop would overwrite unsaved edits.
@@ -112,6 +143,9 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
         </span>
         <span class="flex-1"></span>
         <template v-if="meeting.can_manage">
+          <select v-if="!approved" v-model="level" class="rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-xs" aria-label="Level of detail">
+            <option value="standard">Standard</option><option value="detailed">Detailed</option><option value="verbatim">Verbatim-style</option>
+          </select>
           <button v-if="!approved" class="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium hover:bg-amber-100" @click="regenerate"><SparklesIcon class="h-4 w-4" /> Regenerate</button>
           <button v-if="!approved" class="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700" @click="approve">Approve</button>
           <button v-else class="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-medium hover:bg-emerald-100" @click="revise"><ArrowUturnLeftIcon class="h-4 w-4" /> New revision</button>
@@ -119,18 +153,37 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
       </div>
       <p v-if="error" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
+      <div v-if="form.review_flags.length" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p class="flex items-center gap-1.5 font-medium"><ExclamationTriangleIcon class="h-4 w-4" /> Check before approving</p>
+        <ul class="mt-1 list-disc space-y-0.5 pl-5 text-xs"><li v-for="(f, i) in form.review_flags" :key="i">{{ f }}</li></ul>
+      </div>
+
       <section class="space-y-2">
         <p :class="h">Summary</p>
-        <textarea v-model="form.summary" rows="3" :disabled="!canEdit" :class="field" />
+        <textarea v-model="form.summary" rows="4" :disabled="!canEdit" :class="field" />
+      </section>
+
+      <section v-if="form.opening || canEdit" class="space-y-2">
+        <p :class="h">Call to order</p>
+        <textarea v-model="form.opening" rows="3" :disabled="!canEdit" placeholder="Who presided, quorum, opening matters" :class="field" />
       </section>
 
       <section class="space-y-3">
         <div class="flex items-center justify-between"><p :class="h">Agenda &amp; discussion</p>
-          <button v-if="canEdit" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700" @click="form.agenda_items.push({ title: '', discussion: '' })"><PlusIcon class="h-3.5 w-3.5" /> Add item</button></div>
+          <button v-if="canEdit" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700" @click="form.agenda_items.push({ title: '', discussion: '', decision: '', key_points: '', concerns: '', start_ms: null, end_ms: null })"><PlusIcon class="h-3.5 w-3.5" /> Add item</button></div>
         <div v-for="(a, i) in form.agenda_items" :key="i" class="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
           <div class="flex gap-2"><input v-model="a.title" :disabled="!canEdit" placeholder="Topic" :class="field" />
             <button v-if="canEdit" class="text-slate-400 hover:text-red-600" aria-label="Remove item" @click="form.agenda_items.splice(i, 1)"><TrashIcon class="h-4 w-4" /></button></div>
-          <textarea v-model="a.discussion" rows="2" :disabled="!canEdit" placeholder="Discussion" :class="field" />
+          <textarea v-model="a.discussion" rows="7" :disabled="!canEdit" placeholder="Discussion" :class="field" />
+          <div class="grid gap-2 sm:grid-cols-2">
+            <div><p :class="h">Key points <span class="font-normal normal-case">(one per line)</span></p><textarea v-model="a.key_points" rows="4" :disabled="!canEdit" :class="field" /></div>
+            <div><p :class="h">Concerns &amp; clarifications <span class="font-normal normal-case">(one per line)</span></p><textarea v-model="a.concerns" rows="4" :disabled="!canEdit" :class="field" /></div>
+          </div>
+          <div><p :class="h">Resolution</p><input v-model="a.decision" :disabled="!canEdit" :class="field" /></div>
+          <div class="flex items-center gap-3 text-xs">
+            <button v-if="a.start_ms != null && meeting.has_audio" type="button" class="inline-flex items-center gap-0.5 text-indigo-700 hover:underline" @click="emit('seek', a.start_ms)"><PlayIcon class="h-3.5 w-3.5" />{{ stamp(a.start_ms) }}</button>
+            <button v-if="canEdit && a.start_ms != null" type="button" :disabled="redrafting !== null" class="inline-flex items-center gap-1 font-medium text-indigo-700 hover:underline disabled:opacity-50" @click="redraft(i)"><SparklesIcon class="h-3.5 w-3.5" /> {{ redrafting === i ? 'Redrafting…' : 'Redraft this section' }}</button>
+          </div>
         </div>
         <p v-if="!form.agenda_items.length" class="text-sm text-slate-500">None recorded.</p>
       </section>
@@ -162,6 +215,16 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
           </div>
         </div>
         <p v-if="!form.action_items.length" class="text-sm text-slate-500">None recorded.</p>
+      </section>
+
+      <section v-if="form.announcements || canEdit" class="space-y-2">
+        <p :class="h">Other matters &amp; announcements <span class="font-normal normal-case">(one per line)</span></p>
+        <textarea v-model="form.announcements" rows="3" :disabled="!canEdit" :class="field" />
+      </section>
+
+      <section v-if="form.adjournment || canEdit" class="space-y-2">
+        <p :class="h">Adjournment</p>
+        <input v-model="form.adjournment" :disabled="!canEdit" placeholder="Closing remarks and time of adjournment" :class="field" />
       </section>
 
       <section class="space-y-2">

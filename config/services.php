@@ -97,6 +97,11 @@ return [
         'region' => env('TRANSCRIBE_REGION', 'ap-southeast-1'),
     ],
 
+    'software_requests' => [
+        // SHA-256 of the bearer token Claude Code uses on /api/software-requests-agent/*. Unset = endpoints locked.
+        'agent_token_hash' => env('SOFTWARE_REQUEST_AGENT_TOKEN_SHA256'),
+    ],
+
     'bedrock' => [
         'region' => env('BEDROCK_REGION', 'us-east-1'),
         // Cross-region inference profile ID for Claude Sonnet 5, e.g. 'us.anthropic.claude-sonnet-5-...-v1:0'

@@ -8,9 +8,9 @@ class ScmSubjectGroupItem extends Model
 {
     protected $table = 'scm_subject_group_items';
 
-    protected $fillable = ['group_id', 'label', 'patterns', 'weight', 'in_smct', 'sort'];
+    protected $fillable = ['group_id', 'label', 'slot_key', 'patterns', 'subject_ids', 'weight', 'in_smct', 'sort'];
 
-    protected $casts = ['weight' => 'float', 'in_smct' => 'boolean', 'sort' => 'integer'];
+    protected $casts = ['weight' => 'float', 'in_smct' => 'boolean', 'sort' => 'integer', 'subject_ids' => 'array'];
 
     /** @return list<string> the pipe-separated, case-insensitive subject-name fragments this slot matches */
     public function patternList(): array

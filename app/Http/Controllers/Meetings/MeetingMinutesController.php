@@ -39,9 +39,22 @@ class MeetingMinutesController extends Controller
 
         $data = $request->validate([
             'summary' => 'nullable|string|max:5000',
-            'agenda_items' => 'nullable|array|max:50',
+            'opening' => 'nullable|string|max:5000',
+            'adjournment' => 'nullable|string|max:3000',
+            'announcements' => 'nullable|array|max:50',
+            'announcements.*' => 'nullable|string|max:1000',
+            'review_flags' => 'nullable|array|max:30',
+            'review_flags.*' => 'nullable|string|max:500',
+            'agenda_items' => 'nullable|array|max:60',
             'agenda_items.*.title' => 'nullable|string|max:300',
-            'agenda_items.*.discussion' => 'nullable|string|max:5000',
+            'agenda_items.*.discussion' => 'nullable|string|max:30000',
+            'agenda_items.*.key_points' => 'nullable|array|max:60',
+            'agenda_items.*.key_points.*' => 'nullable|string|max:1500',
+            'agenda_items.*.concerns' => 'nullable|array|max:60',
+            'agenda_items.*.concerns.*' => 'nullable|string|max:1500',
+            'agenda_items.*.decision' => 'nullable|string|max:3000',
+            'agenda_items.*.start_ms' => 'nullable|integer|min:0',
+            'agenda_items.*.end_ms' => 'nullable|integer|min:0',
             'decisions' => 'nullable|array|max:100',
             'decisions.*.text' => 'nullable|string|max:1000',
             'decisions.*.source_ms' => 'nullable|integer|min:0',
@@ -86,10 +99,26 @@ class MeetingMinutesController extends Controller
         abort_unless($meeting->segments()->exists(), 409, 'There is no transcript to draft minutes from.');
         abort_if($meeting->status === Meeting::STATUS_PROCESSING, 409, 'This meeting is still processing.');
 
+        $level = $request->validate(['level' => 'nullable|in:'.implode(',', MeetingMinutesService::LEVELS)])['level'] ?? 'detailed';
+
         $meeting->update(['status' => Meeting::STATUS_PROCESSING, 'stage' => 'minutes', 'error_message' => null]);
-        GenerateMinutesJob::dispatch($meeting->id);
+        GenerateMinutesJob::dispatch($meeting->id, $level);
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Re-draft one agenda item from the transcript range it covers (synchronous: one model call). */
+    public function regenerateItem(Request $request, Meeting $meeting, int $index, MeetingMinutesService $svc)
+    {
+        $this->authorize('manage', $meeting);
+        $this->notProcessing($meeting);
+        $minutes = $this->draftOrFail($meeting);
+        $level = $request->validate(['level' => 'nullable|in:'.implode(',', MeetingMinutesService::LEVELS)])['level'] ?? 'detailed';
+
+        $item = $svc->regenerateItem($meeting, $minutes, $index, $level);
+        abort_if($item === [], 422, 'This section has no transcript range to redraft from.');
+
+        return response()->json(['item' => $item, 'review_flags' => $minutes->fresh()->content['review_flags'] ?? []]);
     }
 
     public function approve(Request $request, Meeting $meeting)

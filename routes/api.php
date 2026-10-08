@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\StudentAttendance\Api\AdmissionSlipApiController;
 use App\Http\Controllers\StudentAttendance\Api\AttendanceApiController;
 use App\Http\Controllers\StudentAttendance\Api\AuthController;
 use App\Http\Controllers\StudentAttendance\Api\GoogleAuthController;
@@ -171,6 +172,18 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
                 Route::get('/profile-update', [StudentProfileChangeRequestApiController::class, 'show'])->name('profile-update.show');
                 Route::post('/profile-update', [StudentProfileChangeRequestApiController::class, 'store'])->name('profile-update.store')
                     ->middleware('throttle:6,1');
+
+                // Class Admission Slips — needs-slip list, student requests, issued slips.
+                // Distinct throttle prefix: bare throttle:N,M keys only by user id (see sos routes above).
+                Route::get('/admission-slips', [AdmissionSlipApiController::class, 'index'])->name('admission-slips.index');
+                Route::post('/admission-slips/requests', [AdmissionSlipApiController::class, 'store'])->name('admission-slips.requests.store')
+                    ->middleware('throttle:6,1,slip-request');
+                Route::delete('/admission-slips/requests/{id}', [AdmissionSlipApiController::class, 'destroy'])->name('admission-slips.requests.destroy')
+                    ->whereNumber('id')->middleware('throttle:20,1,slip-cancel');
+                Route::get('/admission-slips/requests/{id}/document', [AdmissionSlipApiController::class, 'requestDocument'])->name('admission-slips.requests.document')
+                    ->whereNumber('id');
+                Route::get('/admission-slips/{slip}/pdf', [AdmissionSlipApiController::class, 'slipPdf'])->name('admission-slips.pdf')
+                    ->whereNumber('slip');
             });
         });
     });
@@ -253,4 +266,18 @@ Route::prefix('dyna')->name('dyna.')->group(function () {
         Route::get('/conversations', [DynaController::class, 'conversations'])->name('conversations');
         Route::get('/conversations/{id}', [DynaController::class, 'show'])->name('conversations.show');
     });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Software Requests — Claude Code pickup API
+|--------------------------------------------------------------------------
+| Static bearer token (SHA-256 stored in config). Prefix: /api/software-requests-agent
+*/
+
+Route::middleware(['swr.agent', 'throttle:60,1'])->prefix('software-requests-agent')->group(function () {
+    Route::get('/queue', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'queue']);
+    Route::get('/{requestNo}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'show']);
+    Route::get('/{requestNo}/attachments/{attachment}', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'attachment'])->whereNumber('attachment');
+    Route::post('/{requestNo}/status', [\App\Http\Controllers\Api\SoftwareRequestAgentController::class, 'status']);
 });

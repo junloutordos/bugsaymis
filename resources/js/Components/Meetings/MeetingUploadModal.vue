@@ -17,7 +17,7 @@ const EXT = /\.(mp3|wav|m4a|aac|mp4|mov|webm|ogg|flac|mkv)$/i
 const title = ref('')
 const venue = ref('')
 const agenda = ref('')
-const languageMode = ref('multi')
+const languageMode = ref('multi3')
 const consent = ref(false)
 const entries = ref([])
 const quota = ref(null)
@@ -38,7 +38,7 @@ const SOURCE_TEXT = { filename: 'from the file name', modified: 'from the file d
 
 watch(() => props.show, (v) => {
   if (!v) return
-  title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi'; consent.value = false
+  title.value = ''; venue.value = ''; agenda.value = ''; languageMode.value = 'multi3'; consent.value = false
   entries.value = []; fileError.value = ''; query.value = ''; results.value = []; chosen.value = []
   error.value = ''; busy.value = false; progress.value = { done: 0, total: 0 }
   axios.get(route('meetings.quota')).then(({ data }) => { quota.value = data }).catch(() => {})
@@ -193,6 +193,7 @@ const label = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
         <div>
           <label :class="label">Spoken language</label>
           <select v-model="languageMode" :class="input" :disabled="busy">
+            <option value="multi3">English + Filipino + Bisaya (mixed)</option>
             <option value="multi">English + Filipino (mixed)</option>
             <option value="en-US">English only</option>
             <option value="tl-PH">Filipino only</option>

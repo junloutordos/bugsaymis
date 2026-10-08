@@ -582,6 +582,32 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $this->assertDatabaseHas('class_record_assessments', ['id' => $remove->id]);
     }
 
+    public function test_removing_an_assessment_whose_scores_were_cleared_succeeds(): void
+    {
+        $teacher = User::factory()->create();
+        $quarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $this->makeSubject());
+        $keep = $this->makeAssessment($quarter, 1, 'Quiz 1');
+        $remove = $this->makeAssessment($quarter, 2, 'Quiz 2');
+
+        $student = ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'family_name' => 'Dela Cruz', 'given_name' => 'Juan',
+            'sex' => 'M', 'sequence_number' => 1, 'is_active' => true,
+        ]);
+        // Clearing a score in the grid upserts the row with score = NULL.
+        ClassRecordScore::create([
+            'class_record_student_id' => $student->id, 'class_record_assessment_id' => $remove->id, 'score' => null,
+        ]);
+
+        $this->actingAs($teacher)
+            ->postJson(route('class-records.assessments.upsert', ['classRecord' => $quarter->class_record_id, 'q' => 1]), [
+                'assessments' => [$this->payloadFor($keep)],
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('class_record_assessments', ['id' => $remove->id]);
+        $this->assertDatabaseMissing('class_record_scores', ['class_record_assessment_id' => $remove->id]);
+    }
+
     public function test_deleting_a_middle_row_and_renumbering_does_not_corrupt_a_surviving_rows_content_or_scores(): void
     {
         $teacher = User::factory()->create();

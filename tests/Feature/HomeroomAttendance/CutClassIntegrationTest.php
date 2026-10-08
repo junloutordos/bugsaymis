@@ -66,7 +66,7 @@ class CutClassIntegrationTest extends TestCase
     private function makeSubject(): Subject
     {
         return Subject::create([
-            'school_year_id' => $this->sy->id, 'code' => 'SUBJ-'.uniqid(), 'name' => 'Subject 1',
+            'school_year_id' => $this->sy->id, 'code' => 'SUBJ-'.uniqid(), 'name' => 'Subject '.uniqid(),
             'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture',
             'grade_level' => 8, 'sessions_per_week' => 5, 'minutes_per_session' => 60, 'is_active' => true,
         ]);
@@ -100,11 +100,13 @@ class CutClassIntegrationTest extends TestCase
     /** Wires a global Student into a class record's quarter roster AND the section's homeroom/enrollment roster. */
     private function enroll(Student $student, ClassRecordQuarter $quarter): ClassRecordStudent
     {
-        StudentEnrollment::create([
-            'student_id' => $student->id, 'section_id' => $this->section->id,
-            'school_year_id' => $this->sy->id, 'status' => 'enrolled',
-            'grade_level' => $this->section->levelid, 'enrollment_date' => '2025-08-01',
-        ]);
+        StudentEnrollment::firstOrCreate(
+            ['student_id' => $student->id, 'school_year_id' => $this->sy->id],
+            [
+                'section_id' => $this->section->id, 'status' => 'enrolled',
+                'grade_level' => $this->section->levelid, 'enrollment_date' => '2025-08-01',
+            ],
+        );
 
         return ClassRecordStudent::create([
             'class_record_quarter_id' => $quarter->id, 'student_id' => $student->id,
@@ -177,6 +179,176 @@ class CutClassIntegrationTest extends TestCase
         $pending = app(AdmissionSlipService::class)->pending($this->section->id);
 
         $this->assertTrue($pending->contains(fn ($item) => $item['infraction_type'] === 'cutting_suspected' && $item['student_id'] === $student->id));
+    }
+
+    public function test_subject_absence_without_homeroom_record_is_pending_and_resolvable(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher);
+        $quarter = ClassRecordQuarter::create([
+            'class_record_id' => $record->id, 'grading_option_id' => $this->option->id, 'quarter' => 1, 'is_locked' => false,
+        ]);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-06', 'sort_order' => 1]);
+        $car = ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id,
+            'class_record_student_id' => $crStudent->id,
+            'status' => 'absent',
+            'excused_status' => 'n_a',
+        ]);
+
+        $service = app(AdmissionSlipService::class);
+        $pending = $service->pending($this->section->id);
+        $item = $pending->first(fn ($i) => $i['student_id'] === $student->id);
+
+        $this->assertSame('subject_absence', $item['infraction_type']);
+        $this->assertCount(1, $pending->where('student_id', $student->id));
+
+        $slip = $service->issue([
+            'student_id' => $student->id,
+            'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-06',
+            'infraction_type' => 'subject_absence',
+            'excused_status' => 'excused',
+        ], $teacher->id, 1);
+
+        $this->assertSame($slip->id, $car->fresh()->admission_slip_id);
+        $this->assertTrue($service->pending($this->section->id)->where('student_id', $student->id)->isEmpty());
+    }
+
+    public function test_subject_tardy_without_homeroom_record_is_pending(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher);
+        $quarter = ClassRecordQuarter::create([
+            'class_record_id' => $record->id, 'grading_option_id' => $this->option->id, 'quarter' => 1, 'is_locked' => false,
+        ]);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-07', 'sort_order' => 1]);
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id,
+            'class_record_student_id' => $crStudent->id,
+            'status' => 'tardy',
+            'excused_status' => 'n_a',
+        ]);
+
+        $pending = app(AdmissionSlipService::class)->pending($this->section->id);
+
+        $this->assertTrue($pending->contains(fn ($i) => $i['infraction_type'] === 'subject_tardy' && $i['student_id'] === $student->id));
+    }
+
+    public function test_subject_absence_with_homeroom_record_is_not_duplicated_as_subject_only(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeClassRecord($teacher);
+        $quarter = ClassRecordQuarter::create([
+            'class_record_id' => $record->id, 'grading_option_id' => $this->option->id, 'quarter' => 1, 'is_locked' => false,
+        ]);
+        $student = $this->makeStudent();
+        $crStudent = $this->enroll($student, $quarter);
+        $date = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-10', 'sort_order' => 1]);
+        ClassRecordAttendanceRecord::create([
+            'class_record_attendance_date_id' => $date->id,
+            'class_record_student_id' => $crStudent->id,
+            'status' => 'absent',
+            'excused_status' => 'n_a',
+        ]);
+        $this->makeHomeroomRecord($student, '2026-08-10', 'absent');
+
+        $pending = app(AdmissionSlipService::class)->pending($this->section->id)->where('student_id', $student->id);
+
+        $this->assertCount(1, $pending);
+        $this->assertSame('absence', $pending->first()['infraction_type']);
+    }
+
+    /** @return array{0: Student, 1: list<ClassRecordAttendanceRecord>} one student marked in several subjects on one date */
+    private function markInSubjects(string $date, array $statuses, ?string $homeroom = null): array
+    {
+        $student = $this->makeStudent();
+        $records = [];
+        foreach ($statuses as $status) {
+            $record = $this->makeClassRecord(User::factory()->create());
+            $quarter = ClassRecordQuarter::create([
+                'class_record_id' => $record->id, 'grading_option_id' => $this->option->id, 'quarter' => 1, 'is_locked' => false,
+            ]);
+            $crStudent = $this->enroll($student, $quarter);
+            $cad = ClassRecordAttendanceDate::create(['class_record_quarter_id' => $quarter->id, 'date' => $date, 'sort_order' => 1]);
+            $records[] = ClassRecordAttendanceRecord::create([
+                'class_record_attendance_date_id' => $cad->id,
+                'class_record_student_id' => $crStudent->id,
+                'status' => $status,
+                'excused_status' => 'n_a',
+            ]);
+        }
+        if ($homeroom) {
+            $this->makeHomeroomRecord($student, $date, $homeroom);
+        }
+
+        return [$student, $records];
+    }
+
+    public function test_absent_in_several_subjects_with_no_homeroom_is_one_row_and_one_slip(): void
+    {
+        [$student, $records] = $this->markInSubjects('2026-08-11', ['absent', 'absent', 'absent']);
+        $service = app(AdmissionSlipService::class);
+
+        $rows = $service->pending($this->section->id)->where('student_id', $student->id);
+        $this->assertCount(1, $rows);
+        $this->assertCount(3, $rows->first()['subjects']);
+
+        $slip = $service->issue([
+            'student_id' => $student->id, 'section_id' => $this->section->id, 'infraction_date' => '2026-08-11',
+            'infraction_type' => 'subject_absence', 'excused_status' => 'unexcused',
+        ], User::factory()->create()->id, 1);
+
+        $this->assertSame(3, $slip->offense_count);
+        $this->assertCount(3, $slip->subjects_snapshot);
+        foreach ($records as $r) {
+            $this->assertSame($slip->id, $r->fresh()->admission_slip_id);
+        }
+        $this->assertTrue($service->pending($this->section->id)->where('student_id', $student->id)->isEmpty());
+    }
+
+    public function test_subject_absence_and_tardy_on_one_day_merge_into_one_slip(): void
+    {
+        [$student, $records] = $this->markInSubjects('2026-08-12', ['absent', 'tardy']);
+        $service = app(AdmissionSlipService::class);
+
+        $rows = $service->pending($this->section->id)->where('student_id', $student->id);
+        $this->assertCount(1, $rows);
+        $this->assertSame('subject_absence', $rows->first()['infraction_type']);
+
+        $slip = $service->issue([
+            'student_id' => $student->id, 'section_id' => $this->section->id, 'infraction_date' => '2026-08-12',
+            'infraction_type' => 'subject_absence', 'excused_status' => 'excused',
+        ], User::factory()->create()->id, 1);
+
+        foreach ($records as $r) {
+            $this->assertSame($slip->id, $r->fresh()->admission_slip_id);
+        }
+    }
+
+    public function test_suspected_cutting_in_several_subjects_is_one_row_and_one_slip(): void
+    {
+        [$student, $records] = $this->markInSubjects('2026-08-13', ['absent', 'absent', 'absent', 'absent'], 'present');
+        $service = app(AdmissionSlipService::class);
+
+        $rows = $service->pending($this->section->id)->where('student_id', $student->id);
+        $this->assertCount(1, $rows);
+        $this->assertSame('cutting_suspected', $rows->first()['infraction_type']);
+        $this->assertCount(4, $rows->first()['subjects']);
+
+        $slip = $service->issue([
+            'student_id' => $student->id, 'section_id' => $this->section->id, 'infraction_date' => '2026-08-13',
+            'infraction_type' => 'cutting_suspected', 'excused_status' => 'unexcused',
+        ], User::factory()->create()->id, 1);
+
+        $this->assertSame(4, $slip->offense_count);
+        foreach ($records as $r) {
+            $this->assertSame($slip->id, $r->fresh()->admission_slip_id);
+        }
     }
 
     public function test_asserted_cut_class_does_not_also_appear_as_suspected(): void

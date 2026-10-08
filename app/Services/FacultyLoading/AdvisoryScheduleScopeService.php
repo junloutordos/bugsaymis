@@ -159,6 +159,20 @@ class AdvisoryScheduleScopeService
     }
 
     /**
+     * The grade-range homeroom coordinator's user id for each section (a single COORD-HRG7&8 holder covers every G7
+     * and G8 section). Same matching as the WAT print signatory.
+     *
+     * @return Collection<int, int> user ids keyed by section id
+     */
+    public function coordinatorUserIdsBySection(int $academicTermId, array|Collection $sectionIds): Collection
+    {
+        $ids = collect($sectionIds)->map(fn ($id) => (int) $id)->filter()->unique()->values();
+
+        return $this->gradeWideCoordinatorAssignments($academicTermId, $ids)
+            ->map(fn (LoadAssignment $assignment) => (int) $assignment->user_id);
+    }
+
+    /**
      * Grade-wide COORD-* coordinator assignments applicable to the given
      * sections, keyed by section ID — e.g. a single "COORD-HRG7&8" holder
      * covers every G7 and G8 section with ONE designation, instead of one
