@@ -297,6 +297,45 @@ class ClassRecordAttendanceControllerTest extends TestCase
         $this->assertDatabaseMissing('class_record_attendance_records', ['class_record_student_id' => $foreignStudent->id]);
     }
 
+    /**
+     * A quarter row is only created once the teacher touches that quarter in
+     * the grade sheet. Adding an attendance date first used to 404 with
+     * "No query results for model ClassRecordQuarter".
+     */
+    public function test_adding_a_date_creates_the_quarter_row_when_missing(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+        $this->makeQuarter($record, 1);
+
+        $this->assertDatabaseMissing('class_record_quarters', ['class_record_id' => $record->id, 'quarter' => 2]);
+
+        $this->actingAs($teacher)
+            ->postJson(route('class-records.attendance.store-dates', ['classRecord' => $record->id, 'q' => 2]), [
+                'date' => '2026-11-03',
+            ])
+            ->assertOk();
+
+        $quarter = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', 2)->firstOrFail();
+        $this->assertDatabaseHas('class_record_attendance_dates', [
+            'class_record_quarter_id' => $quarter->id,
+            'date' => '2026-11-03',
+        ]);
+    }
+
+    public function test_viewing_attendance_for_a_missing_quarter_is_empty_and_creates_nothing(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher);
+
+        $this->actingAs($teacher)
+            ->getJson(route('class-records.attendance.index', ['classRecord' => $record->id, 'q' => 2]))
+            ->assertOk()
+            ->assertJson(['dates' => [], 'records' => []]);
+
+        $this->assertDatabaseMissing('class_record_quarters', ['class_record_id' => $record->id, 'quarter' => 2]);
+    }
+
     public function test_locked_quarter_blocks_attendance_changes(): void
     {
         $teacher = User::factory()->create();

@@ -337,10 +337,7 @@ class AssessmentPlottingService
     {
         $this->failUnless(in_array($quarterNumber, [1, 2, 3, 4], true), 'Quarter must be 1-4.');
 
-        return ClassRecordQuarter::firstOrCreate(
-            ['class_record_id' => $record->id, 'quarter' => $quarterNumber],
-            ['is_locked' => false],
-        );
+        return app(QuarterRosterSeeder::class)->resolve($record, $quarterNumber);
     }
 
     private function effectiveOption(ClassRecord $record, ClassRecordQuarter $quarter): ?GradingOption
