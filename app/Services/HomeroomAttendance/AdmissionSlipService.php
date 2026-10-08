@@ -207,7 +207,7 @@ class AdmissionSlipService
         $students = Student::whereIn('id', $rows->pluck('student_id')->unique())->get()->keyBy('id');
 
         return $rows
-            ->groupBy(fn ($r) => $r->student_id.'|'.$r->date.'|'.$r->status)
+            ->groupBy(fn ($r) => $r->student_id.'|'.$r->date)
             ->map(function (Collection $group) use ($students) {
                 $first = $group->first();
                 $student = $students->get($first->student_id);
@@ -223,7 +223,7 @@ class AdmissionSlipService
                         ? trim("{$student->lastname}, {$student->firstname} {$student->middlename}")
                         : 'Unknown Student',
                     'date' => $first->date,
-                    'infraction_type' => $first->status === 'absent' ? 'subject_absence' : 'subject_tardy',
+                    'infraction_type' => $group->contains('status', 'absent') ? 'subject_absence' : 'subject_tardy',
                     'subjects' => $group->pluck('subject_name')->unique()->values()->all(),
                 ];
             })
@@ -239,18 +239,28 @@ class AdmissionSlipService
 
         $students = Student::whereIn('id', $rows->pluck('student_id')->unique())->get()->keyBy('id');
 
-        return $rows->map(fn ($row) => [
-            'item_key' => 'subject_cutting:'.$row->class_record_attendance_record_id,
-            'type' => 'subject_cutting',
-            'reference_id' => $row->class_record_attendance_record_id,
-            'student_id' => $row->student_id,
-            'student_name' => $students->has($row->student_id)
-                ? trim("{$students[$row->student_id]->lastname}, {$students[$row->student_id]->firstname} {$students[$row->student_id]->middlename}")
-                : 'Unknown Student',
-            'date' => $row->date,
-            'infraction_type' => $infractionType,
-            'subjects' => [$row->subject_name],
-        ]);
+        // One incident per student and date: every subject involved goes on the same slip.
+        return $rows
+            ->groupBy(fn ($row) => $row->student_id.'|'.$row->date)
+            ->map(function (Collection $group) use ($students, $infractionType) {
+                $first = $group->first();
+                $student = $students->get($first->student_id);
+                $referenceId = $group->min('class_record_attendance_record_id');
+
+                return [
+                    'item_key' => 'subject_cutting:'.$referenceId,
+                    'type' => 'subject_cutting',
+                    'reference_id' => $referenceId,
+                    'student_id' => $first->student_id,
+                    'student_name' => $student
+                        ? trim("{$student->lastname}, {$student->firstname} {$student->middlename}")
+                        : 'Unknown Student',
+                    'date' => $first->date,
+                    'infraction_type' => $infractionType,
+                    'subjects' => $group->pluck('subject_name')->unique()->values()->all(),
+                ];
+            })
+            ->values();
     }
 
     /**
@@ -263,7 +273,7 @@ class AdmissionSlipService
      *
      * @return Collection<int, object{record_id:int, subject_name:string, teacher_id:int}>
      */
-    private function subjectTeacherRows(int $studentId, string $date, string $status): Collection
+    private function subjectTeacherRows(int $studentId, string $date, string|array $status): Collection
     {
         return DB::table('class_record_attendance_records as car')
             ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
@@ -272,7 +282,7 @@ class AdmissionSlipService
             ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
             ->where('crs.student_id', $studentId)
             ->where('cad.date', $date)
-            ->where('car.status', $status)
+            ->whereIn('car.status', (array) $status)
             ->where('car.excused_status', 'n_a')
             ->select('car.id as record_id', 'cr.subject_name', 'cr.teacher_id')
             ->get();
@@ -302,6 +312,7 @@ class AdmissionSlipService
                 $subjectStatus = match ($data['infraction_type']) {
                     'cut_class' => 'cut_class',
                     'subject_tardy' => 'tardy',
+                    'subject_absence' => ['absent', 'tardy'], // one slip covers the whole day's subject absences and tardies
                     default => 'absent',
                 };
                 $rows = $this->subjectTeacherRows($data['student_id'], $data['infraction_date'], $subjectStatus);
@@ -314,6 +325,11 @@ class AdmissionSlipService
 
                 ClassRecordAttendanceRecord::whereIn('id', $rows->pluck('record_id'))
                     ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
+
+                // One slip covers every subject of the incident, so the default count is the number of classes.
+                if (empty($data['offense_count']) && $data['infraction_type'] !== 'subject_tardy') {
+                    $slip->update(['offense_count' => $rows->pluck('subject_name')->unique()->count()]);
+                }
             } else {
                 $wholeDayStatus = $data['infraction_type'] === 'absence' ? 'absent' : 'tardy';
 

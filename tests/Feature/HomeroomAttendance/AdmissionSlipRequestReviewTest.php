@@ -77,11 +77,12 @@ class AdmissionSlipRequestReviewTest extends TestCase
         $sci = $this->makeSection('SCI-'.uniqid());
         $c1 = $this->makeCutClass($s, '2026-08-13', 'cut_class', $sci);
         $c2 = $this->makeCutClass($s, '2026-08-13', 'cut_class', $sci);
-        $req = $this->svc()->submit($s->id, ['subject_cutting:'.$c1->id, 'subject_cutting:'.$c2->id], 'Overslept', null, null);
+        // Same student + date = one incident: a single merged item (keyed by its lowest record id) covering both subjects.
+        $req = $this->svc()->submit($s->id, ['subject_cutting:'.min($c1->id, $c2->id)], 'Overslept', null, null);
 
         $approved = $this->svc()->approve($req, $this->makeRegistrar()->id, 'unexcused');
 
-        $this->assertCount(1, $approved->admission_slip_ids); // same (type,date) → one slip
+        $this->assertCount(1, $approved->admission_slip_ids);
         $slip = AdmissionSlip::find($approved->admission_slip_ids[0]);
         $this->assertSame(2, $slip->offense_count);
         $this->assertSame($this->section->id, $slip->section_id);
