@@ -436,6 +436,13 @@ function rowBg(studentId, isEven) {
   return isEven ? 'bg-white' : 'bg-slate-50/40'
 }
 
+// Frozen (sticky) cells must be fully opaque or scrolled score cells show through
+// them, so the striped row uses the solid equivalent of slate-50/40 over white.
+function stickyBg(studentId, isEven) {
+  const bg = rowBg(studentId, isEven)
+  return bg === 'bg-slate-50/40' ? 'bg-[#fdfdfe]' : bg
+}
+
 // ── Keyboard navigation ───────────────────────────────────────────────────────
 
 const inputRefs = ref({})
@@ -652,19 +659,19 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
             :class="rowBg(student.id, sIdx % 2 === 0)">
 
             <!-- Fixed left columns -->
-            <td :class="['sticky left-0 z-10 border border-slate-200 px-2 py-1 text-center text-slate-400', rowBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sticky left-0 z-10 border border-slate-200 px-2 py-1 text-center text-slate-400', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.sequence_number }}
             </td>
-            <td :class="['sticky left-8 z-10 border border-slate-200 px-2 py-1 font-medium text-slate-700 whitespace-nowrap', rowBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sticky left-8 z-10 border border-slate-200 px-2 py-1 font-medium text-slate-700 whitespace-nowrap', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.family_name }}
             </td>
-            <td :class="['sticky left-32 z-10 border border-slate-200 px-2 py-1 text-slate-600 whitespace-nowrap', rowBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sticky left-32 z-10 border border-slate-200 px-2 py-1 text-slate-600 whitespace-nowrap', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.given_name }}
             </td>
-            <td :class="['sticky left-56 z-10 border border-slate-200 px-2 py-1 text-slate-500', rowBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sticky left-56 z-10 border border-slate-200 px-2 py-1 text-slate-500', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.middle_initial ?? '' }}
             </td>
-            <td :class="['sticky left-64 z-10 border border-slate-200 px-2 py-1 text-center text-slate-500', rowBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sticky left-64 z-10 border border-slate-200 px-2 py-1 text-center text-slate-500', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.sex }}
             </td>
 
