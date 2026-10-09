@@ -1,13 +1,13 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { Head, router } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppTabs from '@/Components/AppTabs.vue'
-import { PlusIcon, PrinterIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, PrinterIcon, PencilSquareIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
 const { showError } = useErrorHandler()
@@ -89,7 +89,7 @@ const SESSION = {
         <AppTabs :tabs="tabs" :model-value="quarter" @update:model-value="load" />
 
         <div class="flex items-center justify-between gap-3 mt-1 mb-4">
-          <p class="text-xs text-slate-500">Each activity is split into AM and PM sessions. Activities are logged with “Log New Activity”.</p>
+          <p class="text-xs text-slate-500">Each activity is split into AM and PM sessions. Log one with “Log New Activity”; use Edit above an activity to correct it.</p>
           <AppButton variant="secondary" size="sm" :disabled="!activities.length" @click="printQuarter">
             <PrinterIcon class="h-3.5 w-3.5" /> Print PDF
           </AppButton>
@@ -109,8 +109,11 @@ const SESSION = {
                   class="px-2 py-2 text-center text-xs font-semibold text-slate-600 border-r border-slate-200 min-w-[88px]">
                   <div class="truncate max-w-[130px] mx-auto" :title="a.title">{{ a.title }}</div>
                   <div class="text-[9px] font-normal text-slate-400">
-                    {{ shortDate(a.date) }}<template v-if="a.is_off_campus"> · off-campus</template>
+                    {{ shortDate(a.date) }}<template v-if="a.session !== 'whole'"> · {{ a.session.toUpperCase() }} only</template><template v-if="a.is_off_campus"> · off-campus</template>
                   </div>
+                  <Link :href="route('homeroom-attendance.activities.edit', a.id)" class="inline-flex items-center gap-0.5 mt-0.5 text-[10px] font-medium text-indigo-600 hover:text-indigo-800">
+                    <PencilSquareIcon class="h-3 w-3" /> Edit
+                  </Link>
                 </th>
                 <th rowspan="2" class="px-3 py-2.5 text-center text-xs font-semibold text-emerald-600 uppercase tracking-wide w-16 border-r border-slate-100">Attended</th>
                 <th rowspan="2" class="px-3 py-2.5 text-center text-xs font-semibold text-red-400 uppercase tracking-wide w-16">Missed</th>
@@ -130,11 +133,13 @@ const SESSION = {
                   <template v-for="a in activities" :key="`c${a.id}`">
                     <template v-if="s.cells[a.id]">
                       <td class="px-0.5 py-1.5 text-center border-r border-slate-100">
-                        <span class="inline-block min-w-[26px] rounded-md px-1 py-0.5 text-[11px] font-bold" :class="SESSION[s.cells[a.id].am].cls">{{ SESSION[s.cells[a.id].am].code }}</span>
+                        <span v-if="s.cells[a.id].am" class="inline-block min-w-[26px] rounded-md px-1 py-0.5 text-[11px] font-bold" :class="SESSION[s.cells[a.id].am].cls">{{ SESSION[s.cells[a.id].am].code }}</span>
+                        <span v-else class="text-slate-300" title="Not part of this activity">–</span>
                       </td>
                       <td class="px-0.5 py-1.5 text-center border-r border-slate-200">
-                        <span class="inline-block min-w-[26px] rounded-md px-1 py-0.5 text-[11px] font-bold" :class="SESSION[s.cells[a.id].pm].cls"
+                        <span v-if="s.cells[a.id].pm" class="inline-block min-w-[26px] rounded-md px-1 py-0.5 text-[11px] font-bold" :class="SESSION[s.cells[a.id].pm].cls"
                           :title="s.cells[a.id].remarks || ''">{{ SESSION[s.cells[a.id].pm].code }}</span>
+                        <span v-else class="text-slate-300" title="Not part of this activity">–</span>
                       </td>
                     </template>
                     <td v-else colspan="2" class="px-1 py-1.5 text-center text-slate-300 border-r border-slate-200" title="Not logged for this student">–</td>
