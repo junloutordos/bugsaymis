@@ -23,7 +23,8 @@ class AdministrationModulesPermissionSeeder extends Seeder
     ];
 
     private const MANAGE_ROLES = ['Administrator', 'OCD', 'Records'];
-    private const REQUEST_ROLES = ['Administrator', 'Faculty', 'Staff', 'DivisionChief', 'OCD', 'HR', 'MIS', 'Payroll Officer', 'Records'];
+    /** Every employee role may file a request; mobile-app accounts may not. */
+    private const REQUEST_EXCLUDED_ROLES = ['Parent', 'Student'];
     private const APPROVE_ROLES = ['Administrator', 'OCD'];
 
     public function run(): void
@@ -36,7 +37,10 @@ class AdministrationModulesPermissionSeeder extends Seeder
         }
 
         $this->grant(self::MANAGE_ROLES, ['announcements.manage', 'coa.manage']);
-        $this->grant(self::REQUEST_ROLES, ['coa.request']);
+        $this->grant(
+            Role::whereNotIn('name', self::REQUEST_EXCLUDED_ROLES)->pluck('name')->all(),
+            ['coa.request']
+        );
         $this->grant(self::APPROVE_ROLES, ['coa.approve']);
     }
 

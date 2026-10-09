@@ -96,6 +96,21 @@ class ClassRecordGradingV2Test extends TestCase
         $this->assertDoesNotMatchRegularExpression('/>\d+(\.\d)?%</', $html);
     }
 
+    public function test_pdf_html_shows_t_and_weighted_percentage_columns_per_category(): void
+    {
+        $service = app(ClassRecordPdfService::class);
+        $this->record->load(['gradingOption.categories', 'quarters.assessments.gradingCategory', 'quarters.students.scores']);
+        $q3 = $this->record->quarters->firstWhere('quarter', 3);
+
+        $m = new \ReflectionMethod($service, 'buildNumericQuarterHtml');
+        $m->setAccessible(true);
+        $html = $m->invoke($service, $this->record, $q3);
+
+        $cats = $this->record->gradingOption->categories->count();
+        $this->assertSame($cats, substr_count($html, '>W%</th>'));
+        $this->assertSame($cats, substr_count($html, '>T</th>'));
+    }
+
     public function test_pdf_and_excel_exports_generate_for_a_cumulative_quarter(): void
     {
         $pdf = app(ClassRecordPdfService::class)->exportQuarter($this->record, 2);   // raw PDF bytes

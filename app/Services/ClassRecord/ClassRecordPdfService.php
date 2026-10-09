@@ -266,7 +266,7 @@ class ClassRecordPdfService
         $out .= '<th rowspan="3" style="'.$th.' text-align:left; width:40mm;">Student Name</th>';
 
         foreach ($categories as $cat) {
-            $colspan = count($cat['assessments']) + 1; // assessments + category %
+            $colspan = count($cat['assessments']) + 3; // assessments + T, %, W%
             $wpct = round($cat['weight'] * 100).'%';
             $out .= '<th colspan="'.$colspan.'" style="'.$thG.'">';
             $out .= htmlspecialchars($cat['code']).' ('.$wpct.')';
@@ -294,7 +294,9 @@ class ClassRecordPdfService
             foreach ($cat['assessments'] as $a) {
                 $out .= '<th style="'.$th.' width:7mm;">'.htmlspecialchars($cat['code']).$a['num'].'</th>';
             }
+            $out .= '<th style="'.$thP.' width:8mm;">T</th>';
             $out .= '<th style="'.$thP.' width:8mm;">%</th>';
+            $out .= '<th style="'.$thP.' width:8mm;">W%</th>';
         }
         if ($cumulative) {
             foreach ([['GE', 9], ['× 2/3', 11], ['GE', 9], ['× 1/3', 11], ['Sum', 11], ['GE', 9], ['Adjectival Eq.', 16]] as [$label, $w]) {
@@ -311,6 +313,9 @@ class ClassRecordPdfService
                 $msStr = ($ms == floor($ms)) ? (int) $ms : $ms;
                 $out .= '<th style="'.$th.' font-size:5.5pt; color:#555;">/'.$msStr.'</th>';
             }
+            $maxTotal = array_sum(array_column($cat['assessments'], 'maxScore'));
+            $out .= '<th style="'.$thP.' font-size:5.5pt; color:#555;">/'.(($maxTotal == floor($maxTotal)) ? (int) $maxTotal : $maxTotal).'</th>';
+            $out .= '<th style="'.$thP.'"></th>';
             $out .= '<th style="'.$thP.'"></th>';
         }
         $out .= '</tr>';
@@ -352,8 +357,12 @@ class ClassRecordPdfService
                         $out .= '<td style="'.$td.'">'.$val.'</td>';
                     }
                     $cr = $catMap[$cat['id']] ?? null;
+                    $tot = $cr ? (($cr['total'] == floor($cr['total'])) ? (int) $cr['total'] : number_format($cr['total'], 2)) : '—';
                     $pct = $cr ? number_format($cr['percentage'] * 100, 2).'%' : '—';
+                    $wpctVal = $cr ? number_format($cr['weightedPercentage'] * 100, 2).'%' : '—';
+                    $out .= '<td style="'.$tdP.'">'.$tot.'</td>';
                     $out .= '<td style="'.$tdP.'">'.$pct.'</td>';
+                    $out .= '<td style="'.$tdP.'">'.$wpctVal.'</td>';
                 }
 
                 $twPct = number_format($grade['totalWeightedPercentage'] * 100, 2).'%';
@@ -376,7 +385,7 @@ class ClassRecordPdfService
                 $adjColor = $this->adjColor($adj);
                 $out .= '<td style="'.$td.' color:'.$adjColor.'; font-weight:bold;">'.htmlspecialchars($adj).'</td>';
             } else {
-                $blankCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + $summaryCols;
+                $blankCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 3, $categories)) + $summaryCols;
                 $out .= '<td colspan="'.$blankCols.'" style="'.$td.'">—</td>';
             }
 
@@ -384,7 +393,7 @@ class ClassRecordPdfService
         }
 
         if ($rowNum === 0) {
-            $totalCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + 2 + $summaryCols;
+            $totalCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 3, $categories)) + 2 + $summaryCols;
             $out .= '<tr><td colspan="'.$totalCols.'" style="'.$td.' text-align:center; color:#999; padding:6px;">No students found.</td></tr>';
         }
 
@@ -456,7 +465,7 @@ class ClassRecordPdfService
         $out .= '<th rowspan="2" style="'.$th.' text-align:left; width:40mm;">Student Name</th>';
 
         foreach ($categories as $cat) {
-            $colspan = count($cat['assessments']) + 1;
+            $colspan = count($cat['assessments']) + 2; // assessments + %, W%
             $wpct = round($cat['weight'] * 100).'%';
             $out .= '<th colspan="'.$colspan.'" style="'.$thG.'">';
             $out .= htmlspecialchars($cat['code']).' ('.$wpct.')';
@@ -473,6 +482,7 @@ class ClassRecordPdfService
                 $out .= '<th style="'.$th.' width:7mm;">'.htmlspecialchars($cat['code']).$a['num'].'</th>';
             }
             $out .= '<th style="'.$thP.' width:8mm;">%</th>';
+            $out .= '<th style="'.$thP.' width:8mm;">W%</th>';
         }
         $out .= '</tr>';
         $out .= '</thead>';
@@ -511,14 +521,16 @@ class ClassRecordPdfService
                     }
                     $cr = $catMap[$cat['id']] ?? null;
                     $pct = $cr ? number_format($cr['percentage'] * 100, 2).'%' : '—';
+                    $wpctVal = $cr ? number_format($cr['weightedPercentage'] * 100, 2).'%' : '—';
                     $out .= '<td style="'.$tdP.'">'.$pct.'</td>';
+                    $out .= '<td style="'.$tdP.'">'.$wpctVal.'</td>';
                 }
 
                 $out .= '<td style="'.$td.' font-weight:bold;">'.number_format($compliance['compliancePercentage'], 2).'%</td>';
                 $remarkColor = $compliance['passed'] ? '#059669' : '#dc2626';
                 $out .= '<td style="'.$td.' color:'.$remarkColor.'; font-weight:bold;">'.htmlspecialchars($compliance['remark']).'</td>';
             } else {
-                $blankCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + 2;
+                $blankCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 2, $categories)) + 2;
                 $out .= '<td colspan="'.$blankCols.'" style="'.$td.'">—</td>';
             }
 
@@ -526,7 +538,7 @@ class ClassRecordPdfService
         }
 
         if ($rowNum === 0) {
-            $totalCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 1, $categories)) + 4;
+            $totalCols = array_sum(array_map(fn ($c) => count($c['assessments']) + 2, $categories)) + 4;
             $out .= '<tr><td colspan="'.$totalCols.'" style="'.$td.' text-align:center; color:#999; padding:6px;">No students found.</td></tr>';
         }
 

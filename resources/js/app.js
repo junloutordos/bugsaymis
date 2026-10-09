@@ -53,6 +53,13 @@ router.on('invalid', (event) => {
     }
 });
 
+// Guests are served a trimmed Ziggy route map (config/ziggy.php). Inertia signs the user in
+// without a full page load, so reload once to pick up the full map.
+let startedAsGuest = false;
+router.on('success', (event) => {
+    if (startedAsGuest && event.detail.page.props.auth?.user) window.location.reload();
+});
+
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
     resolve: (name) =>
@@ -61,6 +68,7 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.vue'),
         ),
     setup({ el, App, props, plugin }) {
+        startedAsGuest = !props.initialPage.props.auth?.user;
         const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel)]) });
 
         vueApp.component('PaginationControl', PaginationControl);
