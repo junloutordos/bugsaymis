@@ -17,7 +17,9 @@ class ActivityLog extends Model
         'title',
         'activity_date',
         'is_off_campus',
+        'session',
         'created_by',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -34,6 +36,12 @@ class ActivityLog extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Does the AM / PM session count for this activity? */
+    public function heldSession(string $half): bool
+    {
+        return $this->session === 'whole' || $this->session === $half;
     }
 
     public function records(): HasMany

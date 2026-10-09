@@ -79,8 +79,8 @@ class ActivityAttendanceController extends Controller
             $cells = [];
             foreach ($grid['activities'] as $a) {
                 $cell = $student['cells'][$a['id']] ?? null;
-                $cells[] = $cell ? $code[$cell['am']] : '–';
-                $cells[] = $cell ? $code[$cell['pm']] : '–';
+                $cells[] = $cell && $cell['am'] ? $code[$cell['am']] : '–';
+                $cells[] = $cell && $cell['pm'] ? $code[$cell['pm']] : '–';
             }
 
             return [
@@ -97,7 +97,7 @@ class ActivityAttendanceController extends Controller
             ['Attended', 'Missed'],
             $this->advisoryUserFor($user, $sy, $section),
             'Activity-Attendance',
-            'P = Present, A = Absent, – = not logged. Each activity is split into AM and PM sessions.',
+            'P = Present, A = Absent, – = not logged. Each activity is split into AM and PM sessions; a half-day activity shows – for the session not held.',
         );
     }
 
@@ -141,6 +141,7 @@ class ActivityAttendanceController extends Controller
             'title'                    => ['required', 'string', 'max:255'],
             'activity_date'            => ['required', 'date'],
             'is_off_campus'            => ['sometimes', 'boolean'],
+            'session'                  => ['sometimes', 'in:whole,am,pm'],
             'rows'                      => ['required', 'array', 'min:1'],
             'rows.*.student_id'        => ['required', 'integer'],
             'rows.*.am_status'         => ['required', 'in:present,absent'],
@@ -161,11 +162,129 @@ class ActivityAttendanceController extends Controller
             $data['activity_date'],
             $data['is_off_campus'] ?? false,
             $user->id,
-            $data['rows'],
+            $this->rosterRows($data['rows'], (int) $data['section_id'], $sy->id),
+            $data['session'] ?? 'whole',
         );
 
         return redirect()
             ->route('homeroom-attendance.activities.index', ['section' => $data['section_id']])
             ->with('success', 'Activity attendance recorded.');
+    }
+
+    // ── GET /homeroom-attendance/activities/{log}/edit ─────────────────────────
+
+    public function edit(ActivityLog $log)
+    {
+        [, $sy] = $this->editableLog($log);
+
+        $records = $log->records()->get()->keyBy('student_id');
+        $students = $this->roster->studentsForSection($log->section_id, $sy->id);
+
+        return Inertia::render('HomeroomAttendance/Activities/Edit', [
+            'log' => [
+                'id'            => $log->id,
+                'section_id'    => $log->section_id,
+                'title'         => $log->title,
+                'activity_date' => $log->activity_date->toDateString(),
+                'is_off_campus' => $log->is_off_campus,
+                'session'       => $log->session,
+            ],
+            'students' => $students->map(function ($s) use ($records) {
+                $r = $records->get($s->id);
+
+                return [
+                    'student_id' => $s->id,
+                    'name'       => trim("{$s->lastname}, {$s->firstname} {$s->middlename}"),
+                    'sex'        => $s->sex,
+                    'included'   => $r !== null,
+                    'am_status'  => $r->am_status ?? 'present',
+                    'pm_status'  => $r->pm_status ?? 'present',
+                    'remarks'    => $r->remarks ?? '',
+                ];
+            })->values(),
+        ]);
+    }
+
+    // ── PUT /homeroom-attendance/activities/{log} ──────────────────────────────
+
+    public function update(Request $request, ActivityLog $log)
+    {
+        [$user, $sy] = $this->editableLog($log);
+
+        $data = $request->validate([
+            'title'               => ['required', 'string', 'max:255'],
+            'activity_date'       => ['required', 'date'],
+            'is_off_campus'       => ['sometimes', 'boolean'],
+            'session'             => ['required', 'in:whole,am,pm'],
+            'rows'                => ['required', 'array', 'min:1'],
+            'rows.*.student_id'   => ['required', 'integer'],
+            'rows.*.included'     => ['sometimes', 'boolean'],
+            'rows.*.am_status'    => ['required', 'in:present,absent'],
+            'rows.*.pm_status'    => ['required', 'in:present,absent'],
+            'rows.*.remarks'      => ['nullable', 'string', 'max:255'],
+        ]);
+
+        // The new date must stay inside the current school year.
+        abort_unless($this->inSchoolYear($data['activity_date'], $sy), 422, 'The activity date must fall within the current school year.');
+
+        $rows = $this->rosterRows($data['rows'], $log->section_id, $sy->id);
+        abort_if(collect($rows)->where('included', true)->isEmpty(), 422, 'Mark at least one student for this activity.');
+
+        $this->activity->update(
+            $log, $sy->id, $data['title'], $data['activity_date'],
+            $data['is_off_campus'] ?? false, $data['session'], $user->id, $rows,
+        );
+
+        return redirect()
+            ->route('homeroom-attendance.activities.index', ['section' => $log->section_id])
+            ->with('success', 'Activity attendance updated.');
+    }
+
+    // ── DELETE /homeroom-attendance/activities/{log} ───────────────────────────
+
+    public function destroy(ActivityLog $log)
+    {
+        $this->editableLog($log);
+        $this->activity->delete($log);
+
+        return redirect()
+            ->route('homeroom-attendance.activities.index', ['section' => $log->section_id])
+            ->with('success', 'Activity deleted.');
+    }
+
+    /**
+     * The adviser may only touch activities of a section they can access, and
+     * only in the current school year (past years are read-only).
+     *
+     * @return array{\App\Models\User, \App\Models\FacultyLoading\SchoolYear}
+     */
+    private function editableLog(ActivityLog $log): array
+    {
+        $user = Auth::user();
+        $sy = $this->roster->currentSchoolYear();
+        $term = $this->roster->currentAcademicTerm($sy);
+
+        abort_unless($this->roster->canAccessSection($user, $log->section_id, $term->id), 403, 'You do not have access to that section.');
+        abort_unless($this->inSchoolYear($log->activity_date->toDateString(), $sy), 403, 'Activities from a past school year can no longer be changed.');
+
+        return [$user, $sy];
+    }
+
+    private function inSchoolYear(string $date, $sy): bool
+    {
+        $d = Carbon::parse($date);
+
+        return $d->betweenIncluded(Carbon::parse($sy->start_date ?? '2000-01-01'), Carbon::parse($sy->end_date ?? '2100-01-01'));
+    }
+
+    /** Reject student ids that are not on the section's roster. */
+    private function rosterRows(array $rows, int $sectionId, int $schoolYearId): array
+    {
+        $ids = $this->roster->studentsForSection($sectionId, $schoolYearId)->pluck('id')->all();
+        foreach ($rows as $row) {
+            abort_unless(in_array((int) $row['student_id'], $ids, true), 422, 'A student in the list is not on this section\'s roster.');
+        }
+
+        return array_map(fn ($r) => $r + ['included' => true], $rows);
     }
 }
