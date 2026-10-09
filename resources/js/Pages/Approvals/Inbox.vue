@@ -72,8 +72,13 @@
           </div>
         </AppFilterBar>
 
+        <!-- Weekly Assessment Trackers: grouped cards with multi-select bulk sign -->
+        <WatInboxPanel v-if="activeTab === 'wat_reviews' && filteredItems.length"
+          :items="filteredItems" :has-pin="hasPin" :signature-uri="signatureUri"
+          @open="openModal" @done="onWatBulkDone" />
+
         <!-- Table -->
-        <AppTable :is-empty="filteredItems.length === 0" :skeleton-cols="7">
+        <AppTable v-else :is-empty="filteredItems.length === 0" :skeleton-cols="7">
           <template #head>
             <tr>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">#</th>
@@ -194,15 +199,47 @@
                 <div><dt class="text-xs text-slate-500">Scores entered</dt><dd class="text-lg font-semibold text-slate-900">{{ selectedItem.stats.completeness_pct == null ? '—' : selectedItem.stats.completeness_pct + '%' }}</dd></div>
               </dl>
             </div>
+            <!-- Weekly Assessment Tracker: week totals and compliance -->
+            <div v-if="selectedItem.wat_stats" class="border-t border-slate-100 pt-4 mb-4">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Week at a glance</p>
+              <dl class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 shadow-sm">
+                  <dd :class="['text-xl font-bold', selectedItem.wat_stats.over_weekly ? 'text-rose-600' : 'text-slate-900']">{{ selectedItem.wat_stats.graded }}<span class="text-xs font-medium text-slate-400">/{{ selectedItem.wat_stats.graded_limit }}</span></dd>
+                  <dt class="text-[11px] text-slate-500">Graded</dt>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 shadow-sm">
+                  <dd :class="['text-xl font-bold', selectedItem.wat_stats.over_weekly ? 'text-rose-600' : 'text-slate-900']">{{ selectedItem.wat_stats.major }}<span class="text-xs font-medium text-slate-400">/{{ selectedItem.wat_stats.major_limit }}</span></dd>
+                  <dt class="text-[11px] text-slate-500">Major</dt>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 shadow-sm">
+                  <dd class="text-xl font-bold text-slate-900">{{ selectedItem.wat_stats.teachers_plotted }}<span class="text-xs font-medium text-slate-400">/{{ selectedItem.wat_stats.teachers_total }}</span></dd>
+                  <dt class="text-[11px] text-slate-500">Teachers plotted</dt>
+                </div>
+              </dl>
+              <p v-if="selectedItem.wat_stats.over_weekly || selectedItem.wat_stats.over_daily" class="mt-2.5 rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs text-rose-700">This week exceeds the WAT daily/weekly limits.</p>
+              <p v-if="selectedItem.wat_stats.teachers_missing?.length" class="mt-2 text-xs text-amber-700">Not plotted: {{ selectedItem.wat_stats.teachers_missing.join(', ') }}</p>
+              <p v-if="selectedItem.content_changed" class="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">The plotted entries changed after the coordinator signed. Return this to the coordinator so it can be reviewed again.</p>
+            </div>
             <div v-if="selectedItem.timeline?.length" class="border-t border-slate-100 pt-4 mb-4">
               <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Approval route</p>
-              <ApprovalTimeline :steps="selectedItem.timeline" />
+              <WatStepper v-if="selectedItem.type === 'wat_reviews'" :steps="selectedItem.timeline" :verify-url="t => route('document.verify', t)" />
+              <ApprovalTimeline v-else :steps="selectedItem.timeline" />
+            </div>
+            <div v-if="selectedItem.comments?.length" class="border-t border-slate-100 pt-4 mb-4">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Coordinator thread</p>
+              <ul class="space-y-2">
+                <li v-for="c in selectedItem.comments" :key="c.id"
+                  :class="['rounded-xl border px-3 py-2 text-sm', c.kind === 'return' ? 'border-rose-200 bg-rose-50/70' : (c.kind === 'note' ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50/70')]">
+                  <p class="text-[11px] font-semibold text-slate-500">{{ c.author }} · {{ c.kind === 'return' ? 'Returned' : (c.kind === 'note' ? 'Sign-off remark' : 'Revision request') }}</p>
+                  <p class="mt-0.5 whitespace-pre-line text-slate-700">{{ c.body }}</p>
+                </li>
+              </ul>
             </div>
 
             <!-- Decline textarea (shown when showDecline is true) -->
             <div v-if="showDecline" class="border-t border-slate-100 pt-4 mt-2">
               <label class="block text-sm font-medium text-slate-700 mb-2">
-                Reason for Decline <span class="text-danger-600">*</span>
+                {{ isWat ? 'Reason for returning to the coordinator' : 'Reason for Decline' }} <span class="text-danger-600">*</span>
               </label>
               <textarea
                 v-model="declineReason"
@@ -223,11 +260,11 @@
                 <ArrowTopRightOnSquareIcon class="w-4 h-4" /> {{ selectedItem.stats ? 'Open record (read-only)' : 'View Full Record' }}
               </AppButton>
               <AppButton variant="danger" :disabled="isSubmitting" @click="showDecline = true">
-                <XCircleIcon class="w-4 h-4" /> Decline
+                <XCircleIcon class="w-4 h-4" /> {{ isWat ? 'Return' : 'Decline' }}
               </AppButton>
               <AppButton :disabled="isSubmitting" @click="confirmApprove(selectedItem)">
                 <CheckCircleIcon class="w-4 h-4" />
-                {{ isSubmitting ? 'Processing…' : 'Approve' }}
+                {{ isSubmitting ? 'Processing…' : (isWat ? (selectedItem.wat?.stage === 'cid' ? 'Approve & sign' : 'Review & sign') : 'Approve') }}
               </AppButton>
             </template>
             <template v-else>
@@ -235,7 +272,7 @@
                 Cancel
               </AppButton>
               <AppButton variant="danger" :disabled="!canSubmitDecline || isSubmitting" @click="submitDecline(selectedItem)">
-                {{ isSubmitting ? 'Declining…' : 'Submit Decline' }}
+                {{ isSubmitting ? (isWat ? 'Returning…' : 'Declining…') : (isWat ? 'Return for revision' : 'Submit Decline') }}
               </AppButton>
             </template>
           </div>
@@ -250,7 +287,7 @@
       :signatureUri="signatureUri"
       :loading="pinModalLoading"
       :serverError="pinModalError"
-      confirmLabel="Approve"
+      :confirmLabel="pendingApproveItem?.type === 'wat_reviews' ? 'Sign' : 'Approve'"
       @confirm="handlePinConfirm"
       @cancel="handlePinCancel"
     />
@@ -273,6 +310,8 @@ import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import ApprovalTimeline from '@/Pages/ClassRecord/components/ApprovalTimeline.vue'
+import WatInboxPanel from './WatInboxPanel.vue'
+import WatStepper from '@/Pages/ClassRecord/Wat/components/WatStepper.vue'
 
 const props = defineProps({
   tabs:         { type: Array,   default: () => [] },
@@ -379,6 +418,13 @@ function removeItemFromTabs(type, id) {
     const next = visibleTabs.value.find(t => t.type !== type)
     activeTab.value = next?.type ?? null
   }
+}
+
+const isWat = computed(() => selectedItem.value?.type === 'wat_reviews')
+
+// Bulk sign finished: drop the signed cards from the tab.
+function onWatBulkDone(ids) {
+  ids.forEach(id => removeItemFromTabs('wat_reviews', id))
 }
 
 // ── Modal ─────────────────────────────────────────────────────────────────────

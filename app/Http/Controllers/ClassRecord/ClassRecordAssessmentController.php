@@ -33,6 +33,7 @@ class ClassRecordAssessmentController extends Controller
     public function __construct(
         private readonly ClassRecordMonitorScopeService $monitorScope,
         private readonly AssessmentPlottingService $plottingService,
+        private readonly \App\Services\ClassRecord\WatLockService $watLock,
     ) {}
 
     private function isAdmin(): bool
@@ -342,7 +343,7 @@ class ClassRecordAssessmentController extends Controller
         if (! $this->isAdmin()) {
             foreach ($items as $item) {
                 foreach ($item['_added_dates'] as $date) {
-                    if (WatRuleService::violatesPlottingDeadline($date)) {
+                    if ($this->watLock->plottingDeadlineViolated($classRecord->section_id, $classRecord->school_year_id, $date)) {
                         $when = Carbon::parse($date)->format('M d, Y');
                         $deadline = WatRuleService::plottingDeadline($date)->format('D, M d, Y \a\t 12:00 NN');
 
@@ -528,6 +529,34 @@ class ClassRecordAssessmentController extends Controller
             ? $existingById->filter(fn ($assessment) => in_array((int) $assessment->grading_category_id, $editableCategoryIds, true))
             : $existingById;
         $toDeleteIds = $deletionCandidates->keys()->diff($incomingIds)->values();
+
+        // WAT lock: once the Homeroom Coordinator has signed a section-week, no row dated in it may
+        // be added, re-dated, edited or removed. Only rows that actually change are checked — the
+        // Setup tab resubmits every row on each save, so untouched rows in a locked week must pass.
+        // (assessment_number / sort_order are ignored: they shift whenever a sibling row is removed.)
+        $touchedDates = collect();
+        foreach ($items as $item) {
+            $existing = $item['_existing'];
+            if (! $existing) {
+                $touchedDates = $touchedDates->merge($item['activity_dates']);
+
+                continue;
+            }
+            $changed = $item['_date_changed']
+                || $existing->title !== $item['title']
+                || (int) $existing->grading_category_id !== (int) $item['grading_category_id']
+                || (bool) $existing->is_graded !== (bool) $item['is_graded']
+                || abs((float) $existing->max_score - (float) $item['max_score']) > 0.0001;
+            if ($changed) {
+                $touchedDates = $touchedDates->merge($existing->activityDateStrings())->merge($item['activity_dates']);
+            }
+        }
+        foreach ($existingById->only($toDeleteIds->all()) as $removed) {
+            $touchedDates = $touchedDates->merge($removed->activityDateStrings());
+        }
+        if ($lockMessage = $this->watLock->lockedMessageForRecord($classRecord, $touchedDates->unique()->values())) {
+            return response()->json(['message' => $lockMessage], 422);
+        }
 
         if ($toDeleteIds->isNotEmpty()) {
             // Once plotted (dated), an assessment is considered announced to
@@ -1042,10 +1071,15 @@ class ClassRecordAssessmentController extends Controller
      */
     private function checkWatForApply(ClassRecord $target, int $q, $sourceAssessments): array
     {
+        $applyDates = $sourceAssessments->flatMap(fn ($src) => $src->activityDateStrings())->unique()->values();
+        if ($lockMessage = $this->watLock->lockedMessageForRecord($target, $applyDates)) {
+            return ['reason' => $lockMessage, 'warnings' => []];
+        }
+
         if (! $this->isAdmin()) {
             foreach ($sourceAssessments as $src) {
                 foreach ($src->activityDateStrings() as $date) {
-                    if (WatRuleService::violatesPlottingDeadline($date)) {
+                    if ($this->watLock->plottingDeadlineViolated($target->section_id, $target->school_year_id, $date)) {
                         $when = Carbon::parse($date)->format('M d, Y');
                         $deadline = WatRuleService::plottingDeadline($date)->format('D, M d, Y \a\t 12:00 NN');
 
@@ -1212,6 +1246,14 @@ class ClassRecordAssessmentController extends Controller
             'This assessment isn\'t plotted yet — remove it directly from the Setup tab.'
         );
 
+        // A reviewed (locked) WAT week can't be changed by deletion either.
+        if ($lockMessage = $this->watLock->lockedMessageForRecord(
+            $classRecord,
+            $requestedDate ? [$validated['activity_date']] : $assessment->activityDateStrings(),
+        )) {
+            abort(422, $lockMessage);
+        }
+
         if (! $requestedDate) {
             $hasScores = ClassRecordScore::where('class_record_assessment_id', $assessment->id)
                 ->whereNotNull('score')->exists();
@@ -1296,6 +1338,16 @@ class ClassRecordAssessmentController extends Controller
         $classRecord = $deletionRequest->quarter?->classRecord;
 
         abort_if($deletionRequest->quarter?->is_locked, 422, 'Quarter is locked. Unlock it before deleting this assessment.');
+
+        // Deleting from a reviewed WAT week would silently change what the coordinator signed.
+        if ($classRecord && $assessment) {
+            $affected = $deletionRequest->class_record_assessment_date_id
+                ? [$deletionRequest->activity_date->toDateString()]
+                : $assessment->activityDateStrings()->all();
+            if ($lockMessage = $this->watLock->lockedMessageForRecord($classRecord, $affected)) {
+                abort(422, $lockMessage.' Return the WAT for revision first, then approve this request.');
+            }
+        }
 
         if ($assessment && $deletionRequest->assessmentDate) {
             $remainingDates = $assessment->activityDateStrings()

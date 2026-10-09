@@ -55,6 +55,7 @@ class ApprovalInboxController extends Controller
         'assessment_deletion_requests',
         'class_record_quarters',
         'class_record_unlock_requests',
+        'wat_reviews',
         'hr_document_requests',
         'coa_requests',
     ];
@@ -229,6 +230,70 @@ class ApprovalInboxController extends Controller
         ]);
     }
 
+    /**
+     * GET /inbox/wat-reviews/{review}/detail — the signature stepper, coordinator thread and week
+     * totals the inbox drawer shows, loaded when an item is opened rather than for every card.
+     */
+    public function watDetail(Request $request, \App\Models\ClassRecord\WatReview $review)
+    {
+        $user = $request->user();
+        $svc = app(\App\Services\ClassRecord\WatReviewService::class);
+        abort_unless(
+            $user->isSuperAdmin() || $user->hasRole('CID Chief') || $svc->actingStage($review, $user) !== null
+                || in_array((int) $user->id, [(int) $review->coordinator_user_id, (int) $review->acidaa_user_id], true),
+            403,
+        );
+
+        $week = \App\Services\ClassRecord\WatRuleService::weekData($review->section_id, $review->school_year_id, $review->week_start->toDateString());
+        $breakdown = \App\Services\ClassRecord\WatRuleService::teacherBreakdown($review->section_id, $review->school_year_id, $review->week_start->toDateString(), $week);
+        $teachers = collect($breakdown['teachers']);
+
+        return response()->json([
+            'timeline' => $svc->timeline($review),
+            'comments' => $review->comments()->with('author:id,name')->get()->map(fn ($c) => [
+                'id' => $c->id, 'kind' => $c->kind, 'cycle' => $c->cycle, 'body' => $c->body,
+                'author' => $c->author?->name, 'at' => $c->created_at?->toISOString(),
+            ])->values(),
+            'status_label' => match ($review->status) {
+                \App\Models\ClassRecord\WatReview::STATUS_COORDINATOR_REVIEWED => 'Awaiting ACIDAA review',
+                \App\Models\ClassRecord\WatReview::STATUS_ACIDAA_REVIEWED => 'Awaiting CID Chief approval',
+                default => \App\Services\ClassRecord\WatReviewService::statusLabel($review->status),
+            },
+            'wat_stats' => [
+                'graded' => $week['totals']['graded'],
+                'major' => $week['totals']['major'],
+                'graded_limit' => \App\Services\ClassRecord\WatRuleService::WEEKLY_GRADED_MAX,
+                'major_limit' => \App\Services\ClassRecord\WatRuleService::WEEKLY_MAJOR_MAX,
+                'over_weekly' => (bool) $week['totals']['over_weekly'],
+                'over_daily' => collect($week['days'])->contains('over_daily', true),
+                'teachers_total' => $teachers->count(),
+                'teachers_plotted' => $teachers->where('plotted', true)->count(),
+                'teachers_missing' => $teachers->where('status', 'not_plotted')->pluck('teacher_name')->values(),
+            ],
+            // The plotted content must still be what the coordinator signed; if not, only a return is possible.
+            'content_changed' => (bool) ($review->content_hash
+                && ! hash_equals($review->content_hash, $svc->contentHash($review->section_id, $review->school_year_id, $review->week_start->toDateString()))),
+        ]);
+    }
+
+    /**
+     * POST /inbox/wat-reviews/bulk-approve — one PIN signs many section-weeks (each with its own
+     * signature). Items the user may not act on, or that went stale, are skipped and reported.
+     */
+    public function watBulkApprove(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'integer',
+            'pin' => 'nullable|string',
+        ]);
+
+        $result = app(\App\Services\ClassRecord\WatReviewService::class)
+            ->bulkApprove($validated['ids'], $request->user(), $validated['pin'] ?? null);
+
+        return response()->json($result);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private function isApprover($user): bool
@@ -398,6 +463,14 @@ class ApprovalInboxController extends Controller
                 }
 
                 return [ClassRecordQuarterApproval::class, $record];
+
+            case 'wat_reviews':
+                $record = \App\Models\ClassRecord\WatReview::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\ClassRecord\WatReview::class, $record];
 
             case 'hr_document_requests':
                 $record = HrDocumentRequest::with('type')->find($id);
@@ -589,6 +662,14 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'wat_reviews':
+                // A finished item falls through so checkPending() answers 409 "already acted upon".
+                if (! $record->isOpen()
+                    || app(\App\Services\ClassRecord\WatReviewService::class)->actingStage($record, $user) !== null) {
+                    break;
+                }
+                abort(403);
+
             case 'hr_document_requests':
                 if ($isOCD && $user->hasPermission('hr.document-requests.ocd-approve')) {
                     break;
@@ -623,6 +704,7 @@ class ApprovalInboxController extends Controller
             'assessment_deletion_requests' => ['pending'],
             'class_record_quarters' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'class_record_unlock_requests' => ClassRecordQuarterApproval::OPEN_STATUSES,
+            'wat_reviews' => \App\Models\ClassRecord\WatReview::OPEN_STATUSES,
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
         ];
@@ -770,6 +852,14 @@ class ApprovalInboxController extends Controller
                     ? 'Approved and signed.'
                     : 'Signed and forwarded to the next approver.');
 
+            case 'wat_reviews':
+                $reviewed = app(\App\Services\ClassRecord\WatReviewService::class)
+                    ->approve($record, $user, $request->input('pin'));
+
+                return back()->with('success', $reviewed->status === \App\Models\ClassRecord\WatReview::STATUS_APPROVED
+                    ? 'Weekly Assessment Tracker approved and signed.'
+                    : 'Signed and forwarded to the CID Chief.');
+
             case 'hr_document_requests':
                 app(HrDocumentRequestService::class)
                     ->approveByOcd($record, $user, (string) $request->input('pin'));
@@ -914,6 +1004,12 @@ class ApprovalInboxController extends Controller
                     ->returnToTeacher($record, $user, (string) $request->input('reason'));
 
                 return back()->with('success', 'Returned to the teacher.');
+
+            case 'wat_reviews':
+                app(\App\Services\ClassRecord\WatReviewService::class)
+                    ->returnReview($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'Returned to the Homeroom Coordinator. Teachers can revise the week again.');
 
             case 'hr_document_requests':
                 app(HrDocumentRequestService::class)

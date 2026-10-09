@@ -37,18 +37,32 @@ class ClassRecordIlaController extends Controller
         private readonly PersonNameFormatter $nameFormatter,
         private readonly AdvisoryScheduleScopeService $advisoryScope,
         private readonly \App\Services\ClassRecord\ClassRecordSignoffService $signoff,
+        private readonly \App\Services\ClassRecord\WatLockService $watLock,
     ) {}
+
+    /** A reviewed (signed) WAT week can't gain, lose or change an ILA date — it would alter what was signed. */
+    private function assertWatWeekEditable(ClassRecord $classRecord, string $date): void
+    {
+        if ($message = $this->watLock->lockedMessageForRecord($classRecord, [$date])) {
+            abort(422, $message);
+        }
+    }
 
     private function isAdmin(): bool
     {
         return Auth::user()->hasPermission('class-records.admin');
     }
 
-    /** Read-only access: admin, the owning teacher, or a scoped monitor (CID Chief / AUH). */
+    /**
+     * Read-only access: admin, the owning teacher, a scoped monitor (CID Chief / AUH), or the
+     * Homeroom Coordinator of the record's section (so they can review the ILA Monitoring Report
+     * before the teacher submits the quarter). Every write route gates on canEdit(), never this.
+     */
     private function canView(ClassRecord $classRecord): bool
     {
         return $classRecord->canView(Auth::user())
-            || $this->monitorScope->canView(Auth::user(), $classRecord);
+            || $this->monitorScope->canView(Auth::user(), $classRecord)
+            || $this->advisoryScope->coordinatesSection(Auth::user(), $classRecord->school_year_id, $classRecord->section_id);
     }
 
     /** ILA only applies to subjects that reserve an Independent Learning Period. */
@@ -184,7 +198,7 @@ class ClassRecordIlaController extends Controller
             'qLabel' => $qLabel,
         ], $data, $extra))->render();
 
-        ini_set('memory_limit', '256M');
+        \App\Support\MemoryLimit::atLeast('256M');
 
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
@@ -249,6 +263,7 @@ class ClassRecordIlaController extends Controller
         $validated = $request->validate([
             'date' => 'required|date',
         ]);
+        $this->assertWatWeekEditable($classRecord, $validated['date']);
 
         $maxOrder = ClassRecordIlaDate::where('class_record_quarter_id', $quarter->id)
             ->max('sort_order') ?? 0;
@@ -282,6 +297,7 @@ class ClassRecordIlaController extends Controller
         abort_unless($ilaDate->class_record_quarter_id === $quarter->id, 404);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
         abort_if($ilaDate->is_graded, 422, 'This ILA date is graded — revert it to non-graded before removing it.');
+        $this->assertWatWeekEditable($classRecord, $ilaDate->date->toDateString());
 
         DB::transaction(function () use ($ilaDate, $quarter) {
             if ($ilaDate->is_auto_generated) {
@@ -317,6 +333,7 @@ class ClassRecordIlaController extends Controller
         abort_unless($ilaDate->class_record_quarter_id === $quarter->id, 404);
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
         abort_if($ilaDate->is_graded, 422, 'This ILA date is already graded — its title is set from the graded assessment instead.');
+        $this->assertWatWeekEditable($classRecord, $ilaDate->date->toDateString());
 
         $validated = $request->validate([
             'title' => 'nullable|string|max:255',
@@ -418,8 +435,9 @@ class ClassRecordIlaController extends Controller
 
         $isAdmin = $this->isAdmin();
         $date = $ilaDate->date->toDateString();
+        $this->assertWatWeekEditable($classRecord, $date);
 
-        if (! $isAdmin && WatRuleService::violatesPlottingDeadline($date)) {
+        if (! $isAdmin && $this->watLock->plottingDeadlineViolated($classRecord->section_id, $classRecord->school_year_id, $date)) {
             $deadline = WatRuleService::plottingDeadline($date)->format('D, M d, Y \a\t 12:00 NN');
             abort(422, "Too late to grade this ILA date — the plotting deadline for its week was {$deadline}. The decision to grade an ILA session must be made no later than 12:00 NN of the Wednesday before its week, same as any other assessment.");
         }
@@ -573,7 +591,9 @@ class ClassRecordIlaController extends Controller
         abort_if($quarter->is_locked, 403, 'Quarter is locked.');
         abort_unless($ilaDate->is_graded, 422, 'This ILA date is not graded.');
 
-        if (! $this->isAdmin() && WatRuleService::violatesPlottingDeadline($ilaDate->date->toDateString())) {
+        $this->assertWatWeekEditable($classRecord, $ilaDate->date->toDateString());
+
+        if (! $this->isAdmin() && $this->watLock->plottingDeadlineViolated($classRecord->section_id, $classRecord->school_year_id, $ilaDate->date->toDateString())) {
             abort(422, 'Too late to un-grade this ILA date — the plotting deadline for its week has passed.');
         }
 

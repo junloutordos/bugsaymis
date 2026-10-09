@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
 use App\Models\ClassRecord\ClassRecordQuarterApproval;
+use App\Models\ClassRecord\WatReview;
 use App\Models\ComputerLabScheduleApproval;
 use App\Models\Division;
 use App\Models\Facility;
@@ -376,6 +377,22 @@ class ApprovalInboxService
         $this->addTab($tabs, 'class_record_unlock_requests', 'Unlock Requests',
             $crMine->where('type', ClassRecordQuarterApproval::TYPE_UNLOCK)
                 ->map(fn ($a) => $this->normaliseClassRecordQuarter($a))->values()->all());
+
+        // ── Weekly Assessment Trackers: ACIDAA review, then CID Chief approval ──
+        // The coordinator signs from the WAT page itself; only the two later stages land here.
+        if ($isAcidaa || $isCidChief) {
+            $watService = app(\App\Services\ClassRecord\WatReviewService::class);
+            $watStatuses = array_values(array_filter([
+                $isAcidaa ? WatReview::STATUS_COORDINATOR_REVIEWED : null,
+                $isCidChief ? WatReview::STATUS_ACIDAA_REVIEWED : null,
+            ]));
+            $watItems = WatReview::whereIn('status', $watStatuses)
+                ->with(['section:id,levelid,sectionname', 'coordinatorBy:id,name', 'acidaaBy:id,name'])
+                ->orderBy('week_start')->orderBy('section_id')->get()
+                ->filter(fn ($r) => $isAdmin || $watService->actingStage($r, $user) !== null)
+                ->map(fn ($r) => $this->normaliseWatReview($r))->values()->all();
+            $this->addTab($tabs, 'wat_reviews', 'Weekly Assessment Trackers', $watItems);
+        }
 
         // ── HR Officer ────────────────────────────────────────────────────────
         if ($isHROfficer) {
@@ -841,6 +858,54 @@ class ApprovalInboxService
             'detail_url' => route('approvals.class-record-detail', $a->id),
             'sections' => $sections,
             'overdue' => $svc->isOverdue($a),
+        ];
+    }
+
+    /**
+     * Light card for one signed-by-the-coordinator section-week. Stats, comments and the signature
+     * stepper load on demand via ApprovalInboxController::watDetail().
+     */
+    private function normaliseWatReview(WatReview $r): array
+    {
+        $section = $r->section;
+        $sectionLabel = $section ? "Grade {$section->levelid} {$section->sectionname}" : "Section #{$r->section_id}";
+        $week = $r->week_start;
+        $weekLabel = $week->format('M j').' – '.$week->copy()->addDays(4)->format('M j, Y');
+        $isCid = $r->status === WatReview::STATUS_ACIDAA_REVIEWED;
+        $since = $isCid ? ($r->acidaa_at ?? $r->coordinator_at) : $r->coordinator_at;
+
+        return [
+            'id' => $r->id,
+            'type' => 'wat_reviews',
+            'reference_no' => "WAT · {$sectionLabel}",
+            'requester_name' => ($r->coordinatorBy?->name) ?? '—',
+            'filed_at' => $since?->toISOString(),
+            'status' => $isCid ? 'Awaiting CID Chief approval' : 'Awaiting ACIDAA review',
+            'summary' => "{$sectionLabel} · Week of {$weekLabel}",
+            'view_url' => route('class-records.wat.print', ['section' => $r->section_id, 'week' => $week->toDateString()]),
+            'detail_url' => route('approvals.wat-detail', $r->id),
+            'overdue' => $since !== null && $since->lt(now()->subDays(3)),
+            'wat' => [
+                'section_label' => $sectionLabel,
+                'week_start' => $week->toDateString(),
+                'week_label' => $weekLabel,
+                'stage' => $isCid ? 'cid' : 'acidaa',
+                'coordinator' => $r->coordinatorBy?->name,
+                'coordinator_at' => $r->coordinator_at?->toISOString(),
+                'acidaa' => $r->acidaaBy?->name,
+                'acidaa_at' => $r->acidaa_at?->toISOString(),
+                'cycle' => (int) $r->cycle,
+            ],
+            'sections' => [[
+                'title' => 'Weekly Assessment Tracker',
+                'fields' => array_values(array_filter([
+                    ['label' => 'Section', 'value' => $sectionLabel],
+                    ['label' => 'Week', 'value' => $weekLabel],
+                    ['label' => 'Consolidated by', 'value' => $r->coordinatorBy?->name ?? '—'],
+                    ['label' => 'Signed at', 'value' => $r->coordinator_at?->format('M d, Y h:i A') ?? '—'],
+                    $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
+                ])),
+            ]],
         ];
     }
 

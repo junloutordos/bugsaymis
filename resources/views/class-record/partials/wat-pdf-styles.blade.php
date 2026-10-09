@@ -82,3 +82,8 @@ body {
 .wat-signatory-position { font-size: 7pt; color: #475569; margin-top: 3px; }
 
 .wat-reviewed { margin-top: 4mm; font-size: 7.5pt; color: #475569; font-style: italic; }
+
+/* E-signature stamp under a signed signatory: QR to the public verification page + timestamp. */
+.wat-esig { margin-top: 2mm; }
+.wat-esig-title { font-size: 6.5pt; font-weight: bold; color: #166534; }
+.wat-esig-meta  { font-size: 6pt; color: #64748b; }

@@ -301,6 +301,11 @@ class ClassRecordPageController extends Controller
             'siblings' => $siblings,
             'scheduledDays' => $scheduledDays,
             'scheduledDaysBySubject' => $scheduledDaysBySubject,
+            // Reviewed (locked) weeks and coordinator-opened revision windows of this section's WAT —
+            // lets the date pickers grey out / unblock dates; the server re-checks every write.
+            'watWeeks' => app(\App\Services\ClassRecord\WatLockService::class)
+                ->weekFlags($classRecord->section_id, (int) $classRecord->school_year_id),
+            'canOverrideWatLock' => (bool) Auth::user()?->isSuperAdmin(),
             'quizzes' => Quiz::where('source_type', 'class_record')
                 ->where('source_id', $classRecord->id)
                 ->withCount('questions')

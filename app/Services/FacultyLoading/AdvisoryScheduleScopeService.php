@@ -290,6 +290,26 @@ class AdvisoryScheduleScopeService
         return $sectionIds->unique()->sort()->values()->all();
     }
 
+    /**
+     * Whether $user is a Homeroom Coordinator / adviser of $sectionId in ANY academic term of the
+     * given school year (a class record belongs to a school year, not one semester).
+     */
+    public function coordinatesSection(User $user, ?int $schoolYearId, ?int $sectionId): bool
+    {
+        if (! $schoolYearId || ! $sectionId) {
+            return false;
+        }
+
+        $termIds = AcademicTerm::where('school_year_id', $schoolYearId)->pluck('id');
+        foreach ($termIds as $termId) {
+            if (in_array((int) $sectionId, $this->sectionIds($user, (int) $termId), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function hasCurrentScope(User $user): bool
     {
         $termId = AcademicTerm::where('is_current', true)->value('id');

@@ -1,13 +1,12 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { Head, router, useForm } from '@inertiajs/vue3'
+import { Head, router, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
-import Swal from 'sweetalert2'
 import {
-  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CheckBadgeIcon, EyeIcon,
+  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, LockClosedIcon, EyeIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -38,26 +37,6 @@ const weekLabel = computed(() => {
   return `${start.toLocaleDateString('en-PH', opts)} – ${end.toLocaleDateString('en-PH', opts)}`
 })
 
-const reviewForm = useForm({ section_id: null, week_start: null, remarks: '' })
-
-async function markReviewed(row) {
-  const { value: remarks, isConfirmed } = await Swal.fire({
-    title: `Review WAT — Grade ${row.level} ${row.name}`,
-    input: 'textarea',
-    inputLabel: 'Remarks (optional)',
-    inputValue: row.review?.remarks ?? '',
-    showCancelButton: true,
-    confirmButtonText: row.review ? 'Update review' : 'Mark as reviewed',
-    confirmButtonColor: '#4f46e5',
-  })
-  if (!isConfirmed) return
-
-  reviewForm.section_id = row.id
-  reviewForm.week_start = props.weekStart
-  reviewForm.remarks    = remarks ?? ''
-  reviewForm.post(route('class-records.wat.review.store'), { preserveScroll: true })
-}
-
 function viewSection(row) {
   router.get(route('class-records.wat.index'), { section: row.id, week: props.weekStart })
 }
@@ -68,6 +47,17 @@ const expandedSectionId = ref(null)
 function toggleTeacherBreakdown(row) {
   expandedSectionId.value = expandedSectionId.value === row.id ? null : row.id
 }
+
+// Review-chain status → pill look
+const wfMeta = {
+  open:                 { dot: 'bg-slate-300',   pill: 'bg-slate-100 text-slate-600' },
+  in_review:            { dot: 'bg-amber-500',   pill: 'bg-amber-50 text-amber-700' },
+  coordinator_reviewed: { dot: 'bg-indigo-500',  pill: 'bg-indigo-50 text-indigo-700' },
+  acidaa_reviewed:      { dot: 'bg-violet-500',  pill: 'bg-violet-50 text-violet-700' },
+  approved:             { dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700' },
+  reviewed:             { dot: 'bg-slate-400',   pill: 'bg-slate-100 text-slate-600' },
+}
+const wfStyle = status => wfMeta[status] ?? wfMeta.open
 
 const statusMeta = {
   plotted:         { label: 'Plotted',              color: 'green' },
@@ -96,7 +86,7 @@ function fmtDt(d) {
     <div class="max-w-5xl mx-auto space-y-4">
 
       <AppPageHeader title="WAT Review — All Sections"
-        subtitle="Weekly assessment compliance across every section, for the ACIDAA review.">
+        subtitle="Weekly assessment compliance and review-chain status for every section (Coordinator → ACIDAA → CID Chief).">
         <template #actions>
           <AppButton variant="secondary" @click="router.get(route('class-records.wat.index'), { week: selectedWeek })">
             <ChevronLeftIcon class="w-4 h-4" /> Back to Tracker
@@ -160,13 +150,12 @@ function fmtDt(d) {
                   </div>
                 </td>
                 <td class="px-4 py-2.5">
-                  <div v-if="row.review" class="text-xs">
-                    <span class="inline-flex items-center gap-1 text-emerald-600 font-medium">
-                      <CheckBadgeIcon class="w-4 h-4" /> Reviewed
-                    </span>
-                    <p class="text-slate-400">{{ row.review.reviewed_by?.name }}</p>
-                  </div>
-                  <span v-else class="text-xs text-slate-400">Pending</span>
+                  <span :class="['inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold', wfStyle(row.workflow.status).pill]">
+                    <LockClosedIcon v-if="row.workflow.locked" class="h-3 w-3" />
+                    <span v-else :class="['h-1.5 w-1.5 rounded-full', wfStyle(row.workflow.status).dot]" />
+                    {{ row.workflow.label }}
+                  </span>
+                  <p v-if="row.workflow.coordinator" class="mt-0.5 text-[11px] text-slate-400">{{ row.workflow.coordinator }}</p>
                 </td>
                 <td class="px-4 py-2.5">
                   <div class="flex justify-end gap-1.5">
@@ -178,9 +167,10 @@ function fmtDt(d) {
                     <AppButton size="sm" variant="secondary" @click="viewSection(row)">
                       <EyeIcon class="w-4 h-4" />
                     </AppButton>
-                    <AppButton size="sm" :variant="row.review ? 'secondary' : 'primary'" @click="markReviewed(row)">
-                      {{ row.review ? 'Update' : 'Review' }}
-                    </AppButton>
+                    <Link v-if="row.workflow.stage && row.workflow.stage !== 'coordinator'" :href="route('approvals.inbox')"
+                      class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700">
+                      Sign in Inbox
+                    </Link>
                   </div>
                 </td>
               </tr>

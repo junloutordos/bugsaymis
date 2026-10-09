@@ -5,6 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
+import WatReviewPanel from './components/WatReviewPanel.vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import {
@@ -26,7 +27,15 @@ const props = defineProps({
   canManageExamWindows: { type: Boolean, default: false },
   examWindows:          { type: Array, default: () => [] },
   quarterCalendar:      { type: Array, default: () => [] },
+  ilaReports:           { type: Array, default: () => [] },
+  workflow:             { type: Object, default: null },
 })
+
+const ILA_STATE_LABELS = {
+  draft: 'Not submitted', returned: 'Returned to teacher', reopened: 'Reopened', unlock_pending: 'Unlock pending',
+  awaiting_auh: 'Awaiting unit head', awaiting_acidaa: 'Awaiting ACIDAA', awaiting_cid: 'Awaiting CID Chief', approved: 'Approved',
+}
+const ilaStateLabel = s => ILA_STATE_LABELS[s] ?? s
 
 const selectedSection = ref(props.sectionId)
 const selectedWeek    = ref(props.weekStart)
@@ -64,23 +73,6 @@ function openPrint() {
     route('class-records.wat.print', { section: selectedSection.value, week: selectedWeek.value }),
     '_blank'
   )
-}
-
-// ── ACIDAA review ─────────────────────────────────────────────────────────────
-const showReviewBox = ref(false)
-const reviewForm = useForm({
-  section_id: null,
-  week_start: null,
-  remarks: '',
-})
-
-function submitReview() {
-  reviewForm.section_id = selectedSection.value
-  reviewForm.week_start = props.wat?.week_start ?? selectedWeek.value
-  reviewForm.post(route('class-records.wat.review.store'), {
-    preserveScroll: true,
-    onSuccess: () => { showReviewBox.value = false; reviewForm.reset('remarks') },
-  })
 }
 
 // ── Quarter final exam windows (admin-only) ───────────────────────────────────
@@ -337,30 +329,11 @@ function remainingColor(remaining) {
             This section exceeds the weekly WAT limits ({{ wat.limits.weekly_graded }} graded / {{ wat.limits.weekly_major }} major).
           </div>
 
-          <!-- Review status -->
-          <div v-if="wat.review" class="mt-3 flex items-start gap-2 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-lg px-3 py-2 text-xs">
-            <CheckBadgeIcon class="w-4 h-4 shrink-0 mt-0.5" />
-            <div>
-              Reviewed by <span class="font-semibold">{{ wat.review.reviewed_by?.name }}</span>
-              on {{ new Date(wat.review.reviewed_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }}.
-              <p v-if="wat.review.remarks" class="mt-0.5 italic">“{{ wat.review.remarks }}”</p>
-            </div>
-          </div>
-
-          <div v-if="canReview" class="mt-3">
-            <AppButton v-if="!showReviewBox" size="sm" variant="secondary" @click="showReviewBox = true">
-              <CheckBadgeIcon class="w-4 h-4 mr-1.5" /> {{ wat.review ? 'Update review' : 'Mark as reviewed' }}
-            </AppButton>
-            <div v-else class="space-y-2">
-              <textarea v-model="reviewForm.remarks" rows="2" placeholder="Remarks (optional)…"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"></textarea>
-              <div class="flex gap-2">
-                <AppButton size="sm" :loading="reviewForm.processing" @click="submitReview">Save review</AppButton>
-                <AppButton size="sm" variant="secondary" @click="showReviewBox = false">Cancel</AppButton>
-              </div>
-            </div>
-          </div>
         </div>
+
+        <!-- Review workflow: status, signature stepper, coordinator comments, sign -->
+        <WatReviewPanel v-if="workflow" :workflow="workflow" :section-id="selectedSection" :section-label="sectionLabel"
+          :week-start="wat.week_start" :week-label="weekLabel" :totals="wat.totals" />
 
         <!-- Day-by-day grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
@@ -403,6 +376,29 @@ function remainingColor(remaining) {
                       :style="{ width: Math.min(100, item.compliance) + '%' }"></div>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ILA Monitoring Reports (Homeroom Coordinator, read-only) -->
+        <div v-if="ilaReports.length" class="bg-white rounded-xl border border-slate-100 p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-800">ILA Monitoring Reports — {{ sectionLabel }}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Read-only. Review each quarter's Independent Learning Activities report before the teacher submits it.</p>
+          </div>
+          <div class="divide-y divide-slate-100">
+            <div v-for="r in ilaReports" :key="r.class_record_id" class="py-2 flex flex-wrap items-center gap-3">
+              <div class="min-w-[12rem]">
+                <p class="text-sm font-medium text-slate-800">{{ r.subject_name }}<span v-if="r.category_label" class="text-slate-400"> · {{ r.category_label }}</span></p>
+                <p class="text-xs text-slate-400">{{ r.teacher_name }}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a v-for="q in r.quarters" :key="q.quarter" :href="q.pdf_url" target="_blank"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                  <PrinterIcon class="w-3.5 h-3.5" /> Q{{ q.quarter }}
+                  <span class="text-slate-400">· {{ ilaStateLabel(q.state) }}</span>
+                </a>
               </div>
             </div>
           </div>

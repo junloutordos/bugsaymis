@@ -51,7 +51,7 @@ class ClassRecordPdfService
         $footerMm = $fInfo ? round(($fInfo[1] / $fInfo[0]) * 420) + 3 : 39;
 
         // The repeating JPEGs are embedded on every page of a multi-page record.
-        ini_set('memory_limit', '256M');
+        \App\Support\MemoryLimit::atLeast('256M');
 
         try {
             $mpdf = new Mpdf([

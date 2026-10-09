@@ -136,6 +136,35 @@ trait BuildsClassRecordWorld
         return $user;
     }
 
+    /**
+     * Seats $user (or a new user) as the Homeroom Coordinator of $section for the current term —
+     * an HR_ADV designation tied to the section, exactly what AdvisoryScheduleScopeService resolves.
+     */
+    protected function makeCoordinator(Section $section, ?User $user = null): User
+    {
+        $user ??= User::factory()->create();
+        $category = \App\Models\FacultyLoading\DesignationCategory::firstOrCreate(
+            ['code' => 'HR_ADV'],
+            ['name' => 'HR_ADV', 'is_active' => true],
+        );
+        $designation = \App\Models\FacultyLoading\Designation::create([
+            'designation_category_id' => $category->id, 'section_id' => $section->id,
+            'code' => 'HRA-'.uniqid(), 'name' => 'Homeroom Adviser '.$section->sectionname, 'load_units' => 3,
+            'assignment_type' => 'admin', 'is_active' => true,
+        ]);
+        $term = \App\Models\FacultyLoading\AcademicTerm::where('school_year_id', $this->sy->id)->first();
+        $load = \App\Models\FacultyLoading\FacultyLoad::firstOrCreate([
+            'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $term->id,
+        ]);
+        \App\Models\FacultyLoading\LoadAssignment::create([
+            'faculty_load_id' => $load->id, 'user_id' => $user->id, 'school_year_id' => $this->sy->id,
+            'academic_term_id' => $term->id, 'assignment_type' => 'admin', 'section_id' => $section->id,
+            'load_units' => 3, 'description' => 'Homeroom', 'designation_id' => $designation->id,
+        ]);
+
+        return $user->fresh();
+    }
+
     protected function adminUser(): User
     {
         $permission = Permission::firstOrCreate(

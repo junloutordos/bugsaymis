@@ -39,32 +39,46 @@
     </tbody>
   </table>
 
+  @php($sigs = $signatures ?? [])
   <table class="wat-signatories">
     <tr>
-      <td class="wat-signatory">
-        <div class="wat-signatory-caption">Consolidated by:</div>
-        <div class="wat-signature-line">&nbsp;</div>
-        <div class="wat-signatory-name"><b>{{ $coordinatorName ?? '' }}</b></div>
-        <div class="wat-signatory-position">Homeroom Coordinator</div>
-      </td>
-      <td class="wat-signatory">
-        <div class="wat-signatory-caption">Reviewed by:</div>
-        <div class="wat-signature-line">&nbsp;</div>
-        <div class="wat-signatory-name"><b>{{ $acidaaName ?? '' }}</b></div>
-        <div class="wat-signatory-position">Assistant CID Chief for Academic Affairs</div>
-      </td>
-      <td class="wat-signatory">
-        <div class="wat-signatory-caption">Approved by:</div>
-        <div class="wat-signature-line">&nbsp;</div>
-        <div class="wat-signatory-name"><b>{{ $cidChiefName ?? '' }}</b></div>
-        <div class="wat-signatory-position">CID Chief</div>
-      </td>
+      @foreach([
+        ['Consolidated by:', 'wat_coordinator_review', $coordinatorName ?? '', 'Homeroom Coordinator'],
+        ['Reviewed by:', 'wat_acidaa_review', $acidaaName ?? '', 'Assistant CID Chief for Academic Affairs'],
+        ['Approved by:', 'wat_cid_approval', $cidChiefName ?? '', 'CID Chief'],
+      ] as [$caption, $stage, $fallbackName, $position])
+        @php($sig = $sigs[$stage] ?? null)
+        <td class="wat-signatory">
+          <div class="wat-signatory-caption">{{ $caption }}</div>
+          <div class="wat-signature-line">
+            @if($sig && $sig['uri'])
+              <img src="{{ $sig['uri'] }}" style="max-height:10mm; max-width:48mm;">
+            @else
+              &nbsp;
+            @endif
+          </div>
+          <div class="wat-signatory-name"><b>{{ $sig['name'] ?? $fallbackName }}</b></div>
+          <div class="wat-signatory-position">{{ $position }}</div>
+          @if($sig)
+            <table class="wat-esig"><tr>
+              <td style="width:11mm; vertical-align:top;">
+                <img src="data:image/svg+xml;base64,{{ base64_encode(app(\App\Services\DigitalSignatureService::class)->generateQrSvg($sig['token'], 60)) }}" style="width:10mm; height:10mm;">
+              </td>
+              <td style="vertical-align:top;">
+                <div class="wat-esig-title">Digitally signed</div>
+                <div class="wat-esig-meta">{{ \Carbon\Carbon::parse($sig['signed_at'])->timezone('Asia/Manila')->format('M j, Y g:i A') }}</div>
+                <div class="wat-esig-meta">Scan to verify</div>
+              </td>
+            </tr></table>
+          @endif
+        </td>
+      @endforeach
     </tr>
   </table>
 
-  @if($wat['review'])
+  @if(! empty($wat['review']) && $wat['review']->status === 'reviewed')
     <p class="wat-reviewed">
-      Reviewed by {{ $wat['review']->reviewedBy?->name }} on
+      Reviewed (legacy, unsigned) by {{ $wat['review']->reviewedBy?->name }} on
       {{ \Carbon\Carbon::parse($wat['review']->reviewed_at)->format('F j, Y') }}
       @if($wat['review']->remarks) — &ldquo;{{ $wat['review']->remarks }}&rdquo; @endif
     </p>

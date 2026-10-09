@@ -709,6 +709,11 @@ class ClassRecordController extends Controller
         abort_if($classRecord->isArchived(), 422, 'This class record is already archived.');
 
         $user = Auth::user();
+        // Archiving pulls the record's assessments out of the WAT — not allowed inside a reviewed week.
+        $watLock = app(\App\Services\ClassRecord\WatLockService::class);
+        if ($message = $watLock->lockedMessageForRecord($classRecord, $watLock->recordDates($classRecord))) {
+            return response()->json(['message' => $message], 422);
+        }
         if (empty($user->signature_pin)) {
             return response()->json([
                 'message' => 'Set up your signature PIN in your profile before archiving a class record.',
@@ -740,6 +745,10 @@ class ClassRecordController extends Controller
     {
         abort_unless($classRecord->canEdit(Auth::user()), 403);
         abort_if(! $classRecord->isArchived(), 422, 'Only archived class records can be restored.');
+        $watLock = app(\App\Services\ClassRecord\WatLockService::class);
+        if ($message = $watLock->lockedMessageForRecord($classRecord, $watLock->recordDates($classRecord))) {
+            abort(422, $message);
+        }
 
         $classRecord->update([
             'status' => $classRecord->pre_archive_status ?: 'draft',

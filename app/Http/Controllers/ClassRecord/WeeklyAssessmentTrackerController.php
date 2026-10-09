@@ -45,6 +45,8 @@ class WeeklyAssessmentTrackerController extends Controller
         private AdvisoryScheduleScopeService $advisoryScope,
         private PersonNameFormatter $nameFormatter,
         private \App\Services\ClassRecord\ClassRecordSignoffService $signoff,
+        private \App\Services\ClassRecord\WatReviewService $watReviews,
+        private \App\Services\DigitalSignatureService $signatures,
     ) {}
 
     // ── GET /class-records/wat ────────────────────────────────────────────────
@@ -78,6 +80,8 @@ class WeeklyAssessmentTrackerController extends Controller
             'wat' => $sectionId ? WatRuleService::weekData($sectionId, $sy->id, $weekStart) : null,
             'canReview' => $canReview,
             'isCoordinator' => $isCoordinator,
+            'workflow' => $sectionId ? $this->workflow($user, $sectionId, $sy, $term, $weekStart, $sections) : null,
+            'ilaReports' => $isCoordinator && $sectionId ? $this->ilaReports($sectionId, $sy->id) : [],
             'schoolYear' => $sy->only(['id', 'name']),
             'canManageExamWindows' => $isAdmin,
             'examWindows' => $isAdmin
@@ -87,6 +91,36 @@ class WeeklyAssessmentTrackerController extends Controller
                 ? SchoolYearQuarter::where('school_year_id', $sy->id)->orderBy('quarter')->get()
                 : [],
         ]);
+    }
+
+    /**
+     * ILA Monitoring Report entry points for the Homeroom Coordinator: one row per ILP-subject class
+     * record in the section, with each quarter's submission state, so the coordinator can open the
+     * (read-only) report and review it before the teacher submits the quarter.
+     */
+    private function ilaReports(int $sectionId, int $schoolYearId): array
+    {
+        $records = ClassRecord::with(['subject:id,name,has_ilp', 'teacher:id,name', 'quarters:id,class_record_id,quarter'])
+            ->where('school_year_id', $schoolYearId)
+            ->where('section_id', $sectionId)
+            ->where('status', '<>', 'archived')
+            ->get()
+            ->filter(fn ($r) => $r->subject?->has_ilp)
+            ->values();
+
+        $states = app(\App\Services\ClassRecord\QuarterApprovalService::class)->stateMap($records);
+
+        return $records->map(fn ($r) => [
+            'class_record_id' => $r->id,
+            'subject_name' => $r->subject_name,
+            'category_label' => $r->category_label,
+            'teacher_name' => $r->teacher?->name,
+            'quarters' => $r->quarters->sortBy('quarter')->map(fn ($q) => [
+                'quarter' => (int) $q->quarter,
+                'state' => $states[$r->id][$q->quarter] ?? 'draft',
+                'pdf_url' => route('class-records.ila.pdf', ['classRecord' => $r->id, 'q' => $q->quarter]),
+            ])->values()->all(),
+        ])->all();
     }
 
     // ── GET /class-records/wat/my-tracker ─────────────────────────────────────
@@ -167,7 +201,11 @@ class WeeklyAssessmentTrackerController extends Controller
         $section = $sections->firstWhere('id', $sectionId);
         $wat = WatRuleService::weekData($sectionId, $sy->id, $weekStart);
 
+        $watReview = $this->watReviews->find($sectionId, $sy->id, $weekStart);
+
         return $this->renderPdf($section, $wat, [
+            'signatures' => $this->watReviews->signaturesFor($watReview),
+            'watReview' => $watReview,
             'coordinatorName' => $coordinatorName,
             'acidaaName' => $acidaaUserId ? $this->nameFormatter->formal(User::findOrFail($acidaaUserId)) : null,
             'cidChiefName' => $cidChief ? $this->nameFormatter->formal($cidChief) : null,
@@ -217,7 +255,7 @@ class WeeklyAssessmentTrackerController extends Controller
         // IssuanceService does for its image-heavy PDFs. Not restored after:
         // PHP errors trying to shrink memory_limit below whatever's already
         // in use once mPDF has actually built the document.
-        ini_set('memory_limit', '256M');
+        \App\Support\MemoryLimit::atLeast('256M');
 
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
@@ -267,7 +305,7 @@ class WeeklyAssessmentTrackerController extends Controller
             ->get()
             ->keyBy('section_id');
 
-        $summary = $sections->map(function ($section) use ($reviews, $sy, $monday) {
+        $summary = $sections->map(function ($section) use ($reviews, $sy, $monday, $user) {
             $week = WatRuleService::weekData($section['id'], $sy->id, $monday->toDateString());
             $weeklyGraded = $week['totals']['graded'];
             $weeklyMajor = $week['totals']['major'];
@@ -278,6 +316,7 @@ class WeeklyAssessmentTrackerController extends Controller
                 'over_daily' => collect($week['days'])->contains('over_daily', true),
                 'over_weekly' => $week['totals']['over_weekly'],
                 'review' => $reviews->get($section['id']),
+                'workflow' => $this->workflowRow($reviews->get($section['id']), $user),
                 // Per-teacher plotting compliance for this section/week —
                 // visibility only, see WatRuleService::teacherBreakdown().
                 'teacher_breakdown' => WatRuleService::teacherBreakdown(
@@ -302,35 +341,91 @@ class WeeklyAssessmentTrackerController extends Controller
         ]);
     }
 
-    // ── POST /class-records/wat/review ────────────────────────────────────────
+    // ── POST /class-records/wat/review (retired) ──────────────────────────────
 
+    /**
+     * The single-stage "mark reviewed" is replaced by the signed Coordinator → ACIDAA → CID Chief chain.
+     * Kept for one release so a tab opened before the deploy fails with a clear message.
+     */
     public function storeReview(Request $request)
     {
-        $user = Auth::user();
-        $sy = $this->currentSchoolYear();
-        abort_unless($this->canReview($user, $sy->id), 403, 'Only the ACIDAA or a class records administrator can review the WAT.');
+        abort(410, 'The Weekly Assessment Tracker is now reviewed by the Homeroom Coordinator, then the ACIDAA, then the CID Chief, each with an e-signature. Please refresh the page.');
+    }
 
+    // ── POST /class-records/wat/comment ───────────────────────────────────────
+
+    /** Homeroom Coordinator asks the teachers to revise. Opens the revision window for the week. */
+    public function comment(Request $request)
+    {
         $validated = $request->validate([
             'section_id' => 'required|integer|exists:sections,id',
             'week_start' => 'required|date',
+            'body' => 'required|string|max:2000',
+        ]);
+
+        $this->watReviews->comment(
+            (int) $validated['section_id'], $this->currentSchoolYear()->id, $validated['week_start'], $request->user(), $validated['body'],
+        );
+
+        return back()->with('success', 'Comment sent. The teachers were notified and can revise until you mark the WAT reviewed.');
+    }
+
+    // ── POST /class-records/wat/coordinator-review ────────────────────────────
+
+    /** Homeroom Coordinator signs the section-week: it locks for teachers and moves to the ACIDAA. */
+    public function coordinatorReview(Request $request)
+    {
+        $validated = $request->validate([
+            'section_id' => 'required|integer|exists:sections,id',
+            'week_start' => 'required|date',
+            'pin' => 'nullable|string',
             'remarks' => 'nullable|string|max:2000',
         ]);
 
-        WatReview::updateOrCreate(
-            [
-                'section_id' => $validated['section_id'],
-                'school_year_id' => $sy->id,
-                'week_start' => Carbon::parse($validated['week_start'])->startOfWeek(Carbon::MONDAY)->toDateString(),
-            ],
-            [
-                'status' => 'reviewed',
-                'remarks' => $validated['remarks'] ?? null,
-                'reviewed_by_id' => $user->id,
-                'reviewed_at' => now(),
-            ]
+        $this->watReviews->coordinatorReview(
+            (int) $validated['section_id'], $this->currentSchoolYear()->id, $validated['week_start'],
+            $request->user(), $validated['pin'] ?? null, $validated['remarks'] ?? null,
         );
 
-        return back()->with('success', 'Weekly Assessment Tracker marked as reviewed.');
+        return back()->with('success', 'Weekly Assessment Tracker reviewed and signed. Teachers can no longer modify this week; it is now with the ACIDAA.');
+    }
+
+    // ── POST /class-records/wat/coordinator-review-all ────────────────────────
+
+    /** One PIN signs every not-yet-reviewed section this coordinator covers for the week (grade-wide coordinators). */
+    public function coordinatorReviewAll(Request $request)
+    {
+        $validated = $request->validate([
+            'week_start' => 'required|date',
+            'pin' => 'nullable|string',
+        ]);
+        $user = $request->user();
+        $sy = $this->currentSchoolYear();
+        $term = $this->currentAcademicTerm($sy);
+        $weekStart = Carbon::parse($validated['week_start'])->startOfWeek(Carbon::MONDAY)->toDateString();
+
+        $mine = $this->unreviewedSectionsOf($user, $sy, $term, $weekStart);
+        abort_if($mine->isEmpty(), 422, 'You have no sections left to review for this week.');
+
+        $this->signatures->assertSigningPin($user, $validated['pin'] ?? null);
+
+        $done = 0;
+        $skipped = [];
+        foreach ($mine as $section) {
+            try {
+                $this->watReviews->coordinatorReview($section['id'], $sy->id, $weekStart, $user, null, null, true);
+                $done++;
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                $skipped[] = "Grade {$section['level']} {$section['name']}: ".($e->getMessage() ?: 'could not be signed');
+            }
+        }
+
+        $message = "{$done} Weekly Assessment Tracker".($done === 1 ? '' : 's').' reviewed and signed.';
+        if ($skipped) {
+            $message .= ' Skipped — '.implode('; ', $skipped);
+        }
+
+        return back()->with($done ? 'success' : 'error', $message);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -438,5 +533,96 @@ class WeeklyAssessmentTrackerController extends Controller
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * Sections (of those the user can see) whose Homeroom Coordinator IS this user and whose week is not yet
+     * signed — the target of "Review all my sections".
+     *
+     * @return \Illuminate\Support\Collection<int, array{id:int,name:string,level:int}>
+     */
+    private function unreviewedSectionsOf(User $user, SchoolYear $sy, AcademicTerm $term, string $weekStart)
+    {
+        $sections = $this->accessibleSections($user, $sy->id, $term->id, $this->canReview($user, $sy->id), true);
+        $coordinators = $this->advisoryScope->adviserUserIdsBySection($term->id, $sections->pluck('id'));
+        $mine = $sections->filter(fn ($s) => (int) $coordinators->get($s['id']) === (int) $user->id)->values();
+
+        $locked = WatReview::where('school_year_id', $sy->id)->where('week_start', $weekStart)
+            ->whereIn('section_id', $mine->pluck('id'))->whereIn('status', WatReview::LOCKED_STATUSES)
+            ->pluck('section_id')->map(fn ($id) => (int) $id);
+
+        return $mine->reject(fn ($s) => $locked->contains($s['id']))->values();
+    }
+
+    /**
+     * Everything the WAT page's review panel renders: status, stepper, comment thread, deadline, and
+     * what THIS user may do right now.
+     */
+    private function workflow(User $user, int $sectionId, SchoolYear $sy, AcademicTerm $term, string $weekStart, $sections): array
+    {
+        $svc = $this->watReviews;
+        $review = $svc->find($sectionId, $sy->id, $weekStart);
+        $model = $review ?? $svc->preview($sectionId, $sy->id, $weekStart);
+        $stage = $review
+            ? $svc->actingStage($review, $user)
+            : ($svc->canCoordinate($user, $sectionId, $sy->id) ? \App\Services\ClassRecord\WatReviewService::COORDINATOR : null);
+
+        $deadline = WatReview::coordinatorDeadline($weekStart);
+        $locked = $model->isLocked();
+        $coordinator = $model->coordinator_user_id ? User::find($model->coordinator_user_id) : null;
+        $comments = $review
+            ? $review->comments()->with('author:id,name')->get()->map(fn ($c) => [
+                'id' => $c->id, 'kind' => $c->kind, 'cycle' => $c->cycle, 'body' => $c->body,
+                'author' => $c->author?->name, 'at' => $c->created_at?->toISOString(),
+            ])->values()->all()
+            : [];
+
+        $batch = ['count' => 0, 'sections' => []];
+        if ($stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR) {
+            $mine = $this->unreviewedSectionsOf($user, $sy, $term, $weekStart);
+            $batch = ['count' => $mine->count(), 'sections' => $mine->map(fn ($s) => "Grade {$s['level']} {$s['name']}")->all()];
+        }
+
+        return [
+            'id' => $review?->id,
+            'status' => $model->status,
+            'status_label' => \App\Services\ClassRecord\WatReviewService::statusLabel($review?->status),
+            'cycle' => (int) $model->cycle,
+            'locked' => $locked,
+            'revision_window' => $model->status === WatReview::STATUS_IN_REVIEW,
+            'stage' => $stage,
+            'can_comment' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked,
+            'can_sign' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked,
+            'can_act_in_inbox' => in_array($stage, [\App\Services\ClassRecord\WatReviewService::ACIDAA, \App\Services\ClassRecord\WatReviewService::CID], true),
+            'coordinator' => $coordinator ? ['id' => $coordinator->id, 'name' => $coordinator->name] : null,
+            'timeline' => $svc->timeline($model),
+            'comments' => $comments,
+            'returned' => $model->returned_at ? [
+                'by' => User::whereKey($model->returned_by_id)->value('name'),
+                'at' => $model->returned_at->toISOString(),
+                'reason' => $model->returned_reason,
+            ] : null,
+            'deadline' => [
+                'at' => $deadline->toISOString(),
+                'passed' => now()->greaterThan($deadline),
+                'overdue' => ! $locked && now()->greaterThan($deadline),
+            ],
+            'batch' => $batch,
+            'has_pin' => ! empty($user->signature_pin),
+            'signature_uri' => $this->signatures->getSignatureDataUri($user),
+        ];
+    }
+
+    /** Compact workflow state for one row of the "Review All Sections" table. */
+    private function workflowRow(?WatReview $review, User $user): array
+    {
+        return [
+            'status' => $review?->status ?? 'open',
+            'label' => \App\Services\ClassRecord\WatReviewService::statusLabel($review?->status),
+            'locked' => (bool) $review?->isLocked(),
+            'revision_window' => $review?->status === WatReview::STATUS_IN_REVIEW,
+            'stage' => $review ? $this->watReviews->actingStage($review, $user) : null,
+            'coordinator' => $review?->coordinator_user_id ? User::whereKey($review->coordinator_user_id)->value('name') : null,
+        ];
     }
 }

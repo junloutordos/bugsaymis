@@ -81,6 +81,19 @@ class ClassRecordSignoffService
     public function acidaaFor(ClassRecord $record): ?User
     {
         $schoolYearId = $record->school_year_id ?? SchoolYear::where('is_current', true)->value('id');
+        $user = $this->acidaaForSchoolYear($schoolYearId);
+
+        if (! $user || in_array((int) $user->id, $record->allTeacherIds(), true)) {
+            return null;
+        }
+
+        return $user;
+    }
+
+    /** Holder of the ACIDAA designation for a school year (current one when null). */
+    public function acidaaForSchoolYear(?int $schoolYearId): ?User
+    {
+        $schoolYearId ??= SchoolYear::where('is_current', true)->value('id');
         if (! $schoolYearId) {
             return null;
         }
@@ -94,11 +107,7 @@ class ClassRecordSignoffService
             ->latest('id')
             ->value('user_id');
 
-        if (! $userId || in_array((int) $userId, $record->allTeacherIds(), true)) {
-            return null;
-        }
-
-        return User::find($userId);
+        return $userId ? User::find($userId) : null;
     }
 
     /**

@@ -65,6 +65,9 @@ const props = defineProps({
   quizzes:            { type: Array, default: () => [] },
   scheduledDays:      { type: Array, default: () => [] },
   scheduledDaysBySubject: { type: Object, default: () => ({}) },
+  // Reviewed (locked) weeks and coordinator-opened revision windows of this section's Weekly Assessment Tracker
+  watWeeks:           { type: Object, default: () => ({ locked: [], revision: [] }) },
+  canOverrideWatLock: { type: Boolean, default: false },
 })
 
 const page = usePage()
@@ -301,6 +304,11 @@ function onAssessmentGradingChange(row) {
 
 async function removeAssessmentRow(catId, idx) {
   const row = assessmentDraft.value[catId][idx]
+
+  if ((row.activity_dates ?? []).some(isWatLocked)) {
+    await Swal.fire('Week is locked', WAT_LOCK_REASON, 'info')
+    return
+  }
 
   if (row._pendingDeletion) {
     await Swal.fire('Deletion Already Requested', 'A deletion request for this assessment is awaiting Assistant CID Chief for Academic Affairs approval.', 'info')
@@ -577,6 +585,22 @@ const calendarDaysWithPending = computed(() => {
   return [...byDate.values()]
 })
 
+// ── Weekly Assessment Tracker review state ────────────────────────────────────
+// Once the Homeroom Coordinator signs a section-week it is locked for teachers; while the coordinator
+// has asked for revisions the Wednesday cutoff is lifted for that week. The server enforces both.
+function mondayKey(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00')
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+const isWatLocked = dateStr => !props.canOverrideWatLock && (props.watWeeks?.locked ?? []).includes(mondayKey(dateStr))
+const inRevisionWindow = dateStr => (props.watWeeks?.revision ?? []).includes(mondayKey(dateStr))
+const WAT_LOCK_REASON = 'This week\'s Weekly Assessment Tracker is already reviewed and signed by the Homeroom Coordinator, so it is locked.'
+function pastPlottingDeadline(dateStr) {
+  return new Date() > plottingDeadline(dateStr) && !inRevisionWindow(dateStr)
+}
+
 // Monday of the date's week, minus 5 days = the preceding Wednesday, cutoff
 // at 12:00 NN (not end of day) so coordinators/CID Chief have from Wednesday
 // afternoon onward to review the week's plotted assessments.
@@ -650,6 +674,11 @@ function onDateChange(row) {
     row._dateInput = ''
     return
   }
+  if (isWatLocked(date)) {
+    row._dateWarning = WAT_LOCK_REASON
+    row._dateInput = ''
+    return
+  }
   const counts = dateCounts.value.get(date) ?? { graded: 0, major: 0 }
   // Compliance rows (Values Education) are exempt from the graded cap.
   const countsAsGraded = row.is_graded && !isSetupComplianceMode.value
@@ -659,7 +688,7 @@ function onDateChange(row) {
   } else if (countsAsGraded && isMajorRow(row) && counts.major >= WAT.dailyMajor) {
     row._dateWarning  = `Section already has ${WAT.dailyMajor} major assessments on ${date} — pick another date.`
     row._dateInput = ''
-  } else if (!props.isAdmin && new Date() > plottingDeadline(date)) {
+  } else if (!props.isAdmin && pastPlottingDeadline(date)) {
     const deadline = plottingDeadline(date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
     row._dateWarning  = `Plotting deadline passed — assessments must be plotted by 12:00 NN of the Wednesday before their week (${deadline}).`
     row._dateInput = ''
@@ -672,6 +701,10 @@ function onDateChange(row) {
 }
 
 async function removeActivityDate(row, date) {
+  if (isWatLocked(date)) {
+    await Swal.fire('Week is locked', WAT_LOCK_REASON, 'info')
+    return
+  }
   if (row._db_id && (row._savedDates ?? []).includes(date) && isWithinScheduledWeek(date)) {
     requestDeletionRow.value = row
     requestDeletionDate.value = date
@@ -730,6 +763,7 @@ const pendingAssessmentCategories = computed(() => {
 // omitted, it falls back to the record's own default subject (unaffected,
 // non-shared records only ever have the one).
 function calendarDateFeasibility(dateStr, subjectId = null) {
+  if (isWatLocked(dateStr)) return { ok: false, reason: WAT_LOCK_REASON }
   if (!props.isAdmin) {
     const days = scheduledDaysFor(subjectId)
     if (days.length) {
@@ -739,7 +773,7 @@ function calendarDateFeasibility(dateStr, subjectId = null) {
       }
     }
   }
-  if (!props.isAdmin && new Date() > plottingDeadline(dateStr)) {
+  if (!props.isAdmin && pastPlottingDeadline(dateStr)) {
     const deadline = plottingDeadline(dateStr).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
     return { ok: false, reason: `Plotting deadline passed — must be plotted by 12:00 NN of the Wednesday before (${deadline}).` }
   }
@@ -1600,7 +1634,10 @@ async function saveQuarterOption() {
                       <td class="px-4 py-2">
                         <div v-if="row.activity_dates?.length" class="mb-1.5 flex flex-wrap gap-1">
                           <span v-for="(date, dateIndex) in row.activity_dates" :key="date"
-                            class="inline-flex items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700">
+                            :class="['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]',
+                              isWatLocked(date) ? 'border-slate-200 bg-slate-100 text-slate-500' : 'border-indigo-100 bg-indigo-50 text-indigo-700']"
+                            :title="isWatLocked(date) ? WAT_LOCK_REASON : undefined">
+                            <LockClosedIcon v-if="isWatLocked(date)" class="h-3 w-3 text-slate-400" />
                             {{ date }}
                             <span v-if="dateIndex === 0" class="text-[9px] font-semibold uppercase text-indigo-400">Primary</span>
                             <button v-if="!isLocked && !isReadOnly && canEditCategory(cat)" type="button"

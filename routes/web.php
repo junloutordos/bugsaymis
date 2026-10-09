@@ -519,6 +519,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::post('/inbox/{type}/{id}/approve', [ApprovalInboxController::class, 'approve'])->name('approvals.approve');
     Route::post('/inbox/{type}/{id}/decline', [ApprovalInboxController::class, 'decline'])->name('approvals.decline');
     Route::get('/inbox/class-record-approvals/{approval}/detail', [ApprovalInboxController::class, 'classRecordDetail'])->name('approvals.class-record-detail');
+    Route::get('/inbox/wat-reviews/{review}/detail', [ApprovalInboxController::class, 'watDetail'])->name('approvals.wat-detail');
+    Route::post('/inbox/wat-reviews/bulk-approve', [ApprovalInboxController::class, 'watBulkApprove'])->name('approvals.wat-bulk-approve');
 
     // Schedule (Human Resource)
     Route::get('/schedules', [\App\Http\Controllers\HumanResource\ScheduleController::class, 'index'])
@@ -2794,6 +2796,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/class-records/wat/print',   [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'printForm'])->name('class-records.wat.print');
     Route::get('/class-records/wat/review',  [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'review'])->name('class-records.wat.review');
     Route::post('/class-records/wat/review', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'storeReview'])->name('class-records.wat.review.store');
+    Route::post('/class-records/wat/comment', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'comment'])->name('class-records.wat.comment');
+    Route::post('/class-records/wat/coordinator-review', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'coordinatorReview'])->name('class-records.wat.coordinator-review');
+    Route::post('/class-records/wat/coordinator-review-all', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'coordinatorReviewAll'])->name('class-records.wat.coordinator-review-all');
 
     // CID Chief / Academic Unit Head read-only monitoring dashboard — must be
     // registered BEFORE the {classRecord} wildcard

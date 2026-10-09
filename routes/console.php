@@ -36,6 +36,12 @@ Schedule::command('log:health')->dailyAt('06:00');
 Schedule::command('teacher-eval:send-reminders')->dailyAt('06:30')->withoutOverlapping(); // in-app reminders; CID board shows the last run
 Schedule::command('class-records:send-approval-reminders')->dailyAt('06:45')->withoutOverlapping(); // class record approvals; Monitor shows the last run
 
+// ── Weekly Assessment Tracker review reminders (bell + email): coordinators (Friday 12NN review deadline),
+//    teachers with requested revisions, ACIDAA/CID Chief waiting signatures. Weekdays 07:00, plus a last call
+//    Friday 11:00 — one hour before the deadline. ─────────────────────────────────────────────────────────
+Schedule::command('wat:send-review-reminders')->weekdays()->at('07:00')->withoutOverlapping();
+Schedule::command('wat:send-review-reminders')->fridays()->at('11:00')->withoutOverlapping();
+
 // ── Backup recency check: was a backup uploaded to Drive in the last 25h? ─
 Schedule::command('backup:verify')->dailyAt('06:30')->withoutOverlapping();
 

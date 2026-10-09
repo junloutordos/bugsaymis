@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
  */
 class AssessmentPlottingService
 {
+    public function __construct(private readonly WatLockService $watLock) {}
+
     /**
      * Plot one assessment on the source record, then independently attempt the
      * same assessment on the requested same-subject target records.
@@ -155,9 +157,13 @@ class AssessmentPlottingService
         $date = $dates->first();
         $isAdmin = $user->hasPermission('class-records.admin');
 
+        if ($lockMessage = $this->watLock->lockedMessageForRecord($record, $dates, $user)) {
+            throw ValidationException::withMessages(['activity_dates' => $lockMessage]);
+        }
+
         if (! $isAdmin) {
             foreach ($dates as $occurrenceDate) {
-                if (WatRuleService::violatesPlottingDeadline($occurrenceDate)) {
+                if ($this->watLock->plottingDeadlineViolated($record->section_id, $record->school_year_id, $occurrenceDate)) {
                     $deadline = WatRuleService::plottingDeadline($occurrenceDate)->format('D, M d, Y \a\t 12:00 NN');
                     throw ValidationException::withMessages([
                         'activity_dates' => "{$occurrenceDate} missed the plotting deadline of {$deadline}. Same-week plotting is not allowed.",
