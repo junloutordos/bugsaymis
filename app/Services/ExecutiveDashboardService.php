@@ -163,11 +163,14 @@ class ExecutiveDashboardService
         $funnel = collect();
         $complianceByDivision = collect();
         if ($current) {
-            $funnel = DB::table('employee_ipcrs')
-                ->where('rating_period_id', $current->id)
-                ->whereIn('user_id', $staffIds)
-                ->selectRaw('status as label, COUNT(*) as total')
-                ->groupBy('status')->pluck('total', 'label');
+            $rows = $this->ipcrRows($current->id, $staffIds);
+
+            $funnel = $rows->countBy('status')->sortDesc();
+
+            $submittedByDivision = DB::table('users')
+                ->whereIn('id', $rows->pluck('user_id')->unique())
+                ->selectRaw('division_id, COUNT(*) as submitted')
+                ->groupBy('division_id')->pluck('submitted', 'division_id');
 
             $complianceByDivision = DB::table('divisions')
                 ->where('divisions.status', 'active')
@@ -177,21 +180,19 @@ class ExecutiveDashboardService
                       ->where(fn ($q) => $q->whereNull('users.emp_category')
                           ->orWhereNotIn('users.emp_category', ['student', 'parent']));
                 })
-                ->leftJoin('employee_ipcrs', function ($j) use ($current) {
-                    $j->on('employee_ipcrs.user_id', '=', 'users.id')
-                      ->where('employee_ipcrs.rating_period_id', $current->id);
-                })
-                ->selectRaw('divisions.division_name as label,
-                             COUNT(DISTINCT users.id) as employees,
-                             COUNT(DISTINCT employee_ipcrs.user_id) as submitted')
+                ->selectRaw('divisions.id, divisions.division_name as label, COUNT(DISTINCT users.id) as employees')
                 ->groupBy('divisions.id', 'divisions.division_name')
                 ->get()
-                ->map(fn ($r) => [
-                    'label'      => $r->label,
-                    'employees'  => (int) $r->employees,
-                    'submitted'  => (int) $r->submitted,
-                    'rate'       => $r->employees ? round($r->submitted / $r->employees * 100) : 0,
-                ]);
+                ->map(function ($r) use ($submittedByDivision) {
+                    $submitted = (int) ($submittedByDivision[$r->id] ?? 0);
+
+                    return [
+                        'label'     => $r->label,
+                        'employees' => (int) $r->employees,
+                        'submitted' => $submitted,
+                        'rate'      => $r->employees ? round($submitted / $r->employees * 100) : 0,
+                    ];
+                });
         }
 
         // Rating distribution for the most recent finalized IPCRs (last closed period)
@@ -199,11 +200,8 @@ class ExecutiveDashboardService
         $ratingDist = collect();
         $avgRating  = null;
         if ($lastClosed) {
-            $finals = DB::table('employee_ipcrs')
-                ->where('rating_period_id', $lastClosed->id)
-                ->whereIn('user_id', $staffIds)
-                ->whereNotNull('final_numeric_rating')
-                ->pluck('final_numeric_rating');
+            $finals = $this->ipcrRows($lastClosed->id, $staffIds)
+                ->pluck('final_numeric_rating')->filter(fn ($v) => $v !== null);
             $avgRating  = $finals->count() ? round($finals->avg(), 2) : null;
             $ratingDist = $finals->map(fn ($v) => $this->ipcr->adjectivalRating((float) $v))
                 ->countBy()->sortDesc();
@@ -218,6 +216,27 @@ class ExecutiveDashboardService
             'avgAdjectival'        => $avgRating ? $this->ipcr->adjectivalRating($avgRating) : null,
             'ratingDistribution'   => $ratingDist,
         ];
+    }
+
+    /**
+     * One IPCR row per employee for a rating period: IPCR V2 first, falling
+     * back to the legacy V1 table only for employees with no V2 record
+     * (periods filed before V2 launched).
+     */
+    private function ipcrRows(int $periodId, $staffIds)
+    {
+        $v2 = DB::table('ipcr_v2_records')
+            ->where('rating_period_id', $periodId)
+            ->whereIn('user_id', $staffIds)
+            ->get(['user_id', 'status', 'final_numeric_rating']);
+
+        $v1 = DB::table('employee_ipcrs')
+            ->where('rating_period_id', $periodId)
+            ->whereIn('user_id', $staffIds)
+            ->whereNotIn('user_id', $v2->pluck('user_id'))
+            ->get(['user_id', 'status', 'final_numeric_rating']);
+
+        return $v2->concat($v1);
     }
 
     /* ── 3. Requests & Service Delivery ───────────────────────────────── */
@@ -498,8 +517,7 @@ class ExecutiveDashboardService
 
         $current = IPCRRatingPeriod::current()->first();
         if ($current && $current->isOpen()) {
-            $submitted = DB::table('employee_ipcrs')->where('rating_period_id', $current->id)
-                ->whereIn('user_id', $staffIds)->distinct()->count('user_id');
+            $submitted = $this->ipcrRows($current->id, $staffIds)->pluck('user_id')->unique()->count();
             $push('warning', "Employees without an IPCR for {$current->label}", max(0, $staffIds->count() - $submitted), 'employee-ipcr-v2.index');
         }
 
@@ -521,9 +539,9 @@ class ExecutiveDashboardService
                     ->whereIn('user_id', $staffIds)->where('status', 'approved')
                     ->whereYear('date_from', now()->year)->sum('days_applied');
 
-                $ipcrSubmitted = $currentPeriodId ? DB::table('employee_ipcrs')
-                    ->where('rating_period_id', $currentPeriodId)
-                    ->whereIn('user_id', $staffIds)->distinct()->count('user_id') : 0;
+                $ipcrSubmitted = $currentPeriodId
+                    ? $this->ipcrRows($currentPeriodId, $staffIds)->pluck('user_id')->unique()->count()
+                    : 0;
 
                 [$reqTotal, $reqCompleted] = $this->requestCompletionFor($staffIds);
 
