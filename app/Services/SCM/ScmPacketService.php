@@ -17,6 +17,7 @@ class ScmPacketService
         private AcademicDocuments $academic,
         private BehaviorDocuments $behavior,
         private ScmSignatoryResolver $signatories,
+        private ScmCharacterRatingSource $characterSource,
     ) {
     }
 
@@ -54,6 +55,8 @@ class ScmPacketService
             $ratings[$r->student_id][$r->trait][$r->indicator - 1] = $r->rating;
         }
 
+        $teacherRatings = $this->characterSource->forSection($packet->section_id, $packet->school_year_id, $packet->quarter, array_map('intval', $rosterIds));
+
         $documents = [
             'class_profile' => $this->attendance->classProfile($data, $rules),
             'attendance_graph' => $this->attendance->attendanceGraph($data),
@@ -67,7 +70,7 @@ class ScmPacketService
             'smct_gwa_summary' => $this->academic->smctGwaSummary($data, $rules, $narratives),
             'anecdotal_report' => $this->behavior->anecdotalReport($data, $rules, $narratives),
             'academic_behavior_summary' => $this->behavior->academicBehaviorSummary($data),
-            'character_rating' => $this->behavior->characterRating($data, $ratings),
+            'character_rating' => $this->behavior->characterRating($data, $ratings, $teacherRatings, (int) $rules->get('character_min_raters')),
         ];
 
         return [

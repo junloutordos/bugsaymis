@@ -7,8 +7,12 @@ use App\Models\SCM\ScmCharacterRating;
 use App\Models\SCM\ScmPacket;
 use App\Services\HomeroomAttendance\RosterService;
 use App\Services\SCM\Documents\BehaviorDocuments;
+use App\Models\User;
+use App\Services\NotificationService;
 use App\Services\SCM\ScmAccess;
+use App\Services\SCM\ScmCharacterRatingSource;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -18,6 +22,7 @@ class CharacterRatingController extends Controller
         private ScmAccess $access,
         private RosterService $roster,
         private BehaviorDocuments $behavior,
+        private ScmCharacterRatingSource $source,
     ) {
     }
 
@@ -90,6 +95,38 @@ class CharacterRatingController extends Controller
         });
 
         return response()->json(['ok' => true, 'count' => count($rows)]);
+    }
+
+    /** The adviser nudges subject teachers who have not marked their Character Rating complete (once a day each). */
+    public function remind(Request $request, ScmPacket $packet)
+    {
+        $this->guard($request, $packet);
+        $ids = $this->roster->studentsForSection($packet->section_id, $packet->school_year_id)->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $board = $this->source->forSection($packet->section_id, $packet->school_year_id, $packet->quarter, $ids)['board'];
+
+        $pending = [];
+        foreach ($board as $b) {
+            if ($b['status'] !== 'complete') {
+                $pending[$b['rater_id']][] = $b['subject'];
+            }
+        }
+
+        $sent = 0;
+        foreach ($pending as $raterId => $subjects) {
+            $key = "scm.character.remind.{$packet->id}.{$raterId}";
+            if (Cache::has($key) || ! ($user = User::find($raterId)) || $user->status === 'inactive') {
+                continue;
+            }
+            NotificationService::notifyUser(
+                $user, 'Class Record', "Quarter {$packet->quarter} character rating", 'Character Rating reminder',
+                route('class-records.page.index'),
+                'Your class adviser is waiting for your Quarter '.$packet->quarter.' Character Rating ('.implode(', ', array_unique($subjects)).').',
+            );
+            Cache::put($key, true, now()->addDay());
+            $sent++;
+        }
+
+        return response()->json(['ok' => true, 'sent' => $sent, 'pending' => count($pending)]);
     }
 
     private function guard(Request $request, ScmPacket $packet): void

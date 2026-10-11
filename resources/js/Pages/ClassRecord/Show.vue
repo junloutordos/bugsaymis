@@ -25,6 +25,7 @@ import {
   Cog6ToothIcon,
   ChartBarIcon,
   ClipboardDocumentListIcon,
+  HeartIcon,
   PlayCircleIcon,
   CalendarDaysIcon,
   BoltIcon,
@@ -36,6 +37,7 @@ import AppDatePicker from '@/Components/AppDatePicker.vue'
 import ScoreGrid from './components/ScoreGrid.vue'
 import AttendanceGrid from './components/AttendanceGrid.vue'
 import IlaGrid from './components/IlaGrid.vue'
+import CharacterRatingGrid from './components/CharacterRatingGrid.vue'
 import SectionAssessmentCalendar from './components/SectionAssessmentCalendar.vue'
 import GradingOptionDetails from './components/GradingOptionDetails.vue'
 import QuarterApprovalPanel from './components/QuarterApprovalPanel.vue'
@@ -170,6 +172,7 @@ const subTabs = computed(() => [
   { key: 'scores',      label: 'Scores & Grades',    icon: ChartBarIcon },
   { key: 'attendance',  label: 'Attendance',          icon: ClipboardDocumentListIcon },
   ...(props.classRecord.subject?.has_ilp ? [{ key: 'ila', label: 'ILA', icon: BoltIcon }] : []),
+  { key: 'character',   label: 'Character Rating',    icon: HeartIcon },
   { key: 'quiz',        label: 'Live Quiz',           icon: PlayCircleIcon },
 ])
 
@@ -1743,6 +1746,16 @@ async function saveQuarterOption() {
           />
         </div>
 
+        <!-- ── Character Rating sub-tab (CIM 4.6 §3.4) ─────────────────── -->
+        <div v-if="activeSubTab === 'character'" class="p-5">
+          <CharacterRatingGrid
+            :key="`${classRecord.id}-${activeQuarter}`"
+            :class-record-id="classRecord.id"
+            :quarter-number="activeQuarter"
+            :read-only="isReadOnly"
+          />
+        </div>
+
         <!-- ── ILA sub-tab ───────────────────────────────────────────────── -->
         <div v-if="activeSubTab === 'ila'" class="p-5">
           <IlaGrid
@@ -2077,6 +2090,7 @@ async function saveQuarterOption() {
     :has-pin="panel.has_pin"
     :busy="approval.busy.value"
     :error="approval.error.value"
+    :can-bypass="isAdmin"
     @close="showSubmitModal = false"
     @confirm="confirmSubmit" />
 

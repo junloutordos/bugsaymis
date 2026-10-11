@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, watch } from 'vue'
+import { reactive, watch, computed } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
 
@@ -13,6 +13,33 @@ const people = [
 ]
 
 const grid = reactive({})
+const sources = reactive({})      // student -> trait -> 'teachers' | 'manual'
+const extras = reactive({})       // student -> trait -> raters beyond the 7 printed columns
+const byLabel = reactive({})      // student -> trait -> ['Subject — Teacher', …]
+const board = computed(() => props.doc.board ?? [])
+const minRaters = computed(() => props.doc.min_raters ?? 5)
+const boardDone = computed(() => board.value.filter((b) => b.status === 'complete').length)
+const chip = {
+  complete: ['Complete', 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
+  in_progress: ['In progress', 'bg-amber-50 text-amber-700 ring-amber-200'],
+  not_started: ['Not started', 'bg-slate-100 text-slate-600 ring-slate-200'],
+}
+const reminder = reactive({ busy: false, note: '' })
+async function remindTeachers() {
+  reminder.busy = true
+  reminder.note = ''
+  try {
+    const { data } = await axios.post(route('scm.packets.ratings.remind', props.packetId))
+    reminder.note = data.sent
+      ? `Reminder sent to ${data.sent} teacher${data.sent === 1 ? '' : 's'}.`
+      : 'Everyone pending was already reminded today.'
+  } catch (e) {
+    reminder.note = e.response?.data?.message || 'Could not send the reminder.'
+  } finally {
+    reminder.busy = false
+  }
+}
+const isTeacher = (sid, code) => sources[sid]?.[code] === 'teachers'
 const summaries = reactive({})
 const state = reactive({})
 const timers = {}
@@ -21,6 +48,9 @@ const error = reactive({ message: '' })
 function load() {
   for (const r of [...props.doc.males, ...props.doc.females]) {
     grid[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, [...r.traits[t.code].ratings]]))
+    sources[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].source ?? 'manual']))
+    extras[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].extra ?? 0]))
+    byLabel[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].by ?? []]))
     summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])), summary: r.summary }
   }
 }
@@ -28,7 +58,7 @@ load()
 watch(() => props.doc, load)
 
 function cycle(sid, trait, i) {
-  if (!props.editable) return
+  if (!props.editable || isTeacher(sid, trait)) return
   const cur = grid[sid][trait][i]
   grid[sid][trait][i] = CYCLE[(CYCLE.indexOf(cur) + 1) % CYCLE.length]
   queue(sid)
@@ -41,7 +71,11 @@ function queue(sid) {
 async function save(sid) {
   state[sid] = 'saving'
   try {
-    const { data } = await axios.put(route('scm.packets.ratings.upsert', props.packetId), { student_id: sid, ratings: grid[sid] })
+    const { data } = await axios.put(route('scm.packets.ratings.upsert', props.packetId), {
+      student_id: sid,
+      // teacher-sourced traits are read-only here — never copy them into the manual grid
+      ratings: Object.fromEntries(Object.entries(grid[sid]).filter(([code]) => !isTeacher(sid, code))),
+    })
     summaries[sid] = { traits: Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, v.mode])), summary: data.summary }
     state[sid] = 'saved'
     error.message = ''
@@ -54,7 +88,7 @@ async function save(sid) {
 async function fillBlankVG() {
   try {
     await axios.post(route('scm.packets.ratings.fill', props.packetId), {
-      rating: 'VG', student_ids: people.map((p) => p.student_id), only_blank: true,
+      rating: 'VG', student_ids: people.filter((p) => !Object.values(sources[p.student_id]).every((v) => v === 'teachers')).map((p) => p.student_id), only_blank: true,
     })
     router.reload({ only: ['viewModel', 'tables'], preserveScroll: true })
     error.message = ''
@@ -85,6 +119,28 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
       <button v-if="editable" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
         @click="fillBlankVG">Fill empty cells with VG</button>
     </div>
+    <div v-if="board.length" class="rounded-xl border border-slate-200 bg-white p-4">
+      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Subject-teacher ratings · {{ boardDone }} of {{ board.length }} teachers complete
+        <span class="ml-1 font-normal normal-case text-slate-400">(mode needs at least {{ minRaters }} teachers per trait)</span>
+      </p>
+      <div v-if="editable && boardDone < board.length" class="mb-3 flex flex-wrap items-center gap-3">
+        <button class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          :disabled="reminder.busy" @click="remindTeachers">Remind teachers who haven't completed</button>
+        <span v-if="reminder.note" class="text-xs text-slate-500">{{ reminder.note }}</span>
+      </div>
+      <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <li v-for="b in board" :key="`${b.record_id}-${b.rater_id}`" class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2">
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-medium text-slate-800">{{ b.subject }}</span>
+            <span class="block truncate text-xs text-slate-500">{{ b.rater }}</span>
+          </span>
+          <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1" :class="chip[b.status][1]">
+            {{ b.status === 'in_progress' ? `${b.rated}/${b.total}` : chip[b.status][0] }}
+          </span>
+        </li>
+      </ul>
+    </div>
     <p v-if="error.message" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ error.message }}</p>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -106,10 +162,14 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
               <td class="sticky left-0 z-10 bg-white px-3 py-1.5 font-medium text-slate-800">{{ p.name }}</td>
               <template v-for="t in doc.traits" :key="t.code">
                 <td v-for="i in 7" :key="i" class="p-0.5 text-center" :class="i === 1 ? 'border-l border-slate-200' : ''">
-                  <button class="h-6 w-6 rounded text-[11px] font-semibold" :class="cellClass[grid[p.student_id][t.code][i - 1]] || 'text-slate-300'"
-                    :disabled="!editable" @click="cycle(p.student_id, t.code, i - 1)">{{ grid[p.student_id][t.code][i - 1] || '·' }}</button>
+                  <button class="h-6 w-6 rounded text-[11px] font-semibold" :class="[cellClass[grid[p.student_id][t.code][i - 1]] || 'text-slate-300', isTeacher(p.student_id, t.code) ? 'ring-1 ring-slate-200 cursor-default' : '']"
+                    :title="isTeacher(p.student_id, t.code) ? (byLabel[p.student_id][t.code][i - 1] || '') : ''"
+                    :disabled="!editable || isTeacher(p.student_id, t.code)" @click="cycle(p.student_id, t.code, i - 1)">{{ grid[p.student_id][t.code][i - 1] || '·' }}</button>
                 </td>
-                <td class="px-1 text-center font-semibold text-slate-700">{{ summaries[p.student_id].traits[t.code] || '' }}</td>
+                <td class="px-1 text-center font-semibold text-slate-700">
+                  {{ summaries[p.student_id].traits[t.code] || '' }}
+                  <span v-if="extras[p.student_id][t.code]" class="block text-[9px] font-normal text-slate-400" :title="`${extras[p.student_id][t.code]} more teacher(s) counted in the mode`">+{{ extras[p.student_id][t.code] }}</span>
+                </td>
               </template>
               <td class="border-l border-slate-200 px-1 text-center">{{ summaries[p.student_id].summary.E }}</td>
               <td class="px-1 text-center">{{ summaries[p.student_id].summary.VG }}</td>
@@ -117,13 +177,14 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
               <td class="px-2 text-center font-semibold text-slate-800">{{ summaries[p.student_id].summary.mode || '' }}</td>
               <td class="px-2 text-right">
                 <span v-if="state[p.student_id]" class="mr-2" :class="state[p.student_id] === 'error' ? 'text-red-600' : 'text-slate-400'">{{ stateLabel[state[p.student_id]] }}</span>
-                <button v-if="editable" class="text-indigo-700 hover:underline" @click="fillVG([p.student_id])">All VG</button>
+                <button v-if="editable && !Object.values(sources[p.student_id]).every((v) => v === 'teachers')" class="text-indigo-700 hover:underline" @click="fillVG([p.student_id])">All VG</button>
               </td>
             </tr>
           </template>
         </tbody>
       </table>
     </div>
-    <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. The overall rating is the most frequent rating (ties resolve E, then VG, then NI).</p>
+    <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. The overall rating is the most frequent rating (ties resolve E, then VG, then NI).
+      Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who) and cannot be edited here; manual cells are only used for traits no teacher has rated.</p>
   </section>
 </template>

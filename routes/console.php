@@ -35,6 +35,7 @@ Schedule::command('payroll:accrue-leave')->monthlyOn(1, '00:10')->withoutOverlap
 Schedule::command('log:health')->dailyAt('06:00');
 Schedule::command('teacher-eval:send-reminders')->dailyAt('06:30')->withoutOverlapping(); // in-app reminders; CID board shows the last run
 Schedule::command('class-records:send-approval-reminders')->dailyAt('06:45')->withoutOverlapping(); // class record approvals; Monitor shows the last run
+Schedule::command('class-records:send-character-rating-reminders')->dailyAt('06:50')->withoutOverlapping(); // CIM 4.6 character rating nudges
 
 // ── Weekly Assessment Tracker review reminders (bell + email): coordinators (Friday 12NN review deadline),
 //    teachers with requested revisions, ACIDAA/CID Chief waiting signatures. Weekdays 07:00, plus a last call

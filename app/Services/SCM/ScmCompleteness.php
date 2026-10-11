@@ -34,7 +34,19 @@ class ScmCompleteness
         foreach (array_merge($docs['character_rating']['males'] ?? [], $docs['character_rating']['females'] ?? []) as $r) {
             if (! $r['complete']) {
                 $ratings++;
-                $items[] = "Character rating — {$r['name']}";
+                $min = (int) ($docs['character_rating']['min_raters'] ?? 5);
+                $items[] = ($r['source'] ?? 'manual') === 'teachers'
+                    ? "Character rating — {$r['name']} ({$r['raters']} of {$min} teachers)"
+                    : "Character rating — {$r['name']}";
+            }
+        }
+        // Which subject teachers have not marked their Character Rating complete yet — only worth
+        // listing while some scholar's rating is still incomplete (a fully filled packet needs no chasing).
+        if ($ratings > 0) {
+            foreach ($docs['character_rating']['board'] ?? [] as $b) {
+                if ($b['status'] !== 'complete') {
+                    $items[] = "Character rating not submitted — {$b['subject']} ({$b['rater']})";
+                }
             }
         }
 

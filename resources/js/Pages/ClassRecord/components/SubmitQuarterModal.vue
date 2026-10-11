@@ -12,6 +12,7 @@ const props = defineProps({
   hasPin: Boolean,
   busy: Boolean,
   error: { type: String, default: '' },
+  canBypass: Boolean,   // Administrator may submit past the Character Rating gate
 })
 const emit = defineEmits(['close', 'confirm'])
 
@@ -31,6 +32,9 @@ const warnings = computed(() => {
 })
 
 const pinOk = computed(() => !props.hasPin || /^\d{6}$/.test(pin.value))
+// CIM 4.6 §3.4.2.3 hard gate — every teacher on the record must have completed the Character Rating.
+const characterPending = computed(() => props.stats?.character_pending ?? [])
+const blocked = computed(() => characterPending.value.length > 0 && !props.canBypass)
 </script>
 
 <template>
@@ -41,6 +45,14 @@ const pinOk = computed(() => !props.hasPin || /^\d{6}$/.test(pin.value))
         <div><dt class="text-xs text-slate-500">Assessments</dt><dd class="text-lg font-semibold text-slate-900">{{ stats.assessments ?? 0 }}</dd></div>
         <div><dt class="text-xs text-slate-500">Scores entered</dt><dd class="text-lg font-semibold text-slate-900">{{ stats.completeness_pct == null ? '—' : stats.completeness_pct + '%' }}</dd></div>
       </dl>
+
+      <div v-if="characterPending.length" class="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-700">
+        <p class="flex items-start gap-2 font-medium">
+          <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />
+          Character Rating must be completed before this quarter can be submitted.
+        </p>
+        <p class="mt-1 pl-6 text-xs">Still pending: {{ characterPending.join(', ') }}. Each teacher marks it complete in the Character Rating tab.</p>
+      </div>
 
       <ul v-if="warnings.length" class="space-y-1.5 rounded-lg border border-warning-200 bg-warning-50 p-3">
         <li v-for="w in warnings" :key="w" class="flex items-start gap-2 text-sm text-warning-700">
@@ -60,7 +72,7 @@ const pinOk = computed(() => !props.hasPin || /^\d{6}$/.test(pin.value))
 
     <template #footer>
       <AppButton variant="secondary" :disabled="busy" @click="emit('close')">Cancel</AppButton>
-      <AppButton :disabled="busy || !pinOk" @click="emit('confirm', hasPin ? pin : null)">
+      <AppButton :disabled="busy || !pinOk || blocked" @click="emit('confirm', hasPin ? pin : null)">
         {{ busy ? 'Submitting…' : `Sign and submit Q${quarter}` }}
       </AppButton>
     </template>

@@ -22,6 +22,7 @@ class QuarterApprovalService
         private readonly DigitalSignatureService $signatures,
         private readonly ClassRecordSignoffService $resolver,
         private readonly QuarterApprovalNotifier $notifier,
+        private readonly CharacterRatingService $characterRatings,
     ) {}
 
     public function isAdmin(User $user): bool
@@ -86,6 +87,13 @@ class QuarterApprovalService
         $opens = $this->submitOpensOn($record, $quarter);
         if ($opens && now()->startOfDay()->lt($opens)) {
             abort(422, "Quarter {$quarter} can be submitted from {$opens->format('F j, Y')}.");
+        }
+
+        // CIM 4.6 §3.4.2.3 — character ratings are submitted together with the grade sheet. Hard gate:
+        // every teacher on the record must have marked their Character Rating complete.
+        if (! $user->isSuperAdmin()) {
+            $missing = $this->characterRatings->missingRaters($record, $quarter);
+            abort_if($missing !== [], 422, 'Character Rating is not complete for Quarter '.$quarter.'. Still pending: '.implode(', ', $missing).'. Open the Character Rating tab and mark it complete before submitting.');
         }
 
         $this->signatures->assertSigningPin($user, $pin);
@@ -532,7 +540,7 @@ class QuarterApprovalService
     /** Headcount and score-entry completeness for one quarter (graded assessments x active students). */
     public function quarterStats(ClassRecord $record, int $quarter): array
     {
-        $empty = ['enrolled' => 0, 'assessments' => 0, 'expected_scores' => 0, 'entered_scores' => 0, 'completeness_pct' => null];
+        $empty = ['enrolled' => 0, 'assessments' => 0, 'expected_scores' => 0, 'entered_scores' => 0, 'completeness_pct' => null, 'character_pending' => []];
         $q = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $quarter)->first();
         if (! $q) {
             return $empty;
@@ -552,6 +560,7 @@ class QuarterApprovalService
             'expected_scores' => $expected,
             'entered_scores' => $entered,
             'completeness_pct' => $expected === 0 ? null : (int) round($entered / $expected * 100),
+            'character_pending' => $this->characterRatings->missingRaters($record, $quarter),
         ];
     }
 

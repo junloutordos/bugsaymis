@@ -332,7 +332,10 @@ class ScmDocumentTables
             return $row;
         };
 
-        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null,
-            array_map(fn ($t) => "{$t['code']} — {$t['name']}", $doc['traits']), true)];
+        $notes = array_map(fn ($t) => "{$t['code']} — {$t['name']}", $doc['traits']);
+        $min = (int) ($doc['min_raters'] ?? 5);
+        $notes[] = "Each trait rating is the mode of the ratings of at least {$min} subject teachers (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";
+
+        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null, $notes, true)];
     }
 }

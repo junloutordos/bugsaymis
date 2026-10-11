@@ -47,6 +47,12 @@ const QUARTER_DOT = {
   reopened:        ['bg-indigo-100 text-indigo-700', 'Reopened'],
 }
 const dotClass = (state) => (QUARTER_DOT[state] ?? QUARTER_DOT.draft)[0]
+const CHARACTER_LABEL = { complete: 'complete', in_progress: 'in progress', none: 'not started' }
+const CHARACTER_CLASS = {
+  complete: 'bg-emerald-100 text-emerald-700',
+  in_progress: 'bg-amber-100 text-amber-700',
+  none: 'bg-slate-100 text-slate-400',
+}
 const dotTitle = (q, state) => `Quarter ${q}: ${(QUARTER_DOT[state] ?? QUARTER_DOT.draft)[1]}`
 
 const overdueCount = computed(() => props.rows.filter(r => r.overdue).length)
@@ -197,6 +203,7 @@ function viewRecord(row) {
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Section</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Quarters</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider" title="CIM 4.6 Character Rating completed by the teacher">Character</th>
               <th class="px-4 py-3"></th>
             </tr>
           </template>
@@ -213,6 +220,12 @@ function viewRecord(row) {
               <div v-if="r.quarters" class="flex items-center gap-1">
                 <span v-for="q in [1,2,3,4]" :key="q" :title="dotTitle(q, r.quarters[q])"
                   :class="['inline-flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold', dotClass(r.quarters[q])]">Q{{ q }}</span>
+              </div>
+            </td>
+            <td class="px-4 py-3">
+              <div v-if="r.character" class="flex items-center gap-1">
+                <span v-for="q in [1,2,3,4]" :key="q" :title="`Quarter ${q} character rating: ${CHARACTER_LABEL[r.character[q]]}`"
+                  :class="['inline-flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold', CHARACTER_CLASS[r.character[q]]]">{{ q }}</span>
               </div>
             </td>
             <td class="px-4 py-3 text-right">

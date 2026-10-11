@@ -74,27 +74,55 @@ class BehaviorDocuments
         ];
     }
 
-    /** @param array<int,array<string,list<?string>>> $ratings */
-    public function characterRating(array $data, array $ratings): array
+    /**
+     * Consolidates the character rating per student and trait.
+     *
+     * A trait that has ratings from subject teachers (class-record Character Rating, SWR-2026-0006)
+     * uses ONLY those — the mode is taken over every complete rater, the grid prints the first 7 and
+     * `extra` counts the rest. A trait without teacher ratings falls back to the adviser's manual
+     * cells (the legacy 7-slot grid). A teacher-sourced trait is complete at `$minRaters` raters;
+     * a manual trait needs all 7 cells, as before.
+     *
+     * @param  array<int,array<string,list<?string>>>  $ratings  manual cells: student => trait => 7 cells
+     * @param  array{ratings?:array<int,array<string,list<string>>>,by?:array<int,array<string,list<string>>>}  $teacher
+     */
+    public function characterRating(array $data, array $ratings, array $teacher = [], int $minRaters = 5): array
     {
         $rows = ['M' => [], 'F' => []];
         foreach ($data['students'] as $s) {
             $byTrait = [];
             $modes = [];
-            $filled = 0;
+            $complete = true;
+            $sourced = false;
             foreach (self::TRAITS as $t) {
-                $cells = array_pad(array_slice($ratings[$s['id']][$t['code']] ?? [], 0, 7), 7, null);
-                $summary = $this->c->characterTraitSummary(array_values(array_filter($cells)));
-                $byTrait[$t['code']] = ['ratings' => $cells] + $summary;
+                $code = $t['code'];
+                $fromTeachers = array_values($teacher['ratings'][$s['id']][$code] ?? []);
+                if ($fromTeachers !== []) {
+                    $sourced = true;
+                    $cells = array_pad(array_slice($fromTeachers, 0, 7), 7, null);
+                    $summary = $this->c->characterTraitSummary($fromTeachers);
+                    $byTrait[$code] = ['ratings' => $cells, 'source' => 'teachers', 'raters' => count($fromTeachers),
+                        'extra' => max(0, count($fromTeachers) - 7), 'by' => array_slice($teacher['by'][$s['id']][$code] ?? [], 0, 7)] + $summary;
+                    $complete = $complete && count($fromTeachers) >= $minRaters;
+                } else {
+                    $cells = array_pad(array_slice($ratings[$s['id']][$code] ?? [], 0, 7), 7, null);
+                    $summary = $this->c->characterTraitSummary(array_values(array_filter($cells)));
+                    $byTrait[$code] = ['ratings' => $cells, 'source' => 'manual', 'raters' => count(array_filter($cells)), 'extra' => 0, 'by' => []] + $summary;
+                    $complete = $complete && count(array_filter($cells)) === 7;
+                }
                 $modes[] = $summary['mode'];
-                $filled += count(array_filter($cells));
             }
             $rows[$s['sex']][] = [
                 'student_id' => $s['id'], 'no' => count($rows[$s['sex']]) + 1, 'name' => $s['name'],
-                'traits' => $byTrait, 'summary' => $this->c->characterOverall($modes), 'complete' => $filled === 49,
+                'traits' => $byTrait, 'summary' => $this->c->characterOverall($modes), 'complete' => $complete,
+                'source' => $sourced ? 'teachers' : 'manual',
+                'raters' => (int) ($teacher['raters'][$s['id']] ?? 0),
             ];
         }
 
-        return ['traits' => self::TRAITS, 'males' => $rows['M'], 'females' => $rows['F']];
+        return [
+            'traits' => self::TRAITS, 'males' => $rows['M'], 'females' => $rows['F'],
+            'min_raters' => $minRaters, 'board' => $teacher['board'] ?? [],
+        ];
     }
 }

@@ -138,9 +138,11 @@ class SettingsController extends Controller
     {
         $keys = array_keys(ScmRules::DEFAULTS);
         $data = $request->validate(['school_year_id' => ['required', 'integer', 'exists:school_years,id']]
-            + array_fill_keys($keys, ['required', 'numeric', 'min:0', 'max:100']));
+            + array_fill_keys(array_diff($keys, ['character_min_raters']), ['required', 'numeric', 'min:0', 'max:100'])
+            // CIM 4.6 §3.4.2.2 — optional so a stale settings page (blue-green) still saves
+            + ['character_min_raters' => ['sometimes', 'numeric', 'min:1', 'max:20']]);
 
-        foreach ($keys as $key) {
+        foreach (array_filter($keys, fn ($k) => array_key_exists($k, $data)) as $key) {
             ScmStandingRule::updateOrCreate(
                 ['school_year_id' => $data['school_year_id'], 'key' => $key],
                 ['value' => $data[$key]],

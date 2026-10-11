@@ -53,6 +53,7 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
     Route::middleware('permission:scm.character.edit')->group(function () {
         Route::put('/packets/{packet}/character-ratings', [CharacterRatingController::class, 'upsert'])->name('packets.ratings.upsert');
         Route::post('/packets/{packet}/character-ratings/fill', [CharacterRatingController::class, 'fill'])->name('packets.ratings.fill');
+        Route::post('/packets/{packet}/character-ratings/remind', [CharacterRatingController::class, 'remind'])->name('packets.ratings.remind');
     });
 
     Route::middleware('permission:scm.packet.view|scm.packet.view-all')->group(function () {

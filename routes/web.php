@@ -2903,6 +2903,13 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::post('/class-records/{classRecord}/quarters/{q}/ila/dates/{ilaDate}/grade',   [\App\Http\Controllers\ClassRecord\ClassRecordIlaController::class, 'gradeDate'])->name('class-records.ila.grade-date');
     Route::delete('/class-records/{classRecord}/quarters/{q}/ila/dates/{ilaDate}/grade', [\App\Http\Controllers\ClassRecord\ClassRecordIlaController::class, 'ungradeDate'])->name('class-records.ila.ungrade-date');
 
+    // Character Rating (CIM 4.6 §3.4) — subject teachers rate per quarter; SCM consolidates the mode
+    Route::get('/class-records/{classRecord}/quarters/{q}/character-rating',           [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'index'])->name('class-records.character-rating.index');
+    Route::post('/class-records/{classRecord}/quarters/{q}/character-rating',          [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'store'])->name('class-records.character-rating.store');
+    Route::post('/class-records/{classRecord}/quarters/{q}/character-rating/fill',     [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'fill'])->name('class-records.character-rating.fill');
+    Route::post('/class-records/{classRecord}/quarters/{q}/character-rating/complete', [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'complete'])->name('class-records.character-rating.complete');
+    Route::post('/class-records/{classRecord}/quarters/{q}/character-rating/reopen',   [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'reopen'])->name('class-records.character-rating.reopen');
+
     // Final grades
     Route::get('/class-records/{classRecord}/final-grades', [\App\Http\Controllers\ClassRecord\ClassRecordFinalGradeController::class, 'index'])->name('class-records.final-grades');
 

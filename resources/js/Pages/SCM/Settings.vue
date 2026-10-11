@@ -76,6 +76,7 @@ const ruleLabels = {
   low_grade_threshold: ['Low grade — subject grade worse than', '2.75'],
   probation_at: ['Probationary from unexcused points', '8'],
   termination_at: ['Termination from unexcused points', '13'],
+  character_min_raters: ['Character rating — minimum subject teachers per trait (CIM 4.6 §3.4.2.2)', '5'],
 }
 const ruleForm = useForm({ school_year_id: props.schoolYear.id, ...props.rules })
 function saveRules() {

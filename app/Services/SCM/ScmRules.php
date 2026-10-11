@@ -13,6 +13,7 @@ class ScmRules
         'low_grade_threshold' => 2.75,
         'probation_at' => 8.0,
         'termination_at' => 13.0,
+        'character_min_raters' => 5.0,   // CIM 4.6 §3.4.2.2 — mode of at least five faculty
     ];
 
     /** @param array<string,float> $values */

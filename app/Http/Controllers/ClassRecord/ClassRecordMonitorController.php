@@ -4,6 +4,8 @@ namespace App\Http\Controllers\ClassRecord;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\ClassRecordCharacterSubmission;
+use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\ClassRecord\ClassRecordQuarterApproval;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
@@ -73,7 +75,13 @@ class ClassRecordMonitorController extends Controller
         $stateRank = ['draft' => 0, 'returned' => 1, 'reopened' => 1, 'unlock_pending' => 2, 'awaiting_auh' => 3,
             'awaiting_acidaa' => 4, 'awaiting_cid' => 5, 'approved' => 6];
 
-        $rows = $assignments->map(function (LoadAssignment $la) use ($recordsByPair, $states, $openByRecord, $stateRank, $approvals) {
+        // CIM 4.6 Character Rating completion per teacher x record x quarter (SWR-2026-0006).
+        $quarterRows = ClassRecordQuarter::whereIn('class_record_id', $recordsByPair->flatten()->pluck('id'))->get(['id', 'class_record_id', 'quarter']);
+        $quarterIds = $quarterRows->mapWithKeys(fn ($q) => ["{$q->class_record_id}:{$q->quarter}" => $q->id]);
+        $charSubs = ClassRecordCharacterSubmission::whereIn('class_record_quarter_id', $quarterRows->pluck('id'))->get()
+            ->mapWithKeys(fn ($s) => ["{$s->class_record_quarter_id}:{$s->rater_id}" => $s->status]);
+
+        $rows = $assignments->map(function (LoadAssignment $la) use ($recordsByPair, $states, $openByRecord, $stateRank, $approvals, $quarterIds, $charSubs) {
             $key = "{$la->user_id}_{$la->subject_id}_{$la->section_id}";
             $records = $recordsByPair->get($key, collect());
             // A subject can be split into multiple category-labeled records
@@ -92,6 +100,16 @@ class ClassRecordMonitorController extends Controller
                     ->sortByDesc(fn ($st) => $stateRank[$st] ?? 0)->first() ?? 'draft';
             }
             $open = $records->flatMap(fn ($r) => $openByRecord->get($r->id, collect()));
+            $character = [];
+            foreach ([1, 2, 3, 4] as $q) {
+                $st = $records->map(function ($r) use ($quarterIds, $charSubs, $la, $q) {
+                    $qid = $quarterIds["{$r->id}:{$q}"] ?? null;
+
+                    return $qid ? ($charSubs["{$qid}:{$la->user_id}"] ?? 'none') : 'none';
+                });
+                $character[$q] = $st->isEmpty() || $st->every(fn ($v) => $v === 'none') ? 'none'
+                    : ($st->every(fn ($v) => $v === 'complete') ? 'complete' : 'in_progress');
+            }
 
             return [
                 'teacher_id' => $la->user_id,
@@ -102,6 +120,7 @@ class ClassRecordMonitorController extends Controller
                 'class_record_id' => $best?->id,
                 'record_count' => $records->count(),
                 'quarters' => $quarters,
+                'character' => $character,
                 'overdue' => $open->contains(fn ($a) => $approvals->isOverdue($a)),
                 'stranded' => $open->contains(fn ($a) => $approvals->isStranded($a)),
             ];
