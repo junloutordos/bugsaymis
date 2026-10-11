@@ -26,6 +26,11 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
         Route::put('/employee-ipcr-v2/{id}/support-items/{supportItem}', [EmployeeIpcrV2Controller::class, 'updateSupportItem'])->name('employee-ipcr-v2.updateSupportItem');
     });
 
+    Route::middleware('permission:ipcr.v2.view')->group(function () {
+        Route::get('/performance-management/my-unit-v2', [\App\Http\Controllers\IPCRV2\MyUnitIpcrV2Controller::class, 'index'])->name('my-unit-ipcr-v2.index');
+        Route::get('/performance-management/my-unit-v2/{id}', [\App\Http\Controllers\IPCRV2\MyUnitIpcrV2Controller::class, 'show'])->name('my-unit-ipcr-v2.show');
+    });
+
     Route::middleware('permission:ipcr.v2.approve')->group(function () {
         Route::get('/division-chief/ipcr-v2', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'index'])->name('division-chief-ipcr-v2.index');
         Route::get('/division-chief/ipcr-v2/{id}', [\App\Http\Controllers\IPCRV2\DivisionChiefIpcrV2Controller::class, 'show'])->name('division-chief-ipcr-v2.show');

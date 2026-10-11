@@ -631,8 +631,8 @@ class PersonalDashboardService
             ]);
         }
 
-        if ($user->hasPermission('ipcr.view')) {
-            $links[] = ['label' => 'IPCR / PMS', 'description' => 'Performance targets and ratings', 'url' => route('employee-ipcr.index'), 'tone' => 'indigo'];
+        if ($user->hasPermission('ipcr.v2.view')) {
+            $links[] = ['label' => 'IPCR / PMS', 'description' => 'Performance targets and ratings', 'url' => route('employee-ipcr-v2.index'), 'tone' => 'indigo'];
         }
 
         return $links;

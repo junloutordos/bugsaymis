@@ -763,13 +763,6 @@ export const menuItems = [
         permissions: ["ipcr.view"],
       },
       {
-        label: "IPCR",
-        routeName: "employee-ipcr.index",
-        href: route("employee-ipcr.index"),
-        icon: ClipboardDocumentListIcon,
-        permissions: ["ipcr.view"],
-      },
-      {
         label: "IPCR V2",
         routeName: "employee-ipcr-v2.index",
         href: route("employee-ipcr-v2.index"),
@@ -806,17 +799,10 @@ export const menuItems = [
       },
       {
         label: "My Unit",
-        routeName: "my-unit-ipcr.index",
-        href: route("my-unit-ipcr.index"),
+        routeName: "my-unit-ipcr-v2.index",
+        href: route("my-unit-ipcr-v2.index"),
         icon: ClipboardDocumentListIcon,
-        permissions: ["ipcr.view"],
-      },
-      {
-        label: "My Division",
-        routeName: "division-chief-ipcr.index",
-        href: route("division-chief-ipcr.index"),
-        icon: ClipboardDocumentListIcon,
-        permissions: ["ipcr.approve"],
+        permissions: ["ipcr.v2.view"],
       },
       {
         label: "My Division (V2)",
@@ -826,25 +812,11 @@ export const menuItems = [
         permissions: ["ipcr.v2.approve"],
       },
       {
-        label: "HR IPCR Review",
-        routeName: "hr-ipcr.index",
-        href: route("hr-ipcr.index"),
-        icon: ClipboardDocumentListIcon,
-        permissions: ["ipcr.monitor"],
-      },
-      {
         label: "HR IPCR V2 Review",
         routeName: "hr-ipcr-v2.index",
         href: route("hr-ipcr-v2.index"),
         icon: ClipboardDocumentListIcon,
         permissions: ["ipcr.v2.monitor"],
-      },
-      {
-        label: "PMT Review",
-        routeName: "pmt-ipcr.index",
-        href: route("pmt-ipcr.index"),
-        icon: ClipboardDocumentListIcon,
-        permissions: ["ipcr.approve"],
       },
       {
         label: "PMT Review (V2)",
@@ -859,13 +831,6 @@ export const menuItems = [
         href: route("ipcr-rating-periods.index"),
         icon: ClipboardDocumentListIcon,
         permissions: ["ipcr.admin"],
-      },
-      {
-        label: "IPCR Monitoring (All Stages)",
-        routeName: "admin-ipcr.index",
-        href: route("admin-ipcr.index"),
-        icon: ClipboardDocumentListIcon,
-        roles: ["Administrator"],
       },
       {
         label: "IPCR V2 Monitoring (All Stages)",

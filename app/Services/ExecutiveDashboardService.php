@@ -500,7 +500,7 @@ class ExecutiveDashboardService
         if ($current && $current->isOpen()) {
             $submitted = DB::table('employee_ipcrs')->where('rating_period_id', $current->id)
                 ->whereIn('user_id', $staffIds)->distinct()->count('user_id');
-            $push('warning', "Employees without an IPCR for {$current->label}", max(0, $staffIds->count() - $submitted), 'employee-ipcr.index');
+            $push('warning', "Employees without an IPCR for {$current->label}", max(0, $staffIds->count() - $submitted), 'employee-ipcr-v2.index');
         }
 
         return $data;
