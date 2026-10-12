@@ -280,6 +280,11 @@ class ClassRecordExcelService
                 $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['assCols'][$i]).'12',
                     number_format($a->max_score, 0));
             }
+            // Totals under T, % and W%: max total, full score, category weight
+            $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['tCol']).'12',
+                (float) collect($cc['assmnts'])->sum('max_score'));
+            $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['pctCol']).'12', '100%');
+            $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['wPctCol']).'12', round($cat->weight * 100).'%');
         }
 
         // ── Style header rows ─────────────────────────────────────────────────
@@ -560,6 +565,8 @@ class ClassRecordExcelService
             }
             $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['pctCol']).'11', '%');
             $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['wPctCol']).'11', 'W%');
+            $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['pctCol']).'12', '100%');
+            $ws->setCellValue(Coordinate::stringFromColumnIndex($cc['wPctCol']).'12', round($cat->weight * 100).'%');
         }
         $ws->setCellValue(Coordinate::stringFromColumnIndex($complianceCol).'11', 'Compliance %');
         $ws->setCellValue(Coordinate::stringFromColumnIndex($remarkCol).'11', 'Remark');

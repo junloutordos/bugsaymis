@@ -1659,7 +1659,7 @@ async function saveQuarterOption() {
                       </td>
                       <td class="px-4 py-2">
                         <span v-if="isSetupComplianceMode" class="text-xs italic text-slate-400">Complied / not complied</span>
-                        <input v-else-if="row.is_graded" v-model.number="row.max_score" type="number" min="0.01" step="0.5"
+                        <input v-else-if="row.is_graded" v-model.number="row.max_score" type="number" min="0.01" step="0.5" @wheel="$event.target.blur()"
                           :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
                           placeholder="e.g. 30"
                           class="w-full rounded border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400" />

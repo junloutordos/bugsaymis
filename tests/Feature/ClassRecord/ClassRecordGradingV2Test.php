@@ -93,7 +93,7 @@ class ClassRecordGradingV2Test extends TestCase
         $this->assertStringNotContainsString('R.GE', $html);
         // Percentages always carry 2 decimals — round() would have printed 86% / 78%
         $this->assertStringContainsString('90.00%', $html);   // Q3 score 90 → category % and TW%
-        $this->assertDoesNotMatchRegularExpression('/>\d+(\.\d)?%</', $html);
+        $this->assertDoesNotMatchRegularExpression('/<td[^>]*>\d+(\.\d)?%</', $html);
     }
 
     public function test_pdf_html_shows_t_and_weighted_percentage_columns_per_category(): void
@@ -109,6 +109,25 @@ class ClassRecordGradingV2Test extends TestCase
         $cats = $this->record->gradingOption->categories->count();
         $this->assertSame($cats, substr_count($html, '>W%</th>'));
         $this->assertSame($cats, substr_count($html, '>T</th>'));
+    }
+
+    public function test_pdf_header_shows_full_score_and_weight_under_percent_columns(): void
+    {
+        $service = app(ClassRecordPdfService::class);
+        $this->record->load(['gradingOption.categories', 'quarters.assessments.gradingCategory', 'quarters.students.scores']);
+        $q3 = $this->record->quarters->firstWhere('quarter', 3);
+
+        $m = new \ReflectionMethod($service, 'buildNumericQuarterHtml');
+        $m->setAccessible(true);
+        $html = $m->invoke($service, $this->record, $q3);
+
+        $cats = $this->record->gradingOption->categories;
+        // One "100%" under every % column, plus one under W% for any category weighted 100%
+        $expected = $cats->count() + $cats->filter(fn ($c) => round($c->weight * 100) === 100.0)->count();
+        $this->assertSame($expected, preg_match_all('/font-size:5\.5pt; color:#555;">100%<\/th>/', $html));
+        foreach ($cats as $cat) {
+            $this->assertStringContainsString('color:#555;">'.round($cat->weight * 100).'%</th>', $html);
+        }
     }
 
     public function test_pdf_and_excel_exports_generate_for_a_cumulative_quarter(): void

@@ -315,8 +315,9 @@ class ClassRecordPdfService
             }
             $maxTotal = array_sum(array_column($cat['assessments'], 'maxScore'));
             $out .= '<th style="'.$thP.' font-size:5.5pt; color:#555;">/'.(($maxTotal == floor($maxTotal)) ? (int) $maxTotal : $maxTotal).'</th>';
-            $out .= '<th style="'.$thP.'"></th>';
-            $out .= '<th style="'.$thP.'"></th>';
+            // Totals under % and W%: the full score and the category weight
+            $out .= '<th style="'.$thP.' font-size:5.5pt; color:#555;">100%</th>';
+            $out .= '<th style="'.$thP.' font-size:5.5pt; color:#555;">'.round($cat['weight'] * 100).'%</th>';
         }
         $out .= '</tr>';
         $out .= '</thead>';

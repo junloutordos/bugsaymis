@@ -699,8 +699,9 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
                   :ref="el => setRef(student.id, a.id, el)"
                   @input="setScore(student.id, a.id, $event.target.value)"
                   @keydown="onKeydown($event, sIdx, allAssessments.indexOf(a))"
+                  @wheel="$event.target.blur()"
                   :class="[
-                    'w-14 text-center rounded px-1 py-0.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400',
+                    '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none w-14 text-center rounded px-1 py-0.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400',
                     scoreOutOfRange(student.id, a)
                       ? 'border border-red-400 bg-red-50 text-red-700'
                       : 'border-0 bg-transparent',
