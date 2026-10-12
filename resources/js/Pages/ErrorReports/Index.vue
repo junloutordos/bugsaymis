@@ -126,6 +126,13 @@
                 <span class="font-semibold text-slate-500">Page:</span>
                 <a :href="r.page_url" target="_blank" class="text-indigo-500 hover:underline ml-1 break-all">{{ r.page_url }}</a>
               </div>
+              <div v-if="r.browser_info?.error" class="text-xs text-slate-400">
+                <span class="font-semibold text-slate-500">Error:</span>
+                <span class="ml-1 text-slate-600">
+                  {{ [r.browser_info.error.status, r.browser_info.error.code, r.browser_info.error.reference].filter(Boolean).join(' · ') }}
+                </span>
+                <span v-if="r.browser_info.error.message" class="ml-1">— {{ r.browser_info.error.message }}</span>
+              </div>
               <div v-if="r.browser_info" class="text-xs text-slate-400">
                 <span class="font-semibold text-slate-500">Browser:</span>
                 {{ r.browser_info.browser }} on {{ r.browser_info.os }}

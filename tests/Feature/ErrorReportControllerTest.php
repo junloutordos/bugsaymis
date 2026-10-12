@@ -34,4 +34,37 @@ class ErrorReportControllerTest extends TestCase
             'status'  => 'open',
         ]);
     }
+
+    public function test_store_rejects_empty_or_boilerplate_descriptions(): void
+    {
+        Mail::fake();
+        $reporter = User::factory()->create();
+
+        foreach (['', 'error', 'not working', "Reference: ERR-AB12CD\nPage: https://mis.crc.pshs.edu.ph/hr/leave"] as $bad) {
+            $this->actingAs($reporter)->postJson(route('error-reports.store'), [
+                'title' => 'Something broke', 'description' => $bad,
+            ])->assertStatus(422)->assertJsonValidationErrors('description');
+        }
+
+        $this->assertDatabaseCount('error_reports', 0);
+    }
+
+    public function test_store_persists_error_panel_context_inside_browser_info(): void
+    {
+        Mail::fake();
+        $reporter = User::factory()->create();
+
+        $this->actingAs($reporter)->postJson(route('error-reports.store'), [
+            'title'         => 'Server error (ERR-AB12CD)',
+            'description'   => 'I clicked Submit on the leave form and got a server error.',
+            'browser_info'  => ['browser' => 'Chrome', 'os' => 'Windows'],
+            'error_context' => ['status' => 500, 'code' => 'server_error', 'reference' => 'ERR-AB12CD', 'message' => ''],
+        ])->assertOk();
+
+        $report = \App\Models\ErrorReport::firstOrFail();
+        $this->assertSame('Chrome', $report->browser_info['browser']);
+        $this->assertSame(500, $report->browser_info['error']['status']);
+        $this->assertSame('server_error', $report->browser_info['error']['code']);
+        $this->assertArrayNotHasKey('message', $report->browser_info['error']);
+    }
 }

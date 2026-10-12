@@ -107,12 +107,38 @@ class ErrorReportController extends Controller
     public function store(Request $request): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
-            'title'          => 'required|string|max:255',
-            'description'    => 'required|string|max:5000',
-            'page_url'       => 'nullable|string|max:500',
-            'browser_info'   => 'nullable|array',
-            'screenshot_b64' => 'nullable|string',
+            'title'                => 'required|string|max:255',
+            'description'          => [
+                'required', 'string', 'min:15', 'max:5000',
+                // At least 3 words, and never just the auto-captured reference/page text.
+                function ($attribute, $value, $fail) {
+                    $text = trim((string) $value);
+                    if (count(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY)) < 3
+                        || preg_match('/^Reference:\s*\S+\s*(\R\s*Page:.*)?$/isu', $text)) {
+                        $fail('Please describe what you were doing and what went wrong (at least a short sentence).');
+                    }
+                },
+            ],
+            'page_url'             => 'nullable|string|max:500',
+            'browser_info'         => 'nullable|array',
+            'error_context'        => 'nullable|array',
+            'error_context.status' => 'nullable|integer',
+            'error_context.code'      => 'nullable|string|max:100',
+            'error_context.title'     => 'nullable|string|max:255',
+            'error_context.message'   => 'nullable|string|max:1000',
+            'error_context.reference' => 'nullable|string|max:100',
+            'screenshot_b64'       => 'nullable|string',
+        ], [
+            'description.min' => 'Please describe what you were doing and what went wrong (at least 15 characters).',
         ]);
+
+        // The error panel's technical context travels inside browser_info (JSON) — no schema change.
+        $browserInfo = $data['browser_info'] ?? null;
+        if (! empty($data['error_context'])) {
+            $browserInfo = array_merge($browserInfo ?? [], ['error' => array_filter(
+                $data['error_context'], fn ($v) => $v !== null && $v !== ''
+            )]);
+        }
 
         $screenshotPath = null;
         if (! empty($data['screenshot_b64'])) {
@@ -127,7 +153,7 @@ class ErrorReportController extends Controller
             'title'           => $data['title'],
             'description'     => $data['description'],
             'page_url'        => $data['page_url'] ?? null,
-            'browser_info'    => $data['browser_info'] ?? null,
+            'browser_info'    => $browserInfo,
             'screenshot_path' => $screenshotPath,
             'status'          => 'open',
             'priority'        => 'medium',

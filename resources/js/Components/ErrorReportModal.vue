@@ -42,9 +42,10 @@
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">What happened? <span class="text-red-500">*</span></label>
             <textarea v-model="form.description" rows="4" maxlength="5000"
-              placeholder="Describe what you were doing and what went wrong. Include any error messages you saw."
+              placeholder="What were you trying to do, and what happened instead? e.g. I clicked Submit on the leave form and the page showed an error."
               class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-400 focus:border-transparent focus:outline-none resize-none"></textarea>
             <p v-if="errors.description" class="text-xs text-red-500 mt-1">{{ errors.description }}</p>
+            <p v-else-if="descriptionText && descriptionHint" class="text-xs text-slate-400 mt-1">{{ descriptionHint }}</p>
           </div>
 
           <!-- Screenshot -->
@@ -74,6 +75,7 @@
           <!-- Auto-captured context (visible to user for transparency) -->
           <div class="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-xs text-slate-400 space-y-0.5">
             <p class="font-medium text-slate-500 mb-1">Auto-captured context</p>
+            <p v-for="[label, value] in contextRows" :key="label">{{ label }}: <span class="text-slate-600">{{ value }}</span></p>
             <p>Page: <span class="text-slate-600 truncate inline-block max-w-xs align-bottom">{{ form.page_url }}</span></p>
             <p>Browser: {{ browserLabel }}</p>
           </div>
@@ -87,7 +89,7 @@
         <!-- Actions -->
         <div class="flex justify-end gap-2 pt-1">
           <button @click="close" class="px-4 py-2 text-sm text-slate-600 hover:text-slate-800">Cancel</button>
-          <button @click="submit" :disabled="loading"
+          <button @click="submit" :disabled="loading || !descriptionValid"
             class="inline-flex items-center gap-2 px-4 py-2 text-sm bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors">
             <ArrowPathIcon v-if="loading" class="h-4 w-4 animate-spin" />
             <BugAntIcon v-else class="h-4 w-4" />
@@ -105,7 +107,11 @@ import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { BugAntIcon, XMarkIcon, CheckCircleIcon, PhotoIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ open: Boolean, prefill: { type: Object, default: null } })
+const props = defineProps({
+  open: Boolean,
+  prefill: { type: Object, default: null },   // { title } only — never the description
+  context: { type: Object, default: null },   // error panel's { status, code, title, message, reference }
+})
 const emit  = defineEmits(['close'])
 
 const loading     = ref(false)
@@ -120,6 +126,30 @@ const form = ref({
   page_url:       '',
   browser_info:   {},
   screenshot_b64: null,
+})
+
+// A report with no human description is useless to triage — require a real sentence.
+const MIN_CHARS = 15
+const MIN_WORDS = 3
+const descriptionText = computed(() => form.value.description.trim())
+const wordCount = computed(() => descriptionText.value.split(/\s+/).filter(Boolean).length)
+const descriptionValid = computed(() => descriptionText.value.length >= MIN_CHARS && wordCount.value >= MIN_WORDS)
+const descriptionHint = computed(() => {
+  if (descriptionValid.value) return ''
+  const need = Math.max(0, MIN_CHARS - descriptionText.value.length)
+  return need > 0
+    ? `Please describe what you were doing — at least ${need} more character${need === 1 ? '' : 's'}.`
+    : 'Please write a short sentence (at least 3 words).'
+})
+const contextRows = computed(() => {
+  const c = props.context
+  if (!c) return []
+  return [
+    ['Error', [c.status, c.title].filter(Boolean).join(' — ')],
+    ['Code', c.code],
+    ['Message', c.message],
+    ['Reference', c.reference],
+  ].filter(([, v]) => v)
 })
 
 const browserLabel = computed(() => {
@@ -139,7 +169,7 @@ function initContext() {
   errors.value      = {}
   form.value = {
     title:          props.prefill?.title ?? '',
-    description:    props.prefill?.description ?? '',
+    description:    '',
     page_url:       window.location.href,
     browser_info:   detectBrowser(),
     screenshot_b64: null,
@@ -196,7 +226,7 @@ async function submit() {
   submitError.value = null
 
   if (!form.value.title.trim())       { errors.value.title = 'Title is required.'; return }
-  if (!form.value.description.trim()) { errors.value.description = 'Description is required.'; return }
+  if (!descriptionValid.value) { errors.value.description = descriptionHint.value || 'Description is required.'; return }
 
   loading.value = true
   try {
@@ -205,6 +235,13 @@ async function submit() {
       description:    form.value.description,
       page_url:       form.value.page_url,
       browser_info:   form.value.browser_info,
+      error_context:  props.context ? {
+        status: props.context.status ?? null,
+        code: props.context.code ?? null,
+        title: props.context.title ?? null,
+        message: props.context.message ?? null,
+        reference: props.context.reference ?? null,
+      } : null,
       screenshot_b64: form.value.screenshot_b64,
     })
     // Extract report_no from flash message or response
