@@ -1123,6 +1123,8 @@ function openFinalGrades() {
 
 // ── Quarter approval (submit → AUH → ACIDAA → CID Chief, lock, unlock) ─────────
 const approval = useQuarterApproval(props.classRecord.id)
+// The loaded schoolYear relation serializes as `school_year` and shadows the string column.
+const syName = computed(() => props.classRecord.school_year?.name ?? props.classRecord.school_year)
 const panelQuarter = computed(() => props.panel.quarters?.[activeQuarter.value] ?? null)
 const scoreGridRef = ref(null)
 
@@ -1365,7 +1367,7 @@ async function saveQuarterOption() {
 
       <AppPageHeader
         :title="classRecord.display_name"
-        :subtitle="`${classRecord.year_level_section} · SY ${classRecord.school_year} · ${classRecord.grading_option?.name ?? ''}`"
+        :subtitle="`${classRecord.year_level_section} · SY ${syName} · ${classRecord.grading_option?.name ?? ''}`"
         :breadcrumb="[
           { label: 'Class Records', href: route('class-records.page.index') },
           { label: classRecord.display_name },
@@ -1402,7 +1404,7 @@ async function saveQuarterOption() {
           status here, but only the teacher or an administrator can make changes.
         </span>
         <span v-else>
-          This class record is from <strong>SY {{ classRecord.school_year }}</strong> and is
+          This class record is from <strong>SY {{ syName }}</strong> and is
           <strong>read-only</strong>. The school year is no longer active.
         </span>
       </div>

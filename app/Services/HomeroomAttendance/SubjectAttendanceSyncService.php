@@ -102,9 +102,21 @@ class SubjectAttendanceSyncService
 
     private function syncSubjectForDay($classRecord, $quarter, $classRecordStudent, int $subjectId, string $dayOfWeek, string $date, string $status): void
     {
+        // Only this record's own, live, regular meetings count: the same
+        // section+subject can carry other teachers' slots, other school
+        // years', cancelled/tentative rows and ILP sub-slots, none of which
+        // are a class meeting for this teacher.
+        $teacherIds = $classRecord->coTeachers->isNotEmpty()
+            ? $classRecord->coTeachers->where('subject_id', $subjectId)->pluck('user_id')->filter()->unique()->values()
+            : collect([$classRecord->teacher_id])->filter();
+
         $meetsToday = ClassSchedule::classes()
+            ->active()
+            ->where('session_type', 'regular')
             ->where('section_id', $classRecord->section_id)
             ->where('subject_id', $subjectId)
+            ->when($classRecord->school_year_id, fn ($q, $sy) => $q->where('school_year_id', $sy))
+            ->when($teacherIds->isNotEmpty(), fn ($q) => $q->whereIn('user_id', $teacherIds->all()))
             ->onDay($dayOfWeek)
             ->exists();
 
