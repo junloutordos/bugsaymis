@@ -156,6 +156,7 @@ class ClassRecordPdfService
             return [
                 'id' => $cat->id,
                 'code' => $cat->code,
+                'name' => (string) $cat->name,
                 'weight' => (float) $cat->weight,
                 'assessments' => $quarter->assessments
                     ->where('grading_category_id', $cat->id)
@@ -279,7 +280,7 @@ class ClassRecordPdfService
             $colspan = count($cat['assessments']) + 3; // assessments + T, %, W%
             $wpct = round($cat['weight'] * 100).'%';
             $out .= '<th colspan="'.$colspan.'" style="'.$thG.'">';
-            $out .= htmlspecialchars($cat['code']).' ('.$wpct.')';
+            $out .= htmlspecialchars($cat['name'] !== '' ? $cat['name'] : $cat['code']).' ('.$wpct.')';
             $out .= '</th>';
         }
 
@@ -479,7 +480,7 @@ class ClassRecordPdfService
             $colspan = count($cat['assessments']) + 2; // assessments + %, W%
             $wpct = round($cat['weight'] * 100).'%';
             $out .= '<th colspan="'.$colspan.'" style="'.$thG.'">';
-            $out .= htmlspecialchars($cat['code']).' ('.$wpct.')';
+            $out .= htmlspecialchars($cat['name'] !== '' ? $cat['name'] : $cat['code']).' ('.$wpct.')';
             $out .= '</th>';
         }
 
