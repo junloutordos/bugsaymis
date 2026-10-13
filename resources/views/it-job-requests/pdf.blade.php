@@ -49,22 +49,7 @@
       <td colspan="2" style="border-right:1px solid #000;">
         <div class="field-label" style="margin-bottom:4px;">Requested by:</div>
         <div style="text-align:center;">
-          <table style="border:none;border-collapse:collapse;margin:0 auto;">
-            <tr>
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @if($requesterSig)
-                  <img src="{{ $requesterSig }}" alt="" class="sig-img">
-                @else
-                  <div style="height:36px;width:50px;"></div>
-                @endif
-              </td>
-              @if(isset($sigBadges['submission']))
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @include('partials.signature.stamp', ['signedAt' => $sigBadges['submission'], 'size' => 'sm'])
-              </td>
-              @endif
-            </tr>
-          </table>
+          @include('partials.signature.signed-image', ['image' => $requesterSig, 'signedAt' => $sigBadges['submission'] ?? null, 'center' => true, 'boxHeight' => '36px', 'imgHeight' => '55px', 'imgWidth' => '170px'])
           <div style="margin-top:2px;"><span class="sig-name">{{ strtoupper($jobRequest->user?->name ?? '') }}</span></div>
           @if($jobRequest->user?->division?->division_name)
             <div class="sig-pos">{{ $jobRequest->user->division->division_name }}</div>
@@ -82,22 +67,7 @@
       <td colspan="2" style="border-right:1px solid #000;">
         <div class="field-label" style="margin-bottom:4px;">Approved by (Immediate Supervisor):</div>
         <div style="text-align:center;">
-          <table style="border:none;border-collapse:collapse;margin:0 auto;">
-            <tr>
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @if($dcSig)
-                  <img src="{{ $dcSig }}" alt="" class="sig-img">
-                @else
-                  <div style="height:36px;width:50px;"></div>
-                @endif
-              </td>
-              @if(isset($sigBadges['dc_approval']))
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @include('partials.signature.stamp', ['signedAt' => $sigBadges['dc_approval'], 'size' => 'sm'])
-              </td>
-              @endif
-            </tr>
-          </table>
+          @include('partials.signature.signed-image', ['image' => $dcSig, 'signedAt' => $sigBadges['dc_approval'] ?? null, 'center' => true, 'boxHeight' => '36px', 'imgHeight' => '55px', 'imgWidth' => '170px'])
           <div style="margin-top:2px;"><span class="sig-name">{{ strtoupper($jobRequest->divisionChief?->name ?? '') }}</span></div>
           <div class="sig-pos">{{ $jobRequest->divisionChief?->position ?? 'Division Chief' }}</div>
         </div>
@@ -162,22 +132,7 @@
       <td style="border-right:none;">
         <div class="field-label">Assigned Staff (IT/ISA):</div>
         <div style="text-align:center;">
-          <table style="border:none;border-collapse:collapse;margin:0 auto;">
-            <tr>
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @if($assignedSig)
-                  <img src="{{ $assignedSig }}" alt="" class="sig-img">
-                @else
-                  <div style="height:36px;width:50px;"></div>
-                @endif
-              </td>
-              @if(isset($sigBadges['mis_acted']))
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @include('partials.signature.stamp', ['signedAt' => $sigBadges['mis_acted'], 'size' => 'sm'])
-              </td>
-              @endif
-            </tr>
-          </table>
+          @include('partials.signature.signed-image', ['image' => $assignedSig, 'signedAt' => $sigBadges['mis_acted'] ?? null, 'center' => true, 'boxHeight' => '36px', 'imgHeight' => '55px', 'imgWidth' => '170px'])
           <div style="margin-top:2px;"><span class="sig-name">{{ strtoupper($jobRequest->assignedTo?->name ?? '') }}</span></div>
           <div class="sig-pos">{{ $jobRequest->assignedTo?->position ?? 'IT/ISA Staff' }}</div>
         </div>
@@ -191,22 +146,7 @@
       <td style="border-left:none;">
         <div class="field-label" style="text-align:center;">Approved by:</div>
         <div style="text-align:center;">
-          <table style="border:none;border-collapse:collapse;margin:0 auto;">
-            <tr>
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @if($directorSig)
-                  <img src="{{ $directorSig }}" alt="" class="sig-img">
-                @else
-                  <div style="height:36px;width:50px;"></div>
-                @endif
-              </td>
-              @if(isset($sigBadges['ocd_approval']))
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @include('partials.signature.stamp', ['signedAt' => $sigBadges['ocd_approval'], 'size' => 'sm'])
-              </td>
-              @endif
-            </tr>
-          </table>
+          @include('partials.signature.signed-image', ['image' => $directorSig, 'signedAt' => $sigBadges['ocd_approval'] ?? null, 'center' => true, 'boxHeight' => '36px', 'imgHeight' => '55px', 'imgWidth' => '170px'])
           <div style="margin-top:2px;"><span class="sig-name">{{ strtoupper($director?->name ?? '') }}</span></div>
           <div class="sig-pos">{{ $director?->position ?? 'Campus Director/KID Chief' }}</div>
         </div>
@@ -251,22 +191,7 @@
       <td style="border-left:none;border-right:none;">
         <div class="field-label" style="text-align:center;">Serviced by:</div>
         <div style="text-align:center;">
-          <table style="border:none;border-collapse:collapse;margin:0 auto;">
-            <tr>
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @if($servicedSig)
-                  <img src="{{ $servicedSig }}" alt="" class="sig-img">
-                @else
-                  <div style="height:36px;width:50px;"></div>
-                @endif
-              </td>
-              @if(isset($sigBadges['mis_acted']))
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @include('partials.signature.stamp', ['signedAt' => $sigBadges['mis_acted'], 'size' => 'sm'])
-              </td>
-              @endif
-            </tr>
-          </table>
+          @include('partials.signature.signed-image', ['image' => $servicedSig, 'signedAt' => $sigBadges['mis_acted'] ?? null, 'center' => true, 'boxHeight' => '36px', 'imgHeight' => '55px', 'imgWidth' => '170px'])
           <div style="margin-top:2px;"><span class="sig-name">{{ strtoupper($jobRequest->attendedByUser?->name ?? $jobRequest->attendedby ?? '') }}</span></div>
           @if($jobRequest->attendedByUser?->position)
             <div class="sig-pos">{{ $jobRequest->attendedByUser->position }}</div>
@@ -276,22 +201,7 @@
       <td style="border-left:none;">
         <div class="field-label" style="text-align:center;">Confirmed by User</div>
         <div style="text-align:center;">
-          <table style="border:none;border-collapse:collapse;margin:0 auto;">
-            <tr>
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @if($completionSig)
-                  <img src="{{ $completionSig }}" alt="" class="sig-img">
-                @else
-                  <div style="height:36px;width:50px;"></div>
-                @endif
-              </td>
-              @if(isset($sigBadges['completion']))
-              <td style="border:none;padding:0;vertical-align:middle;">
-                @include('partials.signature.stamp', ['signedAt' => $sigBadges['completion'], 'size' => 'sm'])
-              </td>
-              @endif
-            </tr>
-          </table>
+          @include('partials.signature.signed-image', ['image' => $completionSig, 'signedAt' => $sigBadges['completion'] ?? null, 'center' => true, 'boxHeight' => '36px', 'imgHeight' => '55px', 'imgWidth' => '170px'])
           <div style="margin-top:2px;"><span class="sig-name">{{ strtoupper($jobRequest->user?->name ?? '') }}</span></div>
           @if($jobRequest->user?->position)
             <div class="sig-pos">{{ $jobRequest->user->position }}</div>

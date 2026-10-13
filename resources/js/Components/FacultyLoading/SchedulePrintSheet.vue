@@ -126,31 +126,28 @@
         <div class="schedule-print-signatory">
           <div class="schedule-print-signatory-caption">Prepared by:</div>
           <div class="schedule-print-signature-space">
-            <img v-if="signatories?.prepared?.signature" :src="signatories.prepared.signature" alt="" />
+            <DigitalSignatureImage :src="signatories?.prepared?.signature" :signed-at="signatories?.prepared?.signed_at" />
           </div>
           <div class="schedule-print-signatory-name">{{ signatories?.prepared?.name ?? '' }}</div>
           <div class="schedule-print-signatory-position">{{ signatories?.prepared?.position ?? '' }}</div>
-          <DigitalSignatureStamp v-if="signatories?.prepared?.signed_at" :signed-at="signatories.prepared.signed_at" small />
         </div>
         <div class="schedule-print-signatory">
           <div class="schedule-print-signatory-caption">
             {{ scheduleType === 'faculty' ? 'Reviewed and Approved by:' : 'Approved by:' }}
           </div>
           <div class="schedule-print-signature-space">
-            <img v-if="signatories?.approved?.signature" :src="signatories.approved.signature" alt="" />
+            <DigitalSignatureImage :src="signatories?.approved?.signature" :signed-at="signatories?.approved?.signed_at" />
           </div>
           <div class="schedule-print-signatory-name">{{ signatories?.approved?.name ?? '' }}</div>
           <div class="schedule-print-signatory-position">{{ signatories?.approved?.position ?? '' }}</div>
-          <DigitalSignatureStamp v-if="signatories?.approved?.signed_at" :signed-at="signatories.approved.signed_at" small />
         </div>
         <div v-if="scheduleType === 'faculty'" class="schedule-print-signatory">
           <div class="schedule-print-signatory-caption">Conforme:</div>
           <div class="schedule-print-signature-space">
-            <img v-if="signatories?.conforme?.signature" :src="signatories.conforme.signature" alt="" />
+            <DigitalSignatureImage :src="signatories?.conforme?.signature" :signed-at="signatories?.conforme?.signed_at" />
           </div>
           <div class="schedule-print-signatory-name">{{ signatories?.conforme?.name ?? owner.name ?? '' }}</div>
           <div class="schedule-print-signatory-position">{{ signatories?.conforme?.position ?? owner.position ?? 'Faculty' }}</div>
-          <DigitalSignatureStamp v-if="signatories?.conforme?.signed_at" :signed-at="signatories.conforme.signed_at" small />
         </div>
       </div>
     </main>
@@ -160,7 +157,7 @@
 </template>
 
 <script setup>
-import DigitalSignatureStamp from '@/Components/DigitalSignatureStamp.vue'
+import DigitalSignatureImage from '@/Components/DigitalSignatureImage.vue'
 import { computed } from 'vue'
 
 const props = defineProps({

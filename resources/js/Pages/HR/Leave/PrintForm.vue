@@ -146,11 +146,10 @@
           <div class="cb-row mt-1"><span class="cb">☐</span> Not Requested</div>
           <div class="cb-row"><span class="cb">☐</span> Requested</div>
           <div class="sig-block mt-2">
-            <img v-if="sigs['submission']?.uri" :src="sigs['submission'].uri" style="max-height:28px;display:block;margin:0 auto 2px;" alt="applicant signature" />
+            <DigitalSignatureImage :src="sigs['submission']?.uri" :signed-at="sigs['submission']?.signed_at" center :img-style="'max-height:28px;'" style="margin:0 0 2px;" />
             <div class="sig-line-el"></div>
             <div class="sig-row">
               <span class="sig-lbl">Signature of Applicant</span>
-              <DigitalSignatureStamp v-if="sigs['submission']" :signed-at="sigs['submission'].signed_at" inline small />
             </div>
           </div>
         </td>
@@ -211,11 +210,10 @@
             </tbody>
           </table>
           <div class="sig-block mt-2">
-            <img v-if="sigs['hr_officer']?.uri" :src="sigs['hr_officer'].uri" style="max-height:28px;display:block;margin:0 auto 2px;" alt="hr officer signature" />
+            <DigitalSignatureImage :src="sigs['hr_officer']?.uri" :signed-at="sigs['hr_officer']?.signed_at" center :img-style="'max-height:28px;'" style="margin:0 0 2px;" />
             <div class="officer-name">{{ certifyingOfficer?.name?.toUpperCase() ?? '' }}</div>
             <div class="sig-row">
               <span class="sig-lbl">({{ certifyingOfficer?.position || 'Authorized Officer' }})</span>
-              <DigitalSignatureStamp v-if="sigs['hr_officer']" :signed-at="sigs['hr_officer'].signed_at" inline small />
             </div>
           </div>
         </td>
@@ -234,32 +232,29 @@
           <template v-if="academicUnitHead">
             <div class="disapprove-line mt-3"></div>
             <div class="sig-block">
-              <img v-if="sigs['academic_unit_head']?.uri" :src="sigs['academic_unit_head'].uri" style="max-height:24px;display:block;margin:1px auto 1px;" alt="academic unit head signature" />
+              <DigitalSignatureImage :src="sigs['academic_unit_head']?.uri" :signed-at="sigs['academic_unit_head']?.signed_at" center :img-style="'max-height:24px;'" style="margin:1px 0 1px;" />
               <div class="officer-name" style="font-size:7.5pt;">{{ academicUnitHead?.name?.toUpperCase() ?? '' }}</div>
               <div class="sig-row">
                 <span class="sig-lbl">({{ academicUnitHead?.position || 'Academic Unit Head' }})</span>
-                <DigitalSignatureStamp v-if="sigs['academic_unit_head']" :signed-at="sigs['academic_unit_head'].signed_at" inline small />
               </div>
             </div>
 
             <div class="disapprove-line mt-3"></div>
             <div class="sig-block">
-              <img v-if="sigs['division_chief']?.uri" :src="sigs['division_chief'].uri" style="max-height:24px;display:block;margin:1px auto 1px;" alt="division chief signature" />
+              <DigitalSignatureImage :src="sigs['division_chief']?.uri" :signed-at="sigs['division_chief']?.signed_at" center :img-style="'max-height:24px;'" style="margin:1px 0 1px;" />
               <div class="officer-name" style="font-size:7.5pt;">{{ authorizedOfficer?.name?.toUpperCase() ?? '' }}</div>
               <div class="sig-row">
                 <span class="sig-lbl">(Authorized Officer)</span>
-                <DigitalSignatureStamp v-if="sigs['division_chief']" :signed-at="sigs['division_chief'].signed_at" inline small />
               </div>
             </div>
           </template>
           <template v-else>
             <div class="disapprove-line mt-6"></div>
             <div class="sig-block">
-              <img v-if="sigs['division_chief']?.uri" :src="sigs['division_chief'].uri" style="max-height:28px;display:block;margin:4px auto 2px;" alt="division chief signature" />
+              <DigitalSignatureImage :src="sigs['division_chief']?.uri" :signed-at="sigs['division_chief']?.signed_at" center :img-style="'max-height:28px;'" style="margin:4px 0 2px;" />
               <div class="officer-name">{{ authorizedOfficer?.name?.toUpperCase() ?? '' }}</div>
               <div class="sig-row">
                 <span class="sig-lbl">(Authorized Officer)</span>
-                <DigitalSignatureStamp v-if="sigs['division_chief']" :signed-at="sigs['division_chief'].signed_at" inline small />
               </div>
             </div>
           </template>
@@ -290,11 +285,10 @@
       <!-- Authorized Official — full width inside the table -->
       <tr>
         <td class="body-cell" colspan="2" style="padding:6px 4px; text-align:center; border-top:1px solid #000;">
-          <img v-if="sigs['campus_director']?.uri" :src="sigs['campus_director'].uri" style="max-height:28px;display:block;margin:0 auto 2px;" alt="campus director signature" />
+          <DigitalSignatureImage :src="sigs['campus_director']?.uri" :signed-at="sigs['campus_director']?.signed_at" center :img-style="'max-height:28px;'" style="margin:0 0 2px;" />
           <div class="officer-name">{{ authorizedOfficial?.name?.toUpperCase() ?? '' }}</div>
           <div class="sig-row" style="justify-content:center;">
             <span class="sig-lbl">(Authorized Official)</span>
-            <DigitalSignatureStamp v-if="sigs['campus_director']" :signed-at="sigs['campus_director'].signed_at" inline small />
           </div>
         </td>
       </tr>
@@ -320,7 +314,7 @@
 import { computed, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { formatLeaveDates } from '@/Utils/leaveDates'
-import DigitalSignatureStamp from '@/Components/DigitalSignatureStamp.vue'
+import DigitalSignatureImage from '@/Components/DigitalSignatureImage.vue'
 
 const props = defineProps({
   application:        Object,

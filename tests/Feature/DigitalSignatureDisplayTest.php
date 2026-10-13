@@ -82,4 +82,33 @@ class DigitalSignatureDisplayTest extends TestCase
 
         $this->assertSame('', trim(view('partials.signature.verify-footer', ['footer' => null])->render()));
     }
+
+    public function test_signed_image_puts_the_label_in_the_same_row_right_after_the_image(): void
+    {
+        $html = view('partials.signature.signed-image', [
+            'image' => 'data:image/png;base64,AAAA', 'signedAt' => Carbon::parse('2026-10-13 09:30:00', 'Asia/Manila'),
+        ])->render();
+
+        // image cell first, label cell second, and the row is not closed between them
+        $img   = strpos($html, '<img');
+        $label = strpos($html, 'Digitally signed');
+        $this->assertNotFalse($img);
+        $this->assertGreaterThan($img, $label);
+        $this->assertStringNotContainsString('</tr>', substr($html, $img, $label - $img));
+        $this->assertStringContainsString('Oct 13, 2026 · 9:30 AM', $html);
+    }
+
+    public function test_signed_image_handles_label_only_image_only_and_reserved_empty_box(): void
+    {
+        $labelOnly = view('partials.signature.signed-image', ['signed' => true])->render();
+        $this->assertStringContainsString('Digitally signed', $labelOnly);
+        $this->assertStringNotContainsString('<img', $labelOnly);
+
+        $imageOnly = view('partials.signature.signed-image', ['image' => 'data:image/png;base64,AAAA'])->render();
+        $this->assertStringContainsString('<img', $imageOnly);
+        $this->assertStringNotContainsString('Digitally signed', $imageOnly);
+
+        $this->assertSame('', trim(view('partials.signature.signed-image', [])->render()));
+        $this->assertStringContainsString('height:18mm', view('partials.signature.signed-image', ['boxHeight' => '18mm'])->render());
+    }
 }

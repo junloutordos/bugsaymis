@@ -27,15 +27,19 @@
         <td style="width: {{ (int) floor(100 / count($row)) }}%">
             @if(!empty($cell['action']))<div class="sig-action">{{ $cell['action'] }}</div>@endif
             @if(!empty($cell['signature']))
-                <div class="sig-image-wrap"><img src="{{ $cell['signature'] }}" class="sig-img" alt="Signature"></div>
+                <div class="sig-image-wrap">
+                    @include('partials.signature.signed-image', [
+                        'image'    => $cell['signature'],
+                        'signedAt' => $cell['signed_at'] ?? null,
+                        'imgClass' => 'sig-img',
+                        'center'   => true,
+                    ])
+                </div>
             @else
                 @include('alp.forms._gap', ['lines' => $gapLines ?? 3])
             @endif
             @if(!empty($cell['name']))<div class="sig-name">{{ $cell['name'] }}</div>@endif
             <div class="sig-role">{{ $cell['role'] }}</div>
-            @if(!empty($cell['signature']) && !empty($cell['signed_at']))
-                @include('partials.signature.stamp', ['signedAt' => $cell['signed_at'], 'size' => 'sm', 'left' => true])
-            @endif
             @if(!empty($cell['date']))
                 <div class="sig-date">Date: {{ $cell['date'] === true ? '' : $cell['date'] }}</div>
             @endif

@@ -51,17 +51,17 @@
         <td class="wat-signatory">
           <div class="wat-signatory-caption">{{ $caption }}</div>
           <div class="wat-signature-line">
-            @if($sig && $sig['uri'])
-              <img src="{{ $sig['uri'] }}" style="max-height:10mm; max-width:48mm;">
-            @else
-              &nbsp;
-            @endif
+            @include('partials.signature.signed-image', [
+                'image'     => $sig['uri'] ?? null,
+                'signed'    => (bool) $sig,
+                'signedAt'  => $sig['signed_at'] ?? null,
+                'boxHeight' => '11mm',
+                'imgHeight' => '10mm',
+                'imgWidth'  => '30mm',
+            ])
           </div>
           <div class="wat-signatory-name"><b>{{ $sig['name'] ?? $fallbackName }}</b></div>
           <div class="wat-signatory-position">{{ $position }}</div>
-          @if($sig)
-            @include('partials.signature.stamp', ['signedAt' => $sig['signed_at'], 'size' => 'sm'])
-          @endif
         </td>
       @endforeach
     </tr>

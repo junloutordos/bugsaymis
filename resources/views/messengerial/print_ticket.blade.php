@@ -191,14 +191,16 @@
     <!-- SIGNATURES -->
     <div class="signature">
         <div class="sig-box">
-            @if(isset($sigs['submission']['uri']))
-                <img src="{{ $sigs['submission']['uri'] }}" alt="Signature" class="sig-img" />
-            @elseif(!empty($requestorSignature))
-                <img src="{{ '/storage/' . $requestorSignature }}" alt="Signature" class="sig-img" />
-            @endif
+            @include('partials.signature.signed-image', [
+                'image'     => $sigs['submission']['uri'] ?? (!empty($requestorSignature) ? '/storage/' . $requestorSignature : null),
+                'signed'    => isset($sigs['submission']),
+                'signedAt'  => $sigs['submission']['signed_at'] ?? null,
+                'center'    => true,
+                'imgHeight' => '55px',
+                'imgWidth'  => '170px',
+            ])
 
             <div class="sig-line"></div>
-            @if(isset($sigs['submission'])) @include('partials.signature.stamp', ['signedAt' => $sigs['submission']['signed_at']]) @endif
             <div class="sig-name">{{ $request->requestor ?? '' }}</div>
             <div class="sig-label">Requested By</div>
         </div>
@@ -291,14 +293,16 @@
     <!-- SIGNATURES -->
     <div class="signature">
         <div class="sig-box">
-            @if(isset($sigs['submission']['uri']))
-                <img src="{{ $sigs['submission']['uri'] }}" alt="Signature" class="sig-img" />
-            @elseif(!empty($requestorSignature))
-                <img src="{{ '/storage/' . $requestorSignature }}" alt="Signature" class="sig-img" />
-            @endif
+            @include('partials.signature.signed-image', [
+                'image'     => $sigs['submission']['uri'] ?? (!empty($requestorSignature) ? '/storage/' . $requestorSignature : null),
+                'signed'    => isset($sigs['submission']),
+                'signedAt'  => $sigs['submission']['signed_at'] ?? null,
+                'center'    => true,
+                'imgHeight' => '55px',
+                'imgWidth'  => '170px',
+            ])
 
             <div class="sig-line"></div>
-            @if(isset($sigs['submission'])) @include('partials.signature.stamp', ['signedAt' => $sigs['submission']['signed_at']]) @endif
             <div class="sig-name">{{ $request->requestor ?? '' }}</div>
             <div class="sig-label">Requested By</div>
         </div>

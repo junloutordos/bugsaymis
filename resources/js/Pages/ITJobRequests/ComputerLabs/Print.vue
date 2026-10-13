@@ -1,5 +1,5 @@
 <script setup>
-import DigitalSignatureStamp from '@/Components/DigitalSignatureStamp.vue'
+import DigitalSignatureImage from '@/Components/DigitalSignatureImage.vue'
 import { computed, nextTick, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { subjectColorStyle } from '@/Utils/subjectColor.js'
@@ -134,20 +134,18 @@ onMounted(async () => {
           <div class="lab-print-signatory">
             <div class="lab-print-signatory-caption">Prepared by:</div>
             <div class="lab-print-signature-space">
-              <img v-if="signatories?.prepared?.signature" :src="signatories.prepared.signature" alt="" />
+              <DigitalSignatureImage :src="signatories?.prepared?.signature" :signed-at="signatories?.prepared?.signed_at" />
             </div>
             <div class="lab-print-signatory-name">{{ signatories?.prepared?.name ?? '' }}</div>
             <div class="lab-print-signatory-position">{{ signatories?.prepared?.position ?? 'Science Research Assistant' }}</div>
-            <DigitalSignatureStamp v-if="signatories?.prepared?.signed_at" :signed-at="signatories.prepared.signed_at" small />
           </div>
           <div class="lab-print-signatory">
             <div class="lab-print-signatory-caption">Approved by:</div>
             <div class="lab-print-signature-space">
-              <img v-if="signatories?.approved?.signature" :src="signatories.approved.signature" alt="" />
+              <DigitalSignatureImage :src="signatories?.approved?.signature" :signed-at="signatories?.approved?.signed_at" />
             </div>
             <div class="lab-print-signatory-name">{{ signatories?.approved?.name ?? '' }}</div>
             <div class="lab-print-signatory-position">{{ signatories?.approved?.position ?? 'CID Chief' }}</div>
-            <DigitalSignatureStamp v-if="signatories?.approved?.signed_at" :signed-at="signatories.approved.signed_at" small />
           </div>
         </div>
       </main>

@@ -133,9 +133,14 @@
             </td>
             <td style="width:33%">
                 <span class="label">Received By</span>
-                @if($receivedSig)<div><img src="{{ $receivedSig }}" class="sig-img"></div>@endif
+                @include('partials.signature.signed-image', [
+                    'image'     => $receivedSig ?: null,
+                    'signed'    => !empty($signedBadges['received']),
+                    'signedAt'  => $signedBadges['received'] ?? null,
+                    'imgHeight' => '55px',
+                    'imgWidth'  => '170px',
+                ])
                 <span class="value">{{ $case->receiver?->name }}</span>
-                @if(!empty($signedBadges['received']))@include('partials.signature.stamp', ['signedAt' => $signedBadges['received']])@endif
             </td>
         </tr>
     </table>
@@ -158,9 +163,14 @@
         <tr>
             <td style="width:50%">
                 <span class="label">Resolved By</span>
-                @if($resolvedSig)<div><img src="{{ $resolvedSig }}" class="sig-img"></div>@endif
+                @include('partials.signature.signed-image', [
+                    'image'     => $resolvedSig ?: null,
+                    'signed'    => !empty($signedBadges['resolved']),
+                    'signedAt'  => $signedBadges['resolved'] ?? null,
+                    'imgHeight' => '55px',
+                    'imgWidth'  => '170px',
+                ])
                 <span class="value">{{ $case->resolver?->name }}</span>
-                @if(!empty($signedBadges['resolved']))@include('partials.signature.stamp', ['signedAt' => $signedBadges['resolved']])@endif
             </td>
             <td style="width:50%">
                 <span class="label">Date Resolved</span>

@@ -134,10 +134,14 @@
     <!-- Division Chief signature area -->
     <tr>
       <td class="b" colspan="4" style="height: 80px; padding: 10px 12px; vertical-align: bottom;">
-        @if(isset($sigs['dc_approval']['uri']))
-          <img src="{{ $sigs['dc_approval']['uri'] }}" alt="division chief signature" class="sig-img" />
-        @endif
-        @if(isset($sigs['dc_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['dc_approval']['signed_at'], 'name' => $sigs['dc_approval']['name']]) @endif
+        @include('partials.signature.signed-image', [
+            'image'     => $sigs['dc_approval']['uri'] ?? null,
+            'signed'    => isset($sigs['dc_approval']),
+            'signedAt'  => $sigs['dc_approval']['signed_at'] ?? null,
+            'name'      => $sigs['dc_approval']['name'] ?? null,
+            'imgHeight' => '55px',
+            'imgWidth'  => '170px',
+        ])
         @if(!empty($divisionChief['name']))
           <div class="bold" style="text-decoration: underline; text-transform: uppercase;">{{ $divisionChief['name'] }}</div>
           <div>Division Chief</div>
@@ -156,10 +160,14 @@
     <!-- Director signature area -->
     <tr>
       <td class="b" colspan="4" style="height: 100px; padding: 10px 12px; vertical-align: bottom;">
-        @if(isset($sigs['ocd_approval']['uri']))
-          <img src="{{ $sigs['ocd_approval']['uri'] }}" alt="director signature" class="sig-img" />
-        @endif
-        @if(isset($sigs['ocd_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['ocd_approval']['signed_at'], 'name' => $sigs['ocd_approval']['name']]) @endif
+        @include('partials.signature.signed-image', [
+            'image'     => $sigs['ocd_approval']['uri'] ?? null,
+            'signed'    => isset($sigs['ocd_approval']),
+            'signedAt'  => $sigs['ocd_approval']['signed_at'] ?? null,
+            'name'      => $sigs['ocd_approval']['name'] ?? null,
+            'imgHeight' => '55px',
+            'imgWidth'  => '170px',
+        ])
         @if(!empty($director['name']))
           <div class="bold" style="text-decoration: underline; text-transform: uppercase;">{{ $director['name'] }}</div>
           <div>Campus Director</div>

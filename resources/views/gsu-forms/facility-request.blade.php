@@ -32,14 +32,9 @@
   <table class="w100" style="margin-top:14pt;">
     <tr>
       <td class="lbl" style="width:42%;">Name and Signature of Requestor:</td>
-      <td class="rule" style="padding:0;">
-        <table style="margin:0 auto;"><tr>
-          <td style="vertical-align:bottom;height:22pt;">@if(!empty($reqSig['uri']))<img src="{{ $reqSig['uri'] }}" class="sig-img" style="max-height:22pt;" alt="">@endif</td>
-          <td style="vertical-align:bottom;padding:0 6pt 1pt;font-size:10pt;font-weight:bold;">{{ strtoupper($reqSig['name']) }}</td>
-          @if(!empty($reqSig['signed_at']))
-          <td style="vertical-align:bottom;">@include('partials.signature.stamp', ['signedAt' => $reqSig['signed_at'], 'historical' => $reqSig['historical'], 'size' => 'sm', 'left' => true])</td>
-          @endif
-        </tr></table>
+      <td class="rule" style="padding:0 0 1pt;text-align:center;vertical-align:bottom;">
+        @include('partials.signature.signed-image', ['image' => $reqSig['uri'], 'signedAt' => $reqSig['signed_at'], 'historical' => $reqSig['historical'], 'center' => true, 'boxHeight' => '26pt', 'imgHeight' => '26pt', 'imgWidth' => '110pt'])
+        <div style="font-size:10pt;font-weight:bold;padding-top:2pt;">{{ strtoupper($reqSig['name']) }}</div>
       </td>
     </tr>
     <tr><td class="lbl" style="padding-top:6pt;">Name of Club/Organization/Division/Unit:</td><td class="rule" style="padding-top:6pt;">{{ $unit }}</td></tr>

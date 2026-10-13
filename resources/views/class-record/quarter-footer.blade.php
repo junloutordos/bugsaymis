@@ -15,16 +15,17 @@
         <tr>
             @foreach ($footer['signatories'] as $s)
                 <td style="{{ $cell }} padding-top:2mm; width:{{ $sigWidth }}%;">
-                    <div style="height:18mm; vertical-align:bottom;">
-                        @if ($s['signature_uri'])
-                            <img src="{{ $s['signature_uri'] }}" style="max-height:15mm; max-width:50mm;">
-                        @endif
-                    </div>
+                    @include('partials.signature.signed-image', [
+                        'image'     => $s['signature_uri'],
+                        'signed'    => (bool) $s['signed'],
+                        'signedAt'  => $s['signed_at_raw'] ?? null,
+                        'boxHeight' => '18mm',
+                        'imgHeight' => '15mm',
+                        'imgWidth'  => '34mm',
+                    ])
                     <div style="font-weight:bold; text-transform:uppercase;">{{ $s['name'] ?: ' ' }}</div>
                     <div>{{ $s['position'] }}</div>
-                    @if ($s['signed'])
-                        @include('partials.signature.stamp', ['signedAt' => $s['signed_at_raw'] ?? null, 'size' => 'sm'])
-                    @elseif (! empty($s['pending']))
+                    @if (! $s['signed'] && ! empty($s['pending']))
                         <div style="font-size:6pt; color:#444;">Pending approval</div>
                     @endif
                     @foreach ($s['dates'] as $d)
