@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { Head, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
@@ -73,6 +73,8 @@ function viewStudent(student) {
 
     <p class="mt-3 text-xs text-slate-400">
       Read-only. To take or edit attendance, use Daily Attendance instead.
+      Issued Class Admission Slips are under
+      <Link :href="route('homeroom-attendance.my-advisory.admission-slips')" class="text-indigo-600 hover:underline">Admission Slips</Link>.
     </p>
 
     <StudentProfileModal :show="!!selectedStudent" :student="selectedStudent" @close="selectedStudent = null" />
