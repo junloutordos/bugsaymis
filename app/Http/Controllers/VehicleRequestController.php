@@ -686,91 +686,30 @@ class VehicleRequestController extends Controller
             abort(403, 'Request not ready for printing');
         }
 
-        $vehicleRequest->load(['requester', 'driver', 'divisionChief']);
+        $pdf = app(\App\Services\GsuFormPdfService::class);
 
-        $director    = User::havingRole('OCD')->first();
-        $directorSig = $this->sigDataUri($director?->electronic_signature);
+        $vehicleRequest->loadMissing(['requester', 'divisionChief']);
+        $sigs  = $this->loadSigsForPrint(VehicleRequest::class, $vehicleRequest->id);
+        $marks = $pdf->approvalMarks($sigs, $vehicleRequest->status);
 
-        $sigs = $this->loadSigsForPrint(VehicleRequest::class, $vehicleRequest->id);
-
-        // Resolve requester signature as a data URI (S3-safe)
-        $requesterSigUri = $this->sigService->getSignatureDataUri($vehicleRequest->user);
-
-        // Resolve Division Chief signature as a data URI (S3-safe fallback)
-        $dcSigUri = $sigs['dc_approval']['uri'] ?? null;
-        if (! $dcSigUri) {
-            $dcPath = $vehicleRequest->divisionChief?->electronic_signature ?? null;
-            if ($dcPath) {
-                $dcSigUri = $this->sigService->getImageDataUriFromPath($dcPath);
-            }
-        }
-
-        // Resolve FAD Chief signature as a data URI (S3-safe fallback for older requests
-        // that predate the FAD digital-signature step)
-        $fadSigUri = null;
-        if (! isset($sigs['fad_approval']['uri'])) {
-            try {
-                $fadDiv = \App\Models\Division::where(function ($q) {
-                    $q->where('division_name', 'Finance and Administrative Division')
-                      ->orWhere('division_name', 'Finance & Administrative Division')
-                      ->orWhereRaw('lower(division_name) like ?', ['%finance%administrative%'])
-                      ->orWhereRaw('lower(division_name) like ?', ['%finance%admin%']);
-                })->first();
-                $fadPath = $fadDiv?->divisionchief?->electronic_signature
-                        ?? $fadDiv?->signature_path
-                        ?? null;
-                if ($fadPath) {
-                    $fadSigUri = $this->sigService->getImageDataUriFromPath($fadPath);
-                }
-            } catch (\Throwable) {}
-        }
+        $dates = collect($vehicleRequest->date_needed_multiple ?: [$vehicleRequest->date_needed])
+            ->filter()
+            ->map(fn ($d) => \App\Support\GsuFormUi::date($d, 'M j, Y'))
+            ->implode(', ');
 
         $verifyUrl = route('document.verify.doc', ['type' => 'vehicle', 'id' => $vehicleRequest->id]);
-        $qrSvg     = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($verifyUrl));
 
-        return view('vehicle_requests.print_ticket', [
-            'request'         => $vehicleRequest,
-            'director'        => $director,
-            'directorSig'     => $directorSig,
-            'sigs'            => $sigs,
-            'requesterSigUri' => $requesterSigUri,
-            'dcSigUri'        => $dcSigUri,
-            'fadSigUri'       => $fadSigUri,
-            'qrSvg'           => $qrSvg,
-            'verifyUrl'       => $verifyUrl,
-        ]);
-    }
-
-    private function sigDataUri(?string $storedPath): ?string
-    {
-        if (! $storedPath || $storedPath === '0') {
-            return null;
-        }
-
-        $ext  = strtolower(pathinfo($storedPath, PATHINFO_EXTENSION));
-        $mime = match ($ext) {
-            'jpg', 'jpeg' => 'image/jpeg',
-            'gif'         => 'image/gif',
-            'webp'        => 'image/webp',
-            default       => 'image/png',
-        };
-
-        foreach (['s3', 'public'] as $disk) {
-            try {
-                if (Storage::disk($disk)->exists($storedPath)) {
-                    $contents = Storage::disk($disk)->get($storedPath);
-                    if ($contents) {
-                        return 'data:' . $mime . ';base64,' . base64_encode($contents);
-                    }
-                }
-            } catch (\Throwable $e) {
-                logger()->warning("VehicleRequestController: sig load failed on {$disk}", [
-                    'path' => $storedPath, 'error' => $e->getMessage(),
-                ]);
-            }
-        }
-
-        return null;
+        return $pdf->stream('gsu-forms.vehicle-request', [
+            'request' => $vehicleRequest,
+            'no'      => $vehicleRequest->id,
+            'date'    => \App\Support\GsuFormUi::date($vehicleRequest->created_at),
+            'dates'   => $dates,
+            'reqSig'  => $pdf->signer($sigs, 'submission', $vehicleRequest->requester, true),
+            'dcSig'   => $pdf->signer($sigs, 'dc_approval', $vehicleRequest->divisionChief, $marks['dc_approved']),
+            'fadSig'  => $pdf->signer($sigs, 'fad_approval', $pdf->fadChief(), $marks['fad_approved']),
+            'marks'   => $marks,
+            'footer'  => $pdf->footer(VehicleRequest::class, $vehicleRequest->id, $verifyUrl),
+        ], 'Permit to Use School Vehicle ' . $vehicleRequest->id, 'VehiclePermit_' . $vehicleRequest->id . '.pdf', 'A4');
     }
 
     /* =====================================================

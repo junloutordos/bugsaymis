@@ -657,17 +657,30 @@ class ServiceRequestController extends Controller
             abort(403, 'Request not ready for printing');
         }
 
-        $sigs = $this->loadSigsForPrint(ServiceRequest::class, $serviceRequest->id);
+        $pdf = app(\App\Services\GsuFormPdfService::class);
+
+        $serviceRequest->loadMissing('requester.division.divisionchief');
+        $sigs  = $this->loadSigsForPrint(ServiceRequest::class, $serviceRequest->id);
+        $marks = $pdf->approvalMarks($sigs, $serviceRequest->status);
+
+        $requester = $serviceRequest->requester;
+        $no        = $serviceRequest->reference_no ?? $serviceRequest->id;
 
         $verifyUrl = route('document.verify.doc', ['type' => 'service', 'id' => $serviceRequest->id]);
-        $qrSvg     = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($verifyUrl));
 
-        return view('service_requests.print_ticket', [
-            'request'   => $serviceRequest,
-            'sigs'      => $sigs,
-            'qrSvg'     => $qrSvg,
-            'verifyUrl' => $verifyUrl,
-        ]);
+        return $pdf->stream('gsu-forms.service-request', [
+            'request'    => $serviceRequest,
+            'no'         => $no,
+            'date'       => \App\Support\GsuFormUi::date($serviceRequest->created_at),
+            'dates'      => \App\Support\GsuFormUi::date($serviceRequest->date_needed),
+            'reqSig'     => $pdf->signer($sigs, 'submission', $requester, true),
+            'dcSig'      => $pdf->signer($sigs, 'dc_approval', $requester?->division?->divisionchief, $marks['dc_approved']),
+            'fadSig'     => $pdf->signer($sigs, 'fad_approval', $pdf->fadChief(), $marks['fad_approved']),
+            'endUserSig' => ['uri' => null, 'name' => '', 'position' => '', 'signed_at' => null, 'historical' => false],
+            'remarks'    => ['completed' => false, 'cannot' => false, 'reason' => '', 'other' => ''],
+            'marks'      => $marks,
+            'footer'     => $pdf->footer(ServiceRequest::class, $serviceRequest->id, $verifyUrl),
+        ], 'Request for Services ' . $no, 'RequestForServices_' . $no . '.pdf', 'A4');
     }
 
     protected function resolveDivisionChiefId(ServiceRequest $serviceRequest)

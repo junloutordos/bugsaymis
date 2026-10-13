@@ -978,30 +978,43 @@ class WorkRequestController extends Controller
     }
 
     /**
-     * Printable slip for a work request.
+     * Work Request Form (QMS GSM-09) as PDF.
      */
     public function print(WorkRequest $workRequest)
     {
-        $workRequest->load([
-            'division',
-            'office',
-            'assignedUser',
-            'requester',
-            'actedBy',
-            'preRepairInspection.inspector',
-            'preRepairInspection.notedBy',
-        ]);
-        $sigs = $this->loadSigsForPrint(WorkRequest::class, $workRequest->id);
+        $pdf = app(\App\Services\GsuFormPdfService::class);
+
+        $workRequest->load(['division', 'office', 'requester', 'actedBy', 'trackingLogs.user']);
+        $sigs  = $this->loadSigsForPrint(WorkRequest::class, $workRequest->id);
+        $marks = $pdf->approvalMarks($sigs, $workRequest->status);
+        $done  = in_array($workRequest->status, ['Completed', 'Rated'], true);
+
+        // Section B "Received by FAD Representative" = the GSU Head who received/approved the request.
+        $gsuLog = $workRequest->trackingLogs->firstWhere('status', 'GSU Approved');
+        $fadLog = $workRequest->trackingLogs->firstWhere('status', 'FAD Approved');
+
+        $fmt   = fn ($d) => \App\Support\GsuFormUi::date($d);
+        $where = collect([$workRequest->division?->name, $workRequest->office?->name])->filter()->implode(' / ');
 
         $verifyUrl = route('document.verify.doc', ['type' => 'work-request', 'id' => $workRequest->id]);
-        $qrSvg     = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($verifyUrl));
 
-        return view('work_requests.print_ticket', [
-            'workRequest' => $workRequest,
-            'inspection'  => $workRequest->preRepairInspection,
-            'sigs'        => $sigs,
-            'qrSvg'       => $qrSvg,
-            'verifyUrl'   => $verifyUrl,
-        ]);
+        return $pdf->stream('gsu-forms.work-request', [
+            'request'      => $workRequest,
+            'no'           => $workRequest->id,
+            'date'         => $fmt($workRequest->created_at),
+            'where'        => $where,
+            'expected'     => $fmt($workRequest->expected_completion_date),
+            'reqSig'       => $pdf->signer($sigs, 'submission', $workRequest->requester, true),
+            'receivedSig'  => $pdf->signer([], 'gsu', $gsuLog?->user, (bool) $gsuLog),
+            'receivedDate' => $fmt($gsuLog?->created_at),
+            'fadSig'       => $pdf->signer($sigs, 'fad_approval', $pdf->fadChief(), $marks['fad_approved']),
+            'fadDate'      => $fmt(isset($sigs['fad_approval']) ? $sigs['fad_approval']['signed_at'] : $fadLog?->created_at),
+            'actedSig'     => $pdf->signer([], 'acted', $workRequest->actedBy, $done),
+            'actedDate'    => $fmt($workRequest->date_completed),
+            'endUserSig'   => $pdf->signer([], 'end_user', $workRequest->requester, $done),
+            'endUserDate'  => $done ? $fmt($workRequest->date_completed) : '',
+            'remarks'      => ['completed' => $done, 'cannot' => false],
+            'footer'       => $pdf->footer(WorkRequest::class, $workRequest->id, $verifyUrl),
+        ], 'Work Request Form ' . $workRequest->id, 'WorkRequest_' . $workRequest->id . '.pdf', 'Letter');
     }
 }

@@ -963,19 +963,40 @@ class FacilityRequestController extends Controller
             abort(403);
         }
 
-        $facilityRequest->load(['requester']);
-        $sigs = $this->loadSigsForPrint(FacilityRequest::class, $facilityRequest->id);
+        $pdf = app(\App\Services\GsuFormPdfService::class);
+
+        $facilityRequest->loadMissing('requester.division.divisionchief');
+        $sigs  = $this->loadSigsForPrint(FacilityRequest::class, $facilityRequest->id);
+        $marks = $pdf->approvalMarks($sigs, $facilityRequest->status);
+
+        $requester = $facilityRequest->requester;
+        $no        = $facilityRequest->reference_no ?: $facilityRequest->id;
+
+        $dates = \App\Support\GsuFormUi::date($facilityRequest->date_start);
+        if ($facilityRequest->date_end && $facilityRequest->date_end != $facilityRequest->date_start) {
+            $dates .= ' – ' . \App\Support\GsuFormUi::date($facilityRequest->date_end);
+        }
+        $times = \App\Support\GsuFormUi::time($facilityRequest->time_start);
+        if ($facilityRequest->time_end) {
+            $times .= ' – ' . \App\Support\GsuFormUi::time($facilityRequest->time_end);
+        }
 
         $verifyUrl = route('document.verify.doc', ['type' => 'facility', 'id' => $facilityRequest->id]);
-        $qrSvg     = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(120)->margin(1)->generate($verifyUrl));
 
-        return view('facility_requests.print_ticket', [
-            'request'    => $facilityRequest,
-            'sigs'       => $sigs,
-            'sigService' => $this->sigService,
-            'qrSvg'      => $qrSvg,
-            'verifyUrl'  => $verifyUrl,
-        ]);
+        return $pdf->stream('gsu-forms.facility-request', array_merge([
+            'request' => $facilityRequest,
+            'no'      => $no,
+            'date'    => \App\Support\GsuFormUi::date($facilityRequest->date_filed ?? $facilityRequest->created_at),
+            'unit'    => $facilityRequest->unit ?: ($requester?->division?->division_name ?? ''),
+            'dates'   => $dates,
+            'times'   => $times,
+            'reqSig'  => $pdf->signer($sigs, 'submission', $requester, true),
+            'dcSig'   => $pdf->signer($sigs, 'dc_approval', $requester?->division?->divisionchief, $marks['dc_approved']),
+            'fadSig'  => $pdf->signer($sigs, 'fad_approval', $pdf->fadChief(), $marks['fad_approved']),
+            'marks'   => $marks,
+            'footer'  => $pdf->footer(FacilityRequest::class, $facilityRequest->id, $verifyUrl),
+        ], \App\Support\FacilityPermitForm::build($facilityRequest)),
+            'Permit to Use School Facilities ' . $no, 'FacilityPermit_' . $no . '.pdf', 'Letter');
     }
 
     /* =====================================================

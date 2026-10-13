@@ -112,19 +112,19 @@ class WorkRequestPreRepairInspectionController extends Controller
     {
         $this->authorizeView($request, $workRequest);
 
-        $workRequest->load([
-            'division',
-            'office',
-            'requester',
-            'assignedUser',
-            'preRepairInspection.inspector',
-            'preRepairInspection.notedBy',
-        ]);
+        $workRequest->load(['preRepairInspection.inspector', 'preRepairInspection.notedBy']);
+        $inspection = $workRequest->preRepairInspection;
 
-        return view('work_requests.pre_repair_inspection_print', [
-            'workRequest' => $workRequest,
-            'inspection' => $workRequest->preRepairInspection,
-        ]);
+        abort_unless($inspection, 404, 'No pre-repair inspection report has been created for this work request.');
+
+        $pdf = app(\App\Services\GsuFormPdfService::class);
+
+        return $pdf->stream('gsu-forms.pre-repair-inspection', [
+            'workRequest'  => $workRequest,
+            'inspection'   => $inspection,
+            'inspectorSig' => $pdf->signer([], 'inspector', $inspection->inspector, (bool) $inspection->inspected_at),
+            'notedSig'     => $pdf->signer([], 'noted', $inspection->notedBy, (bool) $inspection->noted_at),
+        ], 'Pre-Repair Inspection Report WR-' . $workRequest->id, 'PreRepairInspection_WR' . $workRequest->id . '.pdf', 'Letter');
     }
 
     private function validatedInspection(Request $request, bool $requireFindings): array
