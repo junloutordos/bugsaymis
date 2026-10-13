@@ -200,32 +200,37 @@ class ClassRecordIlaController extends Controller
 
         \App\Support\MemoryLimit::atLeast('256M');
 
-        $mpdf = new Mpdf([
-            'mode' => 'utf-8',
-            'format' => 'A4',
-            'orientation' => 'L',
-            'margin_left' => 0,
-            'margin_right' => 0,
-            'margin_top' => $headerMm,
-            'margin_bottom' => $footerMm,
-            'margin_header' => 0,
-            'margin_footer' => 0,
-            'tempDir' => sys_get_temp_dir(),
-        ]);
+        $title = "ILA Summary — {$classRecord->subject_name} — {$classRecord->year_level_section} — {$qLabel} Quarter";
 
-        $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%; display:block;">');
-        $mpdf->SetHTMLFooter(
-            '<div style="width:100%;">'
-            .'<img src="'.$footerPath.'" style="width:100%; display:block;">'
-            .'<div style="text-align:right; font-size:6.5pt; color:#94a3b8; padding:1mm 10mm 0;">'
-            .'Generated on '.$generatedAt.' &middot; Page {PAGENO} of {nbpg}'
-            .'</div></div>'
-        );
+        // One page, always: the layout is shrunk (spacing first, fonts gently, floor 4.8pt) until it fits.
+        $makeMpdf = function () use ($headerMm, $footerMm, $headerPath, $footerPath, $generatedAt, $title): Mpdf {
+            $mpdf = new Mpdf([
+                'mode' => 'utf-8',
+                'format' => 'A4',
+                'orientation' => 'L',
+                'margin_left' => 0,
+                'margin_right' => 0,
+                'margin_top' => $headerMm,
+                'margin_bottom' => $footerMm,
+                'margin_header' => 0,
+                'margin_footer' => 0,
+                'tempDir' => sys_get_temp_dir(),
+            ]);
 
-        $mpdf->SetTitle("ILA Summary — {$classRecord->subject_name} — {$classRecord->year_level_section} — {$qLabel} Quarter");
-        $mpdf->WriteHTML($html);
+            $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%; display:block;">');
+            $mpdf->SetHTMLFooter(
+                '<div style="width:100%;">'
+                .'<img src="'.$footerPath.'" style="width:100%; display:block;">'
+                .'<div style="text-align:right; font-size:6.5pt; color:#94a3b8; padding:1mm 10mm 0;">'
+                .'Generated on '.$generatedAt.' &middot; Page {PAGENO} of {nbpg}'
+                .'</div></div>'
+            );
+            $mpdf->SetTitle($title);
 
-        $pdfBytes = $mpdf->Output('', 'S');
+            return $mpdf;
+        };
+
+        $pdfBytes = \App\Support\OnePageFitter::render($makeMpdf, $html, null, "ILA class record {$classRecord->id} Q{$quarter->quarter}");
         $subject = preg_replace('/[^A-Za-z0-9_-]/', '_', $classRecord->subject_name);
         $section = preg_replace('/[^A-Za-z0-9_-]/', '_', $classRecord->year_level_section);
         $filename = "ILA_Summary_{$subject}_{$section}_Q{$quarter->quarter}.pdf";

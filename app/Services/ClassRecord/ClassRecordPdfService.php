@@ -6,6 +6,7 @@ use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\StanineLookup;
+use App\Support\OnePageFitter;
 use Mpdf\Mpdf;
 use Mpdf\MpdfException;
 
@@ -53,7 +54,8 @@ class ClassRecordPdfService
         // The repeating JPEGs are embedded on every page of a multi-page record.
         \App\Support\MemoryLimit::atLeast('256M');
 
-        try {
+        // One page, always: the layout is shrunk (spacing first, fonts gently, floor 4.8pt) until it fits.
+        $makeMpdf = function () use ($headerPath, $footerPath, $headerMm, $footerMm, $quarter, $classRecord): Mpdf {
             $mpdf = new Mpdf([
                 'mode' => 'utf-8',
                 'format' => 'A3',
@@ -80,9 +82,17 @@ class ClassRecordPdfService
             ));
             $mpdf->SetAuthor('Atlas');
 
-            $mpdf->WriteHTML($html);
+            return $mpdf;
+        };
 
-            return $mpdf->Output('', 'S');
+        try {
+            return OnePageFitter::render(
+                $makeMpdf,
+                $html,
+                // last resort for absurdly large records: drop the optional grading-scale / compliance notes
+                fn (string $h) => preg_replace('/<!--fit-optional-->.*?<!--\/fit-optional-->/s', '', $h),
+                "class record {$classRecord->id} Q{$quarter}",
+            );
 
         } catch (MpdfException $e) {
             throw new \RuntimeException('PDF generation failed: '.$e->getMessage(), 0, $e);
@@ -404,7 +414,7 @@ class ClassRecordPdfService
         $out .= $this->footerHtml($classRecord, $quarter);
 
         // ── Stanine legend ────────────────────────────────────────────────────
-        $out .= $v2 ? $this->buildV2Legend() : $this->buildStanineLegend($stanine);
+        $out .= '<!--fit-optional-->'.($v2 ? $this->buildV2Legend() : $this->buildStanineLegend($stanine)).'<!--/fit-optional-->';
 
         $out .= '</div></body></html>';
 
@@ -545,11 +555,11 @@ class ClassRecordPdfService
 
         $out .= '</tbody></table>';
 
-        $out .= '<div style="margin-top:5px; font-size:5.5pt; line-height:1.5;">';
+        $out .= '<!--fit-optional--><div style="margin-top:5px; font-size:5.5pt; line-height:1.5;">';
         $out .= '<b>Compliance Rule:</b>&nbsp;Pass threshold '.round($passThreshold * 100).'% — ';
         $out .= '<span style="color:#059669;">'.htmlspecialchars($passLabel).'</span>&nbsp;/&nbsp;';
         $out .= '<span style="color:#dc2626;">'.htmlspecialchars($failLabel).'</span>';
-        $out .= '</div>';
+        $out .= '</div><!--/fit-optional-->';
 
         $out .= $this->footerHtml($classRecord, $quarter);
 
