@@ -20,7 +20,6 @@ use App\Services\DigitalSignatureService;
 use Carbon\Carbon;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class AlpPdfService
 {
@@ -67,7 +66,8 @@ class AlpPdfService
             'cycle' => $cycle,
             'signatories' => $this->resolveSignatories($cycle),
             'signatureImages' => $this->resolveSignatureImages($cycle),
-            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $cycle->id),
+            'signatureDates' => $this->resolveSignatureDates($cycle),
+            'sigFooter' => $this->sigFooter($cycle),
             'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
         ])->render(), in_array($document->document_type, self::LANDSCAPE_DOCUMENT_TYPES, true), in_array($document->document_type, self::COMPACT_MARGIN_DOCUMENT_TYPES, true));
     }
@@ -82,7 +82,8 @@ class AlpPdfService
             'activity' => $activity,
             'signatories' => $this->resolveSignatories($membership->cycle),
             'signatureImages' => $this->resolveSignatureImages($membership->cycle),
-            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $membership->cycle->id),
+            'signatureDates' => $this->resolveSignatureDates($membership->cycle),
+            'sigFooter' => $this->sigFooter($membership->cycle),
             'formCode' => 'PSHS-00-F-DSA-31-Ver02-Rev0',
         ])->render());
     }
@@ -116,7 +117,8 @@ class AlpPdfService
             'month' => $start,
             'signatories' => $this->resolveSignatories($cycle),
             'signatureImages' => $this->resolveSignatureImages($cycle),
-            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $cycle->id),
+            'signatureDates' => $this->resolveSignatureDates($cycle),
+            'sigFooter' => $this->sigFooter($cycle),
             'formCode' => 'PSHS-00-F-DSA-33-Ver02-Rev0',
         ])->render());
     }
@@ -136,13 +138,14 @@ class AlpPdfService
         $cycle->loadMissing($this->cycleRelations());
         $signatories = $this->resolveSignatories($cycle);
         $signatureImages = $this->resolveSignatureImages($cycle);
+        $signatureDates = $this->resolveSignatureDates($cycle);
 
         // Package order must follow the PSHS numeric form sequence, not
         // creation order — form_code strings ("PSHS-00-F-DSA-24" .. "-32")
         // sort correctly as plain strings since every code in range has the
         // same digit width.
         $sections = $cycle->documents->sortBy('form_code')
-            ->map(function ($document) use ($cycle, $signatories, $signatureImages) {
+            ->map(function ($document) use ($cycle, $signatories, $signatureImages, $signatureDates) {
                 $view = self::DOCUMENT_VIEWS[$document->document_type] ?? null;
                 if (! $view) {
                     return null; // e.g. parent_consent, which is printed per-member instead.
@@ -152,6 +155,7 @@ class AlpPdfService
                     'cycle' => $cycle,
                     'signatories' => $signatories,
                     'signatureImages' => $signatureImages,
+                    'signatureDates' => $signatureDates,
                     'formCode' => $this->formCode($document->form_code, $document->version_no, $document->revision_no),
                 ])->renderSections();
 
@@ -165,9 +169,9 @@ class AlpPdfService
             ->filter()
             ->values();
 
-        $verifyQrSvg = $this->verifyQrSvgBase64('alp-cycle', $cycle->id);
+        $sigFooter = $this->sigFooter($cycle);
 
-        return $this->render(view('alp.forms._bundle', compact('cycle', 'sections', 'verifyQrSvg'))->render());
+        return $this->render(view('alp.forms._bundle', compact('cycle', 'sections', 'sigFooter'))->render());
     }
 
     private const REPORT_VIEWS = [
@@ -200,7 +204,8 @@ class AlpPdfService
             // its own DigitalSignature (signReportApproval()) for the
             // separate alp-report verify page, just not printed here.
             'signatureImages' => $this->resolveSignatureImages($report->cycle),
-            'verifyQrSvg' => $this->verifyQrSvgBase64('alp-cycle', $report->cycle->id),
+            'signatureDates' => $this->resolveSignatureDates($report->cycle),
+            'sigFooter' => $this->sigFooter($report->cycle),
             'formCode' => $this->formCode($report->form_code, $report->version_no, $report->revision_no),
         ])->render());
     }
@@ -209,8 +214,9 @@ class AlpPdfService
     {
         $membership->loadMissing(['student', 'cycle.program', 'cycle.schoolYear', 'cycle.adviser', 'cycle.coordinator']);
         $signatureImages = $this->resolveSignatureImages($membership->cycle);
-        $verifyQrSvg = $this->verifyQrSvgBase64('alp-cycle', $membership->cycle->id);
-        $html = view('alp.certificate', compact('membership', 'signatureImages', 'verifyQrSvg'))->render();
+        $signatureDates = $this->resolveSignatureDates($membership->cycle);
+        $sigFooter = $this->sigFooter($membership->cycle);
+        $html = view('alp.certificate', compact('membership', 'signatureImages', 'signatureDates', 'sigFooter'))->render();
 
         return $this->render($html, true);
     }
@@ -353,6 +359,29 @@ class AlpPdfService
      */
     public function resolveSignatureImages(AlpProgramCycle $cycle): array
     {
+        return array_map(
+            fn (?DigitalSignature $sig) => $sig?->signer
+                ? $this->signatureService->getImageDataUriFromPath($sig->signer->electronic_signature)
+                : null,
+            $this->resolveStageSignatures($cycle),
+        );
+    }
+
+    /**
+     * When each role actually signed — the same matching rule as the images
+     * (a role only gets a date when the stored signer is the person printed
+     * on the form), so a stamp is never shown for someone else's signature.
+     *
+     * @return array<string, \Illuminate\Support\Carbon|null>
+     */
+    public function resolveSignatureDates(AlpProgramCycle $cycle): array
+    {
+        return array_map(fn (?DigitalSignature $sig) => $sig?->signed_at, $this->resolveStageSignatures($cycle));
+    }
+
+    /** @return array<string, DigitalSignature|null> role => signature whose signer matches the printed signatory */
+    private function resolveStageSignatures(AlpProgramCycle $cycle): array
+    {
         $cycle->loadMissing(['adviser', 'coordinator', 'officers']);
 
         $cycleSignatures = DigitalSignature::where('signable_type', AlpProgramCycle::class)
@@ -370,29 +399,26 @@ class AlpPdfService
                 ->first(fn (DigitalSignature $sig) => ($sig->metadata['stage'] ?? null) === 'registrar_certification')
             : null;
 
-        $imageFor = function (?DigitalSignature $sig, ?User $expectedSigner) {
-            if (! $sig || ! $sig->signer || ! $expectedSigner || (int) $sig->signer_id !== (int) $expectedSigner->id) {
-                return null;
-            }
-
-            return $this->signatureService->getImageDataUriFromPath($sig->signer->electronic_signature);
-        };
+        $matching = fn (?DigitalSignature $sig, ?User $expectedSigner) => ($sig && $sig->signer && $expectedSigner
+            && (int) $sig->signer_id === (int) $expectedSigner->id) ? $sig : null;
 
         return [
-            'adviser' => $imageFor($cycleSignatures->get('adviser_submission'), $cycle->adviser),
-            'coordinator' => $imageFor($cycleSignatures->get('alp_coordinator'), $cycle->coordinator),
-            'dsa_chief' => $imageFor($cycleSignatures->get('acid_student_affairs'), $this->dsaChiefHolder()),
-            'campus_director' => $imageFor($cycleSignatures->get('campus_director'), $this->campusDirector()),
-            'registrar' => $imageFor($registrarSignature, $registrarOfficer?->certifier),
+            'adviser' => $matching($cycleSignatures->get('adviser_submission'), $cycle->adviser),
+            'coordinator' => $matching($cycleSignatures->get('alp_coordinator'), $cycle->coordinator),
+            'dsa_chief' => $matching($cycleSignatures->get('acid_student_affairs'), $this->dsaChiefHolder()),
+            'campus_director' => $matching($cycleSignatures->get('campus_director'), $this->campusDirector()),
+            'registrar' => $matching($registrarSignature, $registrarOfficer?->certifier),
         ];
     }
 
-    /** Base64 SVG QR code linking to the public multi-stage verification page for this cycle's accreditation signatures. */
-    private function verifyQrSvgBase64(string $type, int $id): string
+    /** Uniform "Digitally Signed Document" footer data (QR → the cycle's multi-stage verification page), or null while unsigned. */
+    private function sigFooter(AlpProgramCycle $cycle): ?array
     {
-        $url = route('document.verify.doc', ['type' => $type, 'id' => $id]);
-
-        return base64_encode(QrCode::format('svg')->size(90)->margin(1)->generate($url));
+        return $this->signatureService->documentFooter(
+            AlpProgramCycle::class,
+            $cycle->id,
+            route('document.verify.doc', ['type' => 'alp-cycle', 'id' => $cycle->id]),
+        );
     }
 
     /** The pinned Campus Registrar signatory — several accounts hold the Registrar role, so it is looked up by configured email. */
