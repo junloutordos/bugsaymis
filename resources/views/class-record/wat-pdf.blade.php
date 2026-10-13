@@ -60,21 +60,19 @@
           <div class="wat-signatory-name"><b>{{ $sig['name'] ?? $fallbackName }}</b></div>
           <div class="wat-signatory-position">{{ $position }}</div>
           @if($sig)
-            <table class="wat-esig"><tr>
-              <td style="width:11mm; vertical-align:top;">
-                <img src="data:image/svg+xml;base64,{{ base64_encode(app(\App\Services\DigitalSignatureService::class)->generateQrSvg($sig['token'], 60)) }}" style="width:10mm; height:10mm;">
-              </td>
-              <td style="vertical-align:top;">
-                <div class="wat-esig-title">Digitally signed</div>
-                <div class="wat-esig-meta">{{ \Carbon\Carbon::parse($sig['signed_at'])->timezone('Asia/Manila')->format('M j, Y g:i A') }}</div>
-                <div class="wat-esig-meta">Scan to verify</div>
-              </td>
-            </tr></table>
+            @include('partials.signature.stamp', ['signedAt' => $sig['signed_at'], 'size' => 'sm'])
           @endif
         </td>
       @endforeach
     </tr>
   </table>
+
+  @if(! empty($wat['review']) && ! empty($sigs))
+    @include('partials.signature.verify-footer', [
+        'footer'    => app(\App\Services\DigitalSignatureService::class)->documentFooter(\App\Models\ClassRecord\WatReview::class, $wat['review']->id),
+        'reference' => 'Weekly Assessment Tracker',
+    ])
+  @endif
 
   @if(! empty($wat['review']) && $wat['review']->status === 'reviewed')
     <p class="wat-reviewed">

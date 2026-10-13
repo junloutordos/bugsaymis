@@ -56,18 +56,18 @@ body { font-family:Arial, sans-serif; font-size:11pt; color:#1e293b; line-height
 </p>
 
 <div class="sig-block">
-    <div class="signed-by">Issued and digitally signed by:</div>
-    @if($signatureUri)
-    <img src="{{ $signatureUri }}" class="sig-img" alt="Digital Signature" />
-    @else
-    <div style="height:50px;"></div>
-    @endif
-    <div class="sig-name">{{ $signerName }}</div>
-    <div class="sig-pos">{{ $issuer?->position ?? 'Philippine Science High School – Caraga Region Campus' }}</div>
     @if($sig)
-    <div style="font-size:7.5pt; color:#64748b; margin-top:3px;">
-        Digitally signed (PIN-verified): {{ $sig->signed_at?->format('F d, Y \a\t h:i A') }}
-    </div>
+        @if(empty($signatureUri))<div style="height:50px;"></div>@endif
+        @include('partials.signature.block', [
+            'image'    => $signatureUri,
+            'name'     => $signerName,
+            'position' => $issuer?->position ?? 'Philippine Science High School – Caraga Region Campus',
+            'signedAt' => $sig->signed_at,
+        ])
+    @else
+        <div style="height:50px;"></div>
+        <div class="sig-name">{{ $signerName }}</div>
+        <div class="sig-pos">{{ $issuer?->position ?? 'Philippine Science High School – Caraga Region Campus' }}</div>
     @endif
 </div>
 

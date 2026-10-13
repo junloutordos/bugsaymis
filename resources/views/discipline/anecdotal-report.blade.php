@@ -135,7 +135,7 @@
                 <span class="label">Received By</span>
                 @if($receivedSig)<div><img src="{{ $receivedSig }}" class="sig-img"></div>@endif
                 <span class="value">{{ $case->receiver?->name }}</span>
-                @if(!empty($signedBadges['received']))<div class="signed">&#10003; Digitally Signed · {{ $signedBadges['received'] }}</div>@endif
+                @if(!empty($signedBadges['received']))@include('partials.signature.stamp', ['signedAt' => $signedBadges['received']])@endif
             </td>
         </tr>
     </table>
@@ -160,7 +160,7 @@
                 <span class="label">Resolved By</span>
                 @if($resolvedSig)<div><img src="{{ $resolvedSig }}" class="sig-img"></div>@endif
                 <span class="value">{{ $case->resolver?->name }}</span>
-                @if(!empty($signedBadges['resolved']))<div class="signed">&#10003; Digitally Signed · {{ $signedBadges['resolved'] }}</div>@endif
+                @if(!empty($signedBadges['resolved']))@include('partials.signature.stamp', ['signedAt' => $signedBadges['resolved']])@endif
             </td>
             <td style="width:50%">
                 <span class="label">Date Resolved</span>
@@ -170,18 +170,7 @@
     </table>
     @endif
 
-    @if($documentQr)
-    <table style="width:100%; margin-top:14px;"><tr>
-        <td style="width:90px; vertical-align:middle;">
-            <img src="data:image/svg+xml;base64,{{ $documentQr }}" style="width:80px;height:80px;">
-        </td>
-        <td style="vertical-align:middle; font-size:9px; color:#475569;">
-            <strong style="color:#1e293b;">Digitally Signed Document</strong><br>
-            This Anecdotal Report was digitally signed within the CRCMIS.<br>
-            Scan the QR code to verify its authenticity.
-        </td>
-    </tr></table>
-    @endif
+    @include('partials.signature.verify-footer', ['footer' => $sigFooter, 'reference' => 'Anecdotal Report'])
 
     <div class="footer-code center">PSHS-00-F-SDO-01-Ver02-Rev0-02/01/20</div>
 

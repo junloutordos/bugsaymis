@@ -697,7 +697,7 @@ class ClassRecordExcelService
             $ws->setCellValue($c.($nameRow + 1), $s['position']);
             $r = $nameRow + 2;
             if ($s['signed']) {
-                $ws->setCellValue("{$c}{$r}", 'Digitally signed'.($s['signed_at'] ? ' · '.$s['signed_at'] : ''));
+                $ws->setCellValue("{$c}{$r}", 'Digitally signed'.(($when = \App\Services\DigitalSignatureService::formatSignedAt($s['signed_at_raw'] ?? null)) ? ' · '.$when : ''));
                 $r++;
             } elseif (! empty($s['pending'])) {
                 $ws->setCellValue("{$c}{$r}", 'Pending approval');

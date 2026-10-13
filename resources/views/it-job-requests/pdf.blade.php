@@ -60,8 +60,7 @@
               </td>
               @if(isset($sigBadges['submission']))
               <td style="border:none;padding:0;vertical-align:middle;">
-                <div style="font-size:7.5px;color:#1d4ed8;font-weight:bold;white-space:nowrap;">&#10003; Digitally Signed</div>
-                <div style="font-size:6.5px;color:#64748b;white-space:nowrap;">{{ $sigBadges['submission'] }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigBadges['submission'], 'size' => 'sm'])
               </td>
               @endif
             </tr>
@@ -94,8 +93,7 @@
               </td>
               @if(isset($sigBadges['dc_approval']))
               <td style="border:none;padding:0;vertical-align:middle;">
-                <div style="font-size:7.5px;color:#1d4ed8;font-weight:bold;white-space:nowrap;">&#10003; Digitally Signed</div>
-                <div style="font-size:6.5px;color:#64748b;white-space:nowrap;">{{ $sigBadges['dc_approval'] }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigBadges['dc_approval'], 'size' => 'sm'])
               </td>
               @endif
             </tr>
@@ -175,8 +173,7 @@
               </td>
               @if(isset($sigBadges['mis_acted']))
               <td style="border:none;padding:0;vertical-align:middle;">
-                <div style="font-size:7.5px;color:#1d4ed8;font-weight:bold;white-space:nowrap;">&#10003; Digitally Signed</div>
-                <div style="font-size:6.5px;color:#64748b;white-space:nowrap;">{{ $sigBadges['mis_acted'] }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigBadges['mis_acted'], 'size' => 'sm'])
               </td>
               @endif
             </tr>
@@ -205,8 +202,7 @@
               </td>
               @if(isset($sigBadges['ocd_approval']))
               <td style="border:none;padding:0;vertical-align:middle;">
-                <div style="font-size:7.5px;color:#1d4ed8;font-weight:bold;white-space:nowrap;">&#10003; Digitally Signed</div>
-                <div style="font-size:6.5px;color:#64748b;white-space:nowrap;">{{ $sigBadges['ocd_approval'] }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigBadges['ocd_approval'], 'size' => 'sm'])
               </td>
               @endif
             </tr>
@@ -266,8 +262,7 @@
               </td>
               @if(isset($sigBadges['mis_acted']))
               <td style="border:none;padding:0;vertical-align:middle;">
-                <div style="font-size:7.5px;color:#1d4ed8;font-weight:bold;white-space:nowrap;">&#10003; Digitally Signed</div>
-                <div style="font-size:6.5px;color:#64748b;white-space:nowrap;">{{ $sigBadges['mis_acted'] }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigBadges['mis_acted'], 'size' => 'sm'])
               </td>
               @endif
             </tr>
@@ -292,8 +287,7 @@
               </td>
               @if(isset($sigBadges['completion']))
               <td style="border:none;padding:0;vertical-align:middle;">
-                <div style="font-size:7.5px;color:#1d4ed8;font-weight:bold;white-space:nowrap;">&#10003; Digitally Signed</div>
-                <div style="font-size:6.5px;color:#64748b;white-space:nowrap;">{{ $sigBadges['completion'] }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigBadges['completion'], 'size' => 'sm'])
               </td>
               @endif
             </tr>
@@ -310,23 +304,8 @@
 
   <div class="footer">PSHS-00-F-ITU-01-Ver02-Rev2-12/31/21</div>
 
-  {{-- Single document-level QR — only when at least one digital signature exists --}}
-  @if($documentQr)
-  <div style="margin-top:10px;border:1px solid #e2e8f0;border-radius:5px;padding:8px 12px;">
-    <table style="width:100%;border:none;border-collapse:collapse;">
-      <tr>
-        <td style="border:none;padding:0;width:70px;vertical-align:middle;">
-          <img src="data:image/svg+xml;base64,{{ $documentQr }}" style="width:65px;height:65px;display:block;">
-        </td>
-        <td style="border:none;padding:0 0 0 10px;vertical-align:middle;">
-          <div style="font-size:9px;font-weight:bold;color:#1e293b;margin-bottom:2px;">Digitally Signed Document</div>
-          <div style="font-size:7.5px;color:#64748b;">ITJRF #{{ $jobRequest->itjr_no }} &mdash; {{ count($sigBadges) }} digital signature(s) on record</div>
-          <div style="font-size:7px;color:#94a3b8;margin-top:2px;">Scan QR code to verify all digital signatures and their authenticity</div>
-        </td>
-      </tr>
-    </table>
-  </div>
-  @endif
+  {{-- Uniform verification footer --}}
+  @include('partials.signature.verify-footer', ['footer' => $sigFooter, 'reference' => 'ITJRF #'.$jobRequest->itjr_no])
 
 </body>
 </html>
