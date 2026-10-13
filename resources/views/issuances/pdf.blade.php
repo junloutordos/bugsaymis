@@ -69,21 +69,20 @@ body { font-family:Arial, sans-serif; font-size:10pt; color:#1e293b; line-height
 
 {{-- Signature block --}}
 <div class="sig-block" style="margin-top:30px;">
-  <div class="signed-by">Signed by:</div>
-  @if($sigUri)
-  <img src="{{ $sigUri }}" class="sig-img" alt="Digital Signature" />
-  @else
-  <div style="height:50px;"></div>
-  @endif
-  <div class="sig-name">{{ $ocdUser?->name ?? 'Campus Director' }}</div>
-  <div class="sig-pos">{{ $ocdUser?->position ?? 'Campus Director, PSHS-CRC' }}</div>
   @if($sig)
-  <div style="font-size:7.5pt; color:#64748b; margin-top:3px;">
-    Digitally signed: {{ $sig->signed_at?->format('F d, Y \a\t h:i A') }}
-  </div>
+    @if(empty($sigUri))<div style="height:50px;"></div>@endif
+    @include('partials.signature.block', [
+        'image'    => $sigUri,
+        'name'     => $ocdUser?->name ?? 'Campus Director',
+        'position' => $ocdUser?->position ?? 'Campus Director, PSHS-CRC',
+        'signedAt' => $sig->signed_at,
+    ])
+  @else
+    <div style="height:50px;"></div>
+    <div class="sig-name">{{ $ocdUser?->name ?? 'Campus Director' }}</div>
+    <div class="sig-pos">{{ $ocdUser?->position ?? 'Campus Director, PSHS-CRC' }}</div>
   @endif
 </div>
-
 
 </body>
 </html>

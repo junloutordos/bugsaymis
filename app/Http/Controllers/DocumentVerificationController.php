@@ -68,7 +68,7 @@ class DocumentVerificationController extends Controller
                 'signer'             => $sig->signer?->name ?? '—',
                 'position'           => $sig->signer?->position ?? '—',
                 'badge_id'           => $sig->signer?->badge_id ?? null,
-                'signed_at'          => $sig->signed_at->format('F d, Y \a\t h:i A'),
+                'signed_at'          => DigitalSignatureService::formatSignedAt($sig->signed_at),
                 'valid'              => $valid,
                 'signature_uri'      => $sigUri,
                 'verification_token' => $sig->verification_token,
@@ -159,8 +159,32 @@ class DocumentVerificationController extends Controller
 
         $signerSignatureUri = $this->svc->getSignatureDataUri($record->signer);
 
+        // Every signature on the same document (the scanned one included), so one QR
+        // shows the whole signing chain — same as the ITJR document-level page.
+        $signatures = DigitalSignature::where('signable_type', $record->signable_type)
+            ->where('signable_id', $record->signable_id)
+            ->whereNotNull('signable_type')
+            ->with('signer:id,name,position')
+            ->orderBy('signed_at')
+            ->get();
+
+        if ($signatures->isEmpty()) {
+            $signatures = collect([$record]);
+        }
+
+        $signatureList = $signatures->map(fn (DigitalSignature $sig) => [
+            'stage'     => self::STAGE_LABELS[$sig->metadata['stage'] ?? ''] ?? null,
+            'name'      => $sig->signer?->name,
+            'position'  => $sig->signer?->position,
+            'signed_at' => $sig->signed_at->toIso8601String(),
+            'image'     => $sig->signer ? $this->svc->getSignatureDataUri($sig->signer) : null,
+            'valid'     => $this->svc->verify($sig->verification_token) !== null,
+            'scanned'   => $sig->id === $record->id,
+        ])->values();
+
         return Inertia::render('Verify/Show', [
             'valid'  => true,
+            'signatures' => $signatureList,
             'record' => [
                 'document_title'     => $record->document_title,
                 'verification_token' => $record->verification_token,
@@ -385,7 +409,7 @@ class DocumentVerificationController extends Controller
                 'signer'             => $sig->signer?->name ?? '—',
                 'position'           => $sig->signer?->position ?? '—',
                 'badge_id'           => $sig->signer?->badge_id ?? null,
-                'signed_at'          => $sig->signed_at->format('F d, Y \a\t h:i A'),
+                'signed_at'          => DigitalSignatureService::formatSignedAt($sig->signed_at),
                 'valid'              => $valid,
                 'signature_uri'      => $sigUri,
                 'verification_token' => $sig->verification_token,

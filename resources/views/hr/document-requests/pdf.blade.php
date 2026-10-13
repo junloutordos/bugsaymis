@@ -67,11 +67,19 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:11pt; line-height:
 <p class="purpose"><strong>Purpose:</strong> {{ $request->purpose }}</p>
 
 <div class="sig">
-<div style="font-size:8pt;color:#64748b;">Digitally signed by:</div>
-@if($signatureUri)<img src="{{ $signatureUri }}" alt="Digital Signature">@else<div style="height:48px;"></div>@endif
+@if($signature)
+@if(empty($signatureUri))<div style="height:50px;"></div>@endif
+@include('partials.signature.block', [
+    'image'    => $signatureUri,
+    'name'     => $signerName,
+    'position' => $signer?->position ?? 'Authorized Official, PSHS-CRC',
+    'signedAt' => $signature->signed_at,
+])
+@else
+<div style="height:48px;"></div>
 <div class="sig-name">{{ $signerName }}</div>
 <div class="sig-pos">{{ $signer?->position ?? 'Authorized Official, PSHS-CRC' }}</div>
-<div class="signed-at">PIN-verified digital signature: {{ $signature?->signed_at?->format('F j, Y \a\t h:i A') }}</div>
+@endif
 </div>
 </body>
 </html>

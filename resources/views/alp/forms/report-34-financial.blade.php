@@ -48,8 +48,8 @@
         ['action' => 'Certified by:', 'name' => $signatories['president'] ?? null, 'role' => 'ALP President', 'date' => true],
     ],
     [
-        ['action' => 'Noted by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'date' => true, 'signature' => $signatureImages['adviser'] ?? null],
-        ['action' => 'Submitted to:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief', 'date' => true, 'signature' => $signatureImages['dsa_chief'] ?? null],
+        ['action' => 'Noted by:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'date' => true, 'signature' => $signatureImages['adviser'] ?? null, 'signed_at' => $signatureDates['adviser'] ?? null],
+        ['action' => 'Submitted to:', 'name' => $signatories['dsa_chief'] ?? null, 'role' => 'Assistant CID Chief for Student Affairs/DSA Chief', 'date' => true, 'signature' => $signatureImages['dsa_chief'] ?? null, 'signed_at' => $signatureDates['dsa_chief'] ?? null],
     ],
 ]])
 @endsection

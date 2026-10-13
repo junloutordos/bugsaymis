@@ -29,6 +29,6 @@
 <p class="field-line">Date: <span class="fill"></span></p>
 
 @include('alp.forms._signatures', ['rows' => [
-    [['action' => 'Submitted to:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'date' => true, 'signature' => $signatureImages['adviser'] ?? null]],
+    [['action' => 'Submitted to:', 'name' => $signatories['adviser'] ?? null, 'role' => 'ALP Adviser', 'date' => true, 'signature' => $signatureImages['adviser'] ?? null, 'signed_at' => $signatureDates['adviser'] ?? null]],
 ]])
 @endsection

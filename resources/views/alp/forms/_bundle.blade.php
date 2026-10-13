@@ -12,12 +12,7 @@
     <div class="cover-rule"></div>
     <p class="cover-house">{{ strtoupper($cycle->program->name) }}</p>
     <p>Accreditation Documents</p>
-    @if(!empty($verifyQrSvg))
-    <div class="cover-verify">
-        <img src="data:image/svg+xml;base64,{{ $verifyQrSvg }}" alt="Verify">
-        <span>Digitally signed — scan to verify every stage's signature</span>
-    </div>
-    @endif
+    @include('partials.signature.verify-footer', ['footer' => $sigFooter ?? null, 'reference' => 'ALP Accreditation Documents'])
 </div>
 @foreach($sections as $section)
     <pagebreak orientation="{{ $section['landscape'] ? 'L' : 'P' }}" margin-top="{{ !empty($section['compactMargins']) ? 12 : 25.4 }}mm" margin-bottom="{{ !empty($section['compactMargins']) ? 15 : 25.4 }}mm" />

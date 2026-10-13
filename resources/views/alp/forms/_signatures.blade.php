@@ -1,7 +1,8 @@
 {{--
     Shared signature grid.
     $rows = array of rows; each row = array of 1 or 2 cells.
-    Each cell = ['action' => 'Prepared by:', 'name' => ?string, 'role' => 'ALP Adviser', 'date' => null|string|true, 'signature' => ?string]
+    Each cell = ['action' => 'Prepared by:', 'name' => ?string, 'role' => 'ALP Adviser', 'date' => null|string|true, 'signature' => ?string, 'signed_at' => ?Carbon]
+    'signed_at', when given alongside 'signature', prints the uniform "Digitally signed · date" stamp under the role.
     A cell's 'date' as true prints a blank "Date:" line; a string prints that formatted date.
     'signature', when given, is a data-URI image (from AlpPdfService::resolveSignatureImages())
     rendered in place of the blank gap — proof that this specific role holder
@@ -32,6 +33,9 @@
             @endif
             @if(!empty($cell['name']))<div class="sig-name">{{ $cell['name'] }}</div>@endif
             <div class="sig-role">{{ $cell['role'] }}</div>
+            @if(!empty($cell['signature']) && !empty($cell['signed_at']))
+                @include('partials.signature.stamp', ['signedAt' => $cell['signed_at'], 'size' => 'sm', 'left' => true])
+            @endif
             @if(!empty($cell['date']))
                 <div class="sig-date">Date: {{ $cell['date'] === true ? '' : $cell['date'] }}</div>
             @endif

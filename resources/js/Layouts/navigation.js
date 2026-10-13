@@ -1601,6 +1601,14 @@ export const menuItems = [
         permissions: ["homeroom-attendance.log"],
       },
       {
+        label: "Admission Slips",
+        routeName: "homeroom-attendance.my-advisory.admission-slips",
+        href: route("homeroom-attendance.my-advisory.admission-slips"),
+        icon: DocumentCheckIcon,
+        roles: [],
+        permissions: ["homeroom-attendance.log"],
+      },
+      {
         label: "Daily Attendance",
         routeName: "homeroom-attendance.index",
         href: route("homeroom-attendance.index"),

@@ -188,7 +188,7 @@ class ITJobRequestPdfService
 
         // Collect per-stage text badges first — sig images are only shown for stages that have been signed
         $sigBadges = [];
-        $documentQr = null;
+        $sigFooter = null;
         $digitalSigs = DigitalSignature::where('signable_type', ITJobRequest::class)
             ->where('signable_id', $jobRequest->id)
             ->latest('signed_at')
@@ -198,13 +198,13 @@ class ITJobRequestPdfService
             foreach ($digitalSigs as $ds) {
                 $stage = $ds->metadata['stage'] ?? null;
                 if ($stage && ! isset($sigBadges[$stage])) {
-                    $sigBadges[$stage] = $ds->signed_at->format('M d, Y h:i A');
+                    $sigBadges[$stage] = $ds->signed_at;
                 }
             }
 
-            // One document-level QR linking to the ITJR verification page
-            $verifyUrl  = route('itjr.verify', $jobRequest->itjr_no);
-            $documentQr = base64_encode(QrCode::format('svg')->size(120)->margin(1)->generate($verifyUrl));
+            // One document-level QR linking to the ITJR verification page (same footer on every document)
+            $sigFooter = app(DigitalSignatureService::class)
+                ->documentFooter(ITJobRequest::class, $jobRequest->id, route('itjr.verify', $jobRequest->itjr_no));
         }
 
         // Signature images are gated on approval stage completion (business logic).
@@ -233,7 +233,7 @@ class ITJobRequestPdfService
             'requesterSig',
             'completionSig',
             'sigBadges',
-            'documentQr'
+            'sigFooter'
         ))->with('recommendationCategoryOptions', self::RECOMMENDATION_CATEGORY_OPTIONS)
           ->render();
 

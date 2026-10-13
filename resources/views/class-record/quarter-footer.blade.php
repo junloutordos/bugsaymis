@@ -23,7 +23,7 @@
                     <div style="font-weight:bold; text-transform:uppercase;">{{ $s['name'] ?: ' ' }}</div>
                     <div>{{ $s['position'] }}</div>
                     @if ($s['signed'])
-                        <div style="font-size:6pt; color:#444;">Digitally signed{{ $s['signed_at'] ? ' · '.$s['signed_at'] : '' }}</div>
+                        @include('partials.signature.stamp', ['signedAt' => $s['signed_at_raw'] ?? null, 'size' => 'sm'])
                     @elseif (! empty($s['pending']))
                         <div style="font-size:6pt; color:#444;">Pending approval</div>
                     @endif

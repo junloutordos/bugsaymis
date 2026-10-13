@@ -33,7 +33,7 @@ class CertificateOfAppearancePdfViewTest extends TestCase
         $this->assertStringContainsString('MARIA SANTOS', $html);
         $this->assertStringContainsString('JUAN S. DELA CRUZ, LPT', $html);
         $this->assertStringContainsString('Campus Director', $html);
-        $this->assertStringContainsString('Digitally signed (PIN-verified)', $html);
+        $this->assertStringContainsString('Digitally signed by', $html);
     }
 
     public function test_it_keeps_signature_spacing_when_no_image_is_available(): void

@@ -104,7 +104,6 @@
             font-size: 11px;
         }
 
-        .dig-badge { font-size:9px; color:#166534; background:#f0fdf4; border:1px solid #86efac; border-radius:3px; padding:2px 6px; margin-top:3px; display:inline-block; }
 
         /* NOTE */
         .note {
@@ -199,7 +198,7 @@
             @endif
 
             <div class="sig-line"></div>
-            @if(isset($sigs['submission'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['submission']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+            @if(isset($sigs['submission'])) @include('partials.signature.stamp', ['signedAt' => $sigs['submission']['signed_at']]) @endif
             <div class="sig-name">{{ $request->requestor ?? '' }}</div>
             <div class="sig-label">Requested By</div>
         </div>
@@ -299,7 +298,7 @@
             @endif
 
             <div class="sig-line"></div>
-            @if(isset($sigs['submission'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['submission']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+            @if(isset($sigs['submission'])) @include('partials.signature.stamp', ['signedAt' => $sigs['submission']['signed_at']]) @endif
             <div class="sig-name">{{ $request->requestor ?? '' }}</div>
             <div class="sig-label">Requested By</div>
         </div>
@@ -324,15 +323,9 @@
 
     {{-- ── QR Verify Section ──────────────────────────────── --}}
     @if(!empty($qrSvg))
-    <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc; display:flex; align-items:center; gap:12px;">
-      <img src="data:image/svg+xml;base64,{{ $qrSvg }}" style="width:72px; height:72px; flex-shrink:0;" alt="QR Code" />
-      <div style="font-size:9px; color:#555; line-height:1.5;">
-        <div style="font-weight:bold; font-size:10px; margin-bottom:2px;">Verify Digital Signatures</div>
-        <div>Scan the QR code or visit:</div>
-        <div style="font-size:8px; color:#888; word-break:break-all; max-width:200px;">{{ $verifyUrl }}</div>
-        <div style="margin-top:3px; color:#999; font-size:8px;">PSHS-CRC Management Information System</div>
-      </div>
-    </div>
+      @include('partials.signature.verify-footer', [
+          'footer' => ['qr' => $qrSvg, 'url' => $verifyUrl, 'count' => count($sigs ?? [])],
+      ])
     @endif
 
 </div>

@@ -308,7 +308,7 @@ class ComputerLabController extends Controller
                 ? ($user->position ?? 'Science Research Assistant')
                 : ($user->position ?? 'CID Chief'),
             'signature' => $signature ? $signatures->getSignatureDataUri($user) : null,
-            'signed_at' => $signature?->signed_at?->format('M d, Y h:i A'),
+            'signed_at' => $signature?->signed_at?->toIso8601String(),
         ];
     }
 

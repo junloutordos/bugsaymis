@@ -376,7 +376,7 @@ class ClassScheduleController extends Controller
             'signature' => $record
                 ? $this->signatures->getImageDataUriFromPath($record->metadata['signature_path'] ?? $record->signer?->electronic_signature)
                 : null,
-            'signed_at' => $record?->signed_at?->format('F j, Y'),
+            'signed_at' => $record?->signed_at?->toIso8601String(),
         ];
     }
 

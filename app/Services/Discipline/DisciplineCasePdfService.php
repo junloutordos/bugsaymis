@@ -82,7 +82,6 @@ class DisciplineCasePdfService
 
         // Digital signature badges + a single verification QR
         $signedBadges = [];
-        $documentQr   = null;
         $digitalSigs  = DigitalSignature::where('signable_type', DisciplineCase::class)
             ->where('signable_id', $case->id)
             ->latest('signed_at')
@@ -91,12 +90,10 @@ class DisciplineCasePdfService
         foreach ($digitalSigs as $ds) {
             $stage = $ds->metadata['stage'] ?? null;
             if ($stage && ! isset($signedBadges[$stage])) {
-                $signedBadges[$stage] = $ds->signed_at->format('M d, Y h:i A');
+                $signedBadges[$stage] = $ds->signed_at;
             }
         }
-        if ($digitalSigs->isNotEmpty()) {
-            $documentQr = base64_encode($this->sig->generateQrSvg($digitalSigs->first()->verification_token, 110));
-        }
+        $sigFooter = $this->sig->documentFooter(DisciplineCase::class, $case->id);
 
         $annexes = $this->buildAnnexes($case);
 
@@ -107,7 +104,7 @@ class DisciplineCasePdfService
             'receivedSig'  => $receivedSig,
             'resolvedSig'  => $resolvedSig,
             'signedBadges' => $signedBadges,
-            'documentQr'   => $documentQr,
+            'sigFooter'    => $sigFooter,
         ])->render();
 
         $mpdf = new Mpdf([

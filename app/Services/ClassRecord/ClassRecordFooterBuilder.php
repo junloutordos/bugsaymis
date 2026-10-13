@@ -209,6 +209,7 @@ class ClassRecordFooterBuilder
             'pending' => false,
             'signature_uri' => $sig?->signer ? $this->signatures->getSignatureDataUri($sig->signer) : null,
             'signed_at' => $sig?->signed_at?->timezone('Asia/Manila')->format('F j, Y'),
+            'signed_at_raw' => $sig?->signed_at,
             'dates' => array_map(fn ($d) => [
                 'label' => $d[0],
                 'value' => $d[1] instanceof Carbon ? $d[1]->timezone('Asia/Manila')->format('F j, Y') : '',
