@@ -47,6 +47,8 @@
     .sig-img-wrap { width: 72px; height: 52px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
     .sig-img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .sig-img-wrap .no-sig { font-size: 10px; color: #cbd5e1; text-align: center; padding: 4px; }
+    .sig-info .by-label { font-size: 11px; font-weight: 600; color: #475569; }
+    .sig-info .when     { font-size: 12px; color: #64748b; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .sig-info .name     { font-size: 15px; font-weight: 700; color: #1e293b; }
     .sig-info .position { font-size: 12px; color: #64748b; margin-top: 2px; }
     .sig-info .badge    { font-size: 11px; color: #94a3b8; margin-top: 2px; }
@@ -147,7 +149,9 @@
             @endif
           </div>
           <div class="sig-info">
+            <div class="by-label">&#10003; Digitally signed by</div>
             <div class="name">{{ $entry['signer'] }}</div>
+            <div class="when">{{ $entry['signed_at'] }}</div>
             <div class="position">{{ $entry['position'] }}</div>
             @if($entry['badge_id'])
               <div class="badge">Badge No. {{ $entry['badge_id'] }}</div>
@@ -173,10 +177,6 @@
 
       {{-- Details --}}
       <div class="sig-details">
-        <div class="detail-row">
-          <span class="detail-label">Date Signed</span>
-          <span class="detail-value">{{ $entry['signed_at'] }}</span>
-        </div>
         <div class="detail-row">
           <span class="detail-label">Stage</span>
           <span class="detail-value">{{ $entry['stage'] }}</span>

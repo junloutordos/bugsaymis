@@ -5,6 +5,7 @@ import DOMPurify from 'dompurify'
 import Swal from 'sweetalert2'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import DigitalSignatureBlock from '@/Components/DigitalSignatureBlock.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -364,15 +365,11 @@ function deleteDraft() {
                 <ShieldCheckIcon class="h-4 w-4 text-success-500" /> Digital Signature
               </h3>
             </template>
-            <div class="flex items-center gap-4">
-              <img v-if="issuance.signature.sig_uri" :src="issuance.signature.sig_uri"
-                class="h-12 object-contain" alt="Signature" />
-              <div>
-                <p class="font-semibold text-slate-800 text-sm">{{ issuance.signature.signer?.name }}</p>
-                <p class="text-xs text-slate-500">{{ issuance.signature.signer?.position }}</p>
-                <p class="text-xs text-slate-400 mt-1">{{ fmtDt(issuance.signature.signed_at) }}</p>
-              </div>
-            </div>
+            <DigitalSignatureBlock
+              :image="issuance.signature.sig_uri"
+              :name="issuance.signature.signer?.name"
+              :position="issuance.signature.signer?.position"
+              :signed-at="issuance.signature.signed_at" />
           </AppCard>
 
           <AppCard v-if="!issuance.is_supplement" title="Related Documents">

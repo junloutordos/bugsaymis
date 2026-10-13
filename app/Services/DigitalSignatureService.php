@@ -412,6 +412,49 @@ class DigitalSignatureService
     }
 
     /**
+     * The one display format for "signed at" across every document and page:
+     * "Oct 13, 2026 · 9:30 AM", Philippine time.
+     */
+    public static function formatSignedAt(\DateTimeInterface|string|null $signedAt): ?string
+    {
+        if (empty($signedAt)) {
+            return null;
+        }
+
+        return \Illuminate\Support\Carbon::parse($signedAt)->timezone('Asia/Manila')->format('M j, Y · g:i A');
+    }
+
+    /**
+     * Data for the uniform "Digitally Signed Document" verification footer
+     * (partials.signature.verify-footer): a QR to the public verification page
+     * that lists every signature on the document, plus how many exist.
+     * Returns null when the document has no digital signature yet.
+     *
+     * @param  string|null  $verifyUrl  override (e.g. the ITJR number-based page); defaults to the
+     *                                  token page of the latest signature, which lists all siblings
+     * @return array{qr: string, url: string, count: int}|null
+     */
+    public function documentFooter(string $signableType, int $signableId, ?string $verifyUrl = null): ?array
+    {
+        $signatures = DigitalSignature::where('signable_type', $signableType)
+            ->where('signable_id', $signableId)
+            ->orderByDesc('signed_at')
+            ->get(['verification_token']);
+
+        if ($signatures->isEmpty()) {
+            return null;
+        }
+
+        $url = $verifyUrl ?? route('document.verify', $signatures->first()->verification_token);
+
+        return [
+            'qr' => base64_encode(QrCode::format('svg')->size(120)->margin(1)->generate($url)),
+            'url' => $url,
+            'count' => $signatures->count(),
+        ];
+    }
+
+    /**
      * Generate a QR code PNG (binary) linking to the verification page.
      */
     public function generateQrSvg(string $token, int $size = 150): string
