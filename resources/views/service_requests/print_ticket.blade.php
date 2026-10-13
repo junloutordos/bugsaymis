@@ -80,8 +80,6 @@
             margin-top: 40px;
             font-size: 10px;
         }
-        .dig-badge { font-size:9px; color:#166534; background:#f0fdf4; border:1px solid #86efac; border-radius:3px; padding:2px 6px; margin-top:3px; display:inline-block; }
-        .dig-badge-historical { font-size:9px; color:#475569; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:3px; padding:2px 6px; margin-top:3px; display:inline-block; }
         .sig-img { max-height:55px; max-width:170px; object-fit:contain; display:block; margin:0 auto 4px; }
     </style>
 </head>
@@ -181,7 +179,7 @@
                 @else
                     <div class="line mt-30"></div>
                 @endif
-                @if(isset($sigs['submission'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['submission']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+                @if(isset($sigs['submission'])) @include('partials.signature.stamp', ['signedAt' => $sigs['submission']['signed_at']]) @endif
                 <div class="mt-10"><strong>{{ $request->requester?->name ?? $request->requestor ?? ($request->requestor_id ? optional(\App\Models\User::find($request->requestor_id))->name : '—') }}</strong></div>
             <div class="mt-10">Name & Signature of Requisitioner</div>
             <div class="mt-10">
@@ -224,9 +222,9 @@
                 <div class="line mt-30"></div>
             @endif
             @if(isset($sigs['dc_approval']) && ($sigs['dc_approval']['sig']->metadata['backfilled'] ?? false))
-                <div class="dig-badge-historical">On file · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigs['dc_approval']['signed_at'], 'historical' => true])
             @elseif(isset($sigs['dc_approval']))
-                <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigs['dc_approval']['signed_at']])
             @endif
             <div class="mt-10"><strong>{{ $dcName ?? '—' }}</strong></div>
             <div class="mt-10">Name & Signature of Division Chief</div>
@@ -279,9 +277,9 @@
                 <div class="line mt-30" style="margin:0 0 0 0;"></div>
             @endif
             @if(isset($sigs['fad_approval']) && ($sigs['fad_approval']['sig']->metadata['backfilled'] ?? false))
-                <div class="dig-badge-historical">On file · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigs['fad_approval']['signed_at'], 'historical' => true])
             @elseif(isset($sigs['fad_approval']))
-                <div class="dig-badge">✓ Digitally Signed · {{ $sigs['fad_approval']['name'] }} · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div>
+                @include('partials.signature.stamp', ['signedAt' => $sigs['fad_approval']['signed_at'], 'name' => $sigs['fad_approval']['name']])
             @endif
             <div class="mt-10"><strong>{{ $fadName ?? '—' }}</strong></div>
             <div class="mt-6">FAD Chief</div>
@@ -295,15 +293,9 @@
 
     {{-- ── QR Verify Section ──────────────────────────────── --}}
     @if(!empty($qrSvg))
-    <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc; display:flex; align-items:center; gap:12px;">
-      <img src="data:image/svg+xml;base64,{{ $qrSvg }}" style="width:72px; height:72px; flex-shrink:0;" alt="QR Code" />
-      <div style="font-size:9px; color:#555; line-height:1.5;">
-        <div style="font-weight:bold; font-size:10px; margin-bottom:2px;">Verify Digital Signatures</div>
-        <div>Scan the QR code or visit:</div>
-        <div style="font-size:8px; color:#888; word-break:break-all; max-width:200px;">{{ $verifyUrl }}</div>
-        <div style="margin-top:3px; color:#999; font-size:8px;">PSHS-CRC Management Information System</div>
-      </div>
-    </div>
+      @include('partials.signature.verify-footer', [
+          'footer' => ['qr' => $qrSvg, 'url' => $verifyUrl, 'count' => count($sigs ?? [])],
+      ])
     @endif
 
 </div>

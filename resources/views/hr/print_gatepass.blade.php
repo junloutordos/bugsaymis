@@ -26,7 +26,6 @@
       body  { margin: 0; }
       .page { width: 100%; padding: 0; }
     }
-    .dig-badge { font-size:9px; color:#166534; background:#f0fdf4; border:1px solid #86efac; border-radius:3px; padding:2px 6px; margin-top:3px; display:inline-block; }
     .sig-img { max-height:55px; max-width:170px; object-fit:contain; display:block; margin:0 0 4px; }
   </style>
 </head>
@@ -138,7 +137,7 @@
         @if(isset($sigs['dc_approval']['uri']))
           <img src="{{ $sigs['dc_approval']['uri'] }}" alt="division chief signature" class="sig-img" />
         @endif
-        @if(isset($sigs['dc_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['dc_approval']['name'] }} · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+        @if(isset($sigs['dc_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['dc_approval']['signed_at'], 'name' => $sigs['dc_approval']['name']]) @endif
         @if(!empty($divisionChief['name']))
           <div class="bold" style="text-decoration: underline; text-transform: uppercase;">{{ $divisionChief['name'] }}</div>
           <div>Division Chief</div>
@@ -160,7 +159,7 @@
         @if(isset($sigs['ocd_approval']['uri']))
           <img src="{{ $sigs['ocd_approval']['uri'] }}" alt="director signature" class="sig-img" />
         @endif
-        @if(isset($sigs['ocd_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['ocd_approval']['name'] }} · {{ optional($sigs['ocd_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+        @if(isset($sigs['ocd_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['ocd_approval']['signed_at'], 'name' => $sigs['ocd_approval']['name']]) @endif
         @if(!empty($director['name']))
           <div class="bold" style="text-decoration: underline; text-transform: uppercase;">{{ $director['name'] }}</div>
           <div>Campus Director</div>
@@ -219,15 +218,9 @@
 
 {{-- ── QR Verify Section ──────────────────────────────── --}}
 @if(!empty($qrSvg))
-<div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc; display:flex; align-items:center; gap:12px;">
-  <img src="data:image/svg+xml;base64,{{ $qrSvg }}" style="width:72px; height:72px; flex-shrink:0;" alt="QR Code" />
-  <div style="font-size:9px; color:#555; line-height:1.5;">
-    <div style="font-weight:bold; font-size:10px; margin-bottom:2px;">Verify Digital Signatures</div>
-    <div>Scan the QR code or visit:</div>
-    <div style="font-size:8px; color:#888; word-break:break-all; max-width:200px;">{{ $verifyUrl }}</div>
-    <div style="margin-top:3px; color:#999; font-size:8px;">PSHS-CRC Management Information System</div>
-  </div>
-</div>
+  @include('partials.signature.verify-footer', [
+      'footer' => ['qr' => $qrSvg, 'url' => $verifyUrl, 'count' => count($sigs ?? [])],
+  ])
 @endif
 
 </div>

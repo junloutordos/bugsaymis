@@ -25,7 +25,6 @@
       /* Smaller print font to fit two copies on one A4 */
       body, td, th { font-size:10px }
     }
-    .dig-badge { font-size:9px; color:#166534; background:#f0fdf4; border:1px solid #86efac; border-radius:3px; padding:2px 6px; margin-top:3px; display:inline-block; }
     .sig-img { max-height:55px; max-width:170px; object-fit:contain; display:block; margin:0 auto 4px; }
   </style>
 </head>
@@ -160,7 +159,7 @@
             <img src="{{ $requesterSigUri }}" alt="requestor signature" class="sig-img" />
           @endif
           <div style="border-bottom:1px solid #000;width:78%;margin:0 auto"></div>
-          @if(isset($sigs['submission'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['submission']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+          @if(isset($sigs['submission'])) @include('partials.signature.stamp', ['signedAt' => $sigs['submission']['signed_at']]) @endif
           <div style="font-weight:bold;margin-top:4px;text-align:center">{{ $request->user->name ?? '—' }}</div>
           <div style="font-size:12px;margin-top:6px">Name & Signature of Requisitioner</div>
           <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
@@ -178,7 +177,7 @@
             <div style="height:48px"></div>
           @endif
           <div style="border-bottom:1px solid #000;width:78%;margin:0 auto"></div>
-          @if(isset($sigs['dc_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+          @if(isset($sigs['dc_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['dc_approval']['signed_at']]) @endif
           <div style="font-weight:bold;margin-top:4px;text-align:center">{{ $dcName }}</div>
           <div style="font-size:12px;margin-top:6px">Name & Signature of Division Chief</div>
         </div>
@@ -203,7 +202,7 @@
             @else
               <div style="height:48px"></div>
             @endif
-            @if(isset($sigs['fad_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['fad_approval']['name'] }} · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+            @if(isset($sigs['fad_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['fad_approval']['signed_at'], 'name' => $sigs['fad_approval']['name']]) @endif
             <div style="font-weight:bold">{{ $fadName ?? '—' }}</div>
             <div>FAD Chief</div>
           </div>
@@ -216,7 +215,7 @@
           @else
             <div style="height:40px"></div>
           @endif
-          @if(isset($sigs['ocd_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['ocd_approval']['name'] }} · {{ optional($sigs['ocd_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+          @if(isset($sigs['ocd_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['ocd_approval']['signed_at'], 'name' => $sigs['ocd_approval']['name']]) @endif
           <div style="font-weight:bold;text-align:center">{{ $directorName ?? 'Office of the Campus Director' }}</div>
           <div>Executive/Campus Director</div>
         </div>
@@ -309,7 +308,7 @@
                 <img src="{{ $requesterSigUri }}" alt="requestor signature" class="sig-img" />
               @endif
               <div style="border-bottom:1px solid #000;width:78%;margin:0 auto"></div>
-              @if(isset($sigs['submission'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['submission']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+              @if(isset($sigs['submission'])) @include('partials.signature.stamp', ['signedAt' => $sigs['submission']['signed_at']]) @endif
               <div style="font-weight:bold;margin-top:4px;text-align:center">{{ $request->user->name ?? '—' }}</div>
               <div style="font-size:12px;margin-top:6px">Name & Signature of Requisitioner</div>
               <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
@@ -326,7 +325,7 @@
                 <div style="height:48px"></div>
               @endif
               <div style="border-bottom:1px solid #000;width:78%;margin:0 auto"></div>
-              @if(isset($sigs['dc_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ optional($sigs['dc_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+              @if(isset($sigs['dc_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['dc_approval']['signed_at']]) @endif
               <div style="font-weight:bold;margin-top:4px;text-align:center">{{ $dcName }}</div>
               <div style="font-size:12px;margin-top:6px">Name & Signature of Division Chief</div>
             </div>
@@ -351,7 +350,7 @@
                 @else
                   <div style="height:40px"></div>
                 @endif
-                @if(isset($sigs['fad_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['fad_approval']['name'] }} · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+                @if(isset($sigs['fad_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['fad_approval']['signed_at'], 'name' => $sigs['fad_approval']['name']]) @endif
                 <div style="font-weight:bold">{{ $fadName ?? '—' }}</div>
                 <div>FAD Chief</div>
               </div>
@@ -364,7 +363,7 @@
               @else
                 <div style="height:40px"></div>
               @endif
-              @if(isset($sigs['ocd_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['ocd_approval']['name'] }} · {{ optional($sigs['ocd_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+              @if(isset($sigs['ocd_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['ocd_approval']['signed_at'], 'name' => $sigs['ocd_approval']['name']]) @endif
               <div style="font-weight:bold;text-align:center">{{ $directorName ?? 'Office of the Campus Director' }}</div>
               <div>Executive/Campus Director</div>
             </div>
@@ -497,7 +496,7 @@
                     @else
                       <div style="height:48px"></div>
                     @endif
-                    @if(isset($sigs['fad_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['fad_approval']['name'] }} · {{ optional($sigs['fad_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+                    @if(isset($sigs['fad_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['fad_approval']['signed_at'], 'name' => $sigs['fad_approval']['name']]) @endif
                     <div style="font-weight:bold">{{ $fadName ?? '—' }}</div>
                     <div>FAD Chief</div>
                   </div>
@@ -512,7 +511,7 @@
                     @else
                       <div style="height:48px"></div>
                     @endif
-                    @if(isset($sigs['ocd_approval'])) <div class="dig-badge">✓ Digitally Signed · {{ $sigs['ocd_approval']['name'] }} · {{ optional($sigs['ocd_approval']['signed_at'])->format('M d, Y H:i') }}</div> @endif
+                    @if(isset($sigs['ocd_approval'])) @include('partials.signature.stamp', ['signedAt' => $sigs['ocd_approval']['signed_at'], 'name' => $sigs['ocd_approval']['name']]) @endif
                     <div style="font-weight:bold">{{ $directorName ?? '—' }}</div>
                     <div>Campus Director</div>
                   </div>
@@ -667,15 +666,9 @@
 
     {{-- ── QR Verify Section ──────────────────────────────── --}}
     @if(!empty($qrSvg))
-    <div style="margin-top:16px; padding-top:10px; border-top:1px solid #ccc; display:flex; align-items:center; gap:12px;">
-      <img src="data:image/svg+xml;base64,{{ $qrSvg }}" style="width:72px; height:72px; flex-shrink:0;" alt="QR Code" />
-      <div style="font-size:9px; color:#555; line-height:1.5;">
-        <div style="font-weight:bold; font-size:10px; margin-bottom:2px;">Verify Digital Signatures</div>
-        <div>Scan the QR code or visit:</div>
-        <div style="font-size:8px; color:#888; word-break:break-all; max-width:200px;">{{ $verifyUrl }}</div>
-        <div style="margin-top:3px; color:#999; font-size:8px;">PSHS-CRC Management Information System</div>
-      </div>
-    </div>
+      @include('partials.signature.verify-footer', [
+          'footer' => ['qr' => $qrSvg, 'url' => $verifyUrl, 'count' => count($sigs ?? [])],
+      ])
     @endif
   </div>
 </body>

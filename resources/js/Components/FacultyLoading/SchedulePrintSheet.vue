@@ -130,7 +130,7 @@
           </div>
           <div class="schedule-print-signatory-name">{{ signatories?.prepared?.name ?? '' }}</div>
           <div class="schedule-print-signatory-position">{{ signatories?.prepared?.position ?? '' }}</div>
-          <div v-if="signatories?.prepared?.signed_at" class="schedule-print-signatory-date">Digitally signed {{ signatories.prepared.signed_at }}</div>
+          <DigitalSignatureStamp v-if="signatories?.prepared?.signed_at" :signed-at="signatories.prepared.signed_at" small />
         </div>
         <div class="schedule-print-signatory">
           <div class="schedule-print-signatory-caption">
@@ -141,7 +141,7 @@
           </div>
           <div class="schedule-print-signatory-name">{{ signatories?.approved?.name ?? '' }}</div>
           <div class="schedule-print-signatory-position">{{ signatories?.approved?.position ?? '' }}</div>
-          <div v-if="signatories?.approved?.signed_at" class="schedule-print-signatory-date">Digitally signed {{ signatories.approved.signed_at }}</div>
+          <DigitalSignatureStamp v-if="signatories?.approved?.signed_at" :signed-at="signatories.approved.signed_at" small />
         </div>
         <div v-if="scheduleType === 'faculty'" class="schedule-print-signatory">
           <div class="schedule-print-signatory-caption">Conforme:</div>
@@ -150,7 +150,7 @@
           </div>
           <div class="schedule-print-signatory-name">{{ signatories?.conforme?.name ?? owner.name ?? '' }}</div>
           <div class="schedule-print-signatory-position">{{ signatories?.conforme?.position ?? owner.position ?? 'Faculty' }}</div>
-          <div v-if="signatories?.conforme?.signed_at" class="schedule-print-signatory-date">Digitally signed {{ signatories.conforme.signed_at }}</div>
+          <DigitalSignatureStamp v-if="signatories?.conforme?.signed_at" :signed-at="signatories.conforme.signed_at" small />
         </div>
       </div>
     </main>
@@ -160,6 +160,7 @@
 </template>
 
 <script setup>
+import DigitalSignatureStamp from '@/Components/DigitalSignatureStamp.vue'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -808,11 +809,6 @@ function lunchTimeLabel(day) {
   color: #475569;
 }
 
-.schedule-print-signatory-date {
-  margin-top: 0.3mm;
-  font-size: 5.5pt;
-  color: #64748b;
-}
 
 @media print {
   .schedule-print-sheet {

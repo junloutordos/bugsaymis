@@ -150,7 +150,7 @@
             <div class="sig-line-el"></div>
             <div class="sig-row">
               <span class="sig-lbl">Signature of Applicant</span>
-              <span v-if="sigs['submission']" class="dig-badge-sm">✓ Digitally Signed · {{ fmtDatetime(sigs['submission'].signed_at) }}</span>
+              <DigitalSignatureStamp v-if="sigs['submission']" :signed-at="sigs['submission'].signed_at" inline small />
             </div>
           </div>
         </td>
@@ -215,7 +215,7 @@
             <div class="officer-name">{{ certifyingOfficer?.name?.toUpperCase() ?? '' }}</div>
             <div class="sig-row">
               <span class="sig-lbl">({{ certifyingOfficer?.position || 'Authorized Officer' }})</span>
-              <span v-if="sigs['hr_officer']" class="dig-badge-sm">✓ Digitally Signed</span>
+              <DigitalSignatureStamp v-if="sigs['hr_officer']" :signed-at="sigs['hr_officer'].signed_at" inline small />
             </div>
           </div>
         </td>
@@ -238,7 +238,7 @@
               <div class="officer-name" style="font-size:7.5pt;">{{ academicUnitHead?.name?.toUpperCase() ?? '' }}</div>
               <div class="sig-row">
                 <span class="sig-lbl">({{ academicUnitHead?.position || 'Academic Unit Head' }})</span>
-                <span v-if="sigs['academic_unit_head']" class="dig-badge-sm">✓ Digitally Signed</span>
+                <DigitalSignatureStamp v-if="sigs['academic_unit_head']" :signed-at="sigs['academic_unit_head'].signed_at" inline small />
               </div>
             </div>
 
@@ -248,7 +248,7 @@
               <div class="officer-name" style="font-size:7.5pt;">{{ authorizedOfficer?.name?.toUpperCase() ?? '' }}</div>
               <div class="sig-row">
                 <span class="sig-lbl">(Authorized Officer)</span>
-                <span v-if="sigs['division_chief']" class="dig-badge-sm">✓ Digitally Signed</span>
+                <DigitalSignatureStamp v-if="sigs['division_chief']" :signed-at="sigs['division_chief'].signed_at" inline small />
               </div>
             </div>
           </template>
@@ -259,7 +259,7 @@
               <div class="officer-name">{{ authorizedOfficer?.name?.toUpperCase() ?? '' }}</div>
               <div class="sig-row">
                 <span class="sig-lbl">(Authorized Officer)</span>
-                <span v-if="sigs['division_chief']" class="dig-badge-sm">✓ Digitally Signed</span>
+                <DigitalSignatureStamp v-if="sigs['division_chief']" :signed-at="sigs['division_chief'].signed_at" inline small />
               </div>
             </div>
           </template>
@@ -294,7 +294,7 @@
           <div class="officer-name">{{ authorizedOfficial?.name?.toUpperCase() ?? '' }}</div>
           <div class="sig-row" style="justify-content:center;">
             <span class="sig-lbl">(Authorized Official)</span>
-            <span v-if="sigs['campus_director']" class="dig-badge-sm">✓ Digitally Signed</span>
+            <DigitalSignatureStamp v-if="sigs['campus_director']" :signed-at="sigs['campus_director'].signed_at" inline small />
           </div>
         </td>
       </tr>
@@ -320,6 +320,7 @@
 import { computed, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { formatLeaveDates } from '@/Utils/leaveDates'
+import DigitalSignatureStamp from '@/Components/DigitalSignatureStamp.vue'
 
 const props = defineProps({
   application:        Object,
@@ -418,12 +419,6 @@ function fmtDate(d) {
   return dt.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
-function fmtDatetime(d) {
-  if (!d) return ''
-  const dt = new Date(d)
-  if (isNaN(dt.getTime())) return ''
-  return dt.toLocaleString('en-PH')
-}
 
 onMounted(() => setTimeout(() => window.print(), 500))
 </script>
@@ -520,7 +515,6 @@ html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, Helvet
 .sig-space    { height: 10px; }
 .sig-line-el  { border-bottom: 1px solid #000; width: 100%; display: block; margin-top: 2px; }
 .sig-lbl { font-size: 7pt; }
-.dig-badge-sm { font-size:6.5pt; color:#166534; background:#f0fdf4; border:1px solid #86efac; border-radius:2px; padding:1px 4px; display:inline-block; white-space:nowrap; }
 .rec-remarks { font-size: 7pt; color: #555; font-style: italic; margin: 2px 0; }
 
 /* ── Signature blocks — badge sits beside the label, not stacked below ──── */
