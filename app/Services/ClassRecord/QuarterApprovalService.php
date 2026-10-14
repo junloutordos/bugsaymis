@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 class QuarterApprovalService
 {
     public const STAGE_TEACHER = 'teacher_submission';
+    public const STAGE_COSIGN = 'teacher_cosign';
     public const STAGE_AUH = 'auh_check';
     public const STAGE_ACIDAA = 'acidaa_check';
     public const STAGE_CID = 'cid_chief_check';
@@ -135,6 +136,39 @@ class QuarterApprovalService
         $this->notifier->handoff($approval);
 
         return $approval;
+    }
+
+    /**
+     * A co-teacher on a shared record (e.g. PEHM) adds their own PIN signature to a standing submission,
+     * so every teacher prints as a signed "Prepared by". The submitter already signed at submit.
+     */
+    public function coSign(ClassRecord $record, int $quarter, User $user, ?string $pin): Approval
+    {
+        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true), 403, 'Only a teacher on this record can co-sign.');
+        abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
+
+        $sub = $this->latestSubmission($record, $quarter);
+        $quarterRow = ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', $quarter)->first();
+        abort_unless(
+            $sub !== null && ($sub->isOpen() || $sub->status === Approval::STATUS_APPROVED) && $quarterRow?->is_locked,
+            422,
+            "Quarter {$quarter} has no submission to co-sign.",
+        );
+        abort_if($this->hasTeacherSigned($sub, $user), 422, 'You have already signed this submission.');
+
+        $this->signatures->assertSigningPin($user, $pin);
+        $this->sign($sub, $user, self::STAGE_COSIGN);
+
+        return $sub;
+    }
+
+    /** Has $user already signed this submission as a teacher (submitter or co-signer)? */
+    public function hasTeacherSigned(Approval $a, User $user): bool
+    {
+        return \App\Models\DigitalSignature::where('signable_type', Approval::class)
+            ->where('signable_id', $a->id)->where('signer_id', $user->id)
+            ->get()
+            ->contains(fn ($s) => in_array($s->metadata['stage'] ?? null, [self::STAGE_TEACHER, self::STAGE_COSIGN], true));
     }
 
     /** The quarter's latest submission is in review or approved (so its lock means something). */
@@ -514,6 +548,7 @@ class QuarterApprovalService
                 'opens_on' => $opens?->toDateString(),
                 'can_submit' => $blocked === null,
                 'submit_blocked_reason' => $blocked,
+                'can_cosign' => $this->canCosign($record, $user, $sub, $locked, $sigs),
                 'can_request_unlock' => $isTeacher && $state === 'approved' && $open === null && $record->isCurrentSchoolYear(),
                 'can_emergency_unlock' => $this->isAdmin($user) && $locked && $record->isCurrentSchoolYear(),
                 'can_cancel' => $open !== null && $open->status === Approval::STATUS_AWAITING_AUH && $open->auh_by_id === null
@@ -535,6 +570,25 @@ class QuarterApprovalService
         }
 
         return ['has_pin' => ! empty($user->signature_pin), 'quarters' => $out];
+    }
+
+    /** Co-teacher who has not yet signed the quarter's standing submission. */
+    private function canCosign(ClassRecord $record, User $user, ?Approval $sub, bool $locked, $sigs): bool
+    {
+        if (! $sub || ! $locked || ! ($sub->isOpen() || $sub->status === Approval::STATUS_APPROVED)) {
+            return false;
+        }
+        if (! $record->relationLoaded('coTeachers')) {
+            $record->load('coTeachers');
+        }
+        if ($record->coTeachers->isEmpty() || ! in_array((int) $user->id, $record->allTeacherIds(), true)) {
+            return false;
+        }
+
+        return ! $sigs->get($sub->id, collect())->contains(
+            fn ($s) => (int) $s->signer_id === (int) $user->id
+                && in_array($s->metadata['stage'] ?? null, [self::STAGE_TEACHER, self::STAGE_COSIGN], true)
+        );
     }
 
     /** Headcount and score-entry completeness for one quarter (graded assessments x active students). */

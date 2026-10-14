@@ -30,6 +30,8 @@ export function useQuarterApproval(classRecordId) {
 
   const submit = (q, pin) =>
     run('class-records.quarters.approval.submit', { classRecord: classRecordId, q }, { pin }, 'Could not submit this quarter.')
+  const coSign = (q, pin) =>
+    run('class-records.quarters.approval.co-sign', { classRecord: classRecordId, q }, { pin }, 'Could not sign this quarter.')
   const approve = (approvalId, pin) =>
     run('class-records.quarters.approval.approve', { approval: approvalId }, { pin }, 'Could not sign this approval.')
   const returnTo = (approvalId, reason) =>
@@ -44,5 +46,5 @@ export function useQuarterApproval(classRecordId) {
   const reassign = (approvalId, stage, userId) =>
     run('class-records.quarters.approval.reassign', { approval: approvalId }, { stage, user_id: userId }, 'Could not reassign the approver.')
 
-  return { busy, error, submit, approve, returnTo, cancel, requestUnlock, emergencyUnlock, reassign }
+  return { busy, error, submit, coSign, approve, returnTo, cancel, requestUnlock, emergencyUnlock, reassign }
 }

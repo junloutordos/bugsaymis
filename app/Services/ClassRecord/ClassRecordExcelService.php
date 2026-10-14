@@ -690,25 +690,32 @@ class ClassRecordExcelService
         $bold("F{$row}");
 
         $nameRow = $row + 2;
+        $lastRow = $nameRow + 6;
         foreach ($footer['signatories'] as $s) {
             $c = $cols[$s['key']];
-            $ws->setCellValue("{$c}{$nameRow}", $s['name']);
-            $bold("{$c}{$nameRow}");
-            $ws->setCellValue($c.($nameRow + 1), $s['position']);
-            $r = $nameRow + 2;
-            if ($s['signed']) {
-                $ws->setCellValue("{$c}{$r}", 'Digitally signed'.(($when = \App\Services\DigitalSignatureService::formatSignedAt($s['signed_at_raw'] ?? null)) ? ' · '.$when : ''));
-                $r++;
-            } elseif (! empty($s['pending'])) {
-                $ws->setCellValue("{$c}{$r}", 'Pending approval');
-                $r++;
+            // Shared record: every teacher prints, stacked in the "Prepared by" column, then the stage dates.
+            $people = ! empty($s['teachers']) ? $s['teachers'] : [$s];
+            $r = $nameRow;
+            foreach ($people as $p) {
+                $ws->setCellValue("{$c}{$r}", $p['name']);
+                $bold("{$c}{$r}");
+                $ws->setCellValue($c.($r + 1), $p['position']);
+                $r += 2;
+                if ($p['signed']) {
+                    $ws->setCellValue("{$c}{$r}", 'Digitally signed'.(($when = \App\Services\DigitalSignatureService::formatSignedAt($p['signed_at_raw'] ?? null)) ? ' · '.$when : ''));
+                    $r++;
+                } elseif (! empty($s['pending']) && count($people) === 1) {
+                    $ws->setCellValue("{$c}{$r}", 'Pending approval');
+                    $r++;
+                }
             }
             foreach ($s['dates'] as $d) {
                 $ws->setCellValue("{$c}{$r}", trim($d['label'].' '.$d['value']));
                 $r++;
             }
+            $lastRow = max($lastRow, $r + 1);
         }
-        $row = $nameRow + 7;
+        $row = $lastRow;
 
         if ($footer['has_signature']) {
             $ws->setCellValue("B{$row}", 'Verify authenticity: '.$footer['verify_url']);

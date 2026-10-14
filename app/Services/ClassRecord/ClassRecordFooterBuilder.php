@@ -75,14 +75,16 @@ class ClassRecordFooterBuilder
     private function fromApproval(ClassRecord $record, Approval $a): array
     {
         $teacher = $record->teacher_id ? User::find($record->teacher_id) : null;
-        $sigs = DigitalSignature::where('signable_type', Approval::class)->where('signable_id', $a->id)
-            ->with('signer')->orderBy('signed_at')->get()
-            ->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
+        $rows = DigitalSignature::where('signable_type', Approval::class)->where('signable_id', $a->id)
+            ->with('signer')->orderBy('signed_at')->get();
+        $sigs = $rows->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
+        $teacherSigs = $rows->filter(fn ($s) => $this->isTeacherStage($s));
         if ($a->legacy_record_signoff) {
             // Stages signed before per-quarter approval live on the record itself; later stages on the approval.
-            $sigs = DigitalSignature::where('signable_type', ClassRecord::class)->where('signable_id', $record->id)
-                ->with('signer')->orderBy('signed_at')->get()
-                ->keyBy(fn ($s) => $s->metadata['stage'] ?? '')
+            $legacy = DigitalSignature::where('signable_type', ClassRecord::class)->where('signable_id', $record->id)
+                ->with('signer')->orderBy('signed_at')->get();
+            $teacherSigs = $legacy->filter(fn ($s) => $this->isTeacherStage($s))->merge($teacherSigs);
+            $sigs = $legacy->keyBy(fn ($s) => $s->metadata['stage'] ?? '')
                 ->toBase()   // Eloquent collections merge by model key; we need the stage keys
                 ->merge($sigs->toBase());
         }
@@ -96,7 +98,7 @@ class ClassRecordFooterBuilder
         $hasAcidaa = $a->acidaa_user_id !== null || $a->acidaa_at !== null;
 
         $signatories = [
-            $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, [
+            $this->preparedRow($record, $teacherSig, $teacher, $teacherSigs, [
                 ['Date submitted:', $a->requested_at],
             ]),
             $this->row('auh', 'Checked by:', $this->signoff->auhPosition($record), $auhSig, $a->auhBy ?? $a->auhUser, [
@@ -127,6 +129,42 @@ class ClassRecordFooterBuilder
         ];
     }
 
+    private function isTeacherStage(DigitalSignature $s): bool
+    {
+        return in_array($s->metadata['stage'] ?? '', [ClassRecordSignoffService::STAGE_TEACHER, QuarterApprovalService::STAGE_COSIGN], true);
+    }
+
+    /**
+     * The "Prepared by" row. On a shared record (PEHM co-teaching) it also carries `teachers`: one block per
+     * teacher on the record, primary first, each with their own signature once they have signed. Records with
+     * a single teacher leave `teachers` empty and print exactly as before.
+     */
+    private function preparedRow(ClassRecord $record, ?DigitalSignature $teacherSig, ?User $teacher, $teacherSigs, array $dates): array
+    {
+        $row = $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, $dates);
+        $row['teachers'] = [];
+
+        $record->loadMissing('coTeachers.subject:id,name');
+        if ($record->coTeachers->isEmpty()) {
+            return $row;
+        }
+
+        $userIds = collect([$record->teacher_id])->merge($record->coTeachers->pluck('user_id'))
+            ->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        $sigByUser = $teacherSigs->filter(fn ($s) => $s->signer_id)->keyBy(fn ($s) => (int) $s->signer_id);
+        // A signer who is not a teacher on the record (an administrator submitting) still prints.
+        $userIds = $userIds->merge($sigByUser->keys()->diff($userIds))->values();
+        $users = User::whereIn('id', $userIds)->get()->keyBy('id');
+
+        foreach ($userIds as $id) {
+            $subjects = $record->coTeachers->where('user_id', $id)->map(fn ($c) => $c->subject?->name)->filter()->unique()->implode(' / ');
+            $position = 'Subject Teacher'.($subjects !== '' ? ' — '.$subjects : '');
+            $row['teachers'][] = $this->row('teacher', 'Prepared by:', $position, $sigByUser->get($id), $users->get($id), []);
+        }
+
+        return $row;
+    }
+
     /** A copy of the record with its record-level sign-off cleared, so fromRecord() prints the blank template. */
     private function blankSignoff(ClassRecord $record): ClassRecord
     {
@@ -147,12 +185,12 @@ class ClassRecordFooterBuilder
         // Always the full teacher row: callers (e.g. the PDF controller) may have eager-loaded a
         // column-restricted `teacher:id,name,position`, which has no office_id or titles.
         $teacher = $record->teacher_id ? User::find($record->teacher_id) : null;
-        $sigs = DigitalSignature::where('signable_type', ClassRecord::class)
+        $recordSigs = DigitalSignature::where('signable_type', ClassRecord::class)
             ->where('signable_id', $record->id)
             ->with('signer')
             ->orderBy('signed_at')
-            ->get()
-            ->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
+            ->get();
+        $sigs = $recordSigs->keyBy(fn ($s) => $s->metadata['stage'] ?? '');
 
         // A stage's signature only counts while the record still stands at that stage. Signature
         // rows are an append-only audit trail, so after a record is reverted to draft the old
@@ -166,7 +204,8 @@ class ClassRecordFooterBuilder
         $cidHolder = $this->signoff->cidChiefFor($record);
 
         $signatories = [
-            $this->row('prepared', 'Prepared by:', 'Subject Teacher', $teacherSig, $teacher, [
+            $this->preparedRow($record, $teacherSig, $teacher,
+                $record->submitted_at ? $recordSigs->filter(fn ($s) => $this->isTeacherStage($s)) : collect(), [
                 ['Date submitted:', $record->submitted_at],
             ]),
             $this->row('auh', 'Checked by:', $this->signoff->auhPosition($record), $auhSig, $auhHolder, [

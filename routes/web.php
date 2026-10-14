@@ -2847,6 +2847,7 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::post('/class-records/{classRecord}/check-auh', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'checkAsUnitHead'])->name('class-records.check-auh');
     Route::post('/class-records/{classRecord}/check-acidaa', [\App\Http\Controllers\ClassRecord\ClassRecordController::class, 'checkAsAcidaa'])->name('class-records.check-acidaa');
     Route::post('/class-records/{classRecord}/quarters/{q}/approval/submit', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'submit'])->name('class-records.quarters.approval.submit');
+    Route::post('/class-records/{classRecord}/quarters/{q}/approval/co-sign', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'coSign'])->name('class-records.quarters.approval.co-sign');
     Route::post('/class-records/{classRecord}/quarters/{q}/approval/request-unlock', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'requestUnlock'])->name('class-records.quarters.approval.request-unlock');
     Route::post('/class-records/{classRecord}/quarters/{q}/approval/emergency-unlock', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'emergencyUnlock'])->name('class-records.quarters.approval.emergency-unlock');
     Route::post('/class-record-approvals/{approval}/approve', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterApprovalController::class, 'approve'])->name('class-records.quarters.approval.approve');

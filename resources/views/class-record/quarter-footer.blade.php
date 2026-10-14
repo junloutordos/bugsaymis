@@ -5,26 +5,50 @@
     $perColumn = (int) max(1, ceil($activities->count() / 2));
     $sigCount = count($footer['signatories']);
     $sigWidth = floor(100 / $sigCount);
+    // Shared records print one signature block per teacher: widen the "Prepared by" column to fit them.
+    $teacherCount = max(1, count($footer['signatories'][0]['teachers'] ?? []));
+    $preparedWidth = $teacherCount > 1 ? min(55, (int) round($sigWidth * (1 + 0.8 * ($teacherCount - 1)))) : $sigWidth;
+    $otherWidth = $sigCount > 1 ? floor((100 - $preparedWidth) / ($sigCount - 1)) : 100;
 @endphp
 <div style="page-break-inside: avoid; margin-top:10px; font-size:7pt; color:#111;">
     <table style="width:100%; border-collapse:collapse;" autosize="1">
         <tr>
-            <td style="{{ $cell }} width:{{ $sigWidth }}%;"><b>{{ $footer['signatories'][0]['label'] }}</b></td>
-            <td style="{{ $cell }} width:{{ 100 - $sigWidth }}%;" colspan="{{ $sigCount - 1 }}"><b>{{ $footer['signatories'][1]['label'] }}</b></td>
+            <td style="{{ $cell }} width:{{ $preparedWidth }}%;"><b>{{ $footer['signatories'][0]['label'] }}</b></td>
+            <td style="{{ $cell }} width:{{ 100 - $preparedWidth }}%;" colspan="{{ $sigCount - 1 }}"><b>{{ $footer['signatories'][1]['label'] }}</b></td>
         </tr>
         <tr>
             @foreach ($footer['signatories'] as $s)
-                <td style="{{ $cell }} padding-top:2mm; width:{{ $sigWidth }}%;">
-                    @include('partials.signature.signed-image', [
-                        'image'     => $s['signature_uri'],
-                        'signed'    => (bool) $s['signed'],
-                        'signedAt'  => $s['signed_at_raw'] ?? null,
-                        'boxHeight' => '18mm',
-                        'imgHeight' => '15mm',
-                        'imgWidth'  => '34mm',
-                    ])
-                    <div style="font-weight:bold; text-transform:uppercase;">{{ $s['name'] ?: ' ' }}</div>
-                    <div>{{ $s['position'] }}</div>
+                @php $blocks = $s['teachers'] ?? []; @endphp
+                <td style="{{ $cell }} padding-top:2mm; width:{{ $s['key'] === 'prepared' ? $preparedWidth : $otherWidth }}%;">
+                    @if (count($blocks) > 1)
+                        <table style="width:100%; border-collapse:collapse;"><tr>
+                            @foreach ($blocks as $t)
+                                <td style="vertical-align:top; padding:0 6px 0 0; width:{{ floor(100 / count($blocks)) }}%;">
+                                    @include('partials.signature.signed-image', [
+                                        'image'     => $t['signature_uri'],
+                                        'signed'    => (bool) $t['signed'],
+                                        'signedAt'  => $t['signed_at_raw'] ?? null,
+                                        'boxHeight' => '18mm',
+                                        'imgHeight' => '15mm',
+                                        'imgWidth'  => '34mm',
+                                    ])
+                                    <div style="font-weight:bold; text-transform:uppercase;">{{ $t['name'] ?: ' ' }}</div>
+                                    <div>{{ $t['position'] }}</div>
+                                </td>
+                            @endforeach
+                        </tr></table>
+                    @else
+                        @include('partials.signature.signed-image', [
+                            'image'     => $s['signature_uri'],
+                            'signed'    => (bool) $s['signed'],
+                            'signedAt'  => $s['signed_at_raw'] ?? null,
+                            'boxHeight' => '18mm',
+                            'imgHeight' => '15mm',
+                            'imgWidth'  => '34mm',
+                        ])
+                        <div style="font-weight:bold; text-transform:uppercase;">{{ $s['name'] ?: ' ' }}</div>
+                        <div>{{ $s['position'] }}</div>
+                    @endif
                     @if (! $s['signed'] && ! empty($s['pending']))
                         <div style="font-size:6pt; color:#444;">Pending approval</div>
                     @endif

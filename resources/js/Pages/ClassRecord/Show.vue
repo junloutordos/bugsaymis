@@ -1134,6 +1134,7 @@ const unlockMode = ref('request')
 const showReturnModal = ref(false)
 const showReassignModal = ref(false)
 const approvePin = ref({ show: false, loading: false, error: '' })
+const cosignPin = ref({ show: false, loading: false, error: '' })
 
 // Later quarters that are locked reopen together with this one (server enforces the same rule).
 const alsoReopens = computed(() =>
@@ -1188,6 +1189,18 @@ async function confirmUnlock({ reason, pin }) {
     ? await approval.emergencyUnlock(q, reason, pin)
     : await approval.requestUnlock(q, reason, pin)
   if (done) showUnlockModal.value = false
+}
+
+function openCoSign() {
+  cosignPin.value = { show: true, loading: false, error: '' }
+}
+
+async function confirmCoSign(pin) {
+  cosignPin.value.loading = true
+  const done = await approval.coSign(activeQuarter.value, pin)
+  cosignPin.value.loading = false
+  if (done) cosignPin.value.show = false
+  else cosignPin.value.error = approval.error.value
 }
 
 function openApprove() {
@@ -1449,6 +1462,7 @@ async function saveQuarterOption() {
           @request-unlock="openUnlock('request')"
           @emergency-unlock="openUnlock('emergency')"
           @approve="openApprove"
+          @co-sign="openCoSign"
           @return="openReturn"
           @reassign="openReassign" />
         <!-- Quarter export buttons -->
@@ -2083,6 +2097,17 @@ async function saveQuarterOption() {
     confirm-label="Sign and approve"
     @confirm="confirmApprove"
     @cancel="approvePin.show = false"
+  />
+
+  <!-- Co-sign as a teacher on a shared record -->
+  <DigitalSignaturePin
+    :show="cosignPin.show"
+    :has-pin="panel.has_pin"
+    :loading="cosignPin.loading"
+    :server-error="cosignPin.error"
+    confirm-label="Sign as teacher"
+    @confirm="confirmCoSign"
+    @cancel="cosignPin.show = false"
   />
 
   <SubmitQuarterModal

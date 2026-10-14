@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { LockClosedIcon, LockOpenIcon, PaperAirplaneIcon, ArrowUturnLeftIcon, CheckCircleIcon, XMarkIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
+import { PencilSquareIcon, LockClosedIcon, LockOpenIcon, PaperAirplaneIcon, ArrowUturnLeftIcon, CheckCircleIcon, XMarkIcon, UserPlusIcon } from '@heroicons/vue/24/outline'
 import AppButton from '@/Components/AppButton.vue'
 import QuarterStatusChip from './QuarterStatusChip.vue'
 import ApprovalTimeline from './ApprovalTimeline.vue'
@@ -10,7 +10,7 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false },    // past school year / monitor view without a stage to act on
   verifyUrl: { type: Function, default: null },
 })
-const emit = defineEmits(['submit', 'withdraw', 'request-unlock', 'emergency-unlock', 'approve', 'return', 'reassign'])
+const emit = defineEmits(['submit', 'withdraw', 'request-unlock', 'emergency-unlock', 'approve', 'return', 'reassign', 'co-sign'])
 
 const q = computed(() => props.quarter)
 const inReview = computed(() => ['awaiting_auh', 'awaiting_acidaa', 'awaiting_cid'].includes(q.value.state))
@@ -44,6 +44,9 @@ function dateLabel(iso) {
         <!-- Teacher actions -->
         <AppButton v-if="q.can_submit && !readOnly" size="sm" @click="emit('submit')">
           <PaperAirplaneIcon class="h-3.5 w-3.5" /> Submit Q{{ q.quarter }} for approval
+        </AppButton>
+        <AppButton v-if="q.can_cosign && !readOnly" size="sm" @click="emit('co-sign')">
+          <PencilSquareIcon class="h-3.5 w-3.5" /> Sign as teacher
         </AppButton>
         <AppButton v-if="q.can_cancel" size="sm" variant="secondary" @click="emit('withdraw')">
           <XMarkIcon class="h-3.5 w-3.5" /> Withdraw

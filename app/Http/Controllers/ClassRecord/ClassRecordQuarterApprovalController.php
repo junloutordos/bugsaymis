@@ -28,6 +28,14 @@ class ClassRecordQuarterApprovalController extends Controller
         return $this->out("Quarter {$q} submitted for approval and locked.", $a);
     }
 
+    public function coSign(Request $request, ClassRecord $classRecord, int $q): JsonResponse
+    {
+        $request->validate(['pin' => 'nullable|string']);
+        $a = $this->approvals->coSign($classRecord, $q, Auth::user(), $request->input('pin'));
+
+        return $this->out("Signed as a teacher on Quarter {$q}.", $a);
+    }
+
     public function approve(Request $request, ClassRecordQuarterApproval $approval): JsonResponse
     {
         $request->validate(['pin' => 'nullable|string']);
