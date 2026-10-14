@@ -56,7 +56,7 @@ const props = defineProps({
   isAdmin:            { type: Boolean, default: false },
   isMonitorView:      { type: Boolean, default: false },
   hasPin:             { type: Boolean, default: false },
-  panel:              { type: Object,  default: () => ({ has_pin: false, quarters: {} }) },
+  panel:              { type: Object,  default: () => ({ has_pin: false, signature_uri: null, quarters: {} }) },
   gradingOptions:     { type: Array, default: () => [] },
   stanineLookup:      { type: Array, default: () => [] },
   gradingScheme:      { type: String, default: 'legacy' },
@@ -2094,6 +2094,7 @@ async function saveQuarterOption() {
     :has-pin="panel.has_pin"
     :loading="approvePin.loading"
     :server-error="approvePin.error"
+    :signature-uri="panel.signature_uri"
     confirm-label="Sign and approve"
     @confirm="confirmApprove"
     @cancel="approvePin.show = false"
@@ -2105,6 +2106,7 @@ async function saveQuarterOption() {
     :has-pin="panel.has_pin"
     :loading="cosignPin.loading"
     :server-error="cosignPin.error"
+    :signature-uri="panel.signature_uri"
     confirm-label="Sign as teacher"
     @confirm="confirmCoSign"
     @cancel="cosignPin.show = false"

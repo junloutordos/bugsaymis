@@ -569,7 +569,11 @@ class QuarterApprovalService
             ];
         }
 
-        return ['has_pin' => ! empty($user->signature_pin), 'quarters' => $out];
+        return [
+            'has_pin' => ! empty($user->signature_pin),
+            'signature_uri' => $this->signatures->getSignatureDataUri($user),
+            'quarters' => $out,
+        ];
     }
 
     /** Co-teacher who has not yet signed the quarter's standing submission. */

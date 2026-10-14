@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\ClassRecord\ClassRecordFooterBuilder;
 use App\Services\ClassRecord\QuarterApprovalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\Feature\ClassRecord\Concerns\BuildsClassRecordWorld;
 use Tests\TestCase;
 
@@ -114,6 +115,18 @@ class QuarterApprovalCoTeacherSignTest extends TestCase
         $this->svc->coSign($this->record, 1, $this->health, null);
 
         $this->assertFalse($this->svc->panel($this->record->fresh(), $this->health)['quarters'][1]['can_cosign']);
+    }
+
+    public function test_the_panel_exposes_the_signers_signature_image_for_the_pin_modal(): void
+    {
+        Storage::fake('s3');
+        $this->assertNull($this->svc->panel($this->record->fresh(), $this->primary)['signature_uri']);
+
+        Storage::disk('s3')->put('signatures/primary.png', 'png-bytes');
+        $this->primary->forceFill(['electronic_signature' => 'signatures/primary.png'])->save();
+
+        $uri = $this->svc->panel($this->record->fresh(), $this->primary->fresh())['signature_uri'];
+        $this->assertSame('data:image/png;base64,' . base64_encode('png-bytes'), $uri);
     }
 
     public function test_a_single_teacher_record_keeps_the_original_single_signatory(): void
