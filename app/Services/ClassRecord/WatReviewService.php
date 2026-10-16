@@ -224,6 +224,16 @@ class WatReviewService
         return User::whereIn('id', $ids)->where('status', '<>', 'inactive')->get();
     }
 
+    /** Past a stage's deadline only an Administrator may still act (same as the plotting-deadline rule). */
+    public function assertBeforeDeadline(User $user, Carbon $deadline, string $what): void
+    {
+        abort_if(
+            ! $user->isSuperAdmin() && now()->greaterThan($deadline),
+            422,
+            "The {$what} deadline for this week was {$deadline->format('D, M j, Y \\a\\t g:i A')}. Contact an Administrator to act on it.",
+        );
+    }
+
     // ── Coordinator: comment (opens the revision window) ──────────────────────
 
     public function comment(int $sectionId, int $schoolYearId, string $weekStart, User $user, string $body): WatReview
@@ -232,6 +242,7 @@ class WatReviewService
         $body = trim($body);
         abort_if($body === '', 422, 'Write a comment for the teachers.');
 
+        $this->assertBeforeDeadline($user, WatReview::coordinatorDeadline($weekStart), 'coordinator review');
         $review = $this->ensure($sectionId, $schoolYearId, $weekStart);
         abort_if($review->isLocked(), 409, 'This WAT is already reviewed and locked. It has to be returned before teachers can revise it.');
 
@@ -259,6 +270,7 @@ class WatReviewService
             $this->signatures->assertSigningPin($user, $pin);
         }
 
+        $this->assertBeforeDeadline($user, WatReview::coordinatorDeadline($weekStart), 'coordinator review');
         $review = $this->ensure($sectionId, $schoolYearId, $weekStart);
         abort_if(! in_array($review->status, [WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY], true), 409, 'This WAT was just updated by someone else. Refresh the page.');
 
@@ -293,6 +305,9 @@ class WatReviewService
     {
         $stage = $this->actingStage($r, $user);
         abort_if($stage === null || $stage === self::COORDINATOR, 403, 'You cannot act on this WAT at its current stage.');
+        if ($stage === self::ACIDAA) {
+            $this->assertBeforeDeadline($user, WatReview::acidaaDeadline($r->week_start), 'ACIDAA review');
+        }
         if (! $pinVerified) {
             $this->signatures->assertSigningPin($user, $pin);
         }

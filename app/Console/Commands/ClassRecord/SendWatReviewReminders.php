@@ -20,12 +20,13 @@ use Illuminate\Support\Facades\Cache;
  * Weekly Assessment Tracker review reminders (bell + email).
  *
  *  - Homeroom Coordinators: a section's week is waiting for their review once the Wednesday 12 NN plotting
- *    deadline has passed; it is due Friday 12 NN, and "overdue" reminders continue until they sign it.
+ *    deadline has passed; it is due Thursday 5 PM, and "overdue" reminders continue until they sign it.
  *  - Teachers: while the coordinator has requested revisions on a week they teach in and not yet signed it.
- *  - ACIDAA / CID Chief: signed weeks that have been waiting on them for a day or more.
+ *  - ACIDAA: coordinator-signed weeks, due Friday 12 NN, with "overdue" after. CID Chief: signed weeks waiting a day or more.
  *
- * Meant to run weekdays in the morning and again on Friday just before the 12 NN deadline. Each person gets
- * one digest per run (never one message per section), and at most one per slot (morning run, Friday last call).
+ * Meant to run weekdays in the morning, plus a last call an hour before each deadline (Thursday 16:00 for
+ * coordinators and teachers, Friday 11:00 for the ACIDAA). Each person gets one digest per run (never one
+ * message per section), and at most one per slot.
  */
 class SendWatReviewReminders extends Command
 {
@@ -33,7 +34,7 @@ class SendWatReviewReminders extends Command
 
     protected $signature = 'wat:send-review-reminders {--force : Ignore the once-per-slot guard}';
 
-    protected $description = 'Remind coordinators (Friday 12NN review deadline), teachers (requested revisions) and ACIDAA/CID Chief (waiting signatures) about Weekly Assessment Trackers.';
+    protected $description = 'Remind coordinators (Thursday 5PM review deadline), teachers (requested revisions), ACIDAA (Friday 12NN) and CID Chief (waiting signatures) about Weekly Assessment Trackers.';
 
     public function handle(WatReviewService $reviews, WatNotifier $notifier, AdvisoryScheduleScopeService $advisory): int
     {
@@ -43,16 +44,19 @@ class SendWatReviewReminders extends Command
             return self::SUCCESS;
         }
 
-        $this->remindCoordinators($reviews, $notifier, $advisory, $sy, $term);
-        $this->remindTeachers($reviews, $notifier, $sy);
-        if (! $this->isLastCall()) {
+        // Thursday last call (16:00) is for coordinators and teachers; Friday last call (11:00) is for the ACIDAA.
+        if (! $this->isLastCall() || ! now()->isFriday()) {
+            $this->remindCoordinators($reviews, $notifier, $advisory, $sy, $term);
+            $this->remindTeachers($reviews, $notifier, $sy);
+        }
+        if (! $this->isLastCall() || now()->isFriday()) {
             $this->remindApprovers($notifier);
         }
 
         return self::SUCCESS;
     }
 
-    /** The Friday 11:00 run: one hour before the deadline, for coordinators and teachers only. */
+    /** The Thursday 16:00 / Friday 11:00 runs: one hour before a deadline. */
     private function isLastCall(): bool
     {
         return now()->hour >= 10;
@@ -115,7 +119,7 @@ class SendWatReviewReminders extends Command
 
                 $digests[$coordinatorId]['items'][] = [
                     'label' => "Grade {$section->levelid} {$section->sectionname} · week of {$label}",
-                    'note' => ($overdue ? 'Overdue since ' : 'Due ').$deadline->format('D, M j').' · 12:00 NN'
+                    'note' => ($overdue ? 'Overdue since ' : 'Due ').$deadline->format('D, M j').' · 5:00 PM'
                         .($review?->status === WatReview::STATUS_IN_REVIEW ? ' (revisions requested)' : ''),
                 ];
                 $digests[$coordinatorId]['overdue'] = ($digests[$coordinatorId]['overdue'] ?? false) || $overdue;
@@ -132,11 +136,11 @@ class SendWatReviewReminders extends Command
                 $user,
                 $digest['items'],
                 $digest['overdue']
-                    ? "{$n} Weekly Assessment Tracker".($n === 1 ? ' is' : 's are').' past the Friday review deadline'
+                    ? "{$n} Weekly Assessment Tracker".($n === 1 ? ' is' : 's are').' past the Thursday review deadline'
                     : "{$n} Weekly Assessment Tracker".($n === 1 ? '' : 's').' waiting for your review',
                 ($digest['overdue']
-                    ? 'The Friday 12:00 NN deadline for your Homeroom Coordinator review has passed for the week(s) below.'
-                    : 'Review and sign the week(s) below by Friday 12:00 NN. Once you sign, teachers can no longer modify them and they go to the ACIDAA.'),
+                    ? 'The Thursday 5:00 PM deadline for your Homeroom Coordinator review has passed for the week(s) below.'
+                    : 'Review and sign the week(s) below by Thursday 5:00 PM. Once you sign, teachers can no longer modify them and they go to the ACIDAA.'),
                 route('class-records.wat.index'),
                 $digest['overdue'],
             );
@@ -165,7 +169,7 @@ class SendWatReviewReminders extends Command
             foreach ($reviews->teachers($review->section_id, $sy->id, $review->week_start->toDateString()) as $teacher) {
                 $digests[$teacher->id][] = [
                     'label' => $notifier->label($review),
-                    'note' => 'Revisions requested — update your entries before the coordinator signs (due '.$deadline->format('D, M j').' 12:00 NN)',
+                    'note' => 'Revisions requested — update your entries before the coordinator signs (due '.$deadline->format('D, M j').' 5:00 PM)',
                 ];
             }
         }
@@ -189,31 +193,42 @@ class SendWatReviewReminders extends Command
 
     private function remindApprovers(WatNotifier $notifier): void
     {
-        $digests = [];
+        $digests = [];   // userId => ['items' => [], 'overdue' => bool]
         foreach (WatReview::awaitingApproval()->get() as $review) {
-            $since = $review->status === WatReview::STATUS_ACIDAA_REVIEWED ? ($review->acidaa_at ?? $review->coordinator_at) : $review->coordinator_at;
-            if (! $since || $since->gt(now()->subDays(self::APPROVER_AFTER_DAYS))) {
-                continue;
+            if ($review->status === WatReview::STATUS_COORDINATOR_REVIEWED) {
+                // ACIDAA stage: judged against the Friday 12 NN deadline, from the moment the coordinator signs.
+                $deadline = WatReview::acidaaDeadline($review->week_start);
+                $overdue = now()->greaterThan($deadline);
+                $note = ($overdue ? 'Overdue since ' : 'Due ').$deadline->format('D, M j').' · 12:00 NN';
+            } else {
+                $since = $review->acidaa_at ?? $review->coordinator_at;
+                if (! $since || $since->gt(now()->subDays(self::APPROVER_AFTER_DAYS))) {
+                    continue;
+                }
+                $days = (int) $since->diffInDays(now());
+                $overdue = false;
+                $note = "waiting {$days} day".($days === 1 ? '' : 's');
             }
-            $days = (int) $since->diffInDays(now());
             foreach ($notifier->nextApprovers($review) as $approver) {
-                $digests[$approver->id][] = ['label' => $notifier->label($review), 'note' => "waiting {$days} day".($days === 1 ? '' : 's')];
+                $digests[$approver->id]['items'][] = ['label' => $notifier->label($review), 'note' => $note];
+                $digests[$approver->id]['overdue'] = ($digests[$approver->id]['overdue'] ?? false) || $overdue;
             }
         }
 
-        foreach ($digests as $userId => $items) {
+        foreach ($digests as $userId => $digest) {
             $user = User::find($userId);
             if (! $user || $user->status === 'inactive' || ! $this->shouldSend('approver', $userId)) {
                 continue;
             }
-            $n = count($items);
+            $n = count($digest['items']);
             $notifier->digest(
                 $user,
-                $items,
-                "{$n} Weekly Assessment Tracker".($n === 1 ? '' : 's').' waiting for your signature',
-                'Open the Approvals Inbox to review and sign — you can approve several at once with a single PIN.',
+                $digest['items'],
+                "{$n} Weekly Assessment Tracker".($n === 1 ? '' : 's').($digest['overdue'] ? ' past the review deadline' : ' waiting for your signature'),
+                'Open the Approvals Inbox to review and sign — you can approve several at once with a single PIN.'
+                    .($digest['overdue'] ? ' Past the ACIDAA deadline (Friday 12:00 NN), only an Administrator can still sign.' : ''),
                 route('approvals.inbox'),
-                false,
+                $digest['overdue'],
             );
         }
     }

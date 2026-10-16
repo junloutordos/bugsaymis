@@ -23,7 +23,7 @@ use Tests\TestCase;
  * teacher edit-lock, coordinator-opened revision window, Approvals Inbox wiring and reminders.
  *
  * Calendar used throughout: W = week of Mon 2025-09-15 (plotting deadline Wed 09-10 12:00,
- * coordinator deadline Fri 09-12 12:00); W2 = week of Mon 2025-09-22.
+ * coordinator deadline Thu 09-11 17:00, ACIDAA deadline Fri 09-12 12:00); W2 = week of Mon 2025-09-22.
  */
 class WatReviewWorkflowTest extends TestCase
 {
@@ -332,7 +332,7 @@ class WatReviewWorkflowTest extends TestCase
         $this->assertDatabaseHas('wat_review_comments', ['wat_review_id' => $review->id, 'kind' => 'return', 'cycle' => 1]);
 
         // teachers can edit again, even past the Wednesday cutoff
-        Carbon::setTestNow('2025-09-12 09:00:00');
+        Carbon::setTestNow('2025-09-11 09:00:00');
         $this->save($this->teacher, [['id' => $quizId, 'title' => 'Quiz 1', 'date' => '2025-09-17']])->assertOk();
 
         // the coordinator must sign afresh; only the new cycle's signature counts on the printed form
@@ -479,7 +479,7 @@ class WatReviewWorkflowTest extends TestCase
 
     // ── Reminders ─────────────────────────────────────────────────────────────
 
-    public function test_coordinator_and_teacher_get_a_bell_and_email_reminder_before_the_friday_deadline(): void
+    public function test_coordinator_and_teacher_get_a_bell_and_email_reminder_before_the_thursday_deadline(): void
     {
         $this->plotQuizInW();
         Carbon::setTestNow('2025-09-11 07:00:00');   // Thursday morning: W awaits the coordinator
@@ -500,15 +500,17 @@ class WatReviewWorkflowTest extends TestCase
         $this->assertCount(1, $this->coordinator->fresh()->notifications);
     }
 
-    public function test_reminders_turn_overdue_after_friday_noon_and_stop_once_the_week_is_signed(): void
+    public function test_reminders_turn_overdue_after_thursday_5pm_and_stop_once_the_week_is_signed(): void
     {
         $this->plotQuizInW();
-        Carbon::setTestNow('2025-09-12 13:00:00');   // Friday after 12NN
+        Carbon::setTestNow('2025-09-11 18:00:00');   // Thursday after 5 PM
 
         $this->artisan('wat:send-review-reminders')->assertSuccessful();
         Mail::assertQueued(WatNoticeMail::class, fn ($m) => $m->recipient->is($this->coordinator) && str_starts_with($m->mailSubject, 'Overdue'));
 
+        Carbon::setTestNow('2025-09-11 16:00:00');   // an Administrator-free sign inside the window
         $this->coordinatorSigns();
+        Carbon::setTestNow('2025-09-11 18:00:00');
         $this->coordinator->notifications()->delete();
         $this->artisan('wat:send-review-reminders --force')->assertSuccessful();
         $this->assertCount(0, $this->coordinator->fresh()->notifications);
@@ -525,5 +527,45 @@ class WatReviewWorkflowTest extends TestCase
         $this->artisan('wat:send-review-reminders')->assertSuccessful();
 
         $this->assertCount(1, $this->acidaa->fresh()->notifications);
+    }
+
+    // ── Deadline enforcement ──────────────────────────────────────────────────
+
+    public function test_coordinator_cannot_sign_or_comment_after_thursday_5pm_but_an_administrator_can(): void
+    {
+        $this->plotQuizInW();
+        Carbon::setTestNow('2025-09-11 17:01:00');
+
+        $this->coordinatorSigns()->assertStatus(422);
+        $this->actingAs($this->coordinator)->post('/class-records/wat/comment', ['section_id' => $this->section->id, 'week_start' => self::W, 'body' => 'Late.'])->assertStatus(422);
+        $this->assertNotSame(WatReview::STATUS_COORDINATOR_REVIEWED, WatReview::first()?->status);
+
+        $this->actingAs($this->superAdmin())->post('/class-records/wat/coordinator-review', ['section_id' => $this->section->id, 'week_start' => self::W])->assertRedirect();
+    }
+
+    public function test_coordinator_can_still_sign_right_before_thursday_5pm(): void
+    {
+        $this->plotQuizInW();
+        Carbon::setTestNow('2025-09-11 16:59:00');
+
+        $this->coordinatorSigns()->assertRedirect();
+        $this->assertSame(WatReview::STATUS_COORDINATOR_REVIEWED, $this->review()->status);
+    }
+
+    public function test_acidaa_cannot_sign_after_friday_noon(): void
+    {
+        $this->plotQuizInW();
+        $this->coordinatorSigns();
+        $review = $this->review();
+
+        Carbon::setTestNow('2025-09-12 12:01:00');
+        $this->actingAs($this->acidaa)->post("/inbox/wat_reviews/{$review->id}/approve", [])->assertStatus(422);
+        $this->assertSame(WatReview::STATUS_COORDINATOR_REVIEWED, $review->fresh()->status);
+    }
+
+    public function test_deadlines_are_thursday_5pm_and_friday_noon_before_the_week(): void
+    {
+        $this->assertSame('2025-09-11 17:00:00', WatReview::coordinatorDeadline('2025-09-17')->toDateTimeString());
+        $this->assertSame('2025-09-12 12:00:00', WatReview::acidaaDeadline('2025-09-15')->toDateTimeString());
     }
 }

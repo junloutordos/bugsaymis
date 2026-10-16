@@ -884,7 +884,9 @@ class ApprovalInboxService
             'summary' => "{$sectionLabel} · Week of {$weekLabel}",
             'view_url' => route('class-records.wat.print', ['section' => $r->section_id, 'week' => $week->toDateString()]),
             'detail_url' => route('approvals.wat-detail', $r->id),
-            'overdue' => $since !== null && $since->lt(now()->subDays(3)),
+            'overdue' => $isCid
+                ? ($since !== null && $since->lt(now()->subDays(3)))
+                : now()->greaterThan(WatReview::acidaaDeadline($week)),
             'wat' => [
                 'section_label' => $sectionLabel,
                 'week_start' => $week->toDateString(),

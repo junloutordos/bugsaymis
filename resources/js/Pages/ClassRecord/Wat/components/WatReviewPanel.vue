@@ -34,15 +34,19 @@ function ago(iso) {
 }
 
 // ── Deadline chip ────────────────────────────────────────────────────────────
+const fmtDeadline = iso => new Date(iso).toLocaleString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const deadline = computed(() => {
-  const d = wf.value.deadline
+  // Once the coordinator has signed, the clock that matters is the ACIDAA's.
+  const awaitingAcidaa = wf.value.status === 'coordinator_reviewed'
+  const d = awaitingAcidaa ? wf.value.acidaa_deadline : wf.value.deadline
+  const who = awaitingAcidaa ? 'ACIDAA review' : 'Coordinator review'
   const at = new Date(d.at)
-  const label = `${fmtDate(d.at)} · 12:00 NN`
-  if (wf.value.locked) return { tone: 'emerald', text: 'Reviewed by the coordinator', icon: CheckBadgeIcon }
-  if (d.overdue) return { tone: 'rose', text: `Overdue — was due ${label}`, icon: ExclamationTriangleIcon }
+  const label = fmtDeadline(d.at)
+  if (wf.value.locked && !awaitingAcidaa) return { tone: 'emerald', text: wf.value.status === 'approved' ? 'Approved' : 'Signed by the coordinator', icon: CheckBadgeIcon }
+  if (d.overdue) return { tone: 'rose', text: `Overdue — ${who} was due ${label}`, icon: ExclamationTriangleIcon }
   const hours = (at.getTime() - Date.now()) / 3600000
   if (hours <= 24) return { tone: 'amber', text: `Due in ${Math.max(1, Math.round(hours))}h — ${label}`, icon: ClockIcon }
-  return { tone: 'indigo', text: `Coordinator review due ${label}`, icon: ClockIcon }
+  return { tone: 'indigo', text: `${who} due ${label}`, icon: ClockIcon }
 })
 const chipTone = {
   emerald: 'bg-emerald-400/20 text-emerald-50 ring-emerald-300/40',
@@ -117,9 +121,7 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
   <section class="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm ring-1 ring-slate-900/[0.02]">
 
     <!-- Header band -->
-    <header class="relative overflow-hidden bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 px-5 py-4 text-white">
-      <span class="pointer-events-none absolute -right-10 -top-14 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-      <span class="pointer-events-none absolute -bottom-16 left-1/3 h-32 w-32 rounded-full bg-fuchsia-400/20 blur-2xl" />
+    <header class="relative overflow-hidden bg-indigo-600 px-5 py-4 text-white">
       <div class="relative flex flex-wrap items-center gap-x-4 gap-y-2">
         <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
           <ShieldCheckIcon class="h-5 w-5" />
@@ -149,6 +151,10 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
       <div v-else-if="wf.revision_window" class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
         <SparklesIcon class="mt-0.5 h-4 w-4 shrink-0" />
         <span><strong>Revisions requested.</strong> Teachers can change dates and update entries for this week — even past the Wednesday cutoff — until the coordinator marks it reviewed.</span>
+      </div>
+      <div v-if="wf.stage === 'coordinator' && !wf.locked && wf.deadline.overdue && !wf.can_sign" class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+        <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />
+        <span><strong>Coordinator deadline passed.</strong> Reviews and comments closed on {{ fmtDeadline(wf.deadline.at) }}. Contact an Administrator to sign this week.</span>
       </div>
       <div v-if="showReturned" class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
         <ArrowUturnLeftIcon class="mt-0.5 h-4 w-4 shrink-0" />
@@ -225,10 +231,9 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
             Happy with this week's plot? Sign it as <strong class="text-slate-800">reviewed</strong>. Your e-signature goes on the printed WAT, teachers are locked out, and it moves to the ACIDAA.
           </p>
           <button type="button"
-            class="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition hover:shadow-xl hover:shadow-indigo-600/40 active:scale-[0.99]"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99]"
             @click="signMode = 'one'">
-            <span class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-            <CheckBadgeIcon class="relative h-5 w-5" /> <span class="relative">Mark reviewed &amp; sign</span>
+            <CheckBadgeIcon class="h-5 w-5" /> Mark reviewed &amp; sign
           </button>
           <button v-if="wf.batch.count > 1" type="button"
             class="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 active:scale-[0.99]"

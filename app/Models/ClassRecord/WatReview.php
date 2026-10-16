@@ -69,8 +69,14 @@ class WatReview extends Model
         return in_array($this->status, self::OPEN_STATUSES, true);
     }
 
-    /** Friday 12:00 NN before the Monday of the week — the Homeroom Coordinator's review deadline. */
+    /** Thursday 5:00 PM before the Monday of the week — the Homeroom Coordinator's review deadline. */
     public static function coordinatorDeadline(string|Carbon $weekStart): Carbon
+    {
+        return Carbon::parse($weekStart)->startOfWeek(Carbon::MONDAY)->subDays(4)->setTime(17, 0, 0);
+    }
+
+    /** Friday 12:00 NN before the Monday of the week — the ACIDAA's review deadline. */
+    public static function acidaaDeadline(string|Carbon $weekStart): Carbon
     {
         return Carbon::parse($weekStart)->startOfWeek(Carbon::MONDAY)->subDays(3)->setTime(12, 0, 0);
     }

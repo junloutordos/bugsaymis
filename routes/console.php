@@ -37,10 +37,11 @@ Schedule::command('teacher-eval:send-reminders')->dailyAt('06:30')->withoutOverl
 Schedule::command('class-records:send-approval-reminders')->dailyAt('06:45')->withoutOverlapping(); // class record approvals; Monitor shows the last run
 Schedule::command('class-records:send-character-rating-reminders')->dailyAt('06:50')->withoutOverlapping(); // CIM 4.6 character rating nudges
 
-// ── Weekly Assessment Tracker review reminders (bell + email): coordinators (Friday 12NN review deadline),
-//    teachers with requested revisions, ACIDAA/CID Chief waiting signatures. Weekdays 07:00, plus a last call
-//    Friday 11:00 — one hour before the deadline. ─────────────────────────────────────────────────────────
+// ── Weekly Assessment Tracker review reminders (bell + email): coordinators (Thursday 5PM review deadline), ACIDAA (Friday 12NN),
+//    teachers with requested revisions, ACIDAA/CID Chief waiting signatures. Weekdays 07:00, plus last calls
+//    Thursday 16:00 (coordinators) and Friday 11:00 (ACIDAA) — one hour before each deadline. ─────────────────────────────────────────────────────────
 Schedule::command('wat:send-review-reminders')->weekdays()->at('07:00')->withoutOverlapping();
+Schedule::command('wat:send-review-reminders')->thursdays()->at('16:00')->withoutOverlapping();
 Schedule::command('wat:send-review-reminders')->fridays()->at('11:00')->withoutOverlapping();
 
 // ── Backup recency check: was a backup uploaded to Drive in the last 25h? ─
