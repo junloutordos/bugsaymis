@@ -104,6 +104,61 @@ class ClassRecordSectionTransferTest extends TestCase
         $this->assertDatabaseHas('class_record_scores', ['class_record_student_id' => $scored->id, 'score' => 5]);
     }
 
+    public function test_move_student_scores_gives_every_score_to_the_other_student_including_locked_quarters(): void
+    {
+        Storage::fake('s3');
+        $princess = $this->makeStudent('PRINCESS JANERICH');
+        $daffodilRecord = $this->record($this->daffodil, 'SS2');
+        $q1 = $this->rosterRow($daffodilRecord, 1, locked: true);
+        $q2 = $this->rosterRow($daffodilRecord, 2);
+        $this->scoreFor($q1, 8);
+        $this->scoreFor($q2, 6);
+        $sunflowerRow = $this->rosterRow($this->record($this->sunflower, 'SS2'), 1);
+        $this->scoreFor($sunflowerRow, 9);
+        StudentEnrollment::create(['student_id' => $princess, 'school_year_id' => $this->sy->id, 'section_id' => $this->daffodil->id, 'grade_level' => 8, 'enrollment_type' => 'new', 'status' => 'enrolled', 'enrollment_date' => '2026-08-06']);
+        $args = ['--from' => $this->studentId, '--to' => $princess, '--records' => (string) $daffodilRecord->id];
+
+        $this->artisan('class-records:move-student-scores', $args)->assertSuccessful();
+        $this->assertTrue($q1->fresh()->is_active, 'dry run writes nothing');
+
+        $this->artisan('class-records:move-student-scores', $args + ['--apply' => true])->assertSuccessful();
+
+        foreach ([$q1, $q2] as $row) {
+            $theirs = ClassRecordStudent::where('class_record_quarter_id', $row->class_record_quarter_id)->where('student_id', $princess)->firstOrFail();
+            $this->assertTrue($theirs->is_active);
+            $this->assertSame((int) $row->sequence_number, (int) $theirs->sequence_number);
+            $this->assertSame(1, ClassRecordScore::where('class_record_student_id', $theirs->id)->count());
+            $this->assertSame(0, ClassRecordScore::where('class_record_student_id', $row->id)->count());
+            $this->assertFalse($row->fresh()->is_active);
+        }
+        $this->assertSame(1, ClassRecordScore::where('class_record_student_id', $sunflowerRow->id)->count(), 'the other section is untouched');
+        $this->assertNotEmpty(Storage::disk('s3')->allFiles('backups'));
+    }
+
+    public function test_move_student_scores_aborts_when_the_target_already_has_a_score_on_the_same_assessment(): void
+    {
+        Storage::fake('s3');
+        $princess = $this->makeStudent('PRINCESS JANERICH');
+        StudentEnrollment::create(['student_id' => $princess, 'school_year_id' => $this->sy->id, 'section_id' => $this->daffodil->id, 'grade_level' => 8, 'enrollment_type' => 'new', 'status' => 'enrolled', 'enrollment_date' => '2026-08-06']);
+        $record = $this->record($this->daffodil, 'SS2');
+        $from = $this->rosterRow($record, 1);
+        $quarterId = $from->class_record_quarter_id;
+        $this->scoreFor($from, 8);
+        $assessmentId = ClassRecordScore::where('class_record_student_id', $from->id)->value('class_record_assessment_id');
+        $to = ClassRecordStudent::create(['class_record_quarter_id' => $quarterId, 'student_id' => $princess, 'family_name' => 'BANTILAN', 'given_name' => 'PRINCESS JANERICH', 'sex' => 'F', 'is_active' => true, 'sequence_number' => 2]);
+        ClassRecordScore::create(['class_record_student_id' => $to->id, 'class_record_assessment_id' => $assessmentId, 'score' => 3]);
+
+        $this->artisan('class-records:move-student-scores', ['--from' => $this->studentId, '--to' => $princess, '--records' => (string) $record->id, '--apply' => true])->assertFailed();
+
+        $this->assertTrue($from->fresh()->is_active);
+        $this->assertSame(1, ClassRecordScore::where('class_record_student_id', $from->id)->count());
+    }
+
+    private function makeStudent(string $firstName): int
+    {
+        return DB::table('students')->insertGetId(['lastname' => 'BANTILAN', 'firstname' => $firstName, 'sex' => 'Female', 'status' => 'active']);
+    }
+
     private function section(string $name, int $grade = 8): Section
     {
         return Section::create(['levelid' => $grade, 'sectionname' => $name, 'syid' => $this->sy->id, 'school_year_id' => $this->sy->id, 'capacity' => 30, 'is_active' => true]);
