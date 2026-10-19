@@ -10,6 +10,7 @@ use App\Models\ClassRecord\GradingOption;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ResequenceStudentsCommandTest extends TestCase
@@ -50,7 +51,8 @@ class ResequenceStudentsCommandTest extends TestCase
             'sequence_number' => 4, 'is_active' => false,
         ]);
 
-        $this->artisan(ResequenceStudents::class)->assertSuccessful();
+        Storage::fake('s3');
+        $this->artisan(ResequenceStudents::class, ['--apply' => true])->assertSuccessful();
 
         $this->assertSame(1, $alpha->fresh()->sequence_number);
         $this->assertSame(2, $mid->fresh()->sequence_number);

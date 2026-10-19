@@ -615,8 +615,12 @@ class ClassRecordRosterTest extends TestCase
         $this->artisan('class-record:resequence-students')->assertSuccessful();
         $this->assertSame(1, $late->fresh()->sequence_number);
 
+        \Illuminate\Support\Facades\Storage::fake('s3');
         $this->artisan('class-record:resequence-students', ['--apply' => true])->assertSuccessful();
         $this->assertSame(1, $first->fresh()->sequence_number);
+        $backups = \Illuminate\Support\Facades\Storage::disk('s3')->files('backups');
+        $this->assertCount(1, $backups);
+        $this->assertSame([1, 2], collect(json_decode(\Illuminate\Support\Facades\Storage::disk('s3')->get($backups[0]), true))->pluck('sequence_number')->sort()->values()->all());
         $this->assertSame(2, $late->fresh()->sequence_number);
     }
 

@@ -5,6 +5,7 @@ namespace App\Console\Commands\ClassRecord;
 use App\Services\ClassRecord\ClassRecordRosterService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ResequenceStudents extends Command
 {
@@ -30,6 +31,17 @@ class ResequenceStudents extends Command
         }
 
         $quarterIds = $query->pluck('crs.class_record_quarter_id');
+
+        if ($apply) {
+            $key = 'backups/class-record-resequence-'.now()->format('Ymd-His').'.json';
+            Storage::disk('s3')->put($key, json_encode(
+                DB::table('class_record_students')
+                    ->whereIn('class_record_quarter_id', $quarterIds)
+                    ->where('is_active', true)
+                    ->get(['id', 'class_record_quarter_id', 'sequence_number']),
+            ));
+            $this->info("Backup written to s3://{$key}");
+        }
 
         $updated = 0;
         $rostersChanged = 0;
