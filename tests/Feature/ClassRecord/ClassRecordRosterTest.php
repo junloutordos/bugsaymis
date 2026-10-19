@@ -554,6 +554,72 @@ class ClassRecordRosterTest extends TestCase
         $this->assertNull($orphanRecord->fresh()->section_id);
     }
 
+    public function test_late_added_student_is_slotted_alphabetically_by_the_server(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $section = $this->section($schoolYear, 11, 'Electron');
+        $subject = $this->subject($schoolYear, 'SCI-CORE-11', 'Science Core 11', 'science_core', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, null);
+        $ana = $this->enrolledStudent($schoolYear, $section, 11, 'ALPHA', 'ANA');
+        $cy = $this->enrolledStudent($schoolYear, $section, 11, 'GAMMA', 'CY');
+        $ben = $this->enrolledStudent($schoolYear, $section, 11, 'BETA', 'BEN');
+        $quarter = ClassRecordQuarter::create(['class_record_id' => $record->id, 'quarter' => 1, 'is_locked' => false]);
+        $rowAna = ClassRecordStudent::create(['class_record_quarter_id' => $quarter->id, 'student_id' => $ana, 'family_name' => 'ALPHA', 'given_name' => 'ANA', 'sex' => 'F', 'sequence_number' => 1, 'is_active' => true]);
+        $rowCy = ClassRecordStudent::create(['class_record_quarter_id' => $quarter->id, 'student_id' => $cy, 'family_name' => 'GAMMA', 'given_name' => 'CY', 'sex' => 'M', 'sequence_number' => 2, 'is_active' => true]);
+
+        // A stale client sends the late student last with the next number.
+        $this->actingAs($teacher)
+            ->postJson(route('class-records.students.upsert', ['classRecord' => $record->id, 'q' => 1]), [
+                'students' => [
+                    ['id' => $rowAna->id, 'student_id' => $ana, 'family_name' => 'ALPHA', 'given_name' => 'ANA', 'sex' => 'F', 'sequence_number' => 1],
+                    ['id' => $rowCy->id, 'student_id' => $cy, 'family_name' => 'GAMMA', 'given_name' => 'CY', 'sex' => 'M', 'sequence_number' => 2],
+                    ['id' => null, 'student_id' => $ben, 'family_name' => 'BETA', 'given_name' => 'BEN', 'sex' => 'M', 'sequence_number' => 3],
+                ],
+            ])
+            ->assertOk();
+
+        $this->assertEqualsCanonicalizing(
+            ['ALPHA' => 1, 'BETA' => 2, 'GAMMA' => 3],
+            ClassRecordStudent::where('class_record_quarter_id', $quarter->id)->pluck('sequence_number', 'family_name')->all(),
+        );
+    }
+
+    public function test_resequence_orders_ties_and_gaps_alphabetically_and_skips_inactive_rows(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $subject = $this->subject($schoolYear, 'SCI-CORE-11', 'Science Core 11', 'science_core', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, null);
+        $quarter = ClassRecordQuarter::create(['class_record_id' => $record->id, 'quarter' => 1, 'is_locked' => true]);
+        foreach ([['ZED', 'A', 5, true], ['ABAD', 'B', 5, true], ['MORA', 'C', 9, true], ['OLD', 'D', 1, false]] as [$family, $given, $seq, $active]) {
+            ClassRecordStudent::create(['class_record_quarter_id' => $quarter->id, 'family_name' => $family, 'given_name' => $given, 'sex' => 'M', 'sequence_number' => $seq, 'is_active' => $active]);
+        }
+
+        $changed = app(\App\Services\ClassRecord\ClassRecordRosterService::class)->resequence($quarter->id);
+
+        $this->assertSame(3, $changed);
+        $this->assertEqualsCanonicalizing(
+            ['ABAD' => 1, 'MORA' => 2, 'ZED' => 3, 'OLD' => 1],
+            ClassRecordStudent::where('class_record_quarter_id', $quarter->id)->pluck('sequence_number', 'family_name')->all(),
+        );
+    }
+
+    public function test_resequence_command_is_dry_run_by_default_and_includes_locked_quarters(): void
+    {
+        [$teacher, $schoolYear, $option] = $this->baseRecords();
+        $subject = $this->subject($schoolYear, 'SCI-CORE-11', 'Science Core 11', 'science_core', 11);
+        $record = $this->classRecord($teacher, $schoolYear, $option, $subject, null);
+        $quarter = ClassRecordQuarter::create(['class_record_id' => $record->id, 'quarter' => 1, 'is_locked' => true]);
+        $late = ClassRecordStudent::create(['class_record_quarter_id' => $quarter->id, 'family_name' => 'ZED', 'given_name' => 'A', 'sex' => 'M', 'sequence_number' => 1, 'is_active' => true]);
+        $first = ClassRecordStudent::create(['class_record_quarter_id' => $quarter->id, 'family_name' => 'ABAD', 'given_name' => 'B', 'sex' => 'M', 'sequence_number' => 2, 'is_active' => true]);
+
+        $this->artisan('class-record:resequence-students')->assertSuccessful();
+        $this->assertSame(1, $late->fresh()->sequence_number);
+
+        $this->artisan('class-record:resequence-students', ['--apply' => true])->assertSuccessful();
+        $this->assertSame(1, $first->fresh()->sequence_number);
+        $this->assertSame(2, $late->fresh()->sequence_number);
+    }
+
     private function baseRecords(): array
     {
         $teacher = User::factory()->create(['email_verified_at' => now()]);

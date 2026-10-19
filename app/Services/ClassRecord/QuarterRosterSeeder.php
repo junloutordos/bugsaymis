@@ -71,6 +71,7 @@ class QuarterRosterSeeder
 
             if ($rows) {
                 ClassRecordStudent::insert($rows);
+                app(ClassRecordRosterService::class)->resequence($quarter->id);
             }
 
             return count($rows);

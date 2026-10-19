@@ -128,7 +128,43 @@ class ClassRecordRosterService
             ->where('crq.is_locked', false)
             ->pluck('crs.id');
 
-        return $ids->isEmpty() ? 0 : DB::table('class_record_students')->whereIn('id', $ids)->update(['is_active' => false]);
+        if ($ids->isEmpty()) {
+            return 0;
+        }
+
+        $quarterIds = DB::table('class_record_students')->whereIn('id', $ids)->pluck('class_record_quarter_id')->unique();
+        $count = DB::table('class_record_students')->whereIn('id', $ids)->update(['is_active' => false]);
+        $quarterIds->each(fn ($quarterId) => $this->resequence((int) $quarterId));
+
+        return $count;
+    }
+
+    /**
+     * Renumber a quarter's active roster alphabetically (family name, given name,
+     * middle initial). The server owns the order so every add/move path — late
+     * additions, sibling transfers, score moves, seeding — ends up sorted.
+     * Returns the number of rows whose sequence_number changed.
+     */
+    public function resequence(int $quarterId): int
+    {
+        $rows = DB::table('class_record_students')
+            ->where('class_record_quarter_id', $quarterId)
+            ->where('is_active', true)
+            ->orderBy('family_name')
+            ->orderBy('given_name')
+            ->orderBy('middle_initial')
+            ->orderBy('id')
+            ->get(['id', 'sequence_number']);
+
+        $changed = 0;
+        foreach ($rows as $i => $row) {
+            if ((int) $row->sequence_number !== $i + 1) {
+                DB::table('class_record_students')->where('id', $row->id)->update(['sequence_number' => $i + 1]);
+                $changed++;
+            }
+        }
+
+        return $changed;
     }
 
     public function candidatesQuery(ClassRecord $classRecord): Builder

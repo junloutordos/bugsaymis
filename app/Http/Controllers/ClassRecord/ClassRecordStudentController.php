@@ -180,6 +180,9 @@ class ClassRecordStudentController extends Controller
         $students = ClassRecordStudent::where('class_record_quarter_id', $quarter->id)
             ->where('is_active', true)
             ->orderBy('sequence_number')
+            ->orderBy('family_name')
+            ->orderBy('given_name')
+            ->orderBy('id')
             ->get();
 
         return response()->json($students);
@@ -247,6 +250,9 @@ class ClassRecordStudentController extends Controller
                     'sequence_number' => $nextSeq,
                 ]);
             }
+
+            $this->rosters->resequence($classRecordStudent->class_record_quarter_id);
+            $this->rosters->resequence($targetQuarter->id);
 
             return $row;
         });
@@ -447,6 +453,11 @@ class ClassRecordStudentController extends Controller
             ClassRecordStudent::where('class_record_quarter_id', $quarter->id)
                 ->whereNotIn('id', $keptIds)
                 ->update(['is_active' => false]);
+
+            $this->rosters->resequence($quarter->id);
+            foreach ($saved as $savedRow) {
+                $savedRow->refresh();
+            }
 
             return $saved;
         });

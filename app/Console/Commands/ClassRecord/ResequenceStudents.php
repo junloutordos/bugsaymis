@@ -2,44 +2,67 @@
 
 namespace App\Console\Commands\ClassRecord;
 
-use App\Models\ClassRecord\ClassRecordStudent;
+use App\Services\ClassRecord\ClassRecordRosterService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class ResequenceStudents extends Command
 {
-    protected $signature = 'class-record:resequence-students';
+    protected $signature = 'class-record:resequence-students
+        {--apply : Write the new numbers (default is a dry run)}
+        {--current-sy : Only rosters of the current school year}';
 
-    protected $description = 'One-off backfill: re-number every class record roster\'s sequence_number alphabetically by family name, then given name.';
+    protected $description = 'Re-number every class record roster\'s sequence_number alphabetically by family name, then given name (locked quarters included). Dry run unless --apply.';
 
-    public function handle(): int
+    public function handle(ClassRecordRosterService $rosters): int
     {
-        $quarterIds = ClassRecordStudent::where('is_active', true)
-            ->distinct()
-            ->pluck('class_record_quarter_id');
+        $apply = (bool) $this->option('apply');
 
-        $updated = 0;
+        $query = DB::table('class_record_students as crs')
+            ->where('crs.is_active', true)
+            ->distinct();
 
-        foreach ($quarterIds as $quarterId) {
-            $students = ClassRecordStudent::where('class_record_quarter_id', $quarterId)
-                ->where('is_active', true)
-                ->orderBy('family_name')
-                ->orderBy('given_name')
-                ->get(['id', 'sequence_number']);
-
-            DB::transaction(function () use ($students, &$updated) {
-                foreach ($students as $i => $student) {
-                    $newSequence = $i + 1;
-                    if ($student->sequence_number !== $newSequence) {
-                        $student->update(['sequence_number' => $newSequence]);
-                        $updated++;
-                    }
-                }
-            });
+        if ($this->option('current-sy')) {
+            $query->join('class_record_quarters as q', 'q.id', '=', 'crs.class_record_quarter_id')
+                ->join('class_records as cr', 'cr.id', '=', 'q.class_record_id')
+                ->join('school_years as sy', 'sy.id', '=', 'cr.school_year_id')
+                ->where('sy.is_current', true);
         }
 
-        $this->info("Resequenced {$updated} student row(s) across " . $quarterIds->count() . ' roster(s).');
+        $quarterIds = $query->pluck('crs.class_record_quarter_id');
+
+        $updated = 0;
+        $rostersChanged = 0;
+
+        foreach ($quarterIds as $quarterId) {
+            if ($apply) {
+                $n = DB::transaction(fn () => $rosters->resequence((int) $quarterId));
+            } else {
+                $n = $this->wouldChange((int) $quarterId);
+            }
+
+            if ($n > 0) {
+                $rostersChanged++;
+                $updated += $n;
+            }
+        }
+
+        $this->info(($apply ? 'Resequenced' : 'Would resequence')." {$updated} row(s) in {$rostersChanged} of ".$quarterIds->count().' roster(s).');
+        if (! $apply) {
+            $this->line('Dry run — re-run with --apply to write.');
+        }
 
         return self::SUCCESS;
+    }
+
+    private function wouldChange(int $quarterId): int
+    {
+        return DB::table('class_record_students')
+            ->where('class_record_quarter_id', $quarterId)
+            ->where('is_active', true)
+            ->orderBy('family_name')->orderBy('given_name')->orderBy('middle_initial')->orderBy('id')
+            ->pluck('sequence_number')
+            ->filter(fn ($seq, $i) => (int) $seq !== $i + 1)
+            ->count();
     }
 }

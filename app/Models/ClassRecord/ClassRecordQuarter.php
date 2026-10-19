@@ -58,6 +58,9 @@ class ClassRecordQuarter extends Model
     {
         return $this->hasMany(ClassRecordStudent::class)
             ->where('is_active', true)
-            ->orderBy('sequence_number');
+            ->orderBy('sequence_number')
+            ->orderBy('family_name')
+            ->orderBy('given_name')
+            ->orderBy('id');
     }
 }

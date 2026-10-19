@@ -74,7 +74,12 @@ function canEditCategory(cat) {
 }
 
 const students = computed(() =>
-  [...(props.quarterData?.students ?? [])].sort((a, b) => a.sequence_number - b.sequence_number)
+  [...(props.quarterData?.students ?? [])].sort((a, b) =>
+    (a.sequence_number - b.sequence_number)
+    || String(a.family_name).localeCompare(String(b.family_name))
+    || String(a.given_name).localeCompare(String(b.given_name))
+    || (a.id - b.id)
+  )
 )
 
 function earliestAssessmentDate(assessment) {

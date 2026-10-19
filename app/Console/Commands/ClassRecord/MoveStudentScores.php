@@ -107,6 +107,7 @@ class MoveStudentScores extends Command
                 }
                 DB::table('class_record_scores')->where('class_record_student_id', $src->id)->whereNotNull('score')->update(['class_record_student_id' => $id]);
                 DB::table('class_record_students')->where('id', $src->id)->update(['is_active' => false]);
+                app(\App\Services\ClassRecord\ClassRecordRosterService::class)->resequence((int) $src->class_record_quarter_id);
             }
         });
 
