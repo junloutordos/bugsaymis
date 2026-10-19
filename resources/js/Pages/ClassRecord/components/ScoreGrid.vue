@@ -301,6 +301,18 @@ async function flushSave() {
     }
 
     saveStatus.value = 'error'
+
+    // A 4xx (locked quarter, no edit access, past school year, invalid score…) is a
+    // decision by the server and will not succeed on retry — say why instead of looping.
+    const status = err.response?.status
+    if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      const data = err.response.data
+      const reason = (data?.errors && Object.values(data.errors).flat()[0]) || data?.message
+      saveError.value = `${keysToSave.length} score(s) could not be saved: ${reason || `the server refused the request (HTTP ${status})`}. Your entries are kept on this device.`
+      retryCount.value = 4 // shows "Retry now" once the cause is fixed
+      return
+    }
+
     retryCount.value += 1
     if (retryCount.value <= 3) {
       saveError.value = `Save failed — retrying (attempt ${retryCount.value} of 3)…`
