@@ -186,7 +186,22 @@ async function loadScores() {
     // Restore any unsaved draft left behind by a lost connection, an expired
     // session, or a tab close that happened before the debounced save fired.
     const draft = loadDraftFromStorage()
-    const draftKeys = draft ? Object.keys(draft) : []
+    // Ignore keys for assessments/students no longer in this quarter — otherwise a
+    // stale id makes every save fail and the draft can never clear.
+    const liveAssessments = new Set((props.quarterData?.assessments ?? []).map(a => a.id))
+    const liveStudents = new Set((props.quarterData?.students ?? []).map(st => st.id))
+    const draftKeys = draft
+      ? Object.keys(draft).filter(key => {
+          const [studentId, assessmentId] = key.split('_').map(Number)
+          return liveStudents.has(studentId) && liveAssessments.has(assessmentId)
+        })
+      : []
+    if (draft && draftKeys.length !== Object.keys(draft).length) {
+      try {
+        if (draftKeys.length) localStorage.setItem(draftStorageKey(), JSON.stringify(Object.fromEntries(draftKeys.map(k => [k, draft[k]]))))
+        else localStorage.removeItem(draftStorageKey())
+      } catch { /* best-effort */ }
+    }
     if (draftKeys.length) {
       for (const key of draftKeys) {
         scores.value[key] = draft[key]

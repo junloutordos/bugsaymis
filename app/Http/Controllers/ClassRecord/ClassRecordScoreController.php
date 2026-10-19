@@ -78,10 +78,28 @@ class ClassRecordScoreController extends Controller
 
         $validated = $request->validate([
             'scores'                      => 'required|array|min:1',
-            'scores.*.student_id'         => 'required|integer|exists:class_record_students,id',
-            'scores.*.assessment_id'      => 'required|integer|exists:class_record_assessments,id',
+            'scores.*.student_id'         => 'required|integer',
+            'scores.*.assessment_id'      => 'required|integer',
             'scores.*.score'              => 'nullable|numeric|min:0',
         ]);
+
+        // A browser draft can outlive the rows it points at (assessment removed,
+        // grading option changed, student retired). Drop those entries instead of
+        // letting one dead id reject — and strand — the whole batch.
+        $knownAssessments = ClassRecordAssessment::whereIn('id', collect($validated['scores'])->pluck('assessment_id')->unique())->pluck('id')->flip();
+        $knownStudents    = ClassRecordStudent::whereIn('id', collect($validated['scores'])->pluck('student_id')->unique())->pluck('id')->flip();
+        [$kept, $skipped] = collect($validated['scores'])->partition(
+            fn ($item) => $knownAssessments->has($item['assessment_id']) && $knownStudents->has($item['student_id'])
+        );
+        $validated['scores'] = $kept->values()->all();
+        $skipped = $skipped->values()->all();
+
+        if (empty($validated['scores'])) {
+            return response()->json([
+                'message' => 'No scores saved — the assessments or students no longer exist.',
+                'skipped' => $skipped,
+            ]);
+        }
 
         // Collect assessment max_scores + owning leaf category's subject_id
         // for validation (max_score check, and PEHM subject-scoped gating).
@@ -161,6 +179,7 @@ class ClassRecordScoreController extends Controller
 
         return response()->json([
             'message' => count($rows) . ' score(s) saved.',
+            'skipped' => $skipped,
         ]);
     }
 }
