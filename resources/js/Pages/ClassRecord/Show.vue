@@ -1128,6 +1128,13 @@ const syName = computed(() => props.classRecord.school_year?.name ?? props.class
 const panelQuarter = computed(() => props.panel.quarters?.[activeQuarter.value] ?? null)
 const scoreGridRef = ref(null)
 
+// CSV for the PSHS system: approved quarters only, and only records with a numeric grade.
+const csvExportBlockedReason = computed(() => {
+  if (currentGradingOption.value?.grading_mode === 'compliance') return 'Compliance-graded records have no numeric grade to export.'
+  if (panelQuarter.value?.state !== 'approved') return `Quarter ${activeQuarter.value} must be approved before the CSV can be exported.`
+  return null
+})
+
 const showSubmitModal = ref(false)
 const showUnlockModal = ref(false)
 const unlockMode = ref('request')
@@ -1476,6 +1483,17 @@ async function saveQuarterOption() {
             class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 px-2 py-1 rounded hover:bg-slate-50">
             <ArrowDownTrayIcon class="h-3.5 w-3.5" /> PDF Q{{ activeQuarter }}
           </a>
+          <template v-if="!isMonitorView">
+            <span v-if="csvExportBlockedReason" :title="csvExportBlockedReason"
+              class="inline-flex items-center gap-1.5 text-xs text-slate-300 px-2 py-1 cursor-not-allowed">
+              <ArrowDownTrayIcon class="h-3.5 w-3.5" /> CSV Q{{ activeQuarter }}
+            </span>
+            <a v-else :href="route('class-records.quarters.export-csv', { classRecord: classRecord.id, q: activeQuarter })"
+              title="CSV for the PSHS system"
+              class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-indigo-600 px-2 py-1 rounded hover:bg-slate-50">
+              <ArrowDownTrayIcon class="h-3.5 w-3.5" /> CSV Q{{ activeQuarter }}
+            </a>
+          </template>
           <button type="button" @click="printQuarter"
             class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 px-2 py-1 rounded hover:bg-slate-50">
             <PrinterIcon class="h-3.5 w-3.5" /> Print Q{{ activeQuarter }}

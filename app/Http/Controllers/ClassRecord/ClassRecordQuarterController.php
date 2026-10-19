@@ -10,9 +10,11 @@ use App\Services\ClassRecord\QuarterRosterSeeder;
 use App\Models\ClassRecord\ClassRecordScore;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\StanineLookup;
+use App\Services\ClassRecord\ClassRecordCsvExportService;
 use App\Services\ClassRecord\ClassRecordExcelService;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
 use App\Services\ClassRecord\ClassRecordPdfService;
+use App\Services\ClassRecord\ClassRecordQuarterGradesService;
 use App\Services\ClassRecord\GradeComputationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,8 @@ class ClassRecordQuarterController extends Controller
         private readonly ClassRecordExcelService $excelService,
         private readonly ClassRecordPdfService $pdfService,
         private readonly ClassRecordMonitorScopeService $monitorScope,
+        private readonly ClassRecordQuarterGradesService $quarterGrades,
+        private readonly ClassRecordCsvExportService $csvExport,
     ) {}
 
     private function isAdmin(): bool
@@ -142,149 +146,7 @@ class ClassRecordQuarterController extends Controller
         abort_unless($classRecord->canEdit(Auth::user()), 403);
         abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
 
-        $quarter = ClassRecordQuarter::where('class_record_id', $classRecord->id)
-            ->where('quarter', $q)
-            ->with(['assessments.gradingCategory', 'students.scores'])
-            ->first();
-
-        if (! $quarter) {
-            return response()->json(['students' => []]);
-        }
-
-        // Resolve the grading option in force for THIS quarter (per-quarter
-        // override, else the record default), then compute over its leaves.
-        $optionId = ($quarter->grading_option_id ?? $classRecord->grading_option_id);
-        $gradingOption = GradingOption::with('categories')->find($optionId);
-        $leaves = $gradingOption ? $gradingOption->leafCategories() : collect();
-
-        // Build categories structure for computation service (leaves only)
-        $categories = $leaves->map(function ($cat) use ($quarter) {
-            $assessments = $quarter->assessments
-                ->where('grading_category_id', $cat->id)
-                ->where('is_graded', true)
-                ->sortBy(fn ($assessment) => $assessment->chronologicalSortKey())
-                ->map(fn ($a) => ['id' => $a->id, 'maxScore' => (float) $a->max_score])
-                ->values()
-                ->toArray();
-
-            return [
-                'id' => $cat->id,
-                'code' => $cat->code,
-                'weight' => (float) $cat->weight,
-                'assessments' => $assessments,
-            ];
-        })->toArray();
-
-        // Build student scores (sparse map)
-        $students = $quarter->students->map(function ($student) {
-            $scores = $student->scores->mapWithKeys(fn ($s) => [
-                $s->class_record_assessment_id => $s->score !== null ? (float) $s->score : null,
-            ])->toArray();
-
-            return ['id' => $student->id, 'scores' => $scores];
-        })->toArray();
-
-        $studentMap = $quarter->students->keyBy('id');
-
-        // Compliance-mode subjects (e.g. Values Education) have no numeric
-        // GE/adjectival or running-grade carry-forward at all — each quarter
-        // stands alone as a completion percentage + a pass/fail remark using
-        // the option's own configurable threshold/rule/labels.
-        if ($gradingOption?->isComplianceMode()) {
-            $result = $this->grader->computeFullComplianceClassRecord([
-                'gradingOption' => ['categories' => $categories],
-                'students' => $students,
-                'passThreshold' => $gradingOption->compliance_pass_threshold ?? 0.75,
-                'passLabel' => $gradingOption->compliance_pass_label ?? 'Completed',
-                'failLabel' => $gradingOption->compliance_fail_label ?? 'Not Completed',
-            ]);
-
-            $result['students'] = array_map(function ($s) use ($studentMap) {
-                $model = $studentMap->get($s['studentId']);
-
-                return array_merge($s, [
-                    'familyName' => $model?->family_name,
-                    'givenName' => $model?->given_name,
-                    'middleInitial' => $model?->middle_initial,
-                    'sex' => $model?->sex,
-                    'sequenceNumber' => $model?->sequence_number,
-                    'masterStudentId' => $model?->student_id,
-                ]);
-            }, $result['students']);
-
-            return response()->json(array_merge($result, ['gradingMode' => 'compliance']));
-        }
-
-        // Load previous quarter running grades (Q2-Q4)
-        $previousGrades = [];
-        if ($q > 1) {
-            $prevQuarter = ClassRecordQuarter::where('class_record_id', $classRecord->id)
-                ->where('quarter', $q - 1)
-                ->with('students')
-                ->first();
-
-            if ($prevQuarter) {
-                // We don't store computed grades — re-compute previous quarter to get running grade
-                // For performance, we could cache; for now compute inline
-                $previousByMasterStudent = $this->getPreviousRunningGrades($classRecord, $q - 1);
-                $previousGrades = $quarter->students
-                    ->filter(fn ($student) => $student->student_id !== null)
-                    ->mapWithKeys(fn ($student) => [
-                        $student->id => $previousByMasterStudent[$student->student_id] ?? null,
-                    ])
-                    ->filter(fn ($grade) => $grade !== null)
-                    ->all();
-            }
-        }
-
-        // Load stanine lookup
-        $stanine = StanineLookup::orderByDesc('percentage')->get()->toArray();
-
-        $result = $this->grader->computeFullClassRecord([
-            'quarter' => $q,
-            'gradingOption' => ['categories' => $categories],
-            'students' => $students,
-            'stanineLookup' => $stanine,
-            'gradingScheme' => $classRecord->gradingScheme(),
-            'previousQuarterGrades' => $previousGrades,
-        ]);
-
-        // Attach student names to results
-        $result['students'] = array_map(function ($s) use ($studentMap) {
-            $model = $studentMap->get($s['studentId']);
-
-            return array_merge($s, [
-                'familyName' => $model?->family_name,
-                'givenName' => $model?->given_name,
-                'middleInitial' => $model?->middle_initial,
-                'sex' => $model?->sex,
-                'sequenceNumber' => $model?->sequence_number,
-                'masterStudentId' => $model?->student_id,
-            ]);
-        }, $result['students']);
-
-        return response()->json(array_merge($result, ['gradingMode' => 'numeric']));
-    }
-
-    /**
-     * Recursively get the running grades from a previous quarter.
-     * Returns [ students.id => runningGrade (float) ].
-     */
-    private function getPreviousRunningGrades(ClassRecord $classRecord, int $q): array
-    {
-        // Compute grades for the previous quarter by re-running the service
-        // This is intentionally recursive for Q3/Q4 but depth is always ≤ 3
-        $response = $this->grades($classRecord, $q);
-        $data = json_decode($response->getContent(), true);
-
-        $result = [];
-        foreach ($data['students'] ?? [] as $s) {
-            if (! empty($s['masterStudentId'])) {
-                $result[$s['masterStudentId']] = $s['runningGrade'] ?? null;
-            }
-        }
-
-        return $result;
+        return response()->json($this->quarterGrades->compute($classRecord, $q));
     }
 
     // ── GET /class-records/{cr}/quarters/{q}/export ───────────────────────────
@@ -304,6 +166,22 @@ class ClassRecordQuarterController extends Controller
         $filename = $this->buildFilename($classRecord, $q);
 
         return response()->download($tempFile, $filename)->deleteFileAfterSend(true);
+    }
+
+    // ── GET /class-records/{cr}/quarters/{q}/export-csv ───────────────────────
+
+    /** CSV for the PSHS system — the teachers on the record (or an admin) only, approved quarters only. */
+    public function exportCsv(ClassRecord $classRecord, int $q): Response
+    {
+        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
+
+        $file = $this->csvExport->build($classRecord, $q);
+
+        return response($file['content'], 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+        ]);
     }
 
     // ── GET /class-records/{cr}/export ────────────────────────────────────────

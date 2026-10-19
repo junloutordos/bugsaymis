@@ -2917,6 +2917,7 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     // Export
     Route::get('/class-records/{classRecord}/quarters/{q}/export', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'exportQuarter'])->name('class-records.quarters.export');
     Route::get('/class-records/{classRecord}/quarters/{q}/pdf',    [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'exportPdf'])->name('class-records.quarters.pdf');
+    Route::get('/class-records/{classRecord}/quarters/{q}/export-csv', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'exportCsv'])->name('class-records.quarters.export-csv');
     Route::get('/class-records/{classRecord}/export',              [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'exportAll'])->name('class-records.export');
 });
 
