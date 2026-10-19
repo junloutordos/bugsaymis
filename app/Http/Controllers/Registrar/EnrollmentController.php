@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentClearance\StudentClearance;
 use App\Models\StudentClearance\StudentClearancePeriod;
 use App\Services\Atlas\WorkspaceProvisioningService;
+use App\Services\ClassRecord\ClassRecordRosterService;
 use App\Services\Registrar\EnrollmentDataExportService;
 use App\Services\Registrar\StudentEnrollmentService;
 use Illuminate\Http\JsonResponse;
@@ -674,6 +675,9 @@ class EnrollmentController extends Controller
                     ['sectionid' => $target->id, 'levelid' => $target->levelid],
                 );
             }
+
+            // Class records are per-section: retire the student's rows in the old section's records.
+            app(ClassRecordRosterService::class)->syncSectionChange($enrollment->student_id, $enrollment->school_year_id);
 
             // Clearance queues and reports store a section snapshot linked to
             // this enrollment, so move that snapshot with the student.

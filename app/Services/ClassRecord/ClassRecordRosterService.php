@@ -90,6 +90,47 @@ class ClassRecordRosterService
             ->update(['crs.is_active' => false]);
     }
 
+    /**
+     * Active roster rows sitting in a regular (single-section) class record whose
+     * section is no longer the student's enrolled section. Elective / science-core
+     * records span sections, so they never count as stale.
+     */
+    public function staleRowsQuery(int $schoolYearId, ?int $studentId = null): Builder
+    {
+        return DB::table('class_record_students as crs')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
+            ->join('sections as sec', 'sec.id', '=', 'cr.section_id')
+            ->leftJoin('subjects as sub', 'sub.id', '=', 'cr.subject_id')
+            ->join('student_enrollments as se', function ($join) {
+                $join->on('se.student_id', '=', 'crs.student_id')
+                    ->on('se.school_year_id', '=', 'cr.school_year_id')
+                    ->where('se.status', 'enrolled');
+            })
+            ->where('cr.school_year_id', $schoolYearId)
+            ->where('crs.is_active', true)
+            ->whereNotNull('se.section_id')
+            ->whereColumn('se.section_id', '<>', 'cr.section_id')
+            ->where('sec.sectionname', 'not like', 'ELEC-%')
+            ->where('sec.sectionname', 'not like', 'SCI-%')
+            ->where(fn ($q) => $q->whereNull('sub.subject_type')->orWhereNotIn('sub.subject_type', ['elective', 'science_core']))
+            ->when($studentId, fn ($q) => $q->where('crs.student_id', $studentId));
+    }
+
+    /**
+     * A section transfer must also move the student out of the old section's class
+     * records: deactivate their rows there (scores stay) so they stop appearing on
+     * the roster and in exports. Locked quarters are left alone — those are signed.
+     */
+    public function syncSectionChange(int $studentId, int $schoolYearId): int
+    {
+        $ids = $this->staleRowsQuery($schoolYearId, $studentId)
+            ->where('crq.is_locked', false)
+            ->pluck('crs.id');
+
+        return $ids->isEmpty() ? 0 : DB::table('class_record_students')->whereIn('id', $ids)->update(['is_active' => false]);
+    }
+
     public function candidatesQuery(ClassRecord $classRecord): Builder
     {
         $query = DB::table('student_enrollments as se')
