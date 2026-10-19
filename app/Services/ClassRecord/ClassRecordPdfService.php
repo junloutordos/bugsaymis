@@ -254,6 +254,22 @@ class ClassRecordPdfService
         $cumulative = $v2 && $quarter->quarter > 1;
         $summaryCols = ! $v2 ? 4 : ($cumulative ? 8 : 3);
 
+        // Column widths are computed rather than left to mPDF's auto layout, which hands any
+        // spare table width to the text column (Adjectival Equivalent) on records with few assessments.
+        $adjChars = collect($gradeMap)
+            ->map(fn ($g) => mb_strlen((string) ($g['runningAdjectival'] ?? $g['adjectivalEquivalent'] ?? '')))
+            ->max() ?? 0;
+        $adjMm = max(16, ceil($adjChars * 1.6) + 4);
+        $otherMm = 7 + 40 + 8 + array_sum(array_map(fn ($c) => count($c['assessments']) * 7 + 24, $categories))
+            + (! $v2 ? 18 : ($cumulative ? 60 : 9));
+        $availableMm = 404; // A3 landscape less the 8mm side padding
+        $scale = $otherMm + $adjMm < $availableMm ? min(1.5, ($availableMm - $adjMm) / $otherMm) : 1;
+        $mm = fn (float $v) => round($v * $scale, 1).'mm';
+        $fits = $otherMm + $adjMm < $availableMm;
+        $tableWidth = $fits ? $availableMm.'mm' : '100%';
+        // whatever the capped scale leaves over goes to the Student Name column, never to the ratings
+        $nameMm = round(40 * $scale + ($fits ? $availableMm - $adjMm - $otherMm * $scale : 0), 1).'mm';
+
         $th = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#e4eaf6; font-weight:bold;';
         $thG = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#cdd8f0; font-weight:bold;';
         $thP = 'border:0.4pt solid #9aabbb; padding:2px 2px; text-align:center; background:#d4ddf5; font-weight:bold;';
@@ -268,13 +284,13 @@ class ClassRecordPdfService
         $out .= $this->titleBlock($classRecord, $quarter->quarter);
 
         // ── Grade table ───────────────────────────────────────────────────────
-        $out .= '<table style="width:100%; border-collapse:collapse; font-size:6.5pt;">';
+        $out .= '<table style="width:'.$tableWidth.'; border-collapse:collapse; font-size:6.5pt;">';
         $out .= '<thead>';
 
         // Header Row 1 — category group headers
         $out .= '<tr>';
-        $out .= '<th rowspan="3" style="'.$th.' width:7mm;">#</th>';
-        $out .= '<th rowspan="3" style="'.$th.' text-align:left; width:40mm;">Student Name</th>';
+        $out .= '<th rowspan="3" style="'.$th.' width:'.$mm(7).';">#</th>';
+        $out .= '<th rowspan="3" style="'.$th.' text-align:left; width:'.$nameMm.';">Student Name</th>';
 
         foreach ($categories as $cat) {
             $colspan = count($cat['assessments']) + 3; // assessments + T, %, W%
@@ -284,18 +300,18 @@ class ClassRecordPdfService
             $out .= '</th>';
         }
 
-        $out .= '<th rowspan="3" style="'.$th.' width:8mm;">TW%</th>';
+        $out .= '<th rowspan="3" style="'.$th.' width:'.$mm(8).';">TW%</th>';
         if (! $v2) {
-            $out .= '<th rowspan="3" style="'.$th.' width:9mm;">QGE</th>';
-            $out .= '<th rowspan="3" style="'.$th.' width:9mm;">R.GE</th>';
-            $out .= '<th rowspan="3" style="'.$th.' width:13mm;">Rating</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:'.$mm(9).';">QGE</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:'.$mm(9).';">R.GE</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:'.$adjMm.'mm;">Rating</th>';
         } elseif ($cumulative) {
             $out .= '<th colspan="2" style="'.$thG.'">Q'.$quarter->quarter.'</th>';
             $out .= '<th colspan="2" style="'.$thG.'">Q'.($quarter->quarter - 1).'</th>';
             $out .= '<th colspan="3" style="'.$thG.'">Final Grade</th>';
         } else {
-            $out .= '<th rowspan="3" style="'.$th.' width:9mm;">GE</th>';
-            $out .= '<th rowspan="3" style="'.$th.' width:16mm;">Adjectival Equivalent</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:'.$mm(9).';">GE</th>';
+            $out .= '<th rowspan="3" style="'.$th.' width:'.$adjMm.'mm;">Adjectival Equivalent</th>';
         }
         $out .= '</tr>';
 
@@ -303,15 +319,15 @@ class ClassRecordPdfService
         $out .= '<tr>';
         foreach ($categories as $cat) {
             foreach ($cat['assessments'] as $a) {
-                $out .= '<th style="'.$th.' width:7mm;">'.htmlspecialchars($cat['code']).$a['num'].'</th>';
+                $out .= '<th style="'.$th.' width:'.$mm(7).';">'.htmlspecialchars($cat['code']).$a['num'].'</th>';
             }
-            $out .= '<th style="'.$thP.' width:8mm;">T</th>';
-            $out .= '<th style="'.$thP.' width:8mm;">%</th>';
-            $out .= '<th style="'.$thP.' width:8mm;">W%</th>';
+            $out .= '<th style="'.$thP.' width:'.$mm(8).';">T</th>';
+            $out .= '<th style="'.$thP.' width:'.$mm(8).';">%</th>';
+            $out .= '<th style="'.$thP.' width:'.$mm(8).';">W%</th>';
         }
         if ($cumulative) {
-            foreach ([['GE', 9], ['× 2/3', 11], ['GE', 9], ['× 1/3', 11], ['Sum', 11], ['GE', 9], ['Adjectival Eq.', 16]] as [$label, $w]) {
-                $out .= '<th rowspan="2" style="'.$th.' width:'.$w.'mm;">'.$label.'</th>';
+            foreach ([['GE', 9], ['× 2/3', 11], ['GE', 9], ['× 1/3', 11], ['Sum', 11], ['GE', 9], ['Adjectival Eq.', null]] as [$label, $w]) {
+                $out .= '<th rowspan="2" style="'.$th.' width:'.($w === null ? $adjMm.'mm' : $mm($w)).';">'.$label.'</th>';
             }
         }
         $out .= '</tr>';
