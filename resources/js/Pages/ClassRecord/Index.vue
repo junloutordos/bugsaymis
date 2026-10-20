@@ -48,9 +48,21 @@
 
       <!-- Search -->
       <AppFilterBar>
-        <input v-model="searchQuery" type="text" placeholder="Search by subject, section, or school year…"
+        <input v-model="searchQuery" type="text" placeholder="Search by subject, section, teacher, or school year…" @input="onSearchInput"
           class="w-full sm:w-80 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
-        <select v-model="statusFilter" @change="applyStatusFilter"
+        <select v-model="gradeFilter" @change="onGradeChange" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+          <option value="">All grade levels</option>
+          <option v-for="g in filterOptions.grades" :key="g" :value="String(g)">Grade {{ g }}</option>
+        </select>
+        <select v-model="sectionFilter" @change="applyFilters()" :disabled="!sectionChoices.length" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+          <option value="">All sections</option>
+          <option v-for="sec in sectionChoices" :key="sec.id" :value="String(sec.id)">G-{{ sec.grade }} {{ sec.name }}</option>
+        </select>
+        <select v-if="canFilterByUnit" v-model="unitFilter" @change="applyFilters()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+          <option value="">All academic units</option>
+          <option v-for="u in filterOptions.units" :key="u.id" :value="String(u.id)">{{ u.name }}</option>
+        </select>
+        <select v-model="statusFilter" @change="applyFilters()"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">Active (all)</option>
           <option value="draft">Draft (nothing submitted)</option>
@@ -60,10 +72,13 @@
           <option value="checked">Checked (all quarters)</option>
           <option value="archived">Archived</option>
         </select>
+        <button v-if="hasActiveFilters" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-700" @click="clearFilters">
+          Clear filters
+        </button>
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="!filtered.length" :skeleton-cols="isAdmin ? 8 : 7">
+      <AppTable :is-empty="!rows.length" :skeleton-cols="isAdmin ? 8 : 7">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Subject</th>
@@ -77,7 +92,7 @@
           </tr>
         </template>
 
-        <tr v-for="r in filtered" :key="r.id"
+        <tr v-for="r in rows" :key="r.id"
           class="hover:bg-indigo-50/40 cursor-pointer"
           @click="navigateTo(r)">
           <td class="px-4 py-3 font-medium text-slate-800">{{ r.display_name }}</td>
@@ -115,7 +130,7 @@
         </tr>
 
         <template #mobileCard>
-          <div v-for="r in filtered" :key="r.id" class="p-4 space-y-2" @click="navigateTo(r)">
+          <div v-for="r in rows" :key="r.id" class="p-4 space-y-2" @click="navigateTo(r)">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="font-medium text-slate-800 truncate">{{ r.display_name }}</p>
@@ -158,6 +173,10 @@
           </EmptyState>
         </template>
       </AppTable>
+
+      <PaginationControl v-if="classRecords.last_page > 1" :links="classRecords.links"
+        :current-page="classRecords.current_page" :total-pages="classRecords.last_page"
+        :total="classRecords.total" @page="goToPage" />
     </div>
 
     <!-- Create modal -->
@@ -517,7 +536,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -529,6 +548,7 @@ import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import PaginationControl from '@/Components/PaginationControl.vue'
 import GradingOptionDetails from './components/GradingOptionDetails.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
@@ -539,7 +559,9 @@ import { useErrorHandler } from '@/Composables/useErrorHandler'
 const { showError } = useErrorHandler()
 
 const props = defineProps({
-  classRecords:      Array,
+  classRecords:      { type: Object, required: true },
+  filterOptions:     { type: Object, default: () => ({ grades: [], sections: [], units: [] }) },
+  canFilterByUnit:   { type: Boolean, default: false },
   gradingOptions:    Array,
   managedGradingOptions: { type: Array, default: () => [] },
   gradingOptionUnits:    { type: Array, default: () => [] },
@@ -561,27 +583,53 @@ function unitLabel(opt) {
   return opt.owner_designation.name.replace(/^Academic Unit Head\s*-\s*/i, '')
 }
 
-// ── Search ────────────────────────────────────────────────────────────────────
-const searchQuery = ref('')
-const filtered = computed(() => {
-  const q = searchQuery.value.toLowerCase().trim()
-  if (!q) return props.classRecords
-  return props.classRecords.filter(r =>
-    r.subject_name?.toLowerCase().includes(q) ||
-    r.category_label?.toLowerCase().includes(q) ||
-    r.year_level_section?.toLowerCase().includes(q) ||
-    r.school_year?.toLowerCase().includes(q) ||
-    r.teacher?.name?.toLowerCase().includes(q)
-  )
-})
+// ── Filters, search and pagination (all server-side) ──────────────────────────
+const rows = computed(() => props.classRecords.data ?? [])
+const searchQuery   = ref(props.filters?.search ?? '')
+const gradeFilter   = ref(props.filters?.grade ?? '')
+const sectionFilter = ref(props.filters?.section_id ?? '')
+const unitFilter    = ref(props.filters?.unit ?? '')
+const statusFilter  = ref(props.filters?.status ?? '')
 
-// ── Status filter (active view vs archived) ────────────────────────────────────
-const statusFilter = ref(props.filters?.status ?? '')
+const sectionChoices = computed(() =>
+  gradeFilter.value
+    ? props.filterOptions.sections.filter(sec => String(sec.grade) === gradeFilter.value)
+    : []
+)
+const hasActiveFilters = computed(() =>
+  !!(searchQuery.value || gradeFilter.value || sectionFilter.value || unitFilter.value || statusFilter.value)
+)
 
-function applyStatusFilter() {
+function applyFilters(page = 1) {
   const query = {}
-  if (statusFilter.value) query.status = statusFilter.value
-  router.get(route('class-records.page.index'), query, { preserveState: true, preserveScroll: true })
+  if (searchQuery.value.trim()) query.search = searchQuery.value.trim()
+  if (gradeFilter.value)   query.grade = gradeFilter.value
+  if (sectionFilter.value) query.section_id = sectionFilter.value
+  if (unitFilter.value)    query.unit = unitFilter.value
+  if (statusFilter.value)  query.status = statusFilter.value
+  if (page > 1) query.page = page
+  router.get(route('class-records.page.index'), query, { preserveState: true, preserveScroll: true, replace: true })
+}
+
+function onGradeChange() {
+  sectionFilter.value = ''
+  applyFilters()
+}
+
+let searchTimer = null
+function onSearchInput() {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => applyFilters(), 300)
+}
+onBeforeUnmount(() => clearTimeout(searchTimer))
+
+function goToPage(page) {
+  applyFilters(Number(page) || 1)
+}
+
+function clearFilters() {
+  searchQuery.value = gradeFilter.value = sectionFilter.value = unitFilter.value = statusFilter.value = ''
+  applyFilters()
 }
 
 const viewingArchived = computed(() => statusFilter.value === 'archived')

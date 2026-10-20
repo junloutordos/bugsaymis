@@ -176,10 +176,10 @@ class QuarterApprovalHttpTest extends TestCase
         $this->actingAs($teacher)->get(route('class-records.page.index'))
             ->assertOk()
             ->assertInertia(fn ($p) => $p
-                ->where('classRecords.0.quarter_states.1', 'awaiting_auh')
-                ->where('classRecords.0.quarter_states.2', 'draft')
-                ->where('classRecords.0.quarter_states.3', 'returned')
-                ->where('classRecords.0.quarter_states.4', 'draft'));
+                ->where('classRecords.data.0.quarter_states.1', 'awaiting_auh')
+                ->where('classRecords.data.0.quarter_states.2', 'draft')
+                ->where('classRecords.data.0.quarter_states.3', 'returned')
+                ->where('classRecords.data.0.quarter_states.4', 'draft'));
     }
 
     public function test_list_page_state_lookup_does_not_grow_with_the_number_of_records(): void
@@ -263,7 +263,7 @@ class QuarterApprovalHttpTest extends TestCase
         $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$busy->id, 1]))->assertOk();
 
         $ids = fn (string $status) => collect($this->actingAs($teacher)->get(route('class-records.page.index', ['status' => $status]))
-            ->assertOk()->viewData('page')['props']['classRecords'])->pluck('id')->all();
+            ->assertOk()->viewData('page')['props']['classRecords']['data'])->pluck('id')->all();
 
         $this->assertSame([$idle->id], $ids('draft'));
         $this->assertSame([$busy->id], $ids('in_review'));
@@ -271,6 +271,6 @@ class QuarterApprovalHttpTest extends TestCase
         $this->assertSame([], $ids('checked'));
 
         $this->actingAs($teacher)->get(route('class-records.page.index'))
-            ->assertInertia(fn ($p) => $p->where('classRecords.0.progress.key', fn ($k) => in_array($k, ['draft', 'in_review'], true)));
+            ->assertInertia(fn ($p) => $p->where('classRecords.data.0.progress.key', fn ($k) => in_array($k, ['draft', 'in_review'], true)));
     }
 }

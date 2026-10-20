@@ -62,19 +62,69 @@ class ClassRecordPageController extends Controller
             $query->where('status', '<>', 'archived');
         }
 
-        $records = $query->get();
-        $states = app(\App\Services\ClassRecord\QuarterApprovalService::class)->stateMap($records);
-        $approvals = app(\App\Services\ClassRecord\QuarterApprovalService::class);
-        $records->each(function ($r) use ($states, $approvals) {
-            $r->setAttribute('quarter_states', $states[$r->id] ?? []);
-            $r->setAttribute('progress', $approvals->progressSummary($states[$r->id] ?? [], $r->status));
-        });
-        if ($status !== '' && $status !== 'archived') {
-            $records = $records->filter(fn ($r) => match ($status) {
+        $canFilterByUnit = $this->isAdmin() || $this->monitorScope->canMonitor(Auth::user());
+        $filterOptions = $this->filterOptions(clone $query, $canFilterByUnit);
+
+        $grade = (string) $request->query('grade', '');
+        $sectionId = (int) $request->query('section_id', 0);
+        $unitId = $canFilterByUnit ? (int) $request->query('unit', 0) : 0;
+        $search = trim((string) $request->query('search', ''));
+
+        if ($grade !== '') {
+            // Section level, else the subject's own level for sectionless (cross-grade) records.
+            $query->where(fn ($q) => $q
+                ->whereHas('section', fn ($s) => $s->where('levelid', (int) $grade))
+                ->orWhere(fn ($q2) => $q2->whereNull('section_id')
+                    ->whereHas('subject', fn ($s) => $s->where('grade_level', (int) $grade))));
+        }
+        if ($sectionId) {
+            $query->where('section_id', $sectionId);
+        }
+        if ($unitId) {
+            $teacherInUnit = fn ($u) => $u->where('office_id', $unitId);
+            $query->where(fn ($q) => $q
+                ->whereHas('teacher', $teacherInUnit)
+                ->orWhereHas('coTeachers', fn ($c) => $c->whereHas('user', $teacherInUnit)));
+        }
+        if ($search !== '') {
+            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+            $query->where(fn ($q) => $q
+                ->where('subject_name', 'like', $like)
+                ->orWhere('category_label', 'like', $like)
+                ->orWhere('year_level_section', 'like', $like)
+                ->orWhere('school_year', 'like', $like)
+                ->orWhereHas('teacher', fn ($t) => $t->where('name', 'like', $like)));
+        }
+
+        $service = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        $perPage = 15;
+        $page = max(1, (int) $request->query('page', 1));
+        $derivedStatus = $status !== '' && $status !== 'archived';
+
+        if ($derivedStatus) {
+            // Progress is derived in PHP, so filter the (already SQL-narrowed) set first, then slice.
+            $all = $query->get();
+            $states = $service->stateMap($all);
+            $all->each(function ($r) use ($states, $service) {
+                $r->setAttribute('quarter_states', $states[$r->id] ?? []);
+                $r->setAttribute('progress', $service->progressSummary($states[$r->id] ?? [], $r->status));
+            });
+            $all = $all->filter(fn ($r) => match ($status) {
                 'in_review', 'submitted' => in_array($r->progress['key'], ['in_review', 'unlock'], true),
                 'approved' => in_array('approved', $r->quarter_states, true),
                 default => $r->progress['key'] === $status,
             })->values();
+            $records = new \Illuminate\Pagination\LengthAwarePaginator(
+                $all->forPage($page, $perPage)->values(), $all->count(), $perPage, $page,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $records = $query->paginate($perPage)->withQueryString();
+            $states = $service->stateMap($records->getCollection());
+            $records->getCollection()->each(function ($r) use ($states, $service) {
+                $r->setAttribute('quarter_states', $states[$r->id] ?? []);
+                $r->setAttribute('progress', $service->progressSummary($states[$r->id] ?? [], $r->status));
+            });
         }
 
         $currentSY = SchoolYear::where('is_current', true)->first();
@@ -89,6 +139,8 @@ class ClassRecordPageController extends Controller
 
         return Inertia::render('ClassRecord/Index', [
             'classRecords' => $records,
+            'filterOptions' => $filterOptions,
+            'canFilterByUnit' => $canFilterByUnit,
             'gradingOptions' => $this->optionScope->selectableForUser($user),
             'managedGradingOptions' => $this->optionScope->manageableFor($user),
             'gradingOptionUnits' => $unitDesignations
@@ -106,11 +158,38 @@ class ClassRecordPageController extends Controller
                 ->get(['id', 'name', 'subject_group', 'grade_level']),
             'isAdmin' => $isAdmin,
             'canManageGradingOptions' => $this->optionScope->canManage($user),
-            'filters' => $request->only(['school_year', 'status']),
+            'filters' => $request->only(['school_year', 'status', 'grade', 'section_id', 'unit', 'search']),
             'currentSchoolYear' => $currentSY ? $currentSY->name : null,
             'hasPin' => ! empty($user->signature_pin),
             'signatureUri' => app(DigitalSignatureService::class)->getSignatureDataUri($user),
         ]);
+    }
+
+    /**
+     * Dropdown choices drawn from the records this user can see (before the
+     * grade/section/unit/search filters), so teachers only get options that apply.
+     */
+    private function filterOptions($visible, bool $withUnits): array
+    {
+        $rows = $visible->with(['section:id,levelid,sectionname', 'subject:id,grade_level', 'teacher:id,office_id', 'coTeachers.user:id,office_id'])
+            ->get(['id', 'section_id', 'subject_id', 'teacher_id']);
+
+        $gradeOf = fn ($r) => (int) ($r->section?->levelid ?? $r->subject?->grade_level ?? 0);
+
+        $grades = $rows->map($gradeOf)->filter()->unique()->sort()->values();
+        $sections = $rows->filter(fn ($r) => $r->section)->unique('section_id')
+            ->map(fn ($r) => ['id' => $r->section_id, 'grade' => (int) $r->section->levelid, 'name' => $r->section->sectionname])
+            ->sortBy(fn ($s) => sprintf('%02d-%s', $s['grade'], $s['name']))->values();
+
+        $units = collect();
+        if ($withUnits) {
+            $officeIds = $rows->flatMap(fn ($r) => collect([$r->teacher?->office_id])
+                ->merge($r->coTeachers->map(fn ($c) => $c->user?->office_id)))
+                ->filter()->unique();
+            $units = \App\Models\Office::whereIn('id', $officeIds)->orderBy('name')->get(['id', 'name']);
+        }
+
+        return ['grades' => $grades, 'sections' => $sections, 'units' => $units];
     }
 
     /**
