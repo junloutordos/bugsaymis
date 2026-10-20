@@ -100,6 +100,12 @@ class ScmGradeSource
         return ['previous' => $previous, 'breakdown' => $breakdown];
     }
 
+    /** @return array<int, array<int, ?float>> students.id => quarter => running grade, as the packet computes it */
+    public function runningGrades(ClassRecord $record, int $upTo): array
+    {
+        return $this->running($record, $upTo);
+    }
+
     private function num(float $v): string
     {
         return rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
