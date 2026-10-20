@@ -67,6 +67,7 @@ Route::middleware(['auth', 'permission:homeroom-attendance.log'])
         Route::get('/monthly-report', [MonthlyReportController::class, 'show'])->name('monthly-report.show');
         Route::post('/monthly-report/generate', [MonthlyReportController::class, 'generate'])->name('monthly-report.generate');
         Route::post('/monthly-report/{report}/submit', [MonthlyReportController::class, 'submit'])->name('monthly-report.submit');
+        Route::post('/monthly-report/{report}/cancel', [MonthlyReportController::class, 'cancel'])->name('monthly-report.cancel');
         Route::get('/monthly-report/{report}/print', [MonthlyReportController::class, 'print'])->name('monthly-report.print');
     });
 

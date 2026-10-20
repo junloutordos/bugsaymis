@@ -324,4 +324,59 @@ class ActivityAttendanceEditTest extends TestCase
                 ->where('students.0.included', true)
                 ->where('students.1.included', false));
     }
+
+    private function submittedReport(?User $by = null): \App\Models\HomeroomAttendance\MonthlyReport
+    {
+        return \App\Models\HomeroomAttendance\MonthlyReport::create([
+            'section_id' => $this->section->id, 'school_year_id' => $this->sy->id, 'year' => 2025, 'month' => 9,
+            'status' => 'submitted', 'submitted_by' => ($by ?? $this->adviser)->id, 'submitted_at' => now(),
+            'coordinator_remarks' => 'Earlier note',
+        ]);
+    }
+
+    public function test_submitter_can_cancel_a_submitted_report_back_to_draft(): void
+    {
+        $report = $this->submittedReport();
+
+        $this->actingAs($this->adviser)
+            ->post(route('homeroom-attendance.monthly-report.cancel', $report))
+            ->assertRedirect();
+
+        $report->refresh();
+        $this->assertSame('draft', $report->status);
+        $this->assertNull($report->submitted_by);
+        $this->assertNull($report->submitted_at);
+        $this->assertSame('Earlier note', $report->coordinator_remarks);
+
+        // Lock lifts and the adviser can resubmit after regenerating.
+        app(MonthlyReportService::class)->generate($this->section->id, $this->sy->id, 2025, 9);
+        $this->actingAs($this->adviser)->post(route('homeroom-attendance.monthly-report.submit', $report))->assertRedirect();
+        $this->assertSame('submitted', $report->fresh()->status);
+    }
+
+    public function test_cancel_is_rejected_unless_the_report_is_submitted(): void
+    {
+        foreach (['draft', 'approved'] as $status) {
+            $report = $this->submittedReport();
+            $report->update(['status' => $status]);
+
+            $this->actingAs($this->adviser)
+                ->post(route('homeroom-attendance.monthly-report.cancel', $report))
+                ->assertStatus(422);
+
+            $this->assertSame($status, $report->fresh()->status);
+            $report->delete();
+        }
+    }
+
+    public function test_only_the_submitter_or_admin_can_cancel(): void
+    {
+        $report = $this->submittedReport($this->adviser);
+        $coAdviser = $this->makeAdviser($this->section);
+
+        $this->actingAs($coAdviser)
+            ->post(route('homeroom-attendance.monthly-report.cancel', $report))
+            ->assertForbidden();
+        $this->assertSame('submitted', $report->fresh()->status);
+    }
 }

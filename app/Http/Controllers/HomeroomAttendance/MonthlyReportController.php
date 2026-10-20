@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\Section;
 use App\Models\HomeroomAttendance\MonthlyReport;
 use App\Models\User;
+use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use App\Services\HomeroomAttendance\MonthlyReportPdfService;
 use App\Services\HomeroomAttendance\MonthlyReportService;
 use App\Services\HomeroomAttendance\RosterService;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -94,6 +97,45 @@ class MonthlyReportController extends Controller
         $this->reports->submit($report, $user->id);
 
         return back()->with('success', 'Report submitted to the Homeroom Unit Coordinator.');
+    }
+
+    // ── POST /homeroom-attendance/monthly-report/{report}/cancel ───────────────
+
+    public function cancel(MonthlyReport $report)
+    {
+        $user = Auth::user();
+        $term = $this->roster->currentAcademicTerm($this->roster->currentSchoolYear());
+        abort_unless($this->roster->canAccessSection($user, $report->section_id, $term->id), 403);
+        abort_unless(
+            $report->submitted_by === $user->id || $user->hasPermission('homeroom-attendance.admin'),
+            403,
+            'Only the adviser who submitted this report can cancel the submission.',
+        );
+
+        $this->reports->cancelSubmission($report);
+        $this->notifyCoordinatorsOfCancellation($report, $user, $term->id);
+
+        return back()->with('success', 'Submission cancelled. You can regenerate and resubmit.');
+    }
+
+    private function notifyCoordinatorsOfCancellation(MonthlyReport $report, User $adviser, int $termId): void
+    {
+        $coordinatorIds = app(AdvisoryScheduleScopeService::class)
+            ->coordinatorUserIdsBySection($termId, [$report->section_id])
+            ->values()->unique()->reject(fn ($id) => $id === $adviser->id);
+
+        $label = $report->section?->sectionname.' — '.Carbon::create($report->year, $report->month, 1)->format('F Y');
+
+        foreach (User::whereIn('id', $coordinatorIds)->get() as $coordinator) {
+            NotificationService::notifyUser(
+                user: $coordinator,
+                requestType: 'Record on Attendance and Punctuality',
+                referenceNo: $label,
+                newStatus: 'Submission cancelled',
+                url: route('homeroom-attendance.coordinator.index'),
+                remarks: "{$adviser->name} withdrew the submission to make changes.",
+            );
+        }
     }
 
     // ── GET /homeroom-attendance/coordinator ────────────────────────────────────
@@ -197,6 +239,8 @@ class MonthlyReportController extends Controller
             'status'              => $report->status,
             'school_days_count'   => $report->school_days_count,
             'submitted_at'        => $report->submitted_at?->toDateTimeString(),
+            'can_cancel'          => $report->status === 'submitted'
+                && ($report->submitted_by === Auth::id() || Auth::user()->hasPermission('homeroom-attendance.admin')),
             'approved_at'         => $report->approved_at?->toDateTimeString(),
             'coordinator_remarks' => $report->coordinator_remarks,
             'lines'               => $report->lines->map(fn ($line) => [

@@ -253,6 +253,6 @@ class ActivityAttendanceService
             ->where('status', '!=', 'draft')
             ->exists();
 
-        abort_if($locked, 422, 'The Monthly Report for '.$when->format('F Y').' has already been submitted. Ask for it to be returned before changing activities in that month.');
+        abort_if($locked, 422, 'The Monthly Report for '.$when->format('F Y').' has already been submitted. Cancel the submission (or ask the coordinator to return it) before changing activities in that month.');
     }
 }

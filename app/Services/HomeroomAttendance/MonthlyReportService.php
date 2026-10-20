@@ -209,6 +209,20 @@ class MonthlyReportService
         return $report;
     }
 
+    /** The adviser withdraws their own submission before the coordinator approves it; remarks from earlier returns are kept. */
+    public function cancelSubmission(MonthlyReport $report): MonthlyReport
+    {
+        abort_unless($report->status === 'submitted', 422, 'Only a submitted report that is not yet approved can be cancelled.');
+
+        $report->update([
+            'status'       => 'draft',
+            'submitted_by' => null,
+            'submitted_at' => null,
+        ]);
+
+        return $report;
+    }
+
     public function approve(MonthlyReport $report, int $userId, ?string $remarks): MonthlyReport
     {
         abort_unless($report->status === 'submitted', 422, 'Only a submitted report can be approved.');

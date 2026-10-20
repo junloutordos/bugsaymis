@@ -27,6 +27,7 @@ const yearModel = ref(props.year)
 const monthModel = ref(String(props.month))
 const generating = ref(false)
 const submitting = ref(false)
+const cancelling = ref(false)
 
 function goto() {
   router.get(route('homeroom-attendance.monthly-report.show'), {
@@ -61,6 +62,27 @@ async function submit() {
     showError(err, { fallback: 'Failed to submit report.' })
   } finally {
     submitting.value = false
+  }
+}
+
+async function cancelSubmission() {
+  const { isConfirmed } = await Swal.fire({
+    icon: 'warning',
+    title: 'Cancel submission?',
+    text: 'The coordinator will no longer see this report until you submit it again.',
+    showCancelButton: true,
+    confirmButtonText: 'Cancel submission',
+    cancelButtonText: 'Keep submitted',
+  })
+  if (!isConfirmed) return
+  cancelling.value = true
+  try {
+    await axios.post(route('homeroom-attendance.monthly-report.cancel', props.report.id))
+    router.reload()
+  } catch (err) {
+    showError(err, { fallback: 'Failed to cancel submission.' })
+  } finally {
+    cancelling.value = false
   }
 }
 
@@ -110,8 +132,15 @@ const statusVariant = { draft: 'slate', submitted: 'amber', approved: 'green' }
           <AppButton v-if="report.status === 'draft'" size="sm" :loading="submitting" @click="submit">
             Submit to Coordinator
           </AppButton>
+          <AppButton v-if="report.can_cancel" variant="secondary" size="sm" :loading="cancelling" @click="cancelSubmission">
+            Cancel Submission
+          </AppButton>
         </div>
       </div>
+
+      <p v-if="report.status === 'approved'" class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 mb-4">
+        Approved and filed. Ask the Homeroom Unit Coordinator to return it if changes are needed.
+      </p>
 
       <p v-if="report.coordinator_remarks" class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
         <strong>Coordinator remarks:</strong> {{ report.coordinator_remarks }}
