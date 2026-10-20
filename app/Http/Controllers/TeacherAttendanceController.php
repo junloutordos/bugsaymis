@@ -128,6 +128,10 @@ class TeacherAttendanceController extends Controller
                 'name' => $result['classroom']->name,
                 'code' => $result['classroom']->code,
             ] : null,
+            'expectedClassroom' => ($result['expected_classroom'] ?? null) ? [
+                'name' => $result['expected_classroom']->name,
+                'code' => $result['expected_classroom']->code,
+            ] : null,
             'schedule' => $result['schedule'] ? [
                 'subject' => $result['schedule']->subject?->name,
                 'subjectCode' => $result['schedule']->subject?->code,

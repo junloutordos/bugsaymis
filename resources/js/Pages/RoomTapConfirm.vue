@@ -64,6 +64,7 @@ onMounted(locateAndConfirm)
         :tapped-at="result.tappedAt"
         :late-minutes="result.lateMinutes"
         :classroom="result.classroom"
+        :expected-classroom="result.expectedClassroom"
         :schedule="result.schedule"
         :teacher-name="result.teacherName"
       />
