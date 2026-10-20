@@ -6,6 +6,7 @@ const props = defineProps({
   tappedAt:    String,
   lateMinutes: Number,
   classroom:   Object,
+  expectedClassroom: Object,
   schedule:    Object,
   teacherName: String,
 })
@@ -51,6 +52,16 @@ const statusConfig = computed(() => {
         titleColor: 'text-slate-700',
         badge: 'No match found',
         badgeBg: 'bg-slate-100 text-slate-600',
+      }
+    case 'wrong_room':
+      return {
+        icon: '!',
+        iconBg: 'bg-amber-100',
+        iconColor: 'text-amber-600',
+        title: 'Wrong Room',
+        titleColor: 'text-amber-700',
+        badge: 'Not recorded',
+        badgeBg: 'bg-amber-100 text-amber-700',
       }
     case 'room_not_found':
       return {
@@ -157,8 +168,21 @@ function formatTime(t) {
       </p>
     </div>
 
+    <!-- Wrong room explanation -->
+    <div
+      v-if="tapStatus === 'wrong_room'"
+      class="bg-amber-50 rounded-xl p-4 text-left mt-4"
+    >
+      <p class="text-sm text-amber-800">
+        Your class now is scheduled in
+        <span class="font-semibold">{{ expectedClassroom?.name || 'another room' }}</span>,
+        not here. Nothing was recorded. If you really teach in this room, ask your
+        Academic Unit Head to correct the room in Faculty Loading.
+      </p>
+    </div>
+
     <!-- Tap time -->
-    <div v-if="tappedAt && tapStatus !== 'no_match'" class="mt-4">
+    <div v-if="tappedAt && tapStatus !== 'no_match' && tapStatus !== 'wrong_room'" class="mt-4">
       <p class="text-xs text-slate-400">Recorded at {{ tappedAt }}</p>
     </div>
 

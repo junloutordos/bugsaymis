@@ -31,10 +31,11 @@ class TeacherAttendanceService
      * Record a tap for the given teacher in the given room.
      *
      * Returns an array:
-     *   status        => 'on_time' | 'late' | 'no_match' | 'already_tapped' | 'room_not_found'
+     *   status        => 'on_time' | 'late' | 'no_match' | 'wrong_room' | 'already_tapped' | 'room_not_found'
      *   tap           => TeacherTapLog|null
      *   schedule      => ClassSchedule|null (with subject, section relations loaded)
-     *   classroom     => Classroom|null
+     *   classroom     => Classroom|null (the room that was tapped)
+     *   expected_classroom => Classroom|null (wrong_room only: where the class is scheduled)
      */
     public function tap(
         string $nfcUuid,
@@ -58,7 +59,8 @@ class TeacherAttendanceService
         $now = Carbon::now();
         $dayOfWeek = $now->format('l'); // "Monday", "Tuesday", etc.
 
-        $schedule = $this->findMatchingSchedule($teacher->id, $classroom->id, $dayOfWeek, $now);
+        $inWindow = $this->schedulesInTapWindow($teacher->id, $dayOfWeek, $now);
+        $schedule = $this->pickScheduleForRoom($inWindow, $classroom->id);
 
         $tapMeta = [
             'channel' => $channel,
@@ -70,6 +72,10 @@ class TeacherAttendanceService
         ];
 
         if (! $schedule) {
+            // A class is running right now, just in another room: refuse, but
+            // tell the teacher where it is instead of a misleading "no class".
+            $elsewhere = $inWindow->first();
+
             // Log the no-match tap so we have an audit trail
             $tap = TeacherTapLog::create(array_merge([
                 'user_id' => $teacher->id,
@@ -80,6 +86,16 @@ class TeacherAttendanceService
                 'is_late' => false,
                 'late_minutes' => 0,
             ], $tapMeta));
+
+            if ($elsewhere) {
+                return [
+                    'status' => 'wrong_room',
+                    'tap' => $tap,
+                    'schedule' => $elsewhere,
+                    'classroom' => $classroom,
+                    'expected_classroom' => Classroom::find($elsewhere->classroom_id),
+                ];
+            }
 
             return ['status' => 'no_match', 'tap' => $tap, 'schedule' => null, 'classroom' => $classroom];
         }
@@ -115,8 +131,8 @@ class TeacherAttendanceService
     }
 
     /**
-     * Return the schedule for a teacher in a classroom that is currently
-     * within the valid tap window.
+     * Every class of the teacher (any room) whose tap window is open now,
+     * soonest first.
      *
      * On a day with a published Adjusted Day schedule, the window is
      * evaluated against that day's frozen adjusted start/end times — not
@@ -125,8 +141,10 @@ class TeacherAttendanceService
      * matched model's start_time/end_time are overwritten in-memory (never
      * persisted) with the effective times so lateness calc and the tap
      * confirmation UI both reflect what actually applied today.
+     *
+     * @return Collection<int,ClassSchedule>
      */
-    private function findMatchingSchedule(int $userId, int $classroomId, string $dayOfWeek, Carbon $now): ?ClassSchedule
+    public function schedulesInTapWindow(int $userId, string $dayOfWeek, Carbon $now): Collection
     {
         [$adjustedEntries, $unplacedIds] = $this->loadAdjustedScheduleMaps($now->toDateString());
 
@@ -137,7 +155,6 @@ class TeacherAttendanceService
         $candidates = ClassSchedule::with(['subject', 'section', 'academicTerm'])
             ->classes()
             ->where('user_id', $userId)
-            ->where('classroom_id', $classroomId)
             ->where('day_of_week', $dayOfWeek)
             ->where('status', 'active')
             ->get();
@@ -150,7 +167,53 @@ class TeacherAttendanceService
             ->filter()
             ->filter(fn (ClassSchedule $schedule) => $schedule->start_time <= $earlyOpen && $schedule->end_time > $nowTime)
             ->sortBy('start_time')
-            ->first();
+            ->values();
+    }
+
+    /**
+     * Work out what a previously refused tap should have counted for: the
+     * teacher's first class whose window was open at tapped_at, in any
+     * room (the tap proved presence; the room data was what was wrong).
+     * Null when no class was running or that class already has a tap.
+     *
+     * @return array{schedule:ClassSchedule,status:string,late_minutes:int}|null
+     */
+    public function planBackCredit(TeacherTapLog $tap): ?array
+    {
+        $at = Carbon::parse($tap->tapped_at);
+        $schedule = $this->schedulesInTapWindow($tap->user_id, $at->format('l'), $at)
+            ->first(fn (ClassSchedule $candidate) => ! TeacherTapLog::where('user_id', $tap->user_id)
+                ->where('class_schedule_id', $candidate->id)
+                ->whereDate('tapped_at', $at->toDateString())
+                ->whereIn('status', ['on_time', 'late'])
+                ->exists());
+
+        if (! $schedule) {
+            return null;
+        }
+
+        $classStart = Carbon::parse($at->toDateString().' '.$schedule->start_time);
+        $lateMinutes = (int) max(0, $classStart->diffInMinutes($at, false));
+
+        return [
+            'schedule' => $schedule,
+            'status' => $lateMinutes > self::GRACE_PERIOD_MINUTES ? 'late' : 'on_time',
+            'late_minutes' => $lateMinutes,
+        ];
+    }
+
+    /**
+     * The in-window class that a tap in this room counts for: one assigned
+     * to this room, else one with no room assigned yet (an unassigned slot
+     * can't be tapped anywhere otherwise; the tap log keeps the scanned room
+     * for review). A class assigned to a different room never matches.
+     *
+     * @param  Collection<int,ClassSchedule>  $inWindow
+     */
+    private function pickScheduleForRoom(Collection $inWindow, int $classroomId): ?ClassSchedule
+    {
+        return $inWindow->firstWhere('classroom_id', $classroomId)
+            ?? $inWindow->first(fn (ClassSchedule $schedule) => $schedule->classroom_id === null);
     }
 
     /**

@@ -7,6 +7,7 @@ defineProps({
   tappedAt:    String,
   lateMinutes: Number,
   classroom:   Object,
+  expectedClassroom: Object,
   schedule:    Object,
   teacherName: String,
 })
@@ -29,6 +30,7 @@ defineProps({
         :tapped-at="tappedAt"
         :late-minutes="lateMinutes"
         :classroom="classroom"
+        :expected-classroom="expectedClassroom"
         :schedule="schedule"
         :teacher-name="teacherName"
       />

@@ -206,6 +206,100 @@ class TeacherAttendanceServiceTest extends TestCase
         $this->assertSame('no_match', $result['status']);
     }
 
+    public function test_tap_in_wrong_room_is_refused_and_names_the_scheduled_room(): void
+    {
+        Carbon::setTestNow('2026-07-22 09:45:00');
+
+        [$teacher, $classroom, $schedule] = $this->makeScheduledTeacherClassroomAndSchedule();
+        $otherRoom = $this->makeOtherClassroom($classroom->school_year_id);
+
+        $result = app(TeacherAttendanceService::class)->tap($otherRoom->nfc_uuid, $teacher);
+
+        $this->assertSame('wrong_room', $result['status']);
+        $this->assertSame($classroom->id, $result['expected_classroom']->id);
+        $this->assertSame($schedule->id, $result['schedule']->id);
+        $this->assertSame('no_match', $result['tap']->status);
+        $this->assertNull($result['tap']->class_schedule_id);
+        $this->assertSame($otherRoom->id, $result['tap']->classroom_id);
+    }
+
+    public function test_tap_outside_any_class_window_is_no_match_not_wrong_room(): void
+    {
+        Carbon::setTestNow('2026-07-22 13:00:00');
+
+        [$teacher, $classroom] = $this->makeScheduledTeacherAndClassroom();
+        $otherRoom = $this->makeOtherClassroom($classroom->school_year_id);
+
+        $result = app(TeacherAttendanceService::class)->tap($otherRoom->nfc_uuid, $teacher);
+
+        $this->assertSame('no_match', $result['status']);
+    }
+
+    public function test_tap_matches_class_with_no_room_assigned_in_any_room(): void
+    {
+        Carbon::setTestNow('2026-07-22 09:45:00');
+
+        [$teacher, $classroom, $schedule] = $this->makeScheduledTeacherClassroomAndSchedule();
+        $schedule->update(['classroom_id' => null]);
+
+        $result = app(TeacherAttendanceService::class)->tap($classroom->nfc_uuid, $teacher);
+
+        $this->assertSame('on_time', $result['status']);
+        $this->assertSame($schedule->id, $result['tap']->class_schedule_id);
+        $this->assertSame($classroom->id, $result['tap']->classroom_id);
+    }
+
+    public function test_room_assigned_class_wins_over_unassigned_class_in_same_window(): void
+    {
+        Carbon::setTestNow('2026-07-22 09:45:00');
+
+        [$teacher, $classroom, $schedule] = $this->makeScheduledTeacherClassroomAndSchedule();
+        $unassigned = $schedule->replicate();
+        $unassigned->classroom_id = null;
+        $unassigned->save();
+
+        $result = app(TeacherAttendanceService::class)->tap($classroom->nfc_uuid, $teacher);
+
+        $this->assertSame($schedule->id, $result['tap']->class_schedule_id);
+    }
+
+    public function test_back_credit_dry_run_changes_nothing_and_apply_credits_earliest_retry_once(): void
+    {
+        Carbon::setTestNow('2026-07-22 12:00:00');
+
+        [$teacher, $classroom, $schedule] = $this->makeScheduledTeacherClassroomAndSchedule();
+        $otherRoom = $this->makeOtherClassroom($classroom->school_year_id);
+        \Illuminate\Support\Facades\Storage::fake('s3');
+
+        foreach (['09:45:00', '09:46:00'] as $time) {
+            TeacherTapLog::create([
+                'user_id' => $teacher->id,
+                'classroom_id' => $otherRoom->id,
+                'tapped_at' => "2026-07-22 {$time}",
+                'status' => 'no_match',
+                'channel' => 'qr',
+                'location_status' => 'ok',
+            ]);
+        }
+        $args = ['--user' => $teacher->id, '--from' => '2026-07-01'];
+
+        $this->artisan('teacher-attendance:back-credit', $args)->assertExitCode(0);
+        $this->assertSame(2, TeacherTapLog::where('status', 'no_match')->count());
+
+        $this->artisan('teacher-attendance:back-credit', $args + ['--apply' => true])->assertExitCode(0);
+
+        $credited = TeacherTapLog::where('class_schedule_id', $schedule->id)->get();
+        $this->assertCount(1, $credited);
+        $this->assertSame('on_time', $credited->first()->status);
+        $this->assertSame('09:45', $credited->first()->tapped_at->format('H:i'));
+        $this->assertSame(1, TeacherTapLog::where('status', 'no_match')->count());
+        $this->assertNotEmpty(\Illuminate\Support\Facades\Storage::disk('s3')->allFiles('backups'));
+
+        // Second run finds nothing left to credit (the leftover retry has no uncredited class).
+        $this->artisan('teacher-attendance:back-credit', $args + ['--apply' => true])->assertExitCode(0);
+        $this->assertCount(1, TeacherTapLog::where('class_schedule_id', $schedule->id)->get());
+    }
+
     public function test_tap_matches_adjusted_day_shifted_schedule_not_regular_schedule(): void
     {
         // Regular schedule: Wed 09:40-11:00. A published shortened-classes
@@ -316,6 +410,19 @@ class TeacherAttendanceServiceTest extends TestCase
         $today = $service->todaySchedules()->first();
 
         $this->assertSame('not_held', $today['tap_status']);
+    }
+
+    private function makeOtherClassroom(int $schoolYearId): Classroom
+    {
+        return Classroom::create([
+            'school_year_id' => $schoolYearId,
+            'name' => 'Room Venus',
+            'code' => 'VENUS',
+            'classroom_type' => 'lecture',
+            'capacity' => 30,
+            'is_available' => true,
+            'nfc_uuid' => (string) \Illuminate\Support\Str::uuid(),
+        ]);
     }
 
     private function makeScheduledTeacherAndClassroom(): array
