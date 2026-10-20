@@ -353,8 +353,9 @@ class AdmissionSlipService
                 ->map(fn ($r) => ['subject_name' => $r->subject_name, 'teacher_id' => (int) $r->teacher_id])
                 ->values()->all();
 
+            // The slip's "Homeroom Adviser" is the section's own adviser, never the grade-wide coordinator.
             $adviserId = $this->advisoryScope
-                ->adviserUserIdsBySection($academicTermId, [$data['section_id']])
+                ->sectionAdviserUserIdsBySection($academicTermId, [$data['section_id']])
                 ->get($data['section_id']);
 
             $notifiedUserIds = collect([$adviserId])

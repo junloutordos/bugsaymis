@@ -469,4 +469,89 @@ class AdmissionSlipTest extends TestCase
         $this->assertStringContainsString('Adviser Person', $html);
         $this->assertStringContainsString('Medical Certificate', $html);
     }
+
+    private function renderSlip(array $attrs = [], ?User $issuer = null, array $subjects = []): string
+    {
+        $slip = AdmissionSlip::create($attrs + [
+            'student_id' => 1, 'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-20', 'infraction_type' => 'absence',
+            'excused_status' => 'excused', 'offense_count' => 2,
+            'subjects_snapshot' => $subjects,
+            'issued_by' => ($issuer ?? User::factory()->create())->id, 'issued_at' => now(),
+        ]);
+        $slip->setRelation('student', (object) ['lastname' => 'Doe', 'firstname' => 'Jane', 'middlename' => '']);
+
+        return app(\App\Services\HomeroomAttendance\AdmissionSlipPdfService::class)->renderHtml($slip);
+    }
+
+    public function test_every_infraction_type_ticks_exactly_one_offense_box_with_its_count(): void
+    {
+        foreach (['absence', 'subject_absence', 'tardy', 'subject_tardy', 'cut_class', 'cutting_suspected', 'cutting'] as $type) {
+            $html = $this->renderSlip(['infraction_type' => $type, 'offense_count' => 3]);
+            $offense = substr($html, strpos($html, 'Offense:'), strpos($html, 'Inclusive') - strpos($html, 'Offense:'));
+
+            $this->assertSame(1, substr_count($offense, '&#9746;'), "$type should tick one offense box");
+            $this->assertSame(1, substr_count($offense, '<strong>3 '), "$type should print its count once");
+        }
+    }
+
+    public function test_registrar_line_uses_school_registrar_when_issued_from_shared_office_account(): void
+    {
+        $role = \App\Models\Role::firstOrCreate(['name' => 'Registrar']);
+        $person = User::factory()->create(['name' => 'Mallonga, Marife D.', 'position' => 'Registrar I', 'status' => 'active']);
+        $person->roles()->attach($role->id);
+        $office = User::factory()->create(['name' => "Registrar's Office Caraga Region Campus", 'position' => "Registrar's Office"]);
+
+        $html = $this->renderSlip([], $office);
+
+        $this->assertStringContainsString('MALLONGA', strtoupper($html));
+        $this->assertStringNotContainsString("Office Caraga", $html);
+    }
+
+    public function test_registrar_line_keeps_a_real_person_issuer(): void
+    {
+        $issuer = User::factory()->create(['name' => 'Otero, April Mae B.', 'position' => 'GIP Clerk']);
+
+        $this->assertStringContainsString('OTERO', strtoupper($this->renderSlip([], $issuer)));
+    }
+
+    public function test_subject_teachers_flow_one_slot_per_teacher_without_a_nine_cap(): void
+    {
+        $subjects = [];
+        foreach (range(1, 11) as $i) {
+            $subjects[] = ['subject_name' => "Subj $i", 'teacher_id' => User::factory()->create(['name' => "Teacher $i"])->id];
+        }
+
+        $html = $this->renderSlip([], null, $subjects);
+
+        foreach (range(1, 11) as $i) {
+            $this->assertStringContainsString("Teacher $i<", $html);
+            $this->assertStringContainsString("Subj $i", $html);
+        }
+    }
+
+    public function test_issue_uses_section_adviser_not_grade_coordinator(): void
+    {
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+
+        $coordinator = User::factory()->create();
+        $category = DesignationCategory::firstOrCreate(['code' => 'COORD'], ['name' => 'COORD', 'is_active' => true]);
+        $designation = Designation::create([
+            'designation_category_id' => $category->id, 'section_id' => null,
+            'code' => 'COORD-HRG8', 'name' => 'Homeroom Coordinator G8', 'load_units' => 3,
+            'assignment_type' => 'admin', 'is_active' => true,
+        ]);
+        $load = FacultyLoad::create(['user_id' => $coordinator->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id]);
+        LoadAssignment::create([
+            'faculty_load_id' => $load->id, 'user_id' => $coordinator->id,
+            'school_year_id' => $this->sy->id, 'academic_term_id' => $this->term->id,
+            'assignment_type' => 'admin', 'load_units' => 3, 'description' => 'Coordinator', 'designation_id' => $designation->id,
+        ]);
+
+        $ids = app(\App\Services\FacultyLoading\AdvisoryScheduleScopeService::class)
+            ->sectionAdviserUserIdsBySection($this->term->id, [$this->section->id]);
+
+        $this->assertSame($adviser->id, $ids->get($this->section->id));
+    }
 }

@@ -159,6 +159,36 @@ class AdvisoryScheduleScopeService
     }
 
     /**
+     * Section-specific HR_ADV/HR_ACAD adviser user ids only, keyed by section id — the id twin of
+     * sectionAdviserNamesBySection(). Unlike adviserUserIdsBySection() it never folds in the
+     * grade-wide homeroom coordinator, so it names the person who actually advises that section.
+     *
+     * @return Collection<int, int>
+     */
+    public function sectionAdviserUserIdsBySection(int $academicTermId, array|Collection $sectionIds): Collection
+    {
+        $sectionIds = collect($sectionIds)->map(fn ($id) => (int) $id)->filter()->unique()->values();
+
+        if ($sectionIds->isEmpty()) {
+            return collect();
+        }
+
+        return LoadAssignment::with(['designation.category'])
+            ->where('academic_term_id', $academicTermId)
+            ->whereNotNull('designation_id')
+            ->whereHas('designation', fn ($query) => $query
+                ->where('is_active', true)
+                ->whereIn('section_id', $sectionIds)
+                ->whereHas('category', fn ($categoryQuery) => $categoryQuery
+                    ->whereIn('code', ['HR_ADV', 'HR_ACAD'])))
+            ->orderBy('id')
+            ->get()
+            ->mapWithKeys(fn (LoadAssignment $a) => $a->user_id
+                ? [(int) $a->designation->section_id => (int) $a->user_id]
+                : []);
+    }
+
+    /**
      * The grade-range homeroom coordinator's user id for each section (a single COORD-HRG7&8 holder covers every G7
      * and G8 section). Same matching as the WAT print signatory.
      *

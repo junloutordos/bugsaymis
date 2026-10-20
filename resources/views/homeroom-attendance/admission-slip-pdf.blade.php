@@ -77,6 +77,32 @@
     table.noted-grid { width: 100%; border-collapse: collapse; margin: 3mm 0; table-layout: fixed; }
     .noted-grid td { padding: 0.75mm 1mm 1.5mm 0; vertical-align: bottom; }
     .noted-label { width: 13%; font-weight: bold; vertical-align: top; padding-top: 0.5mm !important; }
+    .slot-subject { font-size: 6.5pt; font-weight: normal; color: #64748b; margin-top: 0.3mm; }
+    /* Many teachers: tighten vertical rhythm so both copies still fit one A4 sheet. */
+    .compact .sigline-blank-center { padding-top: 1.5mm; font-size: 8.5pt; }
+    .compact .noted-grid, .compact .certified-grid { margin: 1.5mm 0; }
+    .compact .offense-row { margin: 0.6mm 0; }
+    .compact .field-line { margin: 1.2mm 0; }
+    .compact .title { margin: 1mm 0 1.5mm; }
+    .compact table.grid, .compact table.admit-table { margin-bottom: 2mm; }
+    .compact .footer-note { margin-top: 1.5mm; }
+    .dense .sigline-blank-center { padding-top: 0.5mm; font-size: 7.5pt; padding-bottom: 0.8mm; }
+    .dense .slot-subject { font-size: 5.8pt; }
+    .dense .noted-grid, .dense .certified-grid { margin: 0.8mm 0; }
+    .dense .offense-row { margin: 0.2mm 0; font-size: 8.5pt; }
+    .dense .box-label { margin-bottom: 1mm; }
+    .dense .field-line { margin: 0.8mm 0; }
+    .dense .check { font-size: 12pt; }
+    .dense .title { margin: 0.5mm 0 1mm; font-size: 12pt; }
+    .dense .to-line { margin-bottom: 1.5mm; }
+    .dense table.grid, .dense table.admit-table { margin-bottom: 1.2mm; }
+    .dense .footer-note { margin-top: 0.8mm; padding-top: 0.8mm; }
+    table.subject-cols { width: 100%; border-collapse: collapse; }
+    .subject-cols td { width: 50%; vertical-align: top; padding: 0 1mm 0 0 !important; font-size: 8.5pt; }
+    .dense { font-size: 8pt; padding-bottom: 0; }
+    .dense .sigline-blank-center { padding-top: 0; }
+    .dense .slot-subject { margin-top: 0; line-height: 1; }
+    .dense .header { margin-bottom: 0.8mm; padding-bottom: 0.8mm; }
     .noted-grid .sigline-label { width: 25%; }
     .noted-grid .sigline-blank-center { width: 20.66%; }
 

@@ -1,5 +1,12 @@
+@php
+  $absentOn = in_array($slip->infraction_type, ['absence', 'subject_absence']);
+  $tardyOn = in_array($slip->infraction_type, ['tardy', 'subject_tardy']);
+  $cuttingOn = in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']);
+  $offenseCount = $slip->offense_count ? '<strong>'.$slip->offense_count.' '.$slip->offense_unit_label.'</strong>' : '';
+@endphp
+@php $density = $slotCount > 6 ? 'dense' : ($slotCount > 3 ? 'compact' : ''); @endphp
 @php $cb = fn ($on) => '<span class="check">'.($on ? '&#9746;' : '&#9744;').'</span>&nbsp;'; @endphp
-<div class="copy">
+<div class="copy {{ $density }}">
   <div class="header">
     <div class="system">Philippine Science High School System</div>
     <div class="campus">Campus: <strong>Caraga Region Campus</strong></div>
@@ -39,9 +46,9 @@
     <tr>
       <td class="col-offense">
         <div class="box-label">Offense:</div>
-        <div class="offense-row">{!! $cb($slip->infraction_type === 'absence') !!} Absent — @if($slip->infraction_type === 'absence' && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
-        <div class="offense-row">{!! $cb($slip->infraction_type === 'tardy') !!} Tardy — @if($slip->infraction_type === 'tardy' && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
-        <div class="offense-row">{!! $cb(in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting'])) !!} Cutting — @if(in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']) && $slip->offense_count) <strong>{{ $slip->offense_count }} {{ $slip->offense_unit_label }}</strong> @endif</div>
+        <div class="offense-row">{!! $cb($absentOn) !!} Absent — {!! $absentOn ? $offenseCount : '' !!}</div>
+        <div class="offense-row">{!! $cb($tardyOn) !!} Tardy — {!! $tardyOn ? $offenseCount : '' !!}</div>
+        <div class="offense-row">{!! $cb($cuttingOn) !!} Cutting — {!! $cuttingOn ? $offenseCount : '' !!}</div>
 
         <div class="field-line">Inclusive Date/s:
           @php
@@ -65,11 +72,21 @@
       </td>
       <td class="col-subjects">
         <div class="box-label">Subject/s:</div>
-        @forelse ($subjects as $subject)
-          <div class="offense-row">{{ $subject['subject_name'] }}</div>
-        @empty
-          <div class="offense-row">—</div>
-        @endforelse
+        @php $subjectNames = $subjects->pluck('subject_name')->unique()->values(); @endphp
+        @if ($subjectNames->count() > 6)
+          {{-- Long lists flow into two columns so the slip keeps its one-sheet height. --}}
+          <table class="subject-cols"><tr>
+            @foreach ($subjectNames->chunk((int) ceil($subjectNames->count() / 2)) as $half)
+              <td>@foreach ($half as $name)<div class="offense-row">{{ $name }}</div>@endforeach</td>
+            @endforeach
+          </tr></table>
+        @else
+          @forelse ($subjectNames as $name)
+            <div class="offense-row">{{ $name }}</div>
+          @empty
+            <div class="offense-row">—</div>
+          @endforelse
+        @endif
       </td>
       <td class="col-registrar">
         <div class="box-label">For Registrar's Use Only:</div>
@@ -126,8 +143,12 @@
       <tr>
         <td class="noted-label"></td>
         <td class="sigline-label">@if ($index === 0) Subject Teachers - @endif</td>
-        @foreach ($row as $name)
-          <td class="sigline-blank-center">{{ $name }}</td>
+        @foreach ($row as $slot)
+          @if ($slot)
+            <td class="sigline-blank-center ">{{ $slot['teacher_name'] }}<div class="slot-subject">{{ $slot['subject_name'] }}</div></td>
+          @else
+            <td></td>
+          @endif
         @endforeach
       </tr>
     @endforeach
