@@ -127,6 +127,7 @@ function open(url) {
         </td>
         <td class="px-4 py-2">
           <AppBadge :color="slip.excused_status === 'excused' ? 'green' : 'red'">{{ slip.excused_status }}</AppBadge>
+          <div v-if="slip.unexcused_reason_label" class="text-xs text-slate-400 mt-0.5">{{ slip.unexcused_reason_label }}</div>
         </td>
         <td class="px-4 py-2 text-slate-500 text-xs">{{ slip.subjects?.length ? slip.subjects.join(', ') : '—' }}</td>
         <td class="px-4 py-2 text-slate-500 text-xs">

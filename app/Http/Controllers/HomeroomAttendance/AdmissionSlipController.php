@@ -84,6 +84,7 @@ class AdmissionSlipController extends Controller
                 'infraction_type'        => $slip->infraction_type,
                 'infraction_type_label'  => $slip->infraction_type_label,
                 'excused_status'         => $slip->excused_status,
+                'unexcused_reason_label' => $slip->unexcused_reason_label,
                 'attachment_type_label'  => $slip->attachment_type_label,
                 'print_url'              => route('homeroom-attendance.admission-slips.print', $slip),
                 'document_url'           => $slip->supporting_document_path
@@ -103,6 +104,8 @@ class AdmissionSlipController extends Controller
             'infraction_date'       => ['required', 'date'],
             'infraction_type'       => ['required', 'in:absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy'],
             'excused_status'        => ['required', 'in:excused,unexcused'],
+            'unexcused_reason'      => ['required_if:excused_status,unexcused', 'nullable', 'in:late_filing,no_attachment,personal_reason,others'],
+            'unexcused_reason_other' => ['required_if:unexcused_reason,others', 'nullable', 'string', 'max:255'],
             'reason'                => ['nullable', 'string', 'max:255'],
             'offense_count'         => ['nullable', 'integer', 'min:1'],
             'inclusive_start_date'  => ['nullable', 'date'],

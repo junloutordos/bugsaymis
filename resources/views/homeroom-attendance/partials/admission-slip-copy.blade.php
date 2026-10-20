@@ -83,6 +83,9 @@
           <span class="opt">{!! $cb($slip->excused_status === 'excused') !!} Excused</span>
           <span class="opt">{!! $cb($slip->excused_status === 'unexcused') !!} Unexcused</span>
         </div>
+        @if ($slip->unexcused_reason_label)
+          <div class="field-line">Reason: <strong>{{ $slip->unexcused_reason_label }}</strong></div>
+        @endif
         <table class="sigline-row">
           <tr><td class="sigline-blank-center sig-cell">@include('homeroom-attendance.partials.admission-slip-sig', ['uid' => $registrarId]){{ $registrarName }}</td></tr>
         </table>

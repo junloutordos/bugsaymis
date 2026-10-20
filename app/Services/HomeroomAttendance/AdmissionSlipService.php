@@ -300,6 +300,8 @@ class AdmissionSlipService
                 'infraction_date' => $data['infraction_date'],
                 'infraction_type' => $data['infraction_type'],
                 'excused_status' => $data['excused_status'],
+                'unexcused_reason' => $data['excused_status'] === 'unexcused' ? ($data['unexcused_reason'] ?? null) : null,
+                'unexcused_reason_other' => $data['excused_status'] === 'unexcused' && ($data['unexcused_reason'] ?? null) === 'others' ? ($data['unexcused_reason_other'] ?? null) : null,
                 'reason' => $data['reason'] ?? null,
                 'offense_count' => $data['offense_count'] ?? null,
                 'inclusive_start_date' => $data['inclusive_start_date'] ?? $data['infraction_date'],
