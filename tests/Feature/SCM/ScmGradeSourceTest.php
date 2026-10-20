@@ -96,4 +96,46 @@ class ScmGradeSourceTest extends TestCase
         $this->assertSame('60/100', $details['breakdown'][0]['score']);
         $this->assertEqualsWithDelta(0.6, $details['breakdown'][0]['weighted'], 0.0001);
     }
+
+    public function test_quarter_grading_option_override_is_used_not_the_record_default(): void
+    {
+        $item = $this->addSubjectItem('MATH 1', 'math 1');
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->enrollScm($sid);
+        $record = $this->makeScmClassRecord('Math 1', [$sid => 90]);
+
+        // Q1 now grades under a different option whose categories the record's default option never had.
+        $override = \App\Models\ClassRecord\GradingOption::create(['name' => 'Override', 'is_active' => true, 'grading_mode' => 'numeric']);
+        $cat = \App\Models\ClassRecord\GradingCategory::create([
+            'grading_option_id' => $override->id, 'name' => 'Long Test', 'code' => 'LT', 'weight' => 1.0, 'max_assessments' => 5, 'sort_order' => 1,
+        ]);
+        $quarter = \App\Models\ClassRecord\ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', 1)->first();
+        $quarter->update(['grading_option_id' => $override->id]);
+        \App\Models\ClassRecord\ClassRecordAssessment::where('class_record_quarter_id', $quarter->id)->update(['grading_category_id' => $cat->id]);
+
+        $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
+
+        $this->assertSame(1.25, $out[$sid]['MATH 1']['grade']);   // not a 0% / 5.0
+    }
+
+    public function test_ungraded_assessments_do_not_count_toward_the_grade(): void
+    {
+        $item = $this->addSubjectItem('MATH 1', 'math 1');
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->enrollScm($sid);
+        $record = $this->makeScmClassRecord('Math 1', [$sid => 90]);
+
+        $quarter = \App\Models\ClassRecord\ClassRecordQuarter::where('class_record_id', $record->id)->where('quarter', 1)->first();
+        $graded = \App\Models\ClassRecord\ClassRecordAssessment::where('class_record_quarter_id', $quarter->id)->first();
+        // An ILA-style review: ungraded, no max score, no scores — it must not drag the percentage down.
+        \App\Models\ClassRecord\ClassRecordAssessment::create([
+            'class_record_quarter_id' => $quarter->id, 'grading_category_id' => $graded->grading_category_id,
+            'assessment_type' => 'formative', 'is_graded' => false, 'is_major' => false,
+            'assessment_number' => 2, 'title' => 'Review (ILA)', 'max_score' => 100, 'sort_order' => 2,
+        ]);
+
+        $out = app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 1, [$item]);
+
+        $this->assertSame(1.25, $out[$sid]['MATH 1']['grade']);
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Services\SCM;
 
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\StanineLookup;
 use App\Models\SCM\ScmSubjectGroupItem;
 use App\Services\ClassRecord\GradeComputationService;
@@ -77,10 +78,11 @@ class ScmGradeSource
         $breakdown = [];
         $qModel = $this->quarterModel($record, $quarter);
         $row = $qModel?->students->firstWhere('student_id', $studentId);
-        if ($qModel && $row && $record->gradingOption) {
+        $option = $qModel ? $this->quarterOption($record, $qModel) : null;
+        if ($qModel && $row && $option) {
             $scores = $row->scores->mapWithKeys(fn ($s) => [$s->class_record_assessment_id => $s->score !== null ? (float) $s->score : null]);
-            foreach ($record->gradingOption->categories as $category) {
-                $assessments = $qModel->assessments->where('grading_category_id', $category->id);
+            foreach ($option->leafCategories() as $category) {
+                $assessments = $qModel->assessments->where('grading_category_id', $category->id)->where('is_graded', true);
                 if ($assessments->isEmpty()) {
                     continue;
                 }
@@ -191,15 +193,31 @@ class ScmGradeSource
         return $result;
     }
 
+    private array $options = [];
+
+    private function quarterOption(ClassRecord $record, ClassRecordQuarter $quarter): ?GradingOption
+    {
+        $id = $quarter->grading_option_id ?? $record->grading_option_id;
+
+        return $id ? ($this->options[$id] ??= GradingOption::with('categories')->find($id)) : null;
+    }
+
     private function quarterGE(ClassRecord $record, ClassRecordQuarter $quarter, $studentRow, array $stanine): ?float
     {
         if ($studentRow->scores->whereNotNull('score')->isEmpty()) {
             return null;                                                  // nothing entered: INC, never a failing 5.0
         }
 
-        $categories = $record->gradingOption->categories->map(fn ($cat) => [
+        // Same inputs as the class record page: this quarter's own grading option (it can override the record's
+        // default), its leaf categories, and graded assessments only.
+        $option = $this->quarterOption($record, $quarter);
+        if (! $option) {
+            return null;
+        }
+        $categories = $option->leafCategories()->map(fn ($cat) => [
             'id' => $cat->id, 'code' => $cat->code, 'weight' => (float) $cat->weight,
-            'assessments' => $quarter->assessments->where('grading_category_id', $cat->id)->sortBy('sort_order')
+            'assessments' => $quarter->assessments->where('grading_category_id', $cat->id)->where('is_graded', true)
+                ->sortBy(fn ($a) => $a->chronologicalSortKey())
                 ->map(fn ($a) => ['id' => $a->id, 'maxScore' => (float) $a->max_score])->values()->toArray(),
         ])->toArray();
 
