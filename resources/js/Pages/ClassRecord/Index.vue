@@ -53,9 +53,11 @@
         <select v-model="statusFilter" @change="applyStatusFilter"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">Active (all)</option>
-          <option value="draft">Draft</option>
-          <option value="submitted">Submitted</option>
-          <option value="checked">Checked</option>
+          <option value="draft">Draft (nothing submitted)</option>
+          <option value="in_review">In review</option>
+          <option value="returned">Returned</option>
+          <option value="approved">Has approved quarter</option>
+          <option value="checked">Checked (all quarters)</option>
           <option value="archived">Archived</option>
         </select>
       </AppFilterBar>
@@ -84,9 +86,8 @@
           <td v-if="isAdmin" class="px-4 py-3 text-slate-600">{{ r.teacher?.name ?? '—' }}</td>
           <td class="px-4 py-3 text-slate-600 text-xs">{{ r.grading_option?.name ?? '—' }}</td>
           <td class="px-4 py-3">
-            <AppBadge :color="statusBadge(r.status)">
-              {{ r.status === 'checked' ? 'Checked ✓' : r.status.charAt(0).toUpperCase() + r.status.slice(1) }}
-            </AppBadge>
+            <AppBadge :color="r.progress?.tone ?? statusBadge(r.status)">{{ r.progress?.label ?? r.status }}</AppBadge>
+            <p v-if="r.progress?.note" class="mt-0.5 text-[11px] text-slate-500">{{ r.progress.note }}</p>
           </td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-1">
@@ -121,9 +122,10 @@
                 <p class="text-xs text-slate-500 mt-0.5">{{ r.year_level_section }} &middot; {{ r.school_year }}</p>
                 <p v-if="isAdmin" class="text-xs text-slate-400 mt-0.5">{{ r.teacher?.name ?? '—' }}</p>
               </div>
-              <AppBadge :color="statusBadge(r.status)">
-                {{ r.status === 'checked' ? 'Checked ✓' : r.status.charAt(0).toUpperCase() + r.status.slice(1) }}
-              </AppBadge>
+              <div class="text-right">
+                <AppBadge :color="r.progress?.tone ?? statusBadge(r.status)">{{ r.progress?.label ?? r.status }}</AppBadge>
+                <p v-if="r.progress?.note" class="mt-0.5 text-[11px] text-slate-500">{{ r.progress.note }}</p>
+              </div>
             </div>
             <p class="text-xs text-slate-500">{{ r.grading_option?.name ?? '—' }}</p>
             <div class="flex items-center gap-1">

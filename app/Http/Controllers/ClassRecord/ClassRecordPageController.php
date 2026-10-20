@@ -51,8 +51,11 @@ class ClassRecordPageController extends Controller
         if ($request->filled('school_year')) {
             $query->where('school_year', $request->query('school_year'));
         }
-        if ($request->filled('status')) {
-            $query->where('status', $request->query('status'));
+        $status = (string) $request->query('status', '');
+        // The progress filters (draft, in_review, ...) are derived from quarter approvals after loading;
+        // only the archive view is a stored status.
+        if ($status === 'archived') {
+            $query->where('status', 'archived');
         } else {
             // Active listing hides archived (soft-deleted) records; they are
             // reachable via the explicit ?status=archived filter for recovery.
@@ -61,7 +64,18 @@ class ClassRecordPageController extends Controller
 
         $records = $query->get();
         $states = app(\App\Services\ClassRecord\QuarterApprovalService::class)->stateMap($records);
-        $records->each(fn ($r) => $r->setAttribute('quarter_states', $states[$r->id] ?? []));
+        $approvals = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        $records->each(function ($r) use ($states, $approvals) {
+            $r->setAttribute('quarter_states', $states[$r->id] ?? []);
+            $r->setAttribute('progress', $approvals->progressSummary($states[$r->id] ?? [], $r->status));
+        });
+        if ($status !== '' && $status !== 'archived') {
+            $records = $records->filter(fn ($r) => match ($status) {
+                'in_review', 'submitted' => in_array($r->progress['key'], ['in_review', 'unlock'], true),
+                'approved' => in_array('approved', $r->quarter_states, true),
+                default => $r->progress['key'] === $status,
+            })->values();
+        }
 
         $currentSY = SchoolYear::where('is_current', true)->first();
         $user = Auth::user();

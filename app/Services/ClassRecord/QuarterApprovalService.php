@@ -488,6 +488,55 @@ class QuarterApprovalService
         return $out;
     }
 
+    /**
+     * What the records list badge shows. The stored record status only reaches `checked` after all four quarters
+     * are approved, so a record with Q1 approved still reads "draft" there; this reports real progress instead.
+     *
+     * @param  array<int, string>  $states  quarter => state, as returned by stateMap()
+     * @return array{key:string, label:string, tone:string, note:?string}
+     */
+    public function progressSummary(array $states, string $storedStatus = 'draft'): array
+    {
+        if ($storedStatus === 'archived') {
+            return ['key' => 'archived', 'label' => 'Archived', 'tone' => 'amber', 'note' => null];
+        }
+
+        $in = fn (array $wanted) => collect($states)->filter(fn ($st) => in_array($st, $wanted, true))->keys()->sort()->values();
+        $approved = $in(['approved']);
+        $note = $approved->isNotEmpty() ? 'Q'.$this->quarterRange($approved).' approved' : null;
+
+        if ($approved->count() === 4) {
+            return ['key' => 'checked', 'label' => 'Checked ✓', 'tone' => 'green', 'note' => null];
+        }
+        foreach ([
+            ['returned', ['returned'], 'Returned', 'red'],
+            ['unlock', ['unlock_pending'], 'Unlock requested', 'amber'],
+            ['in_review', ['awaiting_auh', 'awaiting_acidaa', 'awaiting_cid'], 'In review', 'blue'],
+            ['reopened', ['reopened'], 'Reopened', 'indigo'],
+        ] as [$key, $wanted, $label, $tone]) {
+            $hit = $in($wanted);
+            if ($hit->isNotEmpty()) {
+                return ['key' => $key, 'label' => 'Q'.$this->quarterRange($hit)." {$label}", 'tone' => $tone, 'note' => $note];
+            }
+        }
+        if ($approved->isNotEmpty()) {
+            return ['key' => 'approved', 'label' => 'Q'.$this->quarterRange($approved).' Approved', 'tone' => 'green', 'note' => null];
+        }
+
+        return ['key' => 'draft', 'label' => 'Draft', 'tone' => 'slate', 'note' => null];
+    }
+
+    /** Quarter numbers for a label after a leading "Q": [1] → "1", [1,2] → "1–Q2", [1,3] → "1, Q3". */
+    private function quarterRange(\Illuminate\Support\Collection $quarters): string
+    {
+        $list = $quarters->map(fn ($q) => (int) $q)->values();
+        if ($list->count() > 1 && $list->last() - $list->first() === $list->count() - 1) {
+            return $list->first().'–Q'.$list->last();
+        }
+
+        return $list->implode(', Q');
+    }
+
     /** People an administrator may hand a stuck AUH/ACIDAA stage to: unit heads and the current ACIDAA. */
     private function reassignCandidates(ClassRecord $record): array
     {

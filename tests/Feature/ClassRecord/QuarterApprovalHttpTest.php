@@ -229,4 +229,48 @@ class QuarterApprovalHttpTest extends TestCase
         $this->actingAs($teacher)->postJson(route('class-records.quarters.lock', [$record->id, 1]))->assertStatus(410);
         $this->actingAs($teacher)->postJson(route('class-records.quarters.unlock', [$record->id, 1]))->assertForbidden();
     }
+
+    public function test_progress_summary_reports_real_quarter_progress(): void
+    {
+        $svc = app(\App\Services\ClassRecord\QuarterApprovalService::class);
+        $d = 'draft';
+        $cases = [
+            'nothing submitted' => [[1 => $d, 2 => $d, 3 => $d, 4 => $d], 'draft', 'Draft', null],
+            'only Q1 approved' => [[1 => 'approved', 2 => $d, 3 => $d, 4 => $d], 'draft', 'Q1 Approved', null],
+            'Q1 and Q2 approved' => [[1 => 'approved', 2 => 'approved', 3 => $d, 4 => $d], 'draft', 'Q1–Q2 Approved', null],
+            'Q1 and Q3 approved' => [[1 => 'approved', 2 => $d, 3 => 'approved', 4 => $d], 'draft', 'Q1, Q3 Approved', null],
+            'Q2 in review, Q1 approved' => [[1 => 'approved', 2 => 'awaiting_cid', 3 => $d, 4 => $d], 'submitted', 'Q2 In review', 'Q1 approved'],
+            'Q3 returned' => [[1 => 'approved', 2 => $d, 3 => 'returned', 4 => $d], 'draft', 'Q3 Returned', 'Q1 approved'],
+            'Q1 unlock requested' => [[1 => 'unlock_pending', 2 => $d, 3 => $d, 4 => $d], 'draft', 'Q1 Unlock requested', null],
+            'Q1 reopened' => [[1 => 'reopened', 2 => $d, 3 => $d, 4 => $d], 'draft', 'Q1 Reopened', null],
+            'all approved' => [[1 => 'approved', 2 => 'approved', 3 => 'approved', 4 => 'approved'], 'checked', 'Checked ✓', null],
+            'archived' => [[1 => 'approved', 2 => $d, 3 => $d, 4 => $d], 'archived', 'Archived', null],
+        ];
+
+        foreach ($cases as $name => [$states, $stored, $label, $note]) {
+            $out = $svc->progressSummary($states, $stored);
+            $this->assertSame($label, $out['label'], $name);
+            $this->assertSame($note, $out['note'], $name);
+        }
+    }
+
+    public function test_list_page_progress_filters_use_quarter_progress_not_stored_status(): void
+    {
+        $teacher = User::factory()->create();
+        $this->unitHeadFor($teacher);
+        $idle = $this->makeRecord($teacher);
+        $busy = $this->makeRecord($teacher);
+        $this->actingAs($teacher)->postJson(route('class-records.quarters.approval.submit', [$busy->id, 1]))->assertOk();
+
+        $ids = fn (string $status) => collect($this->actingAs($teacher)->get(route('class-records.page.index', ['status' => $status]))
+            ->assertOk()->viewData('page')['props']['classRecords'])->pluck('id')->all();
+
+        $this->assertSame([$idle->id], $ids('draft'));
+        $this->assertSame([$busy->id], $ids('in_review'));
+        $this->assertSame([$busy->id], $ids('submitted'));   // legacy filter value
+        $this->assertSame([], $ids('checked'));
+
+        $this->actingAs($teacher)->get(route('class-records.page.index'))
+            ->assertInertia(fn ($p) => $p->where('classRecords.0.progress.key', fn ($k) => in_array($k, ['draft', 'in_review'], true)));
+    }
 }
