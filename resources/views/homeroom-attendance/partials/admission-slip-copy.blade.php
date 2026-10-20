@@ -28,15 +28,15 @@
       <td class="admit-part">{{ $slip->student->lastname }},</td>
       <td class="admit-part">{{ $slip->student->firstname }}</td>
       <td class="admit-part admit-mi">{{ $studentMiddleInitial }}</td>
-      <td class="yearsec-cell">
-        Year &amp; Section: <strong>Grade {{ $slip->section->levelid }} - {{ $slip->section->sectionname }}</strong>
-      </td>
+      <td class="yearsec-label">Year &amp; Section:</td>
+      <td class="yearsec-value">Grade {{ $slip->section->levelid }} - {{ $slip->section->sectionname }}</td>
     </tr>
     <tr>
       <td></td>
       <td class="sub">Last Name,</td>
       <td class="sub">Given Name</td>
       <td class="sub">M.I.</td>
+      <td></td>
       <td></td>
     </tr>
   </table>
@@ -84,7 +84,7 @@
           <span class="opt">{!! $cb($slip->excused_status === 'unexcused') !!} Unexcused</span>
         </div>
         <table class="sigline-row">
-          <tr><td class="sigline-blank-center">{{ $registrarName }}</td></tr>
+          <tr><td class="sigline-blank-center sig-cell">@include('homeroom-attendance.partials.admission-slip-sig', ['uid' => $registrarId]){{ $registrarName }}</td></tr>
         </table>
         <div class="sig-caption">Registrar</div>
         <div class="field-line">Date issued: <strong>{{ $slip->issued_at->format('F j, Y') }}</strong></div>
@@ -100,7 +100,10 @@
     &nbsp;&nbsp;&nbsp;
     {!! $cb($slip->attachment_type === 'parent_letter') !!} Letter from parent/guardian
   </div>
-  <div class="field-line"><span class="field-label">Reason:</span> {{ $slip->reason ?: '—' }}</div>
+  <table class="reason-line"><tr>
+    <td class="reason-label">Reason:</td>
+    <td class="reason-value">{{ $slip->reason ?: '—' }}</td>
+  </tr></table>
 
   {{-- "Certified by" and "Noted by" share the same leading label column
        width (.noted-label) so the two section labels line up on the page —
@@ -109,9 +112,9 @@
     <tr>
       <td class="noted-label">Certified by:</td>
       <td class="sigline-label">Health Services Unit -</td>
-      <td class="sigline-blank-center"></td>
+      <td class="sigline-blank-center sig-cell">@include('homeroom-attendance.partials.admission-slip-sig', ['uid' => $healthId]){{ $healthName }}</td>
       <td class="sigline-label">Guidance Unit -</td>
-      <td class="sigline-blank-center"></td>
+      <td class="sigline-blank-center sig-cell">@include('homeroom-attendance.partials.admission-slip-sig', ['uid' => $guidanceId]){{ $guidanceName }}</td>
     </tr>
   </table>
 
@@ -124,7 +127,7 @@
     <tr>
       <td class="noted-label">Noted by:</td>
       <td class="sigline-label">Homeroom Adviser -</td>
-      <td class="sigline-blank-center">{{ $adviserName }}</td>
+      <td class="sigline-blank-center sig-cell">@include('homeroom-attendance.partials.admission-slip-sig', ['uid' => $adviserId]){{ $adviserName }}</td>
       <td></td>
     </tr>
     @foreach ($teacherGrid as $index => $row)
@@ -133,7 +136,7 @@
         <td class="sigline-label">@if ($index === 0) Subject Teachers - @endif</td>
         @foreach ($row as $slot)
           @if ($slot)
-            <td class="sigline-blank-center {{ mb_strlen($slot['teacher_name']) > 26 ? 'long-name' : '' }}">{{ $slot['teacher_name'] }}<div class="slot-subject">{{ $slot['subject_name'] }}</div></td>
+            <td class="sigline-blank-center sig-cell {{ mb_strlen($slot['teacher_name']) > 26 ? 'long-name' : '' }}">@include('homeroom-attendance.partials.admission-slip-sig', ['uid' => $slot['teacher_id']]){{ $slot['teacher_name'] }}<div class="slot-subject">{{ $slot['subject_name'] }}</div></td>
           @else
             <td></td>
           @endif
@@ -141,6 +144,8 @@
       </tr>
     @endforeach
   </table>
+
+  @include('partials.signature.verify-footer', ['footer' => $sigFooter ?? null, 'reference' => 'Class Admission Slip #'.$slip->id])
 
   <div class="footer-note">Note: This admission slip is valid only if signed by the registrar. The student must see to it that all concerned PSHS employees sign on this slip.</div>
   <div class="footer-code">PSHS-00-F-REG-22-Ver02-Rev0-12/05/20</div>

@@ -27,7 +27,11 @@
     .admit-prefix { padding-right: 2mm; padding-bottom: 0.75mm; }
     .admit-part { font-weight: bold; padding-right: 2mm; }
     .admit-mi { padding-right: 5mm; }
-    .yearsec-cell { width: 48mm; text-align: right; white-space: nowrap; vertical-align: bottom; padding-bottom: 0.75mm; }
+    .yearsec-label { white-space: nowrap; text-align: right; vertical-align: bottom; padding: 0 1.5mm 0.75mm 4mm; }
+    .yearsec-value { width: 34mm; white-space: nowrap; font-weight: bold; vertical-align: bottom; border-bottom: 0.75pt solid #0f172a; padding-bottom: 0.75mm; }
+    table.reason-line { width: 100%; border-collapse: collapse; margin: 2.2mm 0; }
+    .reason-label { width: 16mm; font-weight: bold; vertical-align: bottom; padding-bottom: 0.75mm; }
+    .reason-value { border-bottom: 0.75pt solid #0f172a; vertical-align: bottom; padding-bottom: 0.75mm; }
     .sub { font-size: 6.75pt; color: #64748b; margin-top: 0.5mm; letter-spacing: 0.2pt; font-weight: normal; }
 
     table.grid { width: 100%; border-collapse: collapse; margin-bottom: 3.5mm; table-layout: fixed; }
@@ -61,6 +65,7 @@
 
     table.sigline-row { width: 100%; border-collapse: collapse; }
     .sigline-label { white-space: nowrap; padding-right: 1.5mm; vertical-align: bottom; }
+    .sig-cell { padding-top: 0.5mm !important; }
     .sigline-blank-center { border-bottom: 0.75pt solid #0f172a; text-align: center; font-weight: bold; font-size: 9pt; padding: 3mm 2mm 1.5mm; vertical-align: bottom; }
 
     /* "Certified by" mirrors the Noted-by grid's own column widths below

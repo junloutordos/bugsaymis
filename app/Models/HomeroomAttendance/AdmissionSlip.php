@@ -30,6 +30,8 @@ class AdmissionSlip extends Model
         'subjects_snapshot',
         'adviser_id',
         'notified_user_ids',
+        'signers',
+        'signer_ids',
     ];
 
     protected $casts = [
@@ -43,6 +45,8 @@ class AdmissionSlip extends Model
         'adviser_id'            => 'integer',
         'subjects_snapshot'     => 'array',
         'notified_user_ids'     => 'array',
+        'signers'               => 'array',
+        'signer_ids'            => 'array',
     ];
 
     protected $appends = ['infraction_type_label', 'offense_unit_label', 'attachment_type_label'];

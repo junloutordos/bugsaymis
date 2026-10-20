@@ -323,6 +323,30 @@ class HandleInertiaRequests extends Middleware
                 return Cache::remember('badge.auh.u'.$user->id, 300, fn () => AcademicUnit::where('head_user_id', $user->id)->where('is_active', true)->exists()
                 );
             },
+            'isAdmissionSlipSigner' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) {
+                    return false;
+                }
+
+                try {
+                    return app(\App\Services\HomeroomAttendance\AdmissionSlipSigningService::class)->isSignerAnywhere($user->id);
+                } catch (\Throwable) {
+                    return false;
+                }
+            },
+            'admissionSlipSignCount' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) {
+                    return 0;
+                }
+
+                try {
+                    return app(\App\Services\HomeroomAttendance\AdmissionSlipSigningService::class)->pendingCount($user->id);
+                } catch (\Throwable) {
+                    return 0;
+                }
+            },
             'isClassRecordApprover' => function () use ($request) {
                 $user = $request->user();
                 if (! $user) {

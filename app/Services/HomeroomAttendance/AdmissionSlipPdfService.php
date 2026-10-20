@@ -3,16 +3,19 @@
 namespace App\Services\HomeroomAttendance;
 
 use App\Models\HomeroomAttendance\AdmissionSlip;
-use App\Models\Office;
 use App\Models\User;
+use App\Services\DigitalSignatureService;
 use App\Services\PersonNameFormatter;
 use Mpdf\Mpdf;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdmissionSlipPdfService
 {
-    public function __construct(private PersonNameFormatter $nameFormatter)
-    {
+    public function __construct(
+        private PersonNameFormatter $nameFormatter,
+        private AdmissionSlipSigningService $signing,
+        private DigitalSignatureService $signatureService,
+    ) {
     }
 
     public function renderHtml(AdmissionSlip $slip): string
@@ -25,13 +28,38 @@ class AdmissionSlipPdfService
         $subjects = collect($slip->subjects_snapshot ?? [])->map(fn ($row) => [
             'subject_name' => $row['subject_name'],
             'teacher_name' => $teacherNames->get($row['teacher_id']),
+            'teacher_id'   => (int) $row['teacher_id'],
         ]);
 
-        // One signature slot per teacher+subject, laid out two to a row, so a full name stays on one signature line. The row count follows the
-        // number of teachers; only the last row is padded so the grid stays rectangular. With no
-        // teachers, one blank row is kept so the slip can still be signed by hand.
+        // Digital signatures already on the slip: user id => ['image' => data URI, 'signed_at' => Carbon].
+        $sigs = $this->signing->signaturesFor($slip)->map(fn ($sig) => [
+            'image'     => $sig->signer ? $this->signatureService->getSignatureDataUri($sig->signer) : null,
+            'signed_at' => $sig->signed_at,
+        ]);
+
+        // The Certified-by / Registrar lines name the unit head of each office (the person snapshotted on the
+        // slip when it was issued, else the office's current head) so the printed name is who actually signs.
+        $office = function (string $role) use ($slip) {
+            $id = collect($slip->signers ?? [])->first(fn ($e) => in_array($role, $e['roles'] ?? [], true))['user_id']
+                ?? $this->signing->officeHeadId($role);
+
+            return $id ? User::find($id) : null;
+        };
+        $registrar = $office('registrar');
+        $health = $office('health');
+        $guidance = $office('guidance');
+
+        // One slot per teacher (they sign a slip once, covering all their subjects), laid out two to a row so a
+        // full name stays on one signature line. The row count follows the number of teachers; only the last
+        // row is padded so the grid stays rectangular. With no teachers, one blank row is kept so the slip can
+        // still be signed by hand.
         $teacherSlots = $subjects->filter(fn ($row) => $row['teacher_name'])
-            ->unique(fn ($row) => $row['teacher_name'].'|'.$row['subject_name'])
+            ->groupBy('teacher_id')
+            ->map(fn ($rows) => [
+                'teacher_id'   => $rows->first()['teacher_id'],
+                'teacher_name' => $rows->first()['teacher_name'],
+                'subject_name' => $rows->pluck('subject_name')->unique()->implode(', '),
+            ])
             ->values();
         $teacherGrid = $teacherSlots->chunk(2)->map(fn ($chunk) => $chunk->values()->pad(2, null));
         if ($teacherGrid->isEmpty()) {
@@ -40,7 +68,15 @@ class AdmissionSlipPdfService
 
         return view('homeroom-attendance.admission-slip-pdf', [
             'slip'                  => $slip,
-            'registrarName'         => ($registrar = $this->schoolRegistrar()) ? $this->nameFormatter->formal($registrar) : null,
+            'registrarName'         => $registrar ? $this->nameFormatter->formal($registrar) : null,
+            'registrarId'           => $registrar?->id,
+            'healthName'            => $health?->name,
+            'healthId'              => $health?->id,
+            'guidanceName'          => $guidance?->name,
+            'guidanceId'            => $guidance?->id,
+            'adviserId'             => $slip->adviser_id,
+            'sigs'                  => $sigs,
+            'sigFooter'             => $this->signatureService->documentFooter(AdmissionSlip::class, $slip->id),
             // Deliberately the plain User::name here (not PersonNameFormatter::formal(),
             // which upper-cases and reorders into "SURNAME FIRST M." — that convention
             // is reserved for the Registrar's own official signature line above; the
@@ -54,17 +90,6 @@ class AdmissionSlipPdfService
                 ? strtoupper(substr($slip->student->middlename, 0, 1)).'.'
                 : null,
         ])->render();
-    }
-
-    /**
-     * The School Registrar is whoever Data Management → Offices names as unit head of the "Registrar Unit",
-     * not the account that issued the slip (often the shared Registrar's Office login).
-     */
-    private function schoolRegistrar(): ?User
-    {
-        $headId = Office::where('name', 'Registrar Unit')->value('unit_head');
-
-        return $headId ? User::find($headId) : null;
     }
 
     public function render(AdmissionSlip $slip): StreamedResponse

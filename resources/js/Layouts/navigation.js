@@ -10,6 +10,7 @@
  * see the gating logic in AdminLayout.vue.
  */
 import {
+  PencilSquareIcon,
   HomeIcon,
   UsersIcon,
   DocumentTextIcon,
@@ -1591,7 +1592,17 @@ export const menuItems = [
     label: "Homeroom Advisory",
     icon: UserGroupIcon,
     roles: ["Administrator", "Faculty", "CID Chief", "Registrar"],
+    orRoles: ["SlipSigner"],
     children: [
+      {
+        label: "For Signatures",
+        routeName: "homeroom-attendance.signatures.index",
+        href: route("homeroom-attendance.signatures.index"),
+        icon: PencilSquareIcon,
+        roles: [],
+        orRoles: ["SlipSigner"],
+        pinToTop: true,
+      },
       {
         label: "My Advisory",
         routeName: "homeroom-attendance.my-advisory",

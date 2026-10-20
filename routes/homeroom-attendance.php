@@ -3,6 +3,7 @@
 use App\Http\Controllers\HomeroomAttendance\ActivityAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\AdmissionSlipController;
 use App\Http\Controllers\HomeroomAttendance\AdmissionSlipRequestController;
+use App\Http\Controllers\HomeroomAttendance\AdmissionSlipSignatureController;
 use App\Http\Controllers\HomeroomAttendance\ComplianceController;
 use App\Http\Controllers\HomeroomAttendance\DailyAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\FlagAttendanceController;
@@ -123,6 +124,11 @@ Route::middleware(['auth'])
     ->group(function () {
         Route::get('/admission-slips/{slip}/print', [AdmissionSlipController::class, 'print'])->name('admission-slips.print');
         Route::get('/admission-slips/{slip}/document', [AdmissionSlipController::class, 'document'])->name('admission-slips.document');
+
+        // "For Signatures": each person named in a slip's `signers` (office heads, adviser, subject teachers) signs
+        // it with their digital signature + PIN. Authorization is per slip, so only `auth` here.
+        Route::get('/signatures', [AdmissionSlipSignatureController::class, 'index'])->name('signatures.index');
+        Route::post('/signatures/sign', [AdmissionSlipSignatureController::class, 'sign'])->name('signatures.sign');
     });
 
 Route::middleware(['auth', 'permission:homeroom-attendance.settings.manage'])

@@ -39,8 +39,10 @@ use Illuminate\Support\Facades\DB;
  */
 class AdmissionSlipService
 {
-    public function __construct(private AdvisoryScheduleScopeService $advisoryScope)
-    {
+    public function __construct(
+        private AdvisoryScheduleScopeService $advisoryScope,
+        private AdmissionSlipSigningService $signing,
+    ) {
     }
 
     /** Infractions still awaiting a slip — whole-day (homeroom), teacher-asserted cut class, and detected mismatch, newest first. */
@@ -358,8 +360,12 @@ class AdmissionSlipService
                 ->sectionAdviserUserIdsBySection($academicTermId, [$data['section_id']])
                 ->get($data['section_id']);
 
+            // Everyone who signs the slip (office heads, adviser, teachers) is also entitled to open and print it.
+            $signers = $this->signing->resolveSigners($adviserId ? (int) $adviserId : null, $subjectsSnapshot);
+
             $notifiedUserIds = collect([$adviserId])
                 ->concat($rows->pluck('teacher_id'))
+                ->concat(array_column($signers, 'user_id'))
                 ->filter()
                 ->unique()
                 ->map(fn ($id) => (int) $id)
@@ -369,7 +375,10 @@ class AdmissionSlipService
                 'subjects_snapshot' => $subjectsSnapshot,
                 'adviser_id' => $adviserId,
                 'notified_user_ids' => $notifiedUserIds,
+                'signers' => $signers,
+                'signer_ids' => array_column($signers, 'user_id'),
             ]);
+            $this->signing->forgetCaches(array_column($signers, 'user_id'));
 
             return $slip;
         });
@@ -431,7 +440,9 @@ class AdmissionSlipService
                 requestType: 'Class Admission Slip',
                 referenceNo: 'Slip #'.$slip->id,
                 newStatus: ucfirst($slip->excused_status),
-                url: route('homeroom-attendance.admission-slips.print', $slip),
+                url: $this->signing->isSigner($slip, $user->id)
+                    ? route('homeroom-attendance.signatures.index')
+                    : route('homeroom-attendance.admission-slips.print', $slip),
                 remarks: "{$studentName} — {$slip->infraction_type_label} ({$formattedDate})",
             );
         }

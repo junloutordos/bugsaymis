@@ -13,6 +13,7 @@ const BADGE_PROPS = {
   'library.borrowings.index': 'borrowingsOverdueCount',
   'document-tracking.index': 'documentTrackingNotificationCount',
   'approvals.inbox': 'approvalInboxCount',
+  'homeroom-attendance.signatures.index': 'admissionSlipSignCount',
 }
 
 const toBadgeInt = (val) => {
