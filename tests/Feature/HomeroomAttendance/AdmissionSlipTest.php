@@ -495,24 +495,53 @@ class AdmissionSlipTest extends TestCase
         }
     }
 
-    public function test_registrar_line_uses_school_registrar_when_issued_from_shared_office_account(): void
+    public function test_registrar_line_is_the_registrar_unit_head_whoever_issued_the_slip(): void
     {
-        $role = \App\Models\Role::firstOrCreate(['name' => 'Registrar']);
-        $person = User::factory()->create(['name' => 'Mallonga, Marife D.', 'position' => 'Registrar I', 'status' => 'active']);
-        $person->roles()->attach($role->id);
-        $office = User::factory()->create(['name' => "Registrar's Office Caraga Region Campus", 'position' => "Registrar's Office"]);
+        $head = User::factory()->create(['name' => 'Mallonga, Marife D.']);
+        \App\Models\Office::create(['name' => 'Registrar Unit', 'unit_head' => $head->id]);
+        $issuer = User::factory()->create(['name' => 'Otero, April Mae B.']);
 
-        $html = $this->renderSlip([], $office);
+        $html = $this->renderSlip([], $issuer);
 
-        $this->assertStringContainsString('MALLONGA', strtoupper($html));
-        $this->assertStringNotContainsString("Office Caraga", $html);
+        $this->assertSame(1, substr_count(strtoupper($html), 'MARIFE D. MALLONGA'));
+        $this->assertStringNotContainsString('OTERO', strtoupper($html));
     }
 
-    public function test_registrar_line_keeps_a_real_person_issuer(): void
+    public function test_registrar_line_is_blank_when_the_unit_has_no_head(): void
     {
-        $issuer = User::factory()->create(['name' => 'Otero, April Mae B.', 'position' => 'GIP Clerk']);
+        $issuer = User::factory()->create(['name' => 'Otero, April Mae B.']);
 
-        $this->assertStringContainsString('OTERO', strtoupper($this->renderSlip([], $issuer)));
+        $this->assertStringNotContainsString('OTERO', strtoupper($this->renderSlip([], $issuer)));
+    }
+
+    public function test_the_sheet_holds_exactly_one_copy(): void
+    {
+        $html = $this->renderSlip();
+
+        $this->assertSame(1, substr_count($html, 'Class Admission Slip</div>'));
+        $this->assertStringNotContainsString('cut here', $html);
+    }
+
+    public function test_fix_advisers_command_replaces_the_coordinator_with_the_section_adviser(): void
+    {
+        $adviser = User::factory()->create();
+        $this->assignAdviser($adviser, $this->section);
+        $coordinator = User::factory()->create();
+        $slip = AdmissionSlip::create([
+            'student_id' => 1, 'section_id' => $this->section->id, 'infraction_date' => '2025-09-10',
+            'infraction_type' => 'absence', 'excused_status' => 'excused', 'adviser_id' => $coordinator->id,
+            'notified_user_ids' => [$coordinator->id], 'issued_by' => $coordinator->id, 'issued_at' => now(),
+        ]);
+
+        $this->artisan('admission-slips:fix-advisers')->assertSuccessful();
+        $this->assertSame($coordinator->id, $slip->fresh()->adviser_id, 'dry run must not write');
+
+        \Illuminate\Support\Facades\Storage::fake('s3');
+        $this->artisan('admission-slips:fix-advisers', ['--apply' => true])->assertSuccessful();
+
+        $slip->refresh();
+        $this->assertSame($adviser->id, $slip->adviser_id);
+        $this->assertEqualsCanonicalizing([$coordinator->id, $adviser->id], $slip->notified_user_ids);
     }
 
     public function test_subject_teachers_flow_one_slot_per_teacher_without_a_nine_cap(): void

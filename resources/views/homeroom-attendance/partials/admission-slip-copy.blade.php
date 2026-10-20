@@ -4,9 +4,8 @@
   $cuttingOn = in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']);
   $offenseCount = $slip->offense_count ? '<strong>'.$slip->offense_count.' '.$slip->offense_unit_label.'</strong>' : '';
 @endphp
-@php $density = $slotCount > 6 ? 'dense' : ($slotCount > 3 ? 'compact' : ''); @endphp
 @php $cb = fn ($on) => '<span class="check">'.($on ? '&#9746;' : '&#9744;').'</span>&nbsp;'; @endphp
-<div class="copy {{ $density }}">
+<div class="copy">
   <div class="header">
     <div class="system">Philippine Science High School System</div>
     <div class="campus">Campus: <strong>Caraga Region Campus</strong></div>
@@ -72,21 +71,11 @@
       </td>
       <td class="col-subjects">
         <div class="box-label">Subject/s:</div>
-        @php $subjectNames = $subjects->pluck('subject_name')->unique()->values(); @endphp
-        @if ($subjectNames->count() > 6)
-          {{-- Long lists flow into two columns so the slip keeps its one-sheet height. --}}
-          <table class="subject-cols"><tr>
-            @foreach ($subjectNames->chunk((int) ceil($subjectNames->count() / 2)) as $half)
-              <td>@foreach ($half as $name)<div class="offense-row">{{ $name }}</div>@endforeach</td>
-            @endforeach
-          </tr></table>
-        @else
-          @forelse ($subjectNames as $name)
-            <div class="offense-row">{{ $name }}</div>
-          @empty
-            <div class="offense-row">—</div>
-          @endforelse
-        @endif
+        @forelse ($subjects->pluck('subject_name')->unique() as $name)
+          <div class="offense-row">{{ $name }}</div>
+        @empty
+          <div class="offense-row">—</div>
+        @endforelse
       </td>
       <td class="col-registrar">
         <div class="box-label">For Registrar's Use Only:</div>
@@ -137,7 +126,6 @@
       <td class="sigline-label">Homeroom Adviser -</td>
       <td class="sigline-blank-center">{{ $adviserName }}</td>
       <td></td>
-      <td></td>
     </tr>
     @foreach ($teacherGrid as $index => $row)
       <tr>
@@ -145,7 +133,7 @@
         <td class="sigline-label">@if ($index === 0) Subject Teachers - @endif</td>
         @foreach ($row as $slot)
           @if ($slot)
-            <td class="sigline-blank-center ">{{ $slot['teacher_name'] }}<div class="slot-subject">{{ $slot['subject_name'] }}</div></td>
+            <td class="sigline-blank-center {{ mb_strlen($slot['teacher_name']) > 26 ? 'long-name' : '' }}">{{ $slot['teacher_name'] }}<div class="slot-subject">{{ $slot['subject_name'] }}</div></td>
           @else
             <td></td>
           @endif
