@@ -73,7 +73,7 @@ const ruleLabels = {
   directors_list_gwa: ["Director's List — GWA (truncated) at or better than", '1.50'],
   standard_gwa: ['Meeting the standard — GWA/SMCT at or better than', '2.25'],
   max_unexcused: ['Maximum unexcused points for Director\'s List / standard', '7'],
-  low_grade_threshold: ['Low grade — subject grade worse than', '2.75'],
+  low_grade_threshold: ['Low grade — subject grade at or worse than', '2.75'],
   probation_at: ['Probationary from unexcused points', '8'],
   termination_at: ['Termination from unexcused points', '13'],
   character_min_raters: ['Character rating — minimum subject teachers per trait (CIM 4.6 §3.4.2.2)', '5'],

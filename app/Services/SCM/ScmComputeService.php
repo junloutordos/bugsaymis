@@ -65,9 +65,10 @@ class ScmComputeService
             && $unexcusedPoints <= $rules->get('max_unexcused');
     }
 
+    /** "2.75 or below": the threshold itself counts as low (1.0 is best, so low = numerically at or above it). */
     public function isLowGrade(?float $grade, ScmRules $rules): bool
     {
-        return $grade !== null && $grade > $rules->get('low_grade_threshold');
+        return $grade !== null && round($grade, 2) >= round($rules->get('low_grade_threshold'), 2);
     }
 
     /** "Lower than 2.25" on the 1.0-best scale = numerically greater; used for both GWA and SMCT. */
