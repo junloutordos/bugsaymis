@@ -136,7 +136,7 @@ class AcademicDocuments
         return ['entries' => $entries, 'none' => $entries === []];
     }
 
-    /** @return array<string,array> label => grade entry, for numeric (non-compliance) subjects strictly worse than the low-grade threshold (2.75) */
+    /** @return array<string,array> label => grade entry, for numeric (non-compliance) subjects at or worse than the low-grade threshold (2.75) */
     private function lowGrades(array $student, ScmRules $rules): array
     {
         return array_filter(

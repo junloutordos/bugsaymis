@@ -88,10 +88,11 @@ class ScmComputeServiceTest extends TestCase
         $this->assertFalse($this->c->isBelowStandard(null, $this->rules));
     }
 
-    public function test_low_grade_is_strictly_worse_than_2_75(): void
+    public function test_low_grade_is_2_75_or_worse(): void
     {
-        $this->assertFalse($this->c->isLowGrade(2.75, $this->rules));              // "2.75 or below" means 2.76 up to 5.0 are low
+        $this->assertTrue($this->c->isLowGrade(2.75, $this->rules));               // the threshold itself is low
         $this->assertTrue($this->c->isLowGrade(2.76, $this->rules));
+        $this->assertFalse($this->c->isLowGrade(2.74, $this->rules));
         $this->assertTrue($this->c->isLowGrade(3.0, $this->rules));
         $this->assertFalse($this->c->isLowGrade(2.5, $this->rules));
         $this->assertFalse($this->c->isLowGrade(null, $this->rules));

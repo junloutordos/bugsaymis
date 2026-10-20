@@ -224,7 +224,7 @@ class ScmDataCollector
     private function adviserName(Section $section, SchoolYear $schoolYear): ?string
     {
         $term = $this->roster->currentAcademicTerm($schoolYear);
-        $userId = $this->scope->adviserUserIdsBySection($term->id, [$section->id])->get($section->id);
+        $userId = $this->scope->sectionAdviserUserIdsBySection($term->id, [$section->id])->get($section->id);
         $user = $userId ? User::find($userId) : null;
 
         return $user ? $this->names->formal($user) : null;

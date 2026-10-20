@@ -135,4 +135,18 @@ class ScmDataCollectorTest extends TestCase
         $this->expectException(DomainException::class);
         $this->collect();
     }
+
+    public function test_packet_adviser_is_the_section_adviser_not_the_grade_coordinator(): void
+    {
+        $this->addSubjectItem('MATH 1', 'math 1');
+        $adviser = User::factory()->create(['name' => 'Lozano, Liezl Mae']);
+        $coordinator = User::factory()->create(['name' => 'Orbegoso, Jenny']);
+        $this->assignAdviser($adviser, $this->section);
+        $this->assignGradeWideCoordinator($coordinator, 'COORD-HRG7&8');
+
+        $meta = $this->collect()['meta'];
+
+        $this->assertStringContainsString('LOZANO', (string) $meta['adviser']);
+        $this->assertStringNotContainsString('ORBEGOSO', (string) $meta['adviser']);
+    }
 }

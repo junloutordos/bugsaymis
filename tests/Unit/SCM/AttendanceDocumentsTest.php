@@ -50,7 +50,7 @@ class AttendanceDocumentsTest extends TestCase
         $this->assertSame([0, 1], [$below['male'], $below['female']]);               // s3 GWA 2.5; s4 (null) is neither meeting nor below
         $this->assertSame(1, $this->row($p, 'below_city')['total']);
 
-        $this->assertSame(1, $this->row($p, 'low_grades')['total']);                 // s3 MATH 3.0 > 2.75
+        $this->assertSame(1, $this->row($p, 'low_grades')['total']);                 // s3 MATH 3.0 >= 2.75
         $this->assertSame([1, 1], [$this->row($p, 'perfect')['male'], $this->row($p, 'perfect')['female']]);
         $this->assertSame(1, $this->row($p, 'tardy_unexcused')['male']);
         $this->assertSame(0, $this->row($p, 'tardy_excused')['total']);
