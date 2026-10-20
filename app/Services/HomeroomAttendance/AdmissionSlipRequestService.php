@@ -81,10 +81,12 @@ class AdmissionSlipRequestService
         ?int $offenseCount = null,
         ?string $attachmentType = null,
         ?string $note = null,
+        ?string $unexcusedReason = null,
+        ?string $unexcusedReasonOther = null,
     ): AdmissionSlipRequest {
         $term = $this->roster->currentAcademicTerm($this->roster->currentSchoolYear());
 
-        [$locked, $slips] = DB::transaction(function () use ($request, $reviewerId, $excusedStatus, $offenseCount, $attachmentType, $note, $term) {
+        [$locked, $slips] = DB::transaction(function () use ($request, $reviewerId, $excusedStatus, $offenseCount, $attachmentType, $note, $term, $unexcusedReason, $unexcusedReasonOther) {
             // Row lock: two Registrars (or a student cancelling) cannot act on the same request at once.
             $locked = AdmissionSlipRequest::whereKey($request->id)->lockForUpdate()->first();
             abort_unless($locked && $locked->status === 'pending', 422, 'This request has already been reviewed.');
@@ -108,6 +110,8 @@ class AdmissionSlipRequestService
                     'infraction_date' => $first['date'],
                     'infraction_type' => $first['infraction_type'],
                     'excused_status' => $excusedStatus,
+                    'unexcused_reason' => $unexcusedReason,
+                    'unexcused_reason_other' => $unexcusedReasonOther,
                     'reason' => $locked->reason,
                     'offense_count' => $offenseCount ?? $this->defaultOffenseCount($first['infraction_type'], $items->count()),
                     'attachment_type' => $attachmentType ?? $locked->attachment_type,

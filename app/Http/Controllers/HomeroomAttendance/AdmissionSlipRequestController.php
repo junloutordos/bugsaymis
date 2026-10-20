@@ -22,6 +22,8 @@ class AdmissionSlipRequestController extends Controller
     {
         $data = $request->validate([
             'excused_status' => ['required', 'in:excused,unexcused'],
+            'unexcused_reason' => ['required_if:excused_status,unexcused', 'nullable', 'in:late_filing,no_attachment,personal_reason,others'],
+            'unexcused_reason_other' => ['required_if:unexcused_reason,others', 'nullable', 'string', 'max:255'],
             'offense_count' => ['nullable', 'integer', 'min:1'],
             'attachment_type' => ['nullable', 'in:medical_certificate,parent_letter'],
             'note' => ['nullable', 'string', 'max:255'],
@@ -31,6 +33,7 @@ class AdmissionSlipRequestController extends Controller
             $this->requests->approve(
                 $slipRequest, Auth::id(), $data['excused_status'],
                 $data['offense_count'] ?? null, $data['attachment_type'] ?? null, $data['note'] ?? null,
+                $data['unexcused_reason'] ?? null, $data['unexcused_reason_other'] ?? null,
             );
         } catch (HttpException $e) {
             return $this->flashBusinessError($e);

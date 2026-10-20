@@ -368,6 +368,7 @@ class AdmissionSlipTest extends TestCase
             'infraction_date' => '2026-08-14',
             'infraction_type' => 'cut_class',
             'excused_status' => 'unexcused',
+            'unexcused_reason' => 'late_filing',
             'offense_count' => 1,
             'inclusive_start_date' => '2026-08-14',
             'inclusive_end_date' => '2026-08-14',
@@ -582,5 +583,47 @@ class AdmissionSlipTest extends TestCase
             ->sectionAdviserUserIdsBySection($this->term->id, [$this->section->id]);
 
         $this->assertSame($adviser->id, $ids->get($this->section->id));
+    }
+
+    public function test_unexcused_requires_a_reason_and_others_requires_text(): void
+    {
+        $registrar = User::factory()->create();
+        $this->grantIssuePermission($registrar);
+        $payload = [
+            'student_id' => $this->makeStudent()->id,
+            'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-14',
+            'infraction_type' => 'absence',
+            'excused_status' => 'unexcused',
+        ];
+
+        $this->actingAs($registrar)->postJson(route('homeroom-attendance.admission-slips.store'), $payload)
+            ->assertJsonValidationErrors('unexcused_reason');
+        $this->actingAs($registrar)->postJson(route('homeroom-attendance.admission-slips.store'), $payload + ['unexcused_reason' => 'others'])
+            ->assertJsonValidationErrors('unexcused_reason_other');
+        $this->actingAs($registrar)->postJson(route('homeroom-attendance.admission-slips.store'), $payload + ['unexcused_reason' => 'bogus'])
+            ->assertJsonValidationErrors('unexcused_reason');
+    }
+
+    public function test_unexcused_reason_is_stored_labelled_and_cleared_when_excused(): void
+    {
+        $svc = app(AdmissionSlipService::class);
+        $base = [
+            'student_id' => $this->makeStudent()->id, 'section_id' => $this->section->id,
+            'infraction_date' => '2026-08-14', 'infraction_type' => 'absence',
+        ];
+        $issuer = User::factory()->create()->id;
+        $term = $this->term->id;
+
+        $other = $svc->issue($base + ['excused_status' => 'unexcused', 'unexcused_reason' => 'others', 'unexcused_reason_other' => 'Lost the form'], $issuer, $term);
+        $this->assertSame('Others: Lost the form', $other->unexcused_reason_label);
+
+        $personal = $svc->issue(['infraction_date' => '2026-08-15'] + $base + ['excused_status' => 'unexcused', 'unexcused_reason' => 'personal_reason', 'unexcused_reason_other' => 'ignored'], $issuer, $term);
+        $this->assertSame('Personal Reason', $personal->unexcused_reason_label);
+        $this->assertNull($personal->fresh()->unexcused_reason_other);
+
+        $excused = $svc->issue(['infraction_date' => '2026-08-16'] + $base + ['excused_status' => 'excused', 'unexcused_reason' => 'late_filing'], $issuer, $term);
+        $this->assertNull($excused->fresh()->unexcused_reason);
+        $this->assertNull($excused->unexcused_reason_label);
     }
 }

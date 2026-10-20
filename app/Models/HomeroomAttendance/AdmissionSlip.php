@@ -19,6 +19,8 @@ class AdmissionSlip extends Model
         'infraction_date',
         'infraction_type',
         'excused_status',
+        'unexcused_reason',
+        'unexcused_reason_other',
         'reason',
         'offense_count',
         'inclusive_start_date',
@@ -49,7 +51,7 @@ class AdmissionSlip extends Model
         'signer_ids'            => 'array',
     ];
 
-    protected $appends = ['infraction_type_label', 'offense_unit_label', 'attachment_type_label'];
+    protected $appends = ['infraction_type_label', 'offense_unit_label', 'attachment_type_label', 'unexcused_reason_label'];
 
     /**
      * Human-readable label per infraction_type — 'cutting' is the legacy
@@ -84,6 +86,25 @@ class AdmissionSlip extends Model
         'medical_certificate' => 'Medical Certificate',
         'parent_letter'       => 'Letter from parent/guardian',
     ];
+
+    public const UNEXCUSED_REASON_LABELS = [
+        'late_filing'     => 'Late Filing',
+        'no_attachment'   => 'No Attachment',
+        'personal_reason' => 'Personal Reason',
+        'others'          => 'Others',
+    ];
+
+    public function getUnexcusedReasonLabelAttribute(): ?string
+    {
+        if ($this->excused_status !== 'unexcused' || ! $this->unexcused_reason) {
+            return null;
+        }
+        if ($this->unexcused_reason === 'others') {
+            return $this->unexcused_reason_other ? 'Others: '.$this->unexcused_reason_other : 'Others';
+        }
+
+        return self::UNEXCUSED_REASON_LABELS[$this->unexcused_reason] ?? null;
+    }
 
     public function getInfractionTypeLabelAttribute(): string
     {

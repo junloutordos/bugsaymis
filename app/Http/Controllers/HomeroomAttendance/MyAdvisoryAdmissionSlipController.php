@@ -49,6 +49,7 @@ class MyAdvisoryAdmissionSlipController extends Controller
                 'offense_count' => $slip->offense_count,
                 'offense_unit_label' => $slip->offense_unit_label,
                 'excused_status' => $slip->excused_status,
+                'unexcused_reason_label' => $slip->unexcused_reason_label,
                 'reason' => $slip->reason,
                 'subjects' => collect($slip->subjects_snapshot)->pluck('subject_name')->filter()->unique()->values(),
                 'attachment_type_label' => $slip->attachment_type_label,

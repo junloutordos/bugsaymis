@@ -73,6 +73,8 @@ const showModal = ref(false)
 const submitting = ref(false)
 const active = ref(null)
 const excusedStatus = ref('unexcused')
+const unexcusedReason = ref('')
+const unexcusedReasonOther = ref('')
 const reason = ref('')
 const offenseCount = ref('')
 const inclusiveStart = ref('')
@@ -84,6 +86,8 @@ const documentName = ref('')
 function openSlipModal(record) {
   active.value = record
   excusedStatus.value = 'unexcused'
+  unexcusedReason.value = ''
+  unexcusedReasonOther.value = ''
   reason.value = ''
   offenseCount.value = ''
   inclusiveStart.value = record.date
@@ -112,6 +116,8 @@ async function issueSlip() {
       infraction_date: active.value.date,
       infraction_type: active.value.infraction_type,
       excused_status: excusedStatus.value,
+      unexcused_reason: excusedStatus.value === 'unexcused' ? unexcusedReason.value || null : null,
+      unexcused_reason_other: excusedStatus.value === 'unexcused' && unexcusedReason.value === 'others' ? unexcusedReasonOther.value || null : null,
       reason: reason.value || null,
       offense_count: offenseCount.value ? Number(offenseCount.value) : null,
       inclusive_start_date: inclusiveStart.value || null,
@@ -142,6 +148,8 @@ const activeTab = ref('queue')
 const showReviewModal = ref(false)
 const reviewing = ref(null)
 const reviewDecision = ref('excused')
+const reviewUnexcusedReason = ref('')
+const reviewUnexcusedReasonOther = ref('')
 const reviewAttachment = ref('')
 const reviewNote = ref('')
 const reviewOffense = ref('')
@@ -150,6 +158,8 @@ const reviewSubmitting = ref(false)
 function openReview(req) {
   reviewing.value = req
   reviewDecision.value = 'excused'
+  reviewUnexcusedReason.value = ''
+  reviewUnexcusedReasonOther.value = ''
   reviewAttachment.value = req.attachment_type ?? ''
   reviewNote.value = ''
   reviewOffense.value = ''
@@ -160,6 +170,8 @@ function approveRequest() {
   reviewSubmitting.value = true
   router.post(route('homeroom-attendance.admission-slip-requests.approve', reviewing.value.id), {
     excused_status: reviewDecision.value,
+    unexcused_reason: reviewDecision.value === 'unexcused' ? reviewUnexcusedReason.value || null : null,
+    unexcused_reason_other: reviewDecision.value === 'unexcused' && reviewUnexcusedReason.value === 'others' ? reviewUnexcusedReasonOther.value || null : null,
     attachment_type: reviewAttachment.value || null,
     offense_count: reviewOffense.value || null,
     note: reviewNote.value || null,
@@ -309,6 +321,7 @@ function formatDate(d) {
           <td class="px-4 py-2 text-slate-500">{{ formatDate(slip.infraction_date) }}</td>
           <td class="px-4 py-2">
             <AppBadge :color="slip.excused_status === 'excused' ? 'green' : 'red'">{{ slip.excused_status }}</AppBadge>
+            <div v-if="slip.unexcused_reason_label" class="text-xs text-slate-400 mt-0.5">{{ slip.unexcused_reason_label }}</div>
           </td>
           <td class="px-4 py-2 text-slate-500 text-xs">{{ slip.attachment_type_label ?? '—' }}</td>
           <td class="px-4 py-2 text-right">
@@ -341,6 +354,18 @@ function formatDate(d) {
             <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="excusedStatus" /> Excused</label>
             <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="excusedStatus" /> Unexcused</label>
           </div>
+        <div v-if="excusedStatus === 'unexcused'">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Reason for Unexcused <span class="text-red-500">*</span></label>
+          <select v-model="unexcusedReason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="" disabled>Select a reason</option>
+            <option value="late_filing">Late Filing</option>
+            <option value="no_attachment">No Attachment</option>
+            <option value="personal_reason">Personal Reason</option>
+            <option value="others">Others</option>
+          </select>
+          <input v-if="unexcusedReason === 'others'" type="text" v-model="unexcusedReasonOther" maxlength="255" placeholder="Specify the reason"
+            class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -398,6 +423,18 @@ function formatDate(d) {
             <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="reviewDecision" /> Excused</label>
             <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="reviewDecision" /> Unexcused</label>
           </div>
+        <div v-if="reviewDecision === 'unexcused'">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Reason for Unexcused <span class="text-red-500">*</span></label>
+          <select v-model="reviewUnexcusedReason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="" disabled>Select a reason</option>
+            <option value="late_filing">Late Filing</option>
+            <option value="no_attachment">No Attachment</option>
+            <option value="personal_reason">Personal Reason</option>
+            <option value="others">Others</option>
+          </select>
+          <input v-if="reviewUnexcusedReason === 'others'" type="text" v-model="reviewUnexcusedReasonOther" maxlength="255" placeholder="Specify the reason"
+            class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
