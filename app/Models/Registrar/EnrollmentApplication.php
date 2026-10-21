@@ -4,6 +4,7 @@ namespace App\Models\Registrar;
 
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
+use App\Support\NameCase;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -38,6 +39,21 @@ class EnrollmentApplication extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function setLastnameAttribute(?string $value): void
+    {
+        $this->attributes['lastname'] = NameCase::upper($value);
+    }
+
+    public function setFirstnameAttribute(?string $value): void
+    {
+        $this->attributes['firstname'] = NameCase::upper($value);
+    }
+
+    public function setMiddlenameAttribute(?string $value): void
+    {
+        $this->attributes['middlename'] = NameCase::upper($value);
     }
 
     public function getFullNameAttribute(): string

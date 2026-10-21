@@ -191,7 +191,7 @@ class StudentController extends Controller
             }
         }
 
-        DB::table('students')->insert($data);
+        DB::table('students')->insert(\App\Support\NameCase::upperFields($data));
 
         return redirect()->route('students.index')->with('success', 'Student created.');
     }

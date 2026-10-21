@@ -55,7 +55,7 @@ class LibraryKioskController extends Controller
         $attendanceId = DB::table('library_attendances')->insertGetId([
             'pisay_systemid' => $pisay,
             'student_id'     => $studentId,
-            'student_name'   => $studentName,
+            'student_name'   => \App\Support\NameCase::upper($studentName),
             'scanned_at'     => $now,
             'created_at'     => $now,
             'updated_at'     => $now,

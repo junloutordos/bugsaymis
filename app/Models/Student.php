@@ -70,7 +70,7 @@ class Student extends Model implements AuthenticatableContract
     public function getFullNameAttribute(): string
     {
         $middle = $this->middlename ? " {$this->middlename}" : '';
-        return trim("{$this->lastname}, {$this->firstname}{$middle}");
+        return mb_strtoupper(trim("{$this->lastname}, {$this->firstname}{$middle}"));
     }
 
     /** The barcode value used for gate scanning */

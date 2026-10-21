@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\NameCase;
 use Illuminate\Support\Collection;
 
 class StudentProfileService
@@ -104,7 +105,7 @@ class StudentProfileService
             }
         }
 
-        return $data;
+        return NameCase::upperFields($data);
     }
 
     public function changedValues(object|array $student, array $data): array
