@@ -5,6 +5,9 @@
 
       <AppPageHeader title="Faculty Load Report" subtitle="Load summary per faculty for the selected academic term">
         <template #actions>
+          <AppButton as="a" :href="route('faculty-loading.reports.teachers-by-grade')" variant="secondary">
+            <UserGroupIcon class="h-4 w-4" /> Teachers by Grade
+          </AppButton>
           <AppButton as="a" :href="exportUrl" target="_blank" variant="secondary">
             <ArrowDownTrayIcon class="h-4 w-4" /> Export CSV
           </AppButton>
@@ -159,7 +162,7 @@ import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
-import { ArrowDownTrayIcon, CheckCircleIcon, TableCellsIcon } from '@heroicons/vue/24/outline'
+import { ArrowDownTrayIcon, CheckCircleIcon, TableCellsIcon, UserGroupIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   loads:       { type: Array,  default: () => [] },
