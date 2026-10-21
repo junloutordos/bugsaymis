@@ -5,6 +5,7 @@ namespace App\Services\SCM;
 use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\HomeroomAttendance\AttendanceSetting;
 use App\Models\SCM\ScmAttendanceOverride;
+use App\Models\SCM\ScmCharacterOverride;
 use App\Models\SCM\ScmManualCase;
 use App\Models\SCM\ScmPacket;
 use App\Models\SCM\ScmReasonOverride;
@@ -242,6 +243,55 @@ class ScmOverrideService
                 'user_id' => $userId, 'action' => 'scm.adjustments.scholar',
                 'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
                 'new_values' => ['reason' => $reason, 'changes' => $changes],
+            ]);
+        });
+    }
+
+    public const CHARACTER_RATINGS = ['E', 'VG', 'NI'];
+
+    /** @param list<int> $studentIds @return array<int,array{rating:string,memo_ref:string,reason:string,updated_by:?int}> */
+    public function characterOverrides(int $schoolYearId, int $quarter, array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach (ScmCharacterOverride::where('school_year_id', $schoolYearId)->where('quarter', $quarter)
+            ->whereIn('student_id', $studentIds)->get() as $o) {
+            $out[(int) $o->student_id] = ['rating' => $o->rating, 'memo_ref' => $o->memo_ref, 'reason' => $o->reason, 'updated_by' => $o->updated_by];
+        }
+
+        return $out;
+    }
+
+    /** @param ?string $rating null resets the student to the computed overall rating */
+    public function saveCharacterOverall(ScmPacket $p, int $studentId, ?string $rating, ?string $memoRef, ?string $reason, int $userId): void
+    {
+        if (! in_array($studentId, $this->rosterIds($p), true)) {
+            throw ValidationException::withMessages(['student_id' => 'That student is not on this section\'s roster.']);
+        }
+        if ($rating !== null && ! in_array($rating, self::CHARACTER_RATINGS, true)) {
+            throw ValidationException::withMessages(['rating' => 'The overall rating must be E, VG or NI.']);
+        }
+        $memoRef = trim((string) $memoRef);
+        $reason = trim((string) $reason);
+        if ($rating !== null && $memoRef === '') {
+            throw ValidationException::withMessages(['memo_ref' => 'The memo number that justifies the override is required.']);
+        }
+        if ($rating !== null && $reason === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason for the override is required.']);
+        }
+
+        DB::transaction(function () use ($p, $studentId, $rating, $memoRef, $reason, $userId) {
+            $key = ['school_year_id' => $p->school_year_id, 'quarter' => $p->quarter, 'student_id' => $studentId];
+            $rating === null
+                ? ScmCharacterOverride::where($key)->delete()
+                : ScmCharacterOverride::updateOrCreate($key, ['rating' => $rating, 'memo_ref' => $memoRef, 'reason' => $reason, 'updated_by' => $userId]);
+            AuditLogger::log([
+                'user_id' => $userId, 'action' => 'scm.adjustments.character_overall',
+                'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
+                'new_values' => ['student_id' => $studentId, 'rating' => $rating, 'memo_ref' => $memoRef, 'reason' => $reason],
             ]);
         });
     }
