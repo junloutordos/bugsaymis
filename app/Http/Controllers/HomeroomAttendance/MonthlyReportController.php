@@ -243,7 +243,7 @@ class MonthlyReportController extends Controller
                 && ($report->submitted_by === Auth::id() || Auth::user()->hasPermission('homeroom-attendance.admin')),
             'approved_at'         => $report->approved_at?->toDateTimeString(),
             'coordinator_remarks' => $report->coordinator_remarks,
-            'lines'               => $report->lines->map(fn ($line) => [
+            'lines'               => $report->sortedLines()->map(fn ($line) => [
                 'student_id'            => $line->student_id,
                 'student_name'          => trim("{$line->student->lastname}, {$line->student->firstname} {$line->student->middlename}"),
                 'sex'                   => $line->student->sex,
