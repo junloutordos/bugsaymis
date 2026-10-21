@@ -20,6 +20,7 @@ class SCMPermissionSeeder extends Seeder
         'scm.packet.submit' => 'Submit own-section SCM packets',
         'scm.packet.check' => 'Check (coordinator review) submitted SCM packets',
         'scm.packet.lock' => 'Lock checked SCM packets',
+        'scm.packet.release' => 'Release locked SCM packet grades to students (AtlasGo / student portal)',
         'scm.packet.unlock' => 'Unlock locked SCM packets (Administrator)',
         'scm.character.edit' => 'Enter character ratings for own section',
         'scm.config.manage' => 'Manage SCM subject groups, rules and signatories',
@@ -28,10 +29,10 @@ class SCMPermissionSeeder extends Seeder
 
     private const ROLE_MAP = [
         'Faculty' => ['scm.packet.view', 'scm.packet.edit', 'scm.packet.submit', 'scm.character.edit', 'scm.guidance.context'],
-        'Registrar' => ['scm.packet.view-all', 'scm.packet.check'],
-        'CID Chief' => ['scm.packet.view-all', 'scm.packet.check'],
+        'Registrar' => ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.release'],
+        'CID Chief' => ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.release'],
         'OCD' => ['scm.packet.view-all'],
-        'Administrator' => ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.lock', 'scm.packet.unlock', 'scm.config.manage', 'scm.guidance.context'],
+        'Administrator' => ['scm.packet.view-all', 'scm.packet.check', 'scm.packet.lock', 'scm.packet.release', 'scm.packet.unlock', 'scm.config.manage', 'scm.guidance.context'],
     ];
 
     public function run(): void

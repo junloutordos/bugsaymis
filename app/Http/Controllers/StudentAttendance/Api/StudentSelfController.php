@@ -5,12 +5,12 @@ namespace App\Http\Controllers\StudentAttendance\Api;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\ClassSchedule;
 use App\Models\FacultyLoading\SchoolYear;
-use App\Models\Registrar\StudentAnnualGrade;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\StudentAttendance\StudentAttendanceLog;
 use App\Models\User;
 use App\Services\SchoolCalendarService;
 use App\Services\DigitalSignatureService;
+use App\Services\SCM\ScmReleasedGradesService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 
 class StudentSelfController extends Controller
 {
-    public function __construct(private DigitalSignatureService $sigService)
+    public function __construct(private DigitalSignatureService $sigService, private ScmReleasedGradesService $releasedGrades)
     {
     }
 
@@ -184,35 +184,13 @@ class StudentSelfController extends Controller
             return response()->json(['message' => 'Student account not fully set up.'], 404);
         }
 
-        $schoolYear = SchoolYear::where('is_current', true)->first();
-
-        $grades = StudentAnnualGrade::where('student_id', $studentId)
-            ->when($schoolYear, fn ($q) => $q->where('school_year_id', $schoolYear->id))
-            ->orderBy('subject_name')
-            ->get();
-
         $student = DB::table('students')
             ->where('id', $studentId)
             ->first(['id', 'lastname', 'firstname']);
 
-        return response()->json([
-            'student'     => $student ? [
-                'id'   => $student->id,
-                'name' => trim("{$student->lastname}, {$student->firstname}"),
-            ] : null,
-            'school_year' => $schoolYear?->name,
-            'grades'      => $grades->map(fn ($g) => [
-                'subject_name' => $g->subject_name,
-                'q1'           => $g->q1_ge !== null ? (float) $g->q1_ge : null,
-                'q2'           => $g->q2_ge !== null ? (float) $g->q2_ge : null,
-                'q3'           => $g->q3_ge !== null ? (float) $g->q3_ge : null,
-                'q4'           => $g->q4_ge !== null ? (float) $g->q4_ge : null,
-                'final'        => $g->final_ge !== null ? (float) $g->final_ge : null,
-                'remarks'      => $g->remarks,
-                'adjectival'   => $g->adjectivalLabel(),
-                'is_passed'    => $g->isPassed(),
-            ]),
-        ]);
+        return response()->json(
+            $this->releasedGrades->payload($studentId, $request->integer('school_year_id') ?: null, $student)
+        );
     }
 
     /**

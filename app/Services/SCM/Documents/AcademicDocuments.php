@@ -22,7 +22,7 @@ class AcademicDocuments
                 $cells[$label] = ['grade' => $g['grade'], 'compliance' => (bool) $g['compliance'], 'subject' => $g['subject'] ?? null];
             }
             $rows[$s['sex']][] = [
-                'no' => count($rows[$s['sex']]) + 1, 'name' => $s['name'], 'cells' => $cells,
+                'no' => count($rows[$s['sex']]) + 1, 'id' => $s['id'], 'name' => $s['name'], 'cells' => $cells,
                 'smct' => $s['smct'], 'gwa' => $s['gwa'], 'trunc' => $s['gwa_display'],
             ];
         }

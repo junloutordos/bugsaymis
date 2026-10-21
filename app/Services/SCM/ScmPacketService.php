@@ -2,6 +2,7 @@
 
 namespace App\Services\SCM;
 
+use App\Jobs\NotifyScmGradesReleasedJob;
 use App\Models\SCM\ScmPacket;
 use App\Services\AuditLogger;
 use App\Services\SCM\Documents\AcademicDocuments;
@@ -109,6 +110,25 @@ class ScmPacketService
         return $this->move($p, 'lock', 'locked', ['locked_by' => $userId, 'locked_at' => now()], $userId);
     }
 
+    /** Make a locked packet's grades visible to its students; the notification job fans out push + email. */
+    public function release(ScmPacket $p, int $userId): ScmPacket
+    {
+        abort_unless($p->status === 'locked', 422, 'Only a locked (fully approved) packet can be released to students.');
+        abort_if($p->isReleased(), 422, 'This packet is already released.');
+
+        $p = $this->move($p, 'release', 'locked', ['released_at' => now(), 'released_by' => $userId], $userId);
+        NotifyScmGradesReleasedJob::dispatch($p->id)->afterCommit();
+
+        return $p;
+    }
+
+    public function retract(ScmPacket $p, int $userId, string $reason): ScmPacket
+    {
+        abort_unless($p->isReleased(), 422, 'This packet is not released.');
+
+        return $this->move($p, 'retract', 'locked', ['released_at' => null, 'released_by' => null, 'release_notified_at' => null], $userId, $reason);
+    }
+
     public function unlock(ScmPacket $p, int $userId, string $reason): ScmPacket
     {
         abort_unless($p->status === 'locked', 422, 'Only a locked packet can be unlocked.');
@@ -128,6 +148,7 @@ class ScmPacketService
         return [
             'snapshot' => null, 'snapshot_at' => null, 'submitted_by' => null, 'submitted_at' => null,
             'checked_by' => null, 'checked_at' => null, 'locked_by' => null, 'locked_at' => null,
+            'released_at' => null, 'released_by' => null, 'release_notified_at' => null,
         ];
     }
 

@@ -19,6 +19,7 @@ const props = defineProps({
   grades:            Array,
   standing:          Object,
   reportCardUrl:     String,
+  releasedQuarters:  { type: Array, default: () => [] },
 })
 
 const schoolYearId = ref(props.selectedSchoolYear)
@@ -127,10 +128,11 @@ function geColor(ge) {
       <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-100">
           <h2 class="text-sm font-semibold text-slate-700">Subject Grades — S.Y. {{ selectedSYName }}</h2>
+          <p v-if="releasedQuarters.length" class="mt-0.5 text-xs text-slate-500">Released: {{ releasedQuarters.map((q) => `Q${q}`).join(', ') }}</p>
         </div>
 
         <div v-if="grades.length === 0" class="py-12 text-center text-slate-400 text-sm">
-          No grade data available for this school year yet.
+          No grades have been released for this school year yet. You will be notified once they are.
         </div>
 
         <table v-else class="min-w-full text-sm">
@@ -154,7 +156,7 @@ function geColor(ge) {
               <td class="px-4 py-2.5 text-center tabular-nums" :class="geColor(g.q4_ge)">{{ g.q4_ge ?? '—' }}</td>
               <td class="px-4 py-2.5 text-center tabular-nums font-bold" :class="geColor(g.final_ge)">{{ g.final_ge ?? '—' }}</td>
               <td class="px-4 py-2.5 text-center">
-                <span :class="[
+                <span v-if="g.remarks" :class="[
                   'text-xs px-2 py-0.5 rounded-full font-medium',
                   g.passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                 ]">{{ g.remarks }}</span>
