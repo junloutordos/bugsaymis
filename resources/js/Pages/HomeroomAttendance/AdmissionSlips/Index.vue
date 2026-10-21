@@ -147,33 +147,60 @@ function viewDocument(slip) {
 const activeTab = ref('queue')
 const showReviewModal = ref(false)
 const reviewing = ref(null)
-const reviewDecision = ref('excused')
-const reviewUnexcusedReason = ref('')
-const reviewUnexcusedReasonOther = ref('')
 const reviewAttachment = ref('')
 const reviewNote = ref('')
 const reviewOffense = ref('')
 const reviewSubmitting = ref(false)
+// One unit per run of consecutive school days (or per single date once split); each carries its own determination.
+const reviewUnits = ref([])
+
+function makeUnit(keys, label) {
+  const dates = keys.map((k) => k.slice(-10))
+  return { id: keys[0], keys, from: dates[0], to: dates[dates.length - 1], days: keys.length, label, status: 'excused', reason: '', other: '', note: '' }
+}
 
 function openReview(req) {
   reviewing.value = req
-  reviewDecision.value = 'excused'
-  reviewUnexcusedReason.value = ''
-  reviewUnexcusedReasonOther.value = ''
+  reviewUnits.value = req.runs.map((r) => makeUnit(r.keys, r.label))
   reviewAttachment.value = req.attachment_type ?? ''
   reviewNote.value = ''
   reviewOffense.value = ''
   showReviewModal.value = true
 }
 
+function splitUnit(unit) {
+  const i = reviewUnits.value.findIndex((u) => u.id === unit.id)
+  reviewUnits.value.splice(i, 1, ...unit.keys.map((k) => ({ ...makeUnit([k], unit.label), status: unit.status, reason: unit.reason, other: unit.other, note: unit.note })))
+}
+
+function setAllUnits(status) {
+  reviewUnits.value.forEach((u) => { u.status = status })
+}
+
+const reviewApprovedCount = computed(() => reviewUnits.value.filter((u) => u.status !== 'rejected').length)
+
+const reviewInvalid = computed(() => {
+  if (!reviewUnits.value.length || reviewApprovedCount.value === 0) return true
+  return reviewUnits.value.some((u) =>
+    (u.status === 'unexcused' && (!u.reason || (u.reason === 'others' && !u.other.trim()))) ||
+    (u.status === 'rejected' && !u.note.trim()))
+})
+
 function approveRequest() {
   reviewSubmitting.value = true
+  const decisions = reviewUnits.value.flatMap((u) => u.keys.map((key) => (
+    u.status === 'rejected'
+      ? { key, action: 'reject', note: u.note.trim() }
+      : {
+          key, action: 'approve', excused_status: u.status,
+          unexcused_reason: u.status === 'unexcused' ? u.reason : null,
+          unexcused_reason_other: u.status === 'unexcused' && u.reason === 'others' ? u.other : null,
+        }
+  )))
   router.post(route('homeroom-attendance.admission-slip-requests.approve', reviewing.value.id), {
-    excused_status: reviewDecision.value,
-    unexcused_reason: reviewDecision.value === 'unexcused' ? reviewUnexcusedReason.value || null : null,
-    unexcused_reason_other: reviewDecision.value === 'unexcused' && reviewUnexcusedReason.value === 'others' ? reviewUnexcusedReasonOther.value || null : null,
+    decisions,
     attachment_type: reviewAttachment.value || null,
-    offense_count: reviewOffense.value || null,
+    offense_count: reviewUnits.value.length === 1 && reviewUnits.value[0].days === 1 ? reviewOffense.value || null : null,
     note: reviewNote.value || null,
   }, {
     preserveScroll: true,
@@ -418,23 +445,46 @@ function formatDate(d) {
         </p>
         <p class="text-sm text-slate-500">Student's reason: {{ reviewing.reason }}</p>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Determination</label>
-          <div class="flex gap-4 text-sm">
-            <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="reviewDecision" /> Excused</label>
-            <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="reviewDecision" /> Unexcused</label>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-medium text-slate-600">Determination per date</label>
+            <div class="flex items-center gap-2 text-xs text-slate-500">
+              Set all:
+              <button type="button" class="text-indigo-600 hover:underline" @click="setAllUnits('excused')">Excused</button>
+              <button type="button" class="text-indigo-600 hover:underline" @click="setAllUnits('unexcused')">Unexcused</button>
+            </div>
           </div>
-        <div v-if="reviewDecision === 'unexcused'">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Reason for Unexcused <span class="text-red-500">*</span></label>
-          <select v-model="reviewUnexcusedReason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="" disabled>Select a reason</option>
-            <option value="late_filing">Late Filing</option>
-            <option value="no_attachment">No Attachment</option>
-            <option value="personal_reason">Personal Reason</option>
-            <option value="others">Others</option>
-          </select>
-          <input v-if="reviewUnexcusedReason === 'others'" type="text" v-model="reviewUnexcusedReasonOther" maxlength="255" placeholder="Specify the reason"
-            class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+          <div class="space-y-2">
+            <div v-for="u in reviewUnits" :key="u.id" class="rounded-lg border border-slate-200 p-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="text-sm text-slate-700">
+                  <span class="font-medium">{{ u.days > 1 ? `${formatDate(u.from)} – ${formatDate(u.to)}` : formatDate(u.from) }}</span>
+                  <span class="text-slate-500"> · {{ u.label }}<template v-if="u.days > 1"> · {{ u.days }} days</template></span>
+                  <button v-if="u.days > 1" type="button" class="ml-2 text-xs text-indigo-600 hover:underline" @click="splitUnit(u)">Split</button>
+                </div>
+                <div class="flex gap-3 text-sm shrink-0">
+                  <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="u.status" /> Excused</label>
+                  <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="u.status" /> Unexcused</label>
+                  <label class="flex items-center gap-1.5"><input type="radio" value="rejected" v-model="u.status" /> Not approved</label>
+                </div>
+              </div>
+              <div v-if="u.status === 'unexcused'" class="mt-2">
+                <select v-model="u.reason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="" disabled>Reason for Unexcused (required)</option>
+                  <option value="late_filing">Late Filing</option>
+                  <option value="no_attachment">No Attachment</option>
+                  <option value="personal_reason">Personal Reason</option>
+                  <option value="others">Others</option>
+                </select>
+                <input v-if="u.reason === 'others'" type="text" v-model="u.other" maxlength="255" placeholder="Specify the reason"
+                  class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div v-else-if="u.status === 'rejected'" class="mt-2">
+                <input type="text" v-model="u.note" maxlength="255" placeholder="Why this date is not approved (shown to the student)"
+                  class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+          </div>
+          <p v-if="reviewUnits.length && !reviewApprovedCount" class="mt-2 text-xs text-amber-600">Every date is marked Not approved — use Reject to decline the whole request.</p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -445,14 +495,14 @@ function formatDate(d) {
               <option value="parent_letter">Letter from parent/guardian</option>
             </select>
           </div>
-          <div v-if="reviewing.items.length === 1">
+          <div v-if="reviewUnits.length === 1 && reviewUnits[0].days === 1">
             <label class="block text-xs font-medium text-slate-600 mb-1">Count (optional, e.g. minutes late)</label>
             <input type="number" min="1" v-model="reviewOffense"
               class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Note to student (required to reject)</label>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Note to student (required to reject the whole request)</label>
           <input type="text" v-model="reviewNote" maxlength="255"
             class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
@@ -460,7 +510,7 @@ function formatDate(d) {
       <template #footer>
         <AppButton variant="secondary" @click="showReviewModal = false">Cancel</AppButton>
         <AppButton variant="secondary" :loading="reviewSubmitting" :disabled="!reviewNote.trim()" @click="rejectRequest">Reject</AppButton>
-        <AppButton :loading="reviewSubmitting" @click="approveRequest">Approve &amp; Issue</AppButton>
+        <AppButton :loading="reviewSubmitting" :disabled="reviewInvalid" @click="approveRequest">Approve &amp; Issue</AppButton>
       </template>
     </AppModal>
   </AdminLayout>
