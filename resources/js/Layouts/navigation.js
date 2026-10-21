@@ -1716,6 +1716,14 @@ export const menuItems = [
         permissions: ["scm.packet.view", "scm.packet.view-all"],
       },
       {
+        label: "Summary Report",
+        routeName: "scm.summary-report.index",
+        href: route("scm.summary-report.index"),
+        icon: ClipboardDocumentListIcon,
+        roles: [],
+        permissions: ["scm.packet.view-all"],
+      },
+      {
         label: "Settings",
         routeName: "scm.settings.index",
         href: route("scm.settings.index"),

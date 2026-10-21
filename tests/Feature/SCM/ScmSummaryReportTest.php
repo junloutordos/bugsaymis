@@ -61,9 +61,9 @@ class ScmSummaryReportTest extends TestCase
         return $packet;
     }
 
-    private function build(bool $drafts = false): array
+    private function build(bool $finalOnly = false): array
     {
-        return app(ScmSummaryReportService::class)->build($this->sy, 1, $drafts);
+        return app(ScmSummaryReportService::class)->build($this->sy, 1, $finalOnly);
     }
 
     public function test_numbers_are_folded_up_per_grade_level_with_a_total_row(): void
@@ -78,7 +78,7 @@ class ScmSummaryReportTest extends TestCase
         // Grade 8: one section.
         $this->packetFor(8, 'checked', [[2.80, 2.10, 'Termination', true, false, true]]);
 
-        $r = $this->build();
+        $r = $this->build(true);
         $g7 = collect($r['rows'])->firstWhere('level', 7);
         $g8 = collect($r['rows'])->firstWhere('level', 8);
 
@@ -103,27 +103,29 @@ class ScmSummaryReportTest extends TestCase
     {
         $this->packetFor(9, 'submitted', [[1.999, 1.0, 'Good Standing', false, false, false], [null, null, 'Good Standing', false, false, false]]);
 
-        $g9 = collect($this->build()['rows'])->firstWhere('level', 9);
-        $g10 = collect($this->build()['rows'])->firstWhere('level', 10);
+        $g9 = collect($this->build(true)['rows'])->firstWhere('level', 9);
+        $g10 = collect($this->build(true)['rows'])->firstWhere('level', 10);
 
         $this->assertSame(1.99, $g9['best']);
         $this->assertSame(1.99, $g9['worst']);
         $this->assertNull($g10['best']);
     }
 
-    public function test_drafts_and_missing_packets_are_excluded_and_listed_unless_drafts_are_requested(): void
+    public function test_drafts_are_counted_by_default_and_left_out_when_final_only(): void
     {
         $this->packetFor(7, 'submitted', [[1.5, 1.5, 'Good Standing', false, true, false]], 'Alpha');
         $this->packetFor(7, 'draft', [[2.9, 2.9, 'Good Standing', true, false, false]], 'Bravo');
         $this->makeScmSection(7, ['sectionname' => 'Charlie']);          // no packet at all
 
-        $r = $this->build();
+        $r = $this->build(true);
         $this->assertSame(1, $r['rows'][0]['students']);
         $this->assertFalse($r['complete']);
+        $this->assertTrue($r['tentative']);
         $uncounted = collect($r['coverage'])->where('level', 7)->where('counted', false)->pluck('section')->sort()->values()->all();
         $this->assertSame(collect(['Bravo', 'Charlie', $this->section->sectionname])->sort()->values()->all(), $uncounted);
 
-        $withDrafts = $this->build(true);
+        $withDrafts = $this->build();
+        $this->assertSame(['sections_final' => 1, 'sections_draft' => 1], ['sections_final' => $withDrafts['rows'][0]['sections_final'], 'sections_draft' => $withDrafts['rows'][0]['sections_draft']]);
         $this->assertSame(2, $withDrafts['rows'][0]['students']);
         $this->assertSame(1, $withDrafts['rows'][0]['low_grade']);
         $this->assertSame(collect(['Charlie', $this->section->sectionname])->sort()->values()->all(), collect($withDrafts['coverage'])->where('counted', false)->pluck('section')->sort()->values()->all());
@@ -136,7 +138,39 @@ class ScmSummaryReportTest extends TestCase
         \App\Models\FacultyLoading\Section::query()->delete();
         $this->packetFor(7, 'locked', [[1.5, 1.5, 'Good Standing', false, true, false]]);
 
-        $this->assertTrue($this->build()['complete']);
+        $r = $this->build(true);
+        $this->assertTrue($r['complete']);
+        $this->assertFalse($r['tentative']);
+    }
+
+    public function test_a_report_with_draft_sections_is_tentative_even_when_every_section_is_counted(): void
+    {
+        ScmPacket::query()->delete();
+        $this->vms = [];
+        \App\Models\FacultyLoading\Section::query()->delete();
+        $this->packetFor(7, 'draft', [[1.5, 1.5, 'Good Standing', false, true, false]]);
+
+        $r = $this->build();
+        $this->assertTrue($r['complete']);
+        $this->assertTrue($r['tentative']);
+    }
+
+    public function test_elective_and_science_pool_sections_are_left_out_of_the_report_and_the_packet_index(): void
+    {
+        $this->makeScmSection(7, ['sectionname' => 'ELEC-Robotics']);
+        $this->makeScmSection(7, ['sectionname' => 'SCI-Chem']);
+        $reviewer = $this->grant(User::factory()->create(), ['scm.packet.view-all']);
+
+        $names = collect($this->build()['coverage'])->pluck('section');
+        $this->assertFalse($names->contains('ELEC-Robotics'));
+        $this->assertFalse($names->contains('SCI-Chem'));
+
+        $this->actingAs($reviewer)->get(route('scm.index'))->assertOk()->assertInertia(function ($page) {
+            $sections = collect($page->toArray()['props']['sections'])->pluck('name');
+            $this->assertFalse($sections->contains('ELEC-Robotics'));
+            $this->assertFalse($sections->contains('SCI-Chem'));
+            $this->assertTrue($sections->contains($this->section->sectionname));
+        });
     }
 
     public function test_signatories_follow_the_layout(): void
