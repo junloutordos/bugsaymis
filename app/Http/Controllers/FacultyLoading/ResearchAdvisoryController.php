@@ -81,7 +81,7 @@ class ResearchAdvisoryController extends Controller
             ->where('se.status', 'enrolled')
             ->select(
                 's.id',
-                DB::raw("TRIM(CONCAT(s.lastname, ', ', s.firstname, IF(s.middlename IS NOT NULL AND s.middlename != '', CONCAT(' ', s.middlename), ''))) as student_name"),
+                DB::raw("UPPER(TRIM(CONCAT(s.lastname, ', ', s.firstname, IF(s.middlename IS NOT NULL AND s.middlename != '', CONCAT(' ', s.middlename), '')))) as student_name"),
             )
             ->orderBy('s.lastname')
             ->orderBy('s.firstname')
@@ -291,7 +291,7 @@ class ResearchAdvisoryController extends Controller
             ResearchAdvisoryMember::create([
                 'research_advisory_id' => $advisory->id,
                 'student_id'           => $m['student_id'] ?? null,
-                'student_name'         => $m['student_name'],
+                'student_name'         => \App\Support\NameCase::upper($m['student_name']),
             ]);
         }
     }
