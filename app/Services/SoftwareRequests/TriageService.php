@@ -64,6 +64,7 @@ TXT;
             logger()->error('Software request triage failed', ['request_id' => $request->id, 'error' => $e->getMessage()]);
             $request->update(['triage_status' => 'failed', 'triage_error' => mb_substr($e->getMessage(), 0, 500)]);
             $this->requests->addEvent($request, 'triage_failed', mb_substr($e->getMessage(), 0, 500));
+            $this->requests->notifyManagers($request, 'AI analysis failed', 'Triage did not complete; review the request manually or re-run the analysis.');
 
             return $request;
         }
@@ -84,6 +85,7 @@ TXT;
         });
         $request->refresh();
         $this->requests->addEvent($request, 'triaged');
+        $this->requests->forgetBadges($request);
 
         return $request;
     }

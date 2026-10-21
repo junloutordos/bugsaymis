@@ -12,6 +12,8 @@ const BADGE_PROPS = {
   'work-requests.index': 'workRequestsNotificationCount',
   'library.borrowings.index': 'borrowingsOverdueCount',
   'document-tracking.index': 'documentTrackingNotificationCount',
+  'software-requests.index': 'softwareRequestMineCount',
+  'software-requests.manage.queue': 'softwareRequestQueueCount',
   'approvals.inbox': 'approvalInboxCount',
   'homeroom-attendance.signatures.index': 'admissionSlipSignCount',
 }

@@ -395,6 +395,30 @@ class HandleInertiaRequests extends Middleware
                     return 0;
                 }
             },
+            'softwareRequestQueueCount' => function () use ($request) {
+                try {
+                    $user = $request->user();
+                    if (! $user || ! ($user->isSuperAdmin() || $user->hasPermission('software-requests.manage'))) {
+                        return 0;
+                    }
+
+                    return Cache::remember('badge.swr_queue.u'.$user->id, 60, fn () => \App\Models\SoftwareRequest::whereIn('status', ['submitted', 'triaged', 'deferred'])->count());
+                } catch (\Throwable $e) {
+                    return 0;
+                }
+            },
+            'softwareRequestMineCount' => function () use ($request) {
+                try {
+                    $user = $request->user();
+                    if (! $user) {
+                        return 0;
+                    }
+
+                    return Cache::remember('badge.swr_mine.u'.$user->id, 60, fn () => \App\Models\SoftwareRequest::where('user_id', $user->id)->where('status', 'needs_info')->count());
+                } catch (\Throwable $e) {
+                    return 0;
+                }
+            },
             'appVersion' => function () use ($request) {
                 try {
                     $data = Cache::remember('app.version', 3600, function () {
