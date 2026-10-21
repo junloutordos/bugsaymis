@@ -186,24 +186,12 @@ class ActivityEvaluationSummaryService
         ];
     }
 
-    /** One HRU-31 summary per speaker; empty for in-house activities without invited speakers. */
-    private function speakerSummariesFor(Activity $activity): array
+    /**
+     * Raw HRU-31 section/question label definitions (no data attached) — shared
+     * by buildSpeakerSummary() and the bulk Monitor export.
+     */
+    public function speakerSectionDefinitions(): array
     {
-        if (! $activity->collectsSpeakerEvaluations()) {
-            return [];
-        }
-
-        return $activity->speakers->map(
-            fn ($speaker) => $this->buildSpeakerSummary($speaker)
-        )->values()->all();
-    }
-
-    private function buildSpeakerSummary($speaker): array
-    {
-        $rows = ActivitySpeakerEvaluation::where('speaker_id', $speaker->id)
-            ->orderByDesc('created_at')
-            ->get();
-
         $topicOptions  = ['excellent', 'satisfactory', 'low'];
         $speakerOptions = ['strongly_agree', 'agree', 'neutral', 'disagree', 'strongly_disagree', 'not_applicable'];
 
@@ -237,7 +225,28 @@ class ActivityEvaluationSummaryService
             ],
         ];
 
-        $builtSections = $this->buildWeightedSections($sections, $rows);
+        return $sections;
+    }
+
+    /** One HRU-31 summary per speaker; empty for in-house activities without invited speakers. */
+    private function speakerSummariesFor(Activity $activity): array
+    {
+        if (! $activity->collectsSpeakerEvaluations()) {
+            return [];
+        }
+
+        return $activity->speakers->map(
+            fn ($speaker) => $this->buildSpeakerSummary($speaker)
+        )->values()->all();
+    }
+
+    private function buildSpeakerSummary($speaker): array
+    {
+        $rows = ActivitySpeakerEvaluation::where('speaker_id', $speaker->id)
+            ->orderByDesc('created_at')
+            ->get();
+
+        $builtSections = $this->buildWeightedSections($this->speakerSectionDefinitions(), $rows);
 
         $responses = $rows->map(fn ($r) => [
             'id'                       => $r->id,

@@ -10,6 +10,8 @@ use App\Models\AMS\ActivitySpeakerEvaluation;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Exports\AMS\MonitorEvaluationExport;
+use App\Services\AMS\ActivityEvaluationExportService;
 use App\Services\AMS\ActivityEvaluationSummaryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -211,6 +213,70 @@ class InHouseSpeakerEvaluationTest extends TestCase
         $summary = app(ActivityEvaluationSummaryService::class)->build($activity->fresh());
 
         $this->assertSame([], $summary['speakers']);
+    }
+
+    // ── Bulk Monitor export ─────────────────────────────────────────────────
+
+    public function test_bulk_export_has_speaker_sheets_with_averages_for_flagged_in_house_activity(): void
+    {
+        $owner = $this->userWithPermission('activities.manage');
+        [$activity, $speaker] = $this->activityWithSpeaker($owner);
+        $hash = $this->participantHash($activity);
+        $this->post(route('ams.activities.evaluate.store', [$activity, $hash]), $this->surveyPayload([
+            'speakers' => [$this->speakerAnswers($speaker)],
+        ]))->assertSessionHasNoErrors();
+
+        $data = app(ActivityEvaluationExportService::class)->bulkData(collect([$activity->fresh()]));
+
+        $this->assertCount(1, $data['speaker_summary']);
+        $row = $data['speaker_summary'][0];
+        $this->assertSame('Dr. Guest', $row['speaker']);
+        $this->assertSame(1, $row['responses']);
+        $this->assertEquals(3.0, $row['topic_avg']);   // all "excellent"
+        $this->assertEquals(4.0, $row['speaker_avg']); // all "agree"
+        $this->assertCount(1, $data['speaker_raw']);
+
+        $titles = array_map(fn ($sheet) => $sheet->title(), (new MonitorEvaluationExport($data))->sheets());
+        $this->assertContains('Speaker Summary', $titles);
+        $this->assertContains('Raw Feedback - Speakers', $titles);
+    }
+
+    public function test_bulk_export_lists_speakers_without_responses_and_skips_plain_activities(): void
+    {
+        $owner = $this->userWithPermission('activities.manage');
+        [$withSpeaker] = $this->activityWithSpeaker($owner);
+        $plain = $this->makeActivity($owner, ['title' => 'Plain']);
+
+        $data = app(ActivityEvaluationExportService::class)->bulkData(collect([$withSpeaker->fresh(), $plain->fresh()]));
+
+        $this->assertCount(1, $data['speaker_summary']);
+        $this->assertSame(0, $data['speaker_summary'][0]['responses']);
+        $this->assertNull($data['speaker_summary'][0]['topic_avg']);
+        $this->assertTrue($data['speaker_raw']->isEmpty());
+    }
+
+    public function test_bulk_export_for_plain_activities_has_no_speaker_sheets(): void
+    {
+        $owner = $this->userWithPermission('activities.manage');
+        $plain = $this->makeActivity($owner);
+
+        $data = app(ActivityEvaluationExportService::class)->bulkData(collect([$plain->fresh()]));
+        $titles = array_map(fn ($sheet) => $sheet->title(), (new MonitorEvaluationExport($data))->sheets());
+
+        $this->assertNotContains('Speaker Summary', $titles);
+        $this->assertNotContains('Raw Feedback - Speakers', $titles);
+    }
+
+    public function test_monitor_export_route_downloads_for_monitor_permission(): void
+    {
+        $monitor = $this->userWithPermission('activities.monitor');
+        $owner = $this->userWithPermission('activities.manage');
+        $this->activityWithSpeaker($owner);
+
+        $this->actingAs($monitor)
+            ->get(route('ams.monitor.export'))
+            ->assertOk()
+            ->assertHeader('content-disposition');
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
