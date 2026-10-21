@@ -439,10 +439,14 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <p class="text-sm font-semibold text-slate-700">Categories &amp; Sub-categories</p>
-            <AppBadge :color="weightTotal === 100 ? 'green' : 'red'">
-              Total: {{ weightTotal }}% {{ weightTotal === 100 ? '✓' : '≠ 100%' }}
+            <AppBadge :color="weightTotal !== 100 ? 'red' : weightIsExact ? 'green' : 'amber'">
+              Total: {{ weightTotalExact }}% {{ weightTotal !== 100 ? '≠ 100%' : weightIsExact ? '✓' : '' }}
             </AppBadge>
           </div>
+          <p v-if="weightTotal === 100 && !weightIsExact" class="text-xs text-amber-600 mb-2">
+            Weights total {{ weightTotalExact }}%, not exactly 100%. A perfect score can never reach 100%, so top grades
+            come out slightly low. Adjust a weight so the total is exactly 100%.
+          </p>
           <p v-if="manageErrors.categories" class="text-xs text-red-500 mb-2">{{ manageErrors.categories[0] }}</p>
           <p class="text-[11px] text-slate-400 mb-3">
             Add sub-categories to a category to break it down; leaf categories/sub-categories carry the weight (all leaves must total 100%).
@@ -930,7 +934,7 @@ async function deleteOption(opt, event) {
   }
 }
 
-const weightTotal = computed(() => {
+const weightSum = computed(() => {
   let sum = 0
   for (const cat of manageCategories.value) {
     if (cat.children?.length) {
@@ -939,8 +943,12 @@ const weightTotal = computed(() => {
       sum += Number(cat.weight || 0)
     }
   }
-  return Math.round(sum * 100)
+  return sum
 })
+const weightTotal = computed(() => Math.round(weightSum.value * 100))
+// Exact to 2 decimals (99.69), so a total that only rounds to 100% is not shown as a clean 100%.
+const weightTotalExact = computed(() => Math.round(weightSum.value * 10000) / 100)
+const weightIsExact = computed(() => weightTotalExact.value === 100)
 
 const isComplianceThresholdValid = computed(() => {
   const t = manageOptionForm.value.compliance_pass_threshold
