@@ -35,7 +35,8 @@ const attendanceAdj = computed(() => props.adjustments.attendance ?? [])
 const caseAdj = computed(() => props.adjustments.cases ?? [])
 const profileAdj = computed(() => props.adjustments.profile ?? [])
 const reasonAdj = computed(() => props.adjustments.reasons ?? [])
-const count = computed(() => attendanceAdj.value.length + caseAdj.value.length + profileAdj.value.length + reasonAdj.value.length)
+const characterAdj = computed(() => props.adjustments.character ?? [])
+const count = computed(() => attendanceAdj.value.length + caseAdj.value.length + profileAdj.value.length + reasonAdj.value.length + characterAdj.value.length)
 const monthLabel = (ym) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'long' })
 const dateLabel = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 const pretty = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ')
@@ -197,6 +198,14 @@ async function removeCase(c) {
           <tbody>
             <tr v-for="p in profileAdj" :key="p.student_id" class="border-t border-slate-100">
               <td class="px-2 py-1.5">{{ p.name }}</td><td class="px-2 py-1.5">{{ p.system }}</td><td class="px-2 py-1.5 font-semibold">{{ p.value }}</td><td class="px-2 py-1.5 text-slate-600">{{ p.reason }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-if="characterAdj.length" class="w-full text-sm">
+          <thead><tr><th v-for="h in ['Student', 'Overall rating (set)', 'Memo', 'Reason']" :key="h" :class="[head, 'px-2 py-2 text-left']">{{ h }}</th></tr></thead>
+          <tbody>
+            <tr v-for="c in characterAdj" :key="c.student_id" class="border-t border-slate-100">
+              <td class="px-2 py-1.5">{{ c.name }}</td><td class="px-2 py-1.5 font-semibold">{{ c.rating }}</td><td class="px-2 py-1.5">{{ c.memo_ref }}</td><td class="px-2 py-1.5 text-slate-600">{{ c.reason }}</td>
             </tr>
           </tbody>
         </table>

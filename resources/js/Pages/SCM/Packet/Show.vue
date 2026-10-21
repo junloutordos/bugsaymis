@@ -184,7 +184,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
         <NarrativeSection v-if="['low_grade_report', 'smct_gwa_summary', 'anecdotal_report'].includes(tab)"
           :tab="tab" :doc="doc" :packet-id="packet.id" :editable="abilities.edit"
           :narratives="viewModel.narratives" :context="viewModel.context" />
-        <CharacterGrid v-if="tab === 'character_rating'" :key="packet.id" :packet-id="packet.id" :doc="doc" :editable="abilities.edit" />
+        <CharacterGrid v-if="tab === 'character_rating'" :key="packet.id" :packet-id="packet.id" :doc="doc" :editable="abilities.edit" :overridable="abilities.override" />
       </template>
     </div>
   </AdminLayout>

@@ -45,6 +45,7 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::delete('/packets/{packet}/adjustments/cases/{manualCase}', [AdjustmentController::class, 'destroyCase'])->name('packets.adjustments.cases.destroy');
         Route::put('/packets/{packet}/adjustments/profile', [AdjustmentController::class, 'profile'])->name('packets.adjustments.profile');
         Route::put('/packets/{packet}/adjustments/reasons', [AdjustmentController::class, 'reasons'])->name('packets.adjustments.reasons');
+        Route::put('/packets/{packet}/character-ratings/overall', [CharacterRatingController::class, 'overall'])->name('packets.ratings.overall');
     });
 
     Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])
