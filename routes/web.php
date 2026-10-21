@@ -2914,7 +2914,6 @@ Route::middleware(['auth'])->prefix('api/v1')->group(function () {
     Route::post('/class-records/{classRecord}/quarters/{q}/character-rating/reopen',   [\App\Http\Controllers\ClassRecord\ClassRecordCharacterRatingController::class, 'reopen'])->name('class-records.character-rating.reopen');
 
     // Final grades
-    Route::get('/class-records/{classRecord}/final-grades', [\App\Http\Controllers\ClassRecord\ClassRecordFinalGradeController::class, 'index'])->name('class-records.final-grades');
 
     // Export
     Route::get('/class-records/{classRecord}/quarters/{q}/export', [\App\Http\Controllers\ClassRecord\ClassRecordQuarterController::class, 'exportQuarter'])->name('class-records.quarters.export');

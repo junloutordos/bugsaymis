@@ -11,6 +11,7 @@ use App\Models\ClassRecord\GradingCategory;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
+use App\Services\Registrar\StudentTranscriptService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,7 +19,7 @@ use Tests\TestCase;
  * End-to-end coverage for compliance-mode grading (e.g. Values Education):
  * a grading option created with grading_mode=compliance, checkbox score
  * entry, quarter-level compliance %/remark via the grades() endpoint, and
- * the school-year-end remark via the final-grades() endpoint under both
+ * the school-year-end remark stored on the transcript under both
  * configured SY rules.
  */
 class ClassRecordComplianceGradingTest extends TestCase
@@ -69,6 +70,15 @@ class ClassRecordComplianceGradingTest extends TestCase
             'class_record_id' => $record->id, 'grading_option_id' => $option->id,
             'quarter' => $q, 'is_locked' => false,
         ]);
+    }
+
+    /** The transcript row computeAndSave() would store for this student on this record. */
+    private function transcriptRow(ClassRecord $record, int $studentId): ?array
+    {
+        $m = new \ReflectionMethod(StudentTranscriptService::class, 'computeGradeForRecord');
+        $m->setAccessible(true);
+
+        return $m->invoke(app(StudentTranscriptService::class), $record, $studentId, []);
     }
 
     // ── Creating a compliance grading option via the API ────────────────────
@@ -265,16 +275,10 @@ class ClassRecordComplianceGradingTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($teacher)
-            ->getJson(route('class-records.final-grades', $record->id));
-
-        $response->assertOk();
-        $response->assertJson(['gradingMode' => 'compliance']);
-        $row = $response->json('students.0');
-        $this->assertEquals(100.0, $row['q1Compliance']);
-        $this->assertEquals(100.0, $row['q4Compliance']);
-        $this->assertEquals(100.0, $row['averageCompliance']);
-        $this->assertEquals('Completed', $row['remark']);
+        $row = $this->transcriptRow($record, 501);
+        $this->assertSame('Completed', $row['remarks']);
+        // A compliance subject has no GE: it must stay out of GWA and the failed-subject count.
+        $this->assertNull($row['final_ge']);
     }
 
     public function test_school_year_remark_not_completed_when_one_quarter_fails_under_all_quarters_pass_rule(): void
@@ -305,11 +309,9 @@ class ClassRecordComplianceGradingTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($teacher)->getJson(route('class-records.final-grades', $record->id));
-
-        $row = $response->json('students.0');
-        $this->assertEquals(0.0, $row['q3Compliance']);
-        $this->assertEquals('Not Completed', $row['remark']);
+        $row = $this->transcriptRow($record, 502);
+        $this->assertSame('Not Completed', $row['remarks']);
+        $this->assertNull($row['final_ge']);
     }
 
     public function test_school_year_remark_uses_average_threshold_rule_when_configured(): void
@@ -354,13 +356,10 @@ class ClassRecordComplianceGradingTest extends TestCase
             }
         }
 
-        $response = $this->actingAs($teacher)->getJson(route('class-records.final-grades', $record->id));
-
-        $row = $response->json('students.0');
-        $this->assertEquals(50.0, $row['q3Compliance']);
         // Average of (100, 100, 50, 100) / 4 = 87.5% — above the 75% threshold.
-        $this->assertEqualsWithDelta(87.5, $row['averageCompliance'], 0.01);
-        $this->assertEquals('Completed', $row['remark']);
+        $row = $this->transcriptRow($record, 503);
+        $this->assertSame('Completed', $row['remarks']);
+        $this->assertNull($row['final_ge']);
     }
 
     // ── Assessment creation forces is_graded=true / max_score=1 ────────────────
