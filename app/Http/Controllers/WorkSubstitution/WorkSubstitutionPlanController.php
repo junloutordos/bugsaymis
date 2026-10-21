@@ -122,6 +122,8 @@ class WorkSubstitutionPlanController extends Controller
                 'cancel' => $this->service->canCancel($plan, $user),
             ],
             'hasPin' => ! empty($user->signature_pin),
+            // The PIN modal previews the signer's own signature; without it the modal wrongly says none is set.
+            'signatureUri' => $this->signatures->getSignatureDataUri($user),
         ]);
     }
 
