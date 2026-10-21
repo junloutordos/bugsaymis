@@ -106,6 +106,9 @@ RUN echo "[www]" > /usr/local/etc/php-fpm.d/zz-security.conf \
 # with nginx + soketi + adot): ~24 workers × ~100MB RSS + siblings fits 4GB
 # with headroom; max_requests recycles workers to cap leaks. listen.backlog
 # matches nginx's listen backlog so bursts queue instead of erroring.
+# request_slowlog_timeout logs the request + script to the container log when it
+# is still running after 5s (the stack trace needs SYS_PTRACE, which Fargate does
+# not grant by default), so a latency stall can be matched to a request.
 RUN { \
         echo "[www]"; \
         echo "pm = dynamic"; \
@@ -115,6 +118,8 @@ RUN { \
         echo "pm.max_spare_servers = 12"; \
         echo "pm.max_requests = 500"; \
         echo "listen.backlog = 4096"; \
+        echo "request_slowlog_timeout = 5s"; \
+        echo "slowlog = /proc/self/fd/2"; \
     } > /usr/local/etc/php-fpm.d/zz-pool-sizing.conf
 
 # OPcache ships enabled but with stock sizing: 10k max files (the app + no-dev
