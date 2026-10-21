@@ -59,6 +59,25 @@ class ScmPdfService
         return $mpdf->Output('', 'S');
     }
 
+    /** The campus-wide Summary Report for the Scholarship Committee Meeting (landscape, letterhead like the packets). @return string PDF bytes */
+    public function renderSummary(array $report): string
+    {
+        $lh = $this->letterhead('report_header_landscape.jpg', 'report_footer_landscape.jpg', 297);
+        $html = view('scm.summary-report', ['r' => $report])->render();
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8', 'format' => 'A4-L',
+            'margin_left' => 0, 'margin_right' => 0, 'margin_top' => $lh['top'], 'margin_bottom' => $lh['bottom'],
+            'margin_header' => 0, 'margin_footer' => 0, 'tempDir' => sys_get_temp_dir(),
+        ]);
+        $mpdf->SetHTMLHeader('<img src="'.$lh['header'].'" style="width:100%; display:block;">');
+        $mpdf->SetHTMLFooter(view('scm._footer', ['lh' => $lh])->render());
+        $mpdf->SetTitle('SCM Summary Report — '.$report['ordinal'].' Quarter, S.Y. '.$report['school_year']['name']);
+        $mpdf->WriteHTML($html);
+
+        return $mpdf->Output('', 'S');
+    }
+
     /** @return array{prepared:array{name:string,title:string},checked:list<list<array{name:string,title:string}>>} */
     private function signatureBlocks(array $vm, string $key): array
     {
