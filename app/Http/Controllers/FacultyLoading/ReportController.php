@@ -6,9 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\FacultyLoad;
 use App\Models\FacultyLoading\OverloadComputation;
+use App\Exports\TeachersByGradeExport;
+use App\Services\FacultyLoading\TeachersByGradeService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
+use Mpdf\Mpdf;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -160,6 +165,107 @@ class ReportController extends Controller
             fputcsv($out, ['', '', '', '', '', '', '', '', 'TOTAL', number_format($grandTotal, 2), '', '']);
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    // ── Teachers by Grade Level ───────────────────────────────────────────────
+
+    public function teachersByGrade(Request $request, TeachersByGradeService $service): \Inertia\Response
+    {
+        $this->authorize('faculty_loading.reports');
+
+        $term = $this->resolveTerm($request->input('term_id'));
+        $grade = $request->integer('grade') ?: null;
+        $search = $request->input('search');
+
+        $terms = AcademicTerm::with('schoolYear')
+            ->orderByDesc('start_date')
+            ->get()
+            ->map(fn ($t) => ['id' => $t->id, 'label' => $t->full_label, 'is_current' => $t->is_current]);
+
+        return Inertia::render('FacultyLoading/Reports/TeachersByGrade', [
+            'groups'      => $term ? $service->build($term->id, $grade, $search) : [],
+            'terms'       => $terms,
+            'currentTerm' => $term ? ['id' => $term->id, 'label' => $term->full_label] : null,
+            'filters'     => $request->only(['term_id', 'grade', 'search']),
+        ]);
+    }
+
+    public function exportTeachersByGradePdf(Request $request, TeachersByGradeService $service)
+    {
+        $this->authorize('faculty_loading.reports');
+
+        $term = $this->resolveTerm($request->input('term_id'));
+        abort_unless($term, 404, 'No academic term found.');
+        $groups = $service->build($term->id, $request->integer('grade') ?: null, $request->input('search'));
+
+        $html = view('faculty-loading.teachers-by-grade-pdf', [
+            'groups'    => $groups,
+            'termLabel' => $term->full_label,
+        ])->render();
+
+        $headerPath = public_path('images/report_header.jpeg');
+        $footerPath = public_path('images/report_footer.jpeg');
+
+        // Header/footer render inside the margin-inset width (see DtrRecordController hazard PDF).
+        $margin = 15;
+        $printableWidthMm = 210 - 2 * $margin;
+        $hInfo = @getimagesize($headerPath);
+        $fInfo = @getimagesize($footerPath);
+        $headerMm = $hInfo ? round(($hInfo[1] / $hInfo[0]) * $printableWidthMm) + 3 : 28;
+        $footerMm = $fInfo ? round(($fInfo[1] / $fInfo[0]) * $printableWidthMm) + 8 : 30;
+
+        \App\Support\MemoryLimit::atLeast('256M');
+
+        $mpdf = new Mpdf([
+            'mode'          => 'utf-8',
+            'format'        => 'A4',
+            'margin_left'   => $margin,
+            'margin_right'  => $margin,
+            'margin_top'    => $headerMm,
+            'margin_bottom' => $footerMm,
+            'margin_header' => 0,
+            'margin_footer' => 0,
+            'tempDir'       => sys_get_temp_dir(),
+        ]);
+        $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%;display:block;">');
+        $mpdf->SetHTMLFooter(
+            '<img src="'.$footerPath.'" style="width:100%;display:block;">'
+            .'<div style="text-align:right;font-size:7pt;color:#64748b;">Page {PAGENO} of {nbpg}</div>'
+        );
+        $mpdf->SetTitle('Teachers and Subjects by Grade Level — '.$term->full_label);
+        $mpdf->WriteHTML($html);
+
+        $pdfBytes = $mpdf->Output('', 'S');
+        $filename = 'teachers-by-grade-'.str($term->full_label)->slug().'.pdf';
+
+        return new StreamedResponse(function () use ($pdfBytes) {
+            echo $pdfBytes;
+        }, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Content-Length'      => strlen($pdfBytes),
+        ]);
+    }
+
+    public function exportTeachersByGradeExcel(Request $request, TeachersByGradeService $service)
+    {
+        $this->authorize('faculty_loading.reports');
+
+        $term = $this->resolveTerm($request->input('term_id'));
+        abort_unless($term, 404, 'No academic term found.');
+        $groups = $service->build($term->id, $request->integer('grade') ?: null, $request->input('search'));
+
+        return Excel::download(
+            new TeachersByGradeExport($groups, $term->full_label),
+            'teachers-by-grade-'.str($term->full_label)->slug().'.xlsx'
+        );
+    }
+
+    private function resolveTerm(?string $termId): ?AcademicTerm
+    {
+        return $termId
+            ? AcademicTerm::with('schoolYear')->find($termId)
+            : AcademicTerm::with('schoolYear')->where('is_current', true)->first();
     }
 
     // ── Private query helpers ─────────────────────────────────────────────────
