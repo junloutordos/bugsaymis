@@ -154,4 +154,67 @@ class ScmCharacterRatingSourceTest extends TestCase
         $this->assertCount(7, $row['traits']['A']['ratings']);
         $this->assertSame(2, $row['traits']['A']['extra']);
     }
+
+    /** Shared PEHM-style record that co-teaches the given standalone records' subjects with their teachers. */
+    private function sharedCovering(\App\Models\ClassRecord\ClassRecord ...$standalones): array
+    {
+        [$shared, $qid, $lead] = $this->recordWithTeacher('PEHM 4');
+        \App\Models\ClassRecord\ClassRecordTeacher::create(['class_record_id' => $shared->id, 'subject_id' => $shared->subject_id, 'user_id' => $lead->id, 'is_primary' => true]);
+        foreach ($standalones as $r) {
+            \App\Models\ClassRecord\ClassRecordTeacher::create(['class_record_id' => $shared->id, 'subject_id' => $r->subject_id, 'user_id' => $r->teacher_id, 'is_primary' => false]);
+        }
+
+        return [$shared, $qid, $lead];
+    }
+
+    private function board(): array
+    {
+        return app(\App\Services\SCM\ScmCharacterRatingSource::class)
+            ->forSection($this->section->id, $this->sy->id, 1, [$this->a, $this->b])['board'];
+    }
+
+    public function test_a_standalone_record_the_shared_record_covers_is_not_listed_twice(): void
+    {
+        [$health] = $this->recordWithTeacher('Health 4');
+        [$music] = $this->recordWithTeacher('Music 4');
+        [$shared] = $this->sharedCovering($health, $music);
+
+        $this->assertSame([$shared->id], array_values(array_unique(array_column($this->board(), 'record_id'))));
+    }
+
+    public function test_a_standalone_record_for_an_uncovered_subject_stays_on_the_board(): void
+    {
+        [$health] = $this->recordWithTeacher('Health 4');
+        [$math] = $this->recordWithTeacher('Mathematics 4');
+        [$shared] = $this->sharedCovering($health);
+
+        $ids = array_unique(array_column($this->board(), 'record_id'));
+        sort($ids);
+        $expected = [$shared->id, $math->id];
+        sort($expected);
+        $this->assertSame($expected, $ids);
+    }
+
+    public function test_a_standalone_record_with_a_different_teacher_than_the_shared_one_stays(): void
+    {
+        [$health] = $this->recordWithTeacher('Health 4');
+        [$shared] = $this->sharedCovering($health);
+        \App\Models\ClassRecord\ClassRecordTeacher::where('class_record_id', $shared->id)->where('subject_id', $health->subject_id)
+            ->update(['user_id' => User::factory()->create()->id]);
+
+        $this->assertContains($health->id, array_column($this->board(), 'record_id'));
+    }
+
+    public function test_ratings_from_the_shared_record_still_consolidate(): void
+    {
+        [$health] = $this->recordWithTeacher('Health 4');
+        [$shared, $qid, $lead] = $this->sharedCovering($health);
+        $this->rate($qid, $lead, $this->a, 'E');
+
+        $by = app(\App\Services\SCM\ScmCharacterRatingSource::class)
+            ->forSection($this->section->id, $this->sy->id, 1, [$this->a, $this->b]);
+
+        $this->assertSame(1, $by['raters'][$this->a]);
+        $this->assertSame(['E'], $by['ratings'][$this->a]['A']);
+    }
 }
