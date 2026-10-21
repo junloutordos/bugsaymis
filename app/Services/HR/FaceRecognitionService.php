@@ -43,6 +43,9 @@ class FaceRecognitionService
      */
     private ?string $currentNetworkStatus = null;
 
+    /** Built on first use and reused: a punch makes up to 8 Rekognition calls, and a new client re-resolves credentials and re-opens TLS each time. */
+    private ?RekognitionClient $rekognition = null;
+
     /** Set once per verifyPunch() call and read by savePunch() — same reasoning as above. */
     private int $currentAttemptNumber = 1;
 
@@ -563,6 +566,10 @@ class FaceRecognitionService
 
     private function rekognition(): RekognitionClient
     {
+        if ($this->rekognition) {
+            return $this->rekognition;
+        }
+
         $config = [
             'version' => 'latest',
             'region'  => config('services.rekognition.region'),
@@ -578,6 +585,6 @@ class FaceRecognitionService
             $config['credentials'] = ['key' => $key, 'secret' => $secret];
         }
 
-        return new RekognitionClient($config);
+        return $this->rekognition = new RekognitionClient($config);
     }
 }
