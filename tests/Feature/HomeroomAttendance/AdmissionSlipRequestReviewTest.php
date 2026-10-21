@@ -111,7 +111,7 @@ class AdmissionSlipRequestReviewTest extends TestCase
         $this->assertSame(15, AdmissionSlip::find($approved->admission_slip_ids[0])->offense_count);
     }
 
-    public function test_item_resolved_meanwhile_fails_cleanly_with_nothing_issued(): void
+    public function test_item_resolved_meanwhile_is_skipped_and_the_rest_still_approved(): void
     {
         $s = $this->student();
         $a = $this->makeHomeroomRecord($s, '2026-08-11', 'absent');
@@ -125,19 +125,15 @@ class AdmissionSlipRequestReviewTest extends TestCase
             'infraction_type' => 'absence', 'excused_status' => 'unexcused',
         ], $registrar->id, $this->term->id);
         $before = AdmissionSlip::count();
-        $notificationsBefore = DatabaseNotification::count();
 
-        try {
-            $this->svc()->approve($req, $registrar->id, 'excused');
-            $this->fail('expected 422');
-        } catch (HttpException $e) {
-            $this->assertSame(422, $e->getStatusCode());
-        }
+        $approved = $this->svc()->approve($req, $registrar->id, 'excused');
 
-        $this->assertSame($before, AdmissionSlip::count());
-        $this->assertSame($notificationsBefore, DatabaseNotification::count());
-        $this->assertSame('pending', $req->fresh()->status);
-        $this->assertSame('n_a', AttendanceRecord::find($a->id)->excused_status);
+        $this->assertSame('approved', $approved->status);
+        $this->assertSame($before + 1, AdmissionSlip::count());          // only item A got a new slip
+        $this->assertCount(1, $approved->admission_slip_ids);
+        $this->assertSame('excused', AttendanceRecord::find($a->id)->excused_status);
+        $this->assertSame('unexcused', AttendanceRecord::find($b->id)->excused_status);   // B untouched by this approval
+        $this->assertSame(['approved', 'already_issued'], collect($approved->items)->pluck('outcome')->all());
     }
 
     public function test_cannot_review_twice(): void

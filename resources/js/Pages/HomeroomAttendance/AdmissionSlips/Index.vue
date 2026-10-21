@@ -154,14 +154,17 @@ const reviewSubmitting = ref(false)
 // One unit per run of consecutive school days (or per single date once split); each carries its own determination.
 const reviewUnits = ref([])
 
-function makeUnit(keys, label) {
+function makeUnit(keys, label, states = {}) {
   const dates = keys.map((k) => k.slice(-10))
-  return { id: keys[0], keys, from: dates[0], to: dates[dates.length - 1], days: keys.length, label, status: 'excused', reason: '', other: '', note: '' }
+  // A date another slip already covers needs no decision; the label shows what the system sees for it now.
+  const resolved = keys.every((k) => states[k]?.resolved)
+  const current = keys.map((k) => states[k]?.label).find(Boolean)
+  return { id: keys[0], keys, from: dates[0], to: dates[dates.length - 1], days: keys.length, label: current ?? label, resolved, states, status: 'excused', reason: '', other: '', note: '' }
 }
 
 function openReview(req) {
   reviewing.value = req
-  reviewUnits.value = req.runs.map((r) => makeUnit(r.keys, r.label))
+  reviewUnits.value = req.runs.map((r) => makeUnit(r.keys, r.label, r.states))
   reviewAttachment.value = req.attachment_type ?? ''
   reviewNote.value = ''
   reviewOffense.value = ''
@@ -170,25 +173,28 @@ function openReview(req) {
 
 function splitUnit(unit) {
   const i = reviewUnits.value.findIndex((u) => u.id === unit.id)
-  reviewUnits.value.splice(i, 1, ...unit.keys.map((k) => ({ ...makeUnit([k], unit.label), status: unit.status, reason: unit.reason, other: unit.other, note: unit.note })))
+  reviewUnits.value.splice(i, 1, ...unit.keys.map((k) => ({ ...makeUnit([k], unit.label, unit.states), status: unit.status, reason: unit.reason, other: unit.other, note: unit.note })))
 }
 
 function setAllUnits(status) {
-  reviewUnits.value.forEach((u) => { u.status = status })
+  reviewUnits.value.forEach((u) => { if (!u.resolved) u.status = status })
 }
 
-const reviewApprovedCount = computed(() => reviewUnits.value.filter((u) => u.status !== 'rejected').length)
+const openUnits = computed(() => reviewUnits.value.filter((u) => !u.resolved))
+const reviewApprovedCount = computed(() => openUnits.value.filter((u) => u.status !== 'rejected').length)
 
+// With every date already covered there is nothing to decide: approving just closes the request.
 const reviewInvalid = computed(() => {
-  if (!reviewUnits.value.length || reviewApprovedCount.value === 0) return true
-  return reviewUnits.value.some((u) =>
+  if (!reviewUnits.value.length) return true
+  if (openUnits.value.length && reviewApprovedCount.value === 0) return true
+  return openUnits.value.some((u) =>
     (u.status === 'unexcused' && (!u.reason || (u.reason === 'others' && !u.other.trim()))) ||
     (u.status === 'rejected' && !u.note.trim()))
 })
 
 function approveRequest() {
   reviewSubmitting.value = true
-  const decisions = reviewUnits.value.flatMap((u) => u.keys.map((key) => (
+  const decisions = openUnits.value.flatMap((u) => u.keys.map((key) => (
     u.status === 'rejected'
       ? { key, action: 'reject', note: u.note.trim() }
       : {
@@ -200,7 +206,7 @@ function approveRequest() {
   router.post(route('homeroom-attendance.admission-slip-requests.approve', reviewing.value.id), {
     decisions,
     attachment_type: reviewAttachment.value || null,
-    offense_count: reviewUnits.value.length === 1 && reviewUnits.value[0].days === 1 ? reviewOffense.value || null : null,
+    offense_count: openUnits.value.length === 1 && openUnits.value[0].days === 1 ? reviewOffense.value || null : null,
     note: reviewNote.value || null,
   }, {
     preserveScroll: true,
@@ -233,6 +239,8 @@ function formatDate(d) {
   <Head title="Class Admission Slips" />
   <AdminLayout title="Class Admission Slips">
     <AppPageHeader title="Class Admission Slips" subtitle="Determine Excused/Unexcused for students returning from an absence, tardy, or cut class" />
+    <div v-if="$page.props.flash?.error" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $page.props.flash.error }}</div>
+    <div v-if="$page.props.flash?.success" class="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ $page.props.flash.success }}</div>
 
     <AppCard class="mb-4">
       <AppSelect v-model="sectionModel" label="Section" @update:modelValue="goto">
@@ -454,20 +462,21 @@ function formatDate(d) {
             </div>
           </div>
           <div class="space-y-2">
-            <div v-for="u in reviewUnits" :key="u.id" class="rounded-lg border border-slate-200 p-3">
+            <div v-for="u in reviewUnits" :key="u.id" class="rounded-lg border p-3" :class="u.resolved ? 'border-slate-100 bg-slate-50' : 'border-slate-200'">
               <div class="flex items-start justify-between gap-3">
                 <div class="text-sm text-slate-700">
                   <span class="font-medium">{{ u.days > 1 ? `${formatDate(u.from)} – ${formatDate(u.to)}` : formatDate(u.from) }}</span>
                   <span class="text-slate-500"> · {{ u.label }}<template v-if="u.days > 1"> · {{ u.days }} days</template></span>
-                  <button v-if="u.days > 1" type="button" class="ml-2 text-xs text-indigo-600 hover:underline" @click="splitUnit(u)">Split</button>
+                  <button v-if="u.days > 1 && !u.resolved" type="button" class="ml-2 text-xs text-indigo-600 hover:underline" @click="splitUnit(u)">Split</button>
                 </div>
-                <div class="flex gap-3 text-sm shrink-0">
+                <span v-if="u.resolved" class="shrink-0 rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600">Already issued</span>
+                <div v-else class="flex gap-3 text-sm shrink-0">
                   <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="u.status" /> Excused</label>
                   <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="u.status" /> Unexcused</label>
                   <label class="flex items-center gap-1.5"><input type="radio" value="rejected" v-model="u.status" /> Not approved</label>
                 </div>
               </div>
-              <div v-if="u.status === 'unexcused'" class="mt-2">
+              <div v-if="!u.resolved && u.status === 'unexcused'" class="mt-2">
                 <select v-model="u.reason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                   <option value="" disabled>Reason for Unexcused (required)</option>
                   <option value="late_filing">Late Filing</option>
@@ -478,13 +487,13 @@ function formatDate(d) {
                 <input v-if="u.reason === 'others'" type="text" v-model="u.other" maxlength="255" placeholder="Specify the reason"
                   class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
-              <div v-else-if="u.status === 'rejected'" class="mt-2">
+              <div v-else-if="!u.resolved && u.status === 'rejected'" class="mt-2">
                 <input type="text" v-model="u.note" maxlength="255" placeholder="Why this date is not approved (shown to the student)"
                   class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
             </div>
           </div>
-          <p v-if="reviewUnits.length && !reviewApprovedCount" class="mt-2 text-xs text-amber-600">Every date is marked Not approved — use Reject to decline the whole request.</p>
+          <p v-if="openUnits.length && !reviewApprovedCount" class="mt-2 text-xs text-amber-600">Every date is marked Not approved — use Reject to decline the whole request.</p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -495,7 +504,7 @@ function formatDate(d) {
               <option value="parent_letter">Letter from parent/guardian</option>
             </select>
           </div>
-          <div v-if="reviewUnits.length === 1 && reviewUnits[0].days === 1">
+          <div v-if="openUnits.length === 1 && openUnits[0].days === 1">
             <label class="block text-xs font-medium text-slate-600 mb-1">Count (optional, e.g. minutes late)</label>
             <input type="number" min="1" v-model="reviewOffense"
               class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />

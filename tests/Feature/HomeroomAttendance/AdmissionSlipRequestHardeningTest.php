@@ -140,20 +140,18 @@ class AdmissionSlipRequestHardeningTest extends TestCase
             ->where('data->request_type', 'Class Admission Slip')->count());
     }
 
-    public function test_registrar_sees_a_flash_error_not_a_raw_422_when_items_were_resolved(): void
+    public function test_registrar_sees_a_flash_error_not_a_raw_422_when_the_request_was_already_reviewed(): void
     {
         [$s, $a] = $this->absence('2026-08-11');
-        $b = $this->makeHomeroomRecord($s, '2026-08-12', 'absent');
-        $req = $this->svc()->submit($s->id, ['homeroom:'.$a->id, 'homeroom:'.$b->id], 'Fever', null, null);
+        $req = $this->svc()->submit($s->id, ['homeroom:'.$a->id], 'Fever', null, null);
         $registrar = $this->makeRegistrar();
-        // Resolve only one of the two items out-of-band without closing the request (items differ → request stays pending).
-        $this->issueDirectly($s, '2026-08-12', $registrar->id);
+        $this->svc()->reject($req, $registrar->id, 'Attach a certificate');
 
         $this->actingAs($registrar)
             ->from('/homeroom-attendance/admission-slips')
             ->post(route('homeroom-attendance.admission-slip-requests.approve', $req), ['excused_status' => 'excused'])
             ->assertRedirect('/homeroom-attendance/admission-slips')
-            ->assertSessionHas('error');
+            ->assertSessionHas('error', 'This request has already been reviewed.');
     }
 
     private function assignAdviserTo(\App\Models\User $user): void
