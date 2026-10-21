@@ -49,6 +49,8 @@ const todayStats = computed(() => {
     noTap:    s.filter(r => r.tap_status === 'no_tap').length,
     absent:   s.filter(r => r.tap_status === 'absent').length,
     upcoming: s.filter(r => r.tap_status === 'upcoming').length,
+    // Teacher absent under an approved Work Substitution Plan (excused whether or not the substitute has tapped yet)
+    excused:  s.filter(r => r.excused).length,
   }
 })
 
@@ -58,6 +60,7 @@ const STATUS_CONFIG = {
   late:      { label: 'Late',               bg: 'bg-amber-100',   text: 'text-amber-700',   dot: 'bg-amber-500'   },
   no_tap:    { label: 'No Tap',             bg: 'bg-red-100',     text: 'text-red-700',     dot: 'bg-red-500'     },
   absent:    { label: 'Absent',             bg: 'bg-red-100',     text: 'text-red-700',     dot: 'bg-red-600'     },
+  excused:   { label: 'Excused — Substituted', bg: 'bg-sky-100',   text: 'text-sky-700',     dot: 'bg-sky-500'     },
   upcoming:  { label: 'Upcoming',           bg: 'bg-slate-100',   text: 'text-slate-600',   dot: 'bg-slate-400'   },
   no_match:  { label: 'No Match',           bg: 'bg-slate-100',   text: 'text-slate-600',   dot: 'bg-slate-400'   },
   not_held:  { label: 'Not Held — Adjusted', bg: 'bg-indigo-100', text: 'text-indigo-700',  dot: 'bg-indigo-400'  },
@@ -121,7 +124,7 @@ function exportHistory() {
     <template v-if="activeTab === 'today'">
 
       <!-- Summary cards -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
         <AppCard class="p-4 text-center">
           <p class="text-2xl font-bold text-slate-800">{{ todayStats.total }}</p>
           <p class="text-xs text-slate-500 mt-1">Total Classes</p>
@@ -141,6 +144,10 @@ function exportHistory() {
         <AppCard class="p-4 text-center">
           <p class="text-2xl font-bold text-slate-400">{{ todayStats.upcoming }}</p>
           <p class="text-xs text-slate-500 mt-1">Upcoming</p>
+        </AppCard>
+        <AppCard class="p-4 text-center">
+          <p class="text-2xl font-bold text-sky-600">{{ todayStats.excused }}</p>
+          <p class="text-xs text-slate-500 mt-1">Excused (Substituted)</p>
         </AppCard>
       </div>
 
@@ -173,7 +180,10 @@ function exportHistory() {
                   <span class="text-slate-400">{{ formatTime(row.end_time) }}</span>
                   <span v-if="row.is_adjusted_day" class="block mt-1 text-indigo-600 font-sans not-italic">Adjusted</span>
                 </td>
-                <td class="py-3 px-4 font-medium text-slate-800">{{ row.faculty.name }}</td>
+                <td class="py-3 px-4 font-medium text-slate-800">
+                  {{ row.faculty.name }}
+                  <span v-if="row.excused && row.substitute" class="block text-xs font-normal text-sky-600">Covered by {{ row.substitute }}</span>
+                </td>
                 <td class="py-3 px-4">
                   <span class="text-slate-800">{{ row.subject.name }}</span>
                   <span class="text-slate-400 text-xs ml-1">{{ row.subject.code }}</span>

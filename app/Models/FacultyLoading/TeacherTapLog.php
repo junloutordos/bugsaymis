@@ -15,6 +15,7 @@ class TeacherTapLog extends Model
         'classroom_id',
         'class_schedule_id',
         'class_schedule_day_adjustment_id',
+        'work_substitution_period_id',
         'tapped_at',
         'status',
         'is_late',

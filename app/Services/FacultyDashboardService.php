@@ -10,6 +10,8 @@ use App\Models\FacultyLoading\FacultyLoad;
 use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\TeacherTapLog;
+use App\Models\WorkSubstitution\WorkSubstitutionPlan;
+use App\Models\WorkSubstitution\WorkSubstitutionPlanPeriod;
 use App\Models\User;
 use App\Services\ClassRecord\WatRuleService;
 use Carbon\Carbon;
@@ -196,10 +198,15 @@ class FacultyDashboardService
             $present = TeacherTapLog::where('user_id', $user->id)
                 ->whereDate('tapped_at', $day->toDateString())
                 ->exists();
+            // Missing classes covered by an approved Work Substitution Plan is an excused absence.
+            $excused = ! $present && WorkSubstitutionPlanPeriod::whereDate('date', $day->toDateString())
+                ->whereHas('plan', fn ($q) => $q->where('teacher_id', $user->id)->where('status', WorkSubstitutionPlan::STATUS_APPROVED))
+                ->exists();
             $out[] = [
                 'label'   => $day->format('D'),
                 'date'    => $day->toDateString(),
                 'present' => $present,
+                'excused' => $excused,
                 'is_past' => $day->lte($today),
             ];
         }

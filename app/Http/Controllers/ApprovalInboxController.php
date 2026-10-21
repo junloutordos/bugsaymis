@@ -56,6 +56,7 @@ class ApprovalInboxController extends Controller
         'class_record_quarters',
         'class_record_unlock_requests',
         'wat_reviews',
+        'work_substitution_plans',
         'hr_document_requests',
         'coa_requests',
     ];
@@ -303,7 +304,9 @@ class ApprovalInboxController extends Controller
             || $user->hasPermission('hr.leave.approve')
             || $this->holdsAcidaaDesignation($user)
             || $this->holdsAcademicUnitHeadship($user)
-            || $this->holdsClassRecordApproval($user);
+            || $this->holdsClassRecordApproval($user)
+            || \App\Models\WorkSubstitution\WorkSubstitutionPlan::where('status', 'submitted')
+                ->where('approver_user_id', $user->id)->exists();
     }
 
     /** CID Chief, or the snapshotted AUH/ACIDAA of any open class-record quarter approval. */
@@ -471,6 +474,14 @@ class ApprovalInboxController extends Controller
                 }
 
                 return [\App\Models\ClassRecord\WatReview::class, $record];
+
+            case 'work_substitution_plans':
+                $record = \App\Models\WorkSubstitution\WorkSubstitutionPlan::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\WorkSubstitution\WorkSubstitutionPlan::class, $record];
 
             case 'hr_document_requests':
                 $record = HrDocumentRequest::with('type')->find($id);
@@ -670,6 +681,14 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'work_substitution_plans':
+                // A finished item falls through so checkPending() answers 409 "already acted upon".
+                if ($record->status !== \App\Models\WorkSubstitution\WorkSubstitutionPlan::STATUS_SUBMITTED
+                    || app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)->canApprove($record, $user)) {
+                    break;
+                }
+                abort(403);
+
             case 'hr_document_requests':
                 if ($isOCD && $user->hasPermission('hr.document-requests.ocd-approve')) {
                     break;
@@ -705,6 +724,7 @@ class ApprovalInboxController extends Controller
             'class_record_quarters' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'class_record_unlock_requests' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'wat_reviews' => \App\Models\ClassRecord\WatReview::OPEN_STATUSES,
+            'work_substitution_plans' => ['submitted'],
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
         ];
@@ -860,6 +880,12 @@ class ApprovalInboxController extends Controller
                     ? 'Weekly Assessment Tracker approved and signed.'
                     : 'Signed and forwarded to the CID Chief.');
 
+            case 'work_substitution_plans':
+                app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
+                    ->approve($record, $user, $request->input('pin'));
+
+                return back()->with('success', 'Work Substitution Plan approved and signed. The substitutes have been notified.');
+
             case 'hr_document_requests':
                 app(HrDocumentRequestService::class)
                     ->approveByOcd($record, $user, (string) $request->input('pin'));
@@ -1010,6 +1036,12 @@ class ApprovalInboxController extends Controller
                     ->returnReview($record, $user, (string) $request->input('reason'));
 
                 return back()->with('success', 'Returned to the Homeroom Coordinator. Teachers can revise the week again.');
+
+            case 'work_substitution_plans':
+                app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
+                    ->returnToTeacher($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'Plan returned to the teacher.');
 
             case 'hr_document_requests':
                 app(HrDocumentRequestService::class)
