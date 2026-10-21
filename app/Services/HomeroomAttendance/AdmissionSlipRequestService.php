@@ -97,22 +97,26 @@ class AdmissionSlipRequestService
             abort_unless($locked && $locked->status === 'pending', 422, 'This request has already been reviewed.');
 
             $groups = collect($locked->items)->groupBy(fn ($i) => $i['infraction_type'].'|'.$i['date']);
+            // Each date is looked up in the student's CURRENT pending list by what it is, not by the record key stored
+            // at filing time (that key changes when e.g. homeroom attendance is taken later). A date with no match is
+            // already covered by another slip and is skipped — it must not block the dates that still need a decision.
+            $current = $this->currentFor($locked);
+            $open = $groups->filter(fn ($items, $key) => $current[$key] !== null);
+            abort_if($offenseCount !== null && $open->count() > 1, 422, 'A count can only be set when the request covers a single incident.');
             $perGroup = $decisions === null
-                ? $groups->map(fn () => ['action' => 'approve', 'excused_status' => $excusedStatus, 'unexcused_reason' => $unexcusedReason, 'unexcused_reason_other' => $unexcusedReasonOther])
-                : $this->resolveDecisions($groups->keys()->all(), $decisions);
-            abort_if($offenseCount !== null && $groups->count() > 1, 422, 'A count can only be set when the request covers a single incident.');
-
-            // Every item must still be unresolved BEFORE issuing anything.
-            $stillPending = $this->slips->pendingForStudent($locked->student_id)->pluck('item_key')->all();
-            foreach ($locked->items as $item) {
-                abort_if(! in_array($item['type'].':'.$item['reference_id'], $stillPending, true), 422,
-                    'One or more items were already resolved. Review the student\'s list and reject or recreate the request.');
-            }
+                ? $open->map(fn () => ['action' => 'approve', 'excused_status' => $excusedStatus, 'unexcused_reason' => $unexcusedReason, 'unexcused_reason_other' => $unexcusedReasonOther])
+                : $this->resolveDecisions($open->keys()->all(), $groups->keys()->all(), $decisions);
 
             $slips = [];
             $outcomes = [];
-            $summary = ['excused' => 0, 'unexcused' => 0, 'rejected' => 0];
+            $summary = ['excused' => 0, 'unexcused' => 0, 'rejected' => 0, 'already' => 0];
             foreach ($groups as $key => $items) {
+                if ($current[$key] === null) {
+                    $outcomes[$key] = ['outcome' => 'already_issued'];
+                    $summary['already']++;
+
+                    continue;
+                }
                 $decision = $perGroup[$key];
                 if ($decision['action'] === 'reject') {
                     $outcomes[$key] = ['outcome' => 'rejected', 'note' => $decision['note']];
@@ -121,19 +125,19 @@ class AdmissionSlipRequestService
                     continue;
                 }
 
-                $first = $items->first();
+                $now = $current[$key];
                 $outcomes[$key] = ['outcome' => 'approved'];
                 $summary[$decision['excused_status']]++;
                 $slips[] = $this->slips->issue([
                     'student_id' => $locked->student_id,
                     'section_id' => $locked->section_id,
-                    'infraction_date' => $first['date'],
-                    'infraction_type' => $first['infraction_type'],
+                    'infraction_date' => $now['date'],
+                    'infraction_type' => $now['infraction_type'],
                     'excused_status' => $decision['excused_status'],
                     'unexcused_reason' => $decision['unexcused_reason'] ?? null,
                     'unexcused_reason_other' => $decision['unexcused_reason_other'] ?? null,
                     'reason' => $locked->reason,
-                    'offense_count' => $offenseCount ?? $this->defaultOffenseCount($first['infraction_type'], $items->count()),
+                    'offense_count' => $offenseCount ?? $this->defaultOffenseCount($now['infraction_type'], $items->count()),
                     'attachment_type' => $attachmentType ?? $locked->attachment_type,
                     'supporting_document_path' => $locked->supporting_document_path,
                 ], $reviewerId, $term->id, notify: false);
@@ -143,11 +147,11 @@ class AdmissionSlipRequestService
                 'status' => 'approved',
                 'reviewed_by' => $reviewerId,
                 'reviewed_at' => now(),
-                'decision_note' => $note,
+                'decision_note' => $note ?: ($slips === [] ? 'Every date was already covered by a slip issued earlier.' : null),
                 'admission_slip_ids' => collect($slips)->pluck('id')->all(),
             ];
-            if ($decisions !== null) {
-                // Per-date outcome kept on the item itself (JSON), so dates the Registrar declined stay visible to the student.
+            if ($decisions !== null || $summary['already'] > 0) {
+                // Per-date outcome kept on the item itself (JSON), so dates declined or already covered stay visible to the student.
                 $update['items'] = collect($locked->items)
                     ->map(fn ($i) => $i + $outcomes[$i['infraction_type'].'|'.$i['date']])
                     ->all();
@@ -165,7 +169,7 @@ class AdmissionSlipRequestService
         $this->push->send(
             $locked->student_id,
             'Class Admission Slip approved',
-            $this->decisionMessage($summary, $decisions === null ? $excusedStatus : null).($note ? " {$note}" : ''),
+            $this->decisionMessage($summary, $decisions === null && $summary['already'] === 0 ? $excusedStatus : null).($note ? " {$note}" : ''),
             ['type' => 'admission_slip_decision', 'request_id' => $locked->id],
         );
 
@@ -173,20 +177,22 @@ class AdmissionSlipRequestService
     }
 
     /**
-     * Validates the Registrar's per-date decisions against the request's incident groups and
-     * returns them keyed by group ("infraction_type|date"). Every group needs exactly one decision.
+     * Validates the Registrar's per-date decisions. Every date that is still OPEN needs exactly one decision; dates
+     * already covered by another slip need none (a decision sent for them is ignored). Unknown dates are refused.
      *
-     * @param array<int,string> $groupKeys
-     * @return array<string,array<string,mixed>>
+     * @param array<int,string> $openKeys   group keys ("infraction_type|date") still awaiting a slip
+     * @param array<int,string> $allKeys    every group key of the request
+     * @return array<string,array<string,mixed>> keyed by open group
      */
-    private function resolveDecisions(array $groupKeys, array $decisions): array
+    private function resolveDecisions(array $openKeys, array $allKeys, array $decisions): array
     {
         $byKey = collect($decisions)->keyBy('key');
-        abort_if($byKey->count() !== count($decisions) || $byKey->keys()->sort()->values()->all() !== collect($groupKeys)->sort()->values()->all(),
-            422, 'Each date in the request needs exactly one decision.');
+        abort_if($byKey->count() !== count($decisions) || $byKey->keys()->diff($allKeys)->isNotEmpty()
+            || collect($openKeys)->diff($byKey->keys())->isNotEmpty(), 422, 'Each date in the request needs exactly one decision.');
 
         $resolved = [];
-        foreach ($byKey as $key => $d) {
+        foreach ($openKeys as $key) {
+            $d = $byKey[$key];
             $action = $d['action'] ?? null;
             if ($action === 'reject') {
                 abort_if(trim((string) ($d['note'] ?? '')) === '', 422, 'A reason is required for each date that is not approved.');
@@ -206,9 +212,65 @@ class AdmissionSlipRequestService
                 'unexcused_reason_other' => $d['excused_status'] === 'unexcused' && $d['unexcused_reason'] === 'others' ? trim($d['unexcused_reason_other']) : null,
             ];
         }
-        abort_if(collect($resolved)->where('action', 'approve')->isEmpty(), 422, 'Approve at least one date, or reject the whole request instead.');
+        abort_if($resolved !== [] && collect($resolved)->where('action', 'approve')->isEmpty(), 422, 'Approve at least one date, or reject the whole request instead.');
 
         return $resolved;
+    }
+
+    /**
+     * For each date of the request (keyed "infraction_type|date"), the student's matching CURRENT pending item, or
+     * null when nothing is pending for it any more (another slip already covers it).
+     *
+     * @return array<string,?array>
+     */
+    public function currentFor(AdmissionSlipRequest $request): array
+    {
+        $pending = $this->slips->pendingForStudent((int) $request->student_id)->values();
+        $used = [];
+        $out = [];
+        foreach (collect($request->items)->groupBy(fn ($i) => $i['infraction_type'].'|'.$i['date']) as $key => $items) {
+            $found = null;
+            foreach ($items as $item) {
+                if ($found = $this->matchPending($item, $pending, $used)) {
+                    $used[$found['item_key']] = true;
+
+                    break;
+                }
+            }
+            $out[$key] = $found;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Same record first; otherwise the same day and level. A subject-level absence the adviser's later homeroom
+     * attendance turned into a suspected cut class (or the reverse) is still the same incident.
+     */
+    private function matchPending(array $item, $pending, array $used): ?array
+    {
+        $free = $pending->reject(fn ($p) => isset($used[$p['item_key']]));
+        if ($exact = $free->firstWhere('item_key', $item['type'].':'.$item['reference_id'])) {
+            return $exact;
+        }
+
+        $sameDay = $free->filter(fn ($p) => (string) $p['date'] === (string) $item['date']);
+        if (! in_array($item['type'], ['subject_only', 'subject_cutting'], true)) {
+            return $sameDay->first(fn ($p) => $p['type'] === 'homeroom' && $p['infraction_type'] === $item['infraction_type']);
+        }
+
+        $preferences = in_array($item['infraction_type'], ['subject_absence', 'subject_tardy'], true)
+            ? [fn ($p) => $p['type'] === 'subject_only' && $p['infraction_type'] === $item['infraction_type'],
+                fn ($p) => $p['type'] === 'subject_cutting' && $p['infraction_type'] === 'cutting_suspected']
+            : [fn ($p) => $p['type'] === 'subject_cutting' && $p['infraction_type'] === $item['infraction_type'],
+                fn ($p) => $p['type'] === 'subject_only'];
+        foreach ($preferences as $test) {
+            if ($match = $sameDay->first($test)) {
+                return $match;
+            }
+        }
+
+        return null;
     }
 
     private function decisionMessage(array $summary, ?string $uniformStatus): string
@@ -218,7 +280,7 @@ class AdmissionSlipRequestService
         }
 
         $parts = [];
-        foreach (['excused' => 'Excused', 'unexcused' => 'Unexcused', 'rejected' => 'not approved'] as $k => $label) {
+        foreach (['excused' => 'Excused', 'unexcused' => 'Unexcused', 'rejected' => 'not approved', 'already' => 'already issued'] as $k => $label) {
             if ($summary[$k] > 0) {
                 $parts[] = $summary[$k].' '.$label;
             }
@@ -272,6 +334,12 @@ class AdmissionSlipRequestService
             $runs[] = $current;
         }
 
+        $current = $this->currentFor($request);
+        $states = fn (array $keys) => collect($keys)->mapWithKeys(fn ($k) => [$k => [
+            'resolved' => $current[$k] === null,
+            'label' => $current[$k] ? ($typeLabels[$current[$k]['infraction_type']] ?? $current[$k]['infraction_type']) : null,
+        ]])->all();
+
         return collect($runs)->sortBy('from')->values()->map(fn ($r) => [
             'key' => $r['keys'][0],
             'keys' => $r['keys'],
@@ -279,6 +347,7 @@ class AdmissionSlipRequestService
             'to' => $r['to'],
             'label' => $typeLabels[$r['type']] ?? $r['type'],
             'days' => count($r['keys']),
+            'states' => $states($r['keys']),
         ])->all();
     }
 
