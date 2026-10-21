@@ -146,16 +146,37 @@ class RosterService
             ->pluck('student')
             ->filter()
             ->values()
-            ->sort(function (Student $a, Student $b) {
-                return $this->sexRank($a) <=> $this->sexRank($b)
-                    ?: strcmp((string) $a->lastname, (string) $b->lastname)
-                    ?: strcmp((string) $a->firstname, (string) $b->firstname);
-            })
+            ->sort(fn (Student $a, Student $b) => self::compareStudents($a, $b))
             ->values();
     }
 
-    private function sexRank(Student $student): int
+    /**
+     * Boys first, then girls; each group alphabetical by last, then first name.
+     * Names are compared trimmed, case-insensitive and accent-blind: a plain byte compare puts
+     * "MARCO" before "Maclang" and "MIOLATA " (trailing space) before "Maclang".
+     */
+    public static function compareStudents(?Student $a, ?Student $b): int
     {
-        return strtoupper((string) $student->sex) === 'M' ? 0 : 1;
+        return self::sexRank($a) <=> self::sexRank($b)
+            ?: strcmp(self::nameKey($a?->lastname), self::nameKey($b?->lastname))
+            ?: strcmp(self::nameKey($a?->firstname), self::nameKey($b?->firstname))
+            ?: strcmp(self::nameKey($a?->middlename), self::nameKey($b?->middlename));
+    }
+
+    /** Students store "Male"/"Female" (a few legacy rows hold "M"), so test the first letter. */
+    private static function sexRank(?Student $student): int
+    {
+        return strtoupper(substr(trim((string) $student?->sex), 0, 1)) === 'M' ? 0 : 1;
+    }
+
+    private static function nameKey(?string $name): string
+    {
+        $name = mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $name)));
+
+        return strtr($name, [
+            'ñ' => 'n', 'á' => 'a', 'à' => 'a', 'ä' => 'a', 'â' => 'a', 'é' => 'e', 'è' => 'e', 'ë' => 'e', 'ê' => 'e',
+            'í' => 'i', 'ì' => 'i', 'ï' => 'i', 'î' => 'i', 'ó' => 'o', 'ò' => 'o', 'ö' => 'o', 'ô' => 'o',
+            'ú' => 'u', 'ù' => 'u', 'ü' => 'u', 'û' => 'u',
+        ]);
     }
 }
