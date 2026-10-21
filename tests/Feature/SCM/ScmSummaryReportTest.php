@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature\SCM;
+
+use App\Models\SCM\ScmPacket;
+use App\Models\SCM\ScmSignatory;
+use App\Models\User;
+use App\Services\SCM\ScmPacketService;
+use App\Services\SCM\ScmSummaryReportService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** SWR-2026-0021 — campus-wide Summary Report for the Scholarship Committee Meeting, folded up from the advisers' packets. */
+class ScmSummaryReportTest extends TestCase
+{
+    use BuildsScmWorld, RefreshDatabase;
+
+    /** @var array<int,array> packet id => view model the mocked service returns */
+    private array $vms = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->buildScmWorld(7);
+        $this->mock(ScmPacketService::class, fn ($m) => $m->shouldReceive('viewModel')->andReturnUsing(fn (ScmPacket $p) => $this->vms[$p->id]));
+    }
+
+    /** A packet view model with one student per spec: [gwa, smct, standing, lowGrade?, inDirectorsList?, hasCase?]. */
+    private function vm(array $students): array
+    {
+        $rows = [];
+        $dl = $low = $cases = 0;
+        $unexcused = [];
+        foreach ($students as $i => [$gwa, $smct, $standing, $isLow, $isDl, $hasCase]) {
+            $rows[] = ['no' => $i + 1, 'name' => "S{$i}", 'gwa' => $gwa, 'smct' => $smct];
+            $unexcused[] = ['no' => $i + 1, 'name' => "S{$i}", 'remark' => $standing];
+            $dl += $isDl ? 1 : 0;
+            $low += $isLow ? 1 : 0;
+            $cases += $hasCase ? 1 : 0;
+        }
+
+        return [
+            'meta' => ['rules' => ['standard_gwa' => 2.25]],
+            'roster' => array_map(fn ($i) => ['id' => $i], array_keys($students)),
+            'documents' => [
+                'grading_sheet' => ['males' => $rows, 'females' => []],
+                'unexcused_summary' => ['males' => $unexcused, 'females' => []],
+                'directors_list' => ['count' => ['male' => $dl, 'female' => 0]],
+                'low_grade_summary' => ['count' => ['male' => $low, 'female' => 0]],
+                'academic_behavior_summary' => ['rows' => array_fill(0, $cases, ['name' => 'x'])],
+            ],
+        ];
+    }
+
+    private function packetFor(int $level, string $status, array $students, ?string $name = null): ScmPacket
+    {
+        $section = $this->makeScmSection($level, $name ? ['sectionname' => $name] : []);
+        $packet = ScmPacket::create(['section_id' => $section->id, 'school_year_id' => $this->sy->id, 'quarter' => 1, 'status' => $status]);
+        $this->vms[$packet->id] = $this->vm($students);
+
+        return $packet;
+    }
+
+    private function build(bool $drafts = false): array
+    {
+        return app(ScmSummaryReportService::class)->build($this->sy, 1, $drafts);
+    }
+
+    public function test_numbers_are_folded_up_per_grade_level_with_a_total_row(): void
+    {
+        // Grade 7: two sections.
+        $this->packetFor(7, 'submitted', [
+            [1.20, 1.30, 'Good Standing', false, true, false],
+            [2.25, 2.25, 'Good Standing', false, false, false],      // exactly 2.25 is NOT below standard
+            [2.30, 2.40, 'Probationary', true, false, true],         // substandard GWA and SMCT, low grade, with a case
+        ]);
+        $this->packetFor(7, 'locked', [[1.50, 1.40, 'Good Standing', false, true, false]]);
+        // Grade 8: one section.
+        $this->packetFor(8, 'checked', [[2.80, 2.10, 'Termination', true, false, true]]);
+
+        $r = $this->build();
+        $g7 = collect($r['rows'])->firstWhere('level', 7);
+        $g8 = collect($r['rows'])->firstWhere('level', 8);
+
+        $this->assertSame([4, 2, 3, 1, 1, 1, 1.20, 2.30, 1], [
+            $g7['students'], $g7['directors_list'], $g7['good_standing'], $g7['substandard_gwa'], $g7['substandard_smct'],
+            $g7['low_grade'], $g7['best'], $g7['worst'], $g7['problems'],
+        ]);
+        $this->assertSame([1, 0, 0, 1, 0, 1, 2.80, 2.80, 1], [
+            $g8['students'], $g8['directors_list'], $g8['good_standing'], $g8['substandard_gwa'], $g8['substandard_smct'],
+            $g8['low_grade'], $g8['best'], $g8['worst'], $g8['problems'],
+        ]);
+        $t = $r['total'];
+        $this->assertSame([5, 2, 3, 2, 1, 2, 1.20, 2.80, 2], [
+            $t['students'], $t['directors_list'], $t['good_standing'], $t['substandard_gwa'], $t['substandard_smct'],
+            $t['low_grade'], $t['best'], $t['worst'], $t['problems'],
+        ]);
+        // the world's own empty Grade 7 section has no packet, so 3 of 4 sections are counted
+        $this->assertSame(['sections' => 4, 'sections_counted' => 3], ['sections' => $t['sections'], 'sections_counted' => $t['sections_counted']]);
+    }
+
+    public function test_best_and_worst_gwa_are_truncated_not_rounded_and_null_when_nobody_has_one(): void
+    {
+        $this->packetFor(9, 'submitted', [[1.999, 1.0, 'Good Standing', false, false, false], [null, null, 'Good Standing', false, false, false]]);
+
+        $g9 = collect($this->build()['rows'])->firstWhere('level', 9);
+        $g10 = collect($this->build()['rows'])->firstWhere('level', 10);
+
+        $this->assertSame(1.99, $g9['best']);
+        $this->assertSame(1.99, $g9['worst']);
+        $this->assertNull($g10['best']);
+    }
+
+    public function test_drafts_and_missing_packets_are_excluded_and_listed_unless_drafts_are_requested(): void
+    {
+        $this->packetFor(7, 'submitted', [[1.5, 1.5, 'Good Standing', false, true, false]], 'Alpha');
+        $this->packetFor(7, 'draft', [[2.9, 2.9, 'Good Standing', true, false, false]], 'Bravo');
+        $this->makeScmSection(7, ['sectionname' => 'Charlie']);          // no packet at all
+
+        $r = $this->build();
+        $this->assertSame(1, $r['rows'][0]['students']);
+        $this->assertFalse($r['complete']);
+        $uncounted = collect($r['coverage'])->where('level', 7)->where('counted', false)->pluck('section')->sort()->values()->all();
+        $this->assertSame(collect(['Bravo', 'Charlie', $this->section->sectionname])->sort()->values()->all(), $uncounted);
+
+        $withDrafts = $this->build(true);
+        $this->assertSame(2, $withDrafts['rows'][0]['students']);
+        $this->assertSame(1, $withDrafts['rows'][0]['low_grade']);
+        $this->assertSame(collect(['Charlie', $this->section->sectionname])->sort()->values()->all(), collect($withDrafts['coverage'])->where('counted', false)->pluck('section')->sort()->values()->all());
+    }
+
+    public function test_the_report_is_complete_when_every_section_has_a_counted_packet(): void
+    {
+        ScmPacket::query()->delete();
+        $this->vms = [];
+        \App\Models\FacultyLoading\Section::query()->delete();
+        $this->packetFor(7, 'locked', [[1.5, 1.5, 'Good Standing', false, true, false]]);
+
+        $this->assertTrue($this->build()['complete']);
+    }
+
+    public function test_signatories_follow_the_layout(): void
+    {
+        ScmSignatory::create(['role_key' => 'acid_aa', 'display_name' => 'Gretchen Mae B. Empuesto', 'title' => 'Assistant CID Chief for Academic Affairs', 'sort' => 1, 'mode' => 'manual']);
+        ScmSignatory::create(['role_key' => 'acid_sa', 'display_name' => 'John Ridan D. Dechusa', 'title' => 'Assistant CID Chief for Student Affairs', 'sort' => 2, 'mode' => 'manual']);
+        ScmSignatory::create(['role_key' => 'cid_chief', 'display_name' => 'Michelle B. Fernando, PhD', 'title' => 'Chief, Curriculum and Instruction Division', 'sort' => 3, 'mode' => 'manual']);
+        ScmSignatory::create(['role_key' => 'campus_director', 'display_name' => 'Melba C. Patacsil, PhD', 'title' => 'Campus Director', 'sort' => 4, 'mode' => 'manual']);
+
+        $sg = $this->build()['signatories'];
+
+        $this->assertSame(['Gretchen Mae B. Empuesto', 'John Ridan D. Dechusa'], array_column($sg['prepared'], 'name'));
+        $this->assertSame('Michelle B. Fernando, PhD', $sg['verified'][0]['name']);
+        $this->assertSame('Campus Director', $sg['noted'][0]['title']);
+    }
+
+    public function test_only_reviewers_who_see_every_section_may_open_the_report_and_export_it(): void
+    {
+        $this->packetFor(7, 'submitted', [[1.5, 1.5, 'Good Standing', false, true, false]]);
+        $reviewer = $this->grant(User::factory()->create(), ['scm.packet.view-all']);
+        $adviser = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit']);
+        $this->assignAdviser($adviser, $this->section);
+
+        $this->actingAs($adviser)->get(route('scm.summary-report.index'))->assertForbidden();
+        $this->actingAs($adviser)->get(route('scm.summary-report.pdf'))->assertForbidden();
+        $this->actingAs($adviser)->get(route('scm.summary-report.xlsx'))->assertForbidden();
+
+        $this->actingAs($reviewer)->get(route('scm.summary-report.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('SCM/SummaryReport')->where('report.total.students', 1)->where('report.ordinal', 'First'));
+    }
+
+    public function test_the_pdf_and_excel_exports_render(): void
+    {
+        $this->packetFor(7, 'submitted', [[1.5, 1.5, 'Good Standing', false, true, false]]);
+        $reviewer = $this->grant(User::factory()->create(), ['scm.packet.view-all']);
+
+        $pdf = $this->actingAs($reviewer)->get(route('scm.summary-report.pdf'));
+        $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+
+        $xlsx = $this->actingAs($reviewer)->get(route('scm.summary-report.xlsx'));
+        $xlsx->assertOk();
+        $this->assertStringContainsString('SCM_Summary_Report_Q1_2026-2027.xlsx', $xlsx->headers->get('content-disposition'));
+    }
+}

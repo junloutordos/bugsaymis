@@ -6,6 +6,7 @@ use App\Http\Controllers\SCM\ExportController;
 use App\Http\Controllers\SCM\NarrativeController;
 use App\Http\Controllers\SCM\PacketController;
 use App\Http\Controllers\SCM\SettingsController;
+use App\Http\Controllers\SCM\SummaryReportController;
 use App\Services\SCM\ScmDocuments;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +33,9 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
     Route::middleware('permission:scm.packet.view|scm.packet.view-all')->group(function () {
         Route::get('/', [\App\Http\Controllers\SCM\CommandCenterController::class, 'index'])->name('index');
         Route::post('/packets', [\App\Http\Controllers\SCM\PacketController::class, 'store'])->name('packets.store');
+        Route::get('/summary-report', [SummaryReportController::class, 'index'])->name('summary-report.index');
+        Route::get('/summary-report/pdf', [SummaryReportController::class, 'pdf'])->name('summary-report.pdf');
+        Route::get('/summary-report/xlsx', [SummaryReportController::class, 'xlsx'])->name('summary-report.xlsx');
         Route::get('/packets/{packet}', [\App\Http\Controllers\SCM\PacketController::class, 'show'])->name('packets.show');
         Route::post('/packets/{packet}/submit', [\App\Http\Controllers\SCM\PacketController::class, 'submit'])->name('packets.submit');
         Route::post('/packets/{packet}/check', [\App\Http\Controllers\SCM\PacketController::class, 'check'])->name('packets.check');

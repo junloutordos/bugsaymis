@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    div.L { padding: 0 12mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #0f2a43; }
+    .title { text-align: center; font-size: 12.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4pt; color: #0b2545; margin: 1mm 0 0.8mm; }
+    .rule { width: 18mm; height: 0.6mm; background-color: #1f4e79; margin: 1.2mm auto 1.6mm; }
+    .sub { text-align: center; font-size: 8.5pt; color: #3d5266; }
+    table.grid { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+    table.grid th, table.grid td { border: 0.3pt solid #93a6bb; padding: 1.6mm 1.6mm; font-size: 8pt; text-align: center; vertical-align: middle; }
+    table.grid th { background-color: #dfe8f1; color: #0b2545; font-weight: bold; font-size: 7pt; }
+    table.grid td.lvl { text-align: left; }
+    table.grid tr.total td { background-color: #eaf0f6; font-weight: bold; border-top: 0.8pt solid #1f4e79; }
+    .note { font-size: 7pt; color: #52657a; margin-top: 2mm; }
+    .warn { font-size: 7.5pt; color: #8a5a00; margin-top: 2mm; }
+    table.sig { width: 100%; margin-top: 7mm; page-break-inside: avoid; }
+    table.sig td { vertical-align: top; width: 50%; padding: 0 3mm 3mm 0; }
+    .siglbl { font-size: 7.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.3pt; }
+    .signame { font-weight: bold; text-transform: uppercase; font-size: 8pt; color: #0b2545; }
+    .sigrole { font-size: 7.5pt; color: #52657a; }
+  </style>
+</head>
+<body>
+@php
+  $cols = [
+    'students' => 'Number of Students', 'directors_list' => 'Students in the Director\'s List', 'good_standing' => 'In Good Standing',
+    'substandard_gwa' => 'Students with Substandard GWA', 'substandard_smct' => 'Students with Substandard SMCT Average Lower Than 2.25',
+    'low_grade' => 'Students with Low Grade', 'best' => 'Highest GWA', 'worst' => 'Lowest GWA',
+    'problems' => 'Students with Academic and Behavioral Problems and Sanctions',
+  ];
+  $cell = fn ($v, $k) => $v === null ? '—' : (in_array($k, ['best', 'worst'], true) ? number_format($v, 2) : $v);
+@endphp
+<div class="L">
+  <div class="title">Summary Report for the {{ $r['ordinal'] }} Scholarship Committee Meeting</div>
+  <div class="rule"></div>
+  <div class="sub">{{ $r['ordinal'] }} Quarter, Academic Year {{ $r['school_year']['name'] }}</div>
+
+  <table class="grid">
+    <thead>
+      <tr><th style="width:11%;">Grade Level</th>@foreach ($cols as $label)<th>{{ $label }}</th>@endforeach</tr>
+    </thead>
+    <tbody>
+      @foreach ($r['rows'] as $row)
+        <tr>
+          <td class="lvl">Grade {{ $row['level'] }}</td>
+          @foreach (array_keys($cols) as $k)<td>{{ $cell($row[$k], $k) }}</td>@endforeach
+        </tr>
+      @endforeach
+      <tr class="total">
+        <td class="lvl">TOTAL</td>
+        @foreach (array_keys($cols) as $k)<td>{{ $cell($r['total'][$k], $k) }}</td>@endforeach
+      </tr>
+    </tbody>
+  </table>
+  <div class="note">Highest GWA is the best (lowest) general weighted average and Lowest GWA the weakest (highest) among the counted students; grades are truncated to two decimals.</div>
+  @unless ($r['complete'])
+    <div class="warn">Based on {{ $r['total']['sections_counted'] }} of {{ $r['total']['sections'] }} sections ({{ $r['include_drafts'] ? 'including draft packets' : 'submitted packets only' }}). Sections not counted:
+      {{ collect($r['coverage'])->where('counted', false)->map(fn ($c) => 'G'.$c['level'].' '.$c['section'])->implode(', ') }}.</div>
+  @endunless
+
+  @php($sg = $r['signatories'])
+  <table class="sig">
+    <tr>
+      <td><div class="siglbl">Prepared by:</div>
+        @if (! empty($sg['prepared'][0]))<br><br><div class="signame">{{ $sg['prepared'][0]['name'] }}</div><div class="sigrole">{{ $sg['prepared'][0]['title'] }}</div>@endif</td>
+      <td><div class="siglbl">&nbsp;</div>
+        @if (! empty($sg['prepared'][1]))<br><br><div class="signame">{{ $sg['prepared'][1]['name'] }}</div><div class="sigrole">{{ $sg['prepared'][1]['title'] }}</div>@endif</td>
+    </tr>
+    <tr>
+      <td><div class="siglbl">Verified and checked by:</div>
+        @if (! empty($sg['verified'][0]))<br><br><div class="signame">{{ $sg['verified'][0]['name'] }}</div><div class="sigrole">{{ $sg['verified'][0]['title'] }}</div>@endif</td>
+      <td><div class="siglbl">Noted by:</div>
+        @if (! empty($sg['noted'][0]))<br><br><div class="signame">{{ $sg['noted'][0]['name'] }}</div><div class="sigrole">{{ $sg['noted'][0]['title'] }}</div>@endif</td>
+    </tr>
+  </table>
+</div>
+</body>
+</html>
