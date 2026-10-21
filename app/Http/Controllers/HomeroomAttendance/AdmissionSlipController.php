@@ -8,6 +8,7 @@ use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Services\HomeroomAttendance\AdmissionSlipDocumentStore;
 use App\Services\HomeroomAttendance\AdmissionSlipPdfService;
+use App\Services\HomeroomAttendance\AdmissionSlipRequestService;
 use App\Services\HomeroomAttendance\AdmissionSlipService;
 use App\Services\HomeroomAttendance\RosterService;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class AdmissionSlipController extends Controller
         private AdmissionSlipService $slips,
         private AdmissionSlipPdfService $pdf,
         private RosterService $roster,
+        private AdmissionSlipRequestService $requestService,
     ) {
     }
 
@@ -65,6 +67,7 @@ class AdmissionSlipController extends Controller
                         'date' => $i['date'],
                         'label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$i['infraction_type']] ?? $i['infraction_type'],
                     ])->values(),
+                    'runs' => $this->requestService->reviewRuns($r, AdmissionSlip::INFRACTION_TYPE_LABELS),
                 ])->values()
             : collect();
 

@@ -2,11 +2,14 @@
 
 namespace App\Services\HomeroomAttendance;
 
+use App\Models\FacultyLoading\Section;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\SchoolCalendarService;
 use App\Services\StudentAttendance\StudentPushService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class AdmissionSlipRequestService
@@ -18,6 +21,7 @@ class AdmissionSlipRequestService
         private AdmissionSlipDocumentStore $documents,
         private RosterService $roster,
         private StudentPushService $push,
+        private SchoolCalendarService $calendar,
     ) {
     }
 
@@ -83,15 +87,19 @@ class AdmissionSlipRequestService
         ?string $note = null,
         ?string $unexcusedReason = null,
         ?string $unexcusedReasonOther = null,
+        ?array $decisions = null,
     ): AdmissionSlipRequest {
         $term = $this->roster->currentAcademicTerm($this->roster->currentSchoolYear());
 
-        [$locked, $slips] = DB::transaction(function () use ($request, $reviewerId, $excusedStatus, $offenseCount, $attachmentType, $note, $term, $unexcusedReason, $unexcusedReasonOther) {
+        [$locked, $slips, $summary] = DB::transaction(function () use ($request, $reviewerId, $excusedStatus, $offenseCount, $attachmentType, $note, $term, $unexcusedReason, $unexcusedReasonOther, $decisions) {
             // Row lock: two Registrars (or a student cancelling) cannot act on the same request at once.
             $locked = AdmissionSlipRequest::whereKey($request->id)->lockForUpdate()->first();
             abort_unless($locked && $locked->status === 'pending', 422, 'This request has already been reviewed.');
 
             $groups = collect($locked->items)->groupBy(fn ($i) => $i['infraction_type'].'|'.$i['date']);
+            $perGroup = $decisions === null
+                ? $groups->map(fn () => ['action' => 'approve', 'excused_status' => $excusedStatus, 'unexcused_reason' => $unexcusedReason, 'unexcused_reason_other' => $unexcusedReasonOther])
+                : $this->resolveDecisions($groups->keys()->all(), $decisions);
             abort_if($offenseCount !== null && $groups->count() > 1, 422, 'A count can only be set when the request covers a single incident.');
 
             // Every item must still be unresolved BEFORE issuing anything.
@@ -102,16 +110,28 @@ class AdmissionSlipRequestService
             }
 
             $slips = [];
-            foreach ($groups as $items) {
+            $outcomes = [];
+            $summary = ['excused' => 0, 'unexcused' => 0, 'rejected' => 0];
+            foreach ($groups as $key => $items) {
+                $decision = $perGroup[$key];
+                if ($decision['action'] === 'reject') {
+                    $outcomes[$key] = ['outcome' => 'rejected', 'note' => $decision['note']];
+                    $summary['rejected']++;
+
+                    continue;
+                }
+
                 $first = $items->first();
+                $outcomes[$key] = ['outcome' => 'approved'];
+                $summary[$decision['excused_status']]++;
                 $slips[] = $this->slips->issue([
                     'student_id' => $locked->student_id,
                     'section_id' => $locked->section_id,
                     'infraction_date' => $first['date'],
                     'infraction_type' => $first['infraction_type'],
-                    'excused_status' => $excusedStatus,
-                    'unexcused_reason' => $unexcusedReason,
-                    'unexcused_reason_other' => $unexcusedReasonOther,
+                    'excused_status' => $decision['excused_status'],
+                    'unexcused_reason' => $decision['unexcused_reason'] ?? null,
+                    'unexcused_reason_other' => $decision['unexcused_reason_other'] ?? null,
                     'reason' => $locked->reason,
                     'offense_count' => $offenseCount ?? $this->defaultOffenseCount($first['infraction_type'], $items->count()),
                     'attachment_type' => $attachmentType ?? $locked->attachment_type,
@@ -119,15 +139,22 @@ class AdmissionSlipRequestService
                 ], $reviewerId, $term->id, notify: false);
             }
 
-            $locked->update([
+            $update = [
                 'status' => 'approved',
                 'reviewed_by' => $reviewerId,
                 'reviewed_at' => now(),
                 'decision_note' => $note,
                 'admission_slip_ids' => collect($slips)->pluck('id')->all(),
-            ]);
+            ];
+            if ($decisions !== null) {
+                // Per-date outcome kept on the item itself (JSON), so dates the Registrar declined stay visible to the student.
+                $update['items'] = collect($locked->items)
+                    ->map(fn ($i) => $i + $outcomes[$i['infraction_type'].'|'.$i['date']])
+                    ->all();
+            }
+            $locked->update($update);
 
-            return [$locked, $slips];
+            return [$locked, $slips, $summary];
         });
 
         // Real-time broadcasts / pushes only after the transaction has committed.
@@ -138,11 +165,138 @@ class AdmissionSlipRequestService
         $this->push->send(
             $locked->student_id,
             'Class Admission Slip approved',
-            'Your request was approved ('.ucfirst($excusedStatus).').'.($note ? " {$note}" : ''),
+            $this->decisionMessage($summary, $decisions === null ? $excusedStatus : null).($note ? " {$note}" : ''),
             ['type' => 'admission_slip_decision', 'request_id' => $locked->id],
         );
 
         return $locked->fresh();
+    }
+
+    /**
+     * Validates the Registrar's per-date decisions against the request's incident groups and
+     * returns them keyed by group ("infraction_type|date"). Every group needs exactly one decision.
+     *
+     * @param array<int,string> $groupKeys
+     * @return array<string,array<string,mixed>>
+     */
+    private function resolveDecisions(array $groupKeys, array $decisions): array
+    {
+        $byKey = collect($decisions)->keyBy('key');
+        abort_if($byKey->count() !== count($decisions) || $byKey->keys()->sort()->values()->all() !== collect($groupKeys)->sort()->values()->all(),
+            422, 'Each date in the request needs exactly one decision.');
+
+        $resolved = [];
+        foreach ($byKey as $key => $d) {
+            $action = $d['action'] ?? null;
+            if ($action === 'reject') {
+                abort_if(trim((string) ($d['note'] ?? '')) === '', 422, 'A reason is required for each date that is not approved.');
+                $resolved[$key] = ['action' => 'reject', 'note' => trim($d['note'])];
+
+                continue;
+            }
+            abort_if($action !== 'approve' || ! in_array($d['excused_status'] ?? null, ['excused', 'unexcused'], true), 422, 'Choose Excused, Unexcused or Not approved for each date.');
+            if ($d['excused_status'] === 'unexcused') {
+                abort_if(! in_array($d['unexcused_reason'] ?? null, array_keys(\App\Models\HomeroomAttendance\AdmissionSlip::UNEXCUSED_REASON_LABELS), true), 422, 'Pick a reason for each Unexcused date.');
+                abort_if($d['unexcused_reason'] === 'others' && trim((string) ($d['unexcused_reason_other'] ?? '')) === '', 422, 'Specify the reason for each Unexcused date.');
+            }
+            $resolved[$key] = [
+                'action' => 'approve',
+                'excused_status' => $d['excused_status'],
+                'unexcused_reason' => $d['excused_status'] === 'unexcused' ? $d['unexcused_reason'] : null,
+                'unexcused_reason_other' => $d['excused_status'] === 'unexcused' && $d['unexcused_reason'] === 'others' ? trim($d['unexcused_reason_other']) : null,
+            ];
+        }
+        abort_if(collect($resolved)->where('action', 'approve')->isEmpty(), 422, 'Approve at least one date, or reject the whole request instead.');
+
+        return $resolved;
+    }
+
+    private function decisionMessage(array $summary, ?string $uniformStatus): string
+    {
+        if ($uniformStatus !== null) {
+            return 'Your request was approved ('.ucfirst($uniformStatus).').';
+        }
+
+        $parts = [];
+        foreach (['excused' => 'Excused', 'unexcused' => 'Unexcused', 'rejected' => 'not approved'] as $k => $label) {
+            if ($summary[$k] > 0) {
+                $parts[] = $summary[$k].' '.$label;
+            }
+        }
+
+        return 'Your request was reviewed: '.implode(', ', $parts).'.';
+    }
+
+    /**
+     * The request's incident groups folded into runs of consecutive school days (weekends, holidays and
+     * class suspensions do not break a run) of the same infraction type — the unit the Registrar
+     * decides on, and can split into single dates.
+     *
+     * @return array<int,array{key:string,keys:array<int,string>,from:string,to:string,label:string,days:int}>
+     */
+    public function reviewRuns(AdmissionSlipRequest $request, array $typeLabels): array
+    {
+        $groups = collect($request->items)
+            ->map(fn ($i) => ['key' => $i['infraction_type'].'|'.$i['date'], 'date' => $i['date'], 'type' => $i['infraction_type']])
+            ->unique('key')->sortBy([['type', 'asc'], ['date', 'asc']])->values();
+
+        $grade = Section::whereKey($request->section_id)->value('levelid');
+
+        // Days strictly between two adjacent dates of the same type, looked up once.
+        $gaps = [];
+        foreach ($groups->groupBy('type') as $typed) {
+            for ($i = 1; $i < $typed->count(); $i++) {
+                $from = CarbonImmutable::parse($typed[$i - 1]['date']);
+                $to = CarbonImmutable::parse($typed[$i]['date']);
+                for ($d = $from->addDay(); $d->lessThan($to) && $from->diffInDays($d) <= 14; $d = $d->addDay()) {
+                    $gaps[] = $d->toDateString();
+                }
+            }
+        }
+        $closed = array_flip($this->calendar->nonSchoolDays(array_values(array_unique($gaps)), $grade ? (int) $grade : null));
+
+        $runs = [];
+        foreach ($groups->groupBy('type') as $typed) {
+            $current = null;
+            foreach ($typed as $g) {
+                if ($current && $this->onlyClosedBetween($current['to'], $g['date'], $closed)) {
+                    $current['keys'][] = $g['key'];
+                    $current['to'] = $g['date'];
+                } else {
+                    if ($current) {
+                        $runs[] = $current;
+                    }
+                    $current = ['keys' => [$g['key']], 'from' => $g['date'], 'to' => $g['date'], 'type' => $g['type']];
+                }
+            }
+            $runs[] = $current;
+        }
+
+        return collect($runs)->sortBy('from')->values()->map(fn ($r) => [
+            'key' => $r['keys'][0],
+            'keys' => $r['keys'],
+            'from' => $r['from'],
+            'to' => $r['to'],
+            'label' => $typeLabels[$r['type']] ?? $r['type'],
+            'days' => count($r['keys']),
+        ])->all();
+    }
+
+    /** True when every day strictly between $from and $to is a non-school day (and the gap is at most 14 days). */
+    private function onlyClosedBetween(string $from, string $to, array $closed): bool
+    {
+        $a = CarbonImmutable::parse($from);
+        $b = CarbonImmutable::parse($to);
+        if ($a->diffInDays($b) > 15) {
+            return false;
+        }
+        for ($d = $a->addDay(); $d->lessThan($b); $d = $d->addDay()) {
+            if (! isset($closed[$d->toDateString()])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function reject(AdmissionSlipRequest $request, int $reviewerId, string $note): AdmissionSlipRequest
