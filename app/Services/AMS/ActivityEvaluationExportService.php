@@ -5,6 +5,8 @@ namespace App\Services\AMS;
 use App\Models\AMS\Activity;
 use App\Models\AMS\ActivityEvaluation;
 use App\Models\AMS\ActivityParticipant;
+use App\Models\AMS\ActivitySpeaker;
+use App\Models\AMS\ActivitySpeakerEvaluation;
 use App\Models\AMS\ActivityTwsEvaluation;
 use Illuminate\Support\Collection;
 
@@ -98,8 +100,18 @@ class ActivityEvaluationExportService
                 ->with('activity:id,title')
                 ->orderBy('activity_id')->orderByDesc('created_at')->get();
 
+        $speakerActivities = $activities->filter(fn (Activity $a) => $a->collectsSpeakerEvaluations())->values();
+        $speakerRaw = $speakerActivities->isEmpty()
+            ? collect()
+            : ActivitySpeakerEvaluation::whereIn('activity_id', $speakerActivities->pluck('id'))
+                ->with(['activity:id,title', 'speaker:id,name,topic'])
+                ->orderBy('activity_id')->orderBy('speaker_id')->orderByDesc('created_at')->get();
+
         return [
             'summary'         => $summaryRows,
+            'speaker_summary' => $this->speakerSummaryRows($speakerActivities, $speakerRaw),
+            'speaker_raw'     => $speakerRaw,
+            'speaker_labels'  => $this->flattenFieldLabels($this->summaryService->speakerSectionDefinitions()),
             'in_house_raw'    => $inHouseRaw,
             'tws_raw'         => $twsRaw,
             'in_house_labels' => $inHouseActivities->isEmpty()
@@ -109,6 +121,53 @@ class ActivityEvaluationExportService
                 ? []
                 : $this->flattenFieldLabels($this->summaryService->sectionDefinitions($twsActivities->first())),
         ];
+    }
+
+    /**
+     * One row per speaker of every activity that collects speaker evaluations
+     * (speakers with no responses yet included, so gaps are visible).
+     */
+    private function speakerSummaryRows(Collection $speakerActivities, Collection $speakerRaw): array
+    {
+        if ($speakerActivities->isEmpty()) {
+            return [];
+        }
+
+        $evalsBySpeaker = $speakerRaw->groupBy('speaker_id');
+
+        return ActivitySpeaker::whereIn('activity_id', $speakerActivities->pluck('id'))
+            ->orderBy('activity_id')->orderBy('sort_order')->get()
+            ->map(function (ActivitySpeaker $speaker) use ($speakerActivities, $evalsBySpeaker) {
+                $evals    = $evalsBySpeaker->get($speaker->id, collect());
+                $activity = $speakerActivities->firstWhere('id', $speaker->activity_id);
+
+                return [
+                    'activity'      => $activity?->title,
+                    'activity_type' => $activity?->activity_type,
+                    'speaker'       => $speaker->name,
+                    'designation'   => $speaker->designation,
+                    'topic'         => $speaker->topic,
+                    'responses'     => $evals->count(),
+                    'topic_avg'     => $this->averageOf($evals, ActivitySpeakerEvaluation::PART_I_FIELDS, ActivitySpeakerEvaluation::TOPIC_WEIGHTS),
+                    'speaker_avg'   => $this->averageOf($evals, ActivitySpeakerEvaluation::PART_II_FIELDS, ActivitySpeakerEvaluation::SPEAKER_WEIGHTS),
+                ];
+            })->values()->all();
+    }
+
+    /** Mean weighted score across $fields for every row; N/A (null weight) answers are skipped. */
+    private function averageOf(Collection $rows, array $fields, array $weights): ?float
+    {
+        $scores = [];
+        foreach ($rows as $row) {
+            foreach ($fields as $field) {
+                $w = $weights[$row->$field] ?? null;
+                if ($w !== null) {
+                    $scores[] = $w;
+                }
+            }
+        }
+
+        return count($scores) ? round(array_sum($scores) / count($scores), 2) : null;
     }
 
     private function averageScoreForActivity(Activity $activity): ?float

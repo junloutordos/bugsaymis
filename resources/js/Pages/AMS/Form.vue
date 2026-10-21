@@ -42,6 +42,7 @@ const breadcrumbItems = computed(() => {
 const form = ref({
   title:           props.activity?.title ?? '',
   activity_type:   props.activity?.activity_type ?? 'in_house',
+  has_speakers:    props.activity?.has_speakers ?? false,
   start_date:      props.activity?.start_date ?? '',
   start_time:      normalizeTime(props.activity?.start_time),
   end_date:        props.activity?.end_date ?? '',
@@ -53,8 +54,10 @@ const form = ref({
 })
 
 const isTws = computed(() => form.value.activity_type === 'training_workshop_seminar')
+// Training/Workshop/Seminar always has speakers; in-house activities opt in.
+const hasSpeakers = computed(() => isTws.value || form.value.has_speakers)
 
-// ── Speakers (Training/Workshop/Seminar only) ───────────────────────────────
+// ── Speakers (Training/Workshop/Seminar, or in-house with invited speakers) ───────────────────────────────
 
 const speakers = ref(
   props.activity?.speakers?.length
@@ -157,7 +160,7 @@ function submit() {
   const payload = {
     ...form.value,
     meal_plans: mealPlans,
-    ...(isTws.value ? { speakers: speakers.value } : {}),
+    ...(hasSpeakers.value ? { speakers: speakers.value } : {}),
     banner: bannerFile.value.base64,
     special_order: specialOrderFile.value.base64,
     activity_report: activityReportFile.value.base64,
@@ -247,6 +250,16 @@ function submit() {
             <!-- Resource Person (In-house only — TWS uses the Speakers list below) -->
             <AppInput v-if="!isTws" v-model="form.resource_person" label="Facilitator / Resource Person" />
 
+            <!-- Invited speakers (In-house only — TWS always has speakers) -->
+            <div v-if="!isTws">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" v-model="form.has_speakers" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span class="text-sm font-medium text-slate-700">This activity has invited speakers</span>
+              </label>
+              <p class="text-xs text-slate-400 mt-1 ml-6">Participants will also evaluate each speaker after the activity evaluation.</p>
+              <p v-if="errors.has_speakers" class="mt-1 ml-6 text-xs text-red-500">{{ errors.has_speakers }}</p>
+            </div>
+
             <!-- What to Bring -->
             <AppTextarea
               v-model="form.what_to_bring"
@@ -257,15 +270,15 @@ function submit() {
           </div>
         </AppCard>
 
-        <!-- Speakers (Training/Workshop/Seminar only) -->
-        <AppCard v-if="isTws" title="Speakers">
+        <!-- Speakers (Training/Workshop/Seminar, or in-house with invited speakers) -->
+        <AppCard v-if="hasSpeakers" title="Speakers">
           <template #header>
             <AppButton type="button" size="sm" @click="addSpeaker">
               <PlusIcon class="w-4 h-4" /> Add Speaker
             </AppButton>
           </template>
 
-          <p class="text-xs text-slate-400 mb-4">Each speaker is evaluated individually by participants alongside the overall training evaluation.</p>
+          <p class="text-xs text-slate-400 mb-4">Each speaker is evaluated individually by participants alongside the overall activity evaluation.</p>
 
           <div class="space-y-4">
             <div v-for="(sp, i) in speakers" :key="i" class="rounded-lg border border-slate-200 p-4 relative">

@@ -810,8 +810,8 @@ async function removeCoPro(cp) {
             <p class="text-sm text-slate-700 whitespace-pre-line">{{ activity.what_to_bring }}</p>
           </div>
 
-          <!-- Speakers (Training/Workshop/Seminar only) -->
-          <div v-if="isTws && activity.speakers.length" class="mt-4 pt-4 border-t border-slate-100">
+          <!-- Speakers -->
+          <div v-if="activity.speakers.length" class="mt-4 pt-4 border-t border-slate-100">
             <p class="text-xs text-slate-400 uppercase tracking-wide mb-2">Speakers</p>
             <div class="space-y-2">
               <div v-for="s in activity.speakers" :key="s.id" class="flex items-start gap-2 text-sm">
@@ -1490,21 +1490,22 @@ async function removeCoPro(cp) {
               { key: 'other_comments', label: 'Comments' },
             ]"
           />
-
-          <div v-for="s in evaluations.speakers" :key="s.speaker.id" class="pt-4 border-t border-slate-200">
-            <EvaluationSummaryBlock
-              :title="`Speaker/Topic Evaluation — ${s.speaker.name}${s.speaker.topic ? ' (' + s.speaker.topic + ')' : ''}`"
-              :count="s.count"
-              :sections="s.sections"
-              :responses="s.responses"
-              :extra-text-fields="[
-                { key: 'effectiveness_reason', label: 'Effectiveness' },
-                { key: 'improvement_suggestions', label: 'Suggestions' },
-                { key: 'other_topics_wanted', label: 'Other Topics Wanted' },
-              ]"
-            />
-          </div>
         </template>
+
+        <!-- Speaker/Topic evaluations — TWS, or in-house activities with invited speakers -->
+        <div v-for="s in evaluations.speakers" :key="s.speaker.id" class="pt-4 border-t border-slate-200">
+          <EvaluationSummaryBlock
+            :title="`Speaker/Topic Evaluation — ${s.speaker.name}${s.speaker.topic ? ' (' + s.speaker.topic + ')' : ''}`"
+            :count="s.count"
+            :sections="s.sections"
+            :responses="s.responses"
+            :extra-text-fields="[
+              { key: 'effectiveness_reason', label: 'Effectiveness' },
+              { key: 'improvement_suggestions', label: 'Suggestions' },
+              { key: 'other_topics_wanted', label: 'Other Topics Wanted' },
+            ]"
+          />
+        </div>
 
       </template>
     </div>
