@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
 use App\Models\ClassRecord\ClassRecordQuarterApproval;
 use App\Models\ClassRecord\WatReview;
+use App\Models\WorkSubstitution\WorkSubstitutionPlan;
 use App\Models\ComputerLabScheduleApproval;
 use App\Models\Division;
 use App\Models\Facility;
@@ -393,6 +394,14 @@ class ApprovalInboxService
                 ->map(fn ($r) => $this->normaliseWatReview($r))->values()->all();
             $this->addTab($tabs, 'wat_reviews', 'Weekly Assessment Trackers', $watItems);
         }
+
+        // ── Work Substitution Plans: the teacher's supervisor (admins see all) ──
+        $wspItems = WorkSubstitutionPlan::with(['teacher:id,name', 'periods.substitute:id,name'])
+            ->where('status', WorkSubstitutionPlan::STATUS_SUBMITTED)
+            ->when(! $isAdmin, fn ($q) => $q->where('approver_user_id', $user->id))
+            ->oldest('submitted_at')->get()
+            ->map(fn ($r) => $this->normaliseWorkSubstitutionPlan($r))->values()->all();
+        $this->addTab($tabs, 'work_substitution_plans', 'Work Substitution Plans', $wspItems);
 
         // ── HR Officer ────────────────────────────────────────────────────────
         if ($isHROfficer) {
@@ -907,6 +916,36 @@ class ApprovalInboxService
                     ['label' => 'Signed at', 'value' => $r->coordinator_at?->format('M d, Y h:i A') ?? '—'],
                     $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
                 ])),
+            ]],
+        ];
+    }
+
+    private function normaliseWorkSubstitutionPlan(WorkSubstitutionPlan $r): array
+    {
+        $dates = $r->periods->pluck('date')->map(fn ($d) => $d->format('M j, Y'))->unique()->implode(', ');
+
+        return [
+            'id' => $r->id,
+            'type' => 'work_substitution_plans',
+            'reference_no' => 'WSP #'.$r->id,
+            'requester_name' => $r->teacher?->name ?? '—',
+            'filed_at' => $r->submitted_at?->toISOString(),
+            'status' => 'Awaiting your approval',
+            'summary' => "{$r->reason} · {$dates} · ".$r->periods->count().' class'.($r->periods->count() === 1 ? '' : 'es'),
+            'view_url' => route('work-substitution-plans.pdf', $r),
+            'sections' => [[
+                'title' => 'Work Substitution Plan',
+                'fields' => array_merge(
+                    [
+                        ['label' => 'Teacher', 'value' => $r->teacher?->name ?? '—'],
+                        ['label' => 'Reason', 'value' => $r->reason, 'full' => true],
+                    ],
+                    $r->periods->map(fn ($p) => [
+                        'label' => $p->date->format('M j').' · '.substr((string) $p->start_time, 0, 5).'–'.substr((string) $p->end_time, 0, 5),
+                        'value' => "{$p->section_label} — {$p->substitute?->name}: {$p->activities}",
+                        'full' => true,
+                    ])->all(),
+                ),
             ]],
         ];
     }
