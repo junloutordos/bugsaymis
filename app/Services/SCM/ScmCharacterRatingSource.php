@@ -42,6 +42,7 @@ class ScmCharacterRatingSource
                         ->whereIn('crs.student_id', $studentIds);
                 });
             })->orderBy('id')->get();
+        $records = $this->withoutCoveredStandalones($records);
         if ($records->isEmpty()) {
             return $empty;
         }
@@ -110,5 +111,30 @@ class ScmCharacterRatingSource
         }
 
         return $out;
+    }
+
+    /**
+     * A shared (co-teacher) record such as PEHM wins over a legacy standalone record for the same subject
+     * and teacher — the same rule ScmGradeSource applies to grades — so the teacher is not asked to rate,
+     * and the board does not list, that subject twice. A standalone record the shared one does not cover stays.
+     *
+     * @param  \Illuminate\Support\Collection<int,ClassRecord>  $records
+     * @return \Illuminate\Support\Collection<int,ClassRecord>
+     */
+    private function withoutCoveredStandalones($records)
+    {
+        $covered = [];
+        foreach ($records as $record) {
+            foreach ($record->coTeachers as $ct) {
+                $covered["{$ct->subject_id}:{$ct->user_id}"] = true;
+            }
+        }
+        if ($covered === []) {
+            return $records;
+        }
+
+        return $records->reject(fn (ClassRecord $r) => $r->coTeachers->isEmpty()
+            && $r->subject_id !== null && $r->teacher_id !== null
+            && isset($covered["{$r->subject_id}:{$r->teacher_id}"]))->values();
     }
 }
