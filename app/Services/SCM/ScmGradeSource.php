@@ -28,7 +28,7 @@ class ScmGradeSource
     public function forSection(int $sectionId, int $schoolYearId, int $quarter, iterable $items, ?array $studentIds = null): array
     {
         $items = collect($items);
-        $records = ClassRecord::with('gradingOption.categories')->withCount('coTeachers')
+        $records = ClassRecord::with(['gradingOption.categories', 'schoolYear'])->withCount('coTeachers')
             ->where('school_year_id', $schoolYearId)->whereNull('archived_at')
             ->where(function ($q) use ($sectionId, $studentIds) {
                 $q->where('section_id', $sectionId);
@@ -42,13 +42,18 @@ class ScmGradeSource
             })
             ->orderByDesc('co_teachers_count')->orderBy('id')->get();
 
-        $out = [];
+        $matched = [];
         foreach ($records as $record) {
             $this->records[$record->id] = $record;
             $item = $this->matchItem($items, $record->subject_id, (string) $record->subject_name);
-            if (! $item || ! $record->gradingOption) {
-                continue;
+            if ($item && $record->gradingOption) {
+                $matched[] = [$record, $item];
             }
+        }
+        $this->preloadQuarters(array_map(fn ($m) => $m[0]->id, $matched), $quarter);
+
+        $out = [];
+        foreach ($matched as [$record, $item]) {
             $compliance = $record->gradingOption->grading_mode === 'compliance';
             foreach ($this->running($record, $quarter) as $studentId => $byQuarter) {
                 // First matching record wins when several fit a multi-pattern slot (documented limitation).
@@ -160,6 +165,28 @@ class ScmGradeSource
         return $this->running["{$record->id}:{$upTo}"] ??= $this->runningByQuarter($record, $upTo);
     }
 
+    /**
+     * Load quarters 1..$upTo of every given record in one query (with their assessments and student scores) and
+     * seed the per-quarter cache, so the running-grade loop never goes back to the database once per record.
+     *
+     * @param  list<int>  $recordIds
+     */
+    private function preloadQuarters(array $recordIds, int $upTo): void
+    {
+        if ($recordIds === []) {
+            return;
+        }
+
+        $found = ClassRecordQuarter::whereIn('class_record_id', $recordIds)->where('quarter', '<=', $upTo)
+            ->with(['assessments', 'students.scores'])->orderBy('id')->get();
+
+        foreach ($recordIds as $id) {
+            for ($q = 1; $q <= $upTo; $q++) {
+                $this->quarterModels["{$id}:{$q}"] = $found->first(fn ($m) => (int) $m->class_record_id === (int) $id && (int) $m->quarter === $q);
+            }
+        }
+    }
+
     private function quarterModel(ClassRecord $record, int $quarter): ?ClassRecordQuarter
     {
         $key = "{$record->id}:{$quarter}";
@@ -204,8 +231,16 @@ class ScmGradeSource
     private function quarterOption(ClassRecord $record, ClassRecordQuarter $quarter): ?GradingOption
     {
         $id = $quarter->grading_option_id ?? $record->grading_option_id;
+        if (! $id) {
+            return null;
+        }
 
-        return $id ? ($this->options[$id] ??= GradingOption::with('categories')->find($id)) : null;
+        // forSection() already loaded the record's own option with its categories; only a quarter override needs a fetch.
+        if ($record->relationLoaded('gradingOption') && $record->gradingOption?->id === (int) $id) {
+            return $record->gradingOption;
+        }
+
+        return $this->options[$id] ??= GradingOption::with('categories')->find($id);
     }
 
     private function quarterGE(ClassRecord $record, ClassRecordQuarter $quarter, $studentRow, array $stanine): ?float
