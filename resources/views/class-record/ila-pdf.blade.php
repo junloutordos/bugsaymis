@@ -21,6 +21,25 @@
     @endforeach
   @endif
 
+  @if($activities->isNotEmpty())
+    @php $perColumn = (int) max(1, ceil($activities->count() / 2)); @endphp
+    <p class="ila-block-title">Activity Details</p>
+    <table class="ila-activities">
+      <tr>
+        @foreach($activities->chunk($perColumn) as $activityChunk)
+          <td class="ila-activities-col">
+            <table class="ila-activities-table">
+              <tr><th width="22%">Date</th><th>Activity</th></tr>
+              @foreach($activityChunk as $activity)
+                <tr><td>{{ $activity['date']->format('M j, Y') }}</td><td>{{ $activity['title'] }}</td></tr>
+              @endforeach
+            </table>
+          </td>
+        @endforeach
+      </tr>
+    </table>
+  @endif
+
   <table class="ila-signatories">
     <tr>
       <td class="ila-signatory">

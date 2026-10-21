@@ -646,4 +646,30 @@ class ClassRecordIlaTest extends TestCase
         $this->assertDatabaseCount('class_record_ila_dates', 1);
         $this->assertDatabaseCount('class_record_ila_removed_dates', 0);
     }
+
+    // ── Printed report lists the activities (SWR-2026-0020) ────────────────────
+
+    public function test_pdf_view_lists_activity_titles_and_dates_under_the_matrix(): void
+    {
+        $teacher = User::factory()->create();
+        $record = $this->makeRecord($teacher, $this->makeSection(), $this->makeSubject());
+        $quarter = $this->makeQuarter($record);
+        $this->makeStudent($quarter, 'Aa');
+
+        ClassRecordIlaDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-04', 'sort_order' => 1, 'title' => 'Reading Comprehension Worksheet']);
+        ClassRecordIlaDate::create(['class_record_quarter_id' => $quarter->id, 'date' => '2026-08-11', 'sort_order' => 2]);
+
+        $data = app(\App\Services\ClassRecord\ClassRecordIlaPdfService::class)->buildPrintData($quarter);
+
+        $this->assertSame(
+            ['Reading Comprehension Worksheet', 'Independent Learning Activity'],
+            $data['activities']->pluck('title')->all(),
+        );
+
+        $html = view('class-record.ila-pdf', array_merge(['classRecord' => $record, 'qLabel' => 'First'], $data))->render();
+
+        $this->assertStringContainsString('Activity Details', $html);
+        $this->assertStringContainsString('Aug 4, 2026', $html);
+        $this->assertStringContainsString('Reading Comprehension Worksheet', $html);
+    }
 }
