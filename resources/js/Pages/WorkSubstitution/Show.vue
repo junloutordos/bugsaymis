@@ -19,6 +19,7 @@ const props = defineProps({
   signatures: { type: Object, default: () => ({}) },
   can:        { type: Object, required: true },
   hasPin:     Boolean,
+  signatureUri: { type: String, default: null },
 })
 
 const status = computed(() => planStatus(props.plan.status))
@@ -170,6 +171,7 @@ function saveAccomplished (p, patch) {
     <DigitalSignaturePin
       :show="!!pinAction"
       :has-pin="hasPin"
+      :signature-uri="signatureUri"
       :loading="pinBusy"
       :server-error="pinError"
       :confirm-label="pinAction === 'approve' ? 'Approve & sign' : 'Sign & submit'"

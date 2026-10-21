@@ -19,6 +19,7 @@ use App\Services\TeacherAttendanceService;
 use App\Services\WorkSubstitution\WorkSubstitutionPlanService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -441,5 +442,27 @@ class WorkSubstitutionPlanTest extends TestCase
         $user->roles()->attach($role);
 
         return $user->fresh();
+    }
+
+    public function test_the_show_page_hands_the_signers_own_signature_to_the_pin_modal(): void
+    {
+        Storage::fake('s3');
+        Storage::disk('s3')->put('signatures/teacher.png', 'png-bytes');
+        $this->teacher->forceFill(['electronic_signature' => 'signatures/teacher.png'])->save();
+        $plan = $this->draftPlan();
+
+        $this->actingAs($this->teacher)->get(route('work-substitution-plans.show', $plan))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('signatureUri', 'data:image/png;base64,'.base64_encode('png-bytes')));
+    }
+
+    public function test_the_signature_is_null_when_the_user_has_none_saved(): void
+    {
+        Storage::fake('s3');
+        $plan = $this->draftPlan();
+
+        $this->actingAs($this->teacher)->get(route('work-substitution-plans.show', $plan))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('signatureUri', null));
     }
 }
