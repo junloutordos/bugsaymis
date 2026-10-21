@@ -43,10 +43,10 @@ const formatDate = value => value
 </script>
 
 <template>
-  <Head title="Science Laboratory Management" />
-  <AdminLayout title="Science Laboratory Management">
+  <Head title="Laboratory Management" />
+  <AdminLayout title="Laboratory Management">
     <div class="space-y-6">
-      <AppPageHeader hero title="Science Laboratory Management"
+      <AppPageHeader hero title="Laboratory Management"
         subtitle="Requests, reservations, inventory, laboratory schedules, and client satisfaction at a glance.">
         <template #actions>
           <Link :href="route('science-lab.requests.index')" class="rounded-lg bg-white/15 px-4 py-2 text-sm font-medium text-white hover:bg-white/25">

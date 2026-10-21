@@ -1465,7 +1465,7 @@ export const menuItems = [
   },
 
   {
-    label: "Science Laboratory",
+    label: "Laboratory Management",
     icon: BeakerIcon,
     permissions: ["lab.view", "lab.request", "lab.manage"],
     children: [
