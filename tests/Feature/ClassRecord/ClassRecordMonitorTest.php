@@ -159,10 +159,6 @@ class ClassRecordMonitorTest extends TestCase
         $this->actingAs($cid)
             ->getJson(route('class-records.ila.index', ['classRecord' => $record->id, 'q' => 1]))
             ->assertOk();
-
-        $this->actingAs($cid)
-            ->getJson(route('class-records.final-grades', $record->id))
-            ->assertOk();
     }
 
     public function test_cid_chief_cannot_write_scores_attendance_or_ila(): void

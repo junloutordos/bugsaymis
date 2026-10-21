@@ -18,7 +18,7 @@ class ClassRecordQuarterGradesService
     /**
      * @return array{students: array<int,array<string,mixed>>, gradingMode?: string, gradingScheme?: string}
      */
-    public function compute(ClassRecord $classRecord, int $q): array
+    public function compute(ClassRecord $classRecord, int $q, ?array $previousByMaster = null): array
     {
         $quarter = ClassRecordQuarter::where('class_record_id', $classRecord->id)
             ->where('quarter', $q)
@@ -91,9 +91,9 @@ class ClassRecordQuarterGradesService
                 ->first();
 
             if ($prevQuarter) {
-                // We don't store computed grades — re-compute previous quarter to get running grade
-                // For performance, we could cache; for now compute inline
-                $previousByMasterStudent = $this->previousRunningGrades($classRecord, $q - 1);
+                // We don't store computed grades — re-compute previous quarter to get running grade,
+                // unless the caller already holds it ($previousByMaster, as in computeAll()).
+                $previousByMasterStudent = $previousByMaster ?? $this->previousRunningGrades($classRecord, $q - 1);
                 $previousGrades = $quarter->students
                     ->filter(fn ($student) => $student->student_id !== null)
                     ->mapWithKeys(fn ($student) => [
@@ -120,6 +120,30 @@ class ClassRecordQuarterGradesService
         $result['students'] = array_map(fn ($s) => $this->withStudentIdentity($s, $studentMap), $result['students']);
 
         return array_merge($result, ['gradingMode' => 'numeric']);
+    }
+
+    /**
+     * Grades for all four quarters, each computed once and chained forward.
+     *
+     * @return array<int, array> [quarter => compute() result]
+     */
+    public function computeAll(ClassRecord $classRecord): array
+    {
+        $results = [];
+        $previous = null;
+
+        for ($q = 1; $q <= 4; $q++) {
+            $results[$q] = $this->compute($classRecord, $q, $previous);
+
+            $previous = [];
+            foreach ($results[$q]['students'] ?? [] as $s) {
+                if (! empty($s['masterStudentId'])) {
+                    $previous[$s['masterStudentId']] = $s['runningGrade'] ?? null;
+                }
+            }
+        }
+
+        return $results;
     }
 
     /**

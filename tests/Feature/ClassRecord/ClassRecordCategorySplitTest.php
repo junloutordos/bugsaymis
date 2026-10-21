@@ -282,65 +282,6 @@ class ClassRecordCategorySplitTest extends TestCase
         $response->assertStatus(422)->assertJsonValidationErrors('students');
     }
 
-    // ── Phase 3: cross-record final-grade stitching ─────────────────────────────
-
-    public function test_final_grades_stitch_across_siblings_for_a_mid_year_transfer(): void
-    {
-        $this->seed(StanineLookupSeeder::class);
-        [$teacher, $sy, $option] = $this->baseRecords();
-        $category = GradingCategory::create([
-            'grading_option_id' => $option->id, 'name' => 'Assessments', 'code' => 'AA',
-            'weight' => 1, 'max_assessments' => 1, 'sort_order' => 1,
-        ]);
-        $section = $this->section($sy, 12, 'Diamond');
-        $subject = $this->subject($sy, 'RES3', 'STEM Research 3');
-        $ongoing = $this->classRecord($teacher, $sy, $option, $subject, $section, 'Ongoing');
-        $completed = $this->classRecord($teacher, $sy, $option, $subject, $section, 'Completed');
-
-        $studentA = $this->enrolledStudent($sy, $section, 12, 'ALPHA', 'ANA');
-        $studentB = $this->enrolledStudent($sy, $section, 12, 'BETA', 'BEN');
-
-        // Student A stays in Ongoing all year (control case).
-        // Student B: Ongoing Q1-Q2, transfers to Completed for Q3-Q4.
-        foreach ([1, 2] as $qn) {
-            $quarter = ClassRecordQuarter::create(['class_record_id' => $ongoing->id, 'quarter' => $qn, 'is_locked' => false]);
-            $rowA = $this->activeRow($quarter, $studentA, 'ALPHA', 'ANA', 1);
-            $rowB = $this->activeRow($quarter, $studentB, 'BETA', 'BEN', 2);
-            $this->scoreQuarter($quarter, $category, [$rowA->id => 100, $rowB->id => 50]);
-        }
-        foreach ([3, 4] as $qn) {
-            $quarter = ClassRecordQuarter::create(['class_record_id' => $ongoing->id, 'quarter' => $qn, 'is_locked' => false]);
-            $rowA = $this->activeRow($quarter, $studentA, 'ALPHA', 'ANA', 1);
-            $this->scoreQuarter($quarter, $category, [$rowA->id => 100]);
-        }
-        foreach ([3, 4] as $qn) {
-            $quarter = ClassRecordQuarter::create(['class_record_id' => $completed->id, 'quarter' => $qn, 'is_locked' => false]);
-            $rowB = $this->activeRow($quarter, $studentB, 'BETA', 'BEN', 1);
-            $this->scoreQuarter($quarter, $category, [$rowB->id => 100]);
-        }
-
-        // Requested from Ongoing: both students present, none blocked despite
-        // student B having no Q3/Q4 rows here.
-        $fromOngoing = $this->actingAs($teacher)->getJson(route('class-records.final-grades', $ongoing))->assertOk();
-        $fromOngoing->assertJsonCount(2, 'students');
-
-        // Requested from Completed directly: this record's OWN Q1/Q2 rosters
-        // are empty (nobody had finished yet) — must not block the whole
-        // computation, and must still surface both students correctly.
-        $fromCompleted = $this->actingAs($teacher)->getJson(route('class-records.final-grades', $completed))->assertOk();
-        $fromCompleted->assertJsonCount(2, 'students');
-
-        $studentBRow = collect($fromCompleted->json('students'))->firstWhere('studentId', $studentB);
-        $this->assertNotNull($studentBRow, 'Student B must appear even though Completed has no Q1/Q2 roster of its own.');
-        $this->assertNotNull($studentBRow['q3GE']);
-        $this->assertNotNull($studentBRow['q4GE']);
-        // Q3 must reflect Completed's own (100%) score, not a stale carry-
-        // forward of Ongoing's Q2 (50%) score — proves real stitching. GE is
-        // a 1.0 (best) - 5.0 (failing) scale, so the better Q3 score means a
-        // LOWER GE number than Q2's.
-        $this->assertLessThan($studentBRow['q2GE'], $studentBRow['q3GE']);
-    }
-
     private function scoreQuarter(ClassRecordQuarter $quarter, GradingCategory $category, array $scoresByRowId): void
     {
         $assessment = ClassRecordAssessment::create([

@@ -46,7 +46,6 @@ import SubmitQuarterModal from './components/SubmitQuarterModal.vue'
 import UnlockRequestModal from './components/UnlockRequestModal.vue'
 import ReturnReasonModal from './components/ReturnReasonModal.vue'
 import ReassignApproverModal from './components/ReassignApproverModal.vue'
-import { adjectivalColor, fmtGE } from '@/Utils/ClassRecord/gradeUtils.js'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
 const { showError } = useErrorHandler()
@@ -1071,56 +1070,6 @@ async function applyToSections() {
   }
 }
 
-// ── Final annual grades ───────────────────────────────────────────────────────
-const showFinalGrades    = ref(false)
-const finalGrades        = ref([])
-const finalGradesLoading = ref(false)
-const finalGradesError   = ref(null)
-const finalGradesMode    = ref('numeric')  // 'numeric' | 'compliance' — set from the API response
-const finalGradesScheme  = ref('legacy')   // 'legacy' | 'v2' (CIM 4.6 Rev 2 cumulative) — set from the API response
-
-const allQuartersExist = computed(() =>
-  [1, 2, 3, 4].every(q => (props.classRecord.quarters ?? []).some(qt => qt.quarter === q))
-)
-
-// The record's OWN pass label (e.g. "Completed") — used to color-code the
-// remark column green/red without re-deriving the rule client-side.
-const complianceSyPassLabel = computed(() => props.classRecord.grading_option?.compliance_pass_label ?? 'Completed')
-
-const finalGradesSyRuleLabel = computed(() => {
-  const rule = props.classRecord.grading_option?.compliance_sy_rule
-  return rule === 'average_threshold' ? 'average of all 4 quarters vs. threshold' : 'every quarter must pass'
-})
-
-function fmtCompliancePct(val) {
-  return val === null || val === undefined ? '—' : `${Number(val).toFixed(2)}%`
-}
-
-async function loadFinalGrades() {
-  finalGradesLoading.value = true
-  finalGradesError.value   = null
-  try {
-    const { data } = await axios.get(route('class-records.final-grades', props.classRecord.id))
-    finalGrades.value = data.students ?? []
-    finalGradesMode.value = data.gradingMode ?? 'numeric'
-    finalGradesScheme.value = data.gradingScheme ?? 'legacy'
-    if (data.message && !data.students?.length) {
-      finalGradesError.value = data.message
-    }
-  } catch (err) {
-    finalGradesError.value = err.response?.data?.message ?? 'Failed to load final grades.'
-  } finally {
-    finalGradesLoading.value = false
-  }
-}
-
-function openFinalGrades() {
-  showFinalGrades.value = true
-  if (!finalGrades.value.length && !finalGradesLoading.value) {
-    loadFinalGrades()
-  }
-}
-
 // ── Quarter approval (submit → AUH → ACIDAA → CID Chief, lock, unlock) ─────────
 const approval = useQuarterApproval(props.classRecord.id)
 // The loaded schoolYear relation serializes as `school_year` and shadows the string column.
@@ -1151,12 +1100,6 @@ const alsoReopens = computed(() =>
 function stateOf(n) {
   return props.panel.quarters?.[n]?.state ?? 'draft'
 }
-
-const QUARTER_STATE_LABEL = {
-  draft: 'draft', awaiting_auh: 'in review', awaiting_acidaa: 'in review', awaiting_cid: 'in review',
-  returned: 'returned', unlock_pending: 'unlock requested', reopened: 'reopened',
-}
-const unapprovedQuarters = computed(() => [1, 2, 3, 4].filter(n => stateOf(n) !== 'approved'))
 
 function openSubmit() {
   approval.error.value = ''
@@ -1434,32 +1377,18 @@ async function saveQuarterOption() {
         <!-- Quarter tab bar -->
         <div class="flex border-b border-slate-100">
           <button v-for="q in [1,2,3,4]" :key="q"
-            @click="showFinalGrades = false; activeQuarter = q"
+            @click="activeQuarter = q"
             :class="[
               'px-6 py-3 text-sm font-medium transition-colors border-b-2 -mb-px',
-              !showFinalGrades && activeQuarter === q
+              activeQuarter === q
                 ? 'border-indigo-500 text-indigo-600'
                 : 'border-transparent text-slate-500 hover:text-slate-700',
             ]">
             Quarter {{ q }}
             <span class="ml-2 inline-flex items-center align-middle"><QuarterStatusChip variant="dot" :state="stateOf(q)" /></span>
           </button>
-          <button
-            @click="openFinalGrades"
-            :disabled="!allQuartersExist"
-            :title="!allQuartersExist ? 'All 4 quarters must exist first' : ''"
-            :class="[
-              'px-6 py-3 text-sm font-medium transition-colors border-b-2 -mb-px',
-              showFinalGrades
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-700',
-              !allQuartersExist ? 'opacity-40 cursor-not-allowed' : '',
-            ]">
-            Final Grades
-          </button>
         </div>
 
-        <template v-if="!showFinalGrades">
         <QuarterApprovalPanel
           v-if="panelQuarter"
           :quarter="panelQuarter"
@@ -1804,114 +1733,7 @@ async function saveQuarterOption() {
 
         </AppTabs>
         </div>
-        </template>
 
-        <!-- ── Final Grades tab ──────────────────────────────────────────── -->
-        <div v-if="showFinalGrades" class="p-5">
-
-          <!-- Annual grades are only final once every quarter is approved -->
-          <div v-if="unapprovedQuarters.length"
-            class="mb-4 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-sm text-warning-700">
-            <p class="font-medium">These annual grades are provisional.</p>
-            <p class="mt-0.5">
-              {{ unapprovedQuarters.map(n => `Q${n} (${QUARTER_STATE_LABEL[stateOf(n)] ?? 'not approved'})`).join(', ') }}
-              {{ unapprovedQuarters.length === 1 ? 'is' : 'are' }} not approved and locked yet.
-            </p>
-          </div>
-
-          <!-- Loading -->
-          <div v-if="finalGradesLoading"
-            class="flex items-center justify-center py-12 text-slate-400 text-sm">
-            Loading final grades…
-          </div>
-
-          <!-- Error / not-ready message -->
-          <div v-else-if="finalGradesError"
-            class="flex flex-col items-center gap-3 py-10">
-            <div class="rounded-xl border border-warning-100 bg-warning-50 px-4 py-3 text-sm text-warning-700 w-full max-w-lg text-center">
-              {{ finalGradesError }}
-            </div>
-            <AppButton variant="secondary" size="sm" @click="loadFinalGrades">Retry</AppButton>
-          </div>
-
-          <!-- Table -->
-          <template v-else-if="finalGrades.length">
-            <p class="text-xs text-slate-500 mb-4">
-              <template v-if="finalGradesMode === 'compliance'">
-                School-year remark is computed from Q1–Q4 compliance percentages per the grading option's
-                configured rule ({{ finalGradesSyRuleLabel }}).
-              </template>
-              <template v-else-if="finalGradesScheme === 'v2'">
-                Grades are cumulative (CIM 4.6): each quarter's Final Grade = ⅔ of that quarter's GE + ⅓ of the previous
-                quarter's Final Grade. The annual Final Grade is the Q4 Final Grade.
-              </template>
-              <template v-else>
-                Final annual grade = simple average of Q1–Q4 grade equivalents, rounded to 3 decimal places.
-              </template>
-            </p>
-            <div class="overflow-x-auto rounded-xl border border-slate-100">
-              <table class="min-w-full text-sm">
-                <thead class="bg-slate-50/80">
-                  <tr>
-                    <th class="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 w-10">#</th>
-                    <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Student</th>
-                    <template v-if="finalGradesMode === 'compliance'">
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-20">Q1 %</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-20">Q2 %</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-20">Q3 %</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-20">Q4 %</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-24">Average %</th>
-                      <th class="px-3 py-2.5 text-left text-xs font-semibold text-slate-500">Remark</th>
-                    </template>
-                    <template v-else>
-                      <!-- V2 is cumulative: each quarter column is that quarter's Final Grade; the annual grade is Q4's -->
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q1 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q2 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q3 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-16">Q4 {{ finalGradesScheme === 'v2' ? 'Final' : 'GE' }}</th>
-                      <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 w-20">Final GE</th>
-                      <th class="px-3 py-2.5 text-left text-xs font-semibold text-slate-500">Rating</th>
-                    </template>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  <tr v-for="(student, idx) in finalGrades" :key="student.studentId"
-                    :class="idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'">
-                    <td class="px-3 py-2.5 text-xs text-slate-400 text-center">{{ student.sequenceNumber }}</td>
-                    <td class="px-4 py-2.5 text-sm font-medium text-slate-800">
-                      {{ student.familyName }}, {{ student.givenName }}
-                      <span v-if="student.middleInitial"> {{ student.middleInitial }}.</span>
-                    </td>
-                    <template v-if="finalGradesMode === 'compliance'">
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtCompliancePct(student.q1Compliance) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtCompliancePct(student.q2Compliance) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtCompliancePct(student.q3Compliance) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtCompliancePct(student.q4Compliance) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono font-bold text-slate-800">{{ fmtCompliancePct(student.averageCompliance) }}</td>
-                      <td class="px-3 py-2.5 text-sm font-medium" :class="student.remark === complianceSyPassLabel ? 'text-emerald-600' : 'text-red-600'">
-                        {{ student.remark }}
-                      </td>
-                    </template>
-                    <template v-else>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q1GE) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q2GE) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q3GE) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono text-slate-600">{{ fmtGE(student.q4GE) }}</td>
-                      <td class="px-3 py-2.5 text-center font-mono font-bold text-slate-800">{{ fmtGE(student.finalGE) }}</td>
-                      <td class="px-3 py-2.5 text-sm" :class="adjectivalColor(student.adjectival)">{{ student.adjectival }}</td>
-                    </template>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-
-          <!-- Empty fallback -->
-          <div v-else class="flex flex-col items-center justify-center py-12 text-slate-400 text-sm gap-2">
-            <p>No student data found. Ensure all 4 quarters have scores entered.</p>
-            <AppButton variant="secondary" size="sm" @click="loadFinalGrades">Retry</AppButton>
-          </div>
-        </div>
       </div>
     </div>
   </AdminLayout>
