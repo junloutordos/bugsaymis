@@ -13,6 +13,10 @@
             <PrinterIcon class="h-4 w-4" />
             Download PDF
           </AppButton>
+          <AppButton as="a" :href="excelHref" variant="secondary">
+            <ArrowDownTrayIcon class="h-4 w-4" />
+            Download Excel
+          </AppButton>
         </template>
       </AppPageHeader>
 
@@ -214,7 +218,7 @@ import AppModal from '@/Components/AppModal.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AppBadge from '@/Components/AppBadge.vue'
-import { PrinterIcon, UserGroupIcon, PencilSquareIcon, TrashIcon, PlusIcon } from '@heroicons/vue/24/outline'
+import { ArrowDownTrayIcon, PrinterIcon, UserGroupIcon, PencilSquareIcon, TrashIcon, PlusIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   sections:   Object,
@@ -240,6 +244,11 @@ function applyRange () {
 }
 
 const pdfHref = computed(() => route('hr.dtr.hazard-report.pdf', {
+  date_from: filterDateFrom.value,
+  date_to:   filterDateTo.value,
+}))
+
+const excelHref = computed(() => route('hr.dtr.hazard-report.excel', {
   date_from: filterDateFrom.value,
   date_to:   filterDateTo.value,
 }))
