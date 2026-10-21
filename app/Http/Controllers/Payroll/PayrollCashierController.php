@@ -61,7 +61,14 @@ class PayrollCashierController extends Controller
     {
         $this->authorize('payroll.upload');
         $types    = (array) ($request->query('type') ?: ['monthly_salary']);
-        $content  = $this->parser->csvTemplate($types);
+        // Plantilla employees pre-filled with their employee_no — the key the upload matches on.
+        $roster = User::where('status', '<>', 'inactive')
+            ->where('emp_category', 'like', 'Plantilla%')
+            ->orderBy('name')
+            ->get(['name', 'employee_no', 'position'])
+            ->map(fn (User $u) => ['name' => $u->name, 'employee_no' => $u->employee_no, 'position' => $u->position])
+            ->all();
+        $content  = $this->parser->csvTemplate($types, $roster);
         $filename = implode('-', $types) . '-template.csv';
         return response($content, 200, [
             'Content-Type'        => 'text/csv',

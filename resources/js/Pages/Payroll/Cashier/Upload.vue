@@ -257,6 +257,9 @@ async function submit() {
               <ArrowDownTrayIcon class="w-3.5 h-3.5" /> CSV Template
             </a>
           </div>
+          <p class="text-xs text-slate-500 -mt-2">
+            The template lists every Plantilla employee with their <span class="font-medium text-slate-700">Employee No.</span> — rows are matched by that number, so keep it unchanged and fill in the amounts.
+          </p>
 
           <!-- Custom label for "other" -->
           <AppInput v-if="type === 'other'" v-model="typeState[type].customLabel" type="text"
