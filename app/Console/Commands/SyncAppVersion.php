@@ -23,8 +23,8 @@ class SyncAppVersion extends Command
         }
 
         $version = $release['version'];
-        if (! preg_match('/^\d{1,2}\.\d{1,2}\.\d{1,3}$/', $version)) {
-            $this->error("Invalid version {$version}; expected major.minor.patch (up to 2.2.3 digits).");
+        if (! preg_match('/^\d{1,2}\.\d{1,3}\.\d{1,3}$/', $version)) {
+            $this->error("Invalid version {$version}; expected major.minor.patch (up to 2.3.3 digits).");
 
             return self::FAILURE;
         }
