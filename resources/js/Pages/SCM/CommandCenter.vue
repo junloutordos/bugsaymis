@@ -14,6 +14,13 @@ const chip = {
   submitted: ['Submitted', 'bg-sky-100 text-sky-800'],
   checked: ['Checked', 'bg-indigo-100 text-indigo-800'],
   locked: ['Locked', 'bg-emerald-100 text-emerald-800'],
+  released: ['Released', 'bg-teal-100 text-teal-800'],
+}
+const chipKey = (s) => (s.packet?.released ? 'released' : s.packet?.status ?? null)
+const releasableCount = computed(() => props.sections.filter((s) => s.packet?.can_release).length)
+function releaseAll() {
+  if (!window.confirm(`Release ${releasableCount.value} locked packet(s) for Quarter ${props.quarter} to students and notify them and their parents?`)) return
+  router.post(route('scm.release-bulk'), { school_year_id: props.schoolYear.id, quarter: props.quarter }, { preserveScroll: true })
 }
 const groups = computed(() => {
   const by = {}
@@ -61,6 +68,7 @@ function generate(s) {
           <select :class="input" :value="quarter" @change="go({ quarter: $event.target.value })">
             <option v-for="q in 4" :key="q" :value="q">Quarter {{ q }}</option>
           </select>
+          <button v-if="releasableCount" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="releaseAll">Release {{ releasableCount }} locked to students</button>
           <Link v-if="canSummary" :href="route('scm.summary-report.index', { school_year_id: schoolYear.id, quarter })"
             class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Summary report</Link>
           <Link v-if="canManage" :href="route('scm.settings.index')" class="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800" title="Settings">
@@ -81,7 +89,7 @@ function generate(s) {
           <li v-for="s in list" :key="s.id" class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70">
             <span class="font-medium text-slate-900">{{ s.name }}</span>
             <span class="flex items-center gap-3">
-              <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="chip[s.packet?.status ?? null][1]">{{ chip[s.packet?.status ?? null][0] }}</span>
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="chip[chipKey(s)][1]">{{ chip[chipKey(s)][0] }}</span>
               <span v-if="s.packet && missing[s.packet.id]" class="text-xs"
                 :class="missing[s.packet.id].narratives + missing[s.packet.id].ratings + missing[s.packet.id].grades ? 'text-red-600' : 'text-emerald-600'">
                 {{ missing[s.packet.id].narratives + missing[s.packet.id].ratings + missing[s.packet.id].grades ? `${missing[s.packet.id].narratives} narrative(s), ${missing[s.packet.id].ratings} rating(s), ${missing[s.packet.id].grades} without grades` : 'Complete' }}

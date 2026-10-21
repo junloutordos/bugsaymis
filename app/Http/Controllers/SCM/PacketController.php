@@ -72,7 +72,7 @@ class PacketController extends Controller
         }
 
         return Inertia::render('SCM/Packet/Show', [
-            'packet' => $packet->only(['id', 'status', 'section_id', 'quarter', 'school_year_id', 'snapshot_at', 'submitted_at', 'checked_at', 'locked_at']),
+            'packet' => $packet->only(['id', 'status', 'section_id', 'quarter', 'school_year_id', 'snapshot_at', 'submitted_at', 'checked_at', 'locked_at', 'released_at']),
             'viewModel' => $viewModel,
             'blocked' => $blocked,
             'abilities' => $abilities,
@@ -107,6 +107,48 @@ class PacketController extends Controller
         $this->packets->unlock($packet, $request->user()->id, $data['reason']);
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Packet unlocked and returned to draft.');
+    }
+
+    public function release(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->abilities($request->user(), $packet)['release'], 403);
+        $this->packets->release($packet, $request->user()->id);
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Grades released. Students and parents are being notified.');
+    }
+
+    public function retract(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->abilities($request->user(), $packet)['retract'], 403);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $this->packets->retract($packet, $request->user()->id, $data['reason']);
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Release retracted. Students no longer see these grades.');
+    }
+
+    /** Release every locked, not-yet-released packet of a quarter (optionally one grade level) that the user may release. */
+    public function releaseBulk(Request $request)
+    {
+        $data = $request->validate([
+            'school_year_id' => ['required', 'integer', 'exists:school_years,id'],
+            'quarter' => ['required', 'integer', 'between:1,4'],
+            'level' => ['nullable', 'integer', 'between:7,12'],
+        ]);
+
+        $packets = ScmPacket::with('section')->where('school_year_id', $data['school_year_id'])
+            ->where('quarter', $data['quarter'])->where('status', 'locked')->whereNull('released_at')
+            ->when($data['level'] ?? null, fn ($q, $level) => $q->whereHas('section', fn ($s) => $s->where('levelid', $level)))
+            ->get();
+
+        $released = 0;
+        foreach ($packets as $packet) {
+            if ($this->access->canRelease($request->user(), $packet->section_id, $packet->school_year_id)) {
+                $this->packets->release($packet, $request->user()->id);
+                $released++;
+            }
+        }
+
+        return back()->with($released ? 'success' : 'error', $released ? "{$released} packet(s) released. Students and parents are being notified." : 'No locked packets were available for you to release.');
     }
 
     public function returnToDraft(Request $request, ScmPacket $packet)
@@ -164,7 +206,7 @@ class PacketController extends Controller
         return $user->isSuperAdmin() || $user->hasPermission($permission);
     }
 
-    /** @return array{edit:bool,submit:bool,check:bool,lock:bool,unlock:bool,return:bool,settings:bool,override:bool} */
+    /** @return array{edit:bool,submit:bool,check:bool,lock:bool,release:bool,retract:bool,unlock:bool,return:bool,settings:bool,override:bool} */
     private function abilities(User $user, ScmPacket $packet): array
     {
         $draft = $packet->status === 'draft';
@@ -175,6 +217,8 @@ class PacketController extends Controller
             'submit' => $draft && $own && $this->can($user, 'scm.packet.submit'),
             'check' => $packet->status === 'submitted' && $this->access->canCheck($user, $packet->section_id, $packet->school_year_id),
             'lock' => $packet->status === 'checked' && $this->access->canLock($user, $packet->section_id, $packet->school_year_id),
+            'release' => $packet->status === 'locked' && ! $packet->isReleased() && $this->access->canRelease($user, $packet->section_id, $packet->school_year_id),
+            'retract' => $packet->isReleased() && $this->access->canRelease($user, $packet->section_id, $packet->school_year_id),
             'unlock' => $packet->status === 'locked' && $this->can($user, 'scm.packet.unlock'),
             'return' => in_array($packet->status, ['submitted', 'checked'], true) && $this->access->canCheck($user, $packet->section_id, $packet->school_year_id),
             'settings' => $this->can($user, 'scm.config.manage'),

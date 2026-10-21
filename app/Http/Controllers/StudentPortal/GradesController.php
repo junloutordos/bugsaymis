@@ -5,15 +5,19 @@ namespace App\Http\Controllers\StudentPortal;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentAcademicStanding;
-use App\Models\Registrar\StudentAnnualGrade;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\Student;
+use App\Services\SCM\ScmReleasedGradesService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class GradesController extends Controller
 {
+    public function __construct(private ScmReleasedGradesService $released)
+    {
+    }
+
     /**
      * GET /student-portal/grades
      *
@@ -37,27 +41,23 @@ class GradesController extends Controller
             ->with('section:id,sectionname,levelid,adviser')
             ->first();
 
-        // Annual grades
-        $grades = StudentAnnualGrade::where('student_id', $student->id)
-            ->where('school_year_id', $schoolYearId)
-            ->whereNotNull('final_ge')
-            ->orderBy('subject_name')
-            ->get()
-            ->map(fn ($g) => [
-                'subject_name' => $g->subject_name,
-                'q1_ge'        => $g->q1_ge,
-                'q2_ge'        => $g->q2_ge,
-                'q3_ge'        => $g->q3_ge,
-                'q4_ge'        => $g->q4_ge,
-                'final_ge'     => $g->final_ge,
-                'remarks'      => $g->remarks,
-                'passed'       => $g->isPassed(),
-            ]);
+        // Only grades released after the SCM packet is locked (or Registrar-locked grades for pre-SCM years)
+        $released = $this->released->forStudent($student->id, $schoolYearId);
+        $grades = collect($released['grades'])->map(fn ($g) => [
+            'subject_name' => $g['subject_name'],
+            'q1_ge'        => $g['q1'],
+            'q2_ge'        => $g['q2'],
+            'q3_ge'        => $g['q3'],
+            'q4_ge'        => $g['q4'],
+            'final_ge'     => $g['final'],
+            'remarks'      => $g['remarks'],
+            'passed'       => $g['is_passed'],
+        ]);
 
-        // Academic standing
-        $standing = StudentAcademicStanding::where('student_id', $student->id)
-            ->where('school_year_id', $schoolYearId)
-            ->first();
+        // Honors/standing come from the Registrar's computation, which is not release-gated: show it for pre-SCM years only.
+        $standing = $released['source'] === 'registrar'
+            ? StudentAcademicStanding::where('student_id', $student->id)->where('school_year_id', $schoolYearId)->first()
+            : null;
 
         return Inertia::render('StudentPortal/Grades', [
             'student'     => [
@@ -82,7 +82,8 @@ class GradesController extends Controller
                 'honors'               => $standing->honors,
                 'standing'             => $standing->standing,
             ] : null,
-            'reportCardUrl' => $enrollment
+            'releasedQuarters' => $released['released_quarters'],
+            'reportCardUrl' => ($enrollment && $released['source'] === 'registrar')
                 ? route('registrar.report-card', ['student' => $student->id, 'schoolYear' => $schoolYearId])
                 : null,
         ]);

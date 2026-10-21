@@ -107,4 +107,18 @@ class ScmAccess
         return $this->org->holdsAny($user, ['SSD-Chief'], $this->org->termId($schoolYearId))
             || $this->org->isDivisionChief($user, 'SSD');
     }
+
+    /** Release locked grades to students: Registrar / CID Chief / Administrator (permission), or the SSD Chief who locks. */
+    public function canRelease(User $user, int $sectionId, ?int $schoolYearId = null): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        if ($user->hasPermission('scm.packet.release')) {
+            return $this->canViewSection($user, $sectionId, $schoolYearId);
+        }
+
+        return $this->org->holdsAny($user, ['SSD-Chief'], $this->org->termId($schoolYearId))
+            || $this->org->isDivisionChief($user, 'SSD');
+    }
 }
