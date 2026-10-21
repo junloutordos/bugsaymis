@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\NotificationService;
 use App\Services\SCM\ScmAccess;
 use App\Services\SCM\ScmCharacterRatingSource;
+use App\Services\SCM\ScmOverrideService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,7 @@ class CharacterRatingController extends Controller
         private RosterService $roster,
         private BehaviorDocuments $behavior,
         private ScmCharacterRatingSource $source,
+        private ScmOverrideService $overrides,
     ) {
     }
 
@@ -58,9 +60,32 @@ class CharacterRatingController extends Controller
             $map[$r->student_id][$r->trait] ??= array_fill(0, 7, null);
             $map[$r->student_id][$r->trait][$r->indicator - 1] = $r->rating;
         }
-        $row = $this->behavior->characterRating(['students' => [['id' => $data['student_id'], 'sex' => 'M', 'name' => '']]], $map)['males'][0];
+        $row = $this->behavior->characterRating([
+            'students' => [['id' => $data['student_id'], 'sex' => 'M', 'name' => '']],
+            'character_overrides' => $this->overrides->characterOverrides($packet->school_year_id, $packet->quarter, [(int) $data['student_id']]),
+        ], $map)['males'][0];
 
         return response()->json(['ok' => true, 'traits' => $row['traits'], 'summary' => $row['summary'], 'complete' => $row['complete']]);
+    }
+
+    /**
+     * The adviser sets (or resets) a scholar's OVERALL rating for this quarter when it must differ from the computed
+     * mode — e.g. a Discipline Office memo for a behavioral case. A memo number and a reason are required.
+     */
+    public function overall(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->access->canOverrideSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_if($packet->isFrozen(), 422, 'This packet is frozen and can no longer be adjusted.');
+        $data = $request->validate([
+            'student_id' => ['required', 'integer'],
+            'rating' => ['present', 'nullable', Rule::in(ScmOverrideService::CHARACTER_RATINGS)],
+            'memo_ref' => ['nullable', 'string', 'max:150'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->overrides->saveCharacterOverall($packet, (int) $data['student_id'], $data['rating'], $data['memo_ref'] ?? null, $data['reason'] ?? null, $request->user()->id);
+
+        return response()->json(['ok' => true]);
     }
 
     public function fill(Request $request, ScmPacket $packet)

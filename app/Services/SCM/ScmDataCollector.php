@@ -158,11 +158,13 @@ class ScmDataCollector
 
         $nameById = array_column($students, 'name', 'id');
         $named = fn (array $a) => $a + ['name' => $nameById[$a['student_id']] ?? ''];
+        $characterOverrides = $this->overrides->characterOverrides($schoolYear->id, $packet->quarter, array_column($students, 'id'));
         $adjustments = [
             'attendance' => array_map($named, $attendanceAdjustments),
             'cases' => array_map($named, $caseAdjustments),
             'profile' => array_map($named, $profileAdjustments),
             'reasons' => $reasonAdjustments,
+            'character' => array_values(array_map(fn ($sid, $o) => $named($o + ['student_id' => $sid]), array_keys($characterOverrides), $characterOverrides)),
         ];
 
         return [
@@ -181,6 +183,7 @@ class ScmDataCollector
             'students' => $students,
             'reasons' => $reasons,
             'adjustments' => $adjustments,
+            'character_overrides' => $characterOverrides,
         ];
     }
 

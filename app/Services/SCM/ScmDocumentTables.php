@@ -321,7 +321,7 @@ class ScmDocumentTables
         array_push($cols, self::col('E', 'E', 'int'), self::col('VG', 'VG', 'int'), self::col('NI', 'NI', 'int'), self::col('overall', 'Overall', 'text', 'center'));
 
         $map = function (array $r) use ($doc): array {
-            $row = ['no' => $r['no'], 'name' => $r['name'], 'E' => $r['summary']['E'], 'VG' => $r['summary']['VG'], 'NI' => $r['summary']['NI'], 'overall' => $r['summary']['mode']];
+            $row = ['no' => $r['no'], 'name' => $r['name'], 'E' => $r['summary']['E'], 'VG' => $r['summary']['VG'], 'NI' => $r['summary']['NI'], 'overall' => $r['summary']['mode'].(! empty($r['override']) ? '*' : '')];
             foreach ($doc['traits'] as $t) {
                 foreach ($r['traits'][$t['code']]['ratings'] as $i => $rating) {
                     $row[$t['code'].($i + 1)] = $rating;
@@ -334,6 +334,11 @@ class ScmDocumentTables
 
         $notes = array_map(fn ($t) => "{$t['code']} — {$t['name']}", $doc['traits']);
         $min = (int) ($doc['min_raters'] ?? 5);
+        foreach (array_merge($doc['males'], $doc['females']) as $r) {
+            if (! empty($r['override'])) {
+                $notes[] = "* Overall rating of {$r['name']} set by the adviser to {$r['override']['rating']} per {$r['override']['memo_ref']}: {$r['override']['reason']}";
+            }
+        }
         $notes[] = "Each trait rating is the mode of the ratings of at least {$min} subject teachers (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";
 
         return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null, $notes, true)];

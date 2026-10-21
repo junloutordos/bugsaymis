@@ -112,9 +112,16 @@ class BehaviorDocuments
                 }
                 $modes[] = $summary['mode'];
             }
+            // The adviser's overall rating (e.g. per a DO memo) replaces the computed mode; the E/VG/NI counts stay as computed.
+            $override = $data['character_overrides'][$s['id']] ?? null;
+            $overall = $this->c->characterOverall($modes);
+            if ($override) {
+                $overall['mode'] = $override['rating'];
+            }
             $rows[$s['sex']][] = [
                 'student_id' => $s['id'], 'no' => count($rows[$s['sex']]) + 1, 'name' => $s['name'],
-                'traits' => $byTrait, 'summary' => $this->c->characterOverall($modes), 'complete' => $complete,
+                'traits' => $byTrait, 'summary' => $overall, 'complete' => $complete,
+                'override' => $override ? ['rating' => $override['rating'], 'memo_ref' => $override['memo_ref'], 'reason' => $override['reason']] : null,
                 'source' => $sourced ? 'teachers' : 'manual',
                 'raters' => (int) ($teacher['raters'][$s['id']] ?? 0),
             ];
