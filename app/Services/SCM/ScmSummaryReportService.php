@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Services\SCM;
+
+use App\Models\FacultyLoading\SchoolYear;
+use App\Models\FacultyLoading\Section;
+use App\Models\SCM\ScmPacket;
+
+/**
+ * "Summary Report for the Scholarship Committee Meeting": one row per grade level, folded up from the advisers'
+ * SCM packets of one school year and quarter. Submitted/checked/locked packets are read from their frozen snapshots
+ * (so the report matches what the advisers signed); drafts are only counted when asked for, from live data.
+ * Sections without a counted packet are listed in `coverage` and contribute nothing to the numbers.
+ */
+class ScmSummaryReportService
+{
+    public const LEVELS = [7, 8, 9, 10, 11, 12];
+
+    private const ORDINALS = [1 => 'First', 2 => 'Second', 3 => 'Third', 4 => 'Fourth'];
+
+    private const FROZEN = ['submitted', 'checked', 'locked'];
+
+    public function __construct(
+        private ScmPacketService $packets,
+        private ScmSignatoryResolver $signatories,
+    ) {
+    }
+
+    public function build(SchoolYear $sy, int $quarter, bool $includeDrafts = false): array
+    {
+        $sections = Section::where('school_year_id', $sy->id)->where('is_active', true)
+            ->whereIn('levelid', self::LEVELS)
+            ->where('sectionname', 'not like', 'SCI-%')->where('sectionname', 'not like', 'ELEC-%')
+            ->orderBy('levelid')->orderBy('sectionname')->get();
+        $packets = ScmPacket::where('school_year_id', $sy->id)->where('quarter', $quarter)
+            ->whereIn('section_id', $sections->pluck('id'))->get()->keyBy('section_id');
+
+        $levels = [];
+        foreach (self::LEVELS as $level) {
+            $levels[$level] = $this->emptyRow() + ['level' => $level, 'sections' => 0, 'sections_counted' => 0];
+        }
+        $coverage = [];
+
+        foreach ($sections as $section) {
+            $level = (int) $section->levelid;
+            $packet = $packets->get($section->id);
+            $counted = $packet && (in_array($packet->status, self::FROZEN, true) || ($includeDrafts && $packet->status === 'draft'));
+            $levels[$level]['sections']++;
+            $coverage[] = [
+                'level' => $level, 'section' => (string) $section->sectionname,
+                'status' => $packet?->status, 'counted' => (bool) $counted,
+            ];
+            if (! $counted) {
+                continue;
+            }
+
+            $this->fold($levels[$level], $this->metrics($this->packets->viewModel($packet)));
+            $levels[$level]['sections_counted']++;
+        }
+
+        $rows = array_values(array_map(fn (array $r) => $this->present($r), $levels));
+        $total = $this->emptyRow() + ['sections' => 0, 'sections_counted' => 0];
+        foreach ($levels as $r) {
+            $this->fold($total, $r);
+            $total['sections'] += $r['sections'];
+            $total['sections_counted'] += $r['sections_counted'];
+        }
+
+        return [
+            'school_year' => ['id' => $sy->id, 'name' => $sy->name],
+            'quarter' => $quarter,
+            'ordinal' => self::ORDINALS[$quarter] ?? (string) $quarter,
+            'include_drafts' => $includeDrafts,
+            'rows' => $rows,
+            'total' => $this->present($total + ['level' => null]),
+            'coverage' => $coverage,
+            'complete' => $total['sections'] > 0 && $total['sections'] === $total['sections_counted'],
+            'signatories' => $this->signatureBlocks($sy->id),
+        ];
+    }
+
+    /** @return array{students:int,directors_list:int,good_standing:int,substandard_gwa:int,substandard_smct:int,low_grade:int,best:?float,worst:?float,problems:int} */
+    private function emptyRow(): array
+    {
+        return ['students' => 0, 'directors_list' => 0, 'good_standing' => 0, 'substandard_gwa' => 0, 'substandard_smct' => 0,
+            'low_grade' => 0, 'best' => null, 'worst' => null, 'problems' => 0];
+    }
+
+    /** Numbers of one packet view model (frozen snapshot or live). */
+    private function metrics(array $vm): array
+    {
+        $docs = $vm['documents'];
+        $standard = (float) ($vm['meta']['rules']['standard_gwa'] ?? 2.25);
+        $both = fn (array $doc) => array_merge($doc['males'] ?? [], $doc['females'] ?? []);
+
+        $m = $this->emptyRow();
+        $m['students'] = count($vm['roster'] ?? []);
+        $m['directors_list'] = (int) (($docs['directors_list']['count']['male'] ?? 0) + ($docs['directors_list']['count']['female'] ?? 0));
+        $m['low_grade'] = (int) (($docs['low_grade_summary']['count']['male'] ?? 0) + ($docs['low_grade_summary']['count']['female'] ?? 0));
+        $m['problems'] = count($docs['academic_behavior_summary']['rows'] ?? []);
+
+        foreach ($both($docs['unexcused_summary'] ?? []) as $r) {
+            if (($r['remark'] ?? null) === 'Good Standing') {
+                $m['good_standing']++;
+            }
+        }
+        foreach ($both($docs['grading_sheet'] ?? []) as $r) {
+            $gwa = $r['gwa'] ?? null;
+            if ($gwa !== null) {
+                $gwa = (float) $gwa;
+                $m['substandard_gwa'] += $gwa > $standard ? 1 : 0;
+                $m['best'] = $m['best'] === null ? $gwa : min($m['best'], $gwa);
+                $m['worst'] = $m['worst'] === null ? $gwa : max($m['worst'], $gwa);
+            }
+            if (($r['smct'] ?? null) !== null && (float) $r['smct'] > $standard) {
+                $m['substandard_smct']++;
+            }
+        }
+
+        return $m;
+    }
+
+    private function fold(array &$into, array $from): void
+    {
+        foreach (['students', 'directors_list', 'good_standing', 'substandard_gwa', 'substandard_smct', 'low_grade', 'problems'] as $k) {
+            $into[$k] += $from[$k];
+        }
+        foreach (['best' => 'min', 'worst' => 'max'] as $k => $fn) {
+            if ($from[$k] !== null) {
+                $into[$k] = $into[$k] === null ? $from[$k] : $fn($into[$k], $from[$k]);
+            }
+        }
+    }
+
+    /** Best/worst GWA are shown truncated (never rounded) to 2 decimals, like every SCM grade. */
+    private function present(array $r): array
+    {
+        $r['best'] = $r['best'] === null ? null : ScmDocumentTables::truncGrade($r['best']);
+        $r['worst'] = $r['worst'] === null ? null : ScmDocumentTables::truncGrade($r['worst']);
+
+        return $r;
+    }
+
+    /** @return array{prepared:list<array>,verified:list<array>,noted:list<array>} */
+    private function signatureBlocks(int $schoolYearId): array
+    {
+        $by = collect($this->signatories->resolve(0, $schoolYearId))->keyBy('role_key');
+        $pick = fn (array $keys) => array_values(array_filter(array_map(
+            fn ($k) => isset($by[$k]) ? ['name' => $by[$k]['name'], 'title' => $by[$k]['title']] : null, $keys,
+        )));
+
+        return [
+            'prepared' => $pick(['acid_aa', 'acid_sa']),
+            'verified' => $pick(['cid_chief']),
+            'noted' => $pick(['campus_director']),
+        ];
+    }
+}

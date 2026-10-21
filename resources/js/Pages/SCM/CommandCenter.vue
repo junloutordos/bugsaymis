@@ -5,7 +5,7 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { Cog6ToothIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ schoolYears: Array, schoolYear: Object, quarter: Number, sections: Array, canManage: Boolean })
+const props = defineProps({ schoolYears: Array, schoolYear: Object, quarter: Number, sections: Array, canManage: Boolean, canSummary: Boolean })
 
 const input = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
 const chip = {
@@ -61,6 +61,8 @@ function generate(s) {
           <select :class="input" :value="quarter" @change="go({ quarter: $event.target.value })">
             <option v-for="q in 4" :key="q" :value="q">Quarter {{ q }}</option>
           </select>
+          <Link v-if="canSummary" :href="route('scm.summary-report.index', { school_year_id: schoolYear.id, quarter })"
+            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Summary report</Link>
           <Link v-if="canManage" :href="route('scm.settings.index')" class="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800" title="Settings">
             <Cog6ToothIcon class="h-5 w-5" />
           </Link>

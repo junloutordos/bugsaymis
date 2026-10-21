@@ -35,6 +35,7 @@ class CommandCenterController extends Controller
             'schoolYears' => $schoolYears,
             'schoolYear' => ['id' => $sy->id, 'name' => $sy->name],
             'quarter' => $quarter,
+            'canSummary' => $visible === null,   // reviewers who see every section can open the campus-wide Summary Report
             'canManage' => $user->isSuperAdmin() || $user->hasPermission('scm.config.manage'),
             'sections' => $sections->map(fn ($s) => [
                 'id' => $s->id, 'name' => $s->sectionname, 'level' => (int) $s->levelid,
