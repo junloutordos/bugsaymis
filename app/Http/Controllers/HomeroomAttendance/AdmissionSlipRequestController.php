@@ -21,7 +21,15 @@ class AdmissionSlipRequestController extends Controller
     public function approve(Request $request, AdmissionSlipRequest $slipRequest)
     {
         $data = $request->validate([
-            'excused_status' => ['required', 'in:excused,unexcused'],
+            'excused_status' => ['required_without:decisions', 'nullable', 'in:excused,unexcused'],
+            // Per-date determinations (Excused / Unexcused / Not approved); the single excused_status above is the legacy uniform form.
+            'decisions' => ['nullable', 'array', 'min:1'],
+            'decisions.*.key' => ['required_with:decisions', 'string', 'max:100'],
+            'decisions.*.action' => ['required_with:decisions', 'in:approve,reject'],
+            'decisions.*.excused_status' => ['nullable', 'in:excused,unexcused'],
+            'decisions.*.unexcused_reason' => ['nullable', 'in:late_filing,no_attachment,personal_reason,others'],
+            'decisions.*.unexcused_reason_other' => ['nullable', 'string', 'max:255'],
+            'decisions.*.note' => ['nullable', 'string', 'max:255'],
             'unexcused_reason' => ['required_if:excused_status,unexcused', 'nullable', 'in:late_filing,no_attachment,personal_reason,others'],
             'unexcused_reason_other' => ['required_if:unexcused_reason,others', 'nullable', 'string', 'max:255'],
             'offense_count' => ['nullable', 'integer', 'min:1'],
@@ -31,9 +39,10 @@ class AdmissionSlipRequestController extends Controller
 
         try {
             $this->requests->approve(
-                $slipRequest, Auth::id(), $data['excused_status'],
+                $slipRequest, Auth::id(), $data['excused_status'] ?? 'excused',
                 $data['offense_count'] ?? null, $data['attachment_type'] ?? null, $data['note'] ?? null,
                 $data['unexcused_reason'] ?? null, $data['unexcused_reason_other'] ?? null,
+                $data['decisions'] ?? null,
             );
         } catch (HttpException $e) {
             return $this->flashBusinessError($e);

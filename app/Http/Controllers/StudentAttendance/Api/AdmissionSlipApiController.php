@@ -139,6 +139,8 @@ class AdmissionSlipApiController extends Controller
             'items' => collect($r->items)->map(fn ($i) => [
                 'date' => $i['date'],
                 'label' => self::LABELS[$i['infraction_type']] ?? $i['infraction_type'],
+                'outcome' => $i['outcome'] ?? null,
+                'note' => $i['note'] ?? null,
             ])->values(),
             'slip_ids' => $r->admission_slip_ids ?? [],
         ];
