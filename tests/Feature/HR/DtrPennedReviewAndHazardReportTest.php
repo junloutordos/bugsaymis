@@ -297,4 +297,34 @@ class DtrPennedReviewAndHazardReportTest extends TestCase
 
         $this->assertSame($names, collect($names)->sort()->values()->all());
     }
+
+    // ── Excel download (SWR-2026-0015) ──────────────────────────────────────
+
+    public function test_hazard_report_excel_downloads_for_dtr_viewers(): void
+    {
+        $permission = Permission::firstOrCreate(
+            ['name' => 'hr.dtr.view'],
+            ['module' => 'DTR', 'description' => 'View DTR'],
+        );
+        $role = Role::create(['name' => 'HRDtrViewer_' . uniqid()]);
+        $role->permissions()->attach($permission->id);
+        $viewer = User::factory()->create();
+        $viewer->roles()->attach($role->id);
+
+        $response = $this->actingAs($viewer->fresh())
+            ->get(route('hr.dtr.hazard-report.excel', ['date_from' => '2026-07-01', 'date_to' => '2026-07-31']));
+
+        $response->assertOk();
+        $this->assertStringContainsString(
+            'Hazard_Report_2026-07-01_to_2026-07-31.xlsx',
+            $response->headers->get('content-disposition'),
+        );
+    }
+
+    public function test_hazard_report_excel_forbidden_without_dtr_view(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('hr.dtr.hazard-report.excel'))
+            ->assertForbidden();
+    }
 }

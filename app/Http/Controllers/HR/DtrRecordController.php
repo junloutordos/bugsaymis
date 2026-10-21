@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\HR;
 
+use App\Exports\HazardReportExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HR\ManualDtrEditRequest;
 use App\Models\HR\DtrRecord;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 use Mpdf\Mpdf;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -941,6 +943,18 @@ class DtrRecordController extends Controller
             'Content-Disposition' => 'inline; filename="'.$filename.'"',
             'Content-Length' => strlen($pdfBytes),
         ]);
+    }
+
+    public function hazardReportExcel(Request $request, HazardReportService $hazardReportService)
+    {
+        $this->authorize('hr.dtr.view');
+
+        [$dateFrom, $dateTo] = $this->resolveHazardReportRange($request);
+
+        return Excel::download(
+            new HazardReportExport($hazardReportService->generate($dateFrom, $dateTo), $dateFrom, $dateTo),
+            "Hazard_Report_{$dateFrom}_to_{$dateTo}.xlsx",
+        );
     }
 
     /**
