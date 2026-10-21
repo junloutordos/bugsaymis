@@ -138,4 +138,34 @@ class ScmGradeSourceTest extends TestCase
 
         $this->assertSame(1.25, $out[$sid]['MATH 1']['grade']);
     }
+
+    /** Queries forSection() runs for $subjects subjects, each a class record graded in Q1 and Q2. */
+    private function queriesForSubjects(int $subjects): int
+    {
+        $sid = $this->makeScmStudent('ALPHA', 'Al');
+        $this->enrollScm($sid);
+        $items = [];
+        for ($i = 1; $i <= $subjects; $i++) {
+            $items[] = $this->addSubjectItem("SUBJ {$i}", "subj {$i}");
+            $record = $this->makeScmClassRecord("Subj {$i}", [$sid => 90]);
+            $this->makeScmClassRecord("Subj {$i}", [$sid => 80], false, 100, 2, $record);
+        }
+
+        $count = 0;
+        \DB::listen(function () use (&$count) {
+            $count++;
+        });
+        app(ScmGradeSource::class)->forSection($this->section->id, $this->sy->id, 2, $items);
+
+        return $count;
+    }
+
+    public function test_query_count_does_not_grow_with_the_number_of_class_records(): void
+    {
+        $few = $this->queriesForSubjects(2);
+        $many = $this->queriesForSubjects(8);
+
+        // A packet covers ~17 class records; one lookup per record per quarter made the Packet page run ~190 queries.
+        $this->assertLessThanOrEqual($few + 3, $many, "2 records ran {$few} queries but 8 ran {$many}: the per-record lookups are not batched");
+    }
 }
