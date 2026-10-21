@@ -10,6 +10,8 @@ class PayrollMatchService
 {
     private Collection $users;
     private array      $aliasMap;
+    /** @var array<string,User> active users keyed by normalised employee_no */
+    private array      $byEmployeeNo = [];
     private PayrollParserService $parser;
 
     public function __construct(PayrollParserService $parser)
@@ -33,11 +35,12 @@ class PayrollMatchService
         $rawName = $item['employee_name_raw'] ?? '';
         $empNo   = trim($item['employee_no'] ?? '');
 
-        // 1 — employee_no exact match
+        // 1 — employee_no match (trimmed, case-insensitive). If the row's name clearly belongs to
+        // someone else, the ID is probably mistyped: keep the ID match but send it for review.
         if ($empNo !== '') {
-            $user = $this->users->firstWhere('employee_no', $empNo);
+            $user = $this->byEmployeeNo[$this->normEmpNo($empNo)] ?? null;
             if ($user) {
-                return $this->resolved($item, $user, 'matched');
+                return $this->resolved($item, $user, $this->nameConflicts($rawName, $user) ? 'probable' : 'matched');
             }
         }
 
@@ -73,6 +76,29 @@ class PayrollMatchService
             'match_status'    => 'unmatched',
             'matched_user_id' => null,
         ]);
+    }
+
+    /** Excel leaves stray spaces, a leading apostrophe or a BOM on cells — drop them and ignore case. */
+    private function normEmpNo(string $value): string
+    {
+        return strtoupper(trim(ltrim(trim($value, " \t\n\r\0\x0B\xEF\xBB\xBF"), "'")));
+    }
+
+    /** True when the CSV name's last name appears nowhere in the matched user's name. */
+    private function nameConflicts(string $rawName, User $user): bool
+    {
+        [$csvLast] = $this->parseLastNameInitial($rawName);
+        if ($csvLast === '') {
+            return false;
+        }
+
+        $userName = $this->parser->normalizeName($user->name ?? '');
+        $userTokens = preg_split('/[\s,]+/', $userName, -1, PREG_SPLIT_NO_EMPTY);
+        if (str_contains($userName, $csvLast)) {
+            return false;
+        }
+
+        return array_intersect(preg_split('/[\s,]+/', $csvLast, -1, PREG_SPLIT_NO_EMPTY), $userTokens) === [];
     }
 
     private function resolved(array $item, User $user, string $status): array
@@ -121,6 +147,13 @@ class PayrollMatchService
             $this->users = User::with('division')
                 ->where('status', '<>', 'inactive')
                 ->get(['id', 'name', 'employee_no', 'position', 'division_id', 'office']);
+
+            foreach ($this->users as $u) {
+                $key = $this->normEmpNo((string) $u->employee_no);
+                if ($key !== '') {
+                    $this->byEmployeeNo[$key] = $u;
+                }
+            }
         }
 
         if (!isset($this->aliasMap)) {
