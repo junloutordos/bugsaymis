@@ -9,6 +9,7 @@ use App\Models\AMS\Activity;
 use App\Models\AMS\ActivityAttendanceDay;
 use App\Models\AMS\ActivityCoProponent;
 use App\Models\AMS\ActivityParticipant;
+use App\Models\AMS\ActivitySpeakerEvaluation;
 use App\Models\AMS\ActivityStudentAttendance;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -226,6 +228,13 @@ class ActivityController extends Controller
             unset($data[$field]);
         }
 
+        // Removing the speakers cascades their evaluations — refuse to do that silently.
+        if (empty($speakers) && ActivitySpeakerEvaluation::where('activity_id', $activity->id)->exists()) {
+            throw ValidationException::withMessages([
+                'has_speakers' => 'Speaker evaluations have already been submitted for this activity, so its speakers cannot be removed.',
+            ]);
+        }
+
         $uploads = $this->handleUploads($request, $activity, $activity);
         DB::transaction(function () use ($activity, $data, $uploads, $mealPlans, $speakers) {
             $activity->update(array_merge($data, $uploads));
@@ -289,7 +298,7 @@ class ActivityController extends Controller
         $this->authorizeEdit($activity);
 
         if ($activity->isCancelled()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'status' => 'This activity is already cancelled.',
             ]);
         }
@@ -834,9 +843,15 @@ class ActivityController extends Controller
             }
         }
 
+        // Speakers are mandatory for Training/Workshop/Seminar and for in-house
+        // activities flagged has_speakers; otherwise the list is dropped.
+        $needsSpeakers = $request->input('activity_type') === Activity::TYPE_TRAINING_WORKSHOP_SEMINAR
+            || $request->boolean('has_speakers');
+
         return $request->validate([
             'title'           => 'required|string|max:255',
             'activity_type'   => 'required|in:in_house,training_workshop_seminar',
+            'has_speakers'    => 'nullable|boolean',
             'start_date'      => 'required|date',
             'start_time'      => 'nullable|date_format:H:i',
             'end_date'        => 'required|date|after_or_equal:start_date',
@@ -853,7 +868,7 @@ class ActivityController extends Controller
             'meal_plans.*.pm_snacks' => 'nullable|boolean',
             'meal_plans.*.dinner'    => 'nullable|boolean',
 
-            'speakers'               => 'exclude_unless:activity_type,training_workshop_seminar|required|array|min:1',
+            'speakers'               => $needsSpeakers ? 'required|array|min:1' : 'exclude',
             'speakers.*.id'          => 'nullable|integer',
             'speakers.*.name'        => 'required|string|max:255',
             'speakers.*.designation' => 'nullable|string|max:255',
@@ -931,7 +946,7 @@ class ActivityController extends Controller
                 try {
                     $encoded = $this->fileService->uploadBase64File($activity->id, $field, $dataUri);
                 } catch (\RuntimeException $e) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         $field => 'Failed to upload this file. Please try again or contact support.',
                     ]);
                 }
@@ -960,6 +975,7 @@ class ActivityController extends Controller
             'id'                     => $a->id,
             'title'                  => $a->title,
             'activity_type'          => $a->activity_type,
+            'has_speakers'           => (bool) $a->has_speakers,
             'start_date'             => $a->start_date?->toDateString(),
             'start_time'             => $a->start_time,
             'end_date'               => $a->end_date?->toDateString(),

@@ -16,6 +16,7 @@ class Activity extends Model
         'user_id',
         'title',
         'activity_type',
+        'has_speakers',
         'start_date',
         'start_time',
         'end_date',
@@ -51,6 +52,7 @@ class Activity extends Model
     protected $casts = [
         'start_date' => 'date:Y-m-d',
         'end_date'   => 'date:Y-m-d',
+        'has_speakers' => 'boolean',
         'evaluation_open' => 'boolean',
         'evaluation_status_changed_at' => 'datetime',
         'status_changed_at' => 'datetime',
@@ -105,6 +107,16 @@ class Activity extends Model
     public function isTrainingWorkshopSeminar(): bool
     {
         return $this->activity_type === self::TYPE_TRAINING_WORKSHOP_SEMINAR;
+    }
+
+    /**
+     * True when participants also evaluate each invited speaker (HRU-31):
+     * always for Training/Workshop/Seminar, and for in-house activities that
+     * were flagged `has_speakers`.
+     */
+    public function collectsSpeakerEvaluations(): bool
+    {
+        return $this->isTrainingWorkshopSeminar() || $this->has_speakers;
     }
 
     public function statusChangedBy(): BelongsTo

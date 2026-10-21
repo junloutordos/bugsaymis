@@ -2,6 +2,8 @@
 
 namespace App\Exports\AMS;
 
+use App\Exports\AMS\Sheets\MonitorSpeakerRawSheet;
+use App\Exports\AMS\Sheets\MonitorSpeakerSummarySheet;
 use App\Exports\AMS\Sheets\MonitorSummarySheet;
 use App\Exports\AMS\Sheets\RawFeedbackSheet;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
@@ -9,7 +11,8 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 /**
  * Bulk/filtered Monitor-dashboard export: one Summary sheet across all
  * activities in the (already-filtered) set, plus a raw-feedback sheet per
- * activity type actually present in that set.
+ * activity type actually present in that set, plus speaker summary/raw sheets
+ * when any activity in the set has speakers (TWS, or in-house with has_speakers).
  */
 class MonitorEvaluationExport implements WithMultipleSheets
 {
@@ -37,6 +40,14 @@ class MonitorEvaluationExport implements WithMultipleSheets
                 withActivityColumn: true,
                 sheetTitle: 'Raw Feedback - TWS',
             );
+        }
+
+        if (!empty($this->data['speaker_summary'])) {
+            $sheets[] = new MonitorSpeakerSummarySheet($this->data['speaker_summary']);
+        }
+
+        if ($this->data['speaker_raw']->isNotEmpty()) {
+            $sheets[] = new MonitorSpeakerRawSheet($this->data['speaker_raw'], $this->data['speaker_labels']);
         }
 
         return $sheets;

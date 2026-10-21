@@ -5,9 +5,12 @@ import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { CheckBadgeIcon, ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
+import SpeakerEvaluationBlocks from './Partials/SpeakerEvaluationBlocks.vue'
+import { blankSpeakerRows } from './speakerEvaluation'
 
 const props = defineProps({
   activity:         Object,
+  speakers:         { type: Array, default: () => [] },
   participant:      Object,
   hash:             { type: String, default: null },
   qrToken:          { type: String, default: null },
@@ -77,6 +80,8 @@ const form = useForm({
   // Open-ended
   suggestions: '',
   other_comments: '',
+  // HRU-31 speaker rows — empty unless the activity has invited speakers
+  speakers: blankSpeakerRows(props.speakers),
 })
 
 function submit() {
@@ -247,6 +252,9 @@ function submit() {
           <AppTextarea v-model="form.suggestions" :rows="3" label="Suggestions for Improvement" placeholder="Your suggestions…" />
           <AppTextarea v-model="form.other_comments" :rows="3" label="Other Comments" placeholder="Any other comments…" />
         </div>
+
+        <!-- Speaker/Topic Evaluation — only for activities with invited speakers -->
+        <SpeakerEvaluationBlocks v-if="speakers.length" :speakers="speakers" :form="form" />
 
         <!-- Submit -->
         <div class="flex justify-end pb-4">
