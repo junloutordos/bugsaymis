@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Mpdf\Mpdf;
 
@@ -18,6 +19,12 @@ use Mpdf\Mpdf;
  *
  * Readability: spacing scales with the factor, fonts scale at 60% of it and are
  * never pushed below FLOOR_PT (anything already smaller is left alone).
+ *
+ * The search costs ~6 full renders, so the winning step is remembered per
+ * (content, page geometry): a repeat render of the same document goes straight
+ * to it in one pass. The key is a content hash, so edited content misses and
+ * searches afresh; a remembered step that no longer fits falls back to the
+ * full search, so a stale entry can only cost time, never a wrong page count.
  */
 class OnePageFitter
 {
@@ -26,6 +33,9 @@ class OnePageFitter
 
     /** Density steps, gentlest first. */
     private const STEPS = [1.0, 0.96, 0.92, 0.88, 0.84, 0.80, 0.76, 0.72, 0.68, 0.64, 0.60, 0.56, 0.52, 0.48, 0.44, 0.40];
+
+    /** How long a remembered density stays valid. */
+    private const REMEMBER_DAYS = 7;
 
     private const PROPS = 'font-size|line-height|padding(?:-top|-bottom|-left|-right)?|margin(?:-top|-bottom|-left|-right)?|height|max-height|min-height';
 
@@ -37,14 +47,27 @@ class OnePageFitter
      */
     public static function render(Closure $makeMpdf, string $html, ?Closure $lean = null, string $label = 'pdf'): string
     {
-        $attempt = function (string $h, float $k) use ($makeMpdf): array {
-            $mpdf = $makeMpdf();
+        $attempt = function (string $h, float $k, ?Mpdf $mpdf = null) use ($makeMpdf): array {
+            $mpdf ??= $makeMpdf();
             $mpdf->WriteHTML(self::scale($h, $k));
 
             return [$mpdf, (int) $mpdf->page];
         };
 
-        [$mpdf, $pages] = $attempt($html, 1.0);
+        $probe = $makeMpdf();
+        $key = self::cacheKey($probe, $html);
+
+        $remembered = Cache::get($key);
+        if (is_int($remembered) && $remembered > 0 && $remembered < count(self::STEPS)) {
+            [$mpdf, $pages] = $attempt($html, self::STEPS[$remembered], $probe);
+            if ($pages <= 1) {
+                return $mpdf->Output('', 'S');
+            }
+            unset($mpdf);
+            $probe = null;
+        }
+
+        [$mpdf, $pages] = $attempt($html, 1.0, $probe);
         if ($pages <= 1) {
             return $mpdf->Output('', 'S');
         }
@@ -53,10 +76,12 @@ class OnePageFitter
         $last = count(self::STEPS) - 1;
         [$best, $pages] = $attempt($html, self::STEPS[$last]);
 
+        $leaned = false;
         if ($pages > 1 && $lean) {
             $leanHtml = $lean($html);
             [$best, $pages] = $attempt($leanHtml, self::STEPS[$last]);
             $html = $leanHtml;
+            $leaned = true;
         }
 
         if ($pages > 1) {
@@ -80,7 +105,23 @@ class OnePageFitter
             }
         }
 
+        if (! $leaned) {
+            Cache::put($key, $hi, now()->addDays(self::REMEMBER_DAYS));
+        }
+
         return $best->Output('', 'S');
+    }
+
+    /**
+     * Cache key for a document's remembered density: the HTML plus the page
+     * geometry the instance was configured with (size and margins), since the
+     * same HTML fits differently under a different header/footer.
+     */
+    public static function cacheKey(Mpdf $mpdf, string $html): string
+    {
+        $geometry = implode('|', [$mpdf->w, $mpdf->h, $mpdf->tMargin, $mpdf->bMargin, $mpdf->lMargin, $mpdf->rMargin]);
+
+        return 'one-page-fit:'.md5($geometry.'#'.$html);
     }
 
     /**

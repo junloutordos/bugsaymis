@@ -3,11 +3,30 @@
 namespace Tests\Unit\Support;
 
 use App\Support\OnePageFitter;
+use Illuminate\Support\Facades\Cache;
 use Mpdf\Mpdf;
 use Tests\TestCase;
 
 class OnePageFitterTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+    }
+
+    /** A factory that counts how many full mPDF renders the fitter performs. */
+    private function counting(int &$renders): \Closure
+    {
+        $make = $this->makeMpdf();
+
+        return function () use (&$renders, $make) {
+            $renders++;
+
+            return $make();
+        };
+    }
+
     private function makeMpdf(): \Closure
     {
         return fn () => new Mpdf([
@@ -86,5 +105,46 @@ class OnePageFitterTest extends TestCase
         $lean = fn (string $h) => preg_replace('/<!--fit-optional-->.*?<!--\/fit-optional-->/s', '', $h);
 
         $this->assertSame(1, $this->pageCount(OnePageFitter::render($this->makeMpdf(), $html, $lean)));
+    }
+
+    public function test_a_repeat_render_of_the_same_content_reuses_the_winning_density_in_one_pass(): void
+    {
+        $html = $this->table(60);
+
+        $first = 0;
+        $this->assertSame(1, $this->pageCount(OnePageFitter::render($this->counting($first), $html)));
+        $this->assertGreaterThan(2, $first, 'precondition: the first render has to search for a density');
+
+        $second = 0;
+        $this->assertSame(1, $this->pageCount(OnePageFitter::render($this->counting($second), $html)));
+        $this->assertSame(1, $second, 'a repeat render must not search again');
+    }
+
+    public function test_changed_content_does_not_reuse_a_cached_density(): void
+    {
+        $renders = 0;
+        OnePageFitter::render($this->counting($renders), $this->table(60));
+
+        $renders = 0;
+        $this->assertSame(1, $this->pageCount(OnePageFitter::render($this->counting($renders), $this->table(66))));
+        $this->assertGreaterThan(2, $renders, 'new content must search for its own density');
+    }
+
+    public function test_a_cached_density_that_no_longer_fits_falls_back_to_the_full_search(): void
+    {
+        $html = $this->table(60);
+        $probe = ($this->makeMpdf())();
+        Cache::put(OnePageFitter::cacheKey($probe, $html), 1, 3600); // 0.96 — far too gentle for 60 rows
+
+        $renders = 0;
+        $this->assertSame(1, $this->pageCount(OnePageFitter::render($this->counting($renders), $html)));
+    }
+
+    public function test_content_that_fits_at_full_density_is_not_cached(): void
+    {
+        $html = $this->table(10);
+        OnePageFitter::render($this->makeMpdf(), $html);
+
+        $this->assertNull(Cache::get(OnePageFitter::cacheKey(($this->makeMpdf())(), $html)));
     }
 }
