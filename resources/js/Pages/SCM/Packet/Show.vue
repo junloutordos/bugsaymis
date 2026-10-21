@@ -51,7 +51,7 @@ const canOverride = computed(() => !!props.abilities.override)
 const adjustTarget = computed(() => (canOverride.value ? ADJUST_TARGET[tab.value] ?? null : null))
 
 const missing = ref([])
-const reasonFor = ref(null)      // 'unlock' | 'return'
+const reasonFor = ref(null)      // 'unlock' | 'return' | 'retract'
 const reason = ref('')
 const reasonError = ref('')
 
@@ -74,6 +74,10 @@ async function sendReason() {
   } catch (e) { reasonError.value = e.response?.data?.errors?.reason?.[0] || e.response?.data?.message || 'Failed.' }
 }
 
+function releaseGrades() {
+  if (!window.confirm('Release these grades to the students and notify them and their parents by push and email?')) return
+  act('release')
+}
 function act(name) {
   busy.value = true
   router.post(route(`scm.packets.${name}`, props.packet.id), {}, { preserveScroll: true, onFinish: () => (busy.value = false) })
@@ -107,11 +111,13 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
             <p class="inline-flex items-center gap-2 text-sm text-slate-600">
               <span class="h-2 w-2 rounded-full" :class="frozen ? 'bg-slate-400' : 'bg-emerald-500'" />
-              <template v-if="frozen">Frozen snapshot · submitted {{ when(packet.submitted_at) }}</template>
+              <template v-if="packet.released_at">Frozen snapshot · <span class="font-medium text-emerald-700">grades released to students {{ when(packet.released_at) }}</span></template>
+              <template v-else-if="frozen">Frozen snapshot · submitted {{ when(packet.submitted_at) }}</template>
               <template v-else>Live data — refreshes each time you open this page. Submitting freezes it.</template>
             </p>
             <div class="flex flex-wrap items-center gap-2">
               <button v-if="abilities.return" :class="ghost" @click="reasonFor = 'return'">Return to adviser</button>
+              <button v-if="abilities.retract" :class="ghost" @click="reasonFor = 'retract'">Retract release</button>
               <button v-if="abilities.unlock" :class="ghost" @click="reasonFor = 'unlock'">Unlock</button>
               <div class="relative">
                 <button :class="[ghost, 'inline-flex items-center gap-1.5']" @click="exportOpen = !exportOpen">
@@ -129,6 +135,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
               <button v-if="abilities.submit" :class="primary" :disabled="busy" @click="submitPacket(false)">Submit packet</button>
               <button v-if="abilities.check" :class="primary" :disabled="busy" @click="act('check')">Mark as checked</button>
               <button v-if="abilities.lock" :class="primary" :disabled="busy" @click="act('lock')">Lock packet</button>
+              <button v-if="abilities.release" :class="primary" :disabled="busy" @click="releaseGrades">Release grades to students</button>
             </div>
           </div>
         </div>
@@ -142,7 +149,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
           </div>
         </div>
         <div v-if="reasonFor" class="rounded-xl border border-slate-200 bg-white p-4">
-          <label class="text-sm font-medium text-slate-700">Reason ({{ reasonFor === 'unlock' ? 'recorded in the audit log' : 'sent to the adviser' }})</label>
+          <label class="text-sm font-medium text-slate-700">Reason ({{ reasonFor === 'return' ? 'sent to the adviser' : 'recorded in the audit log' }})</label>
           <textarea v-model="reason" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           <p v-if="reasonError" class="mt-1 text-sm text-red-600">{{ reasonError }}</p>
           <div class="mt-2 flex gap-2"><button :class="ghost" @click="reasonFor = null">Cancel</button><button :class="primary" :disabled="!reason.trim()" @click="sendReason">Confirm</button></div>

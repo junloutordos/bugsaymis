@@ -39,7 +39,7 @@ class CommandCenterController extends Controller
             'canManage' => $user->isSuperAdmin() || $user->hasPermission('scm.config.manage'),
             'sections' => $sections->map(fn ($s) => [
                 'id' => $s->id, 'name' => $s->sectionname, 'level' => (int) $s->levelid,
-                'packet' => ($p = $packets->get($s->id)) ? ['id' => $p->id, 'status' => $p->status] : null,
+                'packet' => ($p = $packets->get($s->id)) ? ['id' => $p->id, 'status' => $p->status, 'released' => $p->isReleased(), 'can_release' => $p->status === 'locked' && ! $p->isReleased() && $access->canRelease($user, $s->id, $sy->id)] : null,
                 'can_generate' => $canCreateAny || $access->canEditSection($user, $s->id, $sy->id),
             ])->values(),
         ]);
