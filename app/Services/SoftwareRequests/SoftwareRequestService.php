@@ -7,8 +7,10 @@ use App\Models\SoftwareRequest;
 use App\Models\SoftwareRequestAttachment;
 use App\Models\SoftwareRequestEvent;
 use App\Mail\SoftwareRequestDecisionMail;
+use App\Mail\SoftwareRequestManagerMail;
 use App\Models\User;
 use App\Services\NotificationService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -62,6 +64,7 @@ class SoftwareRequestService
         }
 
         $this->addEvent($request, 'submitted', null, $user->id);
+        $this->notifyManagers($request, 'New request', $request->title.' — '.ucfirst($request->urgency).' urgency, from '.$user->name);
 
         TriageSoftwareRequestJob::dispatch($request->id)->afterCommit();
 
@@ -167,6 +170,7 @@ class SoftwareRequestService
         });
 
         $request->refresh();
+        $this->forgetBadges($request);
         $this->notifyRequester($request, $rule['label'], $note);
 
         return $request;
@@ -187,8 +191,11 @@ class SoftwareRequestService
         $request->update(['status' => $status, 'agent_note' => $note ?? $request->agent_note]);
         $this->addEvent($request, $status === 'released' ? 'released' : 'agent_status', $note, null, ['status' => $status]);
 
+        $this->forgetBadges($request);
         if ($status === 'released') {
             $this->notifyRequester($request, 'Released', $note);
+        } elseif ($status === 'in_development') {
+            $this->notifyRequester($request, 'In development', $note);
         }
 
         return $request;
@@ -208,6 +215,45 @@ class SoftwareRequestService
         if ($request->status === 'needs_info' && $request->user_id === $user->id) {
             $request->update(['status' => 'submitted']);
             $this->requestTriage($request);
+            $this->forgetBadges($request);
+            $this->notifyManagers($request, 'Requester replied', $user->name.' answered your clarification request.');
+        }
+    }
+
+    /** Administrators and anyone holding software-requests.manage (the Administrator role bypasses the permission check). */
+    public function managers()
+    {
+        return User::employees()
+            ->where('status', '<>', 'inactive')
+            ->whereHas('roles', fn ($q) => $q->where('name', 'Administrator')
+                ->orWhereHas('permissions', fn ($p) => $p->where('name', 'software-requests.manage')))
+            ->get();
+    }
+
+    /** Email + in-app (bell, push) to every manager; a failure here must never break the triggering action. */
+    public function notifyManagers(SoftwareRequest $request, string $label, ?string $note = null): void
+    {
+        $this->forgetBadges($request);
+
+        try {
+            $url = route('software-requests.manage.review', $request);
+            foreach ($this->managers() as $manager) {
+                if ($manager->email) {
+                    Mail::to($manager->email)->queue(new SoftwareRequestManagerMail($request, $manager, $label, $note));
+                }
+                NotificationService::notifyUser($manager, 'Software Request', $request->request_no, $label, $url, $note);
+            }
+        } catch (\Throwable $e) {
+            logger()->error('Software request manager notification failed', ['request_id' => $request->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /** Clear the sidebar badge caches for the requester and every manager. */
+    public function forgetBadges(SoftwareRequest $request): void
+    {
+        Cache::forget('badge.swr_mine.u'.$request->user_id);
+        foreach ($this->managers() as $manager) {
+            Cache::forget('badge.swr_queue.u'.$manager->id);
         }
     }
 
