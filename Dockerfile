@@ -6,9 +6,12 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip \
-    && pecl install redis \
-    && docker-php-ext-enable redis
+    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip
+
+# phpredis via PIE (PECL's replacement; pecl.php.net has been failing our builds). PIE is mounted for this
+# step only — it is not kept in the image — and installs + enables the extension. unzip comes from the apt list above.
+RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
+    pie install --no-cache phpredis/phpredis:6.3.0
 
 # Install Node.js 20 for Vite frontend build
 RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
