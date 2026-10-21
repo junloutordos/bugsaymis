@@ -3,12 +3,12 @@
 namespace App\Services\Registrar;
 
 use App\Models\ClassRecord\ClassRecord;
-use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\ClassRecord\StanineLookup;
 use App\Models\Registrar\RetentionPolicy;
 use App\Models\Registrar\StudentAcademicStanding;
 use App\Models\Registrar\StudentAnnualGrade;
 use App\Models\Registrar\StudentEnrollment;
+use App\Services\ClassRecord\ClassRecordQuarterGradesService;
 use App\Services\ClassRecord\GradeComputationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -18,13 +18,14 @@ use Illuminate\Support\Facades\Auth;
  *
  * Grade computation uses the existing GradeComputationService and stanine lookup table.
  * Running grades per quarter: Q1 = Q1GE; Q2–Q4 = truncate2((currentQGE × 2/3) + (prevRunning × 1/3)) per STA-9
- * Final grade per subject = average of Q1–Q4 running GEs.
+ * Final grade per subject = average of Q1–Q4 running GEs (legacy); the Q4 Final Grade (V2, SY 2026-27 onward).
  * GWA = simple average of all final GEs across subjects.
  */
 class StudentTranscriptService
 {
     public function __construct(
         private readonly GradeComputationService $grader,
+        private readonly ClassRecordQuarterGradesService $quarterGrades,
     ) {}
 
     // ── Compute & persist grades for one student ──────────────────────────────
@@ -153,7 +154,14 @@ class StudentTranscriptService
     // ── Private helpers ───────────────────────────────────────────────────────
 
     /**
-     * Compute Q1-Q4 running grades and final grade for a single class record / student.
+     * Q1-Q4 running grades and the annual grade for one student in one class record.
+     *
+     * Quarter grades come from ClassRecordQuarterGradesService, so each quarter uses the grading
+     * option in force for that quarter and the transcript always agrees with the class record page.
+     * Under the V2 scheme the Q4 Final Grade is the annual grade. Compliance subjects (e.g. VE) have
+     * no numeric grade: only the school-year remark is stored, with final_ge left null so they stay
+     * out of GWA and the failed-subject count.
+     *
      * Returns null if the student is not found in any quarter.
      */
     private function computeGradeForRecord(
@@ -161,44 +169,16 @@ class StudentTranscriptService
         int $studentId,
         array $stanine,
     ): ?array {
-        $runningGEs = [];
-        $scheme = $classRecord->gradingScheme();
-
-        for ($q = 1; $q <= 4; $q++) {
-            $quarter = ClassRecordQuarter::where('class_record_id', $classRecord->id)
-                ->where('quarter', $q)
-                ->with(['assessments.gradingCategory', 'students.scores'])
-                ->first();
-
-            if (! $quarter || $quarter->students->isEmpty()) {
-                $runningGEs[$q] = null;
-
-                continue;
-            }
-
-            // Match student by student_id (references students.id)
-            $studentRow = $quarter->students->firstWhere('student_id', $studentId);
-
-            if (! $studentRow) {
-                $runningGEs[$q] = null;
-
-                continue;
-            }
-
-            $quarterGE = $this->computeSingleQuarterGE($classRecord, $quarter, $studentRow, $stanine);
-
-            // Apply running-grade rolling formula manually (avoids cross-quarter ID mismatch)
-            if ($scheme === GradeComputationService::SCHEME_V2) {
-                // CIM 4.6 Rev 2: cumulative, transmuted Final Grade (a missing prior quarter counts as 5.00 like the class record)
-                $runningGEs[$q] = $this->grader->computeCumulativeGrade($quarterGE, $runningGEs[$q - 1] ?? null, $q)['finalGrade'];
-            } elseif ($q === 1 || $runningGEs[$q - 1] === null) {
-                $runningGEs[$q] = $this->grader->truncateGrade($quarterGE);
-            } else {
-                $raw = ($quarterGE * (2 / 3)) + ($runningGEs[$q - 1] * (1 / 3));
-                // truncate to 2 decimal places (STA-9; matches GradeComputationService::truncateGrade)
-                $runningGEs[$q] = $this->grader->truncateGrade($raw);
-            }
+        $rows = [];
+        foreach ($this->quarterGrades->computeAll($classRecord) as $q => $result) {
+            $rows[$q] = collect($result['students'] ?? [])->firstWhere('masterStudentId', $studentId);
         }
+
+        if ($classRecord->gradingOption?->isComplianceMode()) {
+            return $this->complianceGradeForRecord($classRecord, $studentId, $rows);
+        }
+
+        $runningGEs = array_map(fn ($row) => $row['runningGrade'] ?? null, $rows);
 
         // Must have at least Q1 to compute anything
         if ($runningGEs[1] === null) {
@@ -210,8 +190,7 @@ class StudentTranscriptService
         $q3 = $runningGEs[3] ?? $q2;
         $q4 = $runningGEs[4] ?? $q3;
 
-        $finalResult = $this->grader->computeFinalGrade($q1, $q2, $q3, $q4, $stanine, $scheme);
-        $finalGE = $finalResult['finalGE'];
+        $finalGE = $this->grader->computeFinalGrade($q1, $q2, $q3, $q4, $stanine, $classRecord->gradingScheme())['finalGE'];
 
         return [
             'student_id' => $studentId,
@@ -225,52 +204,34 @@ class StudentTranscriptService
         ];
     }
 
-    /**
-     * Compute the raw quarter GE for a single student in a single quarter.
-     * Passes the student as "Q1" to the grader so no rolling is applied here —
-     * rolling is applied manually in computeGradeForRecord().
-     */
-    private function computeSingleQuarterGE(
-        ClassRecord $classRecord,
-        ClassRecordQuarter $quarter,
-        $studentRow,
-        array $stanine,
-    ): float {
-        $categories = $classRecord->gradingOption->categories
-            ->map(fn ($cat) => [
-                'id' => $cat->id,
-                'code' => $cat->code,
-                'weight' => (float) $cat->weight,
-                'assessments' => $quarter->assessments
-                    ->where('grading_category_id', $cat->id)
-                    ->sortBy('sort_order')
-                    ->map(fn ($a) => ['id' => $a->id, 'maxScore' => (float) $a->max_score])
-                    ->values()
-                    ->toArray(),
-            ])
-            ->toArray();
+    /** Compliance subject: school-year remark only (no GE), per the grading option's own rule and labels. */
+    private function complianceGradeForRecord(ClassRecord $classRecord, int $studentId, array $rows): ?array
+    {
+        $pct = array_map(fn ($row) => $row['compliancePercentage'] ?? null, $rows);
 
-        $studentData = [[
-            'id' => $studentRow->id,
-            'scores' => $studentRow->scores
-                ->mapWithKeys(fn ($s) => [
-                    $s->class_record_assessment_id => $s->score !== null ? (float) $s->score : null,
-                ])
-                ->toArray(),
-        ]];
+        if (count(array_filter($pct, fn ($v) => $v !== null)) === 0) {
+            return null;
+        }
 
-        // Pass quarter=1 so the grader treats this as a standalone quarter (no rolling)
-        $result = $this->grader->computeFullClassRecord([
-            'quarter' => 1,
-            'gradingOption' => ['categories' => $categories],
-            'students' => $studentData,
-            'stanineLookup' => $stanine,
-            'gradingScheme' => $classRecord->gradingScheme(),
-            'previousQuarterGrades' => [],
-        ]);
+        $option = $classRecord->gradingOption;
+        $syResult = $this->grader->computeComplianceSchoolYearRemark(
+            array_values($pct),
+            $option->compliance_sy_rule ?? 'all_quarters_pass',
+            (float) ($option->compliance_pass_threshold ?? 0.75),
+            $option->compliance_pass_label ?? 'Completed',
+            $option->compliance_fail_label ?? 'Not Completed',
+        );
 
-        // Raw (untruncated) quarter GE — truncation is applied once, to the final running grade.
-        return (float) ($result['students'][0]['gradeEquivalent'] ?? 5.0);
+        return [
+            'student_id' => $studentId,
+            'class_record_id' => $classRecord->id,
+            'q1_ge' => null,
+            'q2_ge' => null,
+            'q3_ge' => null,
+            'q4_ge' => null,
+            'final_ge' => null,
+            'remarks' => $syResult['remark'],
+        ];
     }
 
     /**

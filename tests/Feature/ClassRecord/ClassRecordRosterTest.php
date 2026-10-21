@@ -435,12 +435,6 @@ class ClassRecordRosterTest extends TestCase
 
         $this->assertCount(4, array_unique($rosterRowIds));
 
-        $this->actingAs($teacher)
-            ->getJson(route('class-records.final-grades', $record))
-            ->assertOk()
-            ->assertJsonCount(1, 'students')
-            ->assertJsonPath('students.0.studentId', $studentId);
-
         $record->update(['status' => 'checked']);
         app(StudentTranscriptService::class)->computeAndSave($studentId, $schoolYear->id);
 

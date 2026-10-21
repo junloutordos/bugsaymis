@@ -7,6 +7,7 @@ use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
 use App\Services\ClassRecord\ClassRecordExcelService;
 use App\Services\ClassRecord\ClassRecordPdfService;
+use App\Services\Registrar\StudentTranscriptService;
 use Database\Seeders\StanineLookupSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -62,16 +63,15 @@ class ClassRecordGradingV2Test extends TestCase
         $this->assertSame('Good', $q2['runningAdjectival']);
     }
 
-    public function test_final_grades_tab_lists_each_final_grade_and_annual_is_q4(): void
+    public function test_transcript_lists_each_final_grade_and_annual_is_q4(): void
     {
-        $r = $this->actingAs($this->teacher())
-            ->getJson(route('class-records.final-grades', $this->record->id))->assertOk()->json();
+        $m = new \ReflectionMethod(StudentTranscriptService::class, 'computeGradeForRecord');
+        $m->setAccessible(true);
+        $row = $m->invoke(app(StudentTranscriptService::class), $this->record, $this->sid, []);
 
-        $this->assertSame('v2', $r['gradingScheme']);
-        $s = $r['students'][0];
-        $this->assertEquals([1.50, 1.75, 1.50, 1.25], [$s['q1GE'], $s['q2GE'], $s['q3GE'], $s['q4GE']]);
-        $this->assertEquals(1.25, $s['finalGE']);
-        $this->assertSame('Very Good', $s['adjectival']);
+        $this->assertEquals([1.50, 1.75, 1.50, 1.25], [$row['q1_ge'], $row['q2_ge'], $row['q3_ge'], $row['q4_ge']]);
+        $this->assertEquals(1.25, $row['final_ge']);
+        $this->assertSame('Passed', $row['remarks']);
     }
 
     public function test_pdf_html_shows_the_cumulative_columns(): void

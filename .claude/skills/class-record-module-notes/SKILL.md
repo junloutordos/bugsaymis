@@ -9,7 +9,7 @@ description: Gotchas and conventions for the Class Record module (class-records.
 - CSV import: parsed client-side via FileReader → JSON POST → `students/import` endpoint; avoids Cloudflare WAF
 - `school_year_id` FK on `class_records` → `school_years.id`; backfilled by matching `school_years.name`
 - At-risk row highlights (red/orange/amber) in `ScoreGrid.vue` based on running grade
-- Final annual grades tab: `ClassRecordFinalGradeController` — per-student Q1–Q4 GEs + annual average
+- No Final Grades tab (removed Oct 2026): under V2 (SY 2026-27+) the Q4 running grade IS the annual grade. The registrar transcript (`StudentTranscriptService`) takes quarter grades from `ClassRecordQuarterGradesService::computeAll()` so it uses each quarter's own grading option; compliance subjects (VE) store only the SY remark with `final_ge` null (out of GWA/failed count). Legacy years still average the four running grades.
 - Copy assessments from previous quarter: `ClassRecordAssessmentController` copy endpoint
 - PDF export: `ClassRecordPdfService` — A3 landscape via mPDF, stanine legend footer
 

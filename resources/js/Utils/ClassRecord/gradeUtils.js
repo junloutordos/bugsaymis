@@ -185,28 +185,6 @@ function ge2Pct(ge, stanineLookup) {
 }
 
 /**
- * Compute the final annual grade from 4 quarterly GEs.
- * Formula: simple average of all 4 quarterly GEs, truncated to 2dp (STA-9).
- * Mirrors GradeComputationService::computeFinalGrade().
- */
-export function computeFinalGrade(q1GE, q2GE, q3GE, q4GE, stanineLookup) {
-  const finalGE = truncateGrade((q1GE + q2GE + q3GE + q4GE) / 4)
-  const { adjectivalEquivalent } = lookupGradeEquivalent(
-    // Convert GE back to percentage via nearest stanine row for the lookup
-    (() => {
-      let closest = null, minDiff = Infinity
-      for (const row of stanineLookup) {
-        const diff = Math.abs(Number(row.grade_equivalent) - finalGE)
-        if (diff < minDiff) { minDiff = diff; closest = row }
-      }
-      return closest ? Number(closest.percentage) : 39
-    })(),
-    stanineLookup,
-  )
-  return { finalGE, adjectivalEquivalent }
-}
-
-/**
  * Compute one student's quarter-level compliance result — mirrors
  * GradeComputationService::computeComplianceCategory(). Reuses the same
  * weighted-sum category math as the numeric path (computeCategoryScore);
