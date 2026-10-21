@@ -1549,6 +1549,13 @@ export const menuItems = [
         roles: ["Administrator", "Faculty", "CID Chief", "OCD"],
       },
       {
+        label: "Work Substitution Plans",
+        routeName: "work-substitution-plans.index",
+        href: route("work-substitution-plans.index"),
+        icon: ClipboardDocumentListIcon,
+        roles: ["Administrator", "Faculty", "CID Chief", "OCD"],
+      },
+      {
         label: "Weekly Assessment Tracker",
         routeName: "class-records.wat.index",
         href: route("class-records.wat.index"),

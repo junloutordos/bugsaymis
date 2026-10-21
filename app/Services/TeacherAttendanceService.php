@@ -9,6 +9,8 @@ use App\Models\FacultyLoading\ClassScheduleDayAdjustment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\TeacherTapLog;
 use App\Models\User;
+use App\Models\WorkSubstitution\WorkSubstitutionPlan;
+use App\Models\WorkSubstitution\WorkSubstitutionPlanPeriod;
 use App\Services\FacultyLoading\AdjustedClassScheduleService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -121,6 +123,7 @@ class TeacherAttendanceService
             'classroom_id' => $classroom->id,
             'class_schedule_id' => $schedule->id,
             'class_schedule_day_adjustment_id' => $schedule->day_adjustment_id,
+            'work_substitution_period_id' => $schedule->work_substitution_period_id,
             'tapped_at' => $now,
             'status' => $tapStatus,
             'is_late' => $isLate,
@@ -165,7 +168,77 @@ class TeacherAttendanceService
         return $candidates
             ->map(fn (ClassSchedule $schedule) => $this->applyEffectiveTimes($schedule, $adjustedEntries, $unplacedIds))
             ->filter()
+            ->merge($this->coveredSchedules($userId, $now, $adjustedEntries, $unplacedIds))
             ->filter(fn (ClassSchedule $schedule) => $schedule->start_time <= $earlyOpen && $schedule->end_time > $nowTime)
+            ->sortBy('start_time')
+            ->values();
+    }
+
+    /**
+     * Other teachers' classes this user covers today under an approved Work Substitution Plan.
+     * They tap for the class like their own; the matched model carries the period id so the
+     * tap log records what it covered. Hand-added plan rows (no class_schedule_id) can't be tapped.
+     *
+     * @param  array<int,array{start_time:string,end_time:string,adjustment_id:int}>  $adjustedEntries
+     * @param  array<int,bool>  $unplacedIds
+     * @return Collection<int,ClassSchedule>
+     */
+    private function coveredSchedules(int $userId, Carbon $now, array $adjustedEntries, array $unplacedIds): Collection
+    {
+        $periods = WorkSubstitutionPlanPeriod::where('substitute_user_id', $userId)
+            ->whereDate('date', $now->toDateString())
+            ->whereNotNull('class_schedule_id')
+            ->whereHas('plan', fn ($q) => $q->where('status', WorkSubstitutionPlan::STATUS_APPROVED))
+            ->get();
+
+        if ($periods->isEmpty()) {
+            return collect();
+        }
+
+        $schedules = ClassSchedule::with(['subject', 'section', 'academicTerm'])
+            ->classes()
+            ->where('status', 'active')
+            ->whereIn('id', $periods->pluck('class_schedule_id'))
+            ->get()
+            ->keyBy('id');
+
+        return $periods
+            ->map(function (WorkSubstitutionPlanPeriod $period) use ($schedules, $adjustedEntries, $unplacedIds) {
+                $schedule = $schedules->get($period->class_schedule_id);
+                $schedule = $schedule ? $this->applyEffectiveTimes($schedule, $adjustedEntries, $unplacedIds) : null;
+                $schedule?->setAttribute('work_substitution_period_id', $period->id);
+
+                return $schedule;
+            })
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * A teacher's regular classes on a date with that day's effective (adjusted-day) times, in the
+     * current term. Classes bumped off a published adjusted timetable are left out.
+     *
+     * @return Collection<int,ClassSchedule>
+     */
+    public function effectiveSchedulesForDate(int $userId, Carbon $date): Collection
+    {
+        [$adjustedEntries, $unplacedIds] = $this->loadAdjustedScheduleMaps($date->toDateString());
+
+        $currentTermId = DB::table('academic_terms')
+            ->join('school_years', 'academic_terms.school_year_id', '=', 'school_years.id')
+            ->where('school_years.is_current', true)
+            ->orderByDesc('academic_terms.start_date')
+            ->value('academic_terms.id');
+
+        return ClassSchedule::with(['subject:id,name,code', 'section:id,levelid,sectionname', 'classroom:id,name,code'])
+            ->classes()
+            ->where('user_id', $userId)
+            ->where('day_of_week', $date->format('l'))
+            ->where('status', 'active')
+            ->when($currentTermId, fn ($q) => $q->where('academic_term_id', $currentTermId))
+            ->get()
+            ->map(fn (ClassSchedule $schedule) => $this->applyEffectiveTimes($schedule, $adjustedEntries, $unplacedIds))
+            ->filter()
             ->sortBy('start_time')
             ->values();
     }
@@ -333,10 +406,23 @@ class TeacherAttendanceService
             ->whereDate('tapped_at', today())
             ->whereIn('status', ['on_time', 'late'])
             ->get()
+            ->groupBy('class_schedule_id');
+
+        // Classes covered today under an approved Work Substitution Plan.
+        $coveredBy = WorkSubstitutionPlanPeriod::with('substitute:id,name')
+            ->whereDate('date', today())
+            ->whereIn('class_schedule_id', $scheduleIds)
+            ->whereHas('plan', fn ($q) => $q->where('status', WorkSubstitutionPlan::STATUS_APPROVED))
+            ->get()
             ->keyBy('class_schedule_id');
 
-        return $schedules->map(function (ClassSchedule $cs) use ($tapLogs, $now, $adjustedEntries, $unplacedIds) {
-            $tap = $tapLogs->get($cs->id);
+        return $schedules->map(function (ClassSchedule $cs) use ($tapLogs, $coveredBy, $now, $adjustedEntries, $unplacedIds) {
+            $taps = $tapLogs->get($cs->id, collect());
+            $period = $coveredBy->get($cs->id);
+            // Covered: the absent teacher's own tap wins, else the substitute's tap counts for the class.
+            $tap = $period
+                ? ($taps->firstWhere('user_id', $cs->user_id) ?? $taps->firstWhere('user_id', $period->substitute_user_id))
+                : $taps->first();
 
             if (isset($unplacedIds[$cs->id])) {
                 // Bumped off today's published adjusted timetable — this
@@ -366,6 +452,8 @@ class TeacherAttendanceService
 
             if ($tap) {
                 $displayStatus = $tap->is_late ? 'late' : 'on_time';
+            } elseif ($period) {
+                $displayStatus = 'excused';   // absent teacher is excused; the substitute is expected to tap
             } elseif ($now->lt($startTime->copy()->subMinutes(self::EARLY_WINDOW_MINUTES))) {
                 $displayStatus = 'upcoming';
             } elseif ($now->lt($endTime)) {
@@ -387,6 +475,8 @@ class TeacherAttendanceService
                 'late_minutes' => $tap?->late_minutes ?? 0,
                 'is_adjusted_day' => $isAdjustedDay,
                 'channel' => $tap?->channel,
+                'excused' => $period !== null,
+                'substitute' => $period?->substitute?->name,
             ];
         });
     }

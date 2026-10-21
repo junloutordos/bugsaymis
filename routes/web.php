@@ -3125,6 +3125,31 @@ Route::middleware(['auth'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
+| Work Substitution Plans (PSHS-00-F-HRU-34)
+|--------------------------------------------------------------------------
+| Filing needs wsp.file; every other action is gated by the plan itself (teacher, unit head,
+| covering substitute, wsp.view_all) inside the service, so substitutes and approvers need no role.
+*/
+Route::middleware(['auth'])->prefix('work-substitution-plans')->name('work-substitution-plans.')->group(function () {
+    $c = \App\Http\Controllers\WorkSubstitution\WorkSubstitutionPlanController::class;
+
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::get('/create', [$c, 'create'])->name('create');
+    Route::get('/candidates', [$c, 'candidates'])->name('candidates');
+    Route::post('/', [$c, 'store'])->name('store');
+    Route::patch('/periods/{period}/accomplished', [$c, 'accomplished'])->name('accomplished');
+    Route::get('/{plan}', [$c, 'show'])->name('show');
+    Route::get('/{plan}/edit', [$c, 'edit'])->name('edit');
+    Route::put('/{plan}', [$c, 'update'])->name('update');
+    Route::get('/{plan}/pdf', [$c, 'pdf'])->name('pdf');
+    Route::post('/{plan}/submit', [$c, 'submit'])->name('submit');
+    Route::post('/{plan}/approve', [$c, 'approve'])->name('approve');
+    Route::post('/{plan}/return', [$c, 'returnPlan'])->name('return');
+    Route::post('/{plan}/cancel', [$c, 'cancel'])->name('cancel');
+});
+
+/*
+|--------------------------------------------------------------------------
 | Authentication Routes
 |--------------------------------------------------------------------------
 */

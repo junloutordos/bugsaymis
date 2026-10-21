@@ -234,7 +234,7 @@ const records = computed(() => props.data.classRecords || [])
               class="w-14 shrink-0 text-right text-xs font-medium"
               :class="day.present ? 'text-indigo-600' : (day.is_past ? 'text-slate-500' : 'text-slate-300')"
             >
-              {{ day.present ? 'Present' : (day.is_past ? 'No tap' : '—') }}
+              {{ day.present ? 'Present' : (day.excused ? 'Excused' : (day.is_past ? 'No tap' : '—')) }}
             </span>
           </div>
         </div>
