@@ -13,6 +13,8 @@ use App\Models\ClassRecord\ClassRecordQuarter;
  */
 class ClassRecordIlaPdfService
 {
+    public const DEFAULT_TITLE = 'Independent Learning Activity';
+
     public const QUARTER_LABELS = ['', 'First', 'Second', 'Third', 'Fourth'];
 
     /**
@@ -27,9 +29,10 @@ class ClassRecordIlaPdfService
 
     public function buildPrintData(ClassRecordQuarter $quarter): array
     {
-        $dates = ClassRecordIlaDate::where('class_record_quarter_id', $quarter->id)
+        $dates = ClassRecordIlaDate::with('assessment:id,title')
+            ->where('class_record_quarter_id', $quarter->id)
             ->orderBy('date')
-            ->get(['id', 'date', 'title']);
+            ->get(['id', 'date', 'title', 'class_record_assessment_id']);
 
         // Already scoped to is_active + ordered by sequence_number, see
         // ClassRecordQuarter::students().
@@ -67,6 +70,12 @@ class ClassRecordIlaPdfService
             'recordsMap' => $recordsMap,
             'totals' => $totals,
             'chunks' => $chunks,
+            'activities' => $dates->map(fn ($d) => [
+                'date' => $d->date,
+                // Graded dates take the real assessment title (same precedence
+                // as the WAT print's Assessment column).
+                'title' => $d->assessment?->title ?: ($d->title ?: self::DEFAULT_TITLE),
+            ])->values(),
         ];
     }
 }

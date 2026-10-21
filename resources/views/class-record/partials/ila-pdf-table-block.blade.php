@@ -17,7 +17,7 @@
         <th width="{{ $numColPct }}%">#</th>
         <th width="{{ $nameColPct }}%" class="ila-th-name">Student</th>
         @foreach($chunk as $date)
-          <th width="{{ $dateColPct }}%" title="{{ $date->title ?? 'Independent Learning Activity' }}">{{ $date->date->format('n/j') }}</th>
+          <th width="{{ $dateColPct }}%" title="{{ $date->assessment?->title ?: ($date->title ?: 'Independent Learning Activity') }}">{{ $date->date->format('n/j') }}</th>
         @endforeach
         @if($isLast)
           <th width="{{ $totalColPct }}%" class="ila-th-total-c">Total C</th>

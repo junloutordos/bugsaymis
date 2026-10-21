@@ -64,6 +64,14 @@ body {
    empirically both chunks rendered on the same page with that selector. */
 .ila-block-break { page-break-before: always; }
 
+/* Activity Details — date/title list under the matrix (SWR-2026-0020), two
+   side-by-side columns like the class record footer's activity legend. */
+.ila-activities { width: 100%; margin-bottom: 2mm; }
+.ila-activities-col { width: 50%; vertical-align: top; padding-right: 6mm; }
+.ila-activities-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
+.ila-activities-table th { text-align: left; font-weight: bold; border-bottom: 1px solid #94a3b8; padding: 1px 4px 1px 0; }
+.ila-activities-table td { padding: 1px 4px 1px 0; }
+
 /* Signatories — 4-column layout (Prepared/Monitored/Reviewed/Approved),
    adapted from the WAT PDF export's 3-column signatories
    (wat-pdf-styles.blade.php) with an added "Monitored by" (HR Coordinator)
