@@ -3,9 +3,13 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -13,7 +17,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 
 /** One grade-level sheet: header image, title, table, footer image. */
-class TeachersByGradeSheet implements FromArray, WithEvents, WithTitle
+class TeachersByGradeSheet extends DefaultValueBinder implements FromArray, WithCustomValueBinder, WithEvents, WithTitle
 {
     private const COL_WIDTHS = ['A' => 6, 'B' => 36, 'C' => 44, 'D' => 40];
     private const BANNER_ROWS = 7;   // ~140px: header image scaled to the table width
@@ -21,6 +25,18 @@ class TeachersByGradeSheet implements FromArray, WithEvents, WithTitle
     private int $rowCount = 0;
 
     public function __construct(private ?array $group, private string $termLabel) {}
+
+    /** Names are admin-entered text: store every string as text so a leading "=" can never become a formula. */
+    public function bindValue(Cell $cell, mixed $value): bool
+    {
+        if (is_string($value)) {
+            $cell->setValueExplicit($value, DataType::TYPE_STRING);
+
+            return true;
+        }
+
+        return parent::bindValue($cell, $value);
+    }
 
     public function title(): string
     {
