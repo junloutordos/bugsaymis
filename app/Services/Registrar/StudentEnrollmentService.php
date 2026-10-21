@@ -2,6 +2,7 @@
 
 namespace App\Services\Registrar;
 
+use App\Support\NameCase;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentEnrollment;
 use Illuminate\Support\Facades\DB;
@@ -44,9 +45,9 @@ class StudentEnrollmentService
             $batch = $syStart + (12 - $gradeLevel) + 1;
 
             $studentId = DB::table('students')->insertGetId([
-                'lastname'        => $data['lastname'],
-                'firstname'       => $data['firstname'],
-                'middlename'      => $data['middlename'] ?? '',
+                'lastname'        => NameCase::upper($data['lastname']),
+                'firstname'       => NameCase::upper($data['firstname']),
+                'middlename'      => NameCase::upper($data['middlename'] ?? ''),
                 'birthday'        => $data['birthday'] ?? '',
                 'sex'             => $data['sex'] ?? '',
                 'birthplace'      => $data['birth_place'] ?? '',

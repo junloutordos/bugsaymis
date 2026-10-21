@@ -240,7 +240,7 @@ class ImportStudentIntake extends Command
 
         DB::transaction(function () use ($toInsert, $currentSY, $encodedByUser) {
             foreach ($toInsert as $row) {
-                $studentId = DB::table('students')->insertGetId($row['record']);
+                $studentId = DB::table('students')->insertGetId(\App\Support\NameCase::upperFields($row['record']));
 
                 StudentEnrollment::create([
                     'student_id'      => $studentId,
