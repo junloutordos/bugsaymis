@@ -40,6 +40,9 @@ Route::middleware(['auth', 'permission:lab.view|lab.request|lab.manage'])
         Route::post('/requests/{bundle}/decline', [LabRequestBundleController::class, 'decline'])->name('requests.decline');
         Route::post('/requests/{bundle}/complete', [LabRequestBundleController::class, 'complete'])->name('requests.complete');
 
+        // Safety Documents PDF of a laboratory — any lab user may read it (private S3, streamed inline).
+        Route::get('/laboratories/{profile}/safety-document', [LaboratoryController::class, 'safetyDocument'])->name('laboratories.safety-document');
+
         // ── Setup: Laboratories (rooms tagged as science labs) ──────────────────
         Route::middleware('permission:lab.manage')->group(function () {
             Route::get('/laboratories',                    [LaboratoryController::class, 'index'])->name('laboratories.index');
