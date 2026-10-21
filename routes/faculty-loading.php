@@ -386,6 +386,9 @@ Route::middleware(['web', 'auth', 'verified'])
                 Route::get('/loads/export',        [ReportController::class, 'exportLoads'])->name('loads.export');
                 Route::get('/overload-pay',        [ReportController::class, 'overloadPay'])->name('overload-pay');
                 Route::get('/overload-pay/export', [ReportController::class, 'exportOverloadPay'])->name('overload-pay.export');
+                Route::get('/teachers-by-grade',       [ReportController::class, 'teachersByGrade'])->name('teachers-by-grade');
+                Route::get('/teachers-by-grade/pdf',   [ReportController::class, 'exportTeachersByGradePdf'])->name('teachers-by-grade.pdf');
+                Route::get('/teachers-by-grade/excel', [ReportController::class, 'exportTeachersByGradeExcel'])->name('teachers-by-grade.excel');
             });
 
         // ══════════════════════════════════════════════════════════════════════
