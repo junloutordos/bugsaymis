@@ -85,8 +85,10 @@ class ActivityEvaluationSummaryService
             ->orderByDesc('created_at')
             ->get();
 
+        $speakerSummaries = $this->speakerSummariesFor($activity);
+
         if ($rows->isEmpty()) {
-            return ['type' => 'in_house', 'count' => 0, 'sections' => [], 'responses' => []];
+            return ['type' => 'in_house', 'count' => 0, 'sections' => [], 'responses' => [], 'speakers' => $speakerSummaries];
         }
 
         $builtSections = $this->buildWeightedSections($this->inHouseSectionDefinitions(), $rows);
@@ -105,6 +107,7 @@ class ActivityEvaluationSummaryService
             'count'     => $rows->count(),
             'sections'  => $builtSections,
             'responses' => $responses,
+            'speakers'  => $speakerSummaries,
         ];
     }
 
@@ -172,9 +175,7 @@ class ActivityEvaluationSummaryService
             'submitted_at'       => $r->created_at->toDateTimeString(),
         ])->values()->all();
 
-        $speakerSummaries = $activity->speakers->map(
-            fn ($speaker) => $this->buildSpeakerSummary($speaker)
-        )->values()->all();
+        $speakerSummaries = $this->speakerSummariesFor($activity);
 
         return [
             'type'      => 'training_workshop_seminar',
@@ -183,6 +184,18 @@ class ActivityEvaluationSummaryService
             'responses' => $responses,
             'speakers'  => $speakerSummaries,
         ];
+    }
+
+    /** One HRU-31 summary per speaker; empty for in-house activities without invited speakers. */
+    private function speakerSummariesFor(Activity $activity): array
+    {
+        if (! $activity->collectsSpeakerEvaluations()) {
+            return [];
+        }
+
+        return $activity->speakers->map(
+            fn ($speaker) => $this->buildSpeakerSummary($speaker)
+        )->values()->all();
     }
 
     private function buildSpeakerSummary($speaker): array
