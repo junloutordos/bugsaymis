@@ -149,8 +149,11 @@ class PayrollParserService
      * Generate downloadable CSV template for the given disbursement type(s).
      *
      * @param string|string[] $types
+     * @param array<int,array{name:string,employee_no:?string,position:?string}> $roster
+     *        When given, the template lists one pre-filled row (Name, Employee No., Position) per
+     *        employee so the cashier only types amounts; otherwise a single example row is emitted.
      */
-    public function csvTemplate(array|string $types = 'monthly_salary'): string
+    public function csvTemplate(array|string $types = 'monthly_salary', array $roster = []): string
     {
         $types = (array) $types;
 
@@ -201,7 +204,7 @@ class PayrollParserService
         };
 
         $set('Name',                         'DELA CRUZ, Juan A.');
-        $set('Employee No.',                  'pshscrc13-00123');
+        $set('Employee No.',                  'DCJ-0123');
         $set('Position',                      'Administrative Assistant II');
         $set('Salaries and Wages-Regular',    '33947.00');
         $set('PERA',                          '2000.00');
@@ -235,11 +238,23 @@ class PayrollParserService
 
         $out = fopen('php://temp', 'r+');
         fputcsv($out, $headers);
-        fputcsv($out, $example);
+        if ($roster === []) {
+            fputcsv($out, $example);
+        } else {
+            foreach ($roster as $person) {
+                $row = array_fill(0, count($headers), '');
+                foreach (['Name' => 'name', 'Employee No.' => 'employee_no', 'Position' => 'position'] as $col => $key) {
+                    if (isset($pos[$col])) $row[$pos[$col]] = (string) ($person[$key] ?? '');
+                }
+                fputcsv($out, $row);
+            }
+        }
         rewind($out);
         $content = stream_get_contents($out);
         fclose($out);
-        return $content;
+
+        // UTF-8 BOM so Excel shows Ñ etc. correctly; parseCsvData() strips it again on upload.
+        return "\xEF\xBB\xBF" . $content;
     }
 
     /**
