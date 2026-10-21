@@ -26,7 +26,7 @@ class ScmSummaryReportExcel
         $last = chr(ord('A') + count(self::COLUMNS));   // A = Grade Level, B.. = metrics
 
         $sheet->setCellValue('A1', 'SUMMARY REPORT FOR THE '.strtoupper($r['ordinal']).' SCHOLARSHIP COMMITTEE MEETING');
-        $sheet->setCellValue('A2', $r['ordinal'].' Quarter, Academic Year '.$r['school_year']['name']);
+        $sheet->setCellValue('A2', $r['ordinal'].' Quarter, Academic Year '.$r['school_year']['name'].($r['tentative'] ? ' — TENTATIVE' : ''));
         $sheet->mergeCells("A1:{$last}1");
         $sheet->mergeCells("A2:{$last}2");
         $sheet->getStyle("A1:{$last}2")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -61,9 +61,10 @@ class ScmSummaryReportExcel
             $sheet->getColumnDimension($col)->setWidth(17);
         }
 
-        if (! $r['complete']) {
-            $sheet->setCellValue('A'.($end + 2), "Based on {$r['total']['sections_counted']} of {$r['total']['sections']} sections ("
-                .($r['include_drafts'] ? 'including draft packets' : 'submitted packets only').').');
+        if ($r['tentative']) {
+            $sheet->setCellValue('A'.($end + 2), "TENTATIVE: {$r['total']['sections_final']} of {$r['total']['sections']} sections final"
+                .($r['total']['sections_draft'] ? ", {$r['total']['sections_draft']} counted from drafts" : '').'.');
+            $sheet->getStyle('A'.($end + 2))->getFont()->setBold(true)->getColor()->setRGB('8A5A00');
         }
         $sg = $r['signatories'];
         $line = $end + 4;

@@ -20,18 +20,18 @@ class SummaryReportController extends Controller
 
     public function index(Request $request)
     {
-        [$sy, $quarter, $drafts] = $this->scope($request);
+        [$sy, $quarter, $finalOnly] = $this->scope($request);
 
         return Inertia::render('SCM/SummaryReport', [
             'schoolYears' => SchoolYear::orderByDesc('start_date')->get(['id', 'name', 'is_current']),
-            'report' => $this->reports->build($sy, $quarter, $drafts),
+            'report' => $this->reports->build($sy, $quarter, $finalOnly),
         ]);
     }
 
     public function pdf(Request $request, ScmPdfService $pdf)
     {
-        [$sy, $quarter, $drafts] = $this->scope($request);
-        $bytes = $pdf->renderSummary($this->reports->build($sy, $quarter, $drafts));
+        [$sy, $quarter, $finalOnly] = $this->scope($request);
+        $bytes = $pdf->renderSummary($this->reports->build($sy, $quarter, $finalOnly));
 
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',
@@ -42,8 +42,8 @@ class SummaryReportController extends Controller
 
     public function xlsx(Request $request, ScmSummaryReportExcel $excel)
     {
-        [$sy, $quarter, $drafts] = $this->scope($request);
-        $path = $excel->build($this->reports->build($sy, $quarter, $drafts));
+        [$sy, $quarter, $finalOnly] = $this->scope($request);
+        $path = $excel->build($this->reports->build($sy, $quarter, $finalOnly));
 
         return response()->download($path, $this->filename($sy, $quarter).'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -60,7 +60,7 @@ class SummaryReportController extends Controller
         // Same test as "can see every section": the report spans sections the user may not otherwise open.
         abort_unless($this->access->visibleSectionIds($request->user(), $sy->id) === null, 403);
 
-        return [$sy, min(4, max(1, $request->integer('quarter', 1))), $request->boolean('drafts')];
+        return [$sy, min(4, max(1, $request->integer('quarter', 1))), $request->boolean('final')];
     }
 
     private function filename(SchoolYear $sy, int $quarter): string

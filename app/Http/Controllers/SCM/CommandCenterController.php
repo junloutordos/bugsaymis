@@ -23,7 +23,7 @@ class CommandCenterController extends Controller
         $quarter = min(4, max(1, $request->integer('quarter', 1)));
 
         $visible = $access->visibleSectionIds($user, $sy->id);
-        $sections = Section::where('school_year_id', $sy->id)->where('is_active', true)
+        $sections = Section::where('school_year_id', $sy->id)->where('is_active', true)->homeroom()
             ->when($visible !== null, fn ($q) => $q->whereIn('id', $visible))
             ->orderBy('levelid')->orderBy('sectionname')->get();
         $packets = ScmPacket::where('school_year_id', $sy->id)->where('quarter', $quarter)

@@ -21,8 +21,8 @@ const chip = {
   locked: ['Locked', 'bg-emerald-100 text-emerald-800'],
 }
 
-const drafts = ref(props.report.include_drafts)
-const params = computed(() => ({ school_year_id: props.report.school_year.id, quarter: props.report.quarter, drafts: drafts.value ? 1 : 0 }))
+const finalOnly = ref(props.report.final_only)
+const params = computed(() => ({ school_year_id: props.report.school_year.id, quarter: props.report.quarter, final: finalOnly.value ? 1 : 0 }))
 const cell = (v, k) => (v === null || v === undefined ? '—' : ['best', 'worst'].includes(k) ? Number(v).toFixed(2) : v)
 const missing = computed(() => props.report.coverage.filter((c) => !c.counted))
 
@@ -60,13 +60,13 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
       </div>
 
       <label class="flex items-center gap-2 text-sm text-slate-600">
-        <input v-model="drafts" type="checkbox" class="rounded border-slate-300" @change="go({ drafts: drafts ? 1 : 0 })" />
-        Include draft packets (live data, not yet submitted by the advisers)
+        <input v-model="finalOnly" type="checkbox" class="rounded border-slate-300" @change="go({ final: finalOnly ? 1 : 0 })" />
+        Final packets only (leave out drafts the advisers have not submitted yet)
       </label>
 
-      <p v-if="!report.complete" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        Based on {{ report.total.sections_counted }} of {{ report.total.sections }} sections — {{ missing.length }} not counted yet.
-        The numbers below only cover the counted sections.
+      <p v-if="report.tentative" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <span class="font-semibold">TENTATIVE</span> — {{ report.total.sections_final }} of {{ report.total.sections }} sections are final<template v-if="report.total.sections_draft">, {{ report.total.sections_draft }} counted from drafts</template><template v-if="missing.length">, {{ missing.length }} not counted</template>.
+        The numbers change as the advisers finalize their packets; the PDF and Excel are marked tentative too.
       </p>
 
       <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -82,12 +82,12 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
             <tr v-for="r in report.rows" :key="r.level" class="border-t border-slate-100">
               <td class="px-3 py-2 font-medium text-slate-800">Grade {{ r.level }}</td>
               <td v-for="c in COLUMNS" :key="c[0]" class="px-3 py-2 text-center tabular-nums">{{ cell(r[c[0]], c[0]) }}</td>
-              <td class="px-3 py-2 text-center text-xs text-slate-500">{{ r.sections_counted }} / {{ r.sections }}</td>
+              <td class="px-3 py-2 text-center text-xs text-slate-500">{{ r.sections_final }} final<template v-if="r.sections_draft"> · {{ r.sections_draft }} draft</template> / {{ r.sections }}</td>
             </tr>
             <tr class="border-t-2 border-slate-300 bg-slate-50 font-semibold">
               <td class="px-3 py-2">TOTAL</td>
               <td v-for="c in COLUMNS" :key="c[0]" class="px-3 py-2 text-center tabular-nums">{{ cell(report.total[c[0]], c[0]) }}</td>
-              <td class="px-3 py-2 text-center text-xs text-slate-500">{{ report.total.sections_counted }} / {{ report.total.sections }}</td>
+              <td class="px-3 py-2 text-center text-xs text-slate-500">{{ report.total.sections_final }} final<template v-if="report.total.sections_draft"> · {{ report.total.sections_draft }} draft</template> / {{ report.total.sections }}</td>
             </tr>
           </tbody>
         </table>

@@ -209,6 +209,12 @@ class Section extends Model
         return $query->where('is_active', true);
     }
 
+    /** Homeroom sections only: drops the pooled elective/science sections (ELEC-, SCI-), which have no advisory class. */
+    public function scopeHomeroom($query)
+    {
+        return $query->where('sectionname', 'not like', 'SCI-%')->where('sectionname', 'not like', 'ELEC-%');
+    }
+
     public function scopeForGrade($query, int $grade)
     {
         return $query->where('levelid', $grade);

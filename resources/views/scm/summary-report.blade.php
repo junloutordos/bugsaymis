@@ -15,6 +15,7 @@
     table.grid tr.total td { background-color: #eaf0f6; font-weight: bold; border-top: 0.8pt solid #1f4e79; }
     .note { font-size: 7pt; color: #52657a; margin-top: 2mm; }
     .warn { font-size: 7.5pt; color: #8a5a00; margin-top: 2mm; }
+    .tent { text-align: center; font-size: 8.5pt; font-weight: bold; color: #8a5a00; letter-spacing: 0.6pt; margin-top: 1mm; }
     table.sig { width: 100%; margin-top: 7mm; page-break-inside: avoid; }
     table.sig td { vertical-align: top; width: 50%; padding: 0 3mm 3mm 0; }
     .siglbl { font-size: 7.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.3pt; }
@@ -36,6 +37,7 @@
   <div class="title">Summary Report for the {{ $r['ordinal'] }} Scholarship Committee Meeting</div>
   <div class="rule"></div>
   <div class="sub">{{ $r['ordinal'] }} Quarter, Academic Year {{ $r['school_year']['name'] }}</div>
+  @if ($r['tentative'])<div class="tent">TENTATIVE — subject to change as the advisers' packets are finalized</div>@endif
 
   <table class="grid">
     <thead>
@@ -55,10 +57,10 @@
     </tbody>
   </table>
   <div class="note">Highest GWA is the best (lowest) general weighted average and Lowest GWA the weakest (highest) among the counted students; grades are truncated to two decimals.</div>
-  @unless ($r['complete'])
-    <div class="warn">Based on {{ $r['total']['sections_counted'] }} of {{ $r['total']['sections'] }} sections ({{ $r['include_drafts'] ? 'including draft packets' : 'submitted packets only' }}). Sections not counted:
-      {{ collect($r['coverage'])->where('counted', false)->map(fn ($c) => 'G'.$c['level'].' '.$c['section'])->implode(', ') }}.</div>
-  @endunless
+  @if ($r['tentative'])
+    <div class="warn">{{ $r['total']['sections_final'] }} of {{ $r['total']['sections'] }} sections final (submitted or later){{ $r['total']['sections_draft'] ? ', '.$r['total']['sections_draft'].' counted from drafts' : '' }}.
+      @if (! $r['complete'])Not counted: {{ collect($r['coverage'])->where('counted', false)->map(fn ($c) => 'G'.$c['level'].' '.$c['section'])->implode(', ') }}.@endif</div>
+  @endif
 
   @php($sg = $r['signatories'])
   <table class="sig">

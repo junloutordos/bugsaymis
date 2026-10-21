@@ -9,7 +9,8 @@ use App\Models\SCM\ScmPacket;
 /**
  * "Summary Report for the Scholarship Committee Meeting": one row per grade level, folded up from the advisers'
  * SCM packets of one school year and quarter. Submitted/checked/locked packets are read from their frozen snapshots
- * (so the report matches what the advisers signed); drafts are only counted when asked for, from live data.
+ * (so the report matches what the advisers signed); drafts are counted from live data unless `$finalOnly` is set, so the
+ * report can be shown while still tentative. It is `tentative` until every section has a frozen packet.
  * Sections without a counted packet are listed in `coverage` and contribute nothing to the numbers.
  */
 class ScmSummaryReportService
@@ -26,18 +27,18 @@ class ScmSummaryReportService
     ) {
     }
 
-    public function build(SchoolYear $sy, int $quarter, bool $includeDrafts = false): array
+    public function build(SchoolYear $sy, int $quarter, bool $finalOnly = false): array
     {
+        $includeDrafts = ! $finalOnly;
         $sections = Section::where('school_year_id', $sy->id)->where('is_active', true)
-            ->whereIn('levelid', self::LEVELS)
-            ->where('sectionname', 'not like', 'SCI-%')->where('sectionname', 'not like', 'ELEC-%')
+            ->whereIn('levelid', self::LEVELS)->homeroom()
             ->orderBy('levelid')->orderBy('sectionname')->get();
         $packets = ScmPacket::where('school_year_id', $sy->id)->where('quarter', $quarter)
             ->whereIn('section_id', $sections->pluck('id'))->get()->keyBy('section_id');
 
         $levels = [];
         foreach (self::LEVELS as $level) {
-            $levels[$level] = $this->emptyRow() + ['level' => $level, 'sections' => 0, 'sections_counted' => 0];
+            $levels[$level] = $this->emptyRow() + ['level' => $level, 'sections' => 0, 'sections_counted' => 0, 'sections_final' => 0, 'sections_draft' => 0];
         }
         $coverage = [];
 
@@ -56,21 +57,25 @@ class ScmSummaryReportService
 
             $this->fold($levels[$level], $this->metrics($this->packets->viewModel($packet)));
             $levels[$level]['sections_counted']++;
+            $levels[$level][$packet->status === 'draft' ? 'sections_draft' : 'sections_final']++;
         }
 
         $rows = array_values(array_map(fn (array $r) => $this->present($r), $levels));
-        $total = $this->emptyRow() + ['sections' => 0, 'sections_counted' => 0];
+        $total = $this->emptyRow() + ['sections' => 0, 'sections_counted' => 0, 'sections_final' => 0, 'sections_draft' => 0];
         foreach ($levels as $r) {
             $this->fold($total, $r);
             $total['sections'] += $r['sections'];
             $total['sections_counted'] += $r['sections_counted'];
+            $total['sections_final'] += $r['sections_final'];
+            $total['sections_draft'] += $r['sections_draft'];
         }
 
         return [
             'school_year' => ['id' => $sy->id, 'name' => $sy->name],
             'quarter' => $quarter,
             'ordinal' => self::ORDINALS[$quarter] ?? (string) $quarter,
-            'include_drafts' => $includeDrafts,
+            'final_only' => $finalOnly,
+            'tentative' => $total['sections'] === 0 || $total['sections_final'] !== $total['sections'],
             'rows' => $rows,
             'total' => $this->present($total + ['level' => null]),
             'coverage' => $coverage,

@@ -72,7 +72,11 @@ class ScmPdfService
         ]);
         $mpdf->SetHTMLHeader('<img src="'.$lh['header'].'" style="width:100%; display:block;">');
         $mpdf->SetHTMLFooter(view('scm._footer', ['lh' => $lh])->render());
-        $mpdf->SetTitle('SCM Summary Report — '.$report['ordinal'].' Quarter, S.Y. '.$report['school_year']['name']);
+        $mpdf->SetTitle('SCM Summary Report — '.$report['ordinal'].' Quarter, S.Y. '.$report['school_year']['name'].($report['tentative'] ? ' (TENTATIVE)' : ''));
+        if ($report['tentative']) {
+            $mpdf->SetWatermarkText('TENTATIVE', 0.07);
+            $mpdf->showWatermarkText = true;
+        }
         $mpdf->WriteHTML($html);
 
         return $mpdf->Output('', 'S');
