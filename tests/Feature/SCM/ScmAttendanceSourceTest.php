@@ -5,6 +5,7 @@ namespace Tests\Feature\SCM;
 use App\Models\ClassRecord\ClassRecordAttendanceDate;
 use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\HomeroomAttendance\AttendanceCutExemption;
 use App\Models\HomeroomAttendance\AttendanceDate;
 use App\Models\HomeroomAttendance\AttendanceRecord;
 use App\Models\User;
@@ -54,6 +55,18 @@ class ScmAttendanceSourceTest extends TestCase
         ]);
     }
 
+    private function exempt(string $date, ?int $grade = null): void
+    {
+        AttendanceCutExemption::create(['date' => $date, 'grade_level' => $grade, 'reason' => 'Activity day', 'created_by' => $this->teacher->id]);
+    }
+
+    /** Subject says absent, homeroom says present on $date → a suspected cut. */
+    private function suspectedCut(string $date): void
+    {
+        $this->subjectRow($date, 'absent', 'n_a');
+        $this->homeroom($date, 'present');
+    }
+
     private function forQuarter(): array
     {
         return app(ScmAttendanceSource::class)->forSection($this->section->id, [$this->sid], '2026-07-01', '2026-09-30');
@@ -90,6 +103,69 @@ class ScmAttendanceSourceTest extends TestCase
         $this->assertSame(2, $m['UCC']);
         $this->assertSame(1, $m['UA']);
         $this->assertSame(2.0, $m['points']);                              // 2×0.5 + 1×1.0
+    }
+
+    public function test_unexcused_dates_lists_the_days_behind_each_unexcused_count_per_month(): void
+    {
+        $this->makeScmClassRecord('Math 1', [$this->sid => 90]);
+        $this->subjectRow('2026-08-03', 'cut_class', 'excused');           // excused: not listed
+        $this->subjectRow('2026-08-04', 'cut_class', 'n_a');               // UCC
+        $this->subjectRow('2026-08-05', 'absent', 'n_a');                  // suspected cut (homeroom present) → UCC
+        $this->homeroom('2026-08-05', 'present');
+        $this->homeroom('2026-08-06', 'absent', 'unexcused');              // UA
+        $this->homeroom('2026-08-07', 'absent', 'excused');                // excused: not listed
+        $this->homeroom('2026-07-09', 'tardy', 'unexcused');               // UT
+        $this->homeroom('2026-07-10', 'tardy', 'n_a');                     // pending slip counts as unexcused, like the totals
+
+        $dates = app(ScmAttendanceSource::class)->unexcusedDates($this->section->id, [$this->sid], '2026-07-01', '2026-09-30');
+
+        $this->assertSame(['2026-08-04', '2026-08-05'], $dates[$this->sid.'|2026-08|UCC']);
+        $this->assertSame(['2026-08-06'], $dates[$this->sid.'|2026-08|UA']);
+        $this->assertSame(['2026-07-09', '2026-07-10'], $dates[$this->sid.'|2026-07|UT']);
+        $this->assertArrayNotHasKey($this->sid.'|2026-08|ECC', $dates);
+        $this->assertCount(3, $dates);
+    }
+
+    public function test_exemption_suppresses_a_suspected_cut_on_that_date(): void
+    {
+        $this->makeScmClassRecord('Math 1', [$this->sid => 90]);
+        $this->suspectedCut('2026-08-05');
+        $this->exempt('2026-08-05');
+
+        $this->assertSame(0, $this->forQuarter()[$this->sid]['2026-08']['UCC'] ?? 0);
+    }
+
+    public function test_grade_exemption_only_applies_to_its_grade(): void
+    {
+        $this->makeScmClassRecord('Math 1', [$this->sid => 90]);
+        $this->suspectedCut('2026-08-05');
+
+        $this->exempt('2026-08-05', 8);                                    // section is grade 7
+        $this->assertSame(1, $this->forQuarter()[$this->sid]['2026-08']['UCC']);
+
+        $this->exempt('2026-08-05', 7);
+        $this->assertSame(0, $this->forQuarter()[$this->sid]['2026-08']['UCC'] ?? 0);
+    }
+
+    public function test_exemption_never_hides_an_asserted_cut_class(): void
+    {
+        $this->makeScmClassRecord('Math 1', [$this->sid => 90]);
+        $this->subjectRow('2026-08-04', 'cut_class', 'n_a');
+        $this->exempt('2026-08-04');
+
+        $this->assertSame(1, $this->forQuarter()[$this->sid]['2026-08']['UCC']);
+    }
+
+    public function test_campus_and_grade_exemptions_on_the_same_date_do_not_duplicate_or_error(): void
+    {
+        $this->makeScmClassRecord('Math 1', [$this->sid => 90]);
+        $this->suspectedCut('2026-08-05');
+        $this->exempt('2026-08-05');
+        $this->exempt('2026-08-05', 7);
+
+        $this->assertSame(0, $this->forQuarter()[$this->sid]['2026-08']['UCC'] ?? 0);
+        $dates = app(ScmAttendanceSource::class)->unexcusedDates($this->section->id, [$this->sid], '2026-07-01', '2026-09-30');
+        $this->assertArrayNotHasKey($this->sid.'|2026-08|UCC', $dates);
     }
 
     public function test_records_outside_the_quarter_and_students_without_records_are_ignored(): void

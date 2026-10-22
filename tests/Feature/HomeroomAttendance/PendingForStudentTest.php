@@ -3,6 +3,8 @@
 namespace Tests\Feature\HomeroomAttendance;
 
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
+use App\Models\HomeroomAttendance\AttendanceCutExemption;
+use App\Models\User;
 use App\Services\HomeroomAttendance\AdmissionSlipService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\HomeroomAttendance\Concerns\BuildsHomeroomFixtures;
@@ -72,6 +74,21 @@ class PendingForStudentTest extends TestCase
         $items = app(AdmissionSlipService::class)->pendingForStudent($s->id);
 
         $this->assertSame(['cutting_suspected'], $items->pluck('infraction_type')->all());
+    }
+
+    public function test_suspected_cutting_on_an_activity_day_is_not_offered_but_the_next_day_is(): void
+    {
+        $s = $this->makeStudent();
+        $this->enrollInHomeroom($s);
+        foreach (['2026-08-14', '2026-08-17'] as $date) {
+            $this->makeHomeroomRecord($s, $date, 'present');
+            $this->makeCutClass($s, $date, 'absent');
+        }
+        AttendanceCutExemption::create(['date' => '2026-08-14', 'grade_level' => null, 'reason' => 'Activity day', 'created_by' => User::factory()->create()->id]);
+
+        $items = app(AdmissionSlipService::class)->pendingForStudent($s->id);
+
+        $this->assertSame(['2026-08-17'], $items->map(fn ($i) => substr((string) $i['date'], 0, 10))->all());
     }
 
     public function test_resolved_items_are_excluded(): void
