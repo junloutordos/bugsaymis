@@ -27,6 +27,22 @@ class AttendanceSetting extends Model
         'absence' => 1.0,
     ];
 
+    public const COMPLIANCE_REMINDERS_KEY = 'compliance_reminders';
+
+    /** Daily 5:00 PM subject-teacher reminder behaviour (the run time itself is fixed in routes/console.php). */
+    public const COMPLIANCE_REMINDERS_DEFAULT = [
+        'enabled'         => true,
+        'min_missing'     => 1,   // missing class meetings a teacher needs before the first reminder
+        'escalation_days' => 3,   // consecutive school days missing before the adviser/coordinator is told
+    ];
+
+    public static function complianceReminders(): array
+    {
+        $setting = static::where('setting_key', self::COMPLIANCE_REMINDERS_KEY)->first();
+
+        return $setting ? array_merge(self::COMPLIANCE_REMINDERS_DEFAULT, $setting->value) : self::COMPLIANCE_REMINDERS_DEFAULT;
+    }
+
     /** Current deduction points, falling back to the CIM 7.0 defaults. */
     public static function deductionPoints(): array
     {

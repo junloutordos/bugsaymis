@@ -14,7 +14,7 @@ class AttendanceReminder extends Model
 {
     protected $table = 'homeroom_attendance_reminders';
 
-    protected $fillable = ['section_id', 'teacher_id', 'sent_by', 'subjects', 'sent_at'];
+    protected $fillable = ['section_id', 'teacher_id', 'sent_by', 'source', 'channels', 'subjects', 'sent_at'];
 
     protected $casts = [
         'section_id' => 'integer',
