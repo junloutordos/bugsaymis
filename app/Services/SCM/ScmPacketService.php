@@ -74,6 +74,15 @@ class ScmPacketService
             'character_rating' => $this->behavior->characterRating($data, $ratings, $teacherRatings, (int) $rules->get('character_min_raters')),
         ];
 
+        // Cell-level Character Rating overrides (teacher cells the adviser changed or filled) join the Adjustments list.
+        $adjustments = $data['adjustments'];
+        $adjustments['character_cells'] = [];
+        foreach (array_merge($documents['character_rating']['males'], $documents['character_rating']['females']) as $row) {
+            foreach ($row['cell_adjustments'] as $a) {
+                $adjustments['character_cells'][] = $a + ['student_id' => $row['student_id'], 'name' => $row['name']];
+            }
+        }
+
         return [
             'meta' => $data['meta'] + ['rules' => $rules->all()],
             'roster' => array_map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'sex' => $s['sex'], 'scholar' => $s['scholar']], $data['students']),
@@ -81,7 +90,7 @@ class ScmPacketService
             'signatories' => $this->signatories->resolve($packet->section_id, $packet->school_year_id),
             'narratives' => $narratives,
             'ratings' => $ratings,
-            'adjustments' => $data['adjustments'],
+            'adjustments' => $adjustments,
             'context' => collect($data['students'])->mapWithKeys(fn ($s) => [$s['id'] => $s['context'] + ['guidance' => $s['guidance']]])->all(),
         ];
     }

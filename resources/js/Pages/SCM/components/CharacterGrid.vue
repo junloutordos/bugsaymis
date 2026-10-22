@@ -16,6 +16,7 @@ const grid = reactive({})
 const sources = reactive({})      // student -> trait -> 'teachers' | 'manual'
 const extras = reactive({})       // student -> trait -> raters beyond the 7 printed columns
 const byLabel = reactive({})      // student -> trait -> ['Subject — Teacher', …]
+const cellMeta = reactive({})     // student -> trait -> [{ slot, by, teacher, override }] — one per teacher cell
 const board = computed(() => props.doc.board ?? [])
 const minRaters = computed(() => props.doc.min_raters ?? 5)
 const boardDone = computed(() => board.value.filter((b) => b.status === 'complete').length)
@@ -52,6 +53,7 @@ function load() {
     sources[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].source ?? 'manual']))
     extras[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].extra ?? 0]))
     byLabel[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].by ?? []]))
+    cellMeta[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].cells ?? []]))
     summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])), summary: r.summary }
     overrides[r.student_id] = r.override ?? null
   }
@@ -133,6 +135,43 @@ async function saveOverride(reset = false) {
     ovr.busy = false
   }
 }
+// ---- teacher-cell override: change a teacher's rating, or fill a blank on their behalf -------------
+const cd = reactive({ open: false, sid: null, name: '', code: '', traitName: '', slot: '', slots: [], teacher: null, label: '', had: false, rating: 'VG', reason: '', busy: false, error: '' })
+function openCell(p, t, i) {
+  if (!props.overridable) return
+  const meta = cellMeta[p.student_id]?.[t.code]?.[i]
+  const base = { open: true, sid: p.student_id, name: p.name, code: t.code, traitName: t.name, reason: '', busy: false, error: '' }
+  if (meta) {
+    Object.assign(cd, base, { slot: meta.slot, slots: [], label: meta.by, teacher: meta.teacher, had: !!meta.override, rating: meta.override?.rating ?? meta.teacher ?? 'VG', reason: meta.override?.reason ?? '' })
+    return
+  }
+  const taken = new Set((cellMeta[p.student_id]?.[t.code] ?? []).map((c) => c.slot))
+  const slots = board.value.filter((b) => !taken.has(b.slot))
+  if (!slots.length) return
+  Object.assign(cd, base, { slot: slots[0].slot, slots, label: '', teacher: null, had: false, rating: 'VG' })
+}
+async function saveCell(remove = false) {
+  cd.busy = true
+  cd.error = ''
+  try {
+    await axios.put(route('scm.packets.ratings.cell', props.packetId), {
+      student_id: cd.sid, trait: cd.code, slot: cd.slot, rating: remove ? null : cd.rating, reason: remove ? null : cd.reason,
+    })
+    cd.open = false
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    const errs = e.response?.data?.errors
+    cd.error = errs ? Object.values(errs).flat()[0] : e.response?.data?.message || 'Could not save the change.'
+  } finally {
+    cd.busy = false
+  }
+}
+const cellTitle = (sid, code, i) => {
+  const m = cellMeta[sid]?.[code]?.[i]
+  if (!m) return isTeacher(sid, code) && props.overridable ? 'No rating from a teacher — click to fill one in' : ''
+  const o = m.override
+  return o ? `${m.by} — teacher: ${m.teacher ?? 'no rating'}; adviser set ${o.rating}: ${o.reason}` : (m.by || '')
+}
 const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓', error: 'failed — click a cell to retry' }
 </script>
 
@@ -186,9 +225,14 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
               <td class="sticky left-0 z-10 bg-white px-3 py-1.5 font-medium text-slate-800">{{ p.name }}</td>
               <template v-for="t in doc.traits" :key="t.code">
                 <td v-for="i in 7" :key="i" class="p-0.5 text-center" :class="i === 1 ? 'border-l border-slate-200' : ''">
-                  <button class="h-6 w-6 rounded text-[11px] font-semibold" :class="[cellClass[grid[p.student_id][t.code][i - 1]] || 'text-slate-300', isTeacher(p.student_id, t.code) ? 'ring-1 ring-slate-200 cursor-default' : '']"
-                    :title="isTeacher(p.student_id, t.code) ? (byLabel[p.student_id][t.code][i - 1] || '') : ''"
-                    :disabled="!editable || isTeacher(p.student_id, t.code)" @click="cycle(p.student_id, t.code, i - 1)">{{ grid[p.student_id][t.code][i - 1] || '·' }}</button>
+                  <button class="h-6 w-6 rounded text-[11px] font-semibold"
+                    :class="[cellClass[grid[p.student_id][t.code][i - 1]] || 'text-slate-300',
+                      isTeacher(p.student_id, t.code)
+                        ? (cellMeta[p.student_id][t.code][i - 1]?.override ? 'ring-2 ring-amber-400' : 'ring-1 ring-slate-200') + (overridable ? ' cursor-pointer hover:ring-indigo-400' : ' cursor-default')
+                        : '']"
+                    :title="isTeacher(p.student_id, t.code) ? cellTitle(p.student_id, t.code, i - 1) : ''"
+                    :disabled="isTeacher(p.student_id, t.code) ? !overridable : !editable"
+                    @click="isTeacher(p.student_id, t.code) ? openCell(p, t, i - 1) : cycle(p.student_id, t.code, i - 1)">{{ grid[p.student_id][t.code][i - 1] || '·' }}<span v-if="cellMeta[p.student_id][t.code][i - 1]?.override" class="text-amber-600">*</span></button>
                 </td>
                 <td class="px-1 text-center font-semibold text-slate-700">
                   {{ summaries[p.student_id].traits[t.code] || '' }}
@@ -216,7 +260,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
       </table>
     </div>
     <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. The overall rating is the most frequent rating (ties resolve E, then VG, then NI).
-      Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who) and cannot be edited here; manual cells are only used for traits no teacher has rated.</p>
+      Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who). The adviser can change one, or fill a blank on a teacher's behalf, with a reason; the teacher's own rating is never altered and a changed cell is outlined in amber with an asterisk. Manual cells are only used for traits no teacher has rated.</p>
 
     <div v-if="ovr.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="ovr.open = false">
       <div class="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">
@@ -246,6 +290,40 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
             <button type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="ovr.open = false">Cancel</button>
             <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
               :disabled="ovr.busy || !ovr.memo.trim() || !ovr.reason.trim()" @click="saveOverride(false)">Save override</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div v-if="cd.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="cd.open = false">
+      <div class="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">
+        <h3 class="text-sm font-semibold text-slate-800">{{ cd.slots.length ? 'Fill a teacher rating' : 'Change a teacher rating' }} — {{ cd.name }}</h3>
+        <p class="text-xs text-slate-500">Trait {{ cd.code }} · {{ cd.traitName }}. The teacher's own rating is not changed; yours replaces it in this packet, is marked with an asterisk, and is listed under Adjustments.</p>
+        <div v-if="cd.slots.length">
+          <label class="mb-1 block text-xs font-medium text-slate-600">On behalf of</label>
+          <select v-model="cd.slot" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option v-for="b in cd.slots" :key="b.slot" :value="b.slot">{{ b.subject }} — {{ b.rater }}</option>
+          </select>
+        </div>
+        <p v-else class="text-sm text-slate-700">{{ cd.label }} <span class="text-slate-500">· teacher's rating: <strong>{{ cd.teacher ?? 'none' }}</strong></span></p>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-600">Rating</label>
+          <div class="flex gap-4 text-sm">
+            <label v-for="r in ['E', 'VG', 'NI']" :key="r" class="flex items-center gap-1.5"><input v-model="cd.rating" type="radio" :value="r" /> {{ r }}</label>
+          </div>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-600">Reason <span class="text-red-500">*</span></label>
+          <textarea v-model="cd.reason" rows="3" maxlength="500"
+            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <p v-if="cd.error" class="text-xs text-red-600">{{ cd.error }}</p>
+        <div class="flex items-center justify-between pt-1">
+          <button v-if="cd.had" type="button" class="text-sm text-red-600 hover:underline" :disabled="cd.busy" @click="saveCell(true)">Remove change</button>
+          <span v-else></span>
+          <div class="flex gap-2">
+            <button type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="cd.open = false">Cancel</button>
+            <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              :disabled="cd.busy || !cd.reason.trim()" @click="saveCell(false)">Save</button>
           </div>
         </div>
       </div>
