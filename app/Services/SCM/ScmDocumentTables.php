@@ -237,7 +237,15 @@ class ScmDocumentTables
             return $row;
         };
 
-        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null,
+        // One alphabetical list, not split by sex. Frozen packets keep the old males/females snapshot, so merge it here.
+        $students = [...$doc['males'], ...$doc['females']];
+        usort($students, fn ($a, $b) => strcmp(mb_strtoupper($a['name']), mb_strtoupper($b['name'])));
+        foreach ($students as $i => &$student) {
+            $student['no'] = $i + 1;
+        }
+        unset($student);
+
+        return [self::table($cols, array_map($map, $students), null,
             ['SMCT subjects: '.implode(', ', $doc['smct_labels']).'. Blank = grade not yet available (INC). Comp = compliance-graded subject, excluded from SMCT and GWA.'])];
     }
 
