@@ -32,20 +32,20 @@ export default {
         heading: ['Poppins', ...defaultTheme.fontFamily.sans],
       },
       colors: {
-        // Atlas brand blue scale — overrides Tailwind's stock `indigo`.
-        // 500 = Sky Cyan (#019FE6), 600 = Wordmark Blue (#0867DB), 900 = Navy Deep (#0A2A5E),
-        // per the Atlas Brand Identity Guide. This repaints every existing `indigo-*` class
-        // (buttons, links, focus rings) app-wide without touching individual components.
+        // Atlas brand blue scale — overrides Tailwind's stock `indigo`, anchored on the 2026 logo.
+        // 500 = Logo Blue (#0088F0, the wordmark), 600 = Action Blue (#0068D6, filled buttons/links —
+        // 5.3:1 against white), 900 = Navy Deep (#0A2A5E). This repaints every existing `indigo-*`
+        // class (buttons, links, focus rings) app-wide without touching individual components.
         indigo: {
-          50: '#EFF6FF',
-          100: '#DCEEFE',
-          200: '#BFE0FD',
-          300: '#92CBFC',
-          400: '#58AEF8',
-          500: '#019FE6',
-          600: '#0867DB',
-          700: '#0552B0',
-          800: '#073E85',
+          50: '#EFF8FF',
+          100: '#D9EEFF',
+          200: '#BADFFE',
+          300: '#84C8FB',
+          400: '#3FA8F6',
+          500: '#0088F0',
+          600: '#0068D6',
+          700: '#0054B0',
+          800: '#093F87',
           900: '#0A2A5E',
         },
         success: {

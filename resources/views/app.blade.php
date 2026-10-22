@@ -8,6 +8,8 @@
         <title inertia>{{ config('app.name', 'Atlas') }}</title>
 
         <link rel="icon" type="image/png" href="/favicon.png">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <meta name="theme-color" content="#0A2A5E">
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

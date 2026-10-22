@@ -139,7 +139,7 @@ const googleLogin = () => {
         <div class="panel-form-glow" aria-hidden="true" />
         <div class="form-inner">
           <div class="lc-icon-wrap">
-            <LockClosedIcon class="lc-icon" />
+            <img src="/images/atlas-mark.png" alt="" class="lc-icon" />
           </div>
 
           <h2 class="form-title">Sign in to Atlas</h2>
@@ -186,12 +186,12 @@ const googleLogin = () => {
   --navy:      #0A2A5E;
   --navy-2:    #073E85;
   --navy-dark: #061A3D;
-  --blue:      #0867DB;
-  --cyan:      #019FE6;
+  --blue:      #0068D6;
+  --cyan:      #0088F0;
   --cyan-lt:   #92CBFC;
   --cyan-pale: #BFE0FD;
-  --orange:    #FB9002;
-  --gold:      #FDBE0E;
+  --orange:    #6FD0FF;
+  --gold:      #6FD0FF;
 
   --bg:        #ffffff;
   --bg-tint:   #F5F9FF;
@@ -210,7 +210,7 @@ const googleLogin = () => {
 
 /* ── Corner chrome ─────────── */
 .brand-mark { position: absolute; top: 32px; left: 40px; z-index: 5; line-height: 0; }
-.brand-logo { height: 27px; width: auto; }
+.brand-logo { height: 46px; width: auto; }
 
 .app-link-wrap { position: absolute; top: 26px; right: 40px; z-index: 5; }
 .app-link {
@@ -220,7 +220,7 @@ const googleLogin = () => {
   cursor: pointer; box-shadow: 0 2px 10px rgba(10,42,94,.06);
   transition: border-color .15s, color .15s, box-shadow .15s;
 }
-.app-link:hover { border-color: var(--cyan-lt); color: var(--blue); box-shadow: 0 6px 18px rgba(8,103,219,.14); }
+.app-link:hover { border-color: var(--cyan-lt); color: var(--blue); box-shadow: 0 6px 18px rgba(0,104,214,.14); }
 .app-link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .app-link-icon { width: 14px; height: 14px; }
 
@@ -265,7 +265,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 .panel-brand-glow {
   position: absolute; z-index: -2; pointer-events: none;
   width: 620px; height: 620px; right: -220px; top: -180px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(1,159,230,.22) 0%, transparent 65%);
+  background: radial-gradient(circle, rgba(0,136,240,.22) 0%, transparent 65%);
 }
 .panel-brand-dotgrid {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -287,7 +287,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 }
 .panel-form-glow {
   position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: radial-gradient(ellipse 60% 46% at 50% 32%, rgba(1,159,230,.06), transparent 70%);
+  background: radial-gradient(ellipse 60% 46% at 50% 32%, rgba(0,136,240,.06), transparent 70%);
 }
 .form-inner {
   position: relative; z-index: 1;
@@ -338,13 +338,13 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 
 /* ── Sign-in content ─────────── */
 .lc-icon-wrap {
-  width: 48px; height: 48px; border-radius: 14px;
-  background: linear-gradient(135deg, var(--blue), var(--cyan));
+  width: 56px; height: 56px; border-radius: 16px;
+  background: #fff; border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 6px 18px rgba(1,159,230,.35);
+  box-shadow: 0 8px 22px rgba(0,104,214,.16);
   margin-bottom: 24px;
 }
-.lc-icon { width: 24px; height: 24px; color: #fff; }
+.lc-icon { width: 34px; height: 34px; object-fit: contain; }
 
 .form-title { font-size: 1.45rem; font-weight: 800; color: var(--ink); letter-spacing: -.01em; margin-bottom: 6px; }
 .form-sub   { font-size: .85rem; color: var(--muted); margin-bottom: 30px; }
@@ -360,7 +360,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 .gbtn:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--cyan-lt);
-  box-shadow: 0 10px 30px rgba(8,103,219,.18);
+  box-shadow: 0 10px 30px rgba(0,104,214,.18);
 }
 .gbtn:active:not(:disabled) { transform: translateY(0); }
 .gbtn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }

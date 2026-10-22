@@ -359,7 +359,7 @@ const sidebarSearchResultCount = computed(() =>
     Skip to main content
   </a>
 
-  <div class="flex min-h-screen flex-col bg-slate-50">
+  <div class="flex min-h-screen flex-col bg-[#F4F8FC]">
     <ActingAsBanner />
     <div class="flex min-h-screen flex-1">
       <!-- Mobile backdrop -->
@@ -400,7 +400,7 @@ const sidebarSearchResultCount = computed(() =>
           title="Atlas — Centralized Management Information System"
         >
           <img v-if="railCollapsed" src="/images/atlas-mark.png" alt="Atlas" class="mx-auto h-8 w-8 shrink-0 object-contain" />
-          <img v-else src="/images/atlas-logo-full.png" alt="Atlas" class="h-7 w-auto min-w-0 object-contain" />
+          <img v-else src="/images/atlas-logo-compact.png" alt="Atlas" class="h-8 w-auto min-w-0 object-contain" />
           <!-- Close button (mobile only) -->
           <button
             ref="closeDrawerButton"

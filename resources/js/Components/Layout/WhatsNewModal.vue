@@ -86,8 +86,8 @@ function dismiss() {
             <stop offset="1" stop-color="#92CBFC" stop-opacity=".95" />
           </linearGradient>
           <radialGradient id="wn-bloom" cx=".5" cy=".5" r=".5">
-            <stop offset="0" stop-color="#019FE6" stop-opacity=".55" />
-            <stop offset="1" stop-color="#019FE6" stop-opacity="0" />
+            <stop offset="0" stop-color="#0088F0" stop-opacity=".55" />
+            <stop offset="1" stop-color="#0088F0" stop-opacity="0" />
           </radialGradient>
         </defs>
 
@@ -175,7 +175,7 @@ function dismiss() {
   min-height: 236px;
   padding: 150px 24px 24px;
   text-align: center;
-  background: linear-gradient(155deg, #061A3D 0%, #0A2A5E 45%, #073E85 78%, #0867DB 130%);
+  background: linear-gradient(155deg, #061A3D 0%, #0A2A5E 45%, #073E85 78%, #0068D6 130%);
   animation: wn-hero-in 500ms ease-out both;
 }
 .wn-hero::after {
@@ -266,13 +266,13 @@ function dismiss() {
   from { opacity: 0; transform: scale(.3) translateY(-10px); }
   to   { opacity: 1; transform: scale(1) translateY(0); }
 }
-.wn-node-outer { fill: #0867DB; stroke: #92CBFC; stroke-width: 2; }
+.wn-node-outer { fill: #0068D6; stroke: #92CBFC; stroke-width: 2; }
 .wn-node-inner { fill: #fff; }
 
 /* One ring ripple on landing, then the slow ambient pulse. */
 .wn-pulse-ring {
   fill: none;
-  stroke: #019FE6;
+  stroke: #0088F0;
   stroke-width: 1.5;
   opacity: 0;
   transform-box: fill-box;
@@ -345,7 +345,7 @@ function dismiss() {
   height: 6px;
   width: 6px;
   border-radius: 999px;
-  background: #019FE6;
+  background: #0088F0;
 }
 .wn-version {
   margin-top: 2px;

@@ -100,7 +100,7 @@ function deleteQuiz(quiz) {
           class="h-28 flex items-center justify-center"
           :style="quiz.cover_image
             ? `background-image:url(${quiz.cover_image});background-size:cover;background-position:center`
-            : 'background:linear-gradient(135deg,#0A2A5E,#019FE6)'"
+            : 'background:linear-gradient(135deg,#0A2A5E,#0088F0)'"
         >
           <QuestionMarkCircleIcon v-if="!quiz.cover_image" class="h-10 w-10 text-white/70" />
         </div>

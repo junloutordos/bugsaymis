@@ -25,7 +25,7 @@
 </head>
 <body>
 <div class="logo-bar">
-    <img src="/images/atlas-logo-full.png" alt="Atlas" class="logo-img" height="26">
+    <img src="/images/atlas-logo-compact.png" alt="Atlas" class="logo-img" height="26">
     <span class="logo-sub">Philippine Science High School – Caraga Region Campus</span>
 </div>
 <div class="card">

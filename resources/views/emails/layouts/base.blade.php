@@ -12,7 +12,7 @@
         .logo-img{height:28px;width:auto;display:inline-block}
         .logo-sub{font-size:11px;color:#64748b;display:block;margin-top:6px;letter-spacing:.02em}
         .card{background:#fff;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 10px 32px rgba(10,42,94,.10);overflow:hidden}
-        .card-header{padding:26px 28px;color:#fff;background-color:#0867DB;background-image:linear-gradient(135deg,#0A2A5E,#0867DB)}
+        .card-header{padding:26px 28px;color:#fff;background-color:#0068D6;background-image:linear-gradient(135deg,#0A2A5E,#0068D6)}
         .card-header h1{font-size:19px;font-weight:700;margin:0 0 4px;line-height:1.3;letter-spacing:-.01em}
         .card-header p{margin:0;font-size:13px;opacity:.85}
         .card-body{padding:26px 28px}
@@ -37,7 +37,7 @@
         .priority-normal{background:#e0f2fe;color:#075985}
         .priority-low{background:#f1f5f9;color:#475569}
         .callout{border-radius:8px;padding:14px 16px;margin:18px 0 4px;font-size:14px;line-height:1.55}
-        .callout-blue{background:#EFF6FF;border-left:4px solid #0867DB;color:#0A2A5E}
+        .callout-blue{background:#EFF6FF;border-left:4px solid #0068D6;color:#0A2A5E}
         .callout-green{background:#f0fdf4;border-left:4px solid #22c55e;color:#14532d}
         .callout-amber{background:#fffbeb;border-left:4px solid #f59e0b;color:#78350f}
         .callout-red{background:#fef2f2;border-left:4px solid #ef4444;color:#7f1d1d}
@@ -54,7 +54,7 @@
         .change-item{font-size:14px;color:#475569;line-height:1.55;margin:0 0 8px;padding-left:16px;position:relative}
         .change-item:last-child{margin-bottom:0}
         .change-dot-blue,.change-dot-slate{display:inline-block;width:6px;height:6px;border-radius:50%;position:absolute;left:0;top:6px}
-        .change-dot-blue{background:#0867DB}
+        .change-dot-blue{background:#0068D6}
         .change-dot-slate{background:#cbd5e1}
         .rating-grid{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
         .rating-grid th{background:#f8fafc;color:#64748b;font-weight:600;padding:8px 6px;text-align:center;border:1px solid #e2e8f0;font-size:11px;text-transform:uppercase}
@@ -64,11 +64,11 @@
         .rating-grid .overall-row{background:#f0fdf4;font-weight:700}
         .card-actions{padding:6px 28px 24px;text-align:center}
         .btn{display:inline-block;padding:12px 28px;border-radius:10px;text-decoration:none!important;font-weight:700;font-size:14px;margin:5px}
-        .btn-primary{background:#0867DB;color:#fff!important}
+        .btn-primary{background:#0068D6;color:#fff!important}
         .btn-green{background:#059669;color:#fff!important}
         .btn-red{background:#dc2626;color:#fff!important}
-        .btn-blue{background:#0867DB;color:#fff!important}
-        .btn-cyan{background:#019FE6;color:#fff!important}
+        .btn-blue{background:#0068D6;color:#fff!important}
+        .btn-cyan{background:#0088F0;color:#fff!important}
         .fallback{padding:0 28px 16px;font-size:12px;color:#94a3b8}
         .fallback a{color:#94a3b8;word-break:break-all}
         .footer{padding:18px 28px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;line-height:1.7}
@@ -86,7 +86,7 @@
 
     {{-- Masthead --}}
     <div class="logo-bar">
-        <img src="{{ $message->embed(public_path('images/atlas-logo-full.png')) }}" alt="Atlas — PSHS-CRC MIS" class="logo-img" height="28">
+        <img src="{{ $message->embed(public_path('images/atlas-logo-compact.png')) }}" alt="Atlas — PSHS-CRC MIS" class="logo-img" height="28">
         <span class="logo-sub">Philippine Science High School – Caraga Region Campus</span>
     </div>
 

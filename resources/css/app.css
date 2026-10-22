@@ -98,22 +98,22 @@
   --swal2-title-padding: 1.1em 1.4em 0;
   --swal2-html-container-padding: 0.75em 1.6em 0.3em;
   --swal2-actions-margin: 1.4em auto 0;
-  --swal2-outline: 0 0 0 3px rgba(1, 159, 230, 0.35);
-  --swal2-confirm-button-background-color: #0867DB;   /* Atlas wordmark blue */
+  --swal2-outline: 0 0 0 3px rgba(0,136,240, 0.35);
+  --swal2-confirm-button-background-color: #0068D6;   /* Atlas wordmark blue */
   --swal2-confirm-button-border-radius: 0.5rem;
-  --swal2-confirm-button-box-shadow: 0 1px 2px 0 rgba(8, 103, 219, 0.25);
+  --swal2-confirm-button-box-shadow: 0 1px 2px 0 rgba(0,104,214, 0.25);
   --swal2-cancel-button-background-color: #ffffff;    /* secondary-button look */
   --swal2-cancel-button-color: #334155;               /* slate-700 */
   --swal2-cancel-button-border-radius: 0.5rem;
   --swal2-cancel-button-box-shadow: inset 0 0 0 1px #e2e8f0, 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --swal2-deny-button-border-radius: 0.5rem;
-  --swal2-timer-progress-bar-background: rgba(8, 103, 219, 0.5);
+  --swal2-timer-progress-bar-background: rgba(0,104,214, 0.5);
   --swal2-validation-message-background: #FEF2F2;
   --swal2-validation-message-color: #B91C1C;
   --swal2-input-border: 1px solid #e2e8f0;
   --swal2-input-border-radius: 0.5rem;
-  --swal2-input-focus-border: 1px solid #019FE6;
-  --swal2-input-focus-box-shadow: 0 0 0 3px rgba(1, 159, 230, 0.25);
+  --swal2-input-focus-border: 1px solid #0088F0;
+  --swal2-input-focus-box-shadow: 0 0 0 3px rgba(0,136,240, 0.25);
 }
 
 .swal2-popup {
@@ -151,8 +151,8 @@
 .swal2-popup .swal2-icon.swal2-error { border-color: #EF4444; color: #EF4444; }
 .swal2-popup .swal2-icon.swal2-error [class^=swal2-x-mark-line] { background-color: #EF4444; }
 .swal2-popup .swal2-icon.swal2-warning { border-color: #F59E0B; color: #F59E0B; }
-.swal2-popup .swal2-icon.swal2-question { border-color: #0867DB; color: #0867DB; }
-.swal2-popup .swal2-icon.swal2-info { border-color: #019FE6; color: #019FE6; }
+.swal2-popup .swal2-icon.swal2-question { border-color: #0068D6; color: #0068D6; }
+.swal2-popup .swal2-icon.swal2-info { border-color: #0088F0; color: #0088F0; }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
