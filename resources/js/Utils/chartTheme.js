@@ -21,11 +21,11 @@ Chart.register(
 )
 
 // Brand anchor (Atlas wordmark blue = indigo-600 in tailwind.config.js)
-export const BRAND = '#0867DB'
+export const BRAND = '#0068D6'
 
 // Categorical palette — fixed slot order, never cycled. Validated (light/white
 // surface): lightness band, chroma floor, CVD worst-adjacent ΔE 21.7, all ≥3:1.
-export const CHART_COLORS = ['#0867DB', '#D97706', '#0284C7', '#E11D48', '#0D9488', '#7C3AED']
+export const CHART_COLORS = ['#0068D6', '#D97706', '#0284C7', '#E11D48', '#0D9488', '#7C3AED']
 
 // Fold-over bucket for series beyond the palette — never invent a 7th hue.
 export const OTHER = '#94A3B8'

@@ -1,30 +1,22 @@
 <template>
   <div class="atlas-loader" :class="size === 'lg' ? 'atlas-loader-lg' : ''">
-    <svg viewBox="0 0 187 240" class="atlas-loader-svg" aria-hidden="true">
-      <defs>
-        <linearGradient :id="`${uid}-fill`" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#FE9203" />
-          <stop offset="50%" stop-color="#FFA908" />
-          <stop offset="100%" stop-color="#FEBD0D" />
-        </linearGradient>
-        <linearGradient :id="`${uid}-spark`" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#FFD54F" />
-          <stop offset="100%" stop-color="#FF8F00" />
-        </linearGradient>
-      </defs>
-
+    <div class="atlas-loader-stage" aria-hidden="true">
+      <!-- Orbiting arc around the mark -->
+      <svg viewBox="0 0 100 100" class="atlas-loader-ring">
+        <defs>
+          <linearGradient :id="`${uid}-spark`" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#6FD0FF" />
+            <stop offset="100%" stop-color="#0068D6" />
+          </linearGradient>
+        </defs>
+        <circle cx="50" cy="50" r="46" pathLength="100" class="atlas-loader-outline" />
+        <circle cx="50" cy="50" r="46" pathLength="100" class="atlas-loader-orbit" :stroke="`url(#${uid}-spark)`" />
+      </svg>
       <!-- Soft glow copy behind the mark, breathing with the heartbeat -->
-      <path :d="MARK_PATH" class="atlas-loader-glow" :fill="`url(#${uid}-fill)`" />
-
-      <!-- Gradient-filled mark, softly beating -->
-      <path :d="MARK_PATH" class="atlas-loader-fill" :fill="`url(#${uid}-fill)`" />
-
-      <!-- Faint static outline so the shape always reads -->
-      <path :d="MARK_PATH" pathLength="100" class="atlas-loader-outline" />
-
-      <!-- Bright segment orbiting the outline -->
-      <path :d="MARK_PATH" pathLength="100" class="atlas-loader-orbit" :stroke="`url(#${uid}-spark)`" />
-    </svg>
+      <img src="/images/atlas-mark.png" alt="" class="atlas-loader-glow" />
+      <!-- The mark, softly beating -->
+      <img src="/images/atlas-mark.png" alt="" class="atlas-loader-fill" />
+    </div>
     <p v-if="caption" class="atlas-loader-caption">{{ caption }}<span class="atlas-loader-dots" /></p>
   </div>
 </template>
@@ -39,9 +31,6 @@ defineProps({
 })
 
 const uid = `atlas-loader-${useId()}`
-
-/** Atlas mark outline, traced from public/images/atlas-mark.png (187×240). */
-const MARK_PATH = 'M89.0 5.6 L95.0 5.1 L98.9 6.6 L101.7 10.0 L103.6 14.0 L106.1 22.0 L179.9 218.0 L181.1 222.0 L181.1 226.0 L180.6 228.0 L177.9 231.7 L174.0 233.9 L166.0 235.0 L162.0 234.4 L158.0 232.9 L156.0 231.6 L150.0 226.9 L132.0 207.0 L118.0 193.6 L112.0 189.0 L104.0 184.3 L100.0 182.9 L94.0 182.0 L88.0 182.3 L82.0 184.0 L76.0 187.1 L68.0 192.7 L62.0 198.0 L44.0 216.0 L35.0 226.0 L27.0 232.4 L23.0 234.1 L19.0 234.9 L13.0 234.1 L9.0 232.4 L7.1 230.9 L4.7 227.0 L4.4 223.0 L7.1 215.0 L77.9 27.0 L83.4 11.0 L86.1 7.3 Z'
 </script>
 
 <style>
@@ -52,20 +41,37 @@ const MARK_PATH = 'M89.0 5.6 L95.0 5.1 L98.9 6.6 L101.7 10.0 L103.6 14.0 L106.1 
   gap: 0.875rem;
 }
 
-.atlas-loader-svg {
-  width: 3.5rem;
+.atlas-loader-stage {
+  position: relative;
+  width: 4.5rem;
   height: 4.5rem;
-  overflow: visible;
 }
 
-.atlas-loader-lg .atlas-loader-svg {
-  width: 4.5rem;
+.atlas-loader-lg .atlas-loader-stage {
+  width: 5.75rem;
   height: 5.75rem;
+}
+
+.atlas-loader-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 .atlas-loader-glow,
 .atlas-loader-fill {
-  transform-origin: 50% 55%;
+  position: absolute;
+  inset: 17%;
+  width: 66%;
+  height: 66%;
+  object-fit: contain;
+}
+
+.atlas-loader-glow,
+.atlas-loader-fill {
+  transform-origin: 50% 50%;
   animation: atlas-loader-beat 1.6s ease-in-out infinite;
 }
 
@@ -78,18 +84,18 @@ const MARK_PATH = 'M89.0 5.6 L95.0 5.1 L98.9 6.6 L101.7 10.0 L103.6 14.0 L106.1 
 
 .atlas-loader-outline {
   fill: none;
-  stroke: #f8b133;
-  stroke-width: 4;
+  stroke: #0088f0;
+  stroke-width: 2;
   stroke-linecap: round;
   opacity: 0.25;
 }
 
 .atlas-loader-orbit {
   fill: none;
-  stroke-width: 7;
+  stroke-width: 3.5;
   stroke-linecap: round;
   stroke-dasharray: 26 74;
-  filter: drop-shadow(0 0 6px rgba(255, 160, 20, 0.9));
+  filter: drop-shadow(0 0 5px rgba(0, 136, 240, 0.8));
   animation: atlas-loader-orbit 1.9s linear infinite;
 }
 

@@ -669,6 +669,6 @@ function statusClass(status) {
 .dashboard-calendar :deep(.dash-calendar-facility),
 .dashboard-calendar :deep(.dash-calendar-vehicle),
 .dashboard-calendar :deep(.dash-calendar-service),
-.dashboard-calendar :deep(.dash-calendar-document) { background: #0867DB; }
+.dashboard-calendar :deep(.dash-calendar-document) { background: #0068D6; }
 .dashboard-calendar :deep(.dash-calendar-overdue) { background: #DC2626; }
 </style>

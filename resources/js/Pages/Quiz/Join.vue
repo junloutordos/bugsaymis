@@ -115,7 +115,7 @@ onMounted(() => {
 <template>
   <Head title="Join Quiz" />
 
-  <div class="min-h-screen bg-gradient-to-br from-[#0A2A5E] to-[#019FE6] text-white flex items-center justify-center px-4">
+  <div class="min-h-screen bg-gradient-to-br from-[#0A2A5E] to-[#0088F0] text-white flex items-center justify-center px-4">
     <div class="w-full max-w-sm">
       <h1 class="text-center font-heading font-bold text-2xl mb-8">Join Quiz</h1>
 

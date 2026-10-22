@@ -159,11 +159,11 @@ const facts = [
   --navy:      #0A2A5E;
   --navy-2:    #073E85;
   --navy-dark: #061A3D;
-  --blue:      #0867DB;
-  --cyan:      #019FE6;
+  --blue:      #0068D6;
+  --cyan:      #0088F0;
   --cyan-lt:   #92CBFC;
   --cyan-pale: #BFE0FD;
-  --gold:      #FDBE0E;
+  --gold:      #6FD0FF;
 
   --bg:        #ffffff;
   --bg-tint:   #F5F9FF;
@@ -196,7 +196,7 @@ const facts = [
 .panel-brand-glow {
   position: absolute; z-index: -2; pointer-events: none;
   width: 560px; height: 560px; right: -220px; top: -180px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(1,159,230,.22) 0%, transparent 65%);
+  background: radial-gradient(circle, rgba(0,136,240,.22) 0%, transparent 65%);
 }
 .panel-brand-dotgrid {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -212,7 +212,7 @@ const facts = [
   animation: fade-rise .5s ease-out both;
 }
 .brand-mark { line-height: 0; width: fit-content; }
-.brand-logo { height: 27px; width: auto; }
+.brand-logo { height: 46px; width: auto; }
 .brand-body { margin: auto 0; max-width: 400px; }
 
 .system-illustration { display: block; width: 300px; height: auto; margin-bottom: 30px; }

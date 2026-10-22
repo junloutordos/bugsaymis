@@ -19,7 +19,7 @@
         .detail .val{color:#0f172a}
         label{display:block;font-size:13px;font-weight:600;color:#374151;margin:16px 0 6px}
         textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;font-family:inherit;resize:vertical;min-height:100px;outline:none}
-        textarea:focus{border-color:#019FE6;box-shadow:0 0 0 3px rgba(1,159,230,.25)}
+        textarea:focus{border-color:#0088F0;box-shadow:0 0 0 3px rgba(0,136,240,.25)}
         button{width:100%;margin-top:12px;background:#dc2626;color:#fff;border:none;padding:12px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
         button:hover{background:#b91c1c}
         .footer{padding:14px 28px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;text-align:center}
@@ -27,7 +27,7 @@
 </head>
 <body>
 <div class="logo-bar">
-    <img src="/images/atlas-logo-full.png" alt="Atlas" class="logo-img" height="26">
+    <img src="/images/atlas-logo-compact.png" alt="Atlas" class="logo-img" height="26">
     <span class="logo-sub">Philippine Science High School – Caraga Region Campus</span>
 </div>
 <div class="card">
