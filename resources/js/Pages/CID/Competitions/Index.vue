@@ -520,6 +520,13 @@ function save() {
     preserveScroll: true,
     onSuccess: () => { modal.value = false },
   }
+  // Send only the active type's participants; the other list is a placeholder.
+  form.transform(data => {
+    const { employees, students, co_coaches, ...rest } = data
+    return data.competition_type === 'employee'
+      ? { ...rest, employees }
+      : { ...rest, students, co_coaches }
+  })
   if (form.id) {
     form.put(route('cid.competitions.update', form.id), opts)
   } else {
