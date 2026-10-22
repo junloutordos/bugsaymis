@@ -80,7 +80,7 @@ function printNow() {
             <div class="tap-ring r1"></div>
             <div class="tap-ring r2"></div>
             <div class="tap-ring r3"></div>
-            <img src="/images/atlas-mark.png" class="tap-icon" alt="" />
+            <img src="/images/atlas-mark.png?v=2" class="tap-icon" alt="" />
           </div>
           <div class="tap-caption">Tap Phone Here</div>
           <div class="tap-sub">to record attendance</div>

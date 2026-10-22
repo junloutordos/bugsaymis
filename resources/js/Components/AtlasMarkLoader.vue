@@ -13,9 +13,9 @@
         <circle cx="50" cy="50" r="46" pathLength="100" class="atlas-loader-orbit" :stroke="`url(#${uid}-spark)`" />
       </svg>
       <!-- Soft glow copy behind the mark, breathing with the heartbeat -->
-      <img src="/images/atlas-mark.png" alt="" class="atlas-loader-glow" />
+      <img src="/images/atlas-mark.png?v=2" alt="" class="atlas-loader-glow" />
       <!-- The mark, softly beating -->
-      <img src="/images/atlas-mark.png" alt="" class="atlas-loader-fill" />
+      <img src="/images/atlas-mark.png?v=2" alt="" class="atlas-loader-fill" />
     </div>
     <p v-if="caption" class="atlas-loader-caption">{{ caption }}<span class="atlas-loader-dots" /></p>
   </div>
