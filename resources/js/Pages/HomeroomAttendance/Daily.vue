@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
-import { Head, router } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
@@ -53,6 +53,9 @@ function goto() {
         </div>
         <ChevronDownIcon class="h-4 w-4 text-slate-400 transition-transform" :class="showCompliance ? 'rotate-180' : ''" />
       </button>
+      <div class="border-t border-slate-100 px-4 py-2 text-right">
+        <Link :href="route('homeroom-attendance.monitor', { section: sectionId, ...(quarter !== null ? { quarter } : {}) })" class="text-xs font-medium text-indigo-600 hover:underline">Open Subject Attendance Monitor →</Link>
+      </div>
       <div v-if="showCompliance && quarter !== null" class="border-t border-slate-100 p-4">
         <SubjectComplianceMatrix :section-id="sectionId" :quarter="quarter" />
       </div>

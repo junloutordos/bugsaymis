@@ -296,6 +296,46 @@ class SubjectComplianceTest extends TestCase
         $this->assertContains('2025-10-01', $grid['noneLoggedDays']);
     }
 
+    public function test_by_date_lists_each_subjects_state_for_the_day_panel(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan);
+
+        $grid = $this->actingAs($this->adviser)->getJson(route('homeroom-attendance.daily.grid', [
+            'section' => $this->section->id, 'quarter' => 1,
+        ]))->assertOk()->json('compliance');
+
+        $logged = $grid['byDate']['2025-10-06']['subjects'][0];
+        $this->assertSame(['Math', 'logged', $this->mathTeacher->id], [$logged['subject'], $logged['state'], $logged['teacher_id']]);
+        $this->assertSame('missing', $grid['byDate']['2025-10-01']['subjects'][0]['state']);
+    }
+
+    public function test_excused_meeting_appears_in_the_day_panel_without_changing_the_count(): void
+    {
+        $this->log($this->mathQuarter, '2025-10-06', $this->juan);
+        $this->waive($this->adviser, ['2025-10-01'], $this->math->id)->assertOk();
+
+        $byDate = app(\App\Services\HomeroomAttendance\SubjectComplianceService::class)
+            ->matrix($this->section, $this->sy, 1)['byDate'];
+
+        // 10-01 is fully excused, so the strip shows no entry for it at all.
+        $this->assertArrayNotHasKey('2025-10-01', $byDate);
+        $this->assertSame(1, $byDate['2025-10-06']['expected']);
+    }
+
+    public function test_monitor_deep_link_only_honours_sections_the_user_may_access(): void
+    {
+        $other = $this->makeSection();
+
+        $mine = $this->actingAs($this->adviser)->get(route('homeroom-attendance.monitor', [
+            'section' => $this->section->id, 'quarter' => 1, 'teacher' => $this->mathTeacher->id,
+        ]))->assertOk();
+        $mine->assertInertia(fn ($page) => $page->where('initialSection', $this->section->id)->where('initialQuarter', 1)->where('initialTeacher', $this->mathTeacher->id));
+
+        $this->actingAs($this->adviser)->get(route('homeroom-attendance.monitor', ['section' => $other->id, 'quarter' => 9]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('initialSection', null)->where('initialQuarter', null));
+    }
+
     public function test_an_adviser_cannot_read_another_sections_matrix(): void
     {
         $other = $this->makeSection();

@@ -214,6 +214,23 @@ function complianceTitle(c) {
 }
 const noneLogged = computed(() => compliance.value?.noneLoggedDays ?? [])
 
+const dayPanelDate = ref(null)
+const dayPanel = computed(() => (dayPanelDate.value ? complianceFor(dayPanelDate.value) : null))
+const STATE_ORDER = ['missing', 'pending', 'logged', 'waived']
+const STATE_LABEL = { missing: 'Not logged', pending: 'Due today', logged: 'Logged', waived: 'Excused' }
+const STATE_TONE = {
+  missing: 'bg-red-50 text-red-700',
+  pending: 'bg-slate-100 text-slate-600',
+  logged: 'bg-emerald-50 text-emerald-700',
+  waived: 'bg-amber-50 text-amber-700',
+}
+const dayGroups = computed(() => STATE_ORDER
+  .map(state => ({ state, rows: (dayPanel.value?.subjects ?? []).filter(r => r.state === state) }))
+  .filter(g => g.rows.length))
+const monitorHref = teacherId => route('homeroom-attendance.monitor', {
+  section: props.sectionId, quarter: quarter.value, ...(teacherId ? { teacher: teacherId } : {}),
+})
+
 // ── RAP cross-check (daily only) ─────────────────────────────────────────────
 
 const rapChecks = computed(() => data.value?.rapChecks ?? [])
@@ -423,11 +440,12 @@ const rangeLabel = tab => {
                 </button>
               </div>
               <div class="text-[9px] font-normal text-slate-400">{{ weekday(col.date) }}</div>
-              <div v-if="isDaily" class="mt-0.5 text-[9px] font-semibold cursor-help" :class="complianceTone(complianceFor(col.date))"
-                :title="complianceTitle(complianceFor(col.date))">
-                <template v-if="complianceFor(col.date)">{{ complianceFor(col.date).logged }}/{{ complianceFor(col.date).expected }} subj</template>
-                <template v-else>—</template>
-              </div>
+              <button v-if="isDaily && complianceFor(col.date)" type="button"
+                class="mt-0.5 text-[9px] font-semibold underline-offset-2 hover:underline" :class="complianceTone(complianceFor(col.date))"
+                :title="complianceTitle(complianceFor(col.date))" @click="dayPanelDate = col.date">
+                {{ complianceFor(col.date).logged }}/{{ complianceFor(col.date).expected }} subj
+              </button>
+              <div v-else-if="isDaily" class="mt-0.5 text-[9px] font-semibold text-slate-300" :title="complianceTitle(null)">—</div>
               <button v-if="!col.saved && !confirmedDates.has(col.date)" type="button" @click="confirmColumn(col.date)"
                 class="mt-0.5 text-[9px] font-semibold text-amber-700 underline underline-offset-2">Confirm</button>
               <div v-else-if="!col.saved" class="mt-0.5 text-[9px] font-semibold text-indigo-600">Unsaved</div>
@@ -537,6 +555,29 @@ const rangeLabel = tab => {
       <span class="font-semibold text-orange-600">CC</span> / <span class="font-semibold text-emerald-600">ECC</span> mark a subject teacher's Cut Class and
       count under <em>Cut</em>. Days Present = school days − (tardy, cut and unexcused-absence deductions), the same formula as the RAP.
     </p>
+
+    <AppModal :show="!!dayPanel" title="Subject attendance"
+      :subtitle="dayPanelDate ? `${longDate(dayPanelDate)} — ${dayPanel?.logged ?? 0}/${dayPanel?.expected ?? 0} subject teachers logged` : ''"
+      size="lg" @close="dayPanelDate = null">
+      <div v-for="g in dayGroups" :key="g.state" class="mb-4 last:mb-0">
+        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ STATE_LABEL[g.state] }} <span class="ml-1 font-normal text-slate-400">{{ g.rows.length }}</span></h4>
+        <ul class="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200/70">
+          <li v-for="(r, i) in g.rows" :key="i" class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+            <div class="min-w-0">
+              <div class="truncate font-medium text-slate-800">{{ r.subject }}</div>
+              <div class="truncate text-xs text-slate-500">{{ r.teacher }}</div>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" :class="STATE_TONE[g.state]">{{ STATE_LABEL[g.state] }}</span>
+              <Link v-if="g.state === 'missing'" :href="monitorHref(r.teacher_id)" class="text-xs font-medium text-indigo-600 hover:underline">Monitor</Link>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <div class="mt-4 flex justify-end">
+        <Link :href="monitorHref()" class="text-sm font-medium text-indigo-600 hover:underline">Open in Subject Attendance Monitor →</Link>
+      </div>
+    </AppModal>
 
     <AppModal :show="!!remarkCell" title="Remark" :subtitle="remarkCell ? `${remarkCell.student.name} — ${longDate(remarkCell.col.date)}` : ''" size="md" @close="remarkCell = null">
       <textarea v-model="remarkDraft" rows="3" maxlength="255" placeholder="Optional context (e.g. reason reported by the student)"
