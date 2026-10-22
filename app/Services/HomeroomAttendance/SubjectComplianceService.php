@@ -74,6 +74,7 @@ class SubjectComplianceService
         $byDate = [];
         $rows = [];
         $teacherSubjectMissing = [];
+        $waivedByDate = [];
 
         foreach ($subjects as $key => $subject) {
             $row = $subject + ['expected' => 0, 'logged' => 0, 'missing' => 0, 'pending' => 0, 'waived' => 0];
@@ -86,6 +87,7 @@ class SubjectComplianceService
                 if ($this->isWaived($waivers, $subject['teacher_id'], $subject['subject_id'] ?? null, $date)) {
                     $cells[$key][$date] = 'waived';
                     $row['waived']++;
+                    $waivedByDate[$date][] = $this->dayEntry($subject, 'waived');
                     continue;
                 }
 
@@ -98,8 +100,9 @@ class SubjectComplianceService
                 $row['expected']++;
                 $row[$state]++;
 
-                $byDate[$date] ??= ['expected' => 0, 'logged' => 0, 'pending' => 0, 'missing' => []];
+                $byDate[$date] ??= ['expected' => 0, 'logged' => 0, 'pending' => 0, 'missing' => [], 'subjects' => []];
                 $byDate[$date]['expected']++;
+                $byDate[$date]['subjects'][] = $this->dayEntry($subject, $state);
                 if ($state === 'logged') {
                     $byDate[$date]['logged']++;
                 } elseif ($state === 'pending') {
@@ -120,6 +123,12 @@ class SubjectComplianceService
                 ? (int) round($row['logged'] / ($row['logged'] + $row['missing']) * 100)
                 : null;
             $rows[] = $row + ['key' => $key];
+        }
+
+        foreach ($waivedByDate as $date => $entries) {
+            if (isset($byDate[$date])) {
+                array_push($byDate[$date]['subjects'], ...$entries);
+            }
         }
 
         $summary = [
@@ -149,6 +158,17 @@ class SubjectComplianceService
             'unscheduledShared' => $shared['unscheduled'],
             'lastReminded'   => $this->lastReminded($section->id),
             'waivers'        => $this->waiverList($section->id, $dates),
+        ];
+    }
+
+    /** One subject's state on a day, for the Daily page's day panel. */
+    private function dayEntry(array $subject, string $state): array
+    {
+        return [
+            'subject'    => $subject['subject_name'].(isset($subject['shared']) ? ' ('.$subject['class_label'].')' : ''),
+            'teacher'    => $subject['teacher_name'],
+            'teacher_id' => $subject['teacher_id'],
+            'state'      => $state,
         ];
     }
 

@@ -26,10 +26,13 @@ const props = defineProps({
   defaultQuarter: Number,
   canOverview: Boolean,
   reminderSettings: Object,
+  initialSection: { type: Number, default: null },
+  initialQuarter: { type: Number, default: null },
+  initialTeacher: { type: Number, default: null },
 })
 
-const sectionId = ref(String(props.sections[0]?.id ?? ''))   // section id, or 'all'
-const quarter = ref(String(props.defaultQuarter))
+const sectionId = ref(String(props.initialSection ?? props.sections[0]?.id ?? ''))   // section id, or 'all'
+const quarter = ref(String(props.initialQuarter ?? props.defaultQuarter))
 const loading = ref(true)
 const data = ref(null)          // single-section payload
 const overview = ref(null)      // all-sections payload
@@ -45,6 +48,8 @@ const quarterTabs = computed(() => props.tabs.map(t => ({ key: String(t.quarter)
 const quarterLabel = computed(() => (props.tabs.find(t => String(t.quarter) === quarter.value)?.label === 'Unassigned' ? 'Unassigned dates' : `Quarter ${quarter.value}`))
 const sectionName = computed(() => { const s = props.sections.find(x => String(x.id) === sectionId.value); return s ? `Grade ${s.level} - ${s.name}` : '' })
 
+let pendingTeacher = props.initialTeacher   // deep-link from the Daily page, opened once after first load
+
 async function load() {
   loading.value = true
   try {
@@ -58,6 +63,10 @@ async function load() {
       overview.value = null
     }
     matrixKey.value++
+    if (pendingTeacher !== null && data.value) {
+      drawerTeacher.value = teachers.value.find(t => t.teacher_id === pendingTeacher) ?? null
+      pendingTeacher = null
+    }
   } catch (err) {
     showError(err, { fallback: 'Failed to load subject attendance.' })
   } finally {

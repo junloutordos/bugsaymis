@@ -45,16 +45,24 @@ class ComplianceController extends Controller
 
     // ── GET /homeroom-attendance/monitor ───────────────────────────────────────
 
-    public function monitor()
+    public function monitor(Request $request)
     {
         [$user, $sy, $sections] = $this->shellContext();
         $ranges = $this->quarters->ranges($sy->id);
+        $quarters = $ranges->pluck('quarter')->all();
+
+        // Deep link from the Daily page: unknown or unauthorized values fall back to the defaults.
+        $wantSection = (int) $request->query('section');
+        $wantQuarter = $request->query('quarter');
 
         return Inertia::render('HomeroomAttendance/Monitor/Index', [
             'schoolYear'  => $sy->only(['id', 'name']),
             'sections'    => $this->shellSections($sections),
             'tabs'        => $this->quarters->tabs($ranges, $ranges->pluck('quarter')->all()),
-            'defaultQuarter' => $this->quarters->defaultQuarter($ranges, $ranges->pluck('quarter')->all()),
+            'defaultQuarter' => $this->quarters->defaultQuarter($ranges, $quarters),
+            'initialSection' => $sections->pluck('id')->contains($wantSection) ? $wantSection : null,
+            'initialQuarter' => is_numeric($wantQuarter) && in_array((int) $wantQuarter, $quarters, true) ? (int) $wantQuarter : null,
+            'initialTeacher' => $request->query('teacher') !== null ? (int) $request->query('teacher') : null,
             'canOverview' => $user->hasPermission('homeroom-attendance.coordinator-review') || $user->hasPermission('homeroom-attendance.admin'),
             'reminderSettings' => AttendanceSetting::complianceReminders(),
         ]);
