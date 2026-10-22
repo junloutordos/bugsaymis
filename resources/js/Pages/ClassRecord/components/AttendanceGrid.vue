@@ -6,7 +6,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
-import { ChatBubbleLeftEllipsisIcon, PlusIcon, ShieldCheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ChatBubbleLeftEllipsisIcon, ExclamationTriangleIcon, PlusIcon, ShieldCheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
 const { showError } = useErrorHandler()
@@ -107,6 +107,13 @@ function excusedStatus(studentId, dateId) {
 }
 function isResolved(studentId, dateId) {
   return excusedStatus(studentId, dateId) !== 'n_a'
+}
+// Server flags a saved Absent that homeroom contradicts (present/tardy that day, not an activity day).
+// Hidden as soon as the teacher changes the cell, so it only shows while the conflict is still unresolved.
+function hasHomeroomConflict(studentId, dateId) {
+  return effectiveStatus(studentId, dateId) === 'absent'
+    && excusedStatus(studentId, dateId) === 'n_a'
+    && cell(studentId, dateId)?.homeroom_conflict === true
 }
 function isClinicExcusedCutClass(studentId, dateId) {
   const record = cell(studentId, dateId)
@@ -545,6 +552,12 @@ function presentCountForDate(dateId) {
                     : displayedStatus(student.id, d.id)?.label))">
                 {{ displayedStatus(student.id, d.id)?.code }}
               </button>
+              <div v-if="hasHomeroomConflict(student.id, d.id)"
+                class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[8px] font-semibold text-rose-600"
+                title="Homeroom says present or tardy this day. Was this a cut, a tardy, or a mistake? Update the mark to settle it.">
+                <ExclamationTriangleIcon class="h-2.5 w-2.5" />
+                Homeroom
+              </div>
               <div v-if="excusedStatus(student.id, d.id) !== 'n_a' && !isClinicExcusedCutClass(student.id, d.id)"
                 class="mt-0.5 text-[9px] font-semibold"
                 :class="excusedStatus(student.id, d.id) === 'excused' ? 'text-emerald-600' : 'text-red-500'">

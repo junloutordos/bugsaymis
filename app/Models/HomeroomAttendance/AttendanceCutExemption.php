@@ -34,10 +34,20 @@ class AttendanceCutExemption extends Model
         });
     }
 
-    public static function forDate(string $date, int $gradeLevel): bool
+    /**
+     * Which of $dates (Y-m-d) are exempt for $gradeLevel — one query for a whole grid.
+     *
+     * @param  list<string>  $dates
+     * @return list<string>
+     */
+    public static function exemptDates(array $dates, int $gradeLevel): array
     {
-        return static::query()->whereDate('date', $date)
+        if ($dates === []) {
+            return [];
+        }
+
+        return static::query()->whereIn('date', $dates)
             ->where(fn ($q) => $q->whereNull('grade_level')->orWhere('grade_level', $gradeLevel))
-            ->exists();
+            ->pluck('date')->map(fn ($d) => $d->toDateString())->unique()->values()->all();
     }
 }

@@ -9,6 +9,7 @@ use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Services\ClassRecord\QuarterRosterSeeder;
 use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\HomeroomAttendance\AttendanceCutExemption;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
 use App\Services\ClassRecord\ClinicExcusedCutClassService;
 use App\Services\HomeroomAttendance\SubjectAttendanceSyncService;
@@ -107,6 +108,8 @@ class ClassRecordAttendanceController extends Controller
             ->orderBy('date')
             ->get(['id', 'date', 'sort_order', 'subject_id']);
 
+        $conflicts = $this->homeroomConflicts($classRecord, $dates, $quarter, $subjectId);
+
         $records = ClassRecordAttendanceRecord::whereHas('attendanceDate', fn ($sq) => $sq->where('class_record_quarter_id', $quarter->id)->where('subject_id', $subjectId)
         )
             ->get([
@@ -126,6 +129,7 @@ class ClassRecordAttendanceController extends Controller
             ->mapWithKeys(fn ($r) => [
             "{$r->class_record_student_id}_{$r->class_record_attendance_date_id}" => [
                 'id' => $r->id,
+                'homeroom_conflict' => isset($conflicts[$r->id]),
                 'status' => $r->status,
                 'excused' => $r->excused_status,
                 'resolution_source' => $r->clinic_consultation_id
@@ -142,6 +146,52 @@ class ClassRecordAttendanceController extends Controller
         ]);
 
         return response()->json(['dates' => $dates, 'records' => $records, 'subject_id' => $subjectId]);
+    }
+
+    /**
+     * Ids of this grid's records that homeroom contradicts: the subject says Absent (unresolved) while the
+     * student's homeroom for that date says Present/Tardy, on a date that is not an activity day. Read-only
+     * signal for the teacher; mirrors the "suspected cut" rule so what is badged is what would be inferred.
+     *
+     * @return array<int,true> record id => true
+     */
+    private function homeroomConflicts(ClassRecord $classRecord, $dates, ClassRecordQuarter $quarter, ?int $subjectId): array
+    {
+        $candidates = DB::table('class_record_attendance_records as car')
+            ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
+            ->join('class_record_students as crs', 'crs.id', '=', 'car.class_record_student_id')
+            ->where('cad.class_record_quarter_id', $quarter->id)
+            ->where('cad.subject_id', $subjectId)
+            ->where('car.status', 'absent')
+            ->where('car.excused_status', 'n_a')
+            ->whereNotNull('crs.student_id')
+            ->get(['car.id as car_id', 'crs.student_id', 'cad.date']);
+        if ($candidates->isEmpty()) {
+            return [];
+        }
+
+        $homeroom = DB::table('homeroom_attendance_records as har')
+            ->join('homeroom_attendance_dates as had', 'had.id', '=', 'har.homeroom_attendance_date_id')
+            ->whereIn('har.student_id', $candidates->pluck('student_id')->unique())
+            ->whereIn('had.date', $candidates->pluck('date')->unique())
+            ->whereIn('har.status', ['present', 'tardy'])
+            ->get(['har.student_id', 'had.date'])
+            ->mapWithKeys(fn ($h) => ["{$h->student_id}|".substr((string) $h->date, 0, 10) => true]);
+
+        $exempt = array_flip(AttendanceCutExemption::exemptDates(
+            $candidates->pluck('date')->map(fn ($d) => substr((string) $d, 0, 10))->unique()->values()->all(),
+            (int) $classRecord->section?->levelid,
+        ));
+
+        $out = [];
+        foreach ($candidates as $c) {
+            $date = substr((string) $c->date, 0, 10);
+            if (isset($homeroom["{$c->student_id}|{$date}"]) && ! isset($exempt[$date])) {
+                $out[$c->car_id] = true;
+            }
+        }
+
+        return $out;
     }
 
     // ── POST /class-records/{cr}/quarters/{q}/attendance/dates ────────────────
