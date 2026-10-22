@@ -50,6 +50,7 @@ class PayrollParserService
         'Reimbursement Amount'         => 'gross_earnings',
         // Deductions — General
         'Tardiness/AWOP'                                   => 'lawop',
+        'Tardiness/LAWOP'                                  => 'lawop',
         'Late/Absent/Work at Home/On Quarantine'           => 'lawop',
         'OB/Travel/Seminar with meals'                     => 'ob_travel_seminar',
         'Amount'                                           => 'total_deductions',
@@ -64,15 +65,26 @@ class PayrollParserService
         'GSIS MPL'                   => 'gsis_mpl',
         'CPL'                        => 'gsis_cpl',
         'Multi-purpose Life'         => 'gsis_mpl_lite',
+        'Multi-purpose Lite'         => 'gsis_mpl_lite',
+        'E-bike Loan'                => 'gsis_ebike_loan',
+        'GSIS Salary Loan'           => 'gsis_salary_loan',
         // HDMF / PAG-IBIG
         'EE Share'                   => 'hdmf_contribution',
         'MP2'                        => 'hdmf_mp2',
         'PAG-IBIG MPL'               => 'hdmf_multipurpose',
         'Calamity Loan'              => 'hdmf_calamity',
         'HLF'                        => 'hdmf_housing',
+        'SAFE'                       => 'hdmf_safe',
+        'Pag-IBIG Salary Loan'       => 'hdmf_salary_loan',
+        'Pag-IBIG Additional'        => 'hdmf_additional',
         // Other deductions
         'Landbank'                   => 'landbank_loan',
+        'Pisay Caraga Employees Consumers Cooperative' => 'credit_union',
         'PHIC EE Share'              => 'philhealth_contribution',
+        'PhilHealth Differential'    => 'philhealth_differential',
+        'PVP Overpayment'            => 'pvp_overpayment',
+        'WHT CNA'                    => 'wht_cna',
+        'Other Deductions'           => 'other_deductions',
         // Totals
         'Total Deductions'           => 'total_deductions',
         'Net Amount Due'             => 'net_pay',
@@ -99,10 +111,12 @@ class PayrollParserService
         'monthly_salary' => [
             'Name', 'Employee No.', 'Position',
             'Salaries and Wages-Regular', 'PERA', 'Gross Amount Earned',
-            'Tardiness/AWOP', 'BIR Withholding Tax',
-            'RLIP EE', 'Pol. Loan', 'Emergency/Cal. Loan', 'GFAL', 'CONSO LOAN', 'GSIS MPL', 'CPL', 'Multi-purpose Life',
-            'EE Share', 'MP2', 'PAG-IBIG MPL', 'Calamity Loan', 'HLF',
-            'Landbank', 'PHIC EE Share',
+            'Tardiness/LAWOP', 'BIR Withholding Tax',
+            'RLIP EE', 'Pol. Loan', 'Emergency/Cal. Loan', 'GFAL', 'CONSO LOAN', 'E-bike Loan', 'GSIS MPL', 'CPL', 'Multi-purpose Lite',
+            'EE Share', 'MP2', 'PAG-IBIG MPL', 'CALAMITY LOAN', 'SAFE', 'HLF',
+            'Pisay Caraga Employees Consumers Cooperative', 'LANDBANK', 'PHIC EE Share',
+            'GSIS Salary Loan', 'Pag-IBIG Salary Loan', 'PVP Overpayment', 'PhilHealth Differential',
+            'Pag-IBIG Additional', 'WHT CNA', 'Other Deductions',
             'Total Deductions', 'Net Amount Due', 'First Half', 'Second Half',
         ],
         'hazard_pay' => [
@@ -231,6 +245,8 @@ class PayrollParserService
         $set('Longevity Pay',                 '3000.00');
         $set('Longevity Pay Tax',             '150.00');
         $set('Others (Bonus/Incentives/CA)',  '5000.00');
+        $set('Tardiness/LAWOP',               '125.00');
+        $set('Pisay Caraga Employees Consumers Cooperative', '100.00');
         $set('Total Deductions',              '12000.00');
         $set('Net Amount Due',                '23947.00');
         $set('First Half',                    '12000.00');
@@ -322,11 +338,20 @@ class PayrollParserService
 
         $headers = array_map('trim', str_getcsv(array_shift($lines)));
 
-        // Build column index
-        $colMap = [];
+        // Build column index — headers match case- and spacing-insensitively
+        $lookup = [];
+        foreach (self::CSV_COLUMNS as $header => $field) {
+            $lookup[$this->normalizeHeader($header)] = $field;
+        }
+        $colMap  = [];
+        $bareMpl = 0;
         foreach ($headers as $idx => $h) {
-            if (isset(self::CSV_COLUMNS[$h])) {
-                $colMap[$idx] = self::CSV_COLUMNS[$h];
+            $key = $this->normalizeHeader($h);
+            // The accounting workbook labels both the GSIS and the Pag-IBIG loan just "MPL" (GSIS comes first)
+            if ($key === 'mpl') {
+                $colMap[$idx] = $bareMpl++ === 0 ? 'gsis_mpl' : 'hdmf_multipurpose';
+            } elseif (isset($lookup[$key])) {
+                $colMap[$idx] = $lookup[$key];
             }
         }
 
@@ -393,7 +418,9 @@ class PayrollParserService
                      'gsis_gfal', 'gsis_cpl', 'gsis_mpl_lite',
                      'hdmf_contribution', 'hdmf_salary_loan', 'hdmf_calamity',
                      'hdmf_housing', 'hdmf_multipurpose', 'hdmf_mp2',
-                     'landbank_loan', 'philhealth_contribution']
+                     'landbank_loan', 'philhealth_contribution', 'gsis_ebike_loan', 'hdmf_safe',
+                     'credit_union', 'pvp_overpayment', 'philhealth_differential', 'hdmf_additional',
+                     'wht_cna', 'other_deductions']
                 ));
             }
 
@@ -407,6 +434,11 @@ class PayrollParserService
         }
 
         return $items;
+    }
+
+    private function normalizeHeader(string $header): string
+    {
+        return strtolower(preg_replace('/\s+/', ' ', trim($header)));
     }
 
     private function isFooter(string $name): bool

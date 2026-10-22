@@ -72,8 +72,10 @@ watch(selectedTypes, (types) => {
 
 const isMonthly = (type) => type === 'monthly_salary'
 
+const templateSort = ref('alpha')
+
 function templateHref(type) {
-  return route('payroll.cashier.csv-template') + '?type[]=' + type
+  return route('payroll.cashier.csv-template') + '?type[]=' + type + '&sort=' + templateSort.value
 }
 
 function readFile(file) {
@@ -251,11 +253,18 @@ async function submit() {
               <DocumentArrowUpIcon class="w-4 h-4 text-indigo-500" />
               <span class="text-sm font-semibold text-slate-800">{{ typeLabel(type) }}</span>
             </div>
-            <a :href="templateHref(type)"
-               class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg
-                      text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 transition-colors whitespace-nowrap">
-              <ArrowDownTrayIcon class="w-3.5 h-3.5" /> CSV Template
-            </a>
+            <div class="flex items-center gap-2">
+              <select v-model="templateSort" aria-label="Template row order"
+                      class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="alpha">A–Z (all)</option>
+                <option value="grouped">Non-Teaching, then Teaching (A–Z)</option>
+              </select>
+              <a :href="templateHref(type)"
+                 class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg
+                        text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 transition-colors whitespace-nowrap">
+                <ArrowDownTrayIcon class="w-3.5 h-3.5" /> CSV Template
+              </a>
+            </div>
           </div>
           <p class="text-xs text-slate-500 -mt-2">
             The template lists every Plantilla employee with their <span class="font-medium text-slate-700">Employee No.</span> — rows are matched by that number, so keep it unchanged and fill in the amounts.
