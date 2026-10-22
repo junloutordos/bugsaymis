@@ -60,23 +60,40 @@ class ClassRecordMonitorController extends Controller
             // collapse to the single card a monitor should see per pairing.
             ->unique(fn ($la) => "{$la->user_id}_{$la->subject_id}_{$la->section_id}");
 
-        $recordsByPair = ClassRecord::where('school_year_id', $currentSY->id)
+        // A shared PEHM record lives under its creator's teacher_id; each co-teacher
+        // (class_record_teachers) owns their own subject on it, so it is filed under
+        // every teacher+subject+section pairing it covers.
+        $records = ClassRecord::with('coTeachers:id,class_record_id,user_id,subject_id')
+            ->where('school_year_id', $currentSY->id)
             ->where('status', '<>', 'archived')
             ->whereNotNull('subject_id')
-            ->when($facultyIds !== null, fn ($q) => $q->whereIn('teacher_id', $facultyIds))
-            ->get(['id', 'teacher_id', 'subject_id', 'section_id', 'status', 'checked_at', 'category_label'])
-            ->groupBy(fn ($r) => "{$r->teacher_id}_{$r->subject_id}_{$r->section_id}");
+            ->when($facultyIds !== null, fn ($q) => $q->where(fn ($w) => $w
+                ->whereIn('teacher_id', $facultyIds)
+                ->orWhereHas('coTeachers', fn ($c) => $c->whereIn('user_id', $facultyIds))))
+            ->get(['id', 'teacher_id', 'subject_id', 'section_id', 'status', 'checked_at', 'category_label']);
+
+        $recordsByPair = collect();
+        foreach ($records as $r) {
+            $keys = $r->coTeachers
+                ->toBase()
+                ->map(fn ($c) => "{$c->user_id}_{$c->subject_id}_{$r->section_id}")
+                ->push("{$r->teacher_id}_{$r->subject_id}_{$r->section_id}")
+                ->unique();
+            foreach ($keys as $key) {
+                $recordsByPair[$key] = ($recordsByPair[$key] ?? collect())->push($r);
+            }
+        }
 
         $approvals = app(QuarterApprovalService::class);
-        $states = $approvals->stateMap($recordsByPair->flatten());
+        $states = $approvals->stateMap($records);
         $openByRecord = ClassRecordQuarterApproval::open()
-            ->whereIn('class_record_id', $recordsByPair->flatten()->pluck('id'))->get()->groupBy('class_record_id');
+            ->whereIn('class_record_id', $records->pluck('id'))->get()->groupBy('class_record_id');
         // Display precedence when one pairing has several category records: the most advanced state wins.
         $stateRank = ['draft' => 0, 'returned' => 1, 'reopened' => 1, 'unlock_pending' => 2, 'awaiting_auh' => 3,
             'awaiting_acidaa' => 4, 'awaiting_cid' => 5, 'approved' => 6];
 
         // CIM 4.6 Character Rating completion per teacher x record x quarter (SWR-2026-0006).
-        $quarterRows = ClassRecordQuarter::whereIn('class_record_id', $recordsByPair->flatten()->pluck('id'))->get(['id', 'class_record_id', 'quarter']);
+        $quarterRows = ClassRecordQuarter::whereIn('class_record_id', $records->pluck('id'))->get(['id', 'class_record_id', 'quarter']);
         $quarterIds = $quarterRows->mapWithKeys(fn ($q) => ["{$q->class_record_id}:{$q->quarter}" => $q->id]);
         $charSubs = ClassRecordCharacterSubmission::whereIn('class_record_quarter_id', $quarterRows->pluck('id'))->get()
             ->mapWithKeys(fn ($s) => ["{$s->class_record_quarter_id}:{$s->rater_id}" => $s->status]);
