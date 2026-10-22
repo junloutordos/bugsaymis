@@ -63,6 +63,19 @@ class ScmDocumentTablesTest extends TestCase
         }
     }
 
+    public function test_grading_sheet_is_one_alphabetical_list_without_sex_headings(): void
+    {
+        $t = ScmDocumentTables::forViewModel($this->viewModel())['grading_sheet'][0];
+
+        $this->assertNotContains('sex', array_column($t['columns'], 'key'));
+        $this->assertSame([], array_filter($t['rows'], fn ($r) => isset($r['_heading'])));
+        $names = array_column($t['rows'], 'name');
+        $sorted = $names;
+        sort($sorted, SORT_STRING);
+        $this->assertSame($sorted, $names);
+        $this->assertSame(range(1, count($names)), array_column($t['rows'], 'no'));
+    }
+
     public function test_class_profile_table(): void
     {
         $t = ScmDocumentTables::forViewModel($this->viewModel())['class_profile'][0];
