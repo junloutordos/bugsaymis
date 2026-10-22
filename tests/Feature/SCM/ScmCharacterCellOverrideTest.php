@@ -1,0 +1,185 @@
+<?php
+
+namespace Tests\Feature\SCM;
+
+use App\Models\ClassRecord\ClassRecordCharacterRating as Rating;
+use App\Models\ClassRecord\ClassRecordCharacterSubmission as Submission;
+use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\SCM\ScmPacket;
+use App\Models\User;
+use App\Services\SCM\ScmDocumentTables;
+use App\Services\SCM\ScmPacketService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** The adviser can change a subject teacher's cell in the Character Rating grid, or fill a blank on their behalf. */
+class ScmCharacterCellOverrideTest extends TestCase
+{
+    use BuildsScmWorld, RefreshDatabase;
+
+    private User $adviser;
+
+    private int $a;
+
+    private ScmPacket $packet;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->buildScmWorld(7);
+        $this->addSubjectItem('MATH 1', 'math 1');
+        $this->a = $this->makeScmStudent('ALPHA', 'Al', 'M');
+        $this->enrollScm($this->a);
+        $this->adviser = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit', 'scm.packet.submit']);
+        $this->assignAdviser($this->adviser, $this->section);
+        $this->packet = $this->makeScmPacket();
+    }
+
+    /** A class record with its own teacher; the teacher rated ALPHA on every trait when $rating is given. @return array{0:int,1:User} */
+    private function teacher(string $subject, ?string $rating, bool $complete = true): array
+    {
+        $record = $this->makeScmClassRecord($subject, [$this->a => 90]);
+        $qid = ClassRecordQuarter::where('class_record_id', $record->id)->first()->id;
+        $teacher = User::find($record->teacher_id);
+        if ($rating !== null) {
+            $crs = ClassRecordStudent::where('class_record_quarter_id', $qid)->where('student_id', $this->a)->first();
+            Rating::create(['class_record_quarter_id' => $qid, 'class_record_student_id' => $crs->id, 'rater_id' => $teacher->id]
+                + array_fill_keys(['trait_a', 'trait_b', 'trait_c', 'trait_d', 'trait_e', 'trait_f', 'trait_g'], $rating));
+            Submission::updateOrCreate(['class_record_quarter_id' => $qid, 'rater_id' => $teacher->id], ['status' => $complete ? 'complete' : 'draft']);
+        }
+
+        return ["{$qid}:{$teacher->id}", $teacher];
+    }
+
+    private function setCell(string $slot, ?string $rating = 'NI', array $o = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->actingAs($this->adviser)->putJson(route('scm.packets.ratings.cell', $this->packet), array_merge([
+            'student_id' => $this->a, 'trait' => 'A', 'slot' => $slot, 'rating' => $rating, 'reason' => 'Verified against the anecdotal record',
+        ], $o));
+    }
+
+    private function row(): array
+    {
+        $doc = app(ScmPacketService::class)->buildLive($this->packet)['documents']['character_rating'];
+
+        return collect($doc['males'])->firstWhere('student_id', $this->a);
+    }
+
+    public function test_changing_a_teacher_cell_moves_the_mode_and_leaves_the_teachers_rating_alone(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'VG');
+        [$s2] = $this->teacher('English', 'VG');
+        [$s3] = $this->teacher('Filipino', 'E');
+        $this->assertSame('VG', $this->row()['traits']['A']['mode']);
+
+        $this->setCell($s1, 'E')->assertOk()->assertJson(['ok' => true]);
+        $this->setCell($s2, 'E')->assertOk();
+
+        $row = $this->row();
+        $this->assertSame('E', $row['traits']['A']['mode']);
+        $this->assertSame('VG', $row['traits']['B']['mode'], 'only trait A was adjusted');
+        $this->assertSame(['E', 'E', 'E'], array_slice($row['traits']['A']['ratings'], 0, 3));
+        $this->assertSame('VG', $row['traits']['A']['cells'][0]['teacher']);
+        $this->assertSame(2, count($row['cell_adjustments']));
+        $this->assertSame(['VG', 'VG', 'E'], Rating::orderBy('id')->pluck('trait_a')->all(), "the teachers' own sheets are untouched");
+        $this->assertDatabaseHas('audit_logs', ['action' => 'scm.adjustments.character_cell', 'auditable_id' => $this->packet->id]);
+    }
+
+    public function test_the_overall_and_counts_follow_the_adjusted_trait_modes(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'VG');
+        $this->assertSame(7, $this->row()['summary']['VG']);
+
+        $this->setCell($s1, 'NI')->assertOk();   // trait A has one rater: its mode becomes NI
+
+        $summary = $this->row()['summary'];
+        $this->assertSame(6, $summary['VG']);
+        $this->assertSame(1, $summary['NI']);
+        $this->assertSame('VG', $summary['mode']);
+    }
+
+    public function test_filling_blanks_on_behalf_of_teachers_who_have_not_rated_counts_as_raters(): void
+    {
+        $slots = [];
+        foreach (['Math 1', 'English', 'Filipino'] as $subject) {
+            [$slots[]] = $this->teacher($subject, 'VG');
+        }
+        [$draft] = $this->teacher('Science', 'NI', complete: false);   // sheet not completed: no cell consolidated
+        [$none] = $this->teacher('MAPEH', null);                        // never started
+        $this->assertFalse($this->row()['complete']);
+        $this->assertSame(3, $this->row()['raters']);
+
+        $this->setCell($draft, 'VG')->assertOk();
+        $this->setCell($none, 'VG')->assertOk();
+        foreach (['B', 'C', 'D', 'E', 'F', 'G'] as $t) {
+            $this->setCell($draft, 'VG', ['trait' => $t])->assertOk();
+            $this->setCell($none, 'VG', ['trait' => $t])->assertOk();
+        }
+
+        $row = $this->row();
+        $this->assertSame(5, $row['raters']);
+        $this->assertTrue($row['complete'], 'five raters per trait, two of them filled by the adviser');
+        $filled = collect($row['traits']['A']['cells'])->firstWhere('slot', $draft);
+        $this->assertNull($filled['teacher'], 'a filled cell has no teacher rating');
+        $this->assertSame('VG', $filled['override']['rating']);
+        $this->assertStringContainsString('Science', $filled['by']);
+    }
+
+    public function test_removing_the_change_restores_the_teachers_rating(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'VG');
+        $this->setCell($s1, 'NI')->assertOk();
+        $this->assertSame('NI', $this->row()['traits']['A']['mode']);
+
+        $this->setCell($s1, null, ['reason' => null])->assertOk();
+
+        $this->assertSame('VG', $this->row()['traits']['A']['mode']);
+        $this->assertSame([], $this->row()['cell_adjustments']);
+    }
+
+    public function test_it_validates_reason_slot_and_that_a_teacher_rated_the_trait(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'VG');
+        [$unrated] = $this->teacher('English', null);
+
+        $this->setCell($s1, 'E', ['reason' => ' '])->assertStatus(422)->assertJsonValidationErrors('reason');
+        $this->setCell('999:999', 'E')->assertStatus(422)->assertJsonValidationErrors('slot');
+        $this->setCell($s1, 'XX')->assertStatus(422);
+        $this->setCell($s1, 'E', ['trait' => 'Z'])->assertStatus(422)->assertJsonValidationErrors('trait');
+
+        // a trait no teacher has rated is edited in the manual grid, not through teacher cells
+        \App\Models\ClassRecord\ClassRecordCharacterRating::query()->delete();
+        $this->setCell($unrated, 'E')->assertStatus(422)->assertJsonValidationErrors('trait');
+    }
+
+    public function test_only_the_adviser_or_a_section_owner_can_adjust_and_never_a_frozen_packet(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'VG');
+        $other = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit']);
+        $this->actingAs($other)->putJson(route('scm.packets.ratings.cell', $this->packet), [
+            'student_id' => $this->a, 'trait' => 'A', 'slot' => $s1, 'rating' => 'E', 'reason' => 'x',
+        ])->assertForbidden();
+
+        $this->setCell($s1, 'E')->assertOk();
+        app(ScmPacketService::class)->submit($this->packet, $this->adviser->id);
+        $this->setCell($s1, 'NI')->assertStatus(422);
+        $this->assertSame('E', $this->packet->fresh()->snapshot['documents']['character_rating']['males'][0]['traits']['A']['mode']);
+    }
+
+    public function test_the_printed_table_marks_the_cell_and_footnotes_the_reason(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'VG');
+        $this->setCell($s1, 'NI')->assertOk();
+
+        $vm = app(ScmPacketService::class)->buildLive($this->packet);
+        $tables = json_encode(ScmDocumentTables::build('character_rating', $vm['documents']['character_rating'], $vm['meta']));
+
+        $this->assertStringContainsString('NI*', $tables);
+        $this->assertStringContainsString('Verified against the anecdotal record', $tables);
+        $this->assertStringContainsString('the teacher rated VG', $tables);
+        $this->assertSame('NI', $vm['adjustments']['character_cells'][0]['rating']);
+        $this->assertSame('VG', $vm['adjustments']['character_cells'][0]['teacher']);
+        $this->assertSame('ALPHA', explode(',', $vm['adjustments']['character_cells'][0]['name'])[0]);
+    }
+}

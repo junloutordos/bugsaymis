@@ -94,6 +94,7 @@ class BehaviorDocuments
             $modes = [];
             $complete = true;
             $sourced = false;
+            $cellAdjustments = [];
             foreach (self::TRAITS as $t) {
                 $code = $t['code'];
                 $fromTeachers = array_values($teacher['ratings'][$s['id']][$code] ?? []);
@@ -101,8 +102,17 @@ class BehaviorDocuments
                     $sourced = true;
                     $cells = array_pad(array_slice($fromTeachers, 0, 7), 7, null);
                     $summary = $this->c->characterTraitSummary($fromTeachers);
+                    $traitCells = $teacher['cells'][$s['id']][$code] ?? [];
                     $byTrait[$code] = ['ratings' => $cells, 'source' => 'teachers', 'raters' => count($fromTeachers),
-                        'extra' => max(0, count($fromTeachers) - 7), 'by' => array_slice($teacher['by'][$s['id']][$code] ?? [], 0, 7)] + $summary;
+                        'extra' => max(0, count($fromTeachers) - 7), 'by' => array_slice($teacher['by'][$s['id']][$code] ?? [], 0, 7),
+                        'cells' => array_slice($traitCells, 0, 7)] + $summary;
+                    // The adviser's cell overrides (teacher's own value kept for the footnote and the Adjustments list).
+                    foreach ($traitCells as $i => $cell) {
+                        if (! empty($cell['override'])) {
+                            $cellAdjustments[] = ['trait' => $code, 'index' => $i + 1, 'slot' => $cell['slot'], 'by' => $cell['by'], 'teacher' => $cell['teacher'],
+                                'rating' => $cell['override']['rating'], 'reason' => $cell['override']['reason']];
+                        }
+                    }
                     $complete = $complete && count($fromTeachers) >= $minRaters;
                 } else {
                     $cells = array_pad(array_slice($ratings[$s['id']][$code] ?? [], 0, 7), 7, null);
@@ -122,6 +132,7 @@ class BehaviorDocuments
                 'student_id' => $s['id'], 'no' => count($rows[$s['sex']]) + 1, 'name' => $s['name'],
                 'traits' => $byTrait, 'summary' => $overall, 'complete' => $complete,
                 'override' => $override ? ['rating' => $override['rating'], 'memo_ref' => $override['memo_ref'], 'reason' => $override['reason']] : null,
+                'cell_adjustments' => $cellAdjustments,
                 'source' => $sourced ? 'teachers' : 'manual',
                 'raters' => (int) ($teacher['raters'][$s['id']] ?? 0),
             ];

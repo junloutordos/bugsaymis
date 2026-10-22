@@ -36,7 +36,8 @@ const caseAdj = computed(() => props.adjustments.cases ?? [])
 const profileAdj = computed(() => props.adjustments.profile ?? [])
 const reasonAdj = computed(() => props.adjustments.reasons ?? [])
 const characterAdj = computed(() => props.adjustments.character ?? [])
-const count = computed(() => attendanceAdj.value.length + caseAdj.value.length + profileAdj.value.length + reasonAdj.value.length + characterAdj.value.length)
+const cellAdj = computed(() => props.adjustments.character_cells ?? [])
+const count = computed(() => attendanceAdj.value.length + caseAdj.value.length + profileAdj.value.length + reasonAdj.value.length + characterAdj.value.length + cellAdj.value.length)
 const monthLabel = (ym) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'long' })
 const dateLabel = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 const pretty = (s) => s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ')
@@ -206,6 +207,15 @@ async function removeCase(c) {
           <tbody>
             <tr v-for="c in characterAdj" :key="c.student_id" class="border-t border-slate-100">
               <td class="px-2 py-1.5">{{ c.name }}</td><td class="px-2 py-1.5 font-semibold">{{ c.rating }}</td><td class="px-2 py-1.5">{{ c.memo_ref }}</td><td class="px-2 py-1.5 text-slate-600">{{ c.reason }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-if="cellAdj.length" class="w-full text-sm">
+          <thead><tr><th v-for="h in ['Student', 'Trait', 'Teacher', 'Teacher rated', 'Set to', 'Reason']" :key="h" :class="[head, 'px-2 py-2 text-left']">{{ h }}</th></tr></thead>
+          <tbody>
+            <tr v-for="c in cellAdj" :key="`${c.student_id}-${c.trait}-${c.slot}`" class="border-t border-slate-100">
+              <td class="px-2 py-1.5">{{ c.name }}</td><td class="px-2 py-1.5">{{ c.trait }}</td><td class="px-2 py-1.5">{{ c.by }}</td>
+              <td class="px-2 py-1.5">{{ c.teacher ?? 'none' }}</td><td class="px-2 py-1.5 font-semibold">{{ c.rating }}</td><td class="px-2 py-1.5 text-slate-600">{{ c.reason }}</td>
             </tr>
           </tbody>
         </table>

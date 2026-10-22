@@ -60,10 +60,12 @@ class CharacterRatingController extends Controller
             $map[$r->student_id][$r->trait] ??= array_fill(0, 7, null);
             $map[$r->student_id][$r->trait][$r->indicator - 1] = $r->rating;
         }
+        // Include the teachers' ratings (and the adviser's cell overrides) so teacher-sourced traits keep their mode.
+        $teacher = $this->source->forSection($packet->section_id, $packet->school_year_id, $packet->quarter, [(int) $data['student_id']]);
         $row = $this->behavior->characterRating([
             'students' => [['id' => $data['student_id'], 'sex' => 'M', 'name' => '']],
             'character_overrides' => $this->overrides->characterOverrides($packet->school_year_id, $packet->quarter, [(int) $data['student_id']]),
-        ], $map)['males'][0];
+        ], $map, $teacher)['males'][0];
 
         return response()->json(['ok' => true, 'traits' => $row['traits'], 'summary' => $row['summary'], 'complete' => $row['complete']]);
     }
@@ -84,6 +86,27 @@ class CharacterRatingController extends Controller
         ]);
 
         $this->overrides->saveCharacterOverall($packet, (int) $data['student_id'], $data['rating'], $data['memo_ref'] ?? null, $data['reason'] ?? null, $request->user()->id);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * The adviser changes — or, where the teacher has not rated, fills — one teacher's cell in a trait. The teacher's own
+     * rating is untouched. A reason is required; a null rating removes the override.
+     */
+    public function cell(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->access->canOverrideSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_if($packet->isFrozen(), 422, 'This packet is frozen and can no longer be adjusted.');
+        $data = $request->validate([
+            'student_id' => ['required', 'integer'],
+            'trait' => ['required', 'string', 'size:1'],
+            'slot' => ['required', 'string', 'regex:/^\d+:\d+$/'],
+            'rating' => ['present', 'nullable', Rule::in(ScmOverrideService::CHARACTER_RATINGS)],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->overrides->saveCharacterCell($packet, (int) $data['student_id'], $data['trait'], $data['slot'], $data['rating'], $data['reason'] ?? null, $request->user()->id);
 
         return response()->json(['ok' => true]);
     }

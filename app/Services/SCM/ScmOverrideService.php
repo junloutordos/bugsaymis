@@ -5,12 +5,14 @@ namespace App\Services\SCM;
 use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\HomeroomAttendance\AttendanceSetting;
 use App\Models\SCM\ScmAttendanceOverride;
+use App\Models\SCM\ScmCharacterCellOverride;
 use App\Models\SCM\ScmCharacterOverride;
 use App\Models\SCM\ScmManualCase;
 use App\Models\SCM\ScmPacket;
 use App\Models\SCM\ScmReasonOverride;
 use App\Models\SCM\ScmStudentOverride;
 use App\Services\AuditLogger;
+use App\Services\SCM\Documents\BehaviorDocuments;
 use App\Services\HomeroomAttendance\RosterService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -40,6 +42,7 @@ class ScmOverrideService
     public function __construct(
         private RosterService $roster,
         private ScmAttendanceSource $attendance,
+        private ScmCharacterRatingSource $characterSource,
     ) {
     }
 
@@ -292,6 +295,51 @@ class ScmOverrideService
                 'user_id' => $userId, 'action' => 'scm.adjustments.character_overall',
                 'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
                 'new_values' => ['student_id' => $studentId, 'rating' => $rating, 'memo_ref' => $memoRef, 'reason' => $reason],
+            ]);
+        });
+    }
+
+    /**
+     * The adviser sets (or removes, with a null rating) ONE teacher's cell in a scholar's trait. The teacher's own
+     * rating is never touched. $slot is the teacher's column ("{class_record_quarter_id}:{rater_id}") from the
+     * Character Rating board; a teacher with no rating for the trait yet is filled on their behalf. Only offered where
+     * a teacher already rated the trait — manual-grid traits are edited in the grid itself.
+     */
+    public function saveCharacterCell(ScmPacket $p, int $studentId, string $trait, string $slot, ?string $rating, ?string $reason, int $userId): void
+    {
+        if (! in_array($studentId, $this->rosterIds($p), true)) {
+            throw ValidationException::withMessages(['student_id' => 'That student is not on this section\'s roster.']);
+        }
+        if (! in_array($trait, array_column(BehaviorDocuments::TRAITS, 'code'), true)) {
+            throw ValidationException::withMessages(['trait' => 'Unknown trait.']);
+        }
+        if ($rating !== null && ! in_array($rating, self::CHARACTER_RATINGS, true)) {
+            throw ValidationException::withMessages(['rating' => 'The rating must be E, VG or NI.']);
+        }
+        $reason = trim((string) $reason);
+        if ($rating !== null && $reason === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason for the change is required.']);
+        }
+
+        $source = $this->characterSource->forSection($p->section_id, $p->school_year_id, $p->quarter, [$studentId]);
+        if (! in_array($slot, array_column($source['board'], 'slot'), true)) {
+            throw ValidationException::withMessages(['slot' => 'That teacher is not on this packet\'s Character Rating board.']);
+        }
+        if ($rating !== null && empty($source['cells'][$studentId][$trait])) {
+            throw ValidationException::withMessages(['trait' => 'No subject teacher has rated this trait yet — edit the manual cells instead.']);
+        }
+
+        [$crqId, $raterId] = array_map('intval', explode(':', $slot));
+        DB::transaction(function () use ($p, $studentId, $trait, $crqId, $raterId, $slot, $rating, $reason, $userId) {
+            $key = ['school_year_id' => $p->school_year_id, 'quarter' => $p->quarter, 'student_id' => $studentId, 'trait' => $trait,
+                'class_record_quarter_id' => $crqId, 'rater_id' => $raterId];
+            $rating === null
+                ? ScmCharacterCellOverride::where($key)->delete()
+                : ScmCharacterCellOverride::updateOrCreate($key, ['rating' => $rating, 'reason' => $reason, 'updated_by' => $userId]);
+            AuditLogger::log([
+                'user_id' => $userId, 'action' => 'scm.adjustments.character_cell',
+                'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
+                'new_values' => ['student_id' => $studentId, 'trait' => $trait, 'slot' => $slot, 'rating' => $rating, 'reason' => $reason],
             ]);
         });
     }

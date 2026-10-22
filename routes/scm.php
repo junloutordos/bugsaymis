@@ -53,6 +53,7 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
         Route::put('/packets/{packet}/adjustments/profile', [AdjustmentController::class, 'profile'])->name('packets.adjustments.profile');
         Route::put('/packets/{packet}/adjustments/reasons', [AdjustmentController::class, 'reasons'])->name('packets.adjustments.reasons');
         Route::put('/packets/{packet}/character-ratings/overall', [CharacterRatingController::class, 'overall'])->name('packets.ratings.overall');
+        Route::put('/packets/{packet}/character-ratings/cell', [CharacterRatingController::class, 'cell'])->name('packets.ratings.cell');
     });
 
     Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])
