@@ -113,7 +113,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/students/{studentId}/schedule', [ScheduleApiController::class, 'show'])->name('students.schedule');
 
         // ── Student self-access (logged-in as student) ────────────────────────
-        Route::prefix('student')->name('student.')->group(function () {
+        Route::prefix('student')->middleware('student.only')->name('student.')->group(function () {
             Route::get('/profile',    [StudentSelfController::class, 'profile'])->name('profile');
             Route::get('/photo',      [StudentSelfController::class, 'photo'])->name('photo');
             Route::get('/id-card',    [StudentSelfController::class, 'idCard'])->name('id-card');
