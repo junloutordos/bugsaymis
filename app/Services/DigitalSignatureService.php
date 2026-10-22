@@ -6,6 +6,7 @@ use App\Models\DigitalSignature;
 use App\Models\User;
 use Aws\Kms\KmsClient;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +23,21 @@ class DigitalSignatureService
             return false;
         }
 
-        return Hash::check($pin, $user->signature_pin);
+        // Every PIN-gated signing route funnels through here, so the lockout
+        // lives here rather than as per-route throttle middleware.
+        $key = 'signature-pin:' . $user->getKey();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return false;
+        }
+
+        if (! Hash::check($pin, $user->signature_pin)) {
+            RateLimiter::hit($key, 900);
+            return false;
+        }
+
+        RateLimiter::clear($key);
+
+        return true;
     }
 
     /**
