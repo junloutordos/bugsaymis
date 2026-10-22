@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\HomeroomAttendance\AttendanceCutExemption;
 use App\Models\SchoolCalendarEvent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,9 +20,14 @@ class SchoolCalendarController extends Controller
             ->orderBy('date')
             ->get(['id', 'date', 'event_type', 'grade_level', 'title']);
 
+        $exemptions = AttendanceCutExemption::whereYear('date', $year)
+            ->orderBy('date')
+            ->get(['id', 'date', 'grade_level', 'reason']);
+
         return Inertia::render('SchoolCalendar/Index', [
-            'year'   => $year,
-            'events' => $events,
+            'year'       => $year,
+            'events'     => $events,
+            'exemptions' => $exemptions,
         ]);
     }
 
