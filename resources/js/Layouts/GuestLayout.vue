@@ -7,7 +7,7 @@ import { Link } from '@inertiajs/vue3';
         class="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-50 px-4 py-10"
     >
         <Link href="/">
-            <img src="/images/atlas-logo-full.png" alt="Atlas" class="h-12 w-auto object-contain" />
+            <img src="/images/atlas-logo-full.png?v=2" alt="Atlas" class="h-12 w-auto object-contain" />
         </Link>
 
         <div

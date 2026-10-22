@@ -1,3 +1,3 @@
 <template>
-    <img src="/images/atlas-mark.png" alt="Atlas" />
+    <img src="/images/atlas-mark.png?v=2" alt="Atlas" />
 </template>

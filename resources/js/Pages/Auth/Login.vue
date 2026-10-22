@@ -58,7 +58,7 @@ const googleLogin = () => {
 
   <div class="site">
     <a href="/" class="brand-mark" aria-label="Atlas home">
-      <img src="/images/atlas-logo-white.png" alt="Atlas" class="brand-logo" />
+      <img src="/images/atlas-logo-white.png?v=2" alt="Atlas" class="brand-logo" />
     </a>
 
     <div class="app-link-wrap">
@@ -178,7 +178,7 @@ const googleLogin = () => {
         <div class="panel-form-glow" aria-hidden="true" />
         <div class="form-inner">
           <div class="lc-icon-wrap">
-            <img src="/images/atlas-mark.png" alt="" class="lc-icon" />
+            <img src="/images/atlas-mark.png?v=2" alt="" class="lc-icon" />
           </div>
 
           <h2 class="form-title">Sign in to Atlas</h2>

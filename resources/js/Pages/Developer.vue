@@ -61,7 +61,7 @@ const facts = [
 
         <div class="panel-brand-inner">
           <a href="/" class="brand-mark" aria-label="Atlas home">
-            <img src="/images/atlas-logo-white.png" alt="Atlas" class="brand-logo" />
+            <img src="/images/atlas-logo-white.png?v=2" alt="Atlas" class="brand-logo" />
           </a>
 
           <div class="brand-body">
