@@ -6,6 +6,7 @@ use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Models\HomeroomAttendance\AttendanceCutExemption;
 use App\Models\HomeroomAttendance\AttendanceRecord;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\Student;
@@ -164,8 +165,9 @@ class AdmissionSlipService
             ->where('car.excused_status', 'n_a')
             ->whereIn('har.status', ['present', 'tardy'])
             ->select('car.id as class_record_attendance_record_id', 'crs.student_id', 'cad.date', 'cr.subject_name')
-            ->distinct()
-            ->get();
+            ->distinct();
+
+        $rows = AttendanceCutExemption::excludeFrom($rows)->get();
 
         return $this->mapCuttingRows($rows, 'cutting_suspected');
     }
