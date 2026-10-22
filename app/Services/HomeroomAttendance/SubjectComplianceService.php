@@ -498,8 +498,7 @@ class SubjectComplianceService
                     $sharedByClass[$k]['homerooms'][] = "Grade {$section->levelid} - {$section->sectionname}";
                     foreach ($matrix['cells'][$row['key']] ?? [] as $date => $state) {
                         if ($state === 'waived') {
-                            $sharedByClass[$k]['waived'][$date] = true;
-                            continue;
+                            continue;   // waivers are per homeroom; they never spread to the class's other homerooms
                         }
                         $sharedByClass[$k]['expected'][$date] = true;
                         if ($state === 'missing') {
@@ -525,10 +524,6 @@ class SubjectComplianceService
 
         foreach ($sharedByClass as $c) {
             $id = $c['teacher_id'];
-            // A date waived in any homeroom is waived for the whole shared class.
-            foreach (array_keys($c['waived'] ?? []) as $d) {
-                unset($c['expected'][$d], $c['missing'][$d], $c['pending'][$d]);
-            }
             $missing = count($c['missing']);
             $teachers[$id]['expected'] += count($c['expected']);
             $teachers[$id]['missing'] += $missing;

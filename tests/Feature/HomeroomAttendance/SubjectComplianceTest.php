@@ -749,4 +749,30 @@ class SubjectComplianceTest extends TestCase
         $this->assertSame('Ms. Math', $json['teachers'][0]['name']);
         $this->assertGreaterThan(0, $json['teachers'][0]['missing']);
     }
+
+    public function test_waiver_guards_self_excuse_unscheduled_teachers_and_wrong_subjects(): void
+    {
+        // An adviser who also teaches the subject cannot excuse themselves.
+        $this->schedule($this->section, $this->math, $this->adviser, ['Tuesday']);
+        $this->actingAs($this->adviser)->postJson(route('homeroom-attendance.monitor.waive'), [
+            'section_id' => $this->section->id, 'teacher_id' => $this->adviser->id,
+            'subject_id' => $this->math->id, 'dates' => ['2025-10-07'], 'reason' => 'Approved sick leave',
+        ])->assertForbidden();
+
+        // A teacher with no class in the section.
+        $stranger = User::factory()->create();
+        $this->actingAs($this->adviser)->postJson(route('homeroom-attendance.monitor.waive'), [
+            'section_id' => $this->section->id, 'teacher_id' => $stranger->id, 'dates' => ['2025-10-06'], 'reason' => 'Approved sick leave',
+        ])->assertStatus(422);
+
+        // A subject that teacher does not teach here.
+        $this->waive($this->adviser, ['2025-10-06'], $this->makeSubject('Art')->id)->assertStatus(422);
+        $this->assertSame(0, ComplianceWaiver::count());
+
+        // A coordinator may.
+        $this->actingAs($this->coordinator())->postJson(route('homeroom-attendance.monitor.waive'), [
+            'section_id' => $this->section->id, 'teacher_id' => $this->mathTeacher->id, 'subject_id' => $this->math->id,
+            'dates' => ['2025-10-06'], 'reason' => 'Approved sick leave',
+        ])->assertOk();
+    }
 }

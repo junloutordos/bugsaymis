@@ -159,7 +159,27 @@ class ComplianceController extends Controller
             'dates.*'    => ['required', 'date_format:Y-m-d'],
             'reason'     => ['required', 'string', 'min:5', 'max:500'],
         ]);
-        [$user, , $section] = $this->sectionContext((int) $data['section_id']);
+        [$user, $sy, $section] = $this->sectionContext((int) $data['section_id']);
+
+        // Separation of duties: nobody excuses their own missing attendance
+        // unless they hold a coordinator/admin role.
+        abort_if(
+            (int) $data['teacher_id'] === $user->id
+                && ! $user->hasPermission('homeroom-attendance.coordinator-review')
+                && ! $user->hasPermission('homeroom-attendance.admin'),
+            403,
+            'You cannot excuse your own class attendance. Ask the Homeroom Coordinator.',
+        );
+
+        // The teacher (and subject) must really be scheduled in this section.
+        $rows = collect($this->compliance->matrix($section, $sy, (int) $this->quarters->bucket($this->quarters->ranges($sy->id), now()->toDateString()))['subjects'])
+            ->where('teacher_id', (int) $data['teacher_id']);
+        abort_if($rows->isEmpty(), 422, 'That teacher has no scheduled class in this section.');
+        abort_if(
+            ! empty($data['subject_id']) && ! $rows->contains('subject_id', (int) $data['subject_id']),
+            422,
+            'That teacher does not teach this subject in this section.',
+        );
 
         foreach (array_unique($data['dates']) as $date) {
             ComplianceWaiver::firstOrCreate(
