@@ -27,9 +27,9 @@ class PayrollItem extends Model
         'philhealth_contribution', 'philhealth_differential',
         'hdmf_contribution', 'hdmf_additional',
         'gsis_salary_loan', 'gsis_policy_loan', 'gsis_consolidated_loan',
-        'gsis_emergency_loan', 'gsis_mpl', 'gsis_gfal', 'gsis_cpl', 'gsis_mpl_lite',
-        'hdmf_salary_loan', 'hdmf_calamity', 'hdmf_housing', 'hdmf_multipurpose', 'hdmf_mp2',
-        'landbank_loan', 'credit_union',
+        'gsis_emergency_loan', 'gsis_mpl', 'gsis_gfal', 'gsis_cpl', 'gsis_mpl_lite', 'gsis_ebike_loan',
+        'hdmf_salary_loan', 'hdmf_calamity', 'hdmf_housing', 'hdmf_multipurpose', 'hdmf_mp2', 'hdmf_safe',
+        'landbank_loan', 'credit_union', 'other_deductions',
         'total_deductions', 'net_pay', 'first_half_amount', 'second_half_amount',
         'adjustments_json', 'raw_row_json', 'bonus_uploaded_at',
     ];

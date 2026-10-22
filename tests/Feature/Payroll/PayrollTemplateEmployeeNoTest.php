@@ -110,4 +110,39 @@ class PayrollTemplateEmployeeNoTest extends TestCase
 
         $this->assertSame($u->id, $row['matched_user_id']);
     }
+
+    public function test_grouped_sort_lists_non_teaching_first_then_teaching_each_alphabetical(): void
+    {
+        $this->person('Zulu, Zed Z.', 'Z-1', 'Plantilla Non-Teaching');
+        $this->person('Alpha, Al A.', 'A-1', 'Plantilla Teaching');
+        $this->person('Mike, Max M.', 'M-1', 'Plantilla Non-Teaching');
+        $this->person('Bravo, Bo B.', 'B-1', 'Plantilla Teaching');
+        $cashier = $this->cashier();
+
+        $ids = function (array $query) use ($cashier) {
+            $csv = $this->actingAs($cashier)->get(route('payroll.cashier.csv-template', ['type' => ['monthly_salary']] + $query))->assertOk()->getContent();
+            $rows = array_map('str_getcsv', array_filter(explode("\n", str_replace("\r\n", "\n", substr($csv, 3)))));
+
+            return collect(array_slice($rows, 1))->pluck(1)->filter(fn ($id) => in_array($id, ['Z-1', 'A-1', 'M-1', 'B-1'], true))->values()->all();
+        };
+
+        $this->assertSame(['A-1', 'B-1', 'M-1', 'Z-1'], $ids([]));
+        $this->assertSame(['M-1', 'Z-1', 'A-1', 'B-1'], $ids(['sort' => 'grouped']));
+    }
+
+    public function test_accounting_workbook_headers_import_including_ebike_safe_and_cooperative(): void
+    {
+        $csv = "Name,Tardiness/LAWOP,CALAMITY LOAN,Multi-purpose Lite,E-bike Loan,SAFE,MPL,MPL,Pisay Caraga Employees Consumers Cooperative\nDOE,10,20,30,40,50,60,70,80\n";
+        $item = app(PayrollParserService::class)->parseMain('data:text/csv;base64,'.base64_encode($csv), ['month' => 10, 'year' => 2026])['items'][0];
+
+        $this->assertEquals(10, $item['lawop']);
+        $this->assertEquals(20, $item['hdmf_calamity']);
+        $this->assertEquals(30, $item['gsis_mpl_lite']);
+        $this->assertEquals(40, $item['gsis_ebike_loan']);
+        $this->assertEquals(50, $item['hdmf_safe']);
+        $this->assertEquals(60, $item['gsis_mpl']);
+        $this->assertEquals(70, $item['hdmf_multipurpose']);
+        $this->assertEquals(80, $item['credit_union']);
+        $this->assertEquals(360, $item['total_deductions']);
+    }
 }

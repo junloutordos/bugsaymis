@@ -168,6 +168,7 @@
     'GFAL'              => $item->gsis_gfal,
     'CPL'               => $item->gsis_cpl,
     'MPL Lite'          => $item->gsis_mpl_lite,
+    'E-bike Loan'       => $item->gsis_ebike_loan,
   ];
 
   $hdmfLoans = [
@@ -176,10 +177,13 @@
     'Housing Loan'  => $item->hdmf_housing,
     'Multi-Purpose' => $item->hdmf_multipurpose,
     'MP2'           => $item->hdmf_mp2,
+    'SAFE'          => $item->hdmf_safe,
   ];
 
   $otherLoans = [
     'Landbank Loan' => $item->landbank_loan,
+    'Cooperative'   => $item->credit_union,
+    'Other Deductions' => $item->other_deductions,
   ];
 @endphp
 

@@ -62,9 +62,15 @@ class PayrollCashierController extends Controller
         $this->authorize('payroll.upload');
         $types    = (array) ($request->query('type') ?: ['monthly_salary']);
         // Plantilla employees pre-filled with their employee_no — the key the upload matches on.
-        $roster = User::where('status', '<>', 'inactive')
-            ->where('emp_category', 'like', 'Plantilla%')
-            ->orderBy('name')
+        $query = User::where('status', '<>', 'inactive')
+            ->where('emp_category', 'like', 'Plantilla%');
+
+        // 'grouped' = Plantilla Non-Teaching first, then Plantilla Teaching; each group A–Z. Default is one A–Z list.
+        if ($request->query('sort') === 'grouped') {
+            $query->orderByRaw("CASE WHEN emp_category = 'Plantilla Non-Teaching' THEN 0 ELSE 1 END");
+        }
+
+        $roster = $query->orderBy('name')
             ->get(['name', 'employee_no', 'position'])
             ->map(fn (User $u) => ['name' => $u->name, 'employee_no' => $u->employee_no, 'position' => $u->position])
             ->all();

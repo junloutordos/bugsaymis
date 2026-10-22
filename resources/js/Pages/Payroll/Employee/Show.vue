@@ -35,13 +35,16 @@ const deductions = [
   ['GSIS GFAL',                    'gsis_gfal'],
   ['GSIS CPL',                     'gsis_cpl'],
   ['GSIS MPL Lite',                'gsis_mpl_lite'],
+  ['GSIS E-bike Loan',             'gsis_ebike_loan'],
   ['HDMF Salary Loan',             'hdmf_salary_loan'],
   ['HDMF Calamity Loan',           'hdmf_calamity'],
   ['HDMF Housing Loan',            'hdmf_housing'],
   ['HDMF Multi-Purpose',           'hdmf_multipurpose'],
   ['HDMF MP2',                     'hdmf_mp2'],
+  ['HDMF SAFE',                    'hdmf_safe'],
   ['Landbank Loan',                'landbank_loan'],
   ['Credit Union/Cooperative',     'credit_union'],
+  ['Other Deductions',             'other_deductions'],
 ]
 </script>
 
