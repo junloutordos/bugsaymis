@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
-import { useStudentSortMode, sexRankDiff } from '@/composables/useStudentSort'
+import { useStudentSortMode, sexRankDiff } from '@/Composables/useStudentSort'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
