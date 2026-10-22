@@ -160,17 +160,20 @@ class CompetitionController extends Controller
             'remarks'          => 'nullable|string|max:1000',
             'file_itjr'        => 'boolean',
 
+            // Only the active type's participant rows are validated; the edit
+            // modal always submits both lists (the other holds a placeholder row).
+
             // Employee competitions — employees with their awards
             'employees'            => 'required_if:competition_type,employee|array',
-            'employees.*.user_id'  => 'required|exists:users,id',
-            'employees.*.award'    => 'nullable|string|max:150',
+            'employees.*.user_id'  => 'exclude_unless:competition_type,employee|required|exists:users,id',
+            'employees.*.award'    => 'exclude_unless:competition_type,employee|nullable|string|max:150',
 
             // Student competitions — students with their awards + co-coaches
             'students'               => 'required_if:competition_type,student|array',
-            'students.*.student_id'  => 'required|integer',
-            'students.*.award'       => 'nullable|string|max:150',
+            'students.*.student_id'  => 'exclude_unless:competition_type,student|required|integer',
+            'students.*.award'       => 'exclude_unless:competition_type,student|nullable|string|max:150',
             'co_coaches'             => 'nullable|array',
-            'co_coaches.*'           => 'integer|exists:users,id',
+            'co_coaches.*'           => 'exclude_unless:competition_type,student|integer|exists:users,id',
         ], [
             'employees.required_if' => 'Add at least one employee participant.',
             'students.required_if'  => 'Add at least one student participant.',
