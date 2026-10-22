@@ -182,7 +182,7 @@ const googleLogin = () => {
           </div>
 
           <h2 class="form-title">Sign in to Atlas</h2>
-          <p class="form-sub">One login. Every tool you need today.</p>
+          <p class="form-sub">Use your school Google account to access campus records and services.</p>
 
           <button @click="googleLogin" :disabled="isLoading" class="gbtn">
             <span class="g-icon-wrap">
