@@ -48,6 +48,13 @@ export default {
           800: '#093F87',
           900: '#0A2A5E',
         },
+        // Stock `blue` solid shades follow the brand scale so ad-hoc blue buttons/links match the logo.
+        // Tints (50-400) and 800+ stay Tailwind defaults.
+        blue: {
+          500: '#0088F0',
+          600: '#0068D6',
+          700: '#0054B0',
+        },
         success: {
           50: '#ECFDF5',
           100: '#D1FAE5',
