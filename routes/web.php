@@ -1802,6 +1802,7 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
 
     Route::get('/profile',   [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/preferences/student-sort', [\App\Http\Controllers\StudentListSortController::class, 'update'])->name('preferences.student-sort');
 
     // Employee Digital ID — own card, print layout with verify QR
     Route::get('/profile/id-card', [\App\Http\Controllers\EmployeeIdController::class, 'show'])->name('profile.id-card');

@@ -2,6 +2,7 @@
 
 namespace App\Models\ClassRecord;
 
+use App\Support\StudentOrder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -58,6 +59,7 @@ class ClassRecordQuarter extends Model
     {
         return $this->hasMany(ClassRecordStudent::class)
             ->where('is_active', true)
+            ->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('sex'))
             ->orderBy('sequence_number')
             ->orderBy('family_name')
             ->orderBy('given_name')

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 
@@ -87,6 +88,7 @@ function pushToClassRecord() {
 <template>
   <Head :title="`Grading — ${assignment.title}`" />
   <AdminLayout :title="assignment.title">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="max-w-4xl mx-auto py-6 px-4 space-y-4">
       <div>
         <h1 class="text-lg font-semibold text-slate-800">{{ assignment.title }}</h1>

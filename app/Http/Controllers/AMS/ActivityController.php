@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\AMS;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Jobs\AMS\SendActivityEvaluationLinks;
 use App\Mail\AMS\ActivityInvitationMail;
@@ -647,7 +648,9 @@ class ActivityController extends Controller
             : collect();
 
         $students = Student::whereIn('id', $studentIds)
+            ->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('sex'))
             ->orderBy('lastname')
+            ->orderBy('firstname')
             ->get(['id', 'firstname', 'lastname', 'middlename', 'student_email']);
 
         return response()->json(

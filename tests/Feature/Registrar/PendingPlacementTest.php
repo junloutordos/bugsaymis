@@ -64,9 +64,9 @@ class PendingPlacementTest extends TestCase
         $response->assertInertia(fn ($page) => $page
             ->component('Registrar/Enrollment/PendingPlacement')
             ->has('students', 2)
-            ->where('students.0.full_name', 'Cruz, Ben')
+            ->where('students.0.full_name', 'CRUZ, BEN')
             ->where('students.0.grade_level', 9)
-            ->where('students.1.full_name', 'Reyes, Ana')
+            ->where('students.1.full_name', 'REYES, ANA')
         );
     }
 

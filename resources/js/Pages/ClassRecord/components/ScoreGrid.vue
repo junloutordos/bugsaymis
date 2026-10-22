@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useStudentSortMode, sexRankDiff } from '@/composables/useStudentSort'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import {
@@ -73,9 +74,12 @@ function canEditCategory(cat) {
   return props.ownedSubjectIds.includes(cat.subject_id)
 }
 
+const studentSortMode = useStudentSortMode('alpha')
+
 const students = computed(() =>
   [...(props.quarterData?.students ?? [])].sort((a, b) =>
-    (a.sequence_number - b.sequence_number)
+    sexRankDiff(studentSortMode.value, a, b)
+    || (a.sequence_number - b.sequence_number)
     || String(a.family_name).localeCompare(String(b.family_name))
     || String(a.given_name).localeCompare(String(b.given_name))
     || (a.id - b.id)

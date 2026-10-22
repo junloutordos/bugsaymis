@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\FacultyLoading;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\Classroom;
@@ -119,6 +120,7 @@ class SectionController extends Controller
             ->join('students as st', 'st.id', '=', 'ss.studentid')
             ->where('ss.sectionid', $section->id)
             ->where('ss.syid', $section->syid)
+            ->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('st.sex'))
             ->orderBy('st.lastname')
             ->orderBy('st.firstname')
             ->get(['st.id', 'st.lastname', 'st.firstname', 'st.middlename',

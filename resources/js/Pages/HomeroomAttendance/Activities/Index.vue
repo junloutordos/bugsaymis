@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -61,6 +62,7 @@ const SESSION = {
 <template>
   <Head title="Activity Attendance" />
   <AdminLayout title="Activity Attendance">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="sex" /></div>
     <AppPageHeader title="Attendance During Activities"
       :subtitle="`School Year ${schoolYear.name} — school-organized activities and off-campus events, by quarter`">
       <template #actions>

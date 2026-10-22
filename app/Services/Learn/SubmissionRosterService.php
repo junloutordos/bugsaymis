@@ -2,6 +2,7 @@
 
 namespace App\Services\Learn;
 
+use App\Support\StudentOrder;
 use App\Models\Learn\Assignment;
 use App\Models\Learn\Submission;
 use App\Models\Registrar\StudentEnrollment;
@@ -30,14 +31,14 @@ class SubmissionRosterService
             ->unique()
             ->values();
 
-        $students = DB::table('students')->whereIn('id', $studentIds)->get(['id', 'lastname', 'firstname'])->keyBy('id');
+        $students = DB::table('students')->whereIn('id', $studentIds)->get(['id', 'lastname', 'firstname', 'sex'])->keyBy('id');
 
         $submissions = Submission::where('learn_assignment_id', $assignment->id)
             ->whereIn('student_id', $studentIds)
             ->get()
             ->keyBy('student_id');
 
-        return $studentIds->map(function ($studentId) use ($students, $submissions) {
+        $rows = $studentIds->map(function ($studentId) use ($students, $submissions) {
             $student = $students->get($studentId);
             $submission = $submissions->get($studentId);
 
@@ -47,7 +48,9 @@ class SubmissionRosterService
                 'submission_id' => $submission?->id,
                 'status' => $this->statusFor($submission),
             ];
-        })->sortBy('name')->values();
+        });
+
+        return collect(StudentOrder::sortRows($rows, StudentOrder::ALPHA, fn ($r) => [$students->get($r['student_id'])?->sex, $r['name'], null, null]));
     }
 
     private function statusFor(?Submission $submission): string

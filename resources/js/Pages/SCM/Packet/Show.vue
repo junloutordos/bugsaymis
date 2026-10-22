@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -88,6 +89,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
 <template>
   <Head :title="`SCM — ${meta?.section ?? 'Packet'}`" />
   <AdminLayout title="SCM Documents">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="sex" /></div>
     <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       <Link :href="route('scm.index', { school_year_id: packet.school_year_id, quarter: packet.quarter })" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
         <ArrowLeftIcon class="h-4 w-4" /> Command Center

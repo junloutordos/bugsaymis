@@ -72,6 +72,7 @@ class HandleInertiaRequests extends Middleware
                         // expose numeric/string role ids for client-side checks (may be CSV)
                         'role_id' => $userRoles->pluck('id')->implode(','),
                         'sex' => $authUser->sex,
+                        'student_list_sort' => $authUser->student_list_sort,
                         'profile_picture' => $authUser->profile_picture
                             ? $this->s3Url($authUser->profile_picture)
                             : null,
