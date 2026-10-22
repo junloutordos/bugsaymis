@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useStudentSortMode, sexRankDiff } from '@/composables/useStudentSort'
+import { useStudentSortMode, sexRankDiff } from '@/Composables/useStudentSort'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import {
