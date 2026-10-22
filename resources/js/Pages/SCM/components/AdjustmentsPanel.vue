@@ -82,16 +82,26 @@ watch(() => flaggedStudents.value.length, (n) => { if (n === 0) onlyFlagged.valu
 const flaggedIds = computed(() => new Set(flaggedStudents.value.map((s) => s.id)))
 const dayList = (sid, month, cat) => (props.panel?.unexcused_dates?.[key(sid, month, cat)] ?? []).map((d) => d.slice(8)).join(', ')
 
+// An override that now equals the system value changes nothing; it only pins the cell. Clearing it lets the system value flow again.
+const isRedundant = (sid, month, cat) => overridden(sid, month, cat)?.value === system(sid, month, cat)
+const redundant = computed(() => Object.keys(props.panel?.overrides ?? {}).flatMap((k) => {
+  const [sid, month, category] = k.split('|')
+  return isRedundant(Number(sid), month, category) ? [{ student_id: Number(sid), month, category, value: null }] : []
+}))
+const removeRedundant = () => send('put', 'scm.packets.adjustments.attendance', props.packetId, { reason: '', changes: redundant.value })
+
 function cellTitle(sid, month, cat) {
   const base = overridden(sid, month, cat)
     ? `System: ${system(sid, month, cat)} · ${overridden(sid, month, cat).reason}`
     : `System: ${system(sid, month, cat)}`
   const days = UNEXCUSED.includes(cat) ? dayList(sid, month, cat) : ''
-  return days ? `${base} · system days: ${days}` : base
+  const note = isRedundant(sid, month, cat) ? ' · matches the system value now, can be removed' : ''
+  return (days ? `${base} · system days: ${days}` : base) + note
 }
 
 function cellClass(sid, month, cat) {
   if (Number(draft[key(sid, month, cat)]) !== system(sid, month, cat)) return 'border-amber-300 bg-amber-50 font-semibold text-amber-900'
+  if (isRedundant(sid, month, cat)) return 'border-dashed border-slate-400 bg-white text-slate-700'
   if (standing(sid, month, cat)) return cat === 'UCC' ? 'border-rose-400 bg-rose-50 font-semibold text-rose-800' : 'border-rose-200 bg-white font-semibold text-rose-700'
   return 'border-slate-200 bg-white text-slate-700'
 }
@@ -259,6 +269,10 @@ async function removeCase(c) {
             Type the corrected monthly count. Months are shared with later quarters' year-to-date standing. Entering the system value again removes the override.
             ET/UT = tardy, ECC/UCC = cutting, EA/UA = absence (E = excused, U = unexcused).
           </p>
+          <div v-if="editable && redundant.length" class="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <span>{{ redundant.length }} saved override{{ redundant.length === 1 ? '' : 's' }} now match{{ redundant.length === 1 ? 'es' : '' }} the system value (dashed cells).</span>
+            <button :class="ghost" :disabled="busy" @click="removeRedundant">Remove {{ redundant.length }} redundant override{{ redundant.length === 1 ? '' : 's' }}</button>
+          </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <template v-if="flaggedStudents.length">
               <span class="font-medium text-rose-700">{{ flaggedStudents.length }} student{{ flaggedStudents.length === 1 ? '' : 's' }} still have unexcused counts:</span>
