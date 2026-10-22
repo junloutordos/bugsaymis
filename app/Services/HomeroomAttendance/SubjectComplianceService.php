@@ -8,6 +8,7 @@ use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
 use App\Models\HomeroomAttendance\AttendanceReminder;
+use App\Models\HomeroomAttendance\ComplianceWaiver;
 use App\Models\User;
 use App\Services\ClassRecord\ClassRecordRosterService;
 use App\Services\NotificationService;
@@ -44,15 +45,24 @@ class SubjectComplianceService
         private SchoolCalendarService $calendar,
         private RosterService $roster,
         private ClassRecordRosterService $classRoster,
+        private ComplianceNotifier $notifier,
     ) {
     }
 
     // ── Matrix for one section ─────────────────────────────────────────────────
 
-    public function matrix(Section $section, SchoolYear $sy, int $quarter): array
+    /**
+     * @param  array{0:string,1:string}|null  $range  optional [from, to] (Y-m-d) clipping the quarter's school days (reports)
+     */
+    public function matrix(Section $section, SchoolYear $sy, int $quarter, ?array $range = null): array
     {
         $today = CarbonImmutable::today()->toDateString();
         $dates = $this->schoolDays($section, $sy, $quarter, $today);
+        if ($range) {
+            $dates = array_values(array_filter($dates, fn ($d) => $d >= $range[0] && $d <= $range[1]));
+        }
+
+        $waivers = $this->waiverIndex($section->id, $dates);
 
         $subjects = $this->expectedSubjects($section, $sy);
         $shared = $this->sharedClasses($section, $sy, $subjects);
@@ -66,10 +76,16 @@ class SubjectComplianceService
         $teacherSubjectMissing = [];
 
         foreach ($subjects as $key => $subject) {
-            $row = $subject + ['expected' => 0, 'logged' => 0, 'missing' => 0, 'pending' => 0];
+            $row = $subject + ['expected' => 0, 'logged' => 0, 'missing' => 0, 'pending' => 0, 'waived' => 0];
 
             foreach ($dates as $date) {
                 if (! in_array(CarbonImmutable::parse($date)->format('l'), $subject['weekdays'], true)) {
+                    continue;
+                }
+
+                if ($this->isWaived($waivers, $subject['teacher_id'], $subject['subject_id'] ?? null, $date)) {
+                    $cells[$key][$date] = 'waived';
+                    $row['waived']++;
                     continue;
                 }
 
@@ -111,6 +127,7 @@ class SubjectComplianceService
             'logged'   => array_sum(array_column($rows, 'logged')),
             'missing'  => array_sum(array_column($rows, 'missing')),
             'pending'  => array_sum(array_column($rows, 'pending')),
+            'waived'   => array_sum(array_column($rows, 'waived')),
         ];
         $summary['rate'] = ($summary['logged'] + $summary['missing']) > 0
             ? (int) round($summary['logged'] / ($summary['logged'] + $summary['missing']) * 100)
@@ -131,7 +148,51 @@ class SubjectComplianceService
             'teacherMissing' => $teacherSubjectMissing,
             'unscheduledShared' => $shared['unscheduled'],
             'lastReminded'   => $this->lastReminded($section->id),
+            'waivers'        => $this->waiverList($section->id, $dates),
         ];
+    }
+
+    /** @return array<string, array<int, int|null>> "teacherId|date" => subject ids waived (null = all) */
+    private function waiverIndex(int $sectionId, array $dates): array
+    {
+        if ($dates === []) {
+            return [];
+        }
+
+        $index = [];
+        ComplianceWaiver::where('section_id', $sectionId)->whereIn('date', $dates)
+            ->get(['teacher_id', 'subject_id', 'date'])
+            ->each(function ($w) use (&$index) {
+                $index[$w->teacher_id.'|'.$w->date->toDateString()][] = $w->subject_id;
+            });
+
+        return $index;
+    }
+
+    private function isWaived(array $index, int $teacherId, ?int $subjectId, string $date): bool
+    {
+        $subjects = $index[$teacherId.'|'.$date] ?? null;
+        if ($subjects === null) {
+            return false;
+        }
+
+        return in_array(null, $subjects, true) || ($subjectId !== null && in_array($subjectId, $subjects, true));
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function waiverList(int $sectionId, array $dates): array
+    {
+        if ($dates === []) {
+            return [];
+        }
+
+        return ComplianceWaiver::where('section_id', $sectionId)->whereIn('date', $dates)
+            ->with(['teacher:id,name', 'creator:id,name'])->orderBy('date')->get()
+            ->map(fn ($w) => [
+                'id' => $w->id, 'teacher_id' => $w->teacher_id, 'teacher' => $w->teacher?->name,
+                'subject_id' => $w->subject_id, 'date' => $w->date->toDateString(),
+                'reason' => $w->reason, 'by' => $w->creator?->name,
+            ])->all();
     }
 
     /** @return array<int, string> teacher_id => ISO timestamp of the latest reminder for this section */
@@ -436,6 +497,10 @@ class SubjectComplianceService
                     ];
                     $sharedByClass[$k]['homerooms'][] = "Grade {$section->levelid} - {$section->sectionname}";
                     foreach ($matrix['cells'][$row['key']] ?? [] as $date => $state) {
+                        if ($state === 'waived') {
+                            $sharedByClass[$k]['waived'][$date] = true;
+                            continue;
+                        }
                         $sharedByClass[$k]['expected'][$date] = true;
                         if ($state === 'missing') {
                             $sharedByClass[$k]['missing'][$date] = true;
@@ -460,6 +525,10 @@ class SubjectComplianceService
 
         foreach ($sharedByClass as $c) {
             $id = $c['teacher_id'];
+            // A date waived in any homeroom is waived for the whole shared class.
+            foreach (array_keys($c['waived'] ?? []) as $d) {
+                unset($c['expected'][$d], $c['missing'][$d], $c['pending'][$d]);
+            }
             $missing = count($c['missing']);
             $teachers[$id]['expected'] += count($c['expected']);
             $teachers[$id]['missing'] += $missing;
@@ -558,18 +627,20 @@ class SubjectComplianceService
         );
         abort_if($toLog === [], 422, "{$teacher->name} has no missing class attendance in this period.");
 
-        NotificationService::notifyUser(
+        $this->notifier->deliver(
             $teacher,
             'Class Attendance Reminder',
-            'Class Record Attendance',
             'Not yet logged — '.$sender->name,
+            "{$sender->name} noticed class attendance that has not been logged yet. Please update it in your Class Record.",
+            $lines,
             route('class-records.index'),
-            mb_strimwidth(implode(' | ', $lines), 0, 480, '…'),
+            'Open Class Record',
         );
 
         foreach ($toLog as $sectionId => $subjects) {
             AttendanceReminder::create([
                 'section_id' => $sectionId, 'teacher_id' => $teacher->id, 'sent_by' => $sender->id,
+                'source' => 'manual', 'channels' => 'bell,push,email',
                 'subjects' => $subjects, 'sent_at' => now(),
             ]);
         }

@@ -18,7 +18,13 @@ use App\Models\FacultyLoading\LoadAssignment;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
+use App\Mail\SubjectAttendanceReminderMail;
 use App\Models\HomeroomAttendance\AttendanceReminder;
+use App\Models\HomeroomAttendance\AttendanceSetting;
+use App\Models\HomeroomAttendance\ComplianceWaiver;
+use App\Services\HomeroomAttendance\ComplianceReminderService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Mail;
 use App\Models\Permission;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\Role;
@@ -562,5 +568,185 @@ class SubjectComplianceTest extends TestCase
         Notification::assertSentToTimes($teacher, RequestStatusNotification::class, 1);
         Notification::assertSentTo($teacher, RequestStatusNotification::class, fn ($n) => substr_count((string) $n->remarks, 'Biology 3') === 1);
         $this->assertSame(2, AttendanceReminder::where('teacher_id', $teacher->id)->count());
+    }
+
+    // ── Subject Attendance Monitor: waivers, 5 PM job, escalation, report ──────
+
+    private function waive(User $as, array $dates, ?int $subjectId = null, ?Section $section = null)
+    {
+        return $this->actingAs($as)->postJson(route('homeroom-attendance.monitor.waive'), [
+            'section_id' => ($section ?? $this->section)->id, 'teacher_id' => $this->mathTeacher->id,
+            'subject_id' => $subjectId, 'dates' => $dates, 'reason' => 'Approved sick leave',
+        ]);
+    }
+
+    private function runJob(bool $dry = false, string $at = '2025-10-08 17:00:00'): array
+    {
+        return app(ComplianceReminderService::class)->run($this->sy, $this->term, $dry, CarbonImmutable::parse($at));
+    }
+
+    public function test_excused_meetings_leave_the_missing_count_and_the_rate(): void
+    {
+        $before = $this->matrix()->json();
+
+        $this->waive($this->adviser, ['2025-10-06', '2025-10-01'], $this->math->id)->assertOk();
+
+        $json = $this->matrix()->json();
+        $this->assertSame('waived', $this->cellState($json, '2025-10-06'));
+        $this->assertSame($before['summary']['missing'] - 2, $json['summary']['missing']);
+        $this->assertSame(2, $json['summary']['waived']);
+        $this->assertCount(2, $json['waivers']);
+        $this->assertSame('Approved sick leave', $json['waivers'][0]['reason']);
+    }
+
+    public function test_a_waiver_can_be_removed_and_the_meeting_counts_again(): void
+    {
+        $this->waive($this->adviser, ['2025-10-06'], $this->math->id)->assertOk();
+        $id = ComplianceWaiver::first()->id;
+
+        $this->actingAs($this->adviser)->deleteJson(route('homeroom-attendance.monitor.unwaive', $id))->assertOk();
+
+        $this->assertSame('missing', $this->cellState($this->matrix()->json(), '2025-10-06'));
+    }
+
+    public function test_an_adviser_cannot_waive_or_unwaive_in_another_section(): void
+    {
+        $other = $this->makeSection();
+        $this->waive($this->adviser, ['2025-10-06'], null, $other)->assertForbidden();
+
+        $this->waive($this->adviser, ['2025-10-06'], $this->math->id)->assertOk();
+        $stranger = $this->makeAdviser($other);
+        $this->actingAs($stranger)->deleteJson(route('homeroom-attendance.monitor.unwaive', ComplianceWaiver::first()->id))->assertForbidden();
+        $this->assertSame(1, ComplianceWaiver::count());
+    }
+
+    public function test_the_five_pm_job_sends_one_consolidated_reminder_by_bell_and_email(): void
+    {
+        Notification::fake();
+        Mail::fake();
+
+        $result = $this->runJob();
+
+        $this->assertCount(1, $result['teachers']);
+        Notification::assertSentToTimes($this->mathTeacher, RequestStatusNotification::class, 1);
+        Mail::assertSent(SubjectAttendanceReminderMail::class, fn ($m) => $m->hasTo($this->mathTeacher->email));
+        $row = AttendanceReminder::where('teacher_id', $this->mathTeacher->id)->where('source', 'auto')->first();
+        $this->assertNotNull($row);
+        $this->assertNull($row->sent_by);
+    }
+
+    public function test_dry_run_sends_and_records_nothing(): void
+    {
+        Notification::fake();
+        Mail::fake();
+
+        $result = $this->runJob(dry: true);
+
+        $this->assertCount(1, $result['teachers']);
+        Notification::assertNothingSent();
+        Mail::assertNothingSent();
+        $this->assertSame(0, AttendanceReminder::count());
+    }
+
+    public function test_the_job_skips_a_teacher_already_reminded_today_by_hand(): void
+    {
+        Notification::fake();
+        Mail::fake();
+        AttendanceReminder::create([
+            'section_id' => $this->section->id, 'teacher_id' => $this->mathTeacher->id, 'sent_by' => $this->adviser->id,
+            'source' => 'manual', 'subjects' => [], 'sent_at' => '2025-10-08 09:00:00',
+        ]);
+
+        $result = $this->runJob();
+
+        $this->assertSame([], $result['teachers']);
+        Notification::assertNotSentTo($this->mathTeacher, RequestStatusNotification::class);
+    }
+
+    public function test_the_job_does_not_run_on_weekends_or_when_switched_off(): void
+    {
+        Notification::fake();
+        Mail::fake();
+
+        $this->assertSame('Not a school day.', $this->runJob(false, '2025-10-11 17:00:00')['skipped']);
+
+        AttendanceSetting::create(['setting_key' => AttendanceSetting::COMPLIANCE_REMINDERS_KEY, 'value' => ['enabled' => false]]);
+        $this->assertStringContainsString('turned off', $this->runJob()['skipped']);
+        Notification::assertNothingSent();
+    }
+
+    public function test_min_missing_setting_holds_back_reminders(): void
+    {
+        Notification::fake();
+        Mail::fake();
+        AttendanceSetting::create(['setting_key' => AttendanceSetting::COMPLIANCE_REMINDERS_KEY, 'value' => ['min_missing' => 999]]);
+
+        $this->assertSame([], $this->runJob()['teachers']);
+        Notification::assertNotSentTo($this->mathTeacher, RequestStatusNotification::class);
+    }
+
+    public function test_excused_meetings_are_not_reminded(): void
+    {
+        Notification::fake();
+        Mail::fake();
+        $all = collect($this->matrix()->json('dates'))->filter(fn ($d) => in_array(Carbon::parse($d)->format('l'), ['Monday', 'Wednesday']) && $d < '2025-10-08')->values()->all();
+        $this->waive($this->adviser, $all, $this->math->id)->assertOk();
+
+        $this->assertSame([], $this->runJob()['teachers']);
+    }
+
+    public function test_adviser_is_alerted_after_consecutive_missed_meetings_but_not_every_day(): void
+    {
+        Notification::fake();
+        Mail::fake();
+
+        $first = $this->runJob();
+        $this->assertCount(1, $first['escalations']);
+        Notification::assertSentTo($this->adviser, RequestStatusNotification::class, fn ($n) => $n->requestType === 'Subject Attendance Alert');
+        $this->assertSame(1, AttendanceReminder::where('source', 'escalation')->count());
+
+        $this->runJob(false, '2025-10-09 17:00:00');
+        $this->assertSame(1, AttendanceReminder::where('source', 'escalation')->count(), 'cooldown prevents a daily repeat');
+    }
+
+    public function test_no_alert_below_the_escalation_threshold(): void
+    {
+        Notification::fake();
+        Mail::fake();
+        // Log everything except the last two Math meetings.
+        foreach (collect($this->matrix()->json('dates'))->filter(fn ($d) => in_array(Carbon::parse($d)->format('l'), ['Monday', 'Wednesday']) && $d < '2025-10-06') as $d) {
+            $this->log($this->mathQuarter, $d, $this->juan);
+        }
+
+        $result = $this->runJob();
+
+        $this->assertSame([], $result['escalations']);
+        $this->assertCount(1, $result['teachers']);   // still reminded
+    }
+
+    public function test_adviser_generates_pdf_and_excel_for_own_section_only(): void
+    {
+        $url = fn (array $p) => route('homeroom-attendance.monitor.report', $p);
+
+        $pdf = $this->actingAs($this->adviser)->get($url(['section' => $this->section->id, 'quarter' => 1, 'format' => 'pdf']));
+        $pdf->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $pdf->streamedContent());
+
+        $this->actingAs($this->adviser)->get($url(['section' => $this->section->id, 'quarter' => 1, 'format' => 'xlsx', 'from' => '2025-10-01', 'to' => '2025-10-08']))
+            ->assertOk();
+
+        $other = $this->makeSection();
+        $this->actingAs($this->adviser)->get($url(['section' => $other->id, 'quarter' => 1, 'format' => 'pdf']))->assertForbidden();
+    }
+
+    public function test_monitor_page_and_data_load_for_an_adviser(): void
+    {
+        $this->actingAs($this->adviser)->get(route('homeroom-attendance.monitor'))->assertOk();
+
+        $json = $this->actingAs($this->adviser)->getJson(route('homeroom-attendance.monitor.data', ['section' => $this->section->id, 'quarter' => 1]))
+            ->assertOk()->json();
+        $this->assertSame('Ms. Math', $json['teachers'][0]['name']);
+        $this->assertGreaterThan(0, $json['teachers'][0]['missing']);
     }
 }

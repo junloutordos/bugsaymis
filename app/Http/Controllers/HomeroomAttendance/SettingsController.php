@@ -17,6 +17,7 @@ class SettingsController extends Controller
         return Inertia::render('HomeroomAttendance/Settings/Index', [
             'deductionPoints' => AttendanceSetting::deductionPoints(),
             'defaults'        => AttendanceSetting::DEDUCTION_POINTS_DEFAULT,
+            'complianceReminders' => AttendanceSetting::complianceReminders(),
         ]);
     }
 
@@ -36,5 +37,23 @@ class SettingsController extends Controller
         );
 
         return back()->with('success', 'Deduction points updated.');
+    }
+
+    // ── PATCH /homeroom-attendance/settings/compliance-reminders ───────────────
+
+    public function updateComplianceReminders(Request $request)
+    {
+        $data = $request->validate([
+            'enabled'         => ['required', 'boolean'],
+            'min_missing'     => ['required', 'integer', 'min:1', 'max:30'],
+            'escalation_days' => ['required', 'integer', 'min:2', 'max:30'],
+        ]);
+
+        AttendanceSetting::updateOrCreate(
+            ['setting_key' => AttendanceSetting::COMPLIANCE_REMINDERS_KEY],
+            ['value' => $data, 'updated_by' => Auth::id()],
+        );
+
+        return back()->with('success', 'Reminder settings updated.');
     }
 }
