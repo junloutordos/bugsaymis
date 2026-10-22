@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Registrar;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentAcademicStanding;
@@ -53,7 +54,7 @@ class TranscriptController extends Controller
                   ->orWhere('pisaysystemID', 'like', "%{$search}%");
             });
         }
-        $students = $studentsQuery->orderBy('lastname')->orderBy('firstname')->get()
+        $students = $studentsQuery->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('sex'))->orderBy('lastname')->orderBy('firstname')->get()
             ->keyBy('id');
 
         // Annual grade snapshot counts per student

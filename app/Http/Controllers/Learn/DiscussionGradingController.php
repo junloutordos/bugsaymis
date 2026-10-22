@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Learn;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Models\Learn\Discussion;
 use App\Models\Learn\DiscussionGrade;
@@ -36,7 +37,7 @@ class DiscussionGradingController extends Controller
             ->unique()
             ->values();
 
-        $students = DB::table('students')->whereIn('id', $studentIds)->get(['id', 'lastname', 'firstname'])->keyBy('id');
+        $students = DB::table('students')->whereIn('id', $studentIds)->get(['id', 'lastname', 'firstname', 'sex'])->keyBy('id');
         $grades = $discussion->grades()->whereIn('student_id', $studentIds)->get()->keyBy('student_id');
 
         $roster = $studentIds->map(function ($studentId) use ($students, $grades) {
@@ -49,7 +50,8 @@ class DiscussionGradingController extends Controller
                 'points_earned' => $grade?->points_earned !== null ? (float) $grade->points_earned : null,
                 'feedback_comment' => $grade?->feedback_comment,
             ];
-        })->sortBy('name')->values();
+        });
+        $roster = collect(StudentOrder::sortRows($roster, StudentOrder::ALPHA, fn ($r) => [$students->get($r['student_id'])?->sex, $r['name'], null, null]));
 
         $discussion->load(['classRecordAssessment.gradingCategory', 'classRecordAssessment.quarter.classRecord']);
         $classRecordOptions = $this->pushService->candidateClassRecords($discussion);

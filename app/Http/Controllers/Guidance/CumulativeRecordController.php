@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Guidance;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Services\Students\StudentProfilePresenter;
@@ -34,7 +35,7 @@ class CumulativeRecordController extends Controller
             $query->where('status', $status);
         }
 
-        $students = $query->orderBy('batch', 'desc')->orderBy('lastname')->orderBy('firstname')->get();
+        $students = $query->orderBy('batch', 'desc')->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('sex'))->orderBy('lastname')->orderBy('firstname')->get();
 
         // Attach profile completion counts per student
         $ids = $students->pluck('pisaysystemID')->filter()->values()->toArray();

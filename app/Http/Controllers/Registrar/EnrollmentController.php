@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Registrar;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
@@ -209,7 +210,8 @@ class EnrollmentController extends Controller
             'lrn'             => $students->get($e->student_id)?->lrn,
             'sex'             => $students->get($e->student_id)?->sex,
             'enrollment_type' => $e->enrollment_type,
-        ])->sortBy('full_name')->values();
+        ]);
+        $result = collect(StudentOrder::sortRows($result, StudentOrder::ALPHA, fn ($r) => [$r['sex'], $r['full_name'], null, null]));
 
         return response()->json($result);
     }
@@ -244,7 +246,8 @@ class EnrollmentController extends Controller
             'enrollment_type' => $e->enrollment_type,
             'enrollment_date' => $e->enrollment_date?->format('Y-m-d'),
             'days_pending'    => $e->enrollment_date ? $e->enrollment_date->diffInDays(now()) : null,
-        ])->sortBy('full_name')->values();
+        ]);
+        $result = collect(StudentOrder::sortRows($result, StudentOrder::ALPHA, fn ($r) => [$r['sex'], $r['full_name'], null, null]));
 
         return Inertia::render('Registrar/Enrollment/PendingPlacement', [
             'schoolYearId'   => $schoolYearId,
@@ -318,6 +321,7 @@ class EnrollmentController extends Controller
             ->whereNotIn('s.id', $alreadyEnrolledIds)
             ->select('s.id', 's.lastname', 's.firstname', 's.middlename', 's.pisaysystemID', 's.sex')
             ->distinct()
+            ->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('s.sex'))
             ->orderBy('s.lastname')
             ->orderBy('s.firstname')
             ->get();

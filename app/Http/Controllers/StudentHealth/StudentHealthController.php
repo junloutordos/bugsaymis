@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\StudentHealth;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Services\Students\StudentProfilePresenter;
@@ -28,7 +29,7 @@ class StudentHealthController extends Controller
             });
         }
 
-        $students = $query->orderBy('batch', 'desc')->orderBy('lastname')->orderBy('firstname')->get();
+        $students = $query->orderBy('batch', 'desc')->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('sex'))->orderBy('lastname')->orderBy('firstname')->get();
 
         // Flag students who have any health record
         $ids = $students->pluck('pisaysystemID')->filter()->values()->toArray();

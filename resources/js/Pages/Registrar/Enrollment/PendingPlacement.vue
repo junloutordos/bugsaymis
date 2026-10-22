@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -59,6 +60,7 @@ function goAssignSection(student) {
 <template>
   <Head title="Pending Section Placement" />
   <AdminLayout title="Pending Section Placement">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="space-y-5">
       <AppPageHeader
         title="Pending Section Placement"

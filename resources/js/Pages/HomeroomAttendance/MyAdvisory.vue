@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -29,6 +30,7 @@ function viewStudent(student) {
 <template>
   <Head title="My Advisory" />
   <AdminLayout title="My Advisory">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="sex" /></div>
     <AppPageHeader
       title="My Advisory"
       :subtitle="`School Year ${schoolYear.name} — read-only roster for your advisory section`"

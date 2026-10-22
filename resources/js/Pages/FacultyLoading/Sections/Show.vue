@@ -1,6 +1,7 @@
 <template>
   <Head :title="`${section.full_label} — Detail`" />
   <AdminLayout :title="section.full_label">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="space-y-5">
 
       <!-- Header -->
@@ -215,6 +216,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
