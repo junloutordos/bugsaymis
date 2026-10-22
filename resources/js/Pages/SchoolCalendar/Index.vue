@@ -13,6 +13,7 @@ import { confirmDelete } from '@/Composables/useConfirm.js'
 const props = defineProps({
   year: { type: Number, required: true },
   events: { type: Array, required: true },
+  exemptions: { type: Array, default: () => [] },
 })
 
 const yearModel = ref(props.year)
@@ -34,6 +35,22 @@ function submit() {
       preserveScroll: true,
       onSuccess: () => form.reset('date', 'title', 'grade_level'),
     })
+}
+
+const exemptForm = useForm({ date: '', grade_level: '', reason: '' })
+
+function addExemption() {
+  exemptForm.transform(data => ({ ...data, grade_level: data.grade_level || null }))
+    .post(route('academic-calendar.exemptions.store'), {
+      preserveScroll: true,
+      onSuccess: () => exemptForm.reset('date', 'grade_level', 'reason'),
+    })
+}
+
+async function removeExemption(ex) {
+  const confirmed = await confirmDelete(`Remove the activity day "${ex.reason}" (${ex.date})?`)
+  if (!confirmed) return
+  router.delete(route('academic-calendar.exemptions.destroy', ex.id), { preserveScroll: true })
 }
 
 async function remove(event) {
@@ -96,6 +113,48 @@ function formatDate(d) {
             <td class="px-4 py-2 text-slate-500">{{ event.title }}</td>
             <td class="px-4 py-2 text-right">
               <button @click="remove(event)" class="text-slate-300 hover:text-red-500">
+                <TrashIcon class="h-4 w-4" />
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 mt-6">
+      <h2 class="text-sm font-semibold text-slate-800">Activity days (no suspected cuts)</h2>
+      <p class="mt-1 text-xs text-slate-500">
+        Homeroom is held but subject classes are not. On these dates a subject "absent" beside a homeroom "present" is not treated as a suspected cut.
+        A cut a teacher marked directly as Cut Class is never affected.
+      </p>
+      <div class="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <AppInput v-model="exemptForm.date" type="date" label="Date" required :error="exemptForm.errors.date" />
+        <AppSelect v-model="exemptForm.grade_level" label="Scope" :error="exemptForm.errors.grade_level">
+          <option value="">Campus-wide</option>
+          <option v-for="g in [7,8,9,10,11,12]" :key="g" :value="String(g)">Grade {{ g }} only</option>
+        </AppSelect>
+        <AppInput v-model="exemptForm.reason" label="Reason" required :error="exemptForm.errors.reason" placeholder="e.g. Buwan ng Wika program" />
+        <AppButton :loading="exemptForm.processing" @click="addExemption">Add</AppButton>
+      </div>
+      <table class="mt-4 min-w-full text-sm">
+        <thead class="bg-slate-50">
+          <tr>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Scope</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Reason</th>
+            <th class="px-4 py-2.5"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr v-if="!exemptions.length">
+            <td colspan="4" class="px-4 py-6 text-center text-slate-400 text-sm">No activity days for {{ year }}.</td>
+          </tr>
+          <tr v-for="ex in exemptions" :key="ex.id">
+            <td class="px-4 py-2 text-slate-700">{{ formatDate(ex.date) }}</td>
+            <td class="px-4 py-2 text-slate-500">{{ ex.grade_level ? `Grade ${ex.grade_level}` : 'Campus-wide' }}</td>
+            <td class="px-4 py-2 text-slate-500">{{ ex.reason }}</td>
+            <td class="px-4 py-2 text-right">
+              <button @click="removeExemption(ex)" class="text-slate-300 hover:text-red-500">
                 <TrashIcon class="h-4 w-4" />
               </button>
             </td>

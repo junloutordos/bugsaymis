@@ -13,6 +13,7 @@ use App\Http\Controllers\CID\TeacherEvaluationReleaseController;
 use App\Http\Controllers\CID\TeacherEvaluationReportController;
 use App\Http\Controllers\CID\TeacherEvaluationResultController;
 use App\Http\Controllers\CidDashboardController;
+use App\Http\Controllers\AttendanceCutExemptionController;
 use App\Http\Controllers\SchoolCalendarController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,8 @@ Route::middleware(['auth', 'permission:academic-calendar.manage'])
     ->group(function () {
         Route::get('/',            [SchoolCalendarController::class, 'index'])->name('index');
         Route::post('/',           [SchoolCalendarController::class, 'store'])->name('store');
+        Route::post('/exemptions',                [AttendanceCutExemptionController::class, 'store'])->name('exemptions.store');
+        Route::delete('/exemptions/{exemption}',  [AttendanceCutExemptionController::class, 'destroy'])->name('exemptions.destroy');
         Route::delete('/{event}',  [SchoolCalendarController::class, 'destroy'])->name('destroy');
     });
 
