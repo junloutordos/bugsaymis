@@ -93,6 +93,19 @@ Route::middleware(['auth', 'permission:homeroom-attendance.log|homeroom-attendan
         Route::post('/compliance/remind', [ComplianceController::class, 'remind'])->name('compliance.remind');
     });
 
+// Subject Attendance Monitor — advisers (own section) and coordinators/admin
+// (every section in scope); section access is enforced per request.
+Route::middleware(['auth', 'permission:homeroom-attendance.log|homeroom-attendance.coordinator-review|homeroom-attendance.admin'])
+    ->prefix('homeroom-attendance')
+    ->name('homeroom-attendance.')
+    ->group(function () {
+        Route::get('/monitor', [ComplianceController::class, 'monitor'])->name('monitor');
+        Route::get('/monitor/data', [ComplianceController::class, 'data'])->name('monitor.data');
+        Route::get('/monitor/report', [ComplianceController::class, 'report'])->name('monitor.report');
+        Route::post('/monitor/waive', [ComplianceController::class, 'waive'])->name('monitor.waive');
+        Route::delete('/monitor/waive/{waiver}', [ComplianceController::class, 'unwaive'])->name('monitor.unwaive');
+    });
+
 Route::middleware(['auth', 'permission:homeroom-attendance.coordinator-review|homeroom-attendance.admin'])
     ->prefix('homeroom-attendance')
     ->name('homeroom-attendance.')
@@ -137,4 +150,5 @@ Route::middleware(['auth', 'permission:homeroom-attendance.settings.manage'])
     ->group(function () {
         Route::get('/settings', [SettingsController::class, 'edit'])->name('settings.edit');
         Route::patch('/settings', [SettingsController::class, 'update'])->name('settings.update');
+        Route::patch('/settings/compliance-reminders', [SettingsController::class, 'updateComplianceReminders'])->name('settings.compliance-reminders');
     });

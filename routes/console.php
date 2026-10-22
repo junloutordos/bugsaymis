@@ -51,6 +51,9 @@ Schedule::command('backup:verify')->dailyAt('06:30')->withoutOverlapping();
 Schedule::command('pds:notify-annual-update')->dailyAt('07:00')->withoutOverlapping();
 
 // ── Research Advisory: submission requirement reminders + overdue notices ─
+// ── Homeroom Advisory: 5 PM reminder to subject teachers with unlogged class attendance (+ escalation to advisers/coordinators)
+Schedule::command('homeroom:send-attendance-reminders')->weekdays()->at('17:00')->withoutOverlapping();
+
 Schedule::command('research:send-requirement-reminders')->dailyAt('07:30')->withoutOverlapping();
 
 // ── Computer Laboratories: reconcile priority reservations with any class
