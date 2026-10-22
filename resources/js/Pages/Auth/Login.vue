@@ -91,41 +91,80 @@ const googleLogin = () => {
         <div class="panel-brand-inner">
           <p class="kicker"><span class="kicker-dot" />PSHS-CRC in Butuan City</p>
 
-          <!-- System illustration: a line-art workstation + server, with a
-               single position-marker orbiting behind it — the panel's one
-               deliberate motion, standing in for "the system, in motion." -->
-          <svg class="system-illustration" viewBox="0 0 360 220" aria-hidden="true">
-            <path id="orbitPath" class="illustration-orbit-path" d="M 170 110 m -95 0 a 95 95 0 1 0 190 0 a 95 95 0 1 0 -190 0" />
-            <circle r="3" class="illustration-orbit-dot" v-if="!prefersReducedMotion">
-              <animateMotion dur="24s" repeatCount="indefinite">
+          <!-- Constellation: the logo's node motif as a living network. Five core
+               nodes (the "a" mark's arrangement), satellite nodes, and one
+               position-marker orbiting — the panel's single ambient motion. -->
+          <svg class="system-illustration" viewBox="0 0 400 260" aria-hidden="true">
+            <defs>
+              <radialGradient id="nodeFill" cx="38%" cy="32%" r="75%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="100%" stop-color="#BFE0FD" />
+              </radialGradient>
+              <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#0088F0" stop-opacity=".55" />
+                <stop offset="100%" stop-color="#0088F0" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="linkGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#6FD0FF" stop-opacity=".15" />
+                <stop offset="50%" stop-color="#9BDCFF" stop-opacity=".85" />
+                <stop offset="100%" stop-color="#6FD0FF" stop-opacity=".15" />
+              </linearGradient>
+            </defs>
+
+            <!-- Atmosphere + orbit rings -->
+            <circle cx="200" cy="130" r="120" fill="url(#coreGlow)" opacity=".5" />
+            <circle class="illustration-ring" cx="200" cy="130" r="118" />
+            <circle class="illustration-ring illustration-ring-inner" cx="200" cy="130" r="78" />
+            <path id="orbitPath" class="illustration-orbit-path" d="M 200 130 m -118 0 a 118 118 0 1 0 236 0 a 118 118 0 1 0 -236 0" />
+            <circle r="3.5" class="illustration-orbit-dot" v-if="!prefersReducedMotion">
+              <animateMotion dur="26s" repeatCount="indefinite">
                 <mpath href="#orbitPath" />
               </animateMotion>
             </circle>
 
-            <!-- Monitor -->
-            <rect class="illustration-line" x="24" y="24" width="168" height="112" rx="10" />
-            <rect class="illustration-line" x="96" y="136" width="24" height="14" />
-            <rect class="illustration-line" x="76" y="150" width="64" height="6" rx="3" />
-            <circle class="illustration-dim" cx="36" cy="36" r="2" />
-            <circle class="illustration-dim" cx="46" cy="36" r="2" />
-            <rect class="illustration-accent-fill" x="44" y="96" width="14" height="24" />
-            <rect class="illustration-accent-fill" x="64" y="80" width="14" height="40" />
-            <rect class="illustration-accent-fill" x="84" y="64" width="14" height="56" />
-            <polyline class="illustration-accent" points="146,52 158,42 168,56 180,38" />
+            <!-- Satellite links -->
+            <line class="illustration-link-thin" x1="88" y1="118" x2="118" y2="124" />
+            <line class="illustration-link-thin" x1="216" y1="90" x2="236" y2="62" />
+            <line class="illustration-link-thin" x1="216" y1="90" x2="262" y2="110" />
+            <line class="illustration-link-thin" x1="168" y1="196" x2="206" y2="174" />
+            <line class="illustration-link-thin" x1="304" y1="150" x2="332" y2="176" />
 
-            <!-- Cable -->
-            <path class="illustration-cable" d="M192,86 C204,86 204,100 210,100" />
+            <!-- Core links -->
+            <path class="illustration-link" d="M112 158 C130 158 142 132 176 118" />
+            <path class="illustration-link" d="M176 118 C204 128 214 150 236 158" />
+            <path class="illustration-link" d="M236 158 C262 150 274 132 296 118" />
 
-            <!-- Server -->
-            <rect class="illustration-line" x="210" y="10" width="80" height="190" rx="8" />
-            <line class="illustration-line" x1="210" y1="58" x2="290" y2="58" />
-            <line class="illustration-line" x1="210" y1="106" x2="290" y2="106" />
-            <line class="illustration-line" x1="210" y1="154" x2="290" y2="154" />
-            <circle class="illustration-status-a" cx="228" cy="34" r="3" />
-            <circle class="illustration-status-b" cx="240" cy="34" r="3" />
+            <!-- Node halos -->
+            <g class="illustration-halo">
+              <circle cx="112" cy="158" r="26" />
+              <circle cx="176" cy="118" r="26" />
+              <circle cx="236" cy="158" r="26" />
+              <circle cx="296" cy="118" r="26" />
+            </g>
+
+            <!-- Satellites -->
+            <circle class="illustration-sat" cx="88" cy="118" r="4" />
+            <circle class="illustration-sat" cx="216" cy="90" r="6.5" />
+            <circle class="illustration-sat" cx="236" cy="62" r="9" />
+            <circle class="illustration-sat" cx="168" cy="196" r="3.5" />
+            <circle class="illustration-sat" cx="332" cy="176" r="5" />
+            <circle class="illustration-sat illustration-sat-dim" cx="52" cy="190" r="3" />
+            <circle class="illustration-sat illustration-sat-dim" cx="352" cy="82" r="3" />
+
+            <!-- Core nodes -->
+            <circle class="illustration-node" cx="112" cy="158" r="17" />
+            <circle class="illustration-node" cx="176" cy="118" r="17" />
+            <circle class="illustration-node" cx="236" cy="158" r="17" />
+            <circle class="illustration-node" cx="296" cy="118" r="17" />
+
+            <!-- Live pulse on the lead node -->
+            <circle class="illustration-pulse" cx="296" cy="118" r="17" v-if="!prefersReducedMotion">
+              <animate attributeName="r" values="17;34" dur="3.2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values=".55;0" dur="3.2s" repeatCount="indefinite" />
+            </circle>
           </svg>
 
-          <h1 class="tagline font-heading">Charting the way forward to digital transformation.</h1>
+          <h1 class="tagline font-heading">Charting the way forward to <span class="tagline-accent">digital transformation.</span></h1>
 
           <p class="lede">
             Atlas is the centralized, cloud-native campus management system of PSHS-CRC —
@@ -260,12 +299,14 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 }
 .panel-brand-base {
   position: absolute; inset: 0; z-index: -3;
-  background: linear-gradient(155deg, var(--navy-dark) 0%, var(--navy) 45%, var(--navy-2) 78%, var(--blue) 130%);
+  background:
+    radial-gradient(ellipse 70% 55% at 100% 100%, rgba(0,136,240,.55) 0%, transparent 70%),
+    linear-gradient(160deg, var(--navy-dark) 0%, var(--navy) 46%, #0A3D87 82%, #0A57B8 120%);
 }
 .panel-brand-glow {
   position: absolute; z-index: -2; pointer-events: none;
-  width: 620px; height: 620px; right: -220px; top: -180px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,136,240,.22) 0%, transparent 65%);
+  width: 760px; height: 760px; left: -260px; top: -300px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,136,240,.20) 0%, transparent 62%);
 }
 .panel-brand-dotgrid {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -306,34 +347,28 @@ a.app-menu-option:hover { background: var(--bg-tint); }
   font-size: .8rem; font-weight: 600; color: var(--cyan-lt);
   margin-bottom: 20px;
 }
-.kicker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+.kicker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px rgba(111,208,255,.18), 0 0 10px rgba(111,208,255,.8); flex-shrink: 0; }
 
 /* ── System illustration ─────────── */
-.system-illustration { display: block; width: 340px; height: auto; margin-bottom: 30px; }
-.illustration-line {
-  fill: none; stroke: rgba(255,255,255,.5); stroke-width: 1.4;
-  stroke-linecap: round; stroke-linejoin: round;
-}
-.illustration-dim { fill: rgba(255,255,255,.32); }
-.illustration-accent {
-  fill: none; stroke: var(--cyan-lt); stroke-width: 1.4;
-  stroke-linecap: round; stroke-linejoin: round;
-}
-.illustration-accent-fill { fill: rgba(146,203,252,.14); stroke: var(--cyan-lt); stroke-width: 1.2; }
-.illustration-cable { fill: none; stroke: rgba(255,255,255,.32); stroke-width: 1.2; stroke-dasharray: 3 4; }
-.illustration-status-a { fill: var(--cyan-lt); }
-.illustration-status-b { fill: var(--gold); }
-.illustration-orbit-path {
-  fill: none; stroke: var(--cyan-lt); stroke-width: 1;
-  opacity: .3; stroke-dasharray: 130 600;
-}
-.illustration-orbit-dot { fill: var(--cyan-lt); filter: drop-shadow(0 0 4px rgba(146,203,252,.9)); }
+.system-illustration { display: block; width: 400px; max-width: 100%; height: auto; margin-bottom: 26px; overflow: visible; }
+.illustration-ring { fill: none; stroke: rgba(146,203,252,.16); stroke-width: 1; }
+.illustration-ring-inner { stroke-dasharray: 2 6; stroke: rgba(146,203,252,.22); }
+.illustration-orbit-path { fill: none; stroke: none; }
+.illustration-orbit-dot { fill: #fff; filter: drop-shadow(0 0 6px rgba(111,208,255,1)); }
+.illustration-link { fill: none; stroke: url(#linkGrad); stroke-width: 3; stroke-linecap: round; }
+.illustration-link-thin { stroke: rgba(146,203,252,.4); stroke-width: 1; stroke-linecap: round; }
+.illustration-halo circle { fill: rgba(0,136,240,.28); filter: blur(9px); }
+.illustration-node { fill: url(#nodeFill); filter: drop-shadow(0 4px 10px rgba(0,60,140,.45)); }
+.illustration-sat { fill: #8FD3FF; filter: drop-shadow(0 0 4px rgba(111,208,255,.7)); }
+.illustration-sat-dim { fill: rgba(146,203,252,.45); filter: none; }
+.illustration-pulse { fill: none; stroke: #8FD3FF; stroke-width: 1.5; }
 
 .tagline {
   font-size: 2.05rem; font-weight: 800; color: #ffffff;
   line-height: 1.25; letter-spacing: -.02em; margin-bottom: 16px;
 }
 
+.tagline-accent { color: var(--cyan-lt); }
 .lede { font-size: .89rem; color: var(--cyan-pale); line-height: 1.75; max-width: 420px; }
 
 /* ── Sign-in content ─────────── */
