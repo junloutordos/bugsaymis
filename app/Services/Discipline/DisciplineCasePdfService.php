@@ -68,7 +68,7 @@ class DisciplineCasePdfService
         $prevMemory = ini_get('memory_limit');
         ini_set('memory_limit', '256M');
 
-        $case->loadMissing(['offense', 'filer', 'receiver', 'resolver', 'interventions', 'signatorySnapshots']);
+        $case->loadMissing(['offense', 'filer', 'receiver', 'resolver', 'canceller', 'interventions', 'signatorySnapshots']);
 
         $student = $this->students->resolve($case->student_id);
 

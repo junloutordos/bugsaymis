@@ -19,6 +19,7 @@ class ScmDisciplineSource
         $rows = DB::table('discipline_cases as dc')
             ->leftJoin('discipline_offenses as dof', 'dof.id', '=', 'dc.offense_id')
             ->whereIn('dc.student_id', $studentIds)
+            ->whereNotIn('dc.status', ['cancelled', 'dismissed'])
             ->whereRaw('COALESCE(dc.incident_date, dc.date_filed) BETWEEN ? AND ?', [$start, $end])
             ->orderByRaw('COALESCE(dc.incident_date, dc.date_filed)')
             ->select('dc.student_id', 'dc.case_no', 'dc.nature_of_offense', 'dc.incident_date', 'dc.date_filed',
@@ -56,6 +57,7 @@ class ScmDisciplineSource
         }
 
         $discipline = DB::table('discipline_cases')->whereIn('student_id', $studentIds)
+            ->whereNotIn('status', ['cancelled', 'dismissed'])
             ->whereRaw('COALESCE(incident_date, date_filed) BETWEEN ? AND ?', [$start, $end])
             ->groupBy('student_id')->selectRaw('student_id, COUNT(*) as c')->pluck('c', 'student_id');
         $clinic = DB::table('consultations')->whereIn('student_id', $studentIds)

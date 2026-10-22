@@ -48,6 +48,8 @@ Route::middleware(['web', 'auth', 'verified'])
         Route::middleware('permission:discipline.manage')->group(function () {
             Route::put('/cases/{case}/receive', [DisciplineCaseController::class, 'receive'])->name('cases.receive');
             Route::put('/cases/{case}/review', [DisciplineCaseController::class, 'review'])->name('cases.review');
+            Route::put('/cases/{case}/reopen', [DisciplineCaseController::class, 'reopen'])->name('cases.reopen');
+            Route::post('/cases/{case}/remarks', [DisciplineCaseController::class, 'storeRemark'])->name('cases.remarks.store');
             Route::put('/cases/{case}/resolve', [DisciplineCaseController::class, 'resolve'])->name('cases.resolve');
             Route::post('/cases/{case}/interventions', [DisciplineCaseController::class, 'addIntervention'])->name('cases.interventions.store');
 
