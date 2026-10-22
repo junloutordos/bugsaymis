@@ -182,7 +182,6 @@ const googleLogin = () => {
           </div>
 
           <h2 class="form-title">Sign in to Atlas</h2>
-          <p class="form-sub">Use your school Google account to access campus records and services.</p>
 
           <button @click="googleLogin" :disabled="isLoading" class="gbtn">
             <span class="g-icon-wrap">
@@ -381,7 +380,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 }
 .lc-icon { width: 34px; height: 34px; object-fit: contain; }
 
-.form-title { font-size: 1.45rem; font-weight: 800; color: var(--ink); letter-spacing: -.01em; margin-bottom: 6px; }
+.form-title { font-size: 1.45rem; font-weight: 800; color: var(--ink); letter-spacing: -.01em; margin-bottom: 28px; }
 .form-sub   { font-size: .85rem; color: var(--muted); margin-bottom: 30px; }
 
 .gbtn {
