@@ -466,6 +466,7 @@ class ScmOverrideService
             'students' => array_map(fn ($id) => ['id' => $id, 'name' => $names[$id]], $ids),
             'months' => $months,
             'system' => $this->attendance->forSection($p->section_id, $ids, $start, $end),
+            'unexcused_dates' => $this->attendance->unexcusedDates($p->section_id, $ids, $start, $end),
             'overrides' => $overrides,
             'cases' => $cases,
             'quarter' => ['start' => $start, 'end' => $end],

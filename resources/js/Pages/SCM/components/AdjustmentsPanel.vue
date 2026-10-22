@@ -70,6 +70,32 @@ const overridden = (sid, month, cat) => props.panel?.overrides?.[key(sid, month,
 const effective = (sid, month, cat) => overridden(sid, month, cat)?.value ?? system(sid, month, cat)
 const draft = reactive({})
 
+// Unexcused tardy / cutting / absence still standing in the grid (live: follows what is typed, not only what is saved).
+const UNEXCUSED = ['UT', 'UCC', 'UA']
+const standing = (sid, month, cat) => UNEXCUSED.includes(cat) && Number(draft[key(sid, month, cat)]) > 0
+const flaggedStudents = computed(() => (props.panel?.students ?? []).filter((s) =>
+  props.panel.months.some((m) => UNEXCUSED.some((c) => standing(s.id, m.key, c)))))
+const flaggedCount = (cat) => (props.panel?.students ?? []).filter((s) => props.panel.months.some((m) => standing(s.id, m.key, cat))).length
+const onlyFlagged = ref(false)
+const gridStudents = computed(() => (onlyFlagged.value ? flaggedStudents.value : props.panel?.students ?? []))
+watch(() => flaggedStudents.value.length, (n) => { if (n === 0) onlyFlagged.value = false })
+const flaggedIds = computed(() => new Set(flaggedStudents.value.map((s) => s.id)))
+const dayList = (sid, month, cat) => (props.panel?.unexcused_dates?.[key(sid, month, cat)] ?? []).map((d) => d.slice(8)).join(', ')
+
+function cellTitle(sid, month, cat) {
+  const base = overridden(sid, month, cat)
+    ? `System: ${system(sid, month, cat)} · ${overridden(sid, month, cat).reason}`
+    : `System: ${system(sid, month, cat)}`
+  const days = UNEXCUSED.includes(cat) ? dayList(sid, month, cat) : ''
+  return days ? `${base} · system days: ${days}` : base
+}
+
+function cellClass(sid, month, cat) {
+  if (Number(draft[key(sid, month, cat)]) !== system(sid, month, cat)) return 'border-amber-300 bg-amber-50 font-semibold text-amber-900'
+  if (standing(sid, month, cat)) return cat === 'UCC' ? 'border-rose-400 bg-rose-50 font-semibold text-rose-800' : 'border-rose-200 bg-white font-semibold text-rose-700'
+  return 'border-slate-200 bg-white text-slate-700'
+}
+
 const changes = computed(() => {
   const out = []
   for (const s of props.panel?.students ?? []) {
@@ -233,6 +259,14 @@ async function removeCase(c) {
             Type the corrected monthly count. Months are shared with later quarters' year-to-date standing. Entering the system value again removes the override.
             ET/UT = tardy, ECC/UCC = cutting, EA/UA = absence (E = excused, U = unexcused).
           </p>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <template v-if="flaggedStudents.length">
+              <span class="font-medium text-rose-700">{{ flaggedStudents.length }} student{{ flaggedStudents.length === 1 ? '' : 's' }} still have unexcused counts:</span>
+              <span class="text-slate-600">cutting {{ flaggedCount('UCC') }} · absence {{ flaggedCount('UA') }} · tardy {{ flaggedCount('UT') }}</span>
+              <label class="flex items-center gap-1.5 text-slate-700"><input v-model="onlyFlagged" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"> Show only these</label>
+            </template>
+            <span v-else class="text-slate-500">No unexcused tardy, cutting or absence left in this quarter.</span>
+          </div>
           <div class="overflow-x-auto rounded-lg border border-slate-200">
             <table class="min-w-full text-xs">
               <thead class="bg-slate-50">
@@ -247,14 +281,16 @@ async function removeCase(c) {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="s in panel.students" :key="s.id" class="border-t border-slate-100">
-                  <td class="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-1.5 text-sm text-slate-800">{{ s.name }}</td>
+                <tr v-for="s in gridStudents" :key="s.id" class="border-t border-slate-100">
+                  <td class="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-1.5 text-sm text-slate-800">
+                    <span v-if="flaggedIds.has(s.id)" class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-500 align-middle" title="Has unexcused counts"></span>{{ s.name }}
+                  </td>
                   <template v-for="m in panel.months" :key="m.key">
                     <td v-for="(c, i) in CATEGORIES" :key="c" :class="['px-0.5 py-1', i === 0 ? 'border-l border-slate-200' : '']">
                       <input v-model.number="draft[key(s.id, m.key, c)]" type="number" min="0" max="31"
-                        :title="overridden(s.id, m.key, c) ? `System: ${system(s.id, m.key, c)} · ${overridden(s.id, m.key, c).reason}` : `System: ${system(s.id, m.key, c)}`"
+                        :title="cellTitle(s.id, m.key, c)"
                         class="w-11 rounded border px-1 py-1 text-center text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        :class="Number(draft[key(s.id, m.key, c)]) !== system(s.id, m.key, c) ? 'border-amber-300 bg-amber-50 font-semibold text-amber-900' : 'border-slate-200 bg-white text-slate-700'">
+                        :class="cellClass(s.id, m.key, c)">
                     </td>
                   </template>
                 </tr>

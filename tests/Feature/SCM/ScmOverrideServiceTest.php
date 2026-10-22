@@ -185,5 +185,6 @@ class ScmOverrideServiceTest extends TestCase
         $this->assertSame(2, $panel['overrides'][$this->sid.'|2026-07|UT']['value']);
         $this->assertSame([], $panel['cases']);
         $this->assertSame(['2026-07-01', '2026-09-30'], [$panel['quarter']['start'], $panel['quarter']['end']]);
+        $this->assertSame([], $panel['unexcused_dates']);
     }
 }

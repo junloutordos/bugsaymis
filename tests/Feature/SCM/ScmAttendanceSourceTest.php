@@ -92,6 +92,27 @@ class ScmAttendanceSourceTest extends TestCase
         $this->assertSame(2.0, $m['points']);                              // 2×0.5 + 1×1.0
     }
 
+    public function test_unexcused_dates_lists_the_days_behind_each_unexcused_count_per_month(): void
+    {
+        $this->makeScmClassRecord('Math 1', [$this->sid => 90]);
+        $this->subjectRow('2026-08-03', 'cut_class', 'excused');           // excused: not listed
+        $this->subjectRow('2026-08-04', 'cut_class', 'n_a');               // UCC
+        $this->subjectRow('2026-08-05', 'absent', 'n_a');                  // suspected cut (homeroom present) → UCC
+        $this->homeroom('2026-08-05', 'present');
+        $this->homeroom('2026-08-06', 'absent', 'unexcused');              // UA
+        $this->homeroom('2026-08-07', 'absent', 'excused');                // excused: not listed
+        $this->homeroom('2026-07-09', 'tardy', 'unexcused');               // UT
+        $this->homeroom('2026-07-10', 'tardy', 'n_a');                     // pending slip counts as unexcused, like the totals
+
+        $dates = app(ScmAttendanceSource::class)->unexcusedDates($this->section->id, [$this->sid], '2026-07-01', '2026-09-30');
+
+        $this->assertSame(['2026-08-04', '2026-08-05'], $dates[$this->sid.'|2026-08|UCC']);
+        $this->assertSame(['2026-08-06'], $dates[$this->sid.'|2026-08|UA']);
+        $this->assertSame(['2026-07-09', '2026-07-10'], $dates[$this->sid.'|2026-07|UT']);
+        $this->assertArrayNotHasKey($this->sid.'|2026-08|ECC', $dates);
+        $this->assertCount(3, $dates);
+    }
+
     public function test_records_outside_the_quarter_and_students_without_records_are_ignored(): void
     {
         $this->homeroom('2026-11-02', 'absent', 'unexcused');

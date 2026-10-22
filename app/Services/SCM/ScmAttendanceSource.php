@@ -54,6 +54,47 @@ class ScmAttendanceSource
         return $out;
     }
 
+    /**
+     * The days behind each unexcused count, keyed "studentId|YYYY-MM|UT|UCC|UA" → sorted list of dates.
+     * Mirrors forSection(): excused_status 'excused' is the only thing that keeps a day out.
+     *
+     * @param  list<int>  $studentIds
+     * @return array<string,list<string>>
+     */
+    public function unexcusedDates(int $sectionId, array $studentIds, string $start, string $end): array
+    {
+        $out = [];
+        $add = function (int $sid, string $date, string $cat) use (&$out): void {
+            $out["{$sid}|".substr($date, 0, 7)."|{$cat}"][] = $date;
+        };
+
+        $rows = DB::table('homeroom_attendance_records as har')
+            ->join('homeroom_attendance_dates as had', 'had.id', '=', 'har.homeroom_attendance_date_id')
+            ->where('had.section_id', $sectionId)
+            ->whereBetween('had.date', [$start, $end])
+            ->whereIn('har.student_id', $studentIds)
+            ->whereIn('har.status', ['tardy', 'absent'])
+            ->where('har.excused_status', '!=', 'excused')
+            ->select('har.student_id', 'had.date', 'har.status')
+            ->get();
+        foreach ($rows as $r) {
+            $add((int) $r->student_id, (string) $r->date, $r->status === 'tardy' ? 'UT' : 'UA');
+        }
+
+        foreach ($this->cuttingRows($sectionId, $studentIds, $start, $end) as $r) {
+            if (! $r->excused) {
+                $add((int) $r->student_id, (string) $r->date, 'UCC');
+            }
+        }
+
+        foreach ($out as $key => $dates) {
+            $out[$key] = array_values(array_unique($dates));
+            sort($out[$key]);
+        }
+
+        return $out;
+    }
+
     /** Asserted cut_class rows (excused or not) ∪ suspected absent-but-present-in-homeroom rows (unexcused). */
     private function cuttingRows(int $sectionId, array $studentIds, string $start, string $end)
     {
