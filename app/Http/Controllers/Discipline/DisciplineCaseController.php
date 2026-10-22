@@ -156,6 +156,7 @@ class DisciplineCaseController extends Controller
     public function show(Request $request, DisciplineCase $case)
     {
         $user = $request->user();
+        $this->authorizeCaseAccess($request, $case);
         $this->attachments->ensureLabels($case);
         $case->load([
             'filer:id,name', 'receiver:id,name', 'resolver:id,name', 'offense',
@@ -181,6 +182,13 @@ class DisciplineCaseController extends Controller
                 && ! in_array($case->status, ['resolved', 'dismissed', 'cancelled'], true),
             'hasPin'    => ! empty($user->signature_pin),
         ]);
+    }
+
+    /** Officers see every case; everyone else only the reports they filed (mirrors index()). */
+    private function authorizeCaseAccess(Request $request, DisciplineCase $case): void
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('discipline.manage') || $case->filer_id === $user->id, 403);
     }
 
     /* ===================== RECEIVE ===================== */
@@ -414,8 +422,9 @@ class DisciplineCaseController extends Controller
         return back()->with('success', 'Caption updated.');
     }
 
-    public function downloadAttachment(DisciplineCase $case, DisciplineCaseAttachment $attachment)
+    public function downloadAttachment(Request $request, DisciplineCase $case, DisciplineCaseAttachment $attachment)
     {
+        $this->authorizeCaseAccess($request, $case);
         abort_unless($attachment->discipline_case_id === $case->id, 404);
 
         if (! Storage::disk('s3')->exists($attachment->file_path)) {
@@ -452,8 +461,10 @@ class DisciplineCaseController extends Controller
     }
 
     /* ===================== PDF ===================== */
-    public function pdf(DisciplineCase $case)
+    public function pdf(Request $request, DisciplineCase $case)
     {
+        $this->authorizeCaseAccess($request, $case);
+
         return $this->pdfService->stream($case);
     }
 

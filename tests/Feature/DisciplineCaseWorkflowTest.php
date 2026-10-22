@@ -160,4 +160,13 @@ class DisciplineCaseWorkflowTest extends TestCase
         $this->assertCount(1, $rows);
         $this->assertSame('resolved', $rows->first()['status']);
     }
+
+    public function test_non_filer_without_manage_cannot_view_case_or_pdf(): void
+    {
+        $case = $this->makeCase(User::factory()->create());
+        $stranger = User::factory()->create();
+
+        $this->as($stranger)->get(route('discipline.cases.show', $case->id))->assertForbidden();
+        $this->as($stranger)->get(route('discipline.cases.pdf', $case->id))->assertForbidden();
+    }
 }
