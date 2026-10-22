@@ -25,13 +25,15 @@ class DigitalSignatureService
 
         // Every PIN-gated signing route funnels through here, so the lockout
         // lives here rather than as per-route throttle middleware.
+        // The attempt is counted atomically BEFORE the hash check: checking
+        // tooManyAttempts() first and hitting afterwards lets parallel requests
+        // all pass the check and exceed the limit.
         $key = 'signature-pin:' . $user->getKey();
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::hit($key, 900) > 5) {
             return false;
         }
 
         if (! Hash::check($pin, $user->signature_pin)) {
-            RateLimiter::hit($key, 900);
             return false;
         }
 
