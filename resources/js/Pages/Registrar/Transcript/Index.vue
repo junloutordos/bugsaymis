@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -163,6 +164,7 @@ const GRADE_LABELS = { 7:'Grade 7',8:'Grade 8',9:'Grade 9',10:'Grade 10',11:'Gra
 <template>
   <Head title="Academic Transcripts" />
   <AdminLayout title="Academic Transcripts">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="space-y-5">
 
       <AppPageHeader title="Academic Transcripts">

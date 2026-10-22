@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -67,6 +68,7 @@ function statusBadge(status) {
 <template>
     <Head title="Student Cumulative Records" />
     <AdminLayout title="Student Cumulative Records">
+      <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
         <div class="space-y-4">
 
             <AppPageHeader title="Student Cumulative Records" :subtitle="`EGCU guidance profiles — ${students.length} students`">

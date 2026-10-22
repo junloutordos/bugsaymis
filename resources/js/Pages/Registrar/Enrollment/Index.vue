@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
+import { useStudentSortMode, sexRankDiff } from '@/composables/useStudentSort'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -74,6 +76,9 @@ function closeSection() {
   showAssignModal.value = false
 }
 
+// Enrollment order is this list's default; it only re-sorts once the user picks A–Z or Male / Female.
+const studentSortMode = useStudentSortMode('')
+
 const filteredStudents = computed(() => {
   let list = sectionStudents.value
   if (studentFilter.value !== 'all') {
@@ -87,7 +92,11 @@ const filteredStudents = computed(() => {
       (s.lrn || '').toLowerCase().includes(q)
     )
   }
-  return list
+  // Loaded by axios, so the page reload from the sort toggle can't reorder it: sort here.
+  if (!studentSortMode.value) return list
+  return [...list].sort((a, b) =>
+    sexRankDiff(studentSortMode.value, a, b) || String(a.full_name).localeCompare(String(b.full_name))
+  )
 })
 
 // ── Enroll student modal ──────────────────────────────────────────────────────
@@ -481,6 +490,7 @@ function clearanceLabel(status) {
 <template>
   <Head title="Enrollment Management" />
   <AdminLayout title="Enrollment Management">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="" /></div>
     <div class="space-y-5">
 
       <AppPageHeader title="Enrollment Management">

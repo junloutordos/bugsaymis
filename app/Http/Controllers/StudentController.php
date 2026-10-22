@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\StudentsExport;
+use App\Support\StudentOrder;
 use App\Http\Requests\StudentUpdateRequest;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Registrar\StudentEnrollment;
@@ -80,6 +81,7 @@ class StudentController extends Controller
                 'sec.sectionname as current_section_name',
                 'sec.id as current_section_id',
             ])
+            ->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('students.sex'))
             ->orderBy('students.lastname')
             ->orderBy('students.firstname')
             ->paginate($perPage)
@@ -143,6 +145,7 @@ class StudentController extends Controller
                 'students.houseno', 'students.barangay', 'students.municipal',
                 'students.province', 'students.region', 'students.zipcode',
             ])
+            ->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('students.sex'))
             ->orderBy('students.lastname')
             ->orderBy('students.firstname')
             ->get();

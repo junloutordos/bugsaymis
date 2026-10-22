@@ -2,6 +2,7 @@
 
 namespace App\Services\HomeroomAttendance;
 
+use App\Support\StudentOrder;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
@@ -151,32 +152,15 @@ class RosterService
     }
 
     /**
-     * Boys first, then girls; each group alphabetical by last, then first name.
-     * Names are compared trimmed, case-insensitive and accent-blind: a plain byte compare puts
-     * "MARCO" before "Maclang" and "MIOLATA " (trailing space) before "Maclang".
+     * Boys first, then girls (this list's default); each group alphabetical by last, then first name.
+     * A user who picked A–Z on the sort toggle gets one alphabetical list instead.
+     * Names are compared by StudentOrder::nameKey (trimmed, case-insensitive, accent-blind).
      */
     public static function compareStudents(?Student $a, ?Student $b): int
     {
-        return self::sexRank($a) <=> self::sexRank($b)
-            ?: strcmp(self::nameKey($a?->lastname), self::nameKey($b?->lastname))
-            ?: strcmp(self::nameKey($a?->firstname), self::nameKey($b?->firstname))
-            ?: strcmp(self::nameKey($a?->middlename), self::nameKey($b?->middlename));
-    }
-
-    /** Students store "Male"/"Female" (a few legacy rows hold "M"), so test the first letter. */
-    private static function sexRank(?Student $student): int
-    {
-        return strtoupper(substr(trim((string) $student?->sex), 0, 1)) === 'M' ? 0 : 1;
-    }
-
-    private static function nameKey(?string $name): string
-    {
-        $name = mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $name)));
-
-        return strtr($name, [
-            'ñ' => 'n', 'á' => 'a', 'à' => 'a', 'ä' => 'a', 'â' => 'a', 'é' => 'e', 'è' => 'e', 'ë' => 'e', 'ê' => 'e',
-            'í' => 'i', 'ì' => 'i', 'ï' => 'i', 'î' => 'i', 'ó' => 'o', 'ò' => 'o', 'ö' => 'o', 'ô' => 'o',
-            'ú' => 'u', 'ù' => 'u', 'ü' => 'u', 'û' => 'u',
-        ]);
+        return (StudentOrder::bySex(StudentOrder::SEX) ? StudentOrder::sexRank($a?->sex) <=> StudentOrder::sexRank($b?->sex) : 0)
+            ?: strcmp(StudentOrder::nameKey($a?->lastname), StudentOrder::nameKey($b?->lastname))
+            ?: strcmp(StudentOrder::nameKey($a?->firstname), StudentOrder::nameKey($b?->firstname))
+            ?: strcmp(StudentOrder::nameKey($a?->middlename), StudentOrder::nameKey($b?->middlename));
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Services\SCM;
 
+use App\Support\StudentOrder;
+
 class ScmDocumentTables
 {
     public static function forViewModel(array $vm): array
@@ -91,13 +93,43 @@ class ScmDocumentTables
         return ['title' => $title, 'columns' => $columns, 'rows' => $rows, 'notes' => $notes, 'dense' => $dense];
     }
 
-    /** @param callable(array):array $map */
-    private static function sexRows(array $males, array $females, callable $map): array
+    /**
+     * Student rows split under MALE / FEMALE headings (this table's default), or — when the viewer chose A–Z
+     * on the sort toggle, or $default is 'alpha' — one alphabetical list renumbered 1..N.
+     * Decided at render time, so frozen packet snapshots follow the viewer's choice too.
+     *
+     * @param callable(array):array $map
+     */
+    private static function sexRows(array $males, array $females, callable $map, string $default = StudentOrder::SEX): array
     {
+        if (! StudentOrder::bySex($default)) {
+            $students = [...$males, ...$females];
+            usort($students, fn ($a, $b) => strcmp(StudentOrder::nameKey($a['name']), StudentOrder::nameKey($b['name'])));
+            foreach ($students as $i => &$student) {
+                if (array_key_exists('no', $student)) {
+                    $student['no'] = $i + 1;
+                }
+            }
+            unset($student);
+
+            return array_map($map, $students);
+        }
+
         return [
             ...($males ? [['_heading' => 'MALE']] : []), ...array_map($map, $males),
             ...($females ? [['_heading' => 'FEMALE']] : []), ...array_map($map, $females),
         ];
+    }
+
+    /** Flat student rows keep the packet's boys-first order unless the viewer chose A–Z. */
+    private static function flatRows(array $rows): array
+    {
+        if (StudentOrder::bySex(StudentOrder::SEX)) {
+            return $rows;
+        }
+        usort($rows, fn ($a, $b) => strcmp(StudentOrder::nameKey($a['name']), StudentOrder::nameKey($b['name'])));
+
+        return $rows;
     }
 
     // ── per document ────────────────────────────────────────────────────────
@@ -237,15 +269,7 @@ class ScmDocumentTables
             return $row;
         };
 
-        // One alphabetical list, not split by sex. Frozen packets keep the old males/females snapshot, so merge it here.
-        $students = [...$doc['males'], ...$doc['females']];
-        usort($students, fn ($a, $b) => strcmp(mb_strtoupper($a['name']), mb_strtoupper($b['name'])));
-        foreach ($students as $i => &$student) {
-            $student['no'] = $i + 1;
-        }
-        unset($student);
-
-        return [self::table($cols, array_map($map, $students), null,
+        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map, StudentOrder::ALPHA), null,
             ['SMCT subjects: '.implode(', ', $doc['smct_labels']).'. Blank = grade not yet available (INC). Comp = compliance-graded subject, excluded from SMCT and GWA.'])];
     }
 
@@ -264,7 +288,7 @@ class ScmDocumentTables
         return [self::table(
             [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('subject', 'Subject'), self::col('units', 'Units', 'g2'),
                 self::col('grade', 'Grade', 'g2'), self::col('smct', 'SMCT ave', 'g2'), self::col('gwa', 'GWA', 'g2'), self::col('total_units', 'Total units', 'g2')],
-            $doc['rows'], null, [$doc['none'] ? 'None' : $doc['footer']],
+            self::flatRows($doc['rows']), null, [$doc['none'] ? 'None' : $doc['footer']],
         )];
     }
 
@@ -275,7 +299,7 @@ class ScmDocumentTables
             'subjects' => implode('; ', array_map(fn ($s) => "{$s['subject']} ({$s['units']}u) ".self::gradeText($s['grade']), $r['subjects'])),
             'smct' => $r['smct'], 'gwa' => $r['gwa'], 'problem' => $r['problem'],
             'actions_adviser' => $r['actions_adviser'], 'actions_teacher' => $r['actions_teacher'],
-        ], $doc['rows']);
+        ], self::flatRows($doc['rows']));
 
         return [self::table(
             [self::col('name', 'Name'), self::col('sex', 'Sex', 'text', 'center'), self::col('subjects', 'Subject / units / grade'), self::col('smct', 'SMCT ave', 'g2'),
@@ -303,7 +327,7 @@ class ScmDocumentTables
     {
         return [self::table(
             [self::col('name', 'Name'), self::col('smct', 'SMCT ave', 'g2'), self::col('gwa', 'GWA', 'g2'), self::col('narrative', 'Narrative'), self::col('status', 'Status')],
-            array_map(fn ($r) => ['name' => $r['name'], 'smct' => $r['smct'], 'gwa' => $r['gwa'], 'narrative' => $r['narrative'], 'status' => $r['status']], $doc['rows']),
+            array_map(fn ($r) => ['name' => $r['name'], 'smct' => $r['smct'], 'gwa' => $r['gwa'], 'narrative' => $r['narrative'], 'status' => $r['status']], self::flatRows($doc['rows'])),
             null, $doc['none'] ? ['NONE'] : [],
         )];
     }

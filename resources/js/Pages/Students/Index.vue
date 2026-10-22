@@ -1,5 +1,6 @@
 <script setup>
 import { Head, usePage, router, useForm } from "@inertiajs/vue3"
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import { ref, onMounted, computed, nextTick, watch } from 'vue'
 import { EyeIcon, PencilSquareIcon, ArrowDownTrayIcon, UserMinusIcon } from "@heroicons/vue/24/outline"
@@ -532,6 +533,7 @@ const confirmCrop = async () => {
 <template>
   <Head title="Students" />
   <AdminLayout title="Students">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="space-y-5">
       <AppPageHeader title="Students" subtitle="Browse and view student records">
         <template #actions>

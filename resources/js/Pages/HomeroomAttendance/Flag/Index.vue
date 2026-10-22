@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -32,6 +33,7 @@ function goto() {
 <template>
   <Head title="Flag Ceremony / Retreat Attendance" />
   <AdminLayout title="Flag Ceremony / Retreat Attendance">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="sex" /></div>
     <AppPageHeader
       title="Flag Ceremony / Retreat Attendance"
       :subtitle="`School Year ${schoolYear.name} — add each ceremony date and record attendance, by quarter`"

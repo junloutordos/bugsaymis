@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\ClassRecord;
 
+use App\Support\StudentOrder;
 use App\Http\Controllers\Controller;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordQuarter;
@@ -179,6 +180,7 @@ class ClassRecordStudentController extends Controller
         $quarter = $this->resolveQuarter($classRecord, $q);
         $students = ClassRecordStudent::where('class_record_quarter_id', $quarter->id)
             ->where('is_active', true)
+            ->when(StudentOrder::bySex(StudentOrder::ALPHA), StudentOrder::sexFirst('sex'))
             ->orderBy('sequence_number')
             ->orderBy('family_name')
             ->orderBy('given_name')

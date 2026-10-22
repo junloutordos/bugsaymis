@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -1326,6 +1327,7 @@ async function saveQuarterOption() {
 <template>
   <Head :title="`Class Record — ${classRecord.display_name}`" />
   <AdminLayout :title="classRecord.display_name">
+    <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="space-y-5">
 
       <AppPageHeader
