@@ -1,4 +1,6 @@
-FROM php:8.4-fpm
+# Pinned to the exact patch release (not the floating 8.4-fpm tag) so we always know what runs in prod.
+# 8.4.27 fixes PHP2Shell (CVE-2026-109618/109619). Bump deliberately; --pull the base on every build.
+FROM php:8.4.27-fpm
 
 RUN apt-get update && apt-get install -y \
     git curl zip unzip libpng-dev libonig-dev libxml2-dev libzip-dev libfreetype6-dev libjpeg-dev \
@@ -91,6 +93,7 @@ RUN echo "expose_php = Off" > /usr/local/etc/php/conf.d/security.ini \
     && echo "memory_limit = 512M" >> /usr/local/etc/php/conf.d/security.ini \
     && echo "upload_max_filesize = 20M" >> /usr/local/etc/php/conf.d/security.ini \
     && echo "post_max_size = 25M" >> /usr/local/etc/php/conf.d/security.ini \
+    && echo "session.upload_progress.enabled = 0" >> /usr/local/etc/php/conf.d/security.ini \
     && echo "max_execution_time = 120" >> /usr/local/etc/php/conf.d/security.ini \
     && echo "allow_url_fopen = Off" >> /usr/local/etc/php/conf.d/security.ini \
     && echo "open_basedir = /var/www:/tmp:/usr/local/etc/php:/dev/stdin:/dev/stdout:/dev/stderr" >> /usr/local/etc/php/conf.d/security.ini
