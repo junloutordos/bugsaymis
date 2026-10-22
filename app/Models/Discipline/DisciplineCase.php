@@ -43,6 +43,12 @@ class DisciplineCase extends Model
         'parent_notified_at',
         'respond_by',
         'school_year_id',
+        'cancelled_by',
+        'cancelled_at',
+        'cancel_reason',
+        'reopened_by',
+        'reopened_at',
+        'reopen_count',
     ];
 
     protected $casts = [
@@ -52,6 +58,8 @@ class DisciplineCase extends Model
         'resolved_at'        => 'datetime',
         'parent_notified_at' => 'datetime',
         'respond_by'         => 'datetime',
+        'cancelled_at'       => 'datetime',
+        'reopened_at'        => 'datetime',
         'is_bullying'        => 'boolean',
         'offense_level'      => 'integer',
     ];
@@ -81,6 +89,21 @@ class DisciplineCase extends Model
     public function resolver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'resolved_by');
+    }
+
+    public function canceller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    public function remarks(): HasMany
+    {
+        return $this->hasMany(DisciplineCaseRemark::class)->latest('id');
+    }
+
+    public function isClosed(): bool
+    {
+        return in_array($this->status, ['resolved', 'dismissed', 'cancelled'], true);
     }
 
     public function attachments(): HasMany

@@ -39,6 +39,17 @@
         </div>
     </div>
 
+    @if($case->status === 'cancelled')
+    <table class="form">
+        <tr><td class="section-head" style="background:#fde8e8;">CANCELLED</td></tr>
+        <tr><td>
+            <span class="label">Reason</span>
+            <div class="value">{!! nl2br(e($case->cancel_reason)) !!}</div>
+            <div class="muted" style="margin-top:3px;">Cancelled by {{ $case->canceller?->name }} on {{ $fmtDateTime($case->cancelled_at) }}</div>
+        </td></tr>
+    </table>
+    @endif
+
     <table class="form">
         <tr>
             <td style="width:50%">
@@ -145,7 +156,7 @@
         </tr>
     </table>
 
-    @if($case->status === 'resolved' || $case->resolution || $case->sanction)
+    @if(in_array($case->status, ['resolved', 'dismissed']))
     <table class="form">
         <tr><td colspan="2" class="section-head">Resolution</td></tr>
         <tr>

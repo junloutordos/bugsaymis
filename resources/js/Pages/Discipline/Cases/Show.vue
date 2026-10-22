@@ -10,7 +10,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AppSelect from '@/Components/AppSelect.vue'
-import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 import { DISCIPLINE_FILE_ACCEPT, prepareDisciplineFile, readAsDataUri, formatSize } from '@/Composables/useDisciplineFiles.js'
 import {
   ArrowLeftIcon, PrinterIcon, PaperClipIcon, TrashIcon, CheckCircleIcon,
@@ -21,6 +21,8 @@ const props = defineProps({
   student: Object,
   offenses: Array,
   canManage: Boolean,
+  canCancel: Boolean,
+  remarks: { type: Array, default: () => [] },
   canEditAttachments: Boolean,
   hasPin: Boolean,
 })
@@ -86,12 +88,32 @@ function confirmReceive() {
     preserveScroll: true, onSuccess: () => { showReceivePin.value = false; receivePin.value = '' },
   })
 }
-async function cancelCase() {
-  const ok = await confirmAction({ title: 'Cancel this case?', text: 'This cannot be undone.', confirmText: 'Yes, cancel' })
-  if (ok) {
-    router.put(route('discipline.cases.cancel', c.value.id), {}, { preserveScroll: true })
-  }
+
+// ── Cancel / Reopen / Remarks ────────────────────────────────────────────────
+const showCancel = ref(false)
+const cancelForm = useForm({ reason: '' })
+function submitCancel() {
+  cancelForm.put(route('discipline.cases.cancel', c.value.id), {
+    preserveScroll: true, onSuccess: () => { showCancel.value = false; cancelForm.reset() },
+  })
 }
+
+const showReopen = ref(false)
+const reopenForm = useForm({ reason: '' })
+function submitReopen() {
+  reopenForm.put(route('discipline.cases.reopen', c.value.id), {
+    preserveScroll: true, onSuccess: () => { showReopen.value = false; reopenForm.reset() },
+  })
+}
+
+const remarkForm = useForm({ body: '', visible_to_filer: false })
+function submitRemark() {
+  remarkForm.post(route('discipline.cases.remarks.store', c.value.id), {
+    preserveScroll: true, onSuccess: () => remarkForm.reset(),
+  })
+}
+const remarkLabel = (t) => ({ remark: 'Remark', cancel: 'Cancelled', resolve: 'Resolved', dismiss: 'Dismissed', reopen: 'Reopened' }[t] || t)
+const remarkColor = (t) => ({ cancel: 'red', resolve: 'green', dismiss: 'slate', reopen: 'amber' }[t] || 'blue')
 
 // ── Attachments (base64 → JSON, Cloudflare-safe) ──────────────────────────────
 const uploading = ref(false)
@@ -186,14 +208,44 @@ function printPdf() {
         </div>
       </div>
 
-      <!-- SDO action bar -->
-      <AppCard v-if="canManage && !isClosed()">
+      <!-- Cancelled banner -->
+      <div v-if="c.status === 'cancelled'" class="rounded-xl border border-danger-100 bg-danger-50/50 p-5 space-y-1">
+        <h3 class="font-semibold text-danger-700">Case cancelled</h3>
+        <p class="text-sm text-slate-700 whitespace-pre-wrap">{{ c.cancel_reason }}</p>
+        <p class="text-xs text-slate-500">Cancelled by {{ c.canceller?.name }} · {{ fmtDateTime(c.cancelled_at) }}</p>
+      </div>
+
+      <!-- Action bar -->
+      <AppCard v-if="(canManage && !isClosed()) || canCancel || (canManage && isClosed())">
         <div class="flex flex-wrap gap-2">
-          <AppButton v-if="c.status === 'filed'" @click="receive">Mark Received</AppButton>
-          <AppButton v-if="['received','under_review'].includes(c.status)" @click="showReview = !showReview">Review / Classify</AppButton>
-          <AppButton v-if="['received','under_review'].includes(c.status)" variant="success" @click="showResolve = !showResolve">Resolve / Dismiss</AppButton>
-          <AppButton variant="secondary" @click="showIntervention = !showIntervention">Add Intervention</AppButton>
-          <button @click="cancelCase" class="ml-auto text-sm text-danger-600 hover:text-danger-700 px-3 py-2 rounded-lg">Cancel case</button>
+          <template v-if="canManage && !isClosed()">
+            <AppButton v-if="c.status === 'filed'" @click="receive">Mark Received</AppButton>
+            <AppButton v-if="['received','under_review'].includes(c.status)" @click="showReview = !showReview">Review / Classify</AppButton>
+            <AppButton v-if="['received','under_review'].includes(c.status)" variant="success" @click="showResolve = !showResolve">Resolve / Dismiss</AppButton>
+            <AppButton variant="secondary" @click="showIntervention = !showIntervention">Add Intervention</AppButton>
+          </template>
+          <AppButton v-if="canManage && isClosed()" variant="secondary" @click="showReopen = !showReopen">Reopen case</AppButton>
+          <button v-if="canCancel" @click="showCancel = !showCancel" class="ml-auto text-sm text-danger-600 hover:text-danger-700 px-3 py-2 rounded-lg">Cancel case</button>
+        </div>
+      </AppCard>
+
+      <AppCard v-if="showCancel" title="Cancel this case" subtitle="Explain why. The reason is kept in the case record and the other party is notified.">
+        <div class="space-y-3">
+          <AppTextarea v-model="cancelForm.reason" :rows="3" label="Reason" required :error="cancelForm.errors.reason || cancelForm.errors.status" />
+          <div class="flex justify-end gap-2">
+            <AppButton variant="secondary" @click="showCancel = false">Keep case</AppButton>
+            <AppButton variant="danger" :loading="cancelForm.processing" :disabled="cancelForm.reason.trim().length < 10" @click="submitCancel">Cancel case</AppButton>
+          </div>
+        </div>
+      </AppCard>
+
+      <AppCard v-if="showReopen" title="Reopen this case" subtitle="The case returns to Under Review and can be resolved again.">
+        <div class="space-y-3">
+          <AppTextarea v-model="reopenForm.reason" :rows="3" label="Reason for reopening" required :error="reopenForm.errors.reason || reopenForm.errors.status" />
+          <div class="flex justify-end gap-2">
+            <AppButton variant="secondary" @click="showReopen = false">Close</AppButton>
+            <AppButton :loading="reopenForm.processing" :disabled="reopenForm.reason.trim().length < 10" @click="submitReopen">Reopen</AppButton>
+          </div>
         </div>
       </AppCard>
 
@@ -301,8 +353,8 @@ function printPdf() {
       </AppCard>
 
       <!-- Resolution -->
-      <div v-if="c.resolution || c.sanction" class="bg-success-50/50 rounded-xl border border-success-100 p-6 space-y-3">
-        <div class="flex items-center gap-2 text-success-700"><CheckCircleIcon class="w-5 h-5" /><h3 class="font-semibold">Resolution</h3></div>
+      <div v-if="['resolved', 'dismissed'].includes(c.status)" class="bg-success-50/50 rounded-xl border border-success-100 p-6 space-y-3">
+        <div class="flex items-center gap-2 text-success-700"><CheckCircleIcon class="w-5 h-5" /><h3 class="font-semibold">{{ c.status === 'dismissed' ? 'Dismissed' : 'Resolution' }}</h3></div>
         <div v-if="c.sanction"><div class="text-xs text-slate-400 uppercase tracking-wide mb-1">Sanction</div><p class="text-sm text-slate-700 whitespace-pre-wrap">{{ c.sanction }}</p></div>
         <div><div class="text-xs text-slate-400 uppercase tracking-wide mb-1">Notes</div><p class="text-sm text-slate-700 whitespace-pre-wrap">{{ c.resolution }}</p></div>
         <p class="text-xs text-slate-500">Resolved by {{ c.resolver?.name }} · {{ fmtDateTime(c.resolved_at) }}</p>
@@ -360,6 +412,31 @@ function printPdf() {
           </li>
         </ul>
         <p v-else class="text-sm text-slate-400">No attachments.</p>
+      </AppCard>
+
+      <!-- Remarks & activity -->
+      <AppCard title="Remarks &amp; Activity">
+        <div v-if="canManage" class="mb-4 space-y-2">
+          <AppTextarea v-model="remarkForm.body" :rows="2" label="Add a remark" :error="remarkForm.errors.body" />
+          <div class="flex items-center justify-between gap-3">
+            <label class="flex items-center gap-2 text-sm text-slate-600">
+              <input type="checkbox" v-model="remarkForm.visible_to_filer" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Visible to filer
+            </label>
+            <AppButton size="sm" :loading="remarkForm.processing" :disabled="!remarkForm.body.trim()" @click="submitRemark">Add remark</AppButton>
+          </div>
+        </div>
+        <ul v-if="remarks.length" class="space-y-3">
+          <li v-for="r in remarks" :key="r.id" class="text-sm border-b border-slate-50 pb-3 last:border-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <AppBadge :color="remarkColor(r.type)">{{ remarkLabel(r.type) }}</AppBadge>
+              <span class="font-medium text-slate-700">{{ r.user?.name }}</span>
+              <span class="text-xs text-slate-400">{{ fmtDateTime(r.created_at) }}</span>
+              <span v-if="canManage && r.type === 'remark'" class="text-xs text-slate-400">{{ r.visible_to_filer ? '· visible to filer' : '· internal' }}</span>
+            </div>
+            <p class="text-slate-600 whitespace-pre-wrap mt-1">{{ r.body }}</p>
+          </li>
+        </ul>
+        <p v-else class="text-sm text-slate-400">No remarks yet.</p>
       </AppCard>
 
       <!-- Timeline -->

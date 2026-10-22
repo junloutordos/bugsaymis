@@ -11,6 +11,7 @@ use App\Models\Discipline\DisciplineOffense;
 use App\Models\DigitalSignature;
 use App\Models\User;
 use App\Services\Discipline\DisciplineAttachmentService;
+use App\Services\Discipline\DisciplineCaseWorkflow;
 use App\Services\Discipline\DisciplineCasePdfService;
 use App\Services\Discipline\StudentResolver;
 use App\Services\DigitalSignatureService;
@@ -30,6 +31,7 @@ class DisciplineCaseController extends Controller
         private StudentResolver $students,
         private DisciplineAttachmentService $attachments,
         private DigitalSignatureService $sigService,
+        private DisciplineCaseWorkflow $workflow,
     ) {}
 
     /* ===================== INDEX ===================== */
@@ -154,23 +156,39 @@ class DisciplineCaseController extends Controller
     public function show(Request $request, DisciplineCase $case)
     {
         $user = $request->user();
+        $this->authorizeCaseAccess($request, $case);
         $this->attachments->ensureLabels($case);
         $case->load([
             'filer:id,name', 'receiver:id,name', 'resolver:id,name', 'offense',
-            'attachments', 'interventions.imposer:id,name', 'approvalSnapshots',
+            'attachments', 'interventions.imposer:id,name', 'approvalSnapshots', 'canceller:id,name',
         ]);
+
+        // Filers only see remarks the SDO marked visible to them
+        $canManage = $user->hasPermission('discipline.manage');
+        $remarks = $case->remarks()->with('user:id,name')
+            ->when(! $canManage, fn ($q) => $q->where('visible_to_filer', true))
+            ->get();
 
         return Inertia::render('Discipline/Cases/Show', [
             'case'      => $case,
+            'remarks'   => $remarks,
+            'canCancel' => ! $case->isClosed() && ($canManage || $case->filer_id === $user->id),
             'student'   => $this->students->resolve($case->student_id),
             'offenses'  => DisciplineOffense::where('is_active', true)
                 ->orderBy('level')->orderBy('sort_order')
                 ->get(['id', 'code', 'category', 'level', 'title', 'default_sanction']),
-            'canManage' => $user->hasPermission('discipline.manage'),
+            'canManage' => $canManage,
             'canEditAttachments' => ($user->hasPermission('discipline.manage') || $case->filer_id === $user->id)
                 && ! in_array($case->status, ['resolved', 'dismissed', 'cancelled'], true),
             'hasPin'    => ! empty($user->signature_pin),
         ]);
+    }
+
+    /** Officers see every case; everyone else only the reports they filed (mirrors index()). */
+    private function authorizeCaseAccess(Request $request, DisciplineCase $case): void
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('discipline.manage') || $case->filer_id === $user->id, 403);
     }
 
     /* ===================== RECEIVE ===================== */
@@ -250,6 +268,11 @@ class DisciplineCaseController extends Controller
             'pin'        => ['nullable', 'string'],
         ]);
 
+        if (! in_array($case->status, ['received', 'under_review'], true)) {
+            return back()->withErrors(['status' => 'Only a received or under-review case can be resolved or dismissed.']);
+        }
+
+        $from = $case->status;
         $case->update([
             'status'      => $validated['outcome'],
             'sanction'    => $validated['sanction'] ?? null,
@@ -266,6 +289,8 @@ class DisciplineCaseController extends Controller
             approver:   $request->user(),
             remarks:    $validated['resolution'],
         );
+
+        $this->workflow->logClosure($case, $request->user(), $validated['outcome'], $validated['resolution'], $from);
 
         // Capture signatories for the printed Anecdotal Report
         $this->snapshots->captureSignatories($case, [
@@ -286,16 +311,50 @@ class DisciplineCaseController extends Controller
     public function cancel(Request $request, DisciplineCase $case)
     {
         $user = $request->user();
-        if (! $user->hasPermission('discipline.manage') && $case->filer_id !== $user->id) {
+        $isOfficer = $user->hasPermission('discipline.manage');
+        if (! $isOfficer && $case->filer_id !== $user->id) {
             abort(403);
         }
-        if (in_array($case->status, ['resolved', 'dismissed'])) {
-            return back()->withErrors(['status' => 'A closed case cannot be cancelled.']);
-        }
 
-        $case->update(['status' => 'cancelled']);
+        $validated = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:2000']]);
+
+        $this->workflow->cancel($case, $user, $validated['reason']);
+
+        $message = "Case cancelled by {$user->name}: " . $validated['reason'];
+        $isOfficer && $case->filer_id !== $user->id
+            ? $this->notifyFiler($case, $message)
+            : $this->notifyDisciplineOfficers($case, $message);
 
         return back()->with('success', 'Case cancelled.');
+    }
+
+    /* ===================== REOPEN ===================== */
+    public function reopen(Request $request, DisciplineCase $case)
+    {
+        $validated = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:2000']]);
+
+        $this->workflow->reopen($case, $request->user(), $validated['reason']);
+
+        $this->notifyFiler($case, 'Your Anecdotal Report has been reopened: ' . $validated['reason']);
+
+        return back()->with('success', 'Case reopened.');
+    }
+
+    /* ===================== REMARKS ===================== */
+    public function storeRemark(Request $request, DisciplineCase $case)
+    {
+        $validated = $request->validate([
+            'body'             => ['required', 'string', 'max:2000'],
+            'visible_to_filer' => ['nullable', 'boolean'],
+        ]);
+
+        $this->workflow->addRemark($case, $request->user(), $validated['body'], (bool) ($validated['visible_to_filer'] ?? false));
+
+        if (! empty($validated['visible_to_filer'])) {
+            $this->notifyFiler($case, 'New remark on your Anecdotal Report');
+        }
+
+        return back()->with('success', 'Remark added.');
     }
 
     /* ===================== INTERVENTIONS ===================== */
@@ -363,8 +422,9 @@ class DisciplineCaseController extends Controller
         return back()->with('success', 'Caption updated.');
     }
 
-    public function downloadAttachment(DisciplineCase $case, DisciplineCaseAttachment $attachment)
+    public function downloadAttachment(Request $request, DisciplineCase $case, DisciplineCaseAttachment $attachment)
     {
+        $this->authorizeCaseAccess($request, $case);
         abort_unless($attachment->discipline_case_id === $case->id, 404);
 
         if (! Storage::disk('s3')->exists($attachment->file_path)) {
@@ -401,8 +461,10 @@ class DisciplineCaseController extends Controller
     }
 
     /* ===================== PDF ===================== */
-    public function pdf(DisciplineCase $case)
+    public function pdf(Request $request, DisciplineCase $case)
     {
+        $this->authorizeCaseAccess($request, $case);
+
         return $this->pdfService->stream($case);
     }
 
