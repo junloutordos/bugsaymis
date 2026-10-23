@@ -175,7 +175,7 @@ const facts = [
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--bg);
-  font-family: 'Inter', 'Figtree', system-ui, Arial, sans-serif;
+  font-family: 'Inter', system-ui, Arial, sans-serif;
   color: var(--body);
 }
 

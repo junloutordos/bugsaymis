@@ -54,7 +54,7 @@ export function gradientFill(color, from = 0.18, to = 0.01) {
   }
 }
 
-const FONT_FAMILY = "'Inter', 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif"
+const FONT_FAMILY = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif"
 
 export function applyChartTheme() {
   const d = Chart.defaults
