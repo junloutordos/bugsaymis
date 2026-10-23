@@ -56,6 +56,7 @@ class ApprovalInboxController extends Controller
         'class_record_quarters',
         'class_record_unlock_requests',
         'wat_reviews',
+        'ila_compliance_summaries',
         'work_substitution_plans',
         'hr_document_requests',
         'coa_requests',
@@ -475,6 +476,14 @@ class ApprovalInboxController extends Controller
 
                 return [\App\Models\ClassRecord\WatReview::class, $record];
 
+            case 'ila_compliance_summaries':
+                $record = \App\Models\ClassRecord\IlaComplianceSummary::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\ClassRecord\IlaComplianceSummary::class, $record];
+
             case 'work_substitution_plans':
                 $record = \App\Models\WorkSubstitution\WorkSubstitutionPlan::find($id);
                 if (! $record) {
@@ -681,6 +690,14 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'ila_compliance_summaries':
+                // A finished item falls through so checkPending() answers 409 "already acted upon".
+                if (! $record->isOpen()
+                    || app(\App\Services\ClassRecord\IlaComplianceSummaryService::class)->actingStage($record, $user) !== null) {
+                    break;
+                }
+                abort(403);
+
             case 'work_substitution_plans':
                 // A finished item falls through so checkPending() answers 409 "already acted upon".
                 if ($record->status !== \App\Models\WorkSubstitution\WorkSubstitutionPlan::STATUS_SUBMITTED
@@ -724,6 +741,7 @@ class ApprovalInboxController extends Controller
             'class_record_quarters' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'class_record_unlock_requests' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'wat_reviews' => \App\Models\ClassRecord\WatReview::OPEN_STATUSES,
+            'ila_compliance_summaries' => \App\Models\ClassRecord\IlaComplianceSummary::OPEN_STATUSES,
             'work_substitution_plans' => ['submitted'],
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
@@ -879,6 +897,14 @@ class ApprovalInboxController extends Controller
                 return back()->with('success', $reviewed->status === \App\Models\ClassRecord\WatReview::STATUS_APPROVED
                     ? 'Weekly Assessment Tracker approved and signed.'
                     : 'Signed and forwarded to the CID Chief.');
+
+            case 'ila_compliance_summaries':
+                $noted = app(\App\Services\ClassRecord\IlaComplianceSummaryService::class)
+                    ->approve($record, $user, $request->input('pin'));
+
+                return back()->with('success', $noted->status === \App\Models\ClassRecord\IlaComplianceSummary::STATUS_APPROVED
+                    ? 'Summary of ILA Compliance noted and signed.'
+                    : 'Noted and forwarded to the Campus Director.');
 
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
@@ -1036,6 +1062,12 @@ class ApprovalInboxController extends Controller
                     ->returnReview($record, $user, (string) $request->input('reason'));
 
                 return back()->with('success', 'Returned to the Homeroom Coordinator. Teachers can revise the week again.');
+
+            case 'ila_compliance_summaries':
+                app(\App\Services\ClassRecord\IlaComplianceSummaryService::class)
+                    ->returnReview($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'Returned to the ACIDAA.');
 
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)

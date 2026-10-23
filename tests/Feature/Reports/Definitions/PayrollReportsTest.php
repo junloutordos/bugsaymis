@@ -97,7 +97,7 @@ class PayrollReportsTest extends TestCase
         $this->assertEquals(3000, $by['GSIS Contribution']['total']);
         $this->assertEquals(2, $by['GSIS Contribution']['employees']);
         $this->assertEquals(2500, $by['Withholding Tax']['total']);
-        $this->assertEquals(500, $by['Credit Union']['total']);
+        $this->assertEquals(500, $by['Cooperative (Credit Union)']['total']);
         $this->assertFalse($by->has('PhilHealth Contribution'), 'zero-total deductions are omitted');
         $this->assertSame('GSIS Contribution', $result->rows->first()['deduction'], 'largest first');
         $this->assertEquals(6000, $result->summary[0]['value']);

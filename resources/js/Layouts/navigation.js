@@ -1563,6 +1563,13 @@ export const menuItems = [
         roles: ["Administrator", "Faculty", "CID Chief", "OCD"],
       },
       {
+        label: "ILA Compliance Summary",
+        routeName: "class-records.ila-summary.index",
+        href: route("class-records.ila-summary.index"),
+        icon: DocumentChartBarIcon,
+        roles: ["Administrator", "Faculty", "CID Chief", "OCD"],
+      },
+      {
         // Personal, cross-section view of a faculty member's own plotted
         // load — distinct from the section-scoped tracker above, which is
         // used by coordinators/reviewers for one section at a time.

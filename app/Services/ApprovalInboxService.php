@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ClassRecord\ClassRecordAssessmentDeletionRequest;
 use App\Models\ClassRecord\ClassRecordQuarterApproval;
+use App\Models\ClassRecord\IlaComplianceSummary;
 use App\Models\ClassRecord\WatReview;
 use App\Models\WorkSubstitution\WorkSubstitutionPlan;
 use App\Models\ComputerLabScheduleApproval;
@@ -393,6 +394,21 @@ class ApprovalInboxService
                 ->filter(fn ($r) => $isAdmin || $watService->actingStage($r, $user) !== null)
                 ->map(fn ($r) => $this->normaliseWatReview($r))->values()->all();
             $this->addTab($tabs, 'wat_reviews', 'Weekly Assessment Trackers', $watItems);
+        }
+
+        // ── Summary of ILA Compliance: CID Chief notes, then the Campus Director ──
+        if ($isCidChief || $isOCD) {
+            $ilaService = app(\App\Services\ClassRecord\IlaComplianceSummaryService::class);
+            $ilaStatuses = array_values(array_filter([
+                $isCidChief ? IlaComplianceSummary::STATUS_AWAITING_CID : null,
+                $isOCD ? IlaComplianceSummary::STATUS_AWAITING_DIRECTOR : null,
+            ]));
+            $ilaItems = IlaComplianceSummary::whereIn('status', $ilaStatuses)
+                ->with(['section:id,levelid,sectionname', 'preparedBy:id,name', 'cidBy:id,name'])
+                ->orderBy('quarter')->orderBy('section_id')->get()
+                ->filter(fn ($r) => $isAdmin || $ilaService->actingStage($r, $user) !== null)
+                ->map(fn ($r) => $this->normaliseIlaComplianceSummary($r))->values()->all();
+            $this->mergeOrAddTab($tabs, 'ila_compliance_summaries', 'ILA Compliance Summaries', $ilaItems);
         }
 
         // ── Work Substitution Plans: the teacher's supervisor (admins see all) ──
@@ -914,6 +930,40 @@ class ApprovalInboxService
                     ['label' => 'Week', 'value' => $weekLabel],
                     ['label' => 'Consolidated by', 'value' => $r->coordinatorBy?->name ?? '—'],
                     ['label' => 'Signed at', 'value' => $r->coordinator_at?->format('M d, Y h:i A') ?? '—'],
+                    $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
+                ])),
+            ]],
+        ];
+    }
+
+    private function normaliseIlaComplianceSummary(IlaComplianceSummary $r): array
+    {
+        $section = $r->section;
+        $sectionLabel = $section ? "Grade {$section->levelid} {$section->sectionname}" : "Section #{$r->section_id}";
+        $isDirector = $r->status === IlaComplianceSummary::STATUS_AWAITING_DIRECTOR;
+        $since = $isDirector ? ($r->cid_at ?? $r->prepared_at) : $r->prepared_at;
+        $totals = $r->snapshot['totals'] ?? [];
+
+        return [
+            'id' => $r->id,
+            'type' => 'ila_compliance_summaries',
+            'reference_no' => "ILA · {$sectionLabel}",
+            'requester_name' => $r->preparedBy?->name ?? '—',
+            'filed_at' => $since?->toISOString(),
+            'status' => $isDirector ? 'Awaiting Campus Director' : 'Awaiting CID Chief',
+            'summary' => "{$sectionLabel} · Q{$r->quarter} Summary of ILA Compliance",
+            'view_url' => route('class-records.ila-summary.pdf', ['section' => $r->section_id, 'quarter' => $r->quarter]),
+            'overdue' => $since !== null && $since->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'Summary of ILA Compliance',
+                'fields' => array_values(array_filter([
+                    ['label' => 'Section', 'value' => $sectionLabel],
+                    ['label' => 'Quarter', 'value' => "Q{$r->quarter}"],
+                    ['label' => 'Prepared by (ACIDAA)', 'value' => $r->preparedBy?->name ?? '—'],
+                    ['label' => 'Signed at', 'value' => $r->prepared_at?->format('M d, Y h:i A') ?? '—'],
+                    $isDirector ? ['label' => 'Noted by (CID Chief)', 'value' => $r->cidBy?->name ?? '—'] : null,
+                    isset($totals['students']) ? ['label' => 'Scholars', 'value' => (string) $totals['students']] : null,
+                    isset($totals['noncompliant']) ? ['label' => 'Noncompliant', 'value' => (string) $totals['noncompliant']] : null,
                     $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
                 ])),
             ]],
