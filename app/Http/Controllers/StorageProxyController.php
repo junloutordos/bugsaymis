@@ -2,12 +2,29 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Message;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StorageProxyController extends Controller
 {
+    /**
+     * The only S3 key prefixes this proxy will stream. It used to serve any
+     * existing key to any logged-in user (payroll, medical, WFH photos...).
+     * Add a prefix here only when a feature really serves it through /media.
+     */
+    private const ALLOWED_PREFIXES = [
+        'profile_pictures/',
+        'signatures/',
+        'rewards/gantimpala/signatures/',
+        'chat/attachments/',
+        'announcements/',
+    ];
+
+    private const CHAT_PREFIX = 'chat/attachments/';
+
     /**
      * Serve a private S3 file through the app.
      * Requires authentication — prevents unauthenticated scraping.
@@ -16,6 +33,8 @@ class StorageProxyController extends Controller
      */
     public function serve(Request $request, string $path): StreamedResponse|\Illuminate\Http\Response
     {
+        abort_unless($this->isAllowed($request, $path), 404);
+
         if (! Storage::disk('s3')->exists($path)) {
             abort(404);
         }
@@ -53,5 +72,35 @@ class StorageProxyController extends Controller
             fpassthru($stream);
             fclose($stream);
         }, 200, $headers);
+    }
+
+    private function isAllowed(Request $request, string $path): bool
+    {
+        if (str_contains($path, '..') || str_contains($path, "\0")) {
+            return false;
+        }
+
+        $allowed = false;
+        foreach (self::ALLOWED_PREFIXES as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                $allowed = true;
+                break;
+            }
+        }
+        if (! $allowed) {
+            return false;
+        }
+
+        // Conversation attachments are private to the conversation's participants.
+        if (str_starts_with($path, self::CHAT_PREFIX)) {
+            $user = $request->user();
+
+            return $user instanceof User
+                && Message::where('attachment_path', $path)
+                    ->whereHas('conversation.participants', fn ($q) => $q->where('users.id', $user->getKey()))
+                    ->exists();
+        }
+
+        return true;
     }
 }
