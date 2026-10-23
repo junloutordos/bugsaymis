@@ -24,7 +24,7 @@ const submit = () => {
   <Head title="Register" />
 
   <div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-500 via-blue-300 to-white">
-    <div class="w-full max-w-md bg-white shadow-xl rounded-2xl p-8">
+    <div class="w-full max-w-md bg-white shadow-xl rounded-xl p-8">
       <!-- Logo -->
       <div class="text-center">
         <img src="/images/atlas-logo-full.png?v=2" alt="Atlas Logo" class="h-16 mx-auto mb-4" />

@@ -73,7 +73,7 @@ const hasChildren = props.node.children?.length > 0
       <!-- Head badge -->
       <span
         v-if="node.current_head?.length"
-        class="hidden sm:inline shrink-0 text-[10px] text-slate-400 truncate max-w-[120px]"
+        class="hidden sm:inline shrink-0 text-[11px] text-slate-400 truncate max-w-[120px]"
         :title="node.current_head[0]?.user?.name"
       >
         {{ node.current_head[0]?.user?.name }}

@@ -228,11 +228,11 @@ const goToPage = (p) => {
       <!-- ── Balance Cards ──────────────────────────────────────────────────── -->
       <div v-if="balanceCards.length" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div v-for="card in balanceCards" :key="card.code"
-             :class="['rounded-2xl border bg-gradient-to-br p-5 shadow-sm', balanceBg(card.balance)]">
+             :class="['rounded-xl border bg-gradient-to-br p-5 shadow-sm', balanceBg(card.balance)]">
 
           <div class="flex items-start justify-between">
             <div>
-              <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{{ card.code }}</p>
+              <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{{ card.code }}</p>
               <p class="text-sm text-slate-600 mt-0.5">{{ card.name }}</p>
             </div>
             <AppBadge v-if="card.isService" color="blue">Service Credit</AppBadge>
@@ -280,13 +280,13 @@ const goToPage = (p) => {
         <AppTable :is-empty="!applications.length" :skeleton-cols="7" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Control No.</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Leave Type</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Dates</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Applied</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Deducted</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">LWOP</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Control No.</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Leave Type</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Dates</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Applied</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Deducted</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">LWOP</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             </tr>
           </template>
 
@@ -322,7 +322,7 @@ const goToPage = (p) => {
       <AppCard v-if="tardiness.length" :padded="false">
         <template #header>
           <div>
-            <h3 class="text-sm font-semibold text-slate-700">Lates &amp; Undertime Deductions</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Lates &amp; Undertime Deductions</h3>
             <p class="text-xs text-slate-400 mt-0.5">
               Monthly lates and undertime, converted with the CSC time-conversion table and charged to Vacation Leave, or deducted from salary.
             </p>
@@ -332,12 +332,12 @@ const goToPage = (p) => {
         <AppTable :is-empty="false" :skeleton-cols="6" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Month</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Lates + UT</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Day equiv.</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Charged to VL</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Without pay</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Salary deduction</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Month</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Lates + UT</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Day equiv.</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Charged to VL</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Without pay</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Salary deduction</th>
             </tr>
           </template>
 
@@ -356,7 +356,7 @@ const goToPage = (p) => {
       <AppCard v-if="isTeaching" :padded="false">
         <template #header>
           <div>
-            <h3 class="text-sm font-semibold text-slate-700">My Service Credit Records</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">My Service Credit Records</h3>
             <p class="text-xs text-slate-400 mt-0.5">
               Service credits are earned for extra duties and must be approved by HR before they count toward your CTO balance.
             </p>
@@ -370,13 +370,13 @@ const goToPage = (p) => {
         <AppTable :is-empty="serviceRecords.length === 0" :skeleton-cols="7" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Service Date</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Hours</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Days Equiv.</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Expires</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Remarks</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Service Date</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hours</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Days Equiv.</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Expires</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Remarks</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             </tr>
           </template>
 
@@ -403,13 +403,13 @@ const goToPage = (p) => {
         <AppTable :is-empty="txData.length === 0" :skeleton-cols="7" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Leave Type</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Amount</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Balance After</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Remarks</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Recorded By</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Leave Type</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Amount</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Balance After</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Remarks</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Recorded By</th>
             </tr>
           </template>
 

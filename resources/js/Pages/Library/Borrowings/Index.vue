@@ -1,7 +1,7 @@
 <template>
   <Head title="Borrowings" />
   <AdminLayout title="Borrowings">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Borrowings" subtitle="Track collection borrow and return activity.">
         <template #actions>
@@ -38,15 +38,15 @@
       <AppTable :is-empty="!(borrowings.data || []).length" :skeleton-cols="9">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Collection</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Borrower</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Section</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Borrow Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Due Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Return Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Collection</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Borrower</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Section</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Borrow Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Due Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Return Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -127,12 +127,12 @@
     <AppModal :show="showModal" title="New Borrowing" @close="closeModal">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Collection ID</label>
+          <label class="app-label">Collection ID</label>
           <input ref="collectionRef" v-model="form.collection_id" @input="validateField('collection_id')" @keydown.enter.prevent="onCollectionEnter" type="text" autocomplete="off" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.collection_id ? 'border-red-500' : 'border-slate-200']" />
           <p v-if="fieldErrors.collection_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.collection_id }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Borrower Type</label>
+          <label class="app-label">Borrower Type</label>
           <select v-model="form.borrower_type" @change="validateField('borrower_type')" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.borrower_type ? 'border-red-500' : 'border-slate-200']">
             <option value="student">Student</option>
             <option value="employee">Employee</option>
@@ -140,7 +140,7 @@
           <p v-if="fieldErrors.borrower_type" class="mt-1 text-xs text-red-600">{{ fieldErrors.borrower_type }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Borrower ID</label>
+          <label class="app-label">Borrower ID</label>
           <select v-if="form.borrower_type === 'employee'" ref="borrowerRef" v-model="form.borrower_id" @change="validateField('borrower_id')" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.borrower_id ? 'border-red-500' : 'border-slate-200']">
             <option value="">-- Select employee --</option>
             <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
@@ -149,8 +149,8 @@
           <p v-if="fieldErrors.borrower_id" class="mt-1 text-xs text-red-600">{{ fieldErrors.borrower_id }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
-          <input v-model="form.remarks" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Remarks</label>
+          <input v-model="form.remarks" class="app-input placeholder-slate-400" />
         </div>
       </div>
 
@@ -165,12 +165,12 @@
       <AppTable :loading="historyLoading" :is-empty="!historyLoading && (history || []).length === 0" :skeleton-cols="6" :card="false">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Borrower</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Borrow Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Due Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Return Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Borrower</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Borrow Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Due Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Return Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
           </tr>
         </template>
 
@@ -198,12 +198,12 @@
       <AppTable :loading="borrowerHistoryLoading" :is-empty="!borrowerHistoryLoading && (borrowerHistory || []).length === 0" :skeleton-cols="6" :card="false">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Collection</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Borrow Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Due Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Return Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Collection</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Borrow Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Due Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Return Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
           </tr>
         </template>
 
@@ -229,12 +229,12 @@
     <!-- Override Modal -->
     <AppModal :show="showOverride" title="Override Due Date" @close="closeOverride">
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Due Date</label>
-        <input type="date" v-model="overrideForm.due_date" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+        <label class="app-label">Due Date</label>
+        <input type="date" v-model="overrideForm.due_date" class="app-input" />
       </div>
       <div class="mt-3">
-        <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
-        <input v-model="overrideForm.remarks" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+        <label class="app-label">Remarks</label>
+        <input v-model="overrideForm.remarks" class="app-input placeholder-slate-400" />
       </div>
 
       <template #footer>

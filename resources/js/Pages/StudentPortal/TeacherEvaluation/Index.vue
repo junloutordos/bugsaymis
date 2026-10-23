@@ -32,7 +32,7 @@ const CHIP = {
           </p>
         </header>
 
-        <div v-if="total" class="rounded-2xl border border-slate-200 bg-white p-5">
+        <div v-if="total" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
           <div class="flex items-baseline justify-between">
             <span class="text-sm text-slate-600">{{ done }} of {{ total }} teachers evaluated</span>
             <span class="text-sm font-semibold text-indigo-600">{{ pct }}%</span>
@@ -48,7 +48,7 @@ const CHIP = {
             <component
               :is="t.status === 'submitted' || t.status === 'excused' ? 'div' : Link"
               :href="t.status === 'submitted' || t.status === 'excused' ? undefined : route('student-portal.teacher-evaluations.show', t.id)"
-              class="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4"
+              class="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4"
               :class="t.status === 'submitted' || t.status === 'excused' ? 'opacity-80' : 'hover:border-indigo-300'"
             >
               <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" :class="t.status === 'submitted' ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'">
@@ -64,12 +64,12 @@ const CHIP = {
             </component>
           </li>
         </ul>
-        <p v-if="!tasks.length" class="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+        <p v-if="!tasks.length" class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
           You have no teachers to evaluate in this period.
         </p>
       </template>
 
-      <div v-else class="rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+      <div v-else class="rounded-xl border border-dashed border-slate-300 p-10 text-center">
         <p class="font-medium text-slate-800">No evaluation is open right now</p>
         <p class="mt-1 text-sm text-slate-500">The CID will open the evaluation when your class is scheduled.</p>
       </div>

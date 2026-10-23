@@ -160,7 +160,7 @@ function saveForm() {
 
     <AppCard class="mb-6">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-sm font-semibold text-slate-700">Core Functions</h3>
+        <h3 class="font-heading text-sm font-semibold text-slate-900">Core Functions</h3>
         <div class="flex gap-2">
           <AppButton v-if="isFaculty" variant="secondary" :disabled="isSubmitting" @click="syncFromFacultyLoading">
             <ArrowPathIcon class="w-4 h-4 mr-1" /> Sync from Faculty Loading
@@ -206,7 +206,7 @@ function saveForm() {
 
     <AppCard>
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-sm font-semibold text-slate-700">Support Functions</h3>
+        <h3 class="font-heading text-sm font-semibold text-slate-900">Support Functions</h3>
         <AppButton @click="openAddModal('support')"><PlusIcon class="w-4 h-4 mr-1" /> Add Support Function</AppButton>
       </div>
       <table class="w-full">
@@ -263,7 +263,7 @@ function saveForm() {
 
         <div v-if="!editingFunction && form.function_type === 'support'" class="space-y-3 rounded-lg border border-slate-200 p-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Apply to</label>
+            <label class="app-label">Apply to</label>
             <div class="flex flex-wrap gap-3 text-sm">
               <label class="flex items-center gap-1.5 cursor-pointer">
                 <input type="radio" value="this_only" v-model="scope" class="text-indigo-600 focus:ring-indigo-500" /> This employee only
@@ -294,7 +294,7 @@ function saveForm() {
 
           <div v-if="scope === 'filtered'" class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Position</label>
+              <label class="app-label">Position</label>
               <div class="max-h-28 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                 <label v-for="p in scopeOptions.positions" :key="p" class="flex items-center gap-2 px-2 py-1 text-xs cursor-pointer hover:bg-slate-50">
                   <input type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" :checked="scopeFilters.position.includes(p)" @change="toggleFilterValue('position', p)" /> {{ p }}
@@ -303,7 +303,7 @@ function saveForm() {
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Role</label>
+              <label class="app-label">Role</label>
               <div class="max-h-28 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                 <label v-for="r in scopeOptions.roles" :key="r.id" class="flex items-center gap-2 px-2 py-1 text-xs cursor-pointer hover:bg-slate-50">
                   <input type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" :checked="scopeFilters.role_id.includes(r.id)" @change="toggleFilterValue('role_id', r.id)" /> {{ r.name }}
@@ -311,7 +311,7 @@ function saveForm() {
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Office</label>
+              <label class="app-label">Office</label>
               <div class="max-h-28 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                 <label v-for="o in scopeOptions.offices" :key="o.id" class="flex items-center gap-2 px-2 py-1 text-xs cursor-pointer hover:bg-slate-50">
                   <input type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" :checked="scopeFilters.office_id.includes(o.id)" @change="toggleFilterValue('office_id', o.id)" /> {{ o.name }}
@@ -319,7 +319,7 @@ function saveForm() {
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Division</label>
+              <label class="app-label">Division</label>
               <div class="max-h-28 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                 <label v-for="d in scopeOptions.divisions" :key="d.id" class="flex items-center gap-2 px-2 py-1 text-xs cursor-pointer hover:bg-slate-50">
                   <input type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" :checked="scopeFilters.division_id.includes(d.id)" @change="toggleFilterValue('division_id', d.id)" /> {{ d.name }}
@@ -327,7 +327,7 @@ function saveForm() {
               </div>
             </div>
             <div class="col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Employment Category</label>
+              <label class="app-label">Employment Category</label>
               <div class="flex flex-wrap gap-3 text-xs">
                 <label v-for="c in scopeOptions.empCategories" :key="c" class="flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" :checked="scopeFilters.emp_category.includes(c)" @change="toggleFilterValue('emp_category', c)" /> {{ c }}
@@ -353,7 +353,7 @@ function saveForm() {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Linked Work Distribution Plans (optional)</label>
+          <label class="app-label">Linked Work Distribution Plans (optional)</label>
           <AppInput v-model="wdpSearch" placeholder="Search plans…" class="mb-2" />
           <div class="max-h-40 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
             <label v-for="plan in filteredWorkDistributionPlans" :key="plan.id" class="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-slate-50">

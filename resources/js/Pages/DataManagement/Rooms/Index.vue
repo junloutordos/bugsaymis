@@ -1,7 +1,7 @@
 <template>
   <Head title="Rooms" />
   <AdminLayout title="Rooms">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Rooms" subtitle="Manage campus rooms and spaces">
         <template #actions>
@@ -13,7 +13,7 @@
       <AppFilterBar>
         <input v-model="searchQuery" type="text" placeholder="Search rooms..."
           @keydown.enter.prevent="applyFilters"
-          class="w-full sm:w-80 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input sm:w-80" />
 
         <template #actions>
           <AppButton size="sm" @click="applyFilters">Search</AppButton>
@@ -25,17 +25,17 @@
       <AppTable :is-empty="!filteredRooms.length" :skeleton-cols="10">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Code</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Building</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Floor</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Section</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Occupant</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Capacity</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Remarks</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Code</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Building</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Floor</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Section</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Occupant</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Capacity</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Remarks</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -100,36 +100,36 @@
       <AppModal :show="showModal" :title="editingId ? 'Edit Room' : 'New Room'" size="2xl" @close="closeModal">
         <form @submit.prevent="submitForm" class="space-y-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-danger-600">*</span></label>
+            <label class="app-label">Name <span class="text-danger-600">*</span></label>
             <input v-model="form.name" type="text"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+              class="app-input placeholder-slate-400"
               required />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Code</label>
+            <label class="app-label">Code</label>
             <input v-model="form.code" type="text"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input placeholder-slate-400" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Building</label>
+            <label class="app-label">Building</label>
             <select v-model="form.building_id"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">Select building</option>
               <option v-for="b in props.buildings" :key="b.id" :value="b.id">{{ b.name }}</option>
             </select>
           </div>
           <div v-if="selectedBuilding && selectedBuilding.number_of_floors > 0">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Floor</label>
+            <label class="app-label">Floor</label>
             <select v-model="form.floor"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">Select floor</option>
               <option v-for="f in floorOptions" :key="f.value" :value="f.value">{{ f.label }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Room Type</label>
+            <label class="app-label">Room Type</label>
             <select v-model="form.room_type"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">Select room type</option>
               <option value="Classroom">Classroom</option>
               <option value="Admin">Admin</option>
@@ -142,9 +142,9 @@
           </div>
 
           <div v-if="form.room_type === 'Comfort Room'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Comfort Room For</label>
+            <label class="app-label">Comfort Room For</label>
             <select v-model="form.comfort_gender"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">Select</option>
               <option value="Female">Female</option>
               <option value="Male">Male</option>
@@ -153,31 +153,31 @@
           </div>
 
           <div v-if="form.room_type === 'Classroom'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Section</label>
+            <label class="app-label">Section</label>
             <select v-model="form.section_id"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">Select section</option>
               <option v-for="s in sectionsList" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Capacity</label>
+            <label class="app-label">Capacity</label>
             <input v-model.number="form.capacity" type="number" min="0"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
           <div v-if="form.room_type === 'Admin'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Occupant (Office)</label>
+            <label class="app-label">Occupant (Office)</label>
             <select v-model="form.office_id"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">--</option>
               <option v-for="o in props.offices" :key="o.id" :value="o.id">{{ o.name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+            <label class="app-label">Remarks</label>
             <textarea v-model="form.remarks" rows="3"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"></textarea>
+              class="app-input placeholder-slate-400"></textarea>
           </div>
 
           <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">

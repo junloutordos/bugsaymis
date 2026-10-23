@@ -53,8 +53,8 @@ const kpiCards = computed(() => ([
       </AppButton>
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-200 p-5 mb-6">
-      <h1 class="text-xl font-bold text-slate-800 mb-2">{{ activity.title }}</h1>
+    <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 mb-6 shadow-sm">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-2 tracking-tight">{{ activity.title }}</h1>
       <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
         <span class="inline-flex items-center gap-1"><CalendarDaysIcon class="w-4 h-4 text-slate-400" />
           {{ formatDate(activity.start_date) }}
@@ -66,7 +66,7 @@ const kpiCards = computed(() => ([
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      <div v-for="card in kpiCards" :key="card.label" class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3">
+      <div v-for="card in kpiCards" :key="card.label" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 flex items-center gap-3 shadow-sm">
         <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
              :class="{
                slate: 'bg-slate-100 text-slate-500', green: 'bg-success-50 text-success-600',
@@ -81,7 +81,7 @@ const kpiCards = computed(() => ([
       </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
       <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center gap-3">
         <input v-model="search" placeholder="Search participants…"
                class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 flex-1 min-w-48" />
@@ -96,7 +96,7 @@ const kpiCards = computed(() => ([
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider bg-slate-50">
+            <tr class="border-b border-slate-100 text-[11px] font-semibold text-slate-500 uppercase tracking-wider bg-slate-50">
               <th class="text-left px-4 py-2">Name</th>
               <th class="text-center px-3 py-2">Type</th>
               <th class="text-left px-3 py-2">Section / Division</th>

@@ -140,7 +140,7 @@ const deleteAssignment = async (assignment) => {
 <template>
   <Head title="Special Assignments" />
   <AdminLayout title="Special Assignments">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Special Assignments" subtitle="Manage special assignments and their members.">
         <template #actions>
@@ -158,12 +158,12 @@ const deleteAssignment = async (assignment) => {
       <AppTable :is-empty="paginated.length === 0" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Coordinator</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Members</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Tagged Plans</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Coordinator</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Members</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Tagged Plans</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -219,7 +219,7 @@ const deleteAssignment = async (assignment) => {
           </AppSelect>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Tagged Work Distribution Plans</label>
+            <label class="app-label">Tagged Work Distribution Plans</label>
             <div class="border border-slate-200 rounded-lg p-2 max-h-40 overflow-y-auto space-y-1 text-sm">
               <div v-for="p in props.plans" :key="p.id" class="flex items-start gap-2">
                 <input type="checkbox" :value="p.id" :checked="form.plan_ids.includes(p.id)"
@@ -234,7 +234,7 @@ const deleteAssignment = async (assignment) => {
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Members</label>
+            <label class="app-label">Members</label>
             <div class="border border-slate-200 rounded-lg p-2 max-h-52 overflow-y-auto space-y-2 text-sm">
               <div v-for="u in props.users" :key="u.id" class="flex items-start gap-2">
                 <input type="checkbox" :value="u.id" :checked="form.member_ids.includes(u.id)"

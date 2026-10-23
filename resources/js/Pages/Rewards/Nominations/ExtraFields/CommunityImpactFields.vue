@@ -29,33 +29,33 @@ function removeRow(field, index) {
 
     <div>
       <label class="text-sm font-medium text-slate-700">Project Title</label>
-      <input :value="modelValue.project_title" @input="update('project_title', $event.target.value)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
+      <input :value="modelValue.project_title" @input="update('project_title', $event.target.value)" class="app-input mt-1" />
     </div>
     <div>
       <label class="text-sm font-medium text-slate-700">Rationale</label>
-      <textarea :value="modelValue.rationale" @input="update('rationale', $event.target.value)" rows="3" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+      <textarea :value="modelValue.rationale" @input="update('rationale', $event.target.value)" rows="3" class="app-input mt-1"></textarea>
     </div>
     <div>
       <label class="text-sm font-medium text-slate-700">Major Outputs</label>
-      <textarea :value="modelValue.major_outputs" @input="update('major_outputs', $event.target.value)" rows="3" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+      <textarea :value="modelValue.major_outputs" @input="update('major_outputs', $event.target.value)" rows="3" class="app-input mt-1"></textarea>
     </div>
     <div>
       <label class="text-sm font-medium text-slate-700">Beneficiaries</label>
-      <textarea :value="modelValue.beneficiaries_description" @input="update('beneficiaries_description', $event.target.value)" rows="2" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+      <textarea :value="modelValue.beneficiaries_description" @input="update('beneficiaries_description', $event.target.value)" rows="2" class="app-input mt-1"></textarea>
     </div>
     <div>
       <label class="text-sm font-medium text-slate-700">Alignment to PSHS Mission</label>
-      <textarea :value="modelValue.alignment_to_mission" @input="update('alignment_to_mission', $event.target.value)" rows="2" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+      <textarea :value="modelValue.alignment_to_mission" @input="update('alignment_to_mission', $event.target.value)" rows="2" class="app-input mt-1"></textarea>
     </div>
 
     <div class="grid grid-cols-2 gap-3">
       <div>
         <label class="text-sm font-medium text-slate-700">Duration Start</label>
-        <input type="date" :value="modelValue.duration_start" @input="update('duration_start', $event.target.value)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
+        <input type="date" :value="modelValue.duration_start" @input="update('duration_start', $event.target.value)" class="app-input mt-1" />
       </div>
       <div>
         <label class="text-sm font-medium text-slate-700">Duration End</label>
-        <input type="date" :disabled="modelValue.is_ongoing" :value="modelValue.duration_end" @input="update('duration_end', $event.target.value)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1 disabled:bg-slate-100" />
+        <input type="date" :disabled="modelValue.is_ongoing" :value="modelValue.duration_end" @input="update('duration_end', $event.target.value)" class="app-input mt-1 disabled:bg-slate-100" />
       </div>
     </div>
     <label class="flex items-center gap-2 text-sm">
@@ -65,8 +65,8 @@ function removeRow(field, index) {
     <div class="border-t border-slate-100 pt-3">
       <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Project Leader</label>
       <div class="grid grid-cols-2 gap-3 mt-1">
-        <input :value="modelValue.project_leader?.name" @input="updateLeader('name', $event.target.value)" placeholder="Name" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-        <input :value="modelValue.project_leader?.role" @input="updateLeader('role', $event.target.value)" placeholder="Role" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
+        <input :value="modelValue.project_leader?.name" @input="updateLeader('name', $event.target.value)" placeholder="Name" class="app-input" />
+        <input :value="modelValue.project_leader?.role" @input="updateLeader('role', $event.target.value)" placeholder="Role" class="app-input" />
       </div>
     </div>
 
@@ -101,15 +101,15 @@ function removeRow(field, index) {
 
     <div>
       <label class="text-sm font-medium text-slate-700">Expenses Incurred</label>
-      <textarea :value="modelValue.expenses_incurred" @input="update('expenses_incurred', $event.target.value)" rows="2" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+      <textarea :value="modelValue.expenses_incurred" @input="update('expenses_incurred', $event.target.value)" rows="2" class="app-input mt-1"></textarea>
     </div>
     <div>
       <label class="text-sm font-medium text-slate-700">Ethical Considerations</label>
-      <textarea :value="modelValue.ethical_considerations" @input="update('ethical_considerations', $event.target.value)" rows="2" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+      <textarea :value="modelValue.ethical_considerations" @input="update('ethical_considerations', $event.target.value)" rows="2" class="app-input mt-1"></textarea>
     </div>
     <div>
       <label class="text-sm font-medium text-slate-700">Risk Mitigation</label>
-      <textarea :value="modelValue.risk_mitigation" @input="update('risk_mitigation', $event.target.value)" rows="2" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+      <textarea :value="modelValue.risk_mitigation" @input="update('risk_mitigation', $event.target.value)" rows="2" class="app-input mt-1"></textarea>
     </div>
   </div>
 </template>

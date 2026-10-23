@@ -128,7 +128,7 @@ const submitApply = async () => {
     <div class="max-w-3xl mx-auto px-4 py-8 space-y-5">
 
       <!-- ── Header card ──────────────────────────────────────────────────── -->
-      <div class="bg-white/95 backdrop-blur rounded-2xl shadow-xl p-6">
+      <div class="bg-white/95 backdrop-blur rounded-xl shadow-xl p-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex-1 min-w-0">
             <AppBadge color="blue" class="uppercase tracking-wide mb-2">
@@ -171,7 +171,7 @@ const submitApply = async () => {
 
       <!-- ── Qualification Standards ─────────────────────────────────────── -->
       <div v-if="item.education || item.experience || item.training || item.eligibility"
-           class="bg-white/95 backdrop-blur rounded-2xl shadow-xl p-6 space-y-4">
+           class="bg-white/95 backdrop-blur rounded-xl shadow-xl p-6 space-y-4">
         <h2 class="text-base font-semibold text-gray-800 border-b border-gray-100 pb-2">Qualification Standards</h2>
 
         <div v-if="item.education" class="space-y-0.5">
@@ -194,14 +194,14 @@ const submitApply = async () => {
 
       <!-- ── Duties & Responsibilities ──────────────────────────────────── -->
       <div v-if="item.duties_responsibilities"
-           class="bg-white/95 backdrop-blur rounded-2xl shadow-xl p-6">
+           class="bg-white/95 backdrop-blur rounded-xl shadow-xl p-6">
         <h2 class="text-base font-semibold text-gray-800 border-b border-gray-100 pb-2 mb-3">Duties &amp; Responsibilities</h2>
         <p class="text-sm text-gray-700 whitespace-pre-line leading-relaxed">{{ item.duties_responsibilities }}</p>
       </div>
 
       <!-- ── Competencies ────────────────────────────────────────────────── -->
       <div v-if="item.competencies && item.competencies.length"
-           class="bg-white/95 backdrop-blur rounded-2xl shadow-xl p-6">
+           class="bg-white/95 backdrop-blur rounded-xl shadow-xl p-6">
         <h2 class="text-base font-semibold text-gray-800 border-b border-gray-100 pb-2 mb-3">Competencies Required</h2>
         <div class="space-y-2">
           <div v-for="c in item.competencies" :key="c.name"
@@ -215,7 +215,7 @@ const submitApply = async () => {
       </div>
 
       <!-- ── Requirements to Submit ─────────────────────────────────────── -->
-      <div class="bg-white/95 backdrop-blur rounded-2xl shadow-xl p-6">
+      <div class="bg-white/95 backdrop-blur rounded-xl shadow-xl p-6">
         <h2 class="text-base font-semibold text-gray-800 border-b border-gray-100 pb-2 mb-3">Requirements to Submit</h2>
         <ul class="space-y-2">
           <li v-for="req in docList" :key="req.id"
@@ -235,7 +235,7 @@ const submitApply = async () => {
 
       <!-- ── Selection Criteria ─────────────────────────────────────────── -->
       <div v-if="criteria.length"
-           class="bg-white/95 backdrop-blur rounded-2xl shadow-xl p-6">
+           class="bg-white/95 backdrop-blur rounded-xl shadow-xl p-6">
         <h2 class="text-base font-semibold text-gray-800 border-b border-gray-100 pb-2 mb-3">Selection Criteria</h2>
         <div class="space-y-2">
           <div v-for="c in criteria" :key="c.id"
@@ -253,7 +253,7 @@ const submitApply = async () => {
   <Teleport to="body">
     <div v-if="showModal"
          class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 py-6 overflow-y-auto">
-      <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl relative my-auto">
+      <div class="bg-white rounded-xl w-full max-w-2xl shadow-2xl relative my-auto">
 
         <!-- Modal header -->
         <div class="flex items-start justify-between p-6 border-b border-gray-100">
@@ -295,35 +295,35 @@ const submitApply = async () => {
             <legend class="text-xs font-semibold text-gray-500 uppercase tracking-wide px-1">Personal Information</legend>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">First Name *</label>
+                <label class="app-label">First Name *</label>
                 <input v-model="personalForm.first_name" required type="text"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
                 <p v-if="submitErrors.first_name" class="text-danger-500 text-xs mt-1">{{ submitErrors.first_name[0] }}</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Middle Name</label>
+                <label class="app-label">Middle Name</label>
                 <input v-model="personalForm.middle_name" type="text"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Last Name *</label>
+                <label class="app-label">Last Name *</label>
                 <input v-model="personalForm.last_name" required type="text"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
                 <p v-if="submitErrors.last_name" class="text-danger-500 text-xs mt-1">{{ submitErrors.last_name[0] }}</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Suffix</label>
+                <label class="app-label">Suffix</label>
                 <input v-model="personalForm.suffix" type="text" placeholder="Jr., III…"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Birthdate *</label>
+                <label class="app-label">Birthdate *</label>
                 <input v-model="personalForm.birthdate" required type="date"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
                 <p v-if="submitErrors.birthdate" class="text-danger-500 text-xs mt-1">{{ submitErrors.birthdate[0] }}</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Civil Status *</label>
+                <label class="app-label">Civil Status *</label>
                 <select v-model="personalForm.civil_status" required
                         class="w-full rounded-lg border-gray-300 shadow-sm text-sm">
                   <option value="single">Single</option>
@@ -334,7 +334,7 @@ const submitApply = async () => {
               </div>
             </div>
             <div class="mt-3">
-              <label class="block text-xs font-medium text-gray-600 mb-1">Complete Address *</label>
+              <label class="app-label">Complete Address *</label>
               <textarea v-model="personalForm.address" required rows="2"
                         class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               <p v-if="submitErrors.address" class="text-danger-500 text-xs mt-1">{{ submitErrors.address[0] }}</p>
@@ -346,13 +346,13 @@ const submitApply = async () => {
             <legend class="text-xs font-semibold text-gray-500 uppercase tracking-wide px-1">Contact Details</legend>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Email *</label>
+                <label class="app-label">Email *</label>
                 <input v-model="personalForm.email" required type="email"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
                 <p v-if="submitErrors.email" class="text-danger-500 text-xs mt-1">{{ submitErrors.email[0] }}</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Contact Number *</label>
+                <label class="app-label">Contact Number *</label>
                 <input v-model="personalForm.contact_number" required type="text"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
                 <p v-if="submitErrors.contact_number" class="text-danger-500 text-xs mt-1">{{ submitErrors.contact_number[0] }}</p>
@@ -365,24 +365,24 @@ const submitApply = async () => {
             <legend class="text-xs font-semibold text-gray-500 uppercase tracking-wide px-1">Qualifications</legend>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">School / University</label>
+                <label class="app-label">School / University</label>
                 <input v-model="personalForm.school" type="text" class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Course / Degree</label>
+                <label class="app-label">Course / Degree</label>
                 <input v-model="personalForm.course" type="text" class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Year Graduated</label>
+                <label class="app-label">Year Graduated</label>
                 <input v-model="personalForm.year_graduated" type="number" min="1950" :max="new Date().getFullYear()"
                        class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Eligibility</label>
+                <label class="app-label">Eligibility</label>
                 <input v-model="personalForm.eligibility" type="text" class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">PRC License No.</label>
+                <label class="app-label">PRC License No.</label>
                 <input v-model="personalForm.prc_license_no" type="text" class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
               </div>
               <div class="flex items-end pb-1">
@@ -394,7 +394,7 @@ const submitApply = async () => {
               </div>
             </div>
             <div class="mt-3">
-              <label class="block text-xs font-medium text-gray-600 mb-1">Cover Letter / Remarks</label>
+              <label class="app-label">Cover Letter / Remarks</label>
               <textarea v-model="personalForm.remarks" rows="2" placeholder="Optional…"
                         class="w-full rounded-lg border-gray-300 shadow-sm text-sm" />
             </div>
@@ -420,7 +420,7 @@ const submitApply = async () => {
                 </span>
               </li>
             </ul>
-            <label class="block text-xs font-medium text-gray-700 mb-1">
+            <label class="app-label">
               Consolidated Application Documents <span class="text-danger-500">*</span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer">

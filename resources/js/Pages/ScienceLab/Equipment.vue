@@ -109,27 +109,27 @@ function remove(e) {
 
     <AppModal :show="showModal" :title="editing ? 'Edit Equipment' : 'Add Equipment'" size="2xl" @close="showModal = false">
       <div class="grid grid-cols-2 gap-4">
-        <label class="text-sm">Property No<input v-model="form.property_no" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Equipment Name *<input v-model="form.description" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /><span v-if="form.errors.description" class="text-xs text-rose-600">{{ form.errors.description }}</span></label>
-        <label class="col-span-2 text-sm">Description / Specifications<textarea v-model="form.specifications" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
-        <label class="text-sm">Model<input v-model="form.model" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Serial Number<input v-model="form.serial_number" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="text-sm">Property No<input v-model="form.property_no" class="app-input mt-1" /></label>
+        <label class="text-sm">Equipment Name *<input v-model="form.description" class="app-input mt-1" /><span v-if="form.errors.description" class="text-xs text-rose-600">{{ form.errors.description }}</span></label>
+        <label class="col-span-2 text-sm">Description / Specifications<textarea v-model="form.specifications" rows="2" class="app-input mt-1"></textarea></label>
+        <label class="text-sm">Model<input v-model="form.model" class="app-input mt-1" /></label>
+        <label class="text-sm">Serial Number<input v-model="form.serial_number" class="app-input mt-1" /></label>
         <label class="text-sm">Location (Lab)
-          <select v-model="form.room_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
+          <select v-model="form.room_id" class="app-input mt-1">
             <option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </label>
-        <label class="text-sm">Unit<input v-model="form.unit" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="text-sm">Unit<input v-model="form.unit" class="app-input mt-1" /></label>
         <label class="text-sm">End User
-          <select v-model="form.end_user_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
+          <select v-model="form.end_user_id" class="app-input mt-1">
             <option value="">—</option><option v-for="user in endUsers" :key="user.id" :value="user.id">{{ user.name }}</option>
           </select>
         </label>
-        <label class="text-sm">Category<input v-model="form.category" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Date Acquired<input type="date" v-model="form.date_acquired" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Unit Cost<input type="number" step="0.01" v-model="form.unit_cost" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="text-sm">Category<input v-model="form.category" class="app-input mt-1" /></label>
+        <label class="text-sm">Date Acquired<input type="date" v-model="form.date_acquired" class="app-input mt-1" /></label>
+        <label class="text-sm">Unit Cost<input type="number" step="0.01" v-model="form.unit_cost" class="app-input mt-1" /></label>
         <label class="text-sm">Status
-          <select v-model="form.status" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2">
+          <select v-model="form.status" class="app-input mt-1">
             <option v-for="s in statuses" :key="s" :value="s">{{ statusLabels[s] }}</option>
           </select>
         </label>
@@ -143,7 +143,7 @@ function remove(e) {
             <option value="">Frequency…</option><option v-for="f in frequencies" :key="f" :value="f">{{ f }}</option>
           </select>
         </div>
-        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
       <template #footer>
         <button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>

@@ -24,7 +24,7 @@ function toggleAll() {
   <AdminLayout title="Help Center">
     <div class="mx-auto max-w-6xl">
 
-      <header class="mb-8 rounded-2xl bg-white px-6 py-7 shadow-sm ring-1 ring-slate-200/70 sm:px-8 sm:py-8">
+      <header class="mb-8 rounded-xl bg-white px-6 py-7 shadow-sm ring-1 ring-slate-200/70 sm:px-8 sm:py-8">
         <h1 class="font-heading text-2xl font-semibold tracking-tight text-indigo-900">Help Center</h1>
         <p class="mt-1 max-w-2xl text-sm text-slate-600">
           Step-by-step guides for each Atlas module: what it is for, who can use it, how to complete the common tasks, and what to do when something goes wrong.
@@ -44,7 +44,7 @@ function toggleAll() {
       <div class="grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label="Topics" class="hidden lg:block">
           <p class="sr-only">Topics</p>
-          <ul class="sticky top-20 space-y-0.5 rounded-2xl bg-white p-2 text-sm shadow-sm ring-1 ring-slate-200/70">
+          <ul class="sticky top-20 space-y-0.5 rounded-xl bg-white p-2 text-sm shadow-sm ring-1 ring-slate-200/70">
             <li v-for="g in tree" :key="g.id">
               <a :href="`#${g.id}`" class="flex items-center justify-between rounded-lg px-3 py-2 text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-700">
                 {{ g.label }}
@@ -55,7 +55,7 @@ function toggleAll() {
         </nav>
 
         <div class="space-y-6">
-          <section v-for="g in tree" :id="g.id" :key="g.id" class="scroll-mt-20 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <section v-for="g in tree" :id="g.id" :key="g.id" class="scroll-mt-20 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <header class="border-b border-slate-100 px-5 py-4 sm:px-6">
               <h2 class="font-heading text-base font-semibold text-indigo-900">{{ g.label }}</h2>
               <p class="mt-0.5 text-sm text-slate-500">{{ g.blurb }}</p>
@@ -84,7 +84,7 @@ function toggleAll() {
         </div>
       </div>
 
-      <footer class="mt-10 rounded-2xl bg-white px-6 py-5 text-sm text-slate-500 shadow-sm ring-1 ring-slate-200/70">
+      <footer class="mt-10 rounded-xl bg-white px-6 py-5 text-sm text-slate-500 shadow-sm ring-1 ring-slate-200/70">
         Something not working, or a guide that doesn't match what you see?
         <Link :href="route('error-reports.my')" class="font-medium text-indigo-600 hover:text-indigo-700">Send an error report</Link>
         and MIS will follow up.

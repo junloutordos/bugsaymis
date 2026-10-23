@@ -331,12 +331,12 @@ function close() {
               </button>
             </div>
             <div class="flex flex-wrap gap-1 mt-1">
-              <span v-if="item.is_pending" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold uppercase tracking-wide">Unsaved</span>
+              <span v-if="item.is_pending" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">Unsaved</span>
               <span v-if="item.occurrence_total > 1" class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-semibold uppercase tracking-wide">
                 Day {{ item.occurrence_number }} of {{ item.occurrence_total }}
               </span>
-              <span v-if="item.is_major" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold uppercase tracking-wide">Major</span>
-              <span v-if="item.is_graded === false" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold uppercase tracking-wide">Non-graded</span>
+              <span v-if="item.is_major" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">Major</span>
+              <span v-if="item.is_graded === false" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px] font-semibold uppercase tracking-wide">Non-graded</span>
             </div>
             <p class="text-xs text-slate-500 mt-0.5">{{ item.subject_name }}</p>
             <p v-if="item.teacher_name" class="text-xs text-slate-400 italic">{{ item.teacher_name }}</p>
@@ -362,7 +362,7 @@ function close() {
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Category</label>
           <select v-model="pickerCatKey"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option v-for="cat in pendingRows" :key="cat.key" :value="cat.key">
               {{ cat.label }}
             </option>
@@ -371,12 +371,12 @@ function close() {
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Title / Description</label>
           <input v-model="pickerTitle" type="text" placeholder="e.g. Quiz 1 — Fractions"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div v-if="!isComplianceMode">
           <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Grading</label>
           <select v-model="pickerIsGraded"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option :value="true">Graded</option>
             <option :value="false">Non-graded</option>
           </select>
@@ -384,7 +384,7 @@ function close() {
         <div v-if="!isComplianceMode && pickerIsGraded">
           <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Maximum Score</label>
           <input v-model="pickerMaxScore" type="number" min="0.01" step="0.01"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Implementation Dates</label>
@@ -392,7 +392,7 @@ function close() {
             <span v-for="(date, index) in pickerDates" :key="date"
               class="inline-flex items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 px-2 py-1 text-[11px] text-indigo-700">
               {{ date }}
-              <span v-if="index === 0" class="text-[9px] font-semibold uppercase text-indigo-400">Primary</span>
+              <span v-if="index === 0" class="text-[11px] font-semibold uppercase text-indigo-400">Primary</span>
               <button v-if="pickerDates.length > 1" type="button" class="text-indigo-400 hover:text-red-500"
                 title="Remove date" @click="removePickerDate(date)">
                 <XMarkIcon class="h-3 w-3" />

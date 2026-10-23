@@ -85,7 +85,7 @@ const filteredStudents  = computed(() => filterList(props.students, search.value
           :class="isOpen(t) ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 hover:border-slate-300'">
           <component :is="t.icon" class="h-5 w-5" :class="isOpen(t) ? 'text-indigo-600' : 'text-slate-400'" />
           <p class="text-xs font-semibold" :class="isOpen(t) ? 'text-indigo-700' : 'text-slate-700'">{{ t.label }}</p>
-          <p class="text-[10px] text-slate-400">{{ t.sub }}</p>
+          <p class="text-[11px] text-slate-400">{{ t.sub }}</p>
         </button>
       </div>
     </div>

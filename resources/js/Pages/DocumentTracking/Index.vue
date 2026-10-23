@@ -159,7 +159,7 @@ const needsManualReceiver = computed(() =>
 <template>
   <Head title="Document Tracking" />
   <AdminLayout title="Document Tracking">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         title="Document Tracking System"
@@ -229,13 +229,13 @@ const needsManualReceiver = computed(() =>
       <AppTable :is-empty="displayed.length === 0" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tracking No.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Subject</th>
-            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Origin / Type</th>
-            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Priority</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Holder</th>
-            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tracking No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject</th>
+            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Origin / Type</th>
+            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Priority</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Holder</th>
+            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
             <th class="px-3 py-3"></th>
           </tr>
         </template>
@@ -331,7 +331,7 @@ const needsManualReceiver = computed(() =>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Document Type <span class="text-red-500">*</span></label>
           <select v-model="form.document_type_id" required
-            class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option value="">Select type…</option>
             <option v-for="t in availableTypes" :key="t.id" :value="t.id">[{{ t.code }}] {{ t.name }}</option>
           </select>
@@ -349,7 +349,7 @@ const needsManualReceiver = computed(() =>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Subject <span class="text-red-500">*</span></label>
           <input v-model="form.subject" type="text" required
-            class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
             placeholder="Brief subject / title of the document" />
           <p v-if="errors.subject" class="text-xs text-red-500 mt-1">{{ errors.subject }}</p>
         </div>
@@ -360,33 +360,33 @@ const needsManualReceiver = computed(() =>
             <p class="text-xs font-semibold text-green-700 uppercase tracking-wide">External Document Details</p>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Source Office <span class="text-red-500">*</span></label>
+                <label class="app-label">Source Office <span class="text-red-500">*</span></label>
                 <input v-model="form.source_office" type="text" required
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  class="app-input"
                   placeholder="e.g. DepEd Region XIII" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Sender Name</label>
+                <label class="app-label">Sender Name</label>
                 <input v-model="form.sender_name" type="text"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  class="app-input"
                   placeholder="Signing official" />
               </div>
             </div>
             <div class="grid grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Doc Date</label>
+                <label class="app-label">Doc Date</label>
                 <input v-model="form.date_of_document" type="date"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Date Received</label>
+                <label class="app-label">Date Received</label>
                 <input v-model="form.date_received" type="date"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Ref. No.</label>
+                <label class="app-label">Ref. No.</label>
                 <input v-model="form.document_number" type="text"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  class="app-input"
                   placeholder="Control no." />
               </div>
             </div>
@@ -396,16 +396,16 @@ const needsManualReceiver = computed(() =>
         <!-- Priority / Urgency -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Priority</label>
+            <label class="app-label">Priority</label>
             <select v-model="form.priority"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              class="app-input">
               <option>Normal</option><option>Urgent</option><option>Rush</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Urgency</label>
+            <label class="app-label">Urgency</label>
             <select v-model="form.urgency"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              class="app-input">
               <option>Normal</option><option>Urgent</option><option>Very Urgent</option>
             </select>
           </div>
@@ -415,7 +415,7 @@ const needsManualReceiver = computed(() =>
         <div v-if="needsManualReceiver">
           <label class="block text-sm font-medium text-slate-700 mb-1">Route To <span class="text-red-500">*</span></label>
           <select v-model="form.receiver_id"
-            class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option value="">Select recipient…</option>
             <option v-for="u in users" :key="u.id" :value="u.id">{{ userDisplayName(u, users) }}</option>
           </select>
@@ -425,7 +425,7 @@ const needsManualReceiver = computed(() =>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Instructions / Routing Notes</label>
           <textarea v-model="form.instructions" rows="2"
-            class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
             placeholder="Instructions for the first receiver or routing notes…" />
         </div>
 
@@ -433,7 +433,7 @@ const needsManualReceiver = computed(() =>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Deadline (optional)</label>
           <input v-model="form.deadline_at" type="datetime-local"
-            class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
 
         <!-- Scan / Attachment -->
@@ -449,7 +449,7 @@ const needsManualReceiver = computed(() =>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Description (optional)</label>
           <textarea v-model="form.description" rows="2"
-            class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
             placeholder="Additional details about the document…" />
         </div>
 

@@ -129,7 +129,7 @@ async function completeDisposal(id) {
 <template>
   <Head title="Property Disposal" />
   <AdminLayout title="Property Disposal">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Property Disposal" subtitle="Board of Survey Reports and disposal records for unserviceable property." />
 
@@ -158,11 +158,11 @@ async function completeDisposal(id) {
         <AppTable :is-empty="!displayedBsrs.length" :skeleton-cols="5">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">BSR No.</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Items</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">BSR No.</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Items</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
 
@@ -226,13 +226,13 @@ async function completeDisposal(id) {
         <AppTable :is-empty="!displayedDisposals.length" :skeleton-cols="7">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Disposal No.</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">BSR</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Method</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Net Proceeds</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Disposal No.</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">BSR</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Method</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Net Proceeds</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
 
@@ -293,7 +293,7 @@ async function completeDisposal(id) {
       <div class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">BSR Date *</label>
-          <input v-model="bsrForm.bsr_date" type="date" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="bsrForm.bsr_date" type="date" required class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Board Members</label>
@@ -318,14 +318,14 @@ async function completeDisposal(id) {
           <div v-for="(item,idx) in bsrForm.items" :key="idx" class="border border-slate-100 rounded-lg p-3 mb-2">
             <div class="grid grid-cols-2 gap-2">
               <div class="col-span-2">
-                <select v-model="item.property_item_id" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <select v-model="item.property_item_id" required class="app-input">
                   <option value="">— Select property item —</option>
                   <option v-for="p in propertyItems" :key="p.id" :value="p.id">{{ p.property_number }} — {{ p.description }}</option>
                 </select>
               </div>
-              <div><input v-model="item.condition" type="text" placeholder="Condition" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>
+              <div><input v-model="item.condition" type="text" placeholder="Condition" class="app-input" /></div>
               <div>
-                <select v-model="item.recommendation" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <select v-model="item.recommendation" class="app-input">
                   <option value="for_disposal">For Disposal</option>
                   <option value="for_repair">For Repair</option>
                   <option value="for_condemnation">For Condemnation</option>
@@ -342,7 +342,7 @@ async function completeDisposal(id) {
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Remarks</label>
-          <textarea v-model="bsrForm.remarks" rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <textarea v-model="bsrForm.remarks" rows="2" class="app-input"></textarea>
         </div>
         <p v-if="Object.keys(errors).length" class="text-xs text-danger-600">{{ Object.values(errors).flat().join('; ') }}</p>
       </div>
@@ -358,7 +358,7 @@ async function completeDisposal(id) {
       <div class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Board of Survey Report *</label>
-          <select v-model="disposalForm.bsr_id" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="disposalForm.bsr_id" required class="app-input">
             <option value="">— Select approved BSR —</option>
             <option v-for="b in bsrs.filter(b=>b.status==='approved')" :key="b.id" :value="b.id">{{ b.bsr_number }}</option>
           </select>
@@ -366,21 +366,21 @@ async function completeDisposal(id) {
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Disposal Date *</label>
-            <input v-model="disposalForm.disposal_date" type="date" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="disposalForm.disposal_date" type="date" required class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Method *</label>
-            <select v-model="disposalForm.method" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select v-model="disposalForm.method" required class="app-input">
               <option v-for="m in METHODS" :key="m" :value="m">{{ m.replace('_',' ') }}</option>
             </select>
           </div>
           <div class="col-span-2">
             <label class="block text-sm font-medium text-slate-700 mb-1">Net Proceeds (₱)</label>
-            <input v-model="disposalForm.net_proceeds" type="number" step="0.01" min="0" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="disposalForm.net_proceeds" type="number" step="0.01" min="0" class="app-input" />
           </div>
           <div class="col-span-2">
             <label class="block text-sm font-medium text-slate-700 mb-1">Remarks</label>
-            <textarea v-model="disposalForm.remarks" rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            <textarea v-model="disposalForm.remarks" rows="2" class="app-input"></textarea>
           </div>
         </div>
         <p v-if="Object.keys(errors).length" class="text-xs text-danger-600">{{ Object.values(errors).flat().join('; ') }}</p>

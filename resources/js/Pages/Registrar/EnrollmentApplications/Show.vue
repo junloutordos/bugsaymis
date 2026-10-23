@@ -177,18 +177,18 @@ const statusLabel = {
     <!-- Approve Modal -->
     <Teleport to="body">
       <div v-if="approveModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm mx-4">
-          <h3 class="text-base font-semibold text-slate-800 mb-4">Approve Enrollment</h3>
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm mx-4">
+          <h3 class="font-heading text-base font-semibold text-slate-900 mb-4">Approve Enrollment</h3>
           <p class="text-sm text-slate-500 mb-4">
             Approving will create a student record and enrollment stub for
             <strong>{{ application.firstname }} {{ application.lastname }}</strong>.
           </p>
           <div class="mb-4">
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Assign PSHS ID (pisaysystemID) <span class="text-danger-500">*</span>
             </label>
             <input v-model="pisaysId"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-success-500 w-full font-mono"
+                   class="app-input focus:ring-success-500 font-mono"
                    placeholder="e.g. CRC-2026-001" />
             <p v-if="error" class="text-xs text-danger-500 mt-1">{{ error }}</p>
           </div>
@@ -203,14 +203,14 @@ const statusLabel = {
       </div>
 
       <div v-if="rejectModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm mx-4">
-          <h3 class="text-base font-semibold text-slate-800 mb-4">Reject Application</h3>
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm mx-4">
+          <h3 class="font-heading text-base font-semibold text-slate-900 mb-4">Reject Application</h3>
           <div class="mb-4">
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Reason for rejection <span class="text-danger-500">*</span>
             </label>
             <textarea v-model="rejectReason" rows="4"
-                      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-danger-400 w-full"
+                      class="app-input focus:ring-danger-400"
                       placeholder="Explain the reason…" />
             <p v-if="error" class="text-xs text-danger-500 mt-1">{{ error }}</p>
           </div>

@@ -1,7 +1,7 @@
 <template>
   <Head title="Load Assignments" />
   <AdminLayout title="Load Assignments">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Load Assignments" subtitle="Assign teaching, research, admin and co-curricular loads to faculty">
         <template #actions>
@@ -48,12 +48,12 @@
       <AppTable :is-empty="filteredFaculty.length === 0" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Faculty</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Position</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Teaching</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Other</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Faculty</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teaching</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Other</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -108,7 +108,7 @@
         <!-- Panel header -->
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
           <div>
-            <h2 class="text-base font-semibold text-slate-800">{{ detail.faculty?.faculty_name }}</h2>
+            <h2 class="font-heading text-base font-semibold text-slate-900">{{ detail.faculty?.faculty_name }}</h2>
             <p class="text-xs text-slate-500 mt-0.5">{{ detail.faculty?.position ?? '' }}</p>
           </div>
           <div class="flex items-center gap-2">
@@ -157,8 +157,8 @@
       <div class="space-y-3">
         <!-- Faculty (create only) -->
         <div v-if="!form.id">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Faculty *</label>
-          <select v-model="form.user_id" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <label class="app-label">Faculty *</label>
+          <select v-model="form.user_id" class="app-input focus:border-transparent">
             <option :value="null">Select faculty...</option>
             <option v-for="f in faculty" :key="f.id" :value="f.id">{{ f.name }}</option>
           </select>
@@ -166,9 +166,9 @@
 
         <!-- Term (create only) -->
         <div v-if="!form.id">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Academic Term *</label>
+          <label class="app-label">Academic Term *</label>
           <select v-model="form.academic_term_id" @change="onTermChange"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">Select term...</option>
             <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.label }}</option>
           </select>
@@ -176,8 +176,8 @@
 
         <!-- Type -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Assignment Type *</label>
-          <select v-model="form.assignment_type" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <label class="app-label">Assignment Type *</label>
+          <select v-model="form.assignment_type" class="app-input focus:border-transparent">
             <option value="">Select type...</option>
             <option v-for="t in assignmentTypes" :key="t.value" :value="t.value">{{ t.label }}</option>
           </select>
@@ -185,14 +185,14 @@
 
         <!-- Subject (teaching only) — shown before section so elective check can react -->
         <div v-if="form.assignment_type === 'teaching'">
-          <label class="block text-xs font-medium text-slate-600 mb-1">
+          <label class="app-label">
             Subject *
             <span v-if="form.section_id && !selectedSubjectIsElective" class="text-indigo-500 font-normal ml-1">
               ({{ filteredSubjects.length }} for Grade {{ selectedSectionGrade }})
             </span>
           </label>
           <select v-model="form.subject_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">{{ form.section_id && !selectedSubjectIsElective ? 'Select subject...' : 'Select subject...' }}</option>
             <option v-for="s in filteredSubjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
           </select>
@@ -200,9 +200,9 @@
 
         <!-- Section (teaching only, non-elective subjects) -->
         <div v-if="form.assignment_type === 'teaching' && !selectedSubjectIsElective">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Section *</label>
+          <label class="app-label">Section *</label>
           <select v-model="form.section_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">Select section...</option>
             <option v-for="s in filteredSections" :key="s.id" :value="s.id">Grade {{ s.levelid }} — {{ s.sectionname }}</option>
           </select>
@@ -221,12 +221,12 @@
 
         <!-- Load units -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">
+          <label class="app-label">
             Load Units *
             <span v-if="form.subject_id" class="text-indigo-500 font-normal ml-1">(auto-filled from subject)</span>
           </label>
           <input v-model.number="form.load_units" type="number" step="0.5" min="0.5" max="30"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+            class="app-input focus:border-transparent"
             :class="form.subject_id ? 'bg-indigo-50 border-indigo-200' : ''" />
         </div>
       </div>
@@ -245,14 +245,14 @@
       <!-- Controls -->
       <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap gap-3 items-end">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Academic Term</label>
+          <label class="app-label">Academic Term</label>
           <select v-model="autoAssign.termId" @change="autoAssign.proposals = null; autoAssign.selected = []"
             class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-purple-500 focus:border-transparent">
             <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.label }}{{ t.is_current ? ' (current)' : '' }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Faculty (optional)</label>
+          <label class="app-label">Faculty (optional)</label>
           <select v-model="autoAssign.facultyId"
             class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-purple-500 focus:border-transparent">
             <option :value="null">All Faculty</option>
@@ -329,7 +329,7 @@
             <div class="shrink-0 text-xs text-slate-500 flex items-center gap-2 flex-wrap justify-end">
               <!-- Non-teaching load badges -->
               <span v-for="(units, type) in p.non_teaching_loads" :key="type"
-                class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold"
                 :class="nonTeachingBadge(type)">
                 {{ typeLabel(type) }}: {{ units }}u
               </span>
@@ -381,22 +381,22 @@
                 <!-- Sections — all assigned -->
                 <td class="px-2 py-2">
                   <div v-if="group.sections.length" class="flex flex-wrap gap-1">
-                    <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-success-50 text-success-700">
+                    <span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold bg-success-50 text-success-700">
                       {{ group.sections.length }} section{{ group.sections.length !== 1 ? 's' : '' }}
                     </span>
                     <span v-for="sec in group.sections" :key="sec.id"
-                      class="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-500">
+                      class="inline-block px-1.5 py-0.5 rounded text-[11px] bg-slate-100 text-slate-500">
                       {{ sec.label.split('—')[1]?.trim() ?? sec.label }}
                     </span>
                   </div>
-                  <span v-else class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-warning-50 text-warning-700">
+                  <span v-else class="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold bg-warning-50 text-warning-700">
                     No section
                   </span>
                 </td>
                 <!-- Match score -->
                 <td class="px-2 py-2 text-center">
                   <span :class="scoreClass(group.match_score)"
-                    class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold">
+                    class="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold">
                     {{ scoreLabel(group.match_score) }}
                   </span>
                 </td>
@@ -557,7 +557,7 @@
           from <strong class="text-slate-800">{{ detail.faculty?.faculty_name }}</strong> to:
         </p>
         <select v-model="reassign.target_user_id"
-          class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          class="app-input focus:border-transparent">
           <option :value="null">Select faculty...</option>
           <option v-for="f in reassignTargetsFor(detail.faculty?.faculty_id)" :key="f.id" :value="f.id">{{ f.name }}</option>
         </select>

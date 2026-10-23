@@ -59,7 +59,7 @@ async function submit() {
       <AppCard>
         <div class="space-y-5">
           <div>
-            <h2 class="text-base font-semibold text-slate-800">Upload Bonus / SALA File</h2>
+            <h2 class="font-heading text-base font-semibold text-slate-900">Upload Bonus / SALA File</h2>
             <p class="text-sm text-slate-500 mt-1">
               Batch: <strong>{{ batch.payroll_no }}</strong> &nbsp;·&nbsp; {{ batch.period_start }} – {{ batch.period_end }}
             </p>
@@ -69,12 +69,12 @@ async function submit() {
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Bonus / SALA File <span class="text-red-500">*</span>
               <span class="text-slate-400 font-normal">(.xlsx or .xls)</span>
             </label>
             <input type="file" accept=".xlsx,.xls" @change="onBonusChange"
-                   class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 file:mr-3 file:rounded file:border-0 file:bg-indigo-50 file:text-indigo-700 file:text-xs file:font-medium" />
+                   class="app-input file:mr-3 file:rounded file:border-0 file:bg-indigo-50 file:text-indigo-700 file:text-xs file:font-medium" />
             <p v-if="bonusFilename" class="mt-1 text-xs text-slate-500">{{ bonusFilename }}</p>
           </div>
 

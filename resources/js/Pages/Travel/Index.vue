@@ -85,7 +85,7 @@ const typeLabel = (type) => type === 'campus_initiated' ? 'Campus Initiated' : '
 <template>
   <Head title="Travel Requests" />
   <AdminLayout title="Travel Requests">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader title="Travel Requests" subtitle="Create and track Travel Orders, Special Orders, IOT, transport, cash advance, ORS, DV, and liquidation.">
         <template #actions>
           <AppButton v-if="canCreate" @click="openCreate">
@@ -172,14 +172,14 @@ const typeLabel = (type) => type === 'campus_initiated' ? 'Campus Initiated' : '
       <form @submit.prevent="submit" class="grid gap-4 md:grid-cols-2">
         <div>
           <label class="mb-1 block text-xs font-medium text-slate-600">Traveler</label>
-          <select v-model="form.traveler_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.traveler_id" class="app-input">
             <option v-for="user in travelers" :key="user.id" :value="user.id">{{ user.name }}</option>
           </select>
           <p v-if="form.errors.traveler_id" class="mt-1 text-xs text-danger-600">{{ form.errors.traveler_id }}</p>
         </div>
         <div>
           <label class="mb-1 block text-xs font-medium text-slate-600">Division Chief</label>
-          <select v-model="form.division_chief_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.division_chief_id" class="app-input">
             <option value="">Select approver</option>
             <option v-for="chief in divisionChiefs" :key="chief.id" :value="chief.id">{{ chief.name }}</option>
           </select>

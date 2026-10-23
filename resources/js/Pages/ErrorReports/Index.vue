@@ -1,7 +1,7 @@
 <template>
   <Head title="Error Reports" />
   <AdminLayout title="Error Reports">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Error Reports" subtitle="Review and resolve user-reported system errors">
         <template #actions>
@@ -119,7 +119,7 @@
             <!-- Description + screenshot -->
             <div class="px-5 py-4 space-y-3">
               <div>
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Description</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Description</p>
                 <p class="text-sm text-slate-700 whitespace-pre-wrap">{{ r.description }}</p>
               </div>
               <div v-if="r.page_url" class="text-xs text-slate-400">
@@ -139,7 +139,7 @@
                 <span v-if="r.browser_info.viewport" class="ml-1">({{ r.browser_info.viewport }})</span>
               </div>
               <div v-if="r.has_screenshot">
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Screenshot</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Screenshot</p>
                 <img :src="r.screenshot_url" alt="Error screenshot"
                   class="rounded-lg border border-slate-200 max-h-72 object-contain bg-slate-50 w-full" />
               </div>
@@ -147,22 +147,22 @@
 
             <!-- MIS action panel -->
             <div class="border-t border-slate-100 bg-slate-50/60 px-5 py-4 space-y-3">
-              <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">MIS Response</p>
+              <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">MIS Response</p>
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+                  <label class="app-label">Status</label>
                   <select v-model="edits[r.id].status"
-                    class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                    class="app-input focus:border-transparent">
                     <option value="open">Open</option>
                     <option value="in_progress">In Progress</option>
                     <option value="resolved">Resolved</option>
                   </select>
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Priority</label>
+                  <label class="app-label">Priority</label>
                   <select v-model="edits[r.id].priority"
-                    class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                    class="app-input focus:border-transparent">
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
                     <option value="high">High</option>
@@ -170,9 +170,9 @@
                   </select>
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Assigned To</label>
+                  <label class="app-label">Assigned To</label>
                   <select v-model="edits[r.id].assigned_to"
-                    class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                    class="app-input focus:border-transparent">
                     <option :value="null">Unassigned</option>
                     <option v-for="m in misList" :key="m.id" :value="m.id">{{ m.name }}</option>
                   </select>
@@ -180,10 +180,10 @@
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Action Taken</label>
+                <label class="app-label">Action Taken</label>
                 <textarea v-model="edits[r.id].action_taken" rows="3"
                   placeholder="Describe what was done to fix this issue…"
-                  class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"></textarea>
+                  class="app-input focus:border-transparent resize-none"></textarea>
               </div>
 
               <div v-if="r.resolved_at" class="text-xs text-success-600 flex items-center gap-1">

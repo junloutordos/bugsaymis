@@ -139,7 +139,7 @@ async function submit() {
       </div>
 
       <!-- Intro -->
-      <section v-if="current.key === 'intro'" class="space-y-5 rounded-2xl border border-slate-200 bg-white p-6">
+      <section v-if="current.key === 'intro'" class="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
         <div class="flex items-start gap-3 rounded-xl bg-indigo-50 p-4 text-sm text-indigo-900">
           <LockClosedIcon class="mt-0.5 h-5 w-5 shrink-0" />
           <p>Your answers are <strong>anonymous</strong>. Your teacher and the CID will never see who gave which rating or comment. Please be fair and honest.</p>
@@ -160,7 +160,7 @@ async function submit() {
           <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Section {{ current.section.number }} of {{ form.sections.length }}</p>
           <h2 class="mt-1 text-lg font-semibold text-slate-900">{{ current.section.title }}</h2>
         </div>
-        <div v-for="(it, idx) in items" :key="it.id" class="rounded-2xl border bg-white p-4 transition-colors"
+        <div v-for="(it, idx) in items" :key="it.id" class="rounded-xl border bg-white p-4 transition-colors"
           :class="idx === activeItem ? 'border-indigo-300 ring-2 ring-indigo-100' : 'border-slate-200'" @click="activeItem = idx">
           <p class="text-sm font-medium text-slate-800"><span class="text-slate-400">{{ it.number }}.</span> {{ it.text }}</p>
           <div class="mt-3 grid grid-cols-5 gap-2">
@@ -169,7 +169,7 @@ async function submit() {
               :class="answers[it.id] === s.score ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'"
               @click.stop="rate(it, s.score)">
               <span class="block text-base font-semibold">{{ s.score }}</span>
-              <span class="hidden text-[10px] leading-tight sm:block" :class="answers[it.id] === s.score ? 'text-indigo-100' : 'text-slate-400'">{{ s.label }}</span>
+              <span class="hidden text-[11px] leading-tight sm:block" :class="answers[it.id] === s.score ? 'text-indigo-100' : 'text-slate-400'">{{ s.label }}</span>
             </button>
           </div>
           <p v-if="answers[it.id]" class="mt-2 text-xs text-slate-500 sm:hidden">{{ labelFor(answers[it.id]) }}</p>
@@ -177,19 +177,19 @@ async function submit() {
       </section>
 
       <!-- Comments -->
-      <section v-else-if="current.key === 'comments'" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <section v-else-if="current.key === 'comments'" class="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
         <h2 class="text-lg font-semibold text-slate-900">Your comments</h2>
         <label class="block text-sm font-medium text-slate-700">Identify the strong points of the teacher
-          <textarea v-model="strengths" rows="4" maxlength="2000" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <textarea v-model="strengths" rows="4" maxlength="2000" class="app-input mt-1" />
         </label>
         <label class="block text-sm font-medium text-slate-700">What suggestions can you make to improve the teaching of the course?
-          <textarea v-model="suggestions" rows="4" maxlength="2000" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <textarea v-model="suggestions" rows="4" maxlength="2000" class="app-input mt-1" />
         </label>
         <p class="text-xs text-slate-400">Optional, but helpful. Please keep comments respectful and about the teaching.</p>
       </section>
 
       <!-- Review -->
-      <section v-else class="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <section v-else class="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
         <h2 class="text-lg font-semibold text-slate-900">Review and submit</h2>
         <ul class="divide-y divide-slate-100 text-sm">
           <li v-for="(s, i) in form.sections" :key="s.id" class="flex items-center justify-between py-2">

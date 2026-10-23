@@ -134,7 +134,7 @@ const empCategoryLabel = {
 
       <!-- ── Editable Info ─────────────────────────────────────────────────── -->
       <AppCard>
-        <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+        <h3 class="font-heading text-sm font-semibold text-slate-900 mb-4 flex items-center gap-2">
           <PencilSquareIcon class="h-4 w-4 text-indigo-500" />
           Personal Information
         </h3>
@@ -159,7 +159,7 @@ const empCategoryLabel = {
 
           <!-- Email (read-only — HR managed) -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Email Address</label>
+            <label class="app-label">Email Address</label>
             <div class="flex items-center gap-2">
               <AppInput :model-value="profile.email" :disabled="true" class="flex-1" />
               <span class="text-xs text-slate-400 whitespace-nowrap shrink-0">HR-managed</span>
@@ -177,7 +177,7 @@ const empCategoryLabel = {
 
       <!-- ── Employment Details (read-only) ───────────────────────────────── -->
       <AppCard>
-        <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+        <h3 class="font-heading text-sm font-semibold text-slate-900 mb-4 flex items-center gap-2">
           <ShieldCheckIcon class="h-4 w-4 text-slate-400" />
           Employment Details
           <span class="text-[11px] font-normal text-slate-400 ml-1">managed by HR / Admin</span>
@@ -229,7 +229,7 @@ const empCategoryLabel = {
 
       <!-- ── Digital Signature ─────────────────────────────────────────────── -->
       <AppCard>
-        <h3 class="text-sm font-semibold text-slate-700 mb-1 flex items-center gap-2">
+        <h3 class="font-heading text-sm font-semibold text-slate-900 mb-1 flex items-center gap-2">
           <FingerPrintIcon class="h-4 w-4 text-indigo-500" />
           Digital Signature
         </h3>

@@ -94,7 +94,7 @@ async function remind(t) {
       <!-- Sections -->
       <div class="mt-1 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-100">
-          <h3 class="text-sm font-semibold text-slate-800">Sections</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Sections</h3>
           <p class="text-xs text-slate-500">Share of class meetings so far that the subject teacher logged. Open a section for the day-by-day matrix.</p>
         </div>
         <div v-if="!sections.length" class="py-10 text-center text-sm text-slate-400">No sections in your scope.</div>
@@ -123,12 +123,12 @@ async function remind(t) {
       <!-- Teachers -->
       <div class="mt-4 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-100">
-          <h3 class="text-sm font-semibold text-slate-800">Teachers with missing attendance</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Teachers with missing attendance</h3>
           <p class="text-xs text-slate-500">Across the sections you can see, most missing class meetings first. “Remind” sends one notification per teacher listing what is missing.</p>
         </div>
         <div v-if="!teachers.length" class="py-10 text-center text-sm text-slate-400">No missing class attendance in this period.</div>
         <table v-else class="min-w-full text-sm">
-          <thead class="bg-slate-50">
+          <thead class="bg-slate-50/80">
             <tr>
               <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Teacher</th>
               <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Where it's missing</th>
@@ -149,7 +149,7 @@ async function remind(t) {
                 <AppButton size="sm" variant="secondary" :disabled="reminding === t.teacher_id || remindedToday(t)" @click="remind(t)">
                   <BellAlertIcon class="h-3.5 w-3.5" /> Remind
                 </AppButton>
-                <div v-if="remindedText(t)" class="mt-0.5 text-[10px] text-slate-400">{{ remindedText(t) }}</div>
+                <div v-if="remindedText(t)" class="mt-0.5 text-[11px] text-slate-400">{{ remindedText(t) }}</div>
               </td>
             </tr>
           </tbody>

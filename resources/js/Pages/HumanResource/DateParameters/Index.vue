@@ -1,7 +1,7 @@
 <template>
   <Head title="Date Parameters" />
   <AdminLayout title="Date Parameters">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Date Parameters">
         <template #actions>
@@ -14,22 +14,22 @@
       <!-- Filter bar -->
       <AppFilterBar>
         <input v-model="searchQuery" placeholder="Search..."
-               class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-64" />
+               class="app-input placeholder-slate-400 sm:w-64" />
       </AppFilterBar>
 
       <!-- Table -->
       <AppTable :is-empty="!paginated.length" :skeleton-cols="9">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">ID</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Description</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Time In</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Break Out</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Break In</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Time Out</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">ID</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Description</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Time In</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Break Out</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Break In</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Time Out</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -102,7 +102,7 @@
       <div class="grid grid-cols-1 gap-3">
         <div>
           <span class="block text-xs font-medium text-slate-600 mb-1">Type</span>
-          <select v-model="form.type" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+          <select v-model="form.type" class="app-input">
             <option value="">-- Select Type --</option>
             <option value="HOL">Holiday</option>
             <option value="SUSPENDED">Work Suspension</option>
@@ -111,27 +111,27 @@
         </div>
         <div>
           <span class="block text-xs font-medium text-slate-600 mb-1">Description</span>
-          <input v-model="form.description" placeholder="Description" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+          <input v-model="form.description" placeholder="Description" class="app-input placeholder-slate-400" />
         </div>
         <div>
           <span class="block text-xs font-medium text-slate-600 mb-1">Date</span>
-          <input v-model="form.date" type="date" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+          <input v-model="form.date" type="date" class="app-input" />
         </div>
         <div>
           <span class="block text-xs font-medium text-slate-600 mb-1">Time In</span>
-          <input v-model="form.timein" type="time" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+          <input v-model="form.timein" type="time" class="app-input" />
         </div>
         <div>
           <span class="block text-xs font-medium text-slate-600 mb-1">Break Out</span>
-          <input v-model="form.breakout" type="time" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+          <input v-model="form.breakout" type="time" class="app-input" />
         </div>
         <div>
           <span class="block text-xs font-medium text-slate-600 mb-1">Break In</span>
-          <input v-model="form.breakin" type="time" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+          <input v-model="form.breakin" type="time" class="app-input" />
         </div>
         <div>
           <span class="block text-xs font-medium text-slate-600 mb-1">Time Out</span>
-          <input v-model="form.timeout" type="time" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+          <input v-model="form.timeout" type="time" class="app-input" />
         </div>
       </div>
 

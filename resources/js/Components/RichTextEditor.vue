@@ -166,7 +166,7 @@ function setHighlight(color) {
               class="w-5 h-5 rounded border border-slate-200 hover:scale-110 transition-transform"
               :style="{ background: c }" :title="c" />
             <button type="button" @click="editor.chain().focus().unsetColor().run()"
-              class="w-full mt-1 text-[10px] text-slate-500 hover:text-slate-800 text-center">Remove color</button>
+              class="w-full mt-1 text-[11px] text-slate-500 hover:text-slate-800 text-center">Remove color</button>
           </div>
         </div>
 
@@ -182,7 +182,7 @@ function setHighlight(color) {
               class="w-5 h-5 rounded border border-slate-200 hover:scale-110 transition-transform"
               :style="{ background: c }" :title="c" />
             <button type="button" @click="editor.chain().focus().unsetHighlight().run()"
-              class="w-full mt-1 text-[10px] text-slate-500 hover:text-slate-800 text-center">Remove</button>
+              class="w-full mt-1 text-[11px] text-slate-500 hover:text-slate-800 text-center">Remove</button>
           </div>
         </div>
       </div>

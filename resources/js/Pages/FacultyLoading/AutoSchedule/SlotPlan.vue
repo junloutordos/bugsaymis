@@ -134,12 +134,12 @@ function typeLabel(type) {
 <template>
   <Head title="Slot Plan Generator" />
   <AdminLayout title="Slot Plan Generator">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Page header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 class="text-xl font-semibold text-slate-800 flex items-center gap-2">
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 flex items-center gap-2 tracking-tight">
             <TableCellsIcon class="h-5 w-5 text-indigo-500" />
             Deterministic Slot Plan Generator
           </h1>
@@ -230,7 +230,7 @@ function typeLabel(type) {
 
         <!-- Advisory / SCALE info -->
         <AppCard>
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Fixed Blocks (not in grid)</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Fixed Blocks (not in grid)</p>
           <div class="flex flex-wrap gap-3 text-sm text-slate-600">
             <span class="inline-flex items-center gap-1.5 bg-slate-100 rounded-full px-3 py-1 text-xs">
               <span class="font-medium">{{ result.plan.advisory?.type }}</span>
@@ -269,7 +269,7 @@ function typeLabel(type) {
         </div>
 
         <!-- ── Per-section weekly grid ──────────────────────────────── -->
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
 
           <!-- Section tabs -->
           <div class="border-b border-slate-100 flex overflow-x-auto">
@@ -311,7 +311,7 @@ function typeLabel(type) {
                         typeStyle(cellFor(day, time).type),
                       ]">
                       <p class="font-semibold truncate max-w-28">{{ cellFor(day, time).subject }}</p>
-                      <p class="text-[10px] opacity-70 mt-0.5">
+                      <p class="text-[11px] opacity-70 mt-0.5">
                         {{ typeLabel(cellFor(day, time).type) }} · s{{ cellFor(day, time).session }}
                       </p>
                     </div>
@@ -327,7 +327,7 @@ function typeLabel(type) {
 
           <!-- Section placement list (compact) -->
           <div v-if="currentSection?.length" class="border-t border-slate-100 px-4 py-3">
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">
               All Placements — {{ activeSection }}
             </p>
             <div class="flex flex-wrap gap-1.5">

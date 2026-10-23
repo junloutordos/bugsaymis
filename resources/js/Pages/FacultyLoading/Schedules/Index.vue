@@ -1,7 +1,7 @@
 <template>
   <Head :title="pageTitle" />
   <AdminLayout :title="pageTitle">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader :title="pageTitle" :subtitle="pageSubtitle">
         <template #actions>
@@ -310,9 +310,9 @@
     <AppModal :show="swapRequestModal" title="Request Schedule Swap" size="md" @close="swapRequestModal = false">
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Class *</label>
+          <label class="app-label">Class *</label>
           <select v-model="swapRequestForm.source_schedule_id"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option :value="null">Select class...</option>
             <option v-for="s in requestableSchedules" :key="s.id" :value="s.id">
               {{ s.subject?.code }} · {{ s.day_of_week }} {{ fmtTime(s.start_time) }}–{{ fmtTime(s.end_time) }} · {{ s.section_name }}
@@ -643,13 +643,13 @@
         </p>
 
         <div v-if="!activityPopover.fullWed">
-          <label class="block text-xs font-medium text-slate-600 mb-1">No more regular classes after</label>
+          <label class="app-label">No more regular classes after</label>
           <input v-model="activityPopover.cutoff" type="time"
             class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Activity Proper / ALP block</label>
+          <label class="app-label">Activity Proper / ALP block</label>
           <div class="flex items-center gap-2">
             <input v-model="activityPopover.alpStart" type="time"
               class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
@@ -681,7 +681,7 @@
 
       <div class="px-4 pb-3 space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Applies to</label>
+          <label class="app-label">Applies to</label>
           <div class="flex flex-col gap-1.5">
             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="radio" value="section" v-model="sectionLunchPopover.scope" @change="onLunchScopeChange('section')" /> This section only</label>
             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="radio" value="grade" v-model="sectionLunchPopover.scope" @change="onLunchScopeChange('grade')" /> Every Grade {{ sectionLunchPopover.grade }} section</label>
@@ -690,7 +690,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Lunch</label>
+          <label class="app-label">Lunch</label>
           <div class="flex items-center gap-2">
             <input v-model="sectionLunchPopover.start" type="time"
               class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
@@ -729,7 +729,7 @@
 
       <div class="px-4 pb-3 space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Applies to</label>
+          <label class="app-label">Applies to</label>
           <div class="flex flex-col gap-1.5">
             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="radio" value="section" v-model="sectionRecessPopover.scope" @change="onRecessScopeChange('section')" /> This section only</label>
             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="radio" value="grade" v-model="sectionRecessPopover.scope" @change="onRecessScopeChange('grade')" /> Every Grade {{ sectionRecessPopover.grade }} section</label>
@@ -738,7 +738,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Recess</label>
+          <label class="app-label">Recess</label>
           <div class="flex items-center gap-2">
             <input v-model="sectionRecessPopover.start" type="time"
               class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
@@ -779,7 +779,7 @@
 
       <div class="px-4 pb-3 space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Applies to</label>
+          <label class="app-label">Applies to</label>
           <div class="flex flex-col gap-1.5">
             <label v-if="whiteSpacePopover.isSectionView" class="flex items-center gap-2 text-sm text-slate-700">
               <input type="radio" value="section" v-model="whiteSpacePopover.scope" @change="onWhiteSpaceScopeChange('section')" />
@@ -797,7 +797,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Time</label>
+          <label class="app-label">Time</label>
           <div class="flex items-center gap-2">
             <input v-model="whiteSpacePopover.start" type="time"
               class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
@@ -837,7 +837,7 @@
 
       <div class="px-4 pb-3 space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Applies to</label>
+          <label class="app-label">Applies to</label>
           <div class="flex flex-col gap-1.5">
             <label v-if="wellnessPopover.isSectionView" class="flex items-center gap-2 text-sm text-slate-700">
               <input type="radio" value="section" v-model="wellnessPopover.scope" @change="onWellnessScopeChange('section')" />
@@ -858,7 +858,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Time</label>
+          <label class="app-label">Time</label>
           <div class="flex items-center gap-2">
             <input v-model="wellnessPopover.start" type="time"
               class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
@@ -897,7 +897,7 @@
 
       <div class="px-4 pb-3 space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Applies to</label>
+          <label class="app-label">Applies to</label>
           <div class="flex flex-col gap-1.5">
             <label v-if="consultationPopover.isSectionView" class="flex items-center gap-2 text-sm text-slate-700">
               <input type="radio" value="section" v-model="consultationPopover.scope" @change="onConsultationScopeChange('section')" />
@@ -915,7 +915,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Time</label>
+          <label class="app-label">Time</label>
           <div class="flex items-center gap-2">
             <input v-model="consultationPopover.start" type="time"
               class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
@@ -958,7 +958,7 @@
             <p class="text-xs text-slate-500">
               Suggested free slots — pick one to place
               <span v-if="chipSuggest.data.session_type === 'ilp'"
-                class="ml-1 inline-flex text-[10px] font-bold uppercase bg-violet-100 text-violet-700 rounded px-1.5 py-0.5">ILP</span>
+                class="ml-1 inline-flex text-[11px] font-bold uppercase bg-violet-100 text-violet-700 rounded px-1.5 py-0.5">ILP</span>
             </p>
             <button v-for="slot in chipSuggest.data.slots" :key="slot.day_of_week + slot.start_time" type="button"
               class="w-full text-left text-sm border border-slate-200 rounded-lg px-3 py-2 hover:bg-indigo-50 hover:border-indigo-200 transition-colors"
@@ -1003,7 +1003,7 @@
           from <span class="font-medium">{{ reassign.from_name }}</span> to:
         </p>
         <select v-model="reassign.to_user_id"
-          class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          class="app-input focus:border-transparent">
           <option :value="null">Select faculty…</option>
           <option v-for="f in reassignTargets" :key="f.id" :value="f.id">{{ f.name }}</option>
         </select>
@@ -1033,11 +1033,11 @@
           </label>
         </div>
         <select v-if="scheduleLockManager.scope_type === 'grade'" v-model="scheduleLockManager.grade_level"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+          class="app-input">
           <option v-for="grade in GRADE_LEVELS" :key="grade" :value="grade">Grade {{ grade }}</option>
         </select>
         <select v-if="scheduleLockManager.scope_type === 'section'" v-model="scheduleLockManager.section_id"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+          class="app-input">
           <option :value="null">Select section…</option>
           <option v-for="section in sections" :key="section.id" :value="section.id">
             Grade {{ section.levelid }} — {{ section.sectionname }}
@@ -1107,29 +1107,29 @@
           </div>
         </template>
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">
+          <label class="app-label">
             Faculty {{ form.entry_type === 'non_teaching' ? '' : '*' }}
           </label>
           <select v-model="form.faculty_id" :disabled="isSelf"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:bg-slate-50 disabled:text-slate-500">
+            class="app-input focus:border-transparent disabled:bg-slate-50 disabled:text-slate-500">
             <option :value="null">{{ form.entry_type === 'non_teaching' ? 'No faculty (section-wide)' : 'Select faculty...' }}</option>
             <option v-for="f in faculty" :key="f.id" :value="f.id">{{ f.name }}</option>
           </select>
         </div>
         <div v-if="form.entry_type !== 'non_teaching'" class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Subject *</label>
+          <label class="app-label">Subject *</label>
           <select v-model="form.subject_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">Select subject...</option>
             <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.code }} — {{ s.name }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">
+          <label class="app-label">
             Section {{ form.entry_type === 'non_teaching' ? '' : '*' }}
           </label>
           <select v-model="form.section_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">{{ form.entry_type === 'non_teaching' ? 'No section' : 'Select section...' }}</option>
             <option v-for="sec in sections" :key="sec.id" :value="sec.id">
               Grade {{ sec.levelid }} — {{ sec.sectionname }}
@@ -1137,19 +1137,19 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">
+          <label class="app-label">
             Classroom {{ form.entry_type === 'non_teaching' ? '' : '*' }}
           </label>
           <select v-model="form.classroom_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">{{ form.entry_type === 'non_teaching' ? 'No room' : 'Select classroom...' }}</option>
             <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.name }} ({{ c.code }})</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Academic Term *</label>
+          <label class="app-label">Academic Term *</label>
           <select v-model="form.academic_term_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">Select term...</option>
             <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.label }}</option>
           </select>

@@ -106,7 +106,7 @@ const submitForm = () => {
 <template>
     <Head title="Disbursement Vouchers" />
     <AdminLayout title="Disbursement Vouchers">
-        <div class="space-y-5">
+        <div class="space-y-6">
 
             <AppPageHeader title="Disbursement Vouchers" subtitle="Track payment processing for obligation requests.">
                 <template #actions>
@@ -134,20 +134,20 @@ const submitForm = () => {
 
             <AppFilterBar>
                 <input v-model="searchQuery" type="text" placeholder="Search DV No, activity, PO number…"
-                    class="w-full sm:w-72 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    class="app-input sm:w-72" />
             </AppFilterBar>
 
             <AppTable :is-empty="!displayed.length" :skeleton-cols="9">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">DV No</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Activity</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">ORS No</th>
-                        <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Gross</th>
-                        <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Net</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Payment</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Created</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">DV No</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Activity</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">ORS No</th>
+                        <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Gross</th>
+                        <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Net</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Payment</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Created</th>
                         <th class="px-4 py-3"></th>
                     </tr>
                 </template>
@@ -215,41 +215,41 @@ const submitForm = () => {
         <AppModal :show="showModal" title="New Disbursement Voucher" size="lg" @close="showModal = false">
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Linked ORS (optional)</label>
+                    <label class="app-label">Linked ORS (optional)</label>
                     <select v-model="form.ors_id"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        class="app-input">
                         <option :value="null">— None —</option>
                         <option v-for="o in orsRecords" :key="o.id" :value="o.id">{{ o.label }}</option>
                     </select>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">PO Number</label>
+                        <label class="app-label">PO Number</label>
                         <input v-model="form.po_number"
-                            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            class="app-input" />
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Activity Date</label>
+                        <label class="app-label">Activity Date</label>
                         <input type="date" v-model="form.activity_date"
-                            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            class="app-input" />
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Activity Title</label>
+                    <label class="app-label">Activity Title</label>
                     <input v-model="form.activity_title"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="app-input" />
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Gross Amount <span class="text-danger-500">*</span></label>
+                        <label class="app-label">Gross Amount <span class="text-danger-500">*</span></label>
                         <input type="number" step="0.01" v-model="form.gross_amount"
-                            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            class="app-input" />
                         <p v-if="form.errors.gross_amount" class="text-danger-600 text-xs mt-1">{{ form.errors.gross_amount }}</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Tax Amount</label>
+                        <label class="app-label">Tax Amount</label>
                         <input type="number" step="0.01" v-model="form.tax_amount"
-                            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            class="app-input" />
                     </div>
                 </div>
             </div>

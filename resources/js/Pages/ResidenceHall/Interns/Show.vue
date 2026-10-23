@@ -151,7 +151,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
 <template>
   <Head :title="student.name || 'Dormer Profile'" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Header -->
       <div class="flex items-start gap-3">
@@ -160,7 +160,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
         </AppButton>
         <div class="flex-1">
           <div class="flex items-center gap-3 flex-wrap">
-            <h1 class="text-xl font-semibold text-slate-800">{{ student.name || 'Dormer #' + intern.id }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ student.name || 'Dormer #' + intern.id }}</h1>
             <AppBadge :color="statusColor(intern.status)"><span class="capitalize">{{ intern.status.replace('_', ' ') }}</span></AppBadge>
             <AppBadge v-if="intern.room" :color="intern.room.residence_hall === 'BRH' ? 'indigo' : 'purple'">
               {{ intern.room.residence_hall }}
@@ -193,7 +193,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <AppCard>
             <div class="flex items-center gap-2 mb-3">
               <HomeModernIcon class="w-4 h-4 text-indigo-500" />
-              <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Contract Details</h2>
+              <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Contract Details</h2>
             </div>
             <div class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
               <div>
@@ -233,7 +233,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <AppCard :padded="false">
             <template #header>
               <div class="flex items-center justify-between gap-3 w-full">
-                <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Recent Leave Passes</h2>
+                <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Recent Leave Passes</h2>
                 <Link :href="route('rh.leave-passes.index')"
                       class="text-xs text-indigo-600 hover:underline">View All</Link>
               </div>
@@ -254,7 +254,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <AppCard :padded="false">
             <template #header>
               <div class="flex items-center justify-between gap-3 w-full">
-                <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Health / Behavioral Incidents</h2>
+                <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Health / Behavioral Incidents</h2>
                 <Link :href="route('rh.incidents.index')"
                       class="text-xs text-indigo-600 hover:underline">View All</Link>
               </div>
@@ -282,7 +282,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <AppCard>
             <template #header>
               <div class="flex items-center justify-between gap-3 w-full">
-                <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Parent's Waiver (F-RHU-03)</h2>
+                <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Parent's Waiver (F-RHU-03)</h2>
                 <button @click="showWaiverModal = true"
                         class="text-xs text-indigo-600 hover:underline">{{ intern.waiver ? 'Edit' : 'Record' }}</button>
               </div>
@@ -310,7 +310,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <AppCard>
             <template #header>
               <div class="flex items-center justify-between gap-3 w-full">
-                <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Appliances (F-RHU-04)</h2>
+                <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Appliances (F-RHU-04)</h2>
                 <button @click="showApplianceModal = true"
                         class="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline">
                   <PlusIcon class="w-3 h-3" /> Add
@@ -347,7 +347,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <AppCard>
             <template #header>
               <div class="flex items-center justify-between gap-3 w-full">
-                <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fee Ledger</h2>
+                <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fee Ledger</h2>
                 <Link :href="route('rh.fees.index')" class="text-xs text-indigo-600 hover:underline">Full Ledger</Link>
               </div>
             </template>
@@ -381,9 +381,9 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
     <AppModal :show="showEditModal" title="Edit Dormer Record" size="lg" @close="showEditModal = false">
       <div class="space-y-3 text-sm">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Room</label>
+          <label class="app-label">Room</label>
           <select v-model.number="editForm.rh_room_id"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  class="app-input">
             <option value="">— Unassigned —</option>
             <option v-for="r in availableRooms" :key="r.id" :value="r.id">
               {{ r.residence_hall }} – Room {{ r.room_number }} ({{ r.active_interns_count }}/{{ r.capacity }} dormers)
@@ -392,38 +392,38 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Bed No.</label>
+            <label class="app-label">Bed No.</label>
             <input v-model="editForm.bed_number" type="text"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Monthly Lodging Fee (₱)</label>
+            <label class="app-label">Monthly Lodging Fee (₱)</label>
             <input v-model.number="editForm.lodging_fee_monthly" type="number" min="0"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Check-in</label>
+            <label class="app-label">Check-in</label>
             <input v-model="editForm.check_in_date" type="date"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Check-out</label>
+            <label class="app-label">Check-out</label>
             <input v-model="editForm.check_out_date" type="date"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Contract Start</label>
+            <label class="app-label">Contract Start</label>
             <input v-model="editForm.contract_start" type="date"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Contract End</label>
+            <label class="app-label">Contract End</label>
             <input v-model="editForm.contract_end" type="date"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
         <AppSelect v-model="editForm.status" label="Status" :show-blank="false">
@@ -448,25 +448,25 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <span class="text-sm text-slate-700">Student is allowed to go home alone</span>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Guardian Name</label>
+          <label class="app-label">Guardian Name</label>
           <input v-model="waiverForm.guardian_name" type="text"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Guardian Contact</label>
+          <label class="app-label">Guardian Contact</label>
           <input v-model="waiverForm.guardian_contact" type="text"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Student Signed</label>
+            <label class="app-label">Student Signed</label>
             <input v-model="waiverForm.signed_by_student_at" type="date"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Guardian Signed</label>
+            <label class="app-label">Guardian Signed</label>
             <input v-model="waiverForm.signed_by_guardian_at" type="date"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
       </div>
@@ -491,26 +491,26 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
             <option value="Other">Other (max 3)</option>
           </AppSelect>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Device Name / Brand</label>
+            <label class="app-label">Device Name / Brand</label>
             <input v-model="applianceForm.device_name" type="text"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
         <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Units</label>
+            <label class="app-label">Units</label>
             <input v-model.number="applianceForm.unit_count" type="number" min="1"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Wattage (W)</label>
+            <label class="app-label">Wattage (W)</label>
             <input v-model.number="applianceForm.wattage" type="number" min="0"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Fee (₱/mo)</label>
+            <label class="app-label">Fee (₱/mo)</label>
             <input v-model.number="applianceForm.fee_amount" type="number" min="0"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
       </div>
@@ -531,9 +531,9 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
           <option value="other">Other</option>
         </AppSelect>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Destination</label>
+          <label class="app-label">Destination</label>
           <input v-model="lpForm.destination" type="text"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
         </div>
         <div class="flex items-center gap-2">
           <input v-model="lpForm.with_companion" type="checkbox" id="lp_companion" class="rounded" />
@@ -541,20 +541,20 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
         </div>
         <div v-if="lpForm.with_companion" class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Companion Name</label>
+            <label class="app-label">Companion Name</label>
             <input v-model="lpForm.companion_name" type="text"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Companion Contact</label>
+            <label class="app-label">Companion Contact</label>
             <input v-model="lpForm.companion_contact" type="text"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Expected Return</label>
+          <label class="app-label">Expected Return</label>
           <input v-model="lpForm.expected_return_at" type="datetime-local"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
         </div>
       </div>
       <template #footer>

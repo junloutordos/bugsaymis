@@ -31,10 +31,10 @@ function submit() {
 <template>
   <Head title="Teacher Evaluations" />
   <AdminLayout title="Teacher Evaluations">
-    <div class="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-5xl space-y-6">
       <div class="flex items-end justify-between gap-4">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900">Student Evaluation of Teaching Performance</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Student Evaluation of Teaching Performance</h1>
           <p class="mt-1 text-sm text-slate-500">Schedule evaluation periods, monitor completion, and release results to teachers.</p>
         </div>
         <div class="flex gap-2">
@@ -45,7 +45,7 @@ function submit() {
         </div>
       </div>
 
-      <div class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div class="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
         <Link v-for="p in periods" :key="p.id" :href="route('cid.teacher-evaluations.show', p.id)" class="flex items-center gap-4 p-4 hover:bg-slate-50">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
@@ -65,26 +65,26 @@ function submit() {
 
     <div v-if="showCreate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="showCreate = false">
       <form class="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="submit">
-        <h2 class="text-lg font-semibold text-slate-900">New evaluation period</h2>
+        <h2 class="font-heading text-lg font-semibold text-slate-900">New evaluation period</h2>
         <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Name
-          <input v-model="form.name" required maxlength="120" placeholder="2nd Semester SY 2025-2026" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm normal-case tracking-normal text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.name" required maxlength="120" placeholder="2nd Semester SY 2025-2026" class="app-input mt-1 normal-case tracking-normal" />
         </label>
         <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Term
-          <select v-model="form.academic_term_id" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm normal-case tracking-normal text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.academic_term_id" class="app-input mt-1 normal-case tracking-normal">
             <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.label }}</option>
           </select>
         </label>
         <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Evaluation form
-          <select v-model="form.form_id" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm normal-case tracking-normal text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.form_id" class="app-input mt-1 normal-case tracking-normal">
             <option v-for="f in forms" :key="f.id" :value="f.id">{{ f.label }}</option>
           </select>
         </label>
         <div class="grid grid-cols-2 gap-3">
           <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Scheduled start
-            <input v-model="form.opens_on" type="date" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="form.opens_on" type="date" class="app-input mt-1" />
           </label>
           <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Scheduled end
-            <input v-model="form.closes_on" type="date" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="form.closes_on" type="date" class="app-input mt-1" />
           </label>
         </div>
         <p v-if="form.errors.form_id || form.errors.closes_on" class="text-sm text-rose-600">{{ form.errors.form_id || form.errors.closes_on }}</p>

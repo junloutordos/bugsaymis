@@ -1,7 +1,7 @@
 <template>
   <Head title="Committees" />
   <AdminLayout title="Committees">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Committees" subtitle="Committee catalog, per-term rosters, lifecycle, and ratings — all in one place.">
         <template #actions>
@@ -50,17 +50,17 @@
            the card boundary — it MOUNTS FINE but is rendered invisible
            past the edge. Managing the shell here instead keeps the same
            visual card while leaving overflow visible for the dropdown. -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <AppTable :card="false" :is-empty="paginatedCatalog.length === 0" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Lifecycle</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Head</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Active This Term</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">SO / Issuance</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Plans</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Lifecycle</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Head</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Active This Term</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">SO / Issuance</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Plans</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
 
@@ -174,11 +174,11 @@
           <AppTable :is-empty="displayed.length === 0" :skeleton-cols="5">
             <template #head>
               <tr>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Faculty</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Committee</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Role</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Units</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Faculty</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Committee</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Role</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Units</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
               </tr>
             </template>
 
@@ -284,7 +284,7 @@
 
         <!-- Structure Toggle -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Committee Structure</label>
+          <label class="app-label">Committee Structure</label>
           <div class="flex gap-2">
             <AppButton type="button" size="sm" :variant="!catalogForm.has_subcommittees ? 'primary' : 'secondary'" @click="catalogForm.has_subcommittees = false">Simple Committee</AppButton>
             <AppButton type="button" size="sm" :variant="catalogForm.has_subcommittees ? 'primary' : 'secondary'" @click="catalogForm.has_subcommittees = true">Main Committee (with Sub-committees)</AppButton>
@@ -305,7 +305,7 @@
 
         <!-- WDP Plans (always at main committee level) -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Tagged Work Distribution Plans</label>
+          <label class="app-label">Tagged Work Distribution Plans</label>
           <AppInput v-model="catalogPlanSearch" placeholder="Search plans..." class="mb-2" />
           <div class="border border-slate-200 rounded-lg p-2 max-h-40 overflow-y-auto space-y-1 text-sm">
             <div v-for="p in filteredCatalogPlans" :key="p.id" class="flex items-start gap-2">
@@ -326,7 +326,7 @@
              this is the ONLY place membership/role/load is set; the retired
              Assign Committee modal is not coming back) -->
         <div v-if="!catalogForm.has_subcommittees">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Members</label>
+          <label class="app-label">Members</label>
           <AppInput v-model="catalogMemberSearch" placeholder="Search members..." class="mb-2" />
           <div class="border border-slate-200 rounded-lg p-2 max-h-64 overflow-y-auto space-y-2 text-sm">
             <div v-for="u in filteredCatalogUsers" :key="u.id" class="flex items-start gap-2">
@@ -383,7 +383,7 @@
               <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
             </AppSelect>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Members</label>
+              <label class="app-label">Members</label>
               <AppInput v-model="sub.memberSearch" placeholder="Search members..." class="mb-2" />
               <div class="border border-slate-100 rounded-lg p-2 max-h-40 overflow-y-auto space-y-1 text-sm">
                 <div v-for="u in filteredCatalogSubUsers(sub)" :key="u.id" class="flex items-start gap-2">

@@ -46,11 +46,11 @@ const fmt = d => new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { weekday
 <template>
   <div>
     <div class="flex gap-1.5 overflow-x-auto pb-1">
-      <div class="flex flex-col justify-between pr-1 pt-[18px] text-[9px] font-medium uppercase text-slate-400">
+      <div class="flex flex-col justify-between pr-1 pt-[18px] text-[11px] font-medium uppercase text-slate-400">
         <span v-for="l in ['M', 'T', 'W', 'T', 'F']" :key="l + Math.random()" class="h-4 leading-4">{{ l }}</span>
       </div>
       <div v-for="w in weeks" :key="w.key" class="flex shrink-0 flex-col gap-1">
-        <span class="h-[14px] text-center text-[9px] text-slate-400">{{ w.label }}</span>
+        <span class="h-[14px] text-center text-[11px] text-slate-400">{{ w.label }}</span>
         <span v-for="(d, i) in w.days" :key="i" class="block h-4 w-6 rounded-[4px]"
           :class="d ? tone(d).cls : 'bg-transparent'"
           :title="d ? `${fmt(d)} — ${tone(d).text}${byDate[d] ? ` (${byDate[d].logged}/${byDate[d].expected} logged)` : ''}` : ''"

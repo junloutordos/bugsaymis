@@ -41,7 +41,7 @@ function handleDelete(postId) {
       </div>
 
       <div class="border border-slate-200 rounded-lg p-4 space-y-2">
-        <textarea v-model="newTopLevelBody" placeholder="Post a reply to the discussion" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" rows="3" />
+        <textarea v-model="newTopLevelBody" placeholder="Post a reply to the discussion" class="app-input" rows="3" />
         <button @click="postTopLevel" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Post</button>
       </div>
 

@@ -1,7 +1,7 @@
 <template>
   <Head title="Schedule" />
   <AdminLayout title="Schedule">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Schedule">
         <template #actions>
@@ -14,7 +14,7 @@
       <!-- Filter bar -->
       <AppFilterBar>
         <input v-model="q" @keydown.enter="search" placeholder="Search by time"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-64" />
+          class="app-input placeholder-slate-400 sm:w-64" />
         <template #actions>
           <AppButton size="sm" @click="search">Search</AppButton>
         </template>
@@ -24,16 +24,16 @@
       <AppTable :is-empty="(schedules.data || []).length === 0" :skeleton-cols="10">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Badge</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Mon</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Tue</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Wed</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Thu</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Fri</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Sat</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Sun</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Badge</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Mon</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Tue</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Wed</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Thu</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Fri</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Sat</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Sun</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -99,64 +99,64 @@
             <!-- Monday -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="w-full sm:w-28 text-sm font-medium text-slate-700">Monday</div>
-              <input type="time" v-model="form.m_timein" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" placeholder="Time In" />
-              <input type="time" v-model="form.m_breakout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" placeholder="Break Out" />
-              <input type="time" v-model="form.m_breakin" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" placeholder="Break In" />
-              <input type="time" v-model="form.m_timeout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" placeholder="Time Out" />
+              <input type="time" v-model="form.m_timein" class="app-input sm:w-40" placeholder="Time In" />
+              <input type="time" v-model="form.m_breakout" class="app-input sm:w-40" placeholder="Break Out" />
+              <input type="time" v-model="form.m_breakin" class="app-input sm:w-40" placeholder="Break In" />
+              <input type="time" v-model="form.m_timeout" class="app-input sm:w-40" placeholder="Time Out" />
             </div>
 
             <!-- Tuesday -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="w-full sm:w-28 text-sm font-medium text-slate-700">Tuesday</div>
-              <input type="time" v-model="form.t_timein" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.t_breakout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.t_breakin" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.t_timeout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
+              <input type="time" v-model="form.t_timein" class="app-input sm:w-40" />
+              <input type="time" v-model="form.t_breakout" class="app-input sm:w-40" />
+              <input type="time" v-model="form.t_breakin" class="app-input sm:w-40" />
+              <input type="time" v-model="form.t_timeout" class="app-input sm:w-40" />
             </div>
 
             <!-- Wednesday -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="w-full sm:w-28 text-sm font-medium text-slate-700">Wednesday</div>
-              <input type="time" v-model="form.w_timein" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.w_breakout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.w_breakin" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.w_timeout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
+              <input type="time" v-model="form.w_timein" class="app-input sm:w-40" />
+              <input type="time" v-model="form.w_breakout" class="app-input sm:w-40" />
+              <input type="time" v-model="form.w_breakin" class="app-input sm:w-40" />
+              <input type="time" v-model="form.w_timeout" class="app-input sm:w-40" />
             </div>
 
             <!-- Thursday -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="w-full sm:w-28 text-sm font-medium text-slate-700">Thursday</div>
-              <input type="time" v-model="form.th_timein" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.th_breakout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.th_breakin" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.th_timeout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
+              <input type="time" v-model="form.th_timein" class="app-input sm:w-40" />
+              <input type="time" v-model="form.th_breakout" class="app-input sm:w-40" />
+              <input type="time" v-model="form.th_breakin" class="app-input sm:w-40" />
+              <input type="time" v-model="form.th_timeout" class="app-input sm:w-40" />
             </div>
 
             <!-- Friday -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="w-full sm:w-28 text-sm font-medium text-slate-700">Friday</div>
-              <input type="time" v-model="form.f_timein" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.f_breakout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.f_breakin" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.f_timeout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
+              <input type="time" v-model="form.f_timein" class="app-input sm:w-40" />
+              <input type="time" v-model="form.f_breakout" class="app-input sm:w-40" />
+              <input type="time" v-model="form.f_breakin" class="app-input sm:w-40" />
+              <input type="time" v-model="form.f_timeout" class="app-input sm:w-40" />
             </div>
 
             <!-- Saturday -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="w-full sm:w-28 text-sm font-medium text-slate-700">Saturday</div>
-              <input type="time" v-model="form.sat_timein" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.sat_breakout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.sat_breakin" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.sat_timeout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
+              <input type="time" v-model="form.sat_timein" class="app-input sm:w-40" />
+              <input type="time" v-model="form.sat_breakout" class="app-input sm:w-40" />
+              <input type="time" v-model="form.sat_breakin" class="app-input sm:w-40" />
+              <input type="time" v-model="form.sat_timeout" class="app-input sm:w-40" />
             </div>
 
             <!-- Sunday -->
             <div class="flex flex-col sm:flex-row sm:items-center gap-2">
               <div class="w-full sm:w-28 text-sm font-medium text-slate-700">Sunday</div>
-              <input type="time" v-model="form.sun_timein" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.sun_breakout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.sun_breakin" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
-              <input type="time" v-model="form.sun_timeout" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-40" />
+              <input type="time" v-model="form.sun_timein" class="app-input sm:w-40" />
+              <input type="time" v-model="form.sun_breakout" class="app-input sm:w-40" />
+              <input type="time" v-model="form.sun_breakin" class="app-input sm:w-40" />
+              <input type="time" v-model="form.sun_timeout" class="app-input sm:w-40" />
             </div>
           </div>
 

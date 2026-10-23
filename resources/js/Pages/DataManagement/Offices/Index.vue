@@ -166,7 +166,7 @@ const toggleQrSurvey = () => {
 <template>
   <Head title="Offices" />
   <AdminLayout title="Data Management">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Offices / Units" subtitle="Manage offices and organizational units">
         <template #actions>
@@ -178,7 +178,7 @@ const toggleQrSurvey = () => {
       <AppFilterBar>
         <input v-model="searchQuery" type="text" placeholder="Search offices..."
           @keydown.enter.prevent="applyFilters"
-          class="w-full sm:w-80 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input sm:w-80" />
 
         <template #actions>
           <AppButton size="sm" @click="applyFilters">Search</AppButton>
@@ -190,11 +190,11 @@ const toggleQrSurvey = () => {
       <AppTable :is-empty="!filteredOffices.length" :skeleton-cols="5">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Division</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Unit Head</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Division</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Unit Head</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -255,24 +255,24 @@ const toggleQrSurvey = () => {
       <AppModal :show="showModal" :title="form.id ? 'Edit Office' : 'New Office'" @close="closeModal">
         <form @submit.prevent="submit" class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Name</label>
+            <label class="app-label">Name</label>
             <input v-model="form.name" type="text"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input placeholder-slate-400" />
             <p v-if="form.errors.name" class="text-danger-600 text-xs mt-1">{{ form.errors.name }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Division</label>
+            <label class="app-label">Division</label>
             <select v-model="form.division_id"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="" disabled>Select division</option>
               <option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.division_name }}</option>
             </select>
             <p v-if="form.errors.division_id" class="text-danger-600 text-xs mt-1">{{ form.errors.division_id }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Unit Head</label>
+            <label class="app-label">Unit Head</label>
             <select v-model="form.unit_head"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">-- No unit head --</option>
               <option v-for="u in usersList" :key="u.id" :value="u.id">{{ u.name }}</option>
             </select>
@@ -307,7 +307,7 @@ const toggleQrSurvey = () => {
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Public survey link</label>
+            <label class="app-label">Public survey link</label>
             <div class="flex gap-2">
               <input :value="qrOffice.survey_url" readonly
                 class="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-600" />

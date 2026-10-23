@@ -61,20 +61,20 @@ const fmtDt = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month:'short'
 <template>
   <Head title="Monthly Accrual Report" />
   <AdminLayout title="Monthly Accrual Report">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Monthly Accrual Report" subtitle="VL + SL accrued monthly for Non-Teaching employees (1.25 days each per month)." />
 
       <!-- Filters -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Year</label>
+          <label class="app-label">Year</label>
           <select v-model="f.year" class="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Month</label>
+          <label class="app-label">Month</label>
           <select v-model="f.month" class="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All months</option>
             <option v-for="(name, num) in months" :key="num" :value="num">{{ name }}</option>
@@ -90,9 +90,9 @@ const fmtDt = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month:'short'
         <AppTable :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Month</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider" colspan="2">VL</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider" colspan="2">SL</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Month</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider" colspan="2">VL</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider" colspan="2">SL</th>
             </tr>
             <tr class="bg-slate-50/80 border-t border-slate-100">
               <th class="px-4 py-2"></th>
@@ -119,11 +119,11 @@ const fmtDt = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month:'short'
         <AppTable :is-empty="!rowData.length" :skeleton-cols="5" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Leave Type</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Amount</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Balance After</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Leave Type</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Amount</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Balance After</th>
             </tr>
           </template>
 

@@ -117,7 +117,7 @@ const showSettings = ref(false)
 <template>
   <Head title="Issuances" />
   <AdminLayout title="Issuances">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <FlashMessage :success="flash.success" :error="flash.error" />
 
@@ -183,13 +183,13 @@ const showSettings = ref(false)
       <AppTable :is-empty="displayed.length === 0" :skeleton-cols="isAdmin ? 8 : 7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Control No.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Title</th>
-            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Issued By</th>
-            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th v-if="isAdmin" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Ack.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Control No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Issued By</th>
+            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th v-if="isAdmin" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Ack.</th>
             <th class="px-3 py-3"></th>
           </tr>
         </template>
@@ -202,7 +202,7 @@ const showSettings = ref(false)
           </td>
           <td class="px-4 py-3 max-w-[200px]">
             <p class="text-sm font-medium text-slate-800 truncate">{{ i.title }}</p>
-            <p v-if="i.supplements_count" class="mt-0.5 text-[10px] font-medium text-indigo-600">{{ i.supplements_count }} related document(s)</p>
+            <p v-if="i.supplements_count" class="mt-0.5 text-[11px] font-medium text-indigo-600">{{ i.supplements_count }} related document(s)</p>
           </td>
           <td class="hidden md:table-cell px-4 py-3">
             <AppBadge :color="typeColor(i.type)">{{ i.type }}</AppBadge>
@@ -230,7 +230,7 @@ const showSettings = ref(false)
               <div>
                 <p class="font-mono text-xs font-bold text-indigo-700">{{ i.control_number }}</p>
                 <p class="text-sm font-medium text-slate-800">{{ i.title }}</p>
-                <p v-if="i.supplements_count" class="text-[10px] font-medium text-indigo-600">{{ i.supplements_count }} related document(s)</p>
+                <p v-if="i.supplements_count" class="text-[11px] font-medium text-indigo-600">{{ i.supplements_count }} related document(s)</p>
               </div>
               <AppBadge :color="statusColor(i.status)" class="capitalize">{{ i.status }}</AppBadge>
               <AppBadge v-if="i.archived_at" color="slate">Archived</AppBadge>

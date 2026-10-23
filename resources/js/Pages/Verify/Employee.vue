@@ -27,13 +27,13 @@ function formatDate(iso) {
         <div class="flex items-center gap-3 mb-8">
             <ShieldCheckIcon class="w-8 h-8 text-indigo-600" />
             <div>
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Philippine Science High School — Caraga Region Campus</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Philippine Science High School — Caraga Region Campus</p>
                 <p class="text-lg font-bold text-slate-800 leading-tight">Employee ID Verification</p>
             </div>
         </div>
 
         <!-- Valid -->
-        <div v-if="valid && employee" class="bg-white rounded-2xl border border-slate-200 shadow-sm w-full max-w-lg overflow-hidden">
+        <div v-if="valid && employee" class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm w-full max-w-lg overflow-hidden">
             <!-- Status banner -->
             <div v-if="employee.is_active" class="bg-success-600 px-6 py-5 flex items-center gap-3">
                 <CheckBadgeIcon class="w-8 h-8 text-white shrink-0" />
@@ -79,7 +79,7 @@ function formatDate(iso) {
         </div>
 
         <!-- Invalid -->
-        <div v-else class="bg-white rounded-2xl border border-slate-200 shadow-sm w-full max-w-lg overflow-hidden">
+        <div v-else class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm w-full max-w-lg overflow-hidden">
             <div class="bg-danger-600 px-6 py-5 flex items-center gap-3">
                 <XCircleIcon class="w-8 h-8 text-white shrink-0" />
                 <div>

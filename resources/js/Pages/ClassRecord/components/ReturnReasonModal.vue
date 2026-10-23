@@ -21,7 +21,7 @@ const ok = computed(() => reason.value.trim().length > 0)
     <div class="space-y-3">
       <p class="text-sm text-slate-600">The teacher sees this reason and can fix the quarter and submit it again.</p>
       <textarea v-model="reason" rows="4" maxlength="1000" placeholder="What needs to be corrected?"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        class="app-input" />
       <p v-if="error" class="text-sm text-danger-600">{{ error }}</p>
     </div>
     <template #footer>

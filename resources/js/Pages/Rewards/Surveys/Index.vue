@@ -34,12 +34,12 @@ function removeRespondent(rosterId) {
 <template>
   <Head title="Survey Rosters" />
   <AdminLayout title="PRAISE Survey Rosters">
-    <div class="max-w-3xl mx-auto py-6 px-4 space-y-6">
-      <h1 class="text-xl font-semibold text-slate-800">Survey Rosters — {{ nomination.award_type.name }}</h1>
+    <div class="max-w-3xl mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Survey Rosters — {{ nomination.award_type.name }}</h1>
 
-      <div v-for="entry in criteria" :key="entry.criterion.id" class="bg-white rounded-lg border border-slate-200 p-5">
+      <div v-for="entry in criteria" :key="entry.criterion.id" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 shadow-sm">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-semibold text-slate-700">{{ entry.criterion.label }}</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">{{ entry.criterion.label }}</h2>
           <span class="text-xs text-slate-500">{{ entry.progress.responded }}/{{ entry.progress.total }} responded</span>
         </div>
 

@@ -71,7 +71,7 @@ const docStatusBadgeColor = {
     <div class="max-w-2xl mx-auto px-4 pb-16 space-y-6">
 
       <!-- Search form -->
-      <div class="bg-white rounded-2xl shadow-xl p-6">
+      <div class="bg-white rounded-xl shadow-xl p-6">
         <h2 class="text-base font-semibold text-gray-700 mb-4">Look up your application</h2>
         <form @submit.prevent="submit" class="space-y-4">
           <AppInput v-model="form.email" label="Email Address" required type="email"
@@ -89,7 +89,7 @@ const docStatusBadgeColor = {
       <template v-if="result">
 
         <!-- Application summary card -->
-        <div class="bg-white rounded-2xl shadow-xl p-6">
+        <div class="bg-white rounded-xl shadow-xl p-6">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p class="text-xs text-gray-400 font-medium uppercase tracking-wide">Application #{{ result.application.id }}</p>
@@ -120,7 +120,7 @@ const docStatusBadgeColor = {
         </div>
 
         <!-- Timeline -->
-        <div class="bg-white rounded-2xl shadow-xl p-6">
+        <div class="bg-white rounded-xl shadow-xl p-6">
           <h3 class="text-base font-semibold text-gray-700 mb-6">Application Progress</h3>
 
           <!-- Terminal overlay for rejected/withdrawn -->
@@ -175,7 +175,7 @@ const docStatusBadgeColor = {
         </div>
 
         <!-- Submitted documents -->
-        <div v-if="result.documents?.length" class="bg-white rounded-2xl shadow-xl p-6">
+        <div v-if="result.documents?.length" class="bg-white rounded-xl shadow-xl p-6">
           <h3 class="text-base font-semibold text-gray-700 mb-4">Submitted Documents</h3>
           <div class="space-y-2">
             <div v-for="doc in result.documents" :key="doc.id"

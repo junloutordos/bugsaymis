@@ -54,7 +54,7 @@ function outcomeTypeColor(type) {
 <template>
   <Head title="Agency Organizational Outcomes" />
   <AdminLayout title="Agency Organizational Outcome Management">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Organizational Outcomes" subtitle="Manage agency strategic, core, and support function outcomes.">
         <template #actions>
@@ -79,12 +79,12 @@ function outcomeTypeColor(type) {
       <AppTable :is-empty="filteredOutcomes.length === 0" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Outcome</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Sub-Outcome</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Created At</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Outcome</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Sub-Outcome</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Created At</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -224,9 +224,9 @@ function outcomeTypeColor(type) {
 
       <!-- Modal -->
       <div v-if="showModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-base font-semibold text-slate-800">
+            <h2 class="font-heading text-base font-semibold text-slate-900">
               {{ modalMode==='create' ? (form.parent_id ? 'New Sub-Outcome' : 'New Outcome') : modalMode==='edit' ? 'Edit Outcome' : 'View Outcome' }}
             </h2>
             <AppIconButton label="Close" @click="closeModal">
@@ -258,27 +258,27 @@ function outcomeTypeColor(type) {
           <form v-else @submit.prevent="submitOutcome">
             <div class="px-6 py-5 space-y-4">
               <div v-if="form.parent_id">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Outcome</label>
+                <label class="app-label">Outcome</label>
                 <p class="text-sm text-slate-500 italic">{{ form.outcome }} (inherited from parent)</p>
               </div>
               <div v-else>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Outcome</label>
-                <input v-model="form.outcome" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                <label class="app-label">Outcome</label>
+                <input v-model="form.outcome" type="text" class="app-input" required />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Sub-Outcome</label>
-                <input v-model="form.sub_outcome" type="text" placeholder="Optional" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="app-label">Sub-Outcome</label>
+                <input v-model="form.sub_outcome" type="text" placeholder="Optional" class="app-input placeholder-slate-400" />
               </div>
               <div v-if="!form.parent_id">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Type</label>
-                <select v-model="form.function_type" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                <label class="app-label">Type</label>
+                <select v-model="form.function_type" class="app-input" required>
                   <option value="" disabled>Select type</option>
                   <option v-for="type in outcomeTypes" :key="type" :value="type">{{ type }}</option>
                 </select>
               </div>
               <div v-if="!form.parent_id">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Fiscal Year</label>
-                <select v-model="form.fiscal_year" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <label class="app-label">Fiscal Year</label>
+                <select v-model="form.fiscal_year" class="app-input">
                   <option :value="null">All years (unscoped)</option>
                   <option v-for="y in fiscalYears" :key="y" :value="y">FY {{ y }}</option>
                 </select>

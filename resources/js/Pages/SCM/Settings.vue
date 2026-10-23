@@ -98,10 +98,10 @@ function saveSigs() {
 <template>
   <Head title="SCM Settings" />
   <AdminLayout title="SCM Settings">
-    <div class="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-5xl space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900">SCM Documents — Settings</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">SCM Documents — Settings</h1>
           <p class="text-sm text-slate-500">Subject groups, standing rules and signatories used to build the quarterly packets.</p>
         </div>
         <select :class="input + ' !w-44'" :value="schoolYear.id" @change="changeYear">
@@ -135,7 +135,7 @@ function saveSigs() {
           No subject group for Grade {{ level }} yet. Click "Sync Grade {{ level }} from Subjects" to build it from the Subjects module — packets cannot be generated until it exists.
         </p>
 
-        <div v-for="g in levelGroups" :key="g.id" class="rounded-xl border border-slate-200 bg-white p-4">
+        <div v-for="g in levelGroups" :key="g.id" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <div class="flex items-center justify-between">
             <div>
               <div class="font-medium text-slate-900">{{ g.label }} <span v-if="g.strand" class="text-slate-500">· {{ g.strand }}</span></div>

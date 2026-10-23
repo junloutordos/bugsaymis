@@ -117,7 +117,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- Queue throughput -->
       <AppCard class="dash-section" style="--stagger: 2">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <QueueListIcon class="h-4 w-4" /> Queue Throughput
           </div>
         </template>
@@ -134,7 +134,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- Slow Requests -->
       <AppCard class="dash-section" style="--stagger: 3">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <ClockIcon class="h-4 w-4" /> Slow Requests
           </div>
         </template>
@@ -162,7 +162,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- Exceptions -->
       <AppCard class="dash-section" style="--stagger: 4">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <ExclamationTriangleIcon class="h-4 w-4" /> Exceptions
           </div>
         </template>
@@ -188,7 +188,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- Slow Queries -->
       <AppCard class="dash-section" style="--stagger: 5">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <CircleStackIcon class="h-4 w-4" /> Slow Queries
           </div>
         </template>
@@ -212,7 +212,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       </AppCard>
 
       <div class="flex items-center justify-between pt-2">
-        <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Infrastructure (AWS)</h2>
+        <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Infrastructure (AWS)</h2>
         <a
           href="https://ap-southeast-1.console.aws.amazon.com/cloudwatch/home?region=ap-southeast-1#dashboards:name=AtlasWatchTower"
           target="_blank"
@@ -225,7 +225,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- Traces (X-Ray) -->
       <AppCard class="dash-section" style="--stagger: 6">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <ChartBarIcon class="h-4 w-4" /> Traces (last {{ traces?.windowMinutes ?? 60 }} min)
           </div>
         </template>
@@ -256,7 +256,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- ALB -->
       <AppCard v-if="alb" class="dash-section" style="--stagger: 6">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <ServerStackIcon class="h-4 w-4" /> Load Balancer (24h)
           </div>
         </template>
@@ -283,7 +283,7 @@ const traces = computed(() => props.infra?.traces ?? null)
         <!-- ECS Web -->
         <AppCard v-if="ecsWeb">
           <template #header>
-            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
               <CpuChipIcon class="h-4 w-4" /> ECS — Web service (24h)
             </div>
           </template>
@@ -305,7 +305,7 @@ const traces = computed(() => props.infra?.traces ?? null)
         <!-- ECS Worker -->
         <AppCard v-if="ecsWorker">
           <template #header>
-            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
               <CpuChipIcon class="h-4 w-4" /> ECS — Worker service (24h)
             </div>
           </template>
@@ -328,7 +328,7 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- RDS -->
       <AppCard v-if="rds" class="dash-section" style="--stagger: 6">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <CircleStackIcon class="h-4 w-4" /> RDS (24h)
           </div>
         </template>

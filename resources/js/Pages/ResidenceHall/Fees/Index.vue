@@ -73,7 +73,7 @@ const currentYears = computed(() => {
 <template>
   <Head title="Fee Ledger" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Fee Ledger" subtitle="Monthly lodging and appliance fees">
         <template #actions>
@@ -85,11 +85,11 @@ const currentYears = computed(() => {
 
       <!-- Summary Cards -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
           <p class="text-xs text-slate-500 mb-1">Total Dormers</p>
           <p class="text-2xl font-bold text-slate-800">{{ summary.total_interns }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
           <p class="text-xs text-slate-500 mb-1">Total Billed</p>
           <p class="text-lg font-bold text-slate-800">₱{{ fmt(summary.total_amount) }}</p>
         </div>
@@ -106,21 +106,21 @@ const currentYears = computed(() => {
       <!-- Filters -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Month</label>
+          <label class="app-label">Month</label>
           <select v-model.number="month" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option v-for="(m, i) in MONTHS" :key="i + 1" :value="i + 1">{{ m }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Year</label>
+          <label class="app-label">Year</label>
           <select v-model.number="year" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option v-for="y in currentYears" :key="y" :value="y">{{ y }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Payment</label>
+          <label class="app-label">Payment</label>
           <select v-model="isPaid" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
@@ -129,7 +129,7 @@ const currentYears = computed(() => {
           </select>
         </div>
         <div class="flex-1 min-w-[200px]">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <label class="app-label">Search</label>
           <div class="relative">
             <MagnifyingGlassIcon class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input v-model="search" @input="currentPage = 1" type="text" placeholder="Student name…"
@@ -142,12 +142,12 @@ const currentYears = computed(() => {
       <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Hall / Room</th>
-            <th class="text-right px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Lodging</th>
-            <th class="text-right px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell">Appliance</th>
-            <th class="text-right px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Hall / Room</th>
+            <th class="text-right px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Lodging</th>
+            <th class="text-right px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Appliance</th>
+            <th class="text-right px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -212,16 +212,16 @@ const currentYears = computed(() => {
     <AppModal :show="showGenerate" title="Generate Monthly Fees" subtitle="Creates fee records for all active dormers in the selected month." size="sm" @close="showGenerate = false">
       <div class="flex gap-3">
         <div class="flex-1">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Month</label>
+          <label class="app-label">Month</label>
           <select v-model.number="genMonth"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  class="app-input">
             <option v-for="(m, i) in MONTHS" :key="i + 1" :value="i + 1">{{ m }}</option>
           </select>
         </div>
         <div class="flex-1">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Year</label>
+          <label class="app-label">Year</label>
           <select v-model.number="genYear"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  class="app-input">
             <option v-for="y in currentYears" :key="y" :value="y">{{ y }}</option>
           </select>
         </div>

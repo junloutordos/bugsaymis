@@ -20,13 +20,13 @@ const props = defineProps({
         <div class="flex items-center gap-3 mb-8">
             <ShieldCheckIcon class="w-8 h-8 text-indigo-600" />
             <div>
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Philippine Science High School</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Philippine Science High School</p>
                 <p class="text-lg font-bold text-slate-800 leading-tight">Atlas Document Verification</p>
             </div>
         </div>
 
         <!-- Valid -->
-        <div v-if="props.valid && props.record" class="bg-white rounded-2xl border border-slate-200 shadow-sm w-full max-w-lg overflow-hidden">
+        <div v-if="props.valid && props.record" class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm w-full max-w-lg overflow-hidden">
             <!-- Green banner -->
             <div class="bg-success-600 px-6 py-5 flex items-center gap-3">
                 <CheckBadgeIcon class="w-8 h-8 text-white shrink-0" />
@@ -39,20 +39,20 @@ const props = defineProps({
             <!-- Details -->
             <div class="px-6 py-5 space-y-4">
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Document</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Document</p>
                     <p class="text-slate-800 font-semibold">{{ props.record.document_title }}</p>
                 </div>
 
                 <div class="border-t border-slate-100 pt-4">
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">
                         {{ props.signatures.length > 1 ? `Digital Signatures (${props.signatures.length})` : 'Digital Signature' }}
                     </p>
                     <div class="space-y-3">
                         <div v-for="(sig, i) in props.signatures" :key="i">
                             <p v-if="sig.stage" class="mb-1 flex items-center gap-2 text-[11px] font-medium text-slate-500">
                                 {{ sig.stage }}
-                                <span v-if="sig.scanned" class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Scanned</span>
-                                <span v-if="!sig.valid" class="rounded bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger-600">Invalid</span>
+                                <span v-if="sig.scanned" class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Scanned</span>
+                                <span v-if="!sig.valid" class="rounded bg-danger-50 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-danger-600">Invalid</span>
                             </p>
                             <DigitalSignatureBlock :image="sig.image" :name="sig.name" :position="sig.position" :signed-at="sig.signed_at" />
                         </div>
@@ -65,7 +65,7 @@ const props = defineProps({
                 <!-- Metadata -->
                 <div v-if="props.record.metadata && Object.keys(props.record.metadata).length"
                      class="border-t border-slate-100 pt-4">
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Document Details</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Document Details</p>
                     <dl class="space-y-1">
                         <div v-for="(val, key) in props.record.metadata" :key="key" class="flex gap-2 text-sm">
                             <dt class="text-slate-500 capitalize shrink-0">{{ String(key).replace(/_/g,' ') }}:</dt>
@@ -75,14 +75,14 @@ const props = defineProps({
                 </div>
 
                 <div class="border-t border-slate-100 pt-4">
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Verification Token</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Verification Token</p>
                     <p class="text-slate-400 text-xs font-mono break-all">{{ props.record.verification_token }}</p>
                 </div>
             </div>
         </div>
 
         <!-- Invalid -->
-        <div v-else class="bg-white rounded-2xl border border-slate-200 shadow-sm w-full max-w-lg overflow-hidden">
+        <div v-else class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm w-full max-w-lg overflow-hidden">
             <div class="bg-danger-600 px-6 py-5 flex items-center gap-3">
                 <XCircleIcon class="w-8 h-8 text-white shrink-0" />
                 <div>

@@ -72,7 +72,7 @@ function submit() {
 <template>
     <Head title="My Research Submissions" />
     <AdminLayout title="My Research Submissions">
-        <div class="space-y-5">
+        <div class="space-y-6">
             <AppPageHeader title="My Research Submissions" subtitle="Deadlines and required files set by the Research Coordinator." />
 
             <div v-if="flash.success" class="bg-success-50 border border-success-100 text-success-700 rounded-lg px-4 py-3 text-sm">{{ flash.success }}</div>
@@ -82,7 +82,7 @@ function submit() {
             </div>
 
             <div v-else class="grid gap-3 sm:grid-cols-2">
-                <div v-for="a in assignments" :key="a.id" class="rounded-lg border border-slate-200 bg-white p-4 space-y-2"
+                <div v-for="a in assignments" :key="a.id" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 space-y-2 shadow-sm"
                     :class="isOverdue(a) && a.status !== 'submitted' ? 'border-danger-200 bg-danger-50/30' : ''">
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -127,7 +127,7 @@ function submit() {
                 </p>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Files</label>
+                    <label class="app-label">Files</label>
                     <input type="file" multiple @change="handleFiles" class="block w-full text-sm" />
                     <p v-if="fileError" class="mt-1 text-xs text-danger-500">{{ fileError }}</p>
                     <p v-if="form.errors.files" class="mt-1 text-xs text-danger-500">{{ form.errors.files }}</p>
@@ -141,8 +141,8 @@ function submit() {
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Notes (optional)</label>
-                    <textarea v-model="form.notes" rows="3" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                    <label class="app-label">Notes (optional)</label>
+                    <textarea v-model="form.notes" rows="3" class="app-input" />
                 </div>
                 <p v-if="form.errors.due_at" class="text-xs text-danger-500">{{ form.errors.due_at }}</p>
             </div>

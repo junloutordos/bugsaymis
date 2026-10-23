@@ -1,7 +1,7 @@
 <template>
   <Head title="Collections" />
   <AdminLayout title="Collections">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Collections" subtitle="Manage the library's collection catalog.">
         <template #actions>
@@ -51,30 +51,30 @@
       <AppTable :is-empty="!(collections.data || []).length" :skeleton-cols="12">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Accession #</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Accession #</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('call_number')" class="flex items-center gap-1">Call # <span v-if="sort==='call_number'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Author</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Author</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('title')" class="flex items-center gap-1">Title <span v-if="sort==='title'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('collection_type')" class="flex items-center gap-1">Collection Type <span v-if="sort==='collection_type'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('edition')" class="flex items-center gap-1">Edition <span v-if="sort==='edition'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('publisher')" class="flex items-center gap-1">Publisher <span v-if="sort==='publisher'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('year')" class="flex items-center gap-1">Year <span v-if="sort==='year'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">ISBN</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Subject</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Category</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">ISBN</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Subject</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Category</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -144,7 +144,7 @@
     <AppModal :show="showModal" :title="editing ? 'Edit Collection' : 'New Collection'" @close="closeModal">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Collection Type</label>
+          <label class="app-label">Collection Type</label>
           <select v-model="form.collection_type" @change="validateField('collection_type')" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.collection_type ? 'border-red-500' : 'border-slate-200']">
             <option>Instructional Materials</option>
             <option>Book</option>
@@ -156,51 +156,51 @@
           <div v-else-if="errors.collection_type || errors.volume" class="text-red-600 text-xs mt-1">{{ (errors.collection_type || errors.volume)[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Title</label>
+          <label class="app-label">Title</label>
           <input name="title" v-model="form.title" @input="validateField('title')" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.title ? 'border-red-500' : 'border-slate-200']" />
           <div v-if="fieldErrors.title" class="text-red-600 text-xs mt-1">{{ fieldErrors.title }}</div>
           <div v-else-if="errors.title" class="text-red-600 text-xs mt-1">{{ errors.title[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Author</label>
+          <label class="app-label">Author</label>
           <input name="author_publisher" v-model="form.author_publisher" @input="validateField('author_publisher')" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.author_publisher ? 'border-red-500' : 'border-slate-200']" />
           <div v-if="fieldErrors.author_publisher" class="text-red-600 text-xs mt-1">{{ fieldErrors.author_publisher }}</div>
           <div v-else-if="errors.author_publisher" class="text-red-600 text-xs mt-1">{{ errors.author_publisher[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Call Number</label>
-          <input name="call_number" v-model="form.call_number" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Call Number</label>
+          <input name="call_number" v-model="form.call_number" class="app-input placeholder-slate-400" />
           <div v-if="errors.call_number" class="text-red-600 text-xs mt-1">{{ errors.call_number[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Edition</label>
-          <input name="edition" v-model="form.edition" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Edition</label>
+          <input name="edition" v-model="form.edition" class="app-input placeholder-slate-400" />
           <div v-if="errors.edition" class="text-red-600 text-xs mt-1">{{ errors.edition[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Year</label>
-          <input name="year" v-model="form.year" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Year</label>
+          <input name="year" v-model="form.year" class="app-input placeholder-slate-400" />
           <div v-if="errors.year" class="text-red-600 text-xs mt-1">{{ errors.year[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">ISBN</label>
-          <input name="isbn" v-model="form.isbn" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">ISBN</label>
+          <input name="isbn" v-model="form.isbn" class="app-input placeholder-slate-400" />
           <div v-if="errors.isbn" class="text-red-600 text-xs mt-1">{{ errors.isbn[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Subject</label>
-          <input name="subject" v-model="form.subject" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Subject</label>
+          <input name="subject" v-model="form.subject" class="app-input placeholder-slate-400" />
           <div v-if="errors.subject" class="text-red-600 text-xs mt-1">{{ errors.subject[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+          <label class="app-label">Category</label>
           <input name="category" v-model="form.category" @input="validateField('category')" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.category ? 'border-red-500' : 'border-slate-200']" />
           <div v-if="fieldErrors.category" class="text-red-600 text-xs mt-1">{{ fieldErrors.category }}</div>
           <div v-else-if="errors.category" class="text-red-600 text-xs mt-1">{{ errors.category[0] }}</div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Publisher</label>
-          <input name="publisher" v-model="form.publisher" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Publisher</label>
+          <input name="publisher" v-model="form.publisher" class="app-input placeholder-slate-400" />
           <div v-if="errors.publisher" class="text-red-600 text-xs mt-1">{{ errors.publisher[0] }}</div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 <template>
   <Head title="Holidays" />
   <AdminLayout title="Holidays">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Holidays" subtitle="Manage official holidays used in DTR and leave computations.">
         <template #actions>
@@ -35,11 +35,11 @@
       <AppTable :is-empty="!filtered.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Recurring</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Recurring</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -96,30 +96,30 @@
     <!-- Add/Edit Modal -->
     <Teleport to="body">
       <div v-if="modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
-          <h3 class="text-base font-semibold text-slate-800 mb-4">{{ editing ? 'Edit Holiday' : 'Add Holiday' }}</h3>
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
+          <h3 class="font-heading text-base font-semibold text-slate-900 mb-4">{{ editing ? 'Edit Holiday' : 'Add Holiday' }}</h3>
 
           <div class="space-y-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-red-500">*</span></label>
+              <label class="app-label">Name <span class="text-red-500">*</span></label>
               <input v-model="form.name" type="text"
-                     class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                     class="app-input"
                      :class="{ 'border-red-400': form.errors.name }" />
               <p v-if="form.errors.name" class="text-red-500 text-xs mt-1">{{ form.errors.name }}</p>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Date <span class="text-red-500">*</span></label>
+              <label class="app-label">Date <span class="text-red-500">*</span></label>
               <input v-model="form.holiday_date" type="date"
-                     class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                     class="app-input"
                      :class="{ 'border-red-400': form.errors.holiday_date }" />
               <p v-if="form.errors.holiday_date" class="text-red-500 text-xs mt-1">{{ form.errors.holiday_date }}</p>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Type <span class="text-red-500">*</span></label>
+              <label class="app-label">Type <span class="text-red-500">*</span></label>
               <select v-model="form.type"
-                      class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                      class="app-input">
                 <option value="regular">Regular Holiday</option>
                 <option value="special_non_working">Special Non-Working</option>
                 <option value="special_working">Special Working</option>
@@ -128,9 +128,9 @@
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+              <label class="app-label">Description</label>
               <input v-model="form.description" type="text"
-                     class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                     class="app-input" />
             </div>
 
             <div class="flex gap-6">
@@ -158,8 +158,8 @@
     <!-- Delete Confirm Modal -->
     <Teleport to="body">
       <div v-if="deleteTarget" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm mx-4">
-          <h3 class="text-base font-semibold text-slate-800 mb-2">Delete Holiday</h3>
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm mx-4">
+          <h3 class="font-heading text-base font-semibold text-slate-900 mb-2">Delete Holiday</h3>
           <p class="text-sm text-slate-600 mb-5">Remove <strong>{{ deleteTarget.name }}</strong>? This cannot be undone.</p>
           <div class="flex gap-3 justify-end">
             <AppButton variant="secondary" @click="deleteTarget = null">Cancel</AppButton>

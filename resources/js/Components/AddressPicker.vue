@@ -3,32 +3,32 @@
     <!-- Freetext detail fields -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">House No. / Purok</label>
+        <label class="app-label">House No. / Purok</label>
         <input
           :value="modelValue.house"
           @input="emit('update:modelValue', { ...modelValue, house: $event.target.value })"
           :disabled="readonly"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+          class="app-input disabled:bg-slate-50 disabled:text-slate-500"
           placeholder="House No., Purok, Door No."
         />
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Street</label>
+        <label class="app-label">Street</label>
         <input
           :value="modelValue.street"
           @input="emit('update:modelValue', { ...modelValue, street: $event.target.value })"
           :disabled="readonly"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+          class="app-input disabled:bg-slate-50 disabled:text-slate-500"
           placeholder="Street name"
         />
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Village / Subdivision</label>
+        <label class="app-label">Village / Subdivision</label>
         <input
           :value="modelValue.subdivision"
           @input="emit('update:modelValue', { ...modelValue, subdivision: $event.target.value })"
           :disabled="readonly"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+          class="app-input disabled:bg-slate-50 disabled:text-slate-500"
           placeholder="Village or subdivision"
         />
       </div>
@@ -38,14 +38,14 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <!-- Region -->
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">
+        <label class="app-label">
           Region <span v-if="!readonly" class="text-red-500">*</span>
         </label>
         <select
           v-model="selectedRegionCode"
           :disabled="readonly || loadingRegions"
           @change="onRegionChange"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+          class="app-input disabled:bg-slate-50 disabled:text-slate-500"
         >
           <option value="">{{ loadingRegions ? 'Loading...' : '— Select Region —' }}</option>
           <option v-for="r in regions" :key="r.code" :value="r.code">{{ r.name }}</option>
@@ -54,12 +54,12 @@
 
       <!-- Province / HUC -->
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Province / City</label>
+        <label class="app-label">Province / City</label>
         <select
           v-model="selectedProvinceCode"
           :disabled="readonly || !selectedRegionCode || loadingProvinces"
           @change="onProvinceChange"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+          class="app-input disabled:bg-slate-50 disabled:text-slate-500"
         >
           <option value="">
             {{ loadingProvinces ? 'Loading...' : (selectedRegionCode ? '— Select Province/City —' : '— Select Region first —') }}
@@ -75,14 +75,14 @@
 
       <!-- City/Municipality (hidden when HUC selected at province level) -->
       <div v-if="!selectedProvinceIsHUC">
-        <label class="block text-xs font-medium text-slate-600 mb-1">
+        <label class="app-label">
           City / Municipality <span v-if="!readonly" class="text-red-500">*</span>
         </label>
         <select
           v-model="selectedCityCode"
           :disabled="readonly || !selectedProvinceCode || loadingCities"
           @change="onCityChange"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+          class="app-input disabled:bg-slate-50 disabled:text-slate-500"
         >
           <option value="">
             {{ loadingCities ? 'Loading...' : (selectedProvinceCode ? '— Select City/Municipality —' : '— Select Province first —') }}
@@ -91,7 +91,7 @@
         </select>
       </div>
       <div v-else>
-        <label class="block text-xs font-medium text-slate-600 mb-1">City / Municipality</label>
+        <label class="app-label">City / Municipality</label>
         <input
           :value="modelValue.city"
           disabled
@@ -102,14 +102,14 @@
 
       <!-- Barangay -->
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">
+        <label class="app-label">
           Barangay <span v-if="!readonly" class="text-red-500">*</span>
         </label>
         <select
           v-model="selectedBarangayName"
           :disabled="readonly || !activeCityCode || loadingBarangays"
           @change="onBarangayChange"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+          class="app-input disabled:bg-slate-50 disabled:text-slate-500"
         >
           <option value="">
             {{ loadingBarangays ? 'Loading...' : (activeCityCode ? '— Select Barangay —' : '— Select City first —') }}
@@ -131,13 +131,13 @@
 
     <!-- Zip code -->
     <div class="w-40">
-      <label class="block text-xs font-medium text-slate-600 mb-1">Zip Code</label>
+      <label class="app-label">Zip Code</label>
       <input
         :value="modelValue.zip"
         @input="emit('update:modelValue', { ...modelValue, zip: $event.target.value })"
         :disabled="readonly"
         maxlength="10"
-        class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full disabled:bg-slate-50 disabled:text-slate-500"
+        class="app-input disabled:bg-slate-50 disabled:text-slate-500"
         placeholder="e.g. 8600"
       />
     </div>

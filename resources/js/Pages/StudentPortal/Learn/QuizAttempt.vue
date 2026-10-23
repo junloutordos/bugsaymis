@@ -122,7 +122,7 @@ const formattedRemaining = computed(() => {
           :disabled="attempt.is_submitted"
           @blur="saveTextAnswer(question)"
           :placeholder="question.question_type === 'essay' ? 'Write your answer' : 'Short answer'"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full"
+          class="app-input"
           rows="3"
         />
 

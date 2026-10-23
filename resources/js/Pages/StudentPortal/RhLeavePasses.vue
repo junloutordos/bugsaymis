@@ -109,7 +109,7 @@ const canSubmit = computed(() =>
             </div>
 
             <!-- Not a dormer -->
-            <div v-if="!intern" class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 text-center">
+            <div v-if="!intern" class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm p-6 text-center">
                 <HomeModernIcon class="w-10 h-10 text-slate-300 mx-auto mb-3" />
                 <p class="font-medium text-slate-700">You are not currently an active dormer.</p>
                 <p class="text-sm text-slate-400 mt-1">Leave passes are only available to enrolled dormers for the current school year.</p>
@@ -155,7 +155,7 @@ const canSubmit = computed(() =>
 
         <!-- File Leave Pass Modal -->
         <div v-if="showModal" class="fixed inset-0 z-50 flex items-start justify-center bg-black/40 overflow-y-auto py-8">
-            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 space-y-4">
+            <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6 space-y-4">
                 <div class="flex items-center justify-between">
                     <h3 class="text-base font-semibold text-slate-800">File Leave Pass</h3>
                     <button @click="showModal = false" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
@@ -165,9 +165,9 @@ const canSubmit = computed(() =>
 
                 <!-- Purpose -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Purpose <span class="text-rose-500">*</span></label>
+                    <label class="app-label">Purpose <span class="text-rose-500">*</span></label>
                     <select v-model="form.purpose"
-                            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            class="app-input">
                         <option value="go_home">Go Home</option>
                         <option value="school_activity">School Activity</option>
                         <option value="other">Other</option>
@@ -176,16 +176,16 @@ const canSubmit = computed(() =>
 
                 <!-- Destination -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Destination <span class="text-rose-500">*</span></label>
+                    <label class="app-label">Destination <span class="text-rose-500">*</span></label>
                     <input v-model="form.destination" type="text" placeholder="e.g. Tagum City, Davao del Norte"
-                           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                           class="app-input" />
                 </div>
 
                 <!-- Expected return -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Expected Return <span class="text-rose-500">*</span></label>
+                    <label class="app-label">Expected Return <span class="text-rose-500">*</span></label>
                     <input v-model="form.expected_return_at" type="datetime-local"
-                           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                           class="app-input" />
                 </div>
 
                 <!-- With companion -->
@@ -200,14 +200,14 @@ const canSubmit = computed(() =>
                     <div class="border border-slate-100 rounded-xl p-4 space-y-3 bg-slate-50">
                         <p class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Companion Details</p>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Full Name <span class="text-rose-500">*</span></label>
+                            <label class="app-label">Full Name <span class="text-rose-500">*</span></label>
                             <input v-model="form.companion_name" type="text" placeholder="Last Name, First Name"
-                                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                   class="app-input" />
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Contact Number <span class="text-rose-500">*</span></label>
+                            <label class="app-label">Contact Number <span class="text-rose-500">*</span></label>
                             <input v-model="form.companion_contact" type="text" placeholder="09XXXXXXXXX"
-                                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                   class="app-input" />
                         </div>
                     </div>
                 </template>

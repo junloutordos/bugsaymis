@@ -332,8 +332,8 @@ const showPreview = ref(false)
               >
                 <span class="text-xs text-slate-400 w-4">{{ i + 1 }}</span>
                 <span class="flex-1 truncate">{{ q.question_text || '(untitled)' }}</span>
-                <span v-if="q.explanation_text || q.explanation_image" class="text-[10px]" title="Has explanation">💡</span>
-                <span v-if="q.double_points" class="text-[10px] font-bold text-amber-500" title="Double points">2×</span>
+                <span v-if="q.explanation_text || q.explanation_image" class="text-[11px]" title="Has explanation">💡</span>
+                <span v-if="q.double_points" class="text-[11px] font-bold text-amber-500" title="Double points">2×</span>
                 <button type="button" class="text-slate-300 hover:text-slate-600" @click.stop="moveQuestion(i, -1)"><ChevronUpIcon class="h-3.5 w-3.5" /></button>
                 <button type="button" class="text-slate-300 hover:text-slate-600" @click.stop="moveQuestion(i, 1)"><ChevronDownIcon class="h-3.5 w-3.5" /></button>
               </li>
@@ -491,7 +491,7 @@ const showPreview = ref(false)
     <AppModal :show="showPreview" title="Question preview" size="lg" @close="showPreview = false">
       <div v-if="quiz && (selectedId || isNewQuestion)">
         <p class="text-sm text-slate-500 mb-3">{{ editForm.time_limit_seconds }}s · {{ editForm.points_base }} pts</p>
-        <h3 class="text-lg font-semibold text-slate-800 mb-4">{{ editForm.question_text || '(untitled question)' }}</h3>
+        <h3 class="font-heading text-lg font-semibold text-slate-900 mb-4">{{ editForm.question_text || '(untitled question)' }}</h3>
         <div v-if="editForm.options.length" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div
             v-for="(opt, i) in editForm.options" :key="i"

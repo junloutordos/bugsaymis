@@ -105,7 +105,7 @@ const destroy = async (id) => {
 <template>
   <Head title="Vehicles" />
   <AdminLayout title="Vehicles">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Vehicles" subtitle="Manage the fleet of vehicles">
         <template #actions>
@@ -124,7 +124,7 @@ const destroy = async (id) => {
             type="text"
             placeholder="Search vehicles…"
             @keydown.enter.prevent="applyFilters"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+            class="app-input placeholder-slate-400"
           />
         </div>
         <template #actions>
@@ -137,12 +137,12 @@ const destroy = async (id) => {
       <AppTable :is-empty="!filteredVehicles.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Plate Number</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Capacity</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Plate Number</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Capacity</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -205,22 +205,22 @@ const destroy = async (id) => {
     <AppModal :show="showModal" :title="editing ? 'Edit Vehicle' : 'Add Vehicle'" @close="showModal = false">
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Name</label>
-          <input v-model="form.name" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Name</label>
+          <input v-model="form.name" type="text" class="app-input placeholder-slate-400" />
           <p v-if="form.errors.name" class="text-danger-600 text-xs mt-1">{{ form.errors.name }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Plate Number</label>
-          <input v-model="form.plate_number" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Plate Number</label>
+          <input v-model="form.plate_number" type="text" class="app-input placeholder-slate-400" />
           <p v-if="form.errors.plate_number" class="text-danger-600 text-xs mt-1">{{ form.errors.plate_number }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Capacity</label>
+          <label class="app-label">Capacity</label>
           <input v-model.number="form.capacity" type="number" min="1" class="w-32 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
           <p v-if="form.errors.capacity" class="text-danger-600 text-xs mt-1">{{ form.errors.capacity }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+          <label class="app-label">Status</label>
           <select v-model="form.status" class="w-48 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
             <option value="Good Working">Good Working</option>
             <option value="Under Repair">Under Repair</option>
@@ -228,8 +228,8 @@ const destroy = async (id) => {
           <p v-if="form.errors.status" class="text-danger-600 text-xs mt-1">{{ form.errors.status }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
-          <textarea v-model="form.description" rows="3" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"></textarea>
+          <label class="app-label">Description</label>
+          <textarea v-model="form.description" rows="3" class="app-input placeholder-slate-400"></textarea>
         </div>
       </div>
       <template #footer>

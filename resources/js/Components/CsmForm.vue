@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div v-if="show" class="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-sm overflow-y-auto py-6 px-4">
-      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-auto">
+      <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-auto">
 
         <!-- Header -->
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
@@ -49,12 +49,12 @@
                 </div>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Age:</label>
+                <label class="app-label">Age:</label>
                 <input v-model.number="form.age" type="number" min="1" max="120" placeholder="Optional"
                   class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Region of Residence:</label>
+                <label class="app-label">Region of Residence:</label>
                 <input v-model="form.region_of_residence" type="text"
                   class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
               </div>
@@ -63,12 +63,12 @@
             <!-- Date / Office -->
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Date of Transaction:</label>
+                <label class="app-label">Date of Transaction:</label>
                 <input v-model="form.date_of_transaction" type="date" readonly
                   class="w-full rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-sm text-slate-500 cursor-not-allowed" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Office where service was availed:</label>
+                <label class="app-label">Office where service was availed:</label>
                 <input :value="officeAvailed" type="text" readonly
                   class="w-full rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-sm text-slate-500 cursor-not-allowed" />
               </div>
@@ -160,11 +160,11 @@
 
           <!-- ── Section 5: Suggestions ── -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Suggestions on how we can further improve our services <span class="text-slate-400">(optional)</span>:
             </label>
             <textarea v-model="form.suggestions" rows="3"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none" />
+              class="app-input resize-none" />
           </div>
 
           <!-- Actions -->

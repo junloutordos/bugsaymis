@@ -498,7 +498,7 @@ function presentCountForDate(dateId) {
     <!-- Grid -->
     <div v-else class="overflow-x-auto rounded-xl border border-slate-100">
       <table class="min-w-full text-xs border-collapse">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide w-8 border-r border-slate-100">#</th>
             <th class="sticky left-8 z-10 bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide min-w-[160px] border-r border-slate-200">Student</th>
@@ -512,7 +512,7 @@ function presentCountForDate(dateId) {
                   <XMarkIcon class="h-3 w-3" />
                 </button>
               </div>
-              <div v-if="d.suspension" class="mt-0.5 text-[9px] font-semibold text-amber-600" :title="suspensionText(d.suspension)">Suspended</div>
+              <div v-if="d.suspension" class="mt-0.5 text-[11px] font-semibold text-amber-600" :title="suspensionText(d.suspension)">Suspended</div>
             </th>
             <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide w-14 border-r border-slate-100">Classes</th>
             <th class="px-3 py-2.5 text-center text-xs font-semibold text-red-400 uppercase tracking-wide w-14 border-r border-slate-100">Absences</th>
@@ -560,18 +560,18 @@ function presentCountForDate(dateId) {
                 {{ displayedStatus(student.id, d.id)?.code }}
               </button>
               <div v-if="hasHomeroomConflict(student.id, d.id)"
-                class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[8px] font-semibold text-rose-600"
+                class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[11px] font-semibold text-rose-600"
                 title="Homeroom says present or tardy this day. Was this a cut, a tardy, or a mistake? Update the mark to settle it.">
                 <ExclamationTriangleIcon class="h-2.5 w-2.5" />
                 Homeroom
               </div>
               <div v-if="excusedStatus(student.id, d.id) !== 'n_a' && !isClinicExcusedCutClass(student.id, d.id)"
-                class="mt-0.5 text-[9px] font-semibold"
+                class="mt-0.5 text-[11px] font-semibold"
                 :class="excusedStatus(student.id, d.id) === 'excused' ? 'text-emerald-600' : 'text-red-500'">
                 {{ EXCUSED_LABELS[excusedStatus(student.id, d.id)] }}
               </div>
               <div v-else-if="isClinicExcusedCutClass(student.id, d.id)"
-                class="mt-0.5 text-[8px] font-semibold text-emerald-600"
+                class="mt-0.5 text-[11px] font-semibold text-emerald-600"
                 :title="`Verified clinic slip ${cell(student.id, d.id)?.clinic_reference}`">
                 {{ cell(student.id, d.id)?.clinic_reference }}
               </div>
@@ -581,7 +581,7 @@ function presentCountForDate(dateId) {
                   && !isLocked
                   && canEditSelectedSubject"
                 type="button"
-                class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[8px] font-semibold text-emerald-600 hover:text-emerald-700"
+                class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700"
                 title="Verify a completed Health Services clinic slip and mark this CC as ECC"
                 @click.stop="openClinicVerification(student, d)">
                 <ShieldCheckIcon class="h-2.5 w-2.5" />
@@ -589,7 +589,7 @@ function presentCountForDate(dateId) {
               </button>
               <button v-if="isExceptionStatus(student.id, d.id)"
                 type="button"
-                class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[8px] font-semibold transition-colors"
+                class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors"
                 :class="attendanceRemark(student.id, d.id) ? 'text-indigo-600' : 'text-slate-400 hover:text-indigo-600'"
                 :title="attendanceRemark(student.id, d.id) || 'Add an optional remark'"
                 @click.stop="openRemarks(student, d)">
@@ -600,9 +600,9 @@ function presentCountForDate(dateId) {
                 title="Incomplete Uniform (IU) — flags independently of Present/Absent/Tardy/Cut Class; syncs to Homeroom's Inc. Uniform checkbox.">
                 <input type="checkbox" :checked="isIncompleteUniform(student.id, d.id)" @change="toggleIncompleteUniform(student.id, d.id)"
                   class="h-3 w-3 rounded-sm border-slate-300 text-yellow-600 focus:ring-yellow-500" />
-                <span class="text-[8px] font-semibold text-yellow-600">IU</span>
+                <span class="text-[11px] font-semibold text-yellow-600">IU</span>
               </label>
-              <div v-else-if="isIncompleteUniform(student.id, d.id)" class="mt-0.5 text-[9px] font-semibold text-yellow-600">
+              <div v-else-if="isIncompleteUniform(student.id, d.id)" class="mt-0.5 text-[11px] font-semibold text-yellow-600">
                 IU
               </div>
             </td>
@@ -753,7 +753,7 @@ function presentCountForDate(dateId) {
       maxlength="500"
       :readonly="isLocked || !canEditSelectedSubject"
       placeholder="Add relevant context for this absence, tardiness, or cut class…"
-      class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50 read-only:bg-slate-50" />
+      class="app-input mt-2 disabled:bg-slate-50 read-only:bg-slate-50" />
     <div class="mt-1 flex items-center justify-between text-xs text-slate-400">
       <span>Visible in this subject's Class Record attendance.</span>
       <span>{{ remarkDraft.length }}/500</span>

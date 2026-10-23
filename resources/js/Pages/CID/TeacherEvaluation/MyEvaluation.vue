@@ -32,12 +32,12 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
 <template>
   <Head :title="period.name" />
   <AdminLayout title="My Evaluations">
-    <div class="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-4xl space-y-6">
       <Link :href="route('my-evaluations.index')" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"><ArrowLeftIcon class="h-4 w-4" /> All evaluations</Link>
 
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900">{{ period.name }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ period.name }}</h1>
           <p class="text-sm text-slate-500">{{ period.range }}</p>
         </div>
         <div class="flex items-center gap-4">
@@ -49,7 +49,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
       <article v-for="s in sheets" :key="s.result_id" class="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
         <header class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 class="text-lg font-semibold text-slate-900">{{ s.subject }}</h2>
+            <h2 class="font-heading text-lg font-semibold text-slate-900">{{ s.subject }}</h2>
             <p class="text-sm text-slate-500">Grade {{ s.grade_level }} · {{ s.respondents }} respondent{{ s.respondents === 1 ? '' : 's' }}</p>
           </div>
           <div class="text-right"><div class="text-xs uppercase tracking-wide text-slate-500">GWA</div><div class="text-2xl font-semibold text-slate-900">{{ fmt(s.gwa) }}</div></div>
@@ -82,7 +82,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
       </article>
 
       <section v-if="followup?.conference" class="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 class="text-lg font-semibold text-slate-900">Post-evaluation conference</h2>
+        <h2 class="font-heading text-lg font-semibold text-slate-900">Post-evaluation conference</h2>
         <p v-if="followup.conference.status === 'to_schedule'" class="text-sm text-slate-500">The CID will schedule a conference with you and your Academic Unit Head.</p>
         <p v-else-if="followup.conference.status === 'scheduled'" class="text-sm text-slate-700">Scheduled for <strong>{{ when(followup.conference.scheduled_at) }}</strong><span v-if="followup.conference.venue"> at {{ followup.conference.venue }}</span>.</p>
         <p v-else-if="followup.conference.status === 'cancelled'" class="text-sm text-slate-500">The conference was cancelled and will be rescheduled.</p>
@@ -90,7 +90,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
           <p class="text-sm text-slate-700">Held {{ when(followup.conference.held_at) }}.</p>
           <div v-if="followup.conference.notes" class="whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700"><span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Conference notes (visible only to you, your Academic Unit Head and the CID)</span>{{ followup.conference.notes }}</div>
           <div v-if="!followup.conference.acknowledged" class="space-y-2">
-            <textarea v-model="comment" rows="2" maxlength="2000" placeholder="Optional comment…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <textarea v-model="comment" rows="2" maxlength="2000" placeholder="Optional comment…" class="app-input" />
             <button :disabled="!!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="ack">I acknowledge this conference</button>
           </div>
           <p v-else class="text-sm text-emerald-700">You acknowledged this conference.</p>
@@ -98,7 +98,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
       </section>
 
       <section v-if="followup?.plan" class="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 class="text-lg font-semibold text-slate-900">Improvement plan</h2>
+        <h2 class="font-heading text-lg font-semibold text-slate-900">Improvement plan</h2>
         <p class="text-sm text-slate-600">{{ PLAN[followup.plan.status] }}</p>
         <p v-if="followup.plan.return_note && followup.plan.status === 'draft'" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Returned: {{ followup.plan.return_note }}</p>
         <ul v-if="followup.plan.status !== 'draft'" class="space-y-2">
@@ -116,7 +116,7 @@ const progress = (a, status) => call('progress', () => axios.put(route('my-evalu
             <button :disabled="!!busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="showReturn = !showReturn">Ask for changes</button>
           </div>
           <div v-if="showReturn" class="space-y-2">
-            <textarea v-model="returnNote" rows="2" placeholder="What should change?" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <textarea v-model="returnNote" rows="2" placeholder="What should change?" class="app-input" />
             <button :disabled="!returnNote || !!busy" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-50" @click="sendBack">Send back to the Academic Unit Head</button>
           </div>
         </div>

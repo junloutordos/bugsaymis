@@ -59,7 +59,7 @@ function storageUrl(path) {
 <template>
   <Head :title="activity.title" />
   <AdminLayout :title="activity.title">
-    <div class="p-6 space-y-5 max-w-4xl">
+    <div class="mx-auto space-y-6 max-w-4xl">
 
       <!-- Back -->
       <div>
@@ -123,7 +123,7 @@ function storageUrl(path) {
       </div>
 
       <!-- Activity details card -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm overflow-hidden">
 
         <!-- Banner -->
         <div v-if="activity.banner" class="w-full h-52 bg-slate-100 overflow-hidden">
@@ -137,7 +137,7 @@ function storageUrl(path) {
 
         <!-- Header -->
         <div class="bg-gradient-to-r from-indigo-600 to-indigo-500 px-6 py-4 text-white">
-          <h1 class="text-lg font-bold leading-snug">{{ activity.title }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold leading-snug text-slate-900 tracking-tight">{{ activity.title }}</h1>
         </div>
 
         <!-- Details grid -->
@@ -193,9 +193,9 @@ function storageUrl(path) {
 
       <!-- Attachments -->
       <div v-if="activity.special_order || activity.activity_report || activity.official_documentation"
-           class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+           class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm overflow-hidden">
         <div class="px-6 py-3 bg-slate-50 border-b border-slate-100">
-          <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Attachments</h2>
+          <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Attachments</h2>
         </div>
         <div class="divide-y divide-slate-50">
           <div v-if="activity.special_order" class="flex items-center gap-3 px-6 py-3">

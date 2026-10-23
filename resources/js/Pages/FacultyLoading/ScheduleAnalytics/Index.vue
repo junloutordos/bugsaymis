@@ -147,7 +147,7 @@ function issueLink(issue) {
 <template>
   <Head title="Schedule Analytics" />
   <AdminLayout title="Schedule Analytics">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Schedule Analytics"
         subtitle="How the current timetable is balanced across faculty and students — compactness, fatigue, fairness and daily load.">
@@ -219,7 +219,7 @@ function issueLink(issue) {
         <!-- ── Utilization heatmap ──────────────────────────────────────── -->
         <AppCard :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100">
-            <h2 class="text-sm font-semibold text-slate-700">Campus Utilization</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900">Campus Utilization</h2>
             <p class="text-xs text-slate-500 mt-0.5">
               Concurrent class sessions per hour — {{ report.campus.totals.class_sessions }} sessions,
               {{ report.campus.totals.scheduled_hours }} scheduled hours this week.
@@ -230,18 +230,18 @@ function issueLink(issue) {
               <div class="grid gap-1" :style="{ gridTemplateColumns: `56px repeat(${report.campus.heat_hours.length}, 1fr)` }">
                 <div></div>
                 <div v-for="h in report.campus.heat_hours" :key="'h' + h"
-                  class="text-center text-[10px] text-slate-400 font-medium">{{ fmtHour(h) }}</div>
+                  class="text-center text-[11px] text-slate-400 font-medium">{{ fmtHour(h) }}</div>
                 <template v-for="day in DAYS" :key="day">
                   <div class="flex items-center text-[11px] font-medium text-slate-500">{{ DAY_SHORT[day] }}</div>
                   <div v-for="h in report.campus.heat_hours" :key="day + h"
-                    class="h-9 rounded-md flex items-center justify-center text-[10px] font-semibold transition-colors"
+                    class="h-9 rounded-md flex items-center justify-center text-[11px] font-semibold transition-colors"
                     :class="heatCellText(day, h)" :style="heatCellStyle(day, h)"
                     :title="`${day} ${fmtHour(h)}–${fmtHour(h + 1)}: ${report.campus.utilization?.[day]?.[h] ?? 0} concurrent session(s)`">
                     {{ (report.campus.utilization?.[day]?.[h] ?? 0) || '' }}
                   </div>
                 </template>
               </div>
-              <div class="mt-3 flex items-center justify-end gap-1.5 text-[10px] text-slate-400">
+              <div class="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-slate-400">
                 Fewer
                 <span v-for="i in 5" :key="i" class="h-2.5 w-5 rounded-sm"
                   :style="{ backgroundColor: withAlpha(BRAND, 0.08 + 0.82 * (i / 5)) }"></span>
@@ -255,7 +255,7 @@ function issueLink(issue) {
           <!-- ── Weekly teaching hours (ranked) ─────────────────────────── -->
           <AppCard :padded="false" class="overflow-hidden">
             <div class="px-5 py-3 border-b border-slate-100">
-              <h2 class="text-sm font-semibold text-slate-700">Weekly Teaching Hours by Faculty</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">Weekly Teaching Hours by Faculty</h2>
               <p class="text-xs text-slate-500 mt-0.5">
                 Roster mean {{ report.campus.fairness.mean_hours ?? '—' }} h — bars far above or below it are fairness outliers.
               </p>
@@ -269,7 +269,7 @@ function issueLink(issue) {
           <AppCard :padded="false" class="overflow-hidden">
             <div class="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
               <ExclamationTriangleIcon class="h-4 w-4 text-amber-500" />
-              <h2 class="text-sm font-semibold text-slate-700">Needs Attention</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">Needs Attention</h2>
             </div>
             <div v-if="!report.issues.length" class="px-5 py-10 text-center text-sm text-slate-400">
               No significant balance issues found — this timetable looks healthy.
@@ -283,7 +283,7 @@ function issueLink(issue) {
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-medium text-slate-700 truncate">
                     {{ issue.name }}
-                    <span class="ml-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ issue.scope }}</span>
+                    <span class="ml-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{{ issue.scope }}</span>
                   </p>
                   <p class="text-xs text-slate-500 mt-0.5">{{ issue.detail }}</p>
                 </div>
@@ -299,7 +299,7 @@ function issueLink(issue) {
         <!-- ── Faculty balance table ────────────────────────────────────── -->
         <AppCard :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100">
-            <h2 class="text-sm font-semibold text-slate-700">Faculty Balance</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900">Faculty Balance</h2>
             <p class="text-xs text-slate-500 mt-0.5">Sorted worst-first. Click a row for the daily breakdown and findings.</p>
           </div>
           <div class="overflow-x-auto">
@@ -337,7 +337,7 @@ function issueLink(issue) {
                     <td colspan="8" class="px-6 py-4">
                       <div class="flex flex-col md:flex-row gap-6">
                         <div>
-                          <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Teaching hours per day</p>
+                          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Teaching hours per day</p>
                           <div class="flex items-end gap-2 h-20">
                             <div v-for="day in DAYS" :key="day" class="flex flex-col items-center gap-1 w-10">
                               <div class="w-full h-14 bg-slate-100 rounded flex items-end overflow-hidden">
@@ -346,13 +346,13 @@ function issueLink(issue) {
                                   backgroundColor: withAlpha(BRAND, 0.8),
                                 }"></div>
                               </div>
-                              <span class="text-[10px] text-slate-400">{{ DAY_SHORT[day] }}</span>
-                              <span class="text-[10px] font-medium text-slate-500 tabular-nums">{{ fmtHours(f.daily_minutes?.[day] ?? 0) }}h</span>
+                              <span class="text-[11px] text-slate-400">{{ DAY_SHORT[day] }}</span>
+                              <span class="text-[11px] font-medium text-slate-500 tabular-nums">{{ fmtHours(f.daily_minutes?.[day] ?? 0) }}h</span>
                             </div>
                           </div>
                         </div>
                         <div class="flex-1 min-w-0">
-                          <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Findings</p>
+                          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Findings</p>
                           <p v-if="!f.findings.length" class="text-xs text-slate-400">No issues — well balanced.</p>
                           <ul v-else class="space-y-1.5">
                             <li v-for="(fd, i) in f.findings" :key="i" class="flex items-start gap-2 text-xs text-slate-600">
@@ -379,7 +379,7 @@ function issueLink(issue) {
         <!-- ── Section balance table ────────────────────────────────────── -->
         <AppCard :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100">
-            <h2 class="text-sm font-semibold text-slate-700">Section (Student) Balance</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900">Section (Student) Balance</h2>
             <p class="text-xs text-slate-500 mt-0.5">Daily load shape per section — sorted worst-first.</p>
           </div>
           <div class="overflow-x-auto">
@@ -427,7 +427,7 @@ function issueLink(issue) {
                   </tr>
                   <tr v-if="expandedSection === s.id" class="bg-slate-50/40">
                     <td colspan="7" class="px-6 py-4">
-                      <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Findings</p>
+                      <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Findings</p>
                       <p v-if="!s.findings.length" class="text-xs text-slate-400">No issues — well balanced.</p>
                       <ul v-else class="space-y-1.5">
                         <li v-for="(fd, i) in s.findings" :key="i" class="flex items-start gap-2 text-xs text-slate-600">

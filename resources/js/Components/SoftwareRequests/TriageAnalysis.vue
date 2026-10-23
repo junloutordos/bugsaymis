@@ -21,7 +21,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
 </script>
 
 <template>
-  <div v-if="working" class="flex items-center gap-3 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70" role="status">
+  <div v-if="working" class="flex items-center gap-3 rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70" role="status">
     <ArrowPathIcon class="h-5 w-5 animate-spin text-indigo-600 motion-reduce:animate-none" />
     <div>
       <p class="text-sm font-medium text-slate-800">Analysing the request…</p>
@@ -29,7 +29,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
     </div>
   </div>
 
-  <div v-else-if="failed" class="rounded-2xl border border-red-100 bg-red-50/50 p-6">
+  <div v-else-if="failed" class="rounded-xl border border-red-100 bg-red-50/50 p-6">
     <p class="text-sm font-semibold text-red-700">The analysis could not be completed</p>
     <p v-if="triageError" class="mt-1 text-xs text-red-600/80">{{ triageError }}</p>
     <p class="mt-2 text-sm text-slate-600">You can still review the request yourself and write the plan below, or try the analysis again.</p>
@@ -37,7 +37,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
   </div>
 
   <div v-else-if="triage" class="space-y-4">
-    <div v-if="triage.overlap?.length" class="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+    <div v-if="triage.overlap?.length" class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
       <ExclamationTriangleIcon class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
       <div class="min-w-0">
         <p class="text-sm font-semibold text-amber-900">This may overlap with existing modules</p>
@@ -47,7 +47,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
       </div>
     </div>
 
-    <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+    <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="font-heading text-sm font-semibold text-slate-800">Summary</h3>
         <AppBadge color="indigo">{{ TYPE_META[triage.classification.type]?.label }}</AppBadge>
@@ -57,7 +57,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
       <p class="mt-3 text-sm leading-relaxed text-slate-700">{{ triage.summary }}</p>
     </section>
 
-    <section v-if="triage.flow_steps?.length" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+    <section v-if="triage.flow_steps?.length" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
       <h3 class="font-heading text-sm font-semibold text-slate-800">Flow as understood</h3>
       <ol class="mt-3 space-y-2">
         <li v-for="(s, i) in triage.flow_steps" :key="i" class="flex gap-3 text-sm text-slate-700">
@@ -66,7 +66,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
       </ol>
     </section>
 
-    <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+    <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
       <h3 class="font-heading text-sm font-semibold text-slate-800">Impact</h3>
       <dl class="mt-3 grid gap-4 sm:grid-cols-3">
         <div v-for="[label, items] in [['Tables', triage.impact.tables], ['Routes', triage.impact.routes], ['Roles and permissions', triage.impact.roles_permissions]]" :key="label">
@@ -79,7 +79,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
       </dl>
     </section>
 
-    <section v-if="triage.risks?.length" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+    <section v-if="triage.risks?.length" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
       <h3 class="font-heading text-sm font-semibold text-slate-800">Risks</h3>
       <ul class="mt-3 space-y-2">
         <li v-for="(r, i) in triage.risks" :key="i" class="flex gap-3 text-sm text-slate-700">
@@ -89,7 +89,7 @@ const CONFIDENCE_COLOR = { low: 'amber', medium: 'slate', high: 'green' }
       </ul>
     </section>
 
-    <section v-if="triage.questions?.length" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+    <section v-if="triage.questions?.length" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
       <h3 class="font-heading text-sm font-semibold text-slate-800">Open questions</h3>
       <ul class="mt-3 space-y-2">
         <li v-for="(q, i) in triage.questions" :key="i" class="flex items-start justify-between gap-3 text-sm text-slate-700">

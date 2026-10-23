@@ -85,7 +85,7 @@ function fmtDate(d) {
 <template>
   <Head :title="`IAR ${iar.iar_number}`" />
   <AdminLayout :title="`IAR — ${iar.iar_number}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Actions bar -->
       <div class="flex flex-wrap gap-3 items-center">
@@ -122,16 +122,16 @@ function fmtDate(d) {
       <AppTable :is-empty="!iar.items.length" :skeleton-cols="10">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unit</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Ordered</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Delivered</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Accepted</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Rejected</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unit Cost</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Posted</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Ordered</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Delivered</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Accepted</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rejected</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit Cost</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Posted</th>
           </tr>
         </template>
 
@@ -179,7 +179,7 @@ function fmtDate(d) {
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Inspector <span class="text-red-500">*</span></label>
             <select v-model="inspectForm.inspector_id" required
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+              class="app-input">
               <option value="">— Select —</option>
               <option v-for="u in supplyItems.officers" :key="u.id" :value="u.id">{{ u.name }}</option>
             </select>
@@ -193,9 +193,9 @@ function fmtDate(d) {
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Link Supply Item</label>
+              <label class="app-label">Link Supply Item</label>
               <select v-model="item.supply_item_id"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                class="app-input">
                 <option value="">— Not linked —</option>
                 <option v-for="si in supplyItems" :key="si.id" :value="si.id">
                   {{ si.item_code }} — {{ si.description }}

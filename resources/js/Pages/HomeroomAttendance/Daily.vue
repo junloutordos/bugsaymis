@@ -48,7 +48,7 @@ function goto() {
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 mt-4">
       <button type="button" class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" @click="showCompliance = !showCompliance">
         <div>
-          <h3 class="text-sm font-semibold text-slate-800">Subject Attendance</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Subject Attendance</h3>
           <p class="text-xs text-slate-500">Which subject teachers logged their class attendance on each school day of this quarter.</p>
         </div>
         <ChevronDownIcon class="h-4 w-4 text-slate-400 transition-transform" :class="showCompliance ? 'rotate-180' : ''" />

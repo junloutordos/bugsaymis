@@ -159,14 +159,14 @@ const financeStats = computed(() => [
   ['Available', props.financialSummary.available],
 ])
 
-const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap'
+const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap'
 const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
 </script>
 
 <template>
   <Head :title="`${cycle.program.code} · ALP`" />
   <AdminLayout :title="cycle.program.name">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         hero
         :title="cycle.program.name"
@@ -367,7 +367,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         <div class="space-y-5">
         <AppCard title="Print monthly attendance form (PSHS-00-F-DSA-33)">
           <div class="flex flex-wrap items-end gap-3">
-            <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600">Month</span><input v-model="attendanceMonth" type="month" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" /></label>
+            <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600">Month</span><input v-model="attendanceMonth" type="month" class="app-input" /></label>
             <AppButton as="a" :href="attendanceGridPdfUrl" target="_blank" variant="secondary">Preview PDF</AppButton>
           </div>
         </AppCard>

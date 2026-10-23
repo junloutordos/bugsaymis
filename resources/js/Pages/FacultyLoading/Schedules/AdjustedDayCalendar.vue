@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <div v-for="grade in gradesWithEntries" :key="grade.grade_level"
-      class="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm ring-1 ring-slate-200/70">
+      class="overflow-hidden rounded-xl border border-slate-200/70 bg-white shadow-sm ring-1 ring-slate-200/70">
       <div class="border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-slate-50 px-4 py-2.5">
         <h3 class="text-sm font-semibold text-slate-800">Grade {{ grade.grade_level }}</h3>
       </div>
@@ -59,11 +59,11 @@
                   @mousedown.stop.prevent="startResize($event, band, section, 'start')"
                   @dragstart.stop.prevent></div>
                 <template v-if="isCompactBand(band)">
-                  <span class="block truncate text-[9px] font-medium">{{ band.label }} · {{ band.start }}–{{ band.end }}</span>
+                  <span class="block truncate text-[11px] font-medium">{{ band.label }} · {{ band.start }}–{{ band.end }}</span>
                 </template>
                 <template v-else>
-                  <span class="block truncate text-[10px] font-semibold">{{ band.label }}</span>
-                  <span class="block truncate text-[9px] tabular-nums opacity-80">{{ band.start }}–{{ band.end }}</span>
+                  <span class="block truncate text-[11px] font-semibold">{{ band.label }}</span>
+                  <span class="block truncate text-[11px] tabular-nums opacity-80">{{ band.start }}–{{ band.end }}</span>
                 </template>
                 <div v-if="isDraggableBand(band)" class="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize"
                   @mousedown.stop.prevent="startResize($event, band, section, 'end')"
@@ -81,21 +81,21 @@
                 @dragstart="onDragStart($event, entry, section)"
                 @click="openOverride(entry)"
               >
-                <span v-if="entry.manually_adjusted" class="absolute right-1 top-0.5 text-[10px] font-bold text-indigo-700" title="Manually adjusted before publishing">*</span>
+                <span v-if="entry.manually_adjusted" class="absolute right-1 top-0.5 text-[11px] font-bold text-indigo-700" title="Manually adjusted before publishing">*</span>
 
                 <template v-if="entryDisplayMode(entry) === 'minimal'">
                   <div class="flex items-center gap-1 leading-tight">
-                    <span class="min-w-0 truncate text-[10px] font-semibold">{{ entry.subject?.name ?? entry.title ?? '—' }}</span>
-                    <span class="ml-auto shrink-0 text-[9px] tabular-nums opacity-70">{{ entry.start_time }}–{{ entry.end_time }}</span>
+                    <span class="min-w-0 truncate text-[11px] font-semibold">{{ entry.subject?.name ?? entry.title ?? '—' }}</span>
+                    <span class="ml-auto shrink-0 text-[11px] tabular-nums opacity-70">{{ entry.start_time }}–{{ entry.end_time }}</span>
                   </div>
                 </template>
                 <template v-else>
                   <div class="flex items-center justify-between gap-1">
                     <span class="min-w-0 truncate text-xs font-semibold">{{ entry.subject?.name ?? entry.title ?? '—' }}</span>
-                    <span v-if="isStemEntry(entry)" class="shrink-0 rounded-full bg-white/70 px-1 text-[8px] font-bold">STEM</span>
+                    <span v-if="isStemEntry(entry)" class="shrink-0 rounded-full bg-white/70 px-1 text-[11px] font-bold">STEM</span>
                   </div>
-                  <div v-if="entryDisplayMode(entry) === 'full' && entry.faculty?.name" class="truncate text-[10px] leading-tight opacity-80">{{ entry.faculty.name }}</div>
-                  <div class="truncate text-[9px] leading-tight tabular-nums opacity-70">
+                  <div v-if="entryDisplayMode(entry) === 'full' && entry.faculty?.name" class="truncate text-[11px] leading-tight opacity-80">{{ entry.faculty.name }}</div>
+                  <div class="truncate text-[11px] leading-tight tabular-nums opacity-70">
                     {{ entry.start_time }}–{{ entry.end_time }}<template v-if="entryDisplayMode(entry) === 'full'"> · {{ entry.classroom?.name ?? '—' }}</template>
                   </div>
                 </template>
@@ -113,7 +113,7 @@
             class="flex w-56 shrink-0 flex-wrap gap-1 border-l border-slate-100 p-1.5 first:border-l-0">
             <div v-for="entry in section.unplaced_entries ?? []" :key="entry.id"
               draggable="true"
-              class="cursor-grab overflow-hidden truncate rounded-full border px-2 py-0.5 text-[10px] font-medium shadow-sm active:cursor-grabbing"
+              class="cursor-grab overflow-hidden truncate rounded-full border px-2 py-0.5 text-[11px] font-medium shadow-sm active:cursor-grabbing"
               :style="entryColorStyle(entry)"
               :title="`${entry.subject?.name ?? '—'} — unplaced, drag onto an open slot to re-place`"
               @dragstart="onChipDragStart($event, entry, section)"
@@ -145,12 +145,12 @@
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-700">New start time</label>
           <input v-model="overrideForm.override_start_time" type="time"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-700">New end time</label>
           <input v-model="overrideForm.override_end_time" type="time"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
       </div>
       <p v-if="overrideError" class="text-xs text-rose-600">{{ overrideError }}</p>
@@ -173,25 +173,25 @@
       <div>
         <label class="mb-1 block text-sm font-medium text-slate-700">Band type</label>
         <select v-model="addBandForm.band_type"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          class="app-input">
           <option v-for="t in missingBandTypes(addBandSection)" :key="t.value" :value="t.value">{{ t.label }}</option>
         </select>
       </div>
       <div v-if="addBandForm.band_type === 'HEALTH_BREAK'">
         <label class="mb-1 block text-sm font-medium text-slate-700">Title</label>
         <input v-model="addBandForm.title" type="text" placeholder="Health Break"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input" />
       </div>
       <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-700">Start time</label>
           <input v-model="addBandForm.override_start_time" type="time"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-700">End time</label>
           <input v-model="addBandForm.override_end_time" type="time"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
       </div>
       <p v-if="addBandError" class="text-xs text-rose-600">{{ addBandError }}</p>

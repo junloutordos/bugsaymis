@@ -452,7 +452,7 @@ const formatSessionDate = (d) => d ? new Date(d).toLocaleDateString("en-PH", { y
   <Head :title="`IPCR #${ipcr.id} Plans`" />
 
   <AdminLayout :title="`IPCR: ${ipcr.title}`">
-    <div class="p-6 space-y-5">
+    <div class="space-y-6">
 
       <!-- Page header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
@@ -467,7 +467,7 @@ const formatSessionDate = (d) => d ? new Date(d).toLocaleDateString("en-PH", { y
       <AppCard :padded="false">
         <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 class="text-xl font-semibold text-slate-800">{{ ipcr.title }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ ipcr.title }}</h1>
             <p class="text-sm text-slate-500 mt-0.5">Rating Period: {{ ipcr.rating_period }}</p>
           </div>
           <div class="flex items-center gap-2">
@@ -524,7 +524,7 @@ const formatSessionDate = (d) => d ? new Date(d).toLocaleDateString("en-PH", { y
       </AppCard>
 
       <!-- Plans Section -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70" id="ipcr-printable">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70" id="ipcr-printable">
 
         <!-- Header block (rated stages only) -->
         <div v-if="isAtRatedStage" class="p-5 border-b border-slate-100">
@@ -586,18 +586,18 @@ const formatSessionDate = (d) => d ? new Date(d).toLocaleDateString("en-PH", { y
           <table class="min-w-full divide-y divide-slate-100 text-sm border-collapse border border-slate-200">
             <thead class="bg-slate-50/80">
               <tr>
-                <th rowspan="2" colspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">Output</th>
-                <th rowspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">Success Indicators</th>
-                <th rowspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">Actual Accomplishment</th>
-                <th rowspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">Means of Verification</th>
-                <th colspan="4" class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">Rating</th>
-                <th rowspan="2" class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">Remarks</th>
+                <th rowspan="2" colspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">Output</th>
+                <th rowspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">Success Indicators</th>
+                <th rowspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">Actual Accomplishment</th>
+                <th rowspan="2" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">Means of Verification</th>
+                <th colspan="4" class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">Rating</th>
+                <th rowspan="2" class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">Remarks</th>
               </tr>
               <tr>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">Q</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">E</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">T</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border border-slate-200">A</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">Q</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">E</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">T</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border border-slate-200">A</th>
               </tr>
             </thead>
 
@@ -816,16 +816,16 @@ const formatSessionDate = (d) => d ? new Date(d).toLocaleDateString("en-PH", { y
             <table class="min-w-full border text-sm border-collapse">
               <thead class="bg-slate-50/80">
                 <tr>
-                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-40">Output</th>
-                  <th colspan="4" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Rating</th>
-                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-24">% Weight</th>
-                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-40">Overall Weighted Score</th>
+                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-40">Output</th>
+                  <th colspan="4" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rating</th>
+                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-24">% Weight</th>
+                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-40">Overall Weighted Score</th>
                 </tr>
                 <tr>
-                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">Q</th>
-                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">E</th>
-                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">T</th>
-                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">A</th>
+                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">Q</th>
+                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">E</th>
+                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">T</th>
+                  <th class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">A</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">

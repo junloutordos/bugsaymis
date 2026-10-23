@@ -38,7 +38,7 @@ function logout() {
       <div v-if="show" class="fixed inset-0 z-50 flex items-start justify-end pt-14 pr-3">
         <div class="fixed inset-0 bg-black/20" @click="emit('close')" />
 
-        <div class="relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-72 overflow-hidden z-10">
+        <div class="relative bg-white rounded-xl shadow-2xl border border-slate-100 w-72 overflow-hidden z-10">
 
           <!-- Header gradient — matches dashboard hero banner -->
           <div style="background: linear-gradient(135deg, #060e50 0%, #1447c0 65%, #0093b8 100%);" class="px-5 py-5">
@@ -61,7 +61,7 @@ function logout() {
             </div>
             <div class="flex flex-wrap gap-1 mt-3">
               <span v-for="role in (user?.roles ?? [])" :key="role.id ?? role"
-                class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/20 text-white">
+                class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white">
                 {{ role.name ?? role }}
               </span>
             </div>

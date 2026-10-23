@@ -16,8 +16,8 @@
       </div>
 
       <!-- Card -->
-      <div class="bg-white rounded-2xl shadow-lg border border-slate-100">
-        <div class="px-5 py-4 border-b border-slate-100 bg-indigo-50 rounded-t-2xl">
+      <div class="bg-white rounded-xl shadow-lg border border-slate-100">
+        <div class="px-5 py-4 border-b border-slate-100 bg-indigo-50 rounded-t-xl">
           <p class="text-xs text-slate-500">You are giving feedback for:</p>
           <p class="text-base font-bold text-indigo-800">{{ office.name }}</p>
         </div>
@@ -57,12 +57,12 @@
                 </div>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Age:</label>
+                <label class="app-label">Age:</label>
                 <input v-model.number="form.age" type="number" min="1" max="120" placeholder="Optional"
                   class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Region of Residence:</label>
+                <label class="app-label">Region of Residence:</label>
                 <input v-model="form.region_of_residence" type="text"
                   class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
               </div>
@@ -70,12 +70,12 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Date of Transaction:</label>
+                <label class="app-label">Date of Transaction:</label>
                 <input v-model="form.date_of_transaction" type="date" :max="today"
                   class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Office where service was availed:</label>
+                <label class="app-label">Office where service was availed:</label>
                 <input :value="office.name" type="text" readonly
                   class="w-full rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-sm text-slate-500 cursor-not-allowed" />
               </div>
@@ -148,7 +148,7 @@
                 </p>
                 <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                   <label v-for="col in sqdColumns" :key="col.value"
-                    class="flex flex-col items-center justify-center gap-1 text-center rounded-md border px-1 py-2 cursor-pointer text-[10px] leading-tight"
+                    class="flex flex-col items-center justify-center gap-1 text-center rounded-md border px-1 py-2 cursor-pointer text-[11px] leading-tight"
                     :class="form[item.key] === col.value ? 'border-indigo-500 bg-indigo-50 text-indigo-700 font-semibold' : 'border-slate-200 text-slate-600'">
                     <input type="radio" :name="item.key" v-model="form[item.key]" :value="col.value" class="sr-only" />
                     {{ col.label }}
@@ -161,11 +161,11 @@
 
           <!-- ── Section 5: Suggestions ── -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Suggestions on how we can further improve our services <span class="text-slate-400">(optional)</span>:
             </label>
             <textarea v-model="form.suggestions" rows="3"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none" />
+              class="app-input resize-none" />
           </div>
 
           <!-- Submit -->

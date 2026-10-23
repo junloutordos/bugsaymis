@@ -1,7 +1,7 @@
 <template>
   <Head title="Hazard Report" />
   <AdminLayout title="Hazard Report">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Hazard Report" subtitle="List of Personnel by Exposure Risk Level and Actual Exposure — Plantilla employees.">
         <template #actions>
@@ -22,7 +22,7 @@
 
       <AppFilterBar :result-label="`${totalCount} plantilla employee(s)`">
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">From</label>
+          <label class="app-label">From</label>
           <input
             v-model="filterDateFrom"
             type="date"
@@ -31,7 +31,7 @@
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">To</label>
+          <label class="app-label">To</label>
           <input
             v-model="filterDateTo"
             type="date"
@@ -139,18 +139,18 @@
           </AppSelect>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Effective Date <span class="text-red-500">*</span></label>
-              <input v-model="riskLevelForm.effective_date" type="date" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
+              <label class="app-label">Effective Date <span class="text-red-500">*</span></label>
+              <input v-model="riskLevelForm.effective_date" type="date" class="app-input" />
               <p v-if="riskLevelForm.errors.effective_date" class="mt-1 text-xs text-red-500">{{ riskLevelForm.errors.effective_date }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Certified Date</label>
-              <input v-model="riskLevelForm.certified_date" type="date" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
+              <label class="app-label">Certified Date</label>
+              <input v-model="riskLevelForm.certified_date" type="date" class="app-input" />
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Certificate / SO Reference</label>
-            <input v-model="riskLevelForm.certificate_reference" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
+            <label class="app-label">Certificate / SO Reference</label>
+            <input v-model="riskLevelForm.certificate_reference" type="text" class="app-input" />
           </div>
           <AppTextarea v-model="riskLevelForm.remarks" label="Remarks" :rows="2" :error="riskLevelForm.errors.remarks" />
         </div>

@@ -212,7 +212,7 @@ const canOcdPayment = computed(() => perms.value.canOcdSign && d.value.status ==
 
                 <!-- Financial details -->
                 <AppCard>
-                    <h3 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-4">Financial Details</h3>
+                    <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">Financial Details</h3>
                     <dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm">
                         <div>
                             <dt class="text-slate-500">PO Number</dt>
@@ -255,7 +255,7 @@ const canOcdPayment = computed(() => perms.value.canOcdSign && d.value.status ==
 
                 <!-- Delivery details -->
                 <AppCard v-if="d.delivery_accepted_at">
-                    <h3 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-4">Delivery &amp; Inspection (Phase A)</h3>
+                    <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">Delivery &amp; Inspection (Phase A)</h3>
                     <dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm">
                         <div>
                             <dt class="text-slate-500">IAR Number</dt>
@@ -304,7 +304,7 @@ const canOcdPayment = computed(() => perms.value.canOcdSign && d.value.status ==
             <!-- Right: Timeline -->
             <div>
                 <AppCard>
-                    <h3 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-4">Processing Timeline</h3>
+                    <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">Processing Timeline</h3>
                     <ol class="space-y-4">
                         <li v-for="(step, i) in timelineSteps" :key="i" class="flex gap-3">
                             <div class="flex flex-col items-center">
@@ -363,7 +363,7 @@ const canOcdPayment = computed(() => perms.value.canOcdSign && d.value.status ==
                 <!-- Bookkeeper / Accountant -->
                 <template v-else-if="['bookkeeper', 'accountant'].includes(actionModal)">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Action</label>
+                        <label class="app-label">Action</label>
                         <div class="flex gap-4">
                             <label class="flex items-center gap-2 text-sm cursor-pointer">
                                 <input type="radio" v-model="actionForm.action" value="forward" class="text-indigo-600 focus:ring-indigo-500" />
@@ -380,7 +380,7 @@ const canOcdPayment = computed(() => perms.value.canOcdSign && d.value.status ==
                 <!-- Cashier -->
                 <template v-else-if="actionModal === 'cashier'">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Payment Method <span class="text-danger-600">*</span></label>
+                        <label class="app-label">Payment Method <span class="text-danger-600">*</span></label>
                         <div class="flex gap-4">
                             <label class="flex items-center gap-2 text-sm cursor-pointer">
                                 <input type="radio" v-model="actionForm.payment_method" value="cheque" class="text-indigo-600 focus:ring-indigo-500" />

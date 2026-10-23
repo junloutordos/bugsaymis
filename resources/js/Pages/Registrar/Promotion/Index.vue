@@ -133,7 +133,7 @@ const GRADE_LABELS = { 7:'Gr.7',8:'Gr.8',9:'Gr.9',10:'Gr.10',11:'Gr.11',12:'Gr.1
 <template>
   <Head title="Year-End Promotion" />
   <AdminLayout title="Year-End Promotion">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Year-End Promotion" subtitle="Review standings and advance students to the next school year." />
 
@@ -148,7 +148,7 @@ const GRADE_LABELS = { 7:'Gr.7',8:'Gr.8',9:'Gr.9',10:'Gr.10',11:'Gr.11',12:'Gr.1
       <!-- Configuration strip -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">From School Year</label>
+          <label class="app-label">From School Year</label>
           <select
             v-model="schoolYearId"
             class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -160,7 +160,7 @@ const GRADE_LABELS = { 7:'Gr.7',8:'Gr.8',9:'Gr.9',10:'Gr.10',11:'Gr.11',12:'Gr.1
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">To School Year <span class="text-slate-400">(next)</span></label>
+          <label class="app-label">To School Year <span class="text-slate-400">(next)</span></label>
           <select
             v-model="nextSchoolYearId"
             class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -184,7 +184,7 @@ const GRADE_LABELS = { 7:'Gr.7',8:'Gr.8',9:'Gr.9',10:'Gr.10',11:'Gr.11',12:'Gr.1
 
       <!-- Stats strip -->
       <div v-if="previewRows.length > 0" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div class="bg-white rounded-xl border border-slate-200 p-3 text-center">
+        <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-3 text-center shadow-sm">
           <p class="text-xs text-slate-500">Total</p>
           <p class="text-2xl font-bold text-slate-800">{{ stats.total }}</p>
         </div>
@@ -237,12 +237,12 @@ const GRADE_LABELS = { 7:'Gr.7',8:'Gr.8',9:'Gr.9',10:'Gr.10',11:'Gr.11',12:'Gr.1
         <AppTable :is-empty="!filteredRows.length" :skeleton-cols="6">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student ID</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Grade / Section</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Subjects</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Failed</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">GWA</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Standing</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student ID</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Grade / Section</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subjects</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Failed</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">GWA</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Standing</th>
             </tr>
           </template>
 
@@ -318,7 +318,7 @@ const GRADE_LABELS = { 7:'Gr.7',8:'Gr.8',9:'Gr.9',10:'Gr.10',11:'Gr.11',12:'Gr.1
       </div>
 
       <!-- Empty state (no preview loaded yet) -->
-      <div v-else-if="!loadingPreview" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div v-else-if="!loadingPreview" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <EmptyState title="No preview loaded" subtitle="Click &quot;Load Preview&quot; to see the promotion results for the selected school year." />
       </div>
 

@@ -1,6 +1,6 @@
 <template>
   <div v-if="open" class="fixed inset-0 z-[9999] flex items-start justify-center bg-black/40 backdrop-blur-sm p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 my-8">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4 my-8">
 
       <!-- Header -->
       <div class="flex items-center justify-between">
@@ -32,25 +32,25 @@
         <div class="space-y-3">
           <!-- Title -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Brief title <span class="text-red-500">*</span></label>
+            <label class="app-label">Brief title <span class="text-red-500">*</span></label>
             <input v-model="form.title" type="text" maxlength="255" placeholder="e.g. Cannot submit leave application"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-400 focus:border-transparent focus:outline-none" />
+              class="app-input focus:ring-red-400 focus:border-transparent" />
             <p v-if="errors.title" class="text-xs text-red-500 mt-1">{{ errors.title }}</p>
           </div>
 
           <!-- Description -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">What happened? <span class="text-red-500">*</span></label>
+            <label class="app-label">What happened? <span class="text-red-500">*</span></label>
             <textarea v-model="form.description" rows="4" maxlength="5000"
               placeholder="What were you trying to do, and what happened instead? e.g. I clicked Submit on the leave form and the page showed an error."
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-400 focus:border-transparent focus:outline-none resize-none"></textarea>
+              class="app-input focus:ring-red-400 focus:border-transparent resize-none"></textarea>
             <p v-if="errors.description" class="text-xs text-red-500 mt-1">{{ errors.description }}</p>
             <p v-else-if="descriptionText && descriptionHint" class="text-xs text-slate-400 mt-1">{{ descriptionHint }}</p>
           </div>
 
           <!-- Screenshot -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Screenshot <span class="text-slate-400">(optional)</span></label>
+            <label class="app-label">Screenshot <span class="text-slate-400">(optional)</span></label>
             <div v-if="!form.screenshot_b64"
               class="border-2 border-dashed border-slate-200 rounded-lg p-4 text-center cursor-pointer hover:border-red-300 hover:bg-red-50/30 transition-colors"
               @click="$refs.fileInput.click()"

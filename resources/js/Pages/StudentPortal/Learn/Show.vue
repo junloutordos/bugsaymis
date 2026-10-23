@@ -72,7 +72,7 @@ function continueAttempt(attemptId) {
   <Head :title="course.subject_name" />
   <StudentPortalLayout>
     <div class="max-w-3xl mx-auto py-6 px-4 space-y-8">
-      <div class="overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="overflow-hidden rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <CourseCover :photo-url="course.cover_photo_url" :preset="course.cover_preset" :initials="subjectInitials" class="h-28 w-full" />
         <div class="bg-white px-4 py-4 sm:px-6">
           <h1 class="font-heading text-lg font-semibold text-slate-900">{{ course.subject_name }}</h1>
@@ -125,8 +125,8 @@ function continueAttempt(attemptId) {
                   </div>
 
                   <div v-if="!item.assignment.submission || !item.assignment.submission.is_graded" class="border-t border-slate-100 pt-2 space-y-2">
-                    <textarea v-if="item.assignment.submission_type === 'text'" v-model="submissionForm(item).text_body" placeholder="Type your submission" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" rows="3" />
-                    <input v-else-if="item.assignment.submission_type === 'link'" v-model="submissionForm(item).link_url" placeholder="https://..." class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
+                    <textarea v-if="item.assignment.submission_type === 'text'" v-model="submissionForm(item).text_body" placeholder="Type your submission" class="app-input" rows="3" />
+                    <input v-else-if="item.assignment.submission_type === 'link'" v-model="submissionForm(item).link_url" placeholder="https://..." class="app-input" />
                     <input v-else-if="item.assignment.submission_type === 'file'" type="file" @change="e => pickFile(item, e)" class="text-sm" />
                     <button @click="submitAssignment(item)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
                       {{ item.assignment.submission ? 'Resubmit' : 'Submit' }}

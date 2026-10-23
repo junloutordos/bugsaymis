@@ -450,7 +450,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
 <template>
   <Head title="Consultations" />
   <AdminLayout title="Consultations">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader title="Consultations">
         <template #actions>
           <AppButton @click.prevent="openAppointmentFor()">New Appointment</AppButton>
@@ -466,7 +466,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
         <form @submit.prevent="submitAppointment" id="appointment-form" class="space-y-3">
           <!-- Patient selection: only visible to Nurse or Administrator -->
           <div v-if="hasAnyRole('Nurse', 'Administrator')">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Patient</label>
+            <label class="app-label">Patient</label>
             <div class="flex gap-2">
               <AppSelect v-model="appointmentForm.patient_type" :show-blank="false">
                 <option value="student">Student</option>
@@ -493,7 +493,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
           </AppSelect>
 
           <div v-if="appointmentForm.consultation_type === 'scheduled'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Date & Time</label>
+            <label class="app-label">Date & Time</label>
             <div class="mt-1">
               <div v-if="physicianSchedules.length === 0" class="text-sm text-slate-500">No physician schedules available.</div>
               <AppSelect v-else v-model="appointmentForm.physician_schedule_id" :show-blank="false">
@@ -505,7 +505,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Concern (select all that apply)</label>
+            <label class="app-label">Concern (select all that apply)</label>
             <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" value="Not feeling well" v-model="appointmentForm.concerns" />
@@ -552,17 +552,17 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
       <AppTable :is-empty="consultationsList.length === 0" :skeleton-cols="isStaff ? 6 : 11">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Requestor Name</th>
-            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Sex</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Selected Date &amp; Time</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Request Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actual Appointment</th>
-            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Grade Level</th>
-            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Section</th>
-            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Office</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor Name</th>
+            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Sex</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Selected Date &amp; Time</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Request Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actual Appointment</th>
+            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Grade Level</th>
+            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Section</th>
+            <th v-if="!isStaff" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Office</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -727,7 +727,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Action Taken</label>
+            <label class="app-label">Action Taken</label>
             <div class="mt-1">
               <template v-if="openVitals && openVitals.requestor_type === 'employee'">
                 <AppTextarea v-model="vitalsForm.action_taken" :rows="4" />
@@ -811,7 +811,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Disposition</label>
+            <label class="app-label">Disposition</label>
             <div class="mt-1">
               <template v-if="openVitals && openVitals.requestor_type === 'employee'">
                 <div class="space-y-2">

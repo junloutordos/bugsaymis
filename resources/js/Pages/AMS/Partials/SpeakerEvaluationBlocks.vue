@@ -23,7 +23,7 @@ defineProps({
       </div>
 
       <!-- Part I — Topic/Subject Matter -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <div class="bg-indigo-50 border-b border-indigo-100 px-6 py-3">
           <h3 class="text-sm font-semibold text-indigo-700 uppercase tracking-wide">Part I — Topic/Subject Matter</h3>
         </div>
@@ -48,7 +48,7 @@ defineProps({
       </div>
 
       <!-- Part II — Resource Person -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <div class="bg-indigo-50 border-b border-indigo-100 px-6 py-3">
           <h3 class="text-sm font-semibold text-indigo-700 uppercase tracking-wide">Part II — Resource Person</h3>
         </div>
@@ -73,7 +73,7 @@ defineProps({
       </div>
 
       <!-- Part III — Open-ended (per speaker) -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-6 py-5 space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-6 py-5 space-y-4">
         <AppTextarea v-model="form.speakers[si].effectiveness_reason" :rows="2"
                      label="Over-all, was the resource person effective? Why or why not?" />
         <AppTextarea v-model="form.speakers[si].improvement_suggestions" :rows="2"

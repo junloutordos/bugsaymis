@@ -71,7 +71,7 @@ async function confirmExcuse() {
     </div>
 
     <div class="grid gap-4 lg:grid-cols-2">
-      <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Completion by grade level</h3>
         <ul class="mt-3 space-y-3">
           <li v-for="g in data.overview.by_grade" :key="g.grade_level">
@@ -81,12 +81,12 @@ async function confirmExcuse() {
           <li v-if="!data.overview.by_grade.length" class="text-sm text-slate-500">No tasks yet.</li>
         </ul>
       </div>
-      <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submissions per day</h3>
         <div class="mt-3 flex h-24 items-end gap-2">
           <div v-for="d in data.overview.by_day" :key="d.day" class="flex flex-1 flex-col items-center gap-1">
             <div class="w-full rounded-t bg-indigo-500" :style="{ height: Math.max(4, (d.count / maxDay) * 80) + 'px' }" :title="d.count + ' submitted'" />
-            <span class="text-[10px] text-slate-400">{{ fmtDay(d.day) }}</span>
+            <span class="text-[11px] text-slate-400">{{ fmtDay(d.day) }}</span>
           </div>
           <p v-if="!data.overview.by_day.length" class="text-sm text-slate-500">No submissions yet.</p>
         </div>
@@ -105,7 +105,7 @@ async function confirmExcuse() {
       </select>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
       <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
       <table v-else-if="view === 'pending'" class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -149,7 +149,7 @@ async function confirmExcuse() {
       <form class="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="confirmExcuse">
         <h2 class="text-lg font-semibold text-slate-900">Excuse evaluation</h2>
         <p class="text-sm text-slate-600">Excused evaluations count as done (e.g. absent, withdrawn, exempt).</p>
-        <input v-model="reason" required maxlength="255" placeholder="Reason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <input v-model="reason" required maxlength="255" placeholder="Reason" class="app-input" />
         <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <button type="button" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="excusing = null">Cancel</button>

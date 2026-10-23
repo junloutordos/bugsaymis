@@ -237,7 +237,7 @@ function toggleInactive() {
 <template>
   <Head title="Organizational Structure" />
   <AdminLayout title="Organizational Structure">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- ── Page header ──────────────────────────────────────────────────────── -->
       <AppPageHeader title="Organizational Structure" subtitle="Manage the official hierarchy of organizational units.">
@@ -337,7 +337,7 @@ function toggleInactive() {
       <div class="flex gap-5 items-start">
 
         <!-- Tree card -->
-        <div class="flex-1 min-w-0 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+        <div class="flex-1 min-w-0 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
 
           <!-- Toolbar -->
           <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
@@ -385,10 +385,10 @@ function toggleInactive() {
         <!-- Side panel — selected unit detail -->
         <div
           v-if="selectedNode"
-          class="hidden lg:block w-80 shrink-0 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 sticky top-4"
+          class="hidden lg:block w-80 shrink-0 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 sticky top-4"
         >
           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-slate-700">Unit Details</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Unit Details</h3>
             <button @click="selectedNode = null" class="text-slate-400 hover:text-slate-600 text-xs">Close</button>
           </div>
           <div class="px-5 py-4 space-y-3 text-sm">
@@ -446,18 +446,18 @@ function toggleInactive() {
         <div class="grid grid-cols-2 gap-4">
           <!-- Code -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Code <span class="text-danger-600">*</span></label>
+            <label class="app-label">Code <span class="text-danger-600">*</span></label>
             <input v-model="form.code" type="text" maxlength="50" placeholder="e.g. ACAD-DIV"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.code }"
             />
             <p v-if="errors.code" class="text-danger-600 text-xs mt-1">{{ errors.code[0] }}</p>
           </div>
           <!-- Type -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Type <span class="text-danger-600">*</span></label>
+            <label class="app-label">Type <span class="text-danger-600">*</span></label>
             <select v-model="form.type"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.type }"
             >
               <option v-for="t in types" :key="t" :value="t" class="capitalize">{{ t }}</option>
@@ -468,9 +468,9 @@ function toggleInactive() {
 
         <!-- Name -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Full Name <span class="text-danger-600">*</span></label>
+          <label class="app-label">Full Name <span class="text-danger-600">*</span></label>
           <input v-model="form.name" type="text" placeholder="Official unit name"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
             :class="{ 'border-danger-500': errors.name }"
           />
           <p v-if="errors.name" class="text-danger-600 text-xs mt-1">{{ errors.name[0] }}</p>
@@ -479,16 +479,16 @@ function toggleInactive() {
         <div class="grid grid-cols-2 gap-4">
           <!-- Short name -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Abbreviation</label>
+            <label class="app-label">Abbreviation</label>
             <input v-model="form.short_name" type="text" maxlength="100" placeholder="e.g. ACAD"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
           <!-- Parent -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Parent Unit</label>
+            <label class="app-label">Parent Unit</label>
             <select v-model="form.parent_id"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.parent_id }"
             >
               <option :value="null">— None (root) —</option>
@@ -502,34 +502,34 @@ function toggleInactive() {
 
         <!-- Description -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+          <label class="app-label">Description</label>
           <textarea v-model="form.description" rows="2" placeholder="Brief description of the unit's function"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+            class="app-input resize-none"
           ></textarea>
         </div>
 
         <div class="grid grid-cols-2 gap-4">
           <!-- Established date -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Established Date</label>
+            <label class="app-label">Established Date</label>
             <input v-model="form.established_date" type="date"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
           <!-- Order index -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Sort Order</label>
+            <label class="app-label">Sort Order</label>
             <input v-model.number="form.order_index" type="number" min="0"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
         </div>
 
         <!-- Legal basis -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Legal Basis</label>
+          <label class="app-label">Legal Basis</label>
           <input v-model="form.legal_basis" type="text" placeholder="RA / EO / CSC Resolution"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
           />
         </div>
 
@@ -553,41 +553,41 @@ function toggleInactive() {
       <form @submit.prevent="submitUpdate" class="space-y-4">
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Code <span class="text-danger-600">*</span></label>
+            <label class="app-label">Code <span class="text-danger-600">*</span></label>
             <input v-model="form.code" type="text" maxlength="50"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.code }"
             />
             <p v-if="errors.code" class="text-danger-600 text-xs mt-1">{{ errors.code[0] }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Type <span class="text-danger-600">*</span></label>
+            <label class="app-label">Type <span class="text-danger-600">*</span></label>
             <select v-model="form.type"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             >
               <option v-for="t in types" :key="t" :value="t" class="capitalize">{{ t }}</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Full Name <span class="text-danger-600">*</span></label>
+          <label class="app-label">Full Name <span class="text-danger-600">*</span></label>
           <input v-model="form.name" type="text"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
             :class="{ 'border-danger-500': errors.name }"
           />
           <p v-if="errors.name" class="text-danger-600 text-xs mt-1">{{ errors.name[0] }}</p>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Abbreviation</label>
+            <label class="app-label">Abbreviation</label>
             <input v-model="form.short_name" type="text" maxlength="100"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Parent Unit</label>
+            <label class="app-label">Parent Unit</label>
             <select v-model="form.parent_id"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.parent_id }"
             >
               <option :value="null">— None (root) —</option>
@@ -603,48 +603,48 @@ function toggleInactive() {
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+          <label class="app-label">Description</label>
           <textarea v-model="form.description" rows="2"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+            class="app-input resize-none"
           ></textarea>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Established Date</label>
+            <label class="app-label">Established Date</label>
             <input v-model="form.established_date" type="date"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Abolished Date</label>
+            <label class="app-label">Abolished Date</label>
             <input v-model="form.abolished_date" type="date"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Legal Basis</label>
+          <label class="app-label">Legal Basis</label>
           <input v-model="form.legal_basis" type="text" placeholder="RA / EO / CSC Resolution"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Mandate</label>
+          <label class="app-label">Mandate</label>
           <textarea v-model="form.mandate" rows="2" placeholder="Official functions and responsibilities"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+            class="app-input resize-none"
           ></textarea>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Sort Order</label>
+            <label class="app-label">Sort Order</label>
             <input v-model.number="form.order_index" type="number" min="0"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+            <label class="app-label">Remarks</label>
             <input v-model="form.remarks" type="text"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
         </div>

@@ -58,7 +58,7 @@ function eventColor(event) {
 <template>
   <Head title="Gate Attendance Devices" />
   <AdminLayout title="Gate Attendance Devices">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         title="Registered Gate Devices"
         subtitle="Review scanner types and gate assignments or revoke kiosk access. New devices are paired from the kiosk page."
@@ -102,7 +102,7 @@ function eventColor(event) {
 
       <section class="space-y-3">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Security Guard PIN Access</h2>
+          <h2 class="font-heading text-lg font-semibold text-slate-900">Security Guard PIN Access</h2>
           <p class="text-sm text-slate-500">PINs are six digits, stored only as hashes, and can be reset but never viewed.</p>
         </div>
 
@@ -141,7 +141,7 @@ function eventColor(event) {
 
       <section class="space-y-3">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Recent Kiosk Access</h2>
+          <h2 class="font-heading text-lg font-semibold text-slate-900">Recent Kiosk Access</h2>
           <p class="text-sm text-slate-500">The latest guard unlock, lock, expiry, and failed PIN events.</p>
         </div>
 

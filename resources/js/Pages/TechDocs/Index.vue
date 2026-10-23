@@ -393,7 +393,7 @@ function fmtType(t) {
       <!-- ── Left Sidebar ─────────────────────────────────────────────────── -->
       <aside class="hidden lg:flex flex-col w-56 shrink-0 border-r border-slate-200 bg-slate-50 pt-4 pb-8 sticky top-0 max-h-screen overflow-y-auto">
         <div class="px-4 mb-4">
-          <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Atlas v2.5</p>
+          <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Atlas v2.5</p>
           <p class="text-xs text-slate-500 mt-0.5">Technical Reference</p>
         </div>
 
@@ -419,24 +419,24 @@ function fmtType(t) {
         </nav>
 
         <!-- Stats -->
-        <div class="mx-3 mt-4 p-3 bg-white rounded-xl border border-slate-200 space-y-2">
-          <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">System Stats</p>
+        <div class="mx-3 mt-4 p-3 bg-white rounded-xl ring-1 ring-slate-200/70 space-y-2 shadow-sm">
+          <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wide">System Stats</p>
           <div class="grid grid-cols-2 gap-1.5 text-center">
             <div class="bg-indigo-50 rounded-lg py-1.5">
               <p class="text-base font-bold text-indigo-700">{{ stats?.routes?.toLocaleString() }}</p>
-              <p class="text-[10px] text-slate-500">Routes</p>
+              <p class="text-[11px] text-slate-500">Routes</p>
             </div>
             <div class="bg-emerald-50 rounded-lg py-1.5">
               <p class="text-base font-bold text-emerald-700">{{ stats?.tables }}</p>
-              <p class="text-[10px] text-slate-500">Tables</p>
+              <p class="text-[11px] text-slate-500">Tables</p>
             </div>
             <div class="bg-amber-50 rounded-lg py-1.5">
               <p class="text-base font-bold text-amber-700">{{ stats?.permissions }}</p>
-              <p class="text-[10px] text-slate-500">Permissions</p>
+              <p class="text-[11px] text-slate-500">Permissions</p>
             </div>
             <div class="bg-blue-50 rounded-lg py-1.5">
               <p class="text-base font-bold text-blue-700">{{ stats?.users }}</p>
-              <p class="text-[10px] text-slate-500">Users</p>
+              <p class="text-[11px] text-slate-500">Users</p>
             </div>
           </div>
         </div>
@@ -458,7 +458,7 @@ function fmtType(t) {
         <!-- ══ 1. OVERVIEW ══════════════════════════════════════════════════ -->
         <section v-if="activeSection === 'overview'" class="space-y-6">
           <div>
-            <h1 class="text-2xl font-bold text-slate-800">System Overview</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">System Overview</h1>
             <p class="text-slate-500 mt-1">Atlas — Centralized MIS of PSHS-CRC</p>
           </div>
 
@@ -519,7 +519,7 @@ function fmtType(t) {
 
         <!-- ══ 2. MODULES ═══════════════════════════════════════════════════ -->
         <section v-if="activeSection === 'modules'" class="space-y-4">
-          <h1 class="text-2xl font-bold text-slate-800">Module Reference</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Module Reference</h1>
           <p class="text-slate-500 text-sm">{{ modules.length }} modules · click any card to expand</p>
 
           <AppCard v-for="mod in modules" :key="mod.name" :padded="false">
@@ -577,7 +577,7 @@ function fmtType(t) {
 
         <!-- ══ 3. ROUTES ════════════════════════════════════════════════════ -->
         <section v-if="activeSection === 'routes'" class="space-y-4">
-          <h1 class="text-2xl font-bold text-slate-800">Routes / API Reference</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Routes / API Reference</h1>
           <p class="text-slate-500 text-sm">{{ routes?.length?.toLocaleString() }} total routes · auto-generated</p>
 
           <!-- Filters -->
@@ -601,11 +601,11 @@ function fmtType(t) {
           <AppTable :is-empty="!pagedRoutes.length" :skeleton-cols="5">
             <template #head>
               <tr>
-                <th class="px-3 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Method</th>
-                <th class="px-3 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">URI</th>
-                <th class="hidden md:table-cell px-3 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-                <th class="hidden lg:table-cell px-3 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Controller</th>
-                <th class="hidden xl:table-cell px-3 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Middleware</th>
+                <th class="px-3 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Method</th>
+                <th class="px-3 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">URI</th>
+                <th class="hidden md:table-cell px-3 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                <th class="hidden lg:table-cell px-3 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Controller</th>
+                <th class="hidden xl:table-cell px-3 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Middleware</th>
               </tr>
             </template>
 
@@ -621,7 +621,7 @@ function fmtType(t) {
               <td class="hidden xl:table-cell px-3 py-2">
                 <div class="flex flex-wrap gap-0.5">
                   <span v-for="mw in r.middleware.slice(0, 3)" :key="mw"
-                    class="bg-slate-100 text-slate-500 px-1 py-0.5 rounded text-[10px] font-mono">{{ mw }}</span>
+                    class="bg-slate-100 text-slate-500 px-1 py-0.5 rounded text-[11px] font-mono">{{ mw }}</span>
                 </div>
               </td>
             </tr>
@@ -645,7 +645,7 @@ function fmtType(t) {
 
         <!-- ══ 4. DATABASE SCHEMA ═══════════════════════════════════════════ -->
         <section v-if="activeSection === 'schema'" class="space-y-4">
-          <h1 class="text-2xl font-bold text-slate-800">Database Schema</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Database Schema</h1>
           <p class="text-slate-500 text-sm">{{ schema?.length }} tables · auto-generated from information_schema</p>
 
           <div class="relative">
@@ -700,7 +700,7 @@ function fmtType(t) {
 
         <!-- ══ 5. PERMISSIONS ═══════════════════════════════════════════════ -->
         <section v-if="activeSection === 'permissions'" class="space-y-4">
-          <h1 class="text-2xl font-bold text-slate-800">Permissions Reference</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Permissions Reference</h1>
           <p class="text-slate-500 text-sm">{{ stats?.permissions }} permissions across {{ permissions?.length }} modules · auto-generated</p>
 
           <div class="relative">
@@ -731,7 +731,7 @@ function fmtType(t) {
 
         <!-- ══ 6. CONVENTIONS ═══════════════════════════════════════════════ -->
         <section v-if="activeSection === 'conventions'" class="space-y-5">
-          <h1 class="text-2xl font-bold text-slate-800">Code Conventions</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Code Conventions</h1>
 
           <AppCard v-for="block in conventions" :key="block.title">
             <h2 class="font-semibold text-slate-700 mb-3 flex items-center gap-2">
@@ -750,7 +750,7 @@ function fmtType(t) {
 
         <!-- ══ 7. INFRASTRUCTURE ════════════════════════════════════════════ -->
         <section v-if="activeSection === 'infra'" class="space-y-5">
-          <h1 class="text-2xl font-bold text-slate-800">Infrastructure & Deployment</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Infrastructure & Deployment</h1>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AppCard v-for="block in infraBlocks" :key="block.title">
@@ -770,7 +770,7 @@ function fmtType(t) {
 
         <!-- ══ 8. CHANGELOG ════════════════════════════════════════════════ -->
         <section v-if="activeSection === 'changelog'" class="space-y-4">
-          <h1 class="text-2xl font-bold text-slate-800">Changelog</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Changelog</h1>
           <p class="text-slate-500 text-sm">Release history for Atlas</p>
 
           <AppCard v-for="release in changelog" :key="release.version">

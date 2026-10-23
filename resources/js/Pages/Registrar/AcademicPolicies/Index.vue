@@ -94,7 +94,7 @@ function gradeBandBadge(band) {
 <template>
   <Head title="Academic Policies" />
   <AdminLayout title="Academic Policies">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Academic Policies" subtitle="Configure retention, exclusion, and honors rules per school year.">
         <template #actions>
@@ -193,12 +193,12 @@ function gradeBandBadge(band) {
 
         <!-- Name -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Policy Name</label>
+          <label class="app-label">Policy Name</label>
           <input
             v-model="form.name"
             type="text"
             placeholder="e.g. PSHS-CRC JHS Retention Policy 2025-2026"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
           />
           <p v-if="form.errors.name" class="text-xs text-red-600 mt-1">{{ form.errors.name }}</p>
         </div>
@@ -206,10 +206,10 @@ function gradeBandBadge(band) {
         <div class="grid grid-cols-2 gap-3">
           <!-- School year -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">School Year <span class="text-slate-400">(blank = global)</span></label>
+            <label class="app-label">School Year <span class="text-slate-400">(blank = global)</span></label>
             <select
               v-model="form.school_year_id"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="app-input"
             >
               <option :value="null">Global Default</option>
               <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">{{ sy.name }}</option>
@@ -218,10 +218,10 @@ function gradeBandBadge(band) {
 
           <!-- Grade band -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Applies To</label>
+            <label class="app-label">Applies To</label>
             <select
               v-model="form.grade_band"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="app-input"
             >
               <option value="all">All Grade Levels</option>
               <option value="jhs">Junior High School (Gr. 7–10)</option>
@@ -236,35 +236,35 @@ function gradeBandBadge(band) {
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Failed Subjects → Retention</label>
+              <label class="app-label">Failed Subjects → Retention</label>
               <input
                 v-model.number="form.failed_subjects_for_retention"
                 type="number"
                 min="1" max="20"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="app-input"
               />
               <p v-if="form.errors.failed_subjects_for_retention" class="text-xs text-red-600 mt-1">{{ form.errors.failed_subjects_for_retention }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Failed Subjects → Exclusion <span class="text-slate-400">(optional)</span></label>
+              <label class="app-label">Failed Subjects → Exclusion <span class="text-slate-400">(optional)</span></label>
               <input
                 v-model.number="form.failed_subjects_for_exclusion"
                 type="number"
                 min="1" max="20"
                 placeholder="Leave blank to disable"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="app-input"
               />
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Minimum GWA for Promotion <span class="text-slate-400">(optional)</span></label>
+            <label class="app-label">Minimum GWA for Promotion <span class="text-slate-400">(optional)</span></label>
             <input
               v-model.number="form.min_gwa_for_promotion"
               type="number"
               min="60" max="100" step="0.01"
               placeholder="e.g. 75.00 — leave blank to disable"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="app-input"
             />
           </div>
         </div>
@@ -275,27 +275,27 @@ function gradeBandBadge(band) {
 
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Highest Honors</label>
+              <label class="app-label">Highest Honors</label>
               <input
                 v-model.number="form.honors_highest_cutoff"
                 type="number" min="90" max="100" step="0.01"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="app-input"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">High Honors</label>
+              <label class="app-label">High Honors</label>
               <input
                 v-model.number="form.honors_high_cutoff"
                 type="number" min="90" max="100" step="0.01"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="app-input"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">With Honors</label>
+              <label class="app-label">With Honors</label>
               <input
                 v-model.number="form.honors_regular_cutoff"
                 type="number" min="80" max="100" step="0.01"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="app-input"
               />
             </div>
           </div>

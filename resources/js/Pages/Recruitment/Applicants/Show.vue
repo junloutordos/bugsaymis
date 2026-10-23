@@ -139,7 +139,7 @@ const docTypes = [
 <template>
   <Head :title="`${applicant.last_name}, ${applicant.first_name} — Applicants`" />
   <AdminLayout :title="`${applicant.last_name}, ${applicant.first_name}`">
-    <div class="max-w-5xl mx-auto space-y-4">
+    <div class="max-w-5xl mx-auto space-y-6">
 
       <AppBreadcrumb :items="breadcrumbItems" />
 
@@ -152,7 +152,7 @@ const docTypes = [
       <AppCard>
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 class="text-xl font-semibold text-slate-800">
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
               {{ applicant.last_name }}, {{ applicant.first_name }}
               <span v-if="applicant.middle_name" class="text-slate-500"> {{ applicant.middle_name[0] }}.</span>
               <span v-if="applicant.suffix" class="text-slate-400 text-lg"> {{ applicant.suffix }}</span>
@@ -212,7 +212,7 @@ const docTypes = [
         <AppCard v-if="activeTab === 'documents'" :padded="false">
           <template #header>
             <div class="flex items-center justify-between gap-3 w-full">
-              <h3 class="text-sm font-semibold text-slate-700">Submitted Documents</h3>
+              <h3 class="font-heading text-sm font-semibold text-slate-900">Submitted Documents</h3>
               <AppButton size="sm" @click="showDocModal = true">+ Upload</AppButton>
             </div>
           </template>
@@ -281,7 +281,7 @@ const docTypes = [
         </AppSelect>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">File * (PDF, JPG, PNG — max 5 MB)</label>
+          <label class="app-label">File * (PDF, JPG, PNG — max 5 MB)</label>
           <input ref="fileInput" type="file" accept=".pdf,.jpg,.jpeg,.png"
                  @change="onFileChange" required
                  class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />

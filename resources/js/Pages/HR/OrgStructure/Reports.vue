@@ -147,7 +147,7 @@ function categoryColor(c) {
           v-model="search"
           type="search"
           placeholder="Search employee, badge ID, or position…"
-          class="w-full max-w-sm border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          class="app-input max-w-sm"
         />
         <span v-if="search" class="text-xs text-slate-400">
           Showing results in {{ filtered.length }} division(s)
@@ -159,7 +159,7 @@ function categoryColor(c) {
         <div
           v-for="div in filtered"
           :key="div.id"
-          class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden"
+          class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden"
         >
           <!-- Division header -->
           <button
@@ -205,11 +205,11 @@ function categoryColor(c) {
               <AppTable v-if="office.employees.length" :card="false">
                 <template #head>
                   <tr>
-                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Badge ID</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Position</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Sex</th>
+                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Badge ID</th>
+                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
+                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sex</th>
                   </tr>
                 </template>
                 <tr

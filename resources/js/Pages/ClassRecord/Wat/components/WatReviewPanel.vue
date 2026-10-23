@@ -118,7 +118,7 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
 </script>
 
 <template>
-  <section class="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm ring-1 ring-slate-900/[0.02]">
+  <section class="overflow-hidden rounded-xl border border-slate-200/70 bg-white shadow-sm ring-1 ring-slate-900/[0.02]">
 
     <!-- Header band -->
     <header class="relative overflow-hidden bg-indigo-600 px-5 py-4 text-white">
@@ -176,20 +176,20 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
         <div class="mb-3 flex items-center gap-2">
           <ChatBubbleLeftEllipsisIcon class="h-4 w-4 text-slate-400" />
           <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Coordinator comments</h4>
-          <span v-if="wf.comments.length" class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{{ wf.comments.length }}</span>
+          <span v-if="wf.comments.length" class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-500">{{ wf.comments.length }}</span>
         </div>
 
         <ul v-if="wf.comments.length" class="max-h-80 space-y-3 overflow-y-auto pr-1">
           <li v-for="c in wf.comments" :key="c.id" class="flex gap-3">
             <span :class="['flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white shadow-sm', avatarClass(c.author)]">{{ initials(c.author) }}</span>
-            <div :class="['min-w-0 flex-1 rounded-2xl rounded-tl-md border px-3.5 py-2.5', (kindMeta[c.kind] ?? kindMeta.comment).bubble]">
+            <div :class="['min-w-0 flex-1 rounded-xl rounded-tl-md border px-3.5 py-2.5', (kindMeta[c.kind] ?? kindMeta.comment).bubble]">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span class="text-xs font-semibold text-slate-800">{{ c.author }}</span>
                 <span :class="['inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold', (kindMeta[c.kind] ?? kindMeta.comment).chip]">
                   <component :is="(kindMeta[c.kind] ?? kindMeta.comment).icon" class="h-3 w-3" /> {{ (kindMeta[c.kind] ?? kindMeta.comment).label }}
                 </span>
                 <span v-if="c.cycle > 1" class="text-[10px] text-slate-400">Round {{ c.cycle }}</span>
-                <span class="ml-auto text-[10px] text-slate-400" :title="fmtDateTime(c.at)">{{ ago(c.at) }}</span>
+                <span class="ml-auto text-[11px] text-slate-400" :title="fmtDateTime(c.at)">{{ ago(c.at) }}</span>
               </div>
               <p class="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">{{ c.body }}</p>
             </div>
@@ -202,7 +202,7 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
         </div>
 
         <!-- Composer -->
-        <div v-if="wf.can_comment" class="mt-4 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-500/15">
+        <div v-if="wf.can_comment" class="mt-4 rounded-xl border border-slate-200 bg-white p-2 shadow-sm focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-500/15">
           <textarea v-model="body" rows="2" maxlength="2000" placeholder="Ask the teachers to revise — what should change, and for which subject?"
             class="w-full resize-none border-0 bg-transparent px-2 py-1.5 text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-0" @keydown.meta.enter="sendComment" @keydown.ctrl.enter="sendComment" />
           <div class="flex items-center justify-between gap-2 px-1 pt-1">

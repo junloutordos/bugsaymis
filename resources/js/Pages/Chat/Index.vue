@@ -295,7 +295,7 @@ onUnmounted(() => {
   <AdminLayout title="Chat">
 
     <!-- Full-height messenger shell (uses dvh for mobile keyboard safety) -->
-    <div class="flex overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm"
+    <div class="flex overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm"
          style="height: min(calc(100dvh - 8rem), 800px)">
 
       <!-- ══════════════════════════════════════════════
@@ -313,7 +313,7 @@ onUnmounted(() => {
         <!-- Sidebar header -->
         <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
           <div class="flex items-center gap-2">
-            <h2 class="text-sm font-semibold text-slate-800">
+            <h2 class="font-heading text-sm font-semibold text-slate-900">
               Messages
               <span v-if="totalUnread > 0"
                 class="ml-1 inline-flex items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -384,7 +384,7 @@ onUnmounted(() => {
                 <p :class="['truncate text-xs font-semibold', conv.unread_count > 0 ? 'text-slate-900' : 'text-slate-700']">
                   {{ conv.name ?? 'Unknown' }}
                 </p>
-                <span class="shrink-0 text-[10px] text-slate-400">
+                <span class="shrink-0 text-[11px] text-slate-400">
                   {{ formatTime(conv.latest_message?.created_at ?? conv.updated_at) }}
                 </span>
               </div>
@@ -419,7 +419,7 @@ onUnmounted(() => {
 
         <!-- Drag-and-drop overlay -->
         <div v-if="isDraggingFile && activeConversation"
-             class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-indigo-400 bg-indigo-50/90">
+             class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/90">
           <p class="text-sm font-medium text-indigo-600">Drop file to attach (max 10MB)</p>
         </div>
 
@@ -478,7 +478,7 @@ onUnmounted(() => {
               <div v-if="idx === 0 || new Date(messages[idx-1].created_at).toDateString() !== new Date(msg.created_at).toDateString()"
                    class="flex items-center gap-2 py-2">
                 <div class="flex-1 h-px bg-slate-100"></div>
-                <span class="text-[10px] text-slate-400 shrink-0">
+                <span class="text-[11px] text-slate-400 shrink-0">
                   {{ new Date(msg.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) }}
                 </span>
                 <div class="flex-1 h-px bg-slate-100"></div>
@@ -498,7 +498,7 @@ onUnmounted(() => {
                 <div :class="['group/msg max-w-[75%] flex flex-col gap-0.5', msg.sender_id === authUser.id ? 'items-end' : 'items-start']">
                   <!-- Sender name in groups -->
                   <span v-if="activeConversation.type === 'group' && msg.sender_id !== authUser.id"
-                        class="px-1 text-[10px] text-slate-400">
+                        class="px-1 text-[11px] text-slate-400">
                     {{ msg.sender_name }}
                   </span>
 
@@ -511,7 +511,7 @@ onUnmounted(() => {
 
                     <!-- Bubble -->
                     <div :class="[
-                      'rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words',
+                      'rounded-xl px-3.5 py-2 text-sm leading-relaxed break-words',
                       msg.is_deleted
                         ? 'bg-slate-100 text-slate-400 italic text-xs'
                         : msg._failed
@@ -538,7 +538,7 @@ onUnmounted(() => {
                           </a>
                         </div>
                         <span v-if="msg.body" class="whitespace-pre-wrap">{{ msg.body }}</span>
-                        <span v-if="msg._failed" class="block text-[10px] mt-0.5 text-red-400">Failed to send</span>
+                        <span v-if="msg._failed" class="block text-[11px] mt-0.5 text-red-400">Failed to send</span>
                       </template>
                     </div>
 
@@ -552,7 +552,7 @@ onUnmounted(() => {
 
                   <!-- Time + status row -->
                   <div :class="['flex items-center gap-1 px-1', msg.sender_id === authUser.id ? 'flex-row-reverse' : '']">
-                    <span class="text-[10px] text-slate-400">{{ formatTime(msg.created_at) }}</span>
+                    <span class="text-[11px] text-slate-400">{{ formatTime(msg.created_at) }}</span>
 
                     <!-- DM status ticks -->
                     <template v-if="msg.sender_id === authUser.id && activeConversation.type === 'direct' && !msg.is_deleted">
@@ -564,7 +564,7 @@ onUnmounted(() => {
                       <!-- Single gray: sent -->
                       <CheckIcon v-else-if="msgStatus(msg) === 'sent'" class="h-3 w-3 text-slate-400" title="Sent" />
                       <!-- Clock: sending -->
-                      <span v-else-if="msgStatus(msg) === 'sending'" class="text-[9px] text-slate-400">⏳</span>
+                      <span v-else-if="msgStatus(msg) === 'sending'" class="text-[11px] text-slate-400">⏳</span>
                     </template>
 
                     <!-- Group: seen by count -->
@@ -592,7 +592,7 @@ onUnmounted(() => {
           <div v-if="attachmentFile" class="flex items-center gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2 shrink-0">
             <PaperClipIcon class="h-4 w-4 text-slate-400 shrink-0" />
             <span class="truncate text-xs text-slate-600">{{ attachmentFile.name }}</span>
-            <span class="shrink-0 text-[10px] text-slate-400">{{ formatBytes(attachmentFile.size) }}</span>
+            <span class="shrink-0 text-[11px] text-slate-400">{{ formatBytes(attachmentFile.size) }}</span>
             <div v-if="sendingMessage && uploadProgress > 0" class="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200">
               <div class="h-full bg-indigo-500 transition-all" :style="{ width: uploadProgress + '%' }"></div>
             </div>
@@ -627,7 +627,7 @@ onUnmounted(() => {
                 <PaperAirplaneIcon class="h-4 w-4" />
               </button>
             </div>
-            <p class="mt-1 pb-1 text-[10px] text-slate-400">Enter to send · Shift+Enter for new line</p>
+            <p class="mt-1 pb-1 text-[11px] text-slate-400">Enter to send · Shift+Enter for new line</p>
           </div>
         </template>
       </div>

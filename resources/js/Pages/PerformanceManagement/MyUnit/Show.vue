@@ -212,7 +212,7 @@ const isAtRatedStage     = computed(() => ["Submitted for Rating", ...PMT_STAGES
 <template>
   <Head :title="`IPCR – ${employee.name}`" />
   <AdminLayout :title="`My Unit – ${employee.name}`">
-    <div class="space-y-4">
+    <div class="space-y-6">
 
       <AppBreadcrumb :items="breadcrumbItems" />
 
@@ -483,7 +483,7 @@ const isAtRatedStage     = computed(() => ["Submitted for Rating", ...PMT_STAGES
           <AppInput v-model="form.efficiency" label="E (1–5)" type="number" min="1" max="5" step="1" />
           <AppInput v-model="form.timeliness" label="T (1–5)" type="number" min="1" max="5" step="1" />
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Avg</label>
+            <label class="app-label">Avg</label>
             <div class="rounded-lg border border-slate-200 px-2 py-2 text-sm bg-slate-50 text-indigo-700 font-semibold text-center">{{ liveAverage }}</div>
           </div>
         </div>
@@ -500,7 +500,7 @@ const isAtRatedStage     = computed(() => ["Submitted for Rating", ...PMT_STAGES
     <AppModal :show="!!accViewerPlan" size="xl" @close="closeAccViewer">
       <template #header>
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-slate-800">Accomplishments</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">Accomplishments</h2>
           <p class="text-xs text-slate-500 mt-0.5 line-clamp-2">{{ accViewerPlan?.success_indicator }}</p>
         </div>
       </template>

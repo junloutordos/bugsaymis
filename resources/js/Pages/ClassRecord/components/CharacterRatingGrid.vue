@@ -197,7 +197,7 @@ const ratingCls = (code) => ({
 
   <div v-else class="space-y-4">
     <!-- Header: progress + actions -->
-    <div class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex flex-col gap-4 rounded-xl ring-1 ring-slate-200/70 bg-white p-4 lg:flex-row lg:items-center lg:justify-between shadow-sm">
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
           <h3 class="text-sm font-semibold text-slate-800">Character Rating · Quarter {{ quarterNumber }}</h3>
@@ -278,12 +278,12 @@ const ratingCls = (code) => ({
     <!-- Rating grid -->
     <div v-else-if="isRater" class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
       <table class="min-w-full border-collapse text-xs">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="sticky left-0 z-10 w-10 border-r border-slate-100 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">#</th>
             <th class="sticky left-10 z-10 min-w-[180px] border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Scholar</th>
             <th v-for="t in traits" :key="t.code" class="border-r border-slate-100 px-2 py-2.5 text-center" :title="TRAIT_HELP[t.code]">
-              <span class="block text-[10px] font-bold text-slate-400">{{ t.code }}</span>
+              <span class="block text-[11px] font-bold text-slate-400">{{ t.code }}</span>
               <span class="block max-w-[104px] text-[11px] font-semibold leading-tight text-slate-600">{{ t.name }}</span>
             </th>
             <th class="w-20 px-2 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500" />

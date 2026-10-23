@@ -1,7 +1,7 @@
 <template>
   <Head title="Online Time Punches" />
   <AdminLayout title="Online Time Punches">
-    <div class="max-w-2xl mx-auto space-y-5">
+    <div class="max-w-2xl mx-auto space-y-6">
 
       <AppPageHeader title="Online Time Punches" subtitle="Face-verified time in/out for today." />
 

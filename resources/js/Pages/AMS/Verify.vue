@@ -20,7 +20,7 @@ function formatDate(d) {
   <Head title="Certificate Verification" />
 
   <div class="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-100 flex items-center justify-center p-6">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-8 text-center">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-8 text-center">
 
       <div class="flex justify-center mb-5">
         <div class="w-16 h-16 rounded-full bg-success-100 flex items-center justify-center">

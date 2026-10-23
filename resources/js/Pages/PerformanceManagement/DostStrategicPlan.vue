@@ -62,7 +62,7 @@ const inputClass =
 <template>
   <Head title="DOST Strategic Plan" />
   <AdminLayout title="DOST Strategic Plan">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         title="DOST Strategic Plan"
         subtitle="Manage Pillar, Strategy, and Sub-Strategy alignment, tagged to PSHS Programs."
@@ -87,7 +87,7 @@ const inputClass =
         <div
           v-for="pillar in pillars"
           :key="pillar.id"
-          class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden"
+          class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden"
         >
           <div
             class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50"
@@ -180,9 +180,9 @@ const inputClass =
 
       <!-- Pillar Modal -->
       <div v-if="showPillarModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-base font-semibold text-slate-800">
+            <h2 class="font-heading text-base font-semibold text-slate-900">
               {{ pillarModalMode === "create" ? "New Pillar" : "Edit Pillar" }}
             </h2>
             <AppIconButton label="Close" @click="closePillarModal"><XMarkIcon class="w-4 h-4" /></AppIconButton>
@@ -190,15 +190,15 @@ const inputClass =
           <form @submit.prevent="submitPillar">
             <div class="px-6 py-5 space-y-4">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Pillar Name</label>
+                <label class="app-label">Pillar Name</label>
                 <input v-model="pillarForm.name" type="text" :class="inputClass" required />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Outcome Statement</label>
+                <label class="app-label">Outcome Statement</label>
                 <textarea v-model="pillarForm.outcome_statement" rows="3" :class="inputClass" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">PSHS Program(s)</label>
+                <label class="app-label">PSHS Program(s)</label>
                 <Multiselect
                   v-model="pillarForm.agency_outcomes"
                   :options="agencyOutcomes"
@@ -220,9 +220,9 @@ const inputClass =
 
       <!-- Strategy Modal -->
       <div v-if="showStrategyModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-base font-semibold text-slate-800">
+            <h2 class="font-heading text-base font-semibold text-slate-900">
               {{ strategyModalMode === "create" ? "New Strategy" : "Edit Strategy" }}
             </h2>
             <AppIconButton label="Close" @click="closeStrategyModal"><XMarkIcon class="w-4 h-4" /></AppIconButton>
@@ -230,14 +230,14 @@ const inputClass =
           <form @submit.prevent="submitStrategy">
             <div class="px-6 py-5 space-y-4">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Pillar</label>
+                <label class="app-label">Pillar</label>
                 <select v-model="strategyForm.dost_pillar_id" :class="inputClass" required>
                   <option :value="null" disabled>Select a pillar</option>
                   <option v-for="pillar in pillars" :key="pillar.id" :value="pillar.id">{{ pillar.name }}</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">PSHS Program(s)</label>
+                <label class="app-label">PSHS Program(s)</label>
                 <Multiselect
                   v-model="strategyForm.agency_outcomes"
                   :options="agencyOutcomes"
@@ -249,7 +249,7 @@ const inputClass =
                 />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Strategy Name</label>
+                <label class="app-label">Strategy Name</label>
                 <input v-model="strategyForm.name" type="text" :class="inputClass" required />
               </div>
             </div>
@@ -263,9 +263,9 @@ const inputClass =
 
       <!-- Sub-Strategy Modal -->
       <div v-if="showSubStrategyModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-base font-semibold text-slate-800">
+            <h2 class="font-heading text-base font-semibold text-slate-900">
               {{ subStrategyModalMode === "create" ? "New Sub-Strategy" : "Edit Sub-Strategy" }}
             </h2>
             <AppIconButton label="Close" @click="closeSubStrategyModal"><XMarkIcon class="w-4 h-4" /></AppIconButton>
@@ -273,7 +273,7 @@ const inputClass =
           <form @submit.prevent="submitSubStrategy">
             <div class="px-6 py-5 space-y-4">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+                <label class="app-label">Description</label>
                 <textarea v-model="subStrategyForm.description" rows="4" :class="inputClass" required />
               </div>
             </div>
@@ -287,9 +287,9 @@ const inputClass =
 
       <!-- New Full Entry chain wizard -->
       <div v-if="showChainWizard" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
-            <h2 class="text-base font-semibold text-slate-800">New Full Entry</h2>
+            <h2 class="font-heading text-base font-semibold text-slate-900">New Full Entry</h2>
             <AppIconButton label="Close" @click="closeChainWizard"><XMarkIcon class="w-4 h-4" /></AppIconButton>
           </div>
           <div class="px-6 py-5">

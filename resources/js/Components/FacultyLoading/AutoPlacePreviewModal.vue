@@ -41,7 +41,7 @@
               <td class="px-3 py-2">
                 <span class="font-semibold text-slate-800">{{ p._subject_code }}</span>
                 <span v-if="p.session_type === 'ilp'"
-                  class="ml-1.5 inline-flex text-[10px] font-bold uppercase bg-violet-100 text-violet-700 rounded px-1.5 py-0.5">ILP</span>
+                  class="ml-1.5 inline-flex text-[11px] font-bold uppercase bg-violet-100 text-violet-700 rounded px-1.5 py-0.5">ILP</span>
               </td>
               <td class="px-3 py-2 text-slate-600">{{ p._section_name }}</td>
               <td class="px-3 py-2 text-slate-600">{{ p._faculty_name }}</td>

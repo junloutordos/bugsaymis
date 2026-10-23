@@ -10,9 +10,9 @@ const fmt = (iso) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'long
 <template>
   <Head title="Filed Records" />
   <AdminLayout title="Filed Records">
-    <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 class="text-xl font-semibold text-slate-900">Filed Records</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Filed Records</h1>
         <p class="mt-1 text-sm text-slate-500">Teacher evaluation packets filed under R-13-CID-206, with the signed copy once attached.</p>
       </div>
 

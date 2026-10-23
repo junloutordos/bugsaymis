@@ -203,7 +203,7 @@ async function handleNewRequest() {
 <template>
   <Head title="Vehicle Requests" />
   <AdminLayout title="Vehicle Requests">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Vehicle Requests">
         <template #actions>
@@ -225,7 +225,7 @@ async function handleNewRequest() {
         <div class="relative flex-1 min-w-[180px] sm:w-64 sm:flex-none">
           <input v-model="searchQuery" type="text" placeholder="Search vehicle requests..."
                  @keydown.enter.prevent="applyFilters"
-                 class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                 class="app-input placeholder-slate-400" />
           <span v-if="isLoading" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">Searching…</span>
         </div>
         <template #actions>
@@ -238,16 +238,16 @@ async function handleNewRequest() {
       <AppTable :is-empty="!filteredRequests.length" :skeleton-cols="visibleColumnCount">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">{{ hasRole('GSU Head') ? 'Requestor' : 'Submitted By' }}</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Purpose</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Vehicle</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date Needed</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Departure</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">ETA</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Driver</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">{{ hasRole('GSU Head') ? 'Requestor' : 'Submitted By' }}</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Purpose</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Vehicle</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date Needed</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Departure</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">ETA</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Driver</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -365,15 +365,15 @@ async function handleNewRequest() {
         <div v-if="assignLoading" class="py-8 text-center text-slate-400 text-sm">Loading drivers...</div>
         <div v-else class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Vehicle (change if needed)</label>
-            <select v-model="selectedVehicleId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+            <label class="app-label">Vehicle (change if needed)</label>
+            <select v-model="selectedVehicleId" class="app-input">
               <option value="">Keep requested vehicle</option>
               <option v-for="v in props.vehicles" :key="v.id" :value="v.id">{{ v.name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Driver</label>
-            <select v-model="selectedDriverId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+            <label class="app-label">Driver</label>
+            <select v-model="selectedDriverId" class="app-input">
               <option value="">Select driver</option>
               <option v-for="d in drivers" :key="d.id" :value="d.id">{{ d.name }}{{ d.position ? ' — ' + d.position : '' }}</option>
             </select>
@@ -391,7 +391,7 @@ async function handleNewRequest() {
       <div class="space-y-4">
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Purpose</label>
+          <label class="app-label">Purpose</label>
           <input v-model="form.purpose" @input="() => validateField('purpose')" type="text"
                  :class="['rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full', fieldErrors.purpose ? 'border-danger-500' : 'border-slate-200']" />
           <p v-if="fieldErrors.purpose" class="text-danger-600 text-xs mt-1">{{ fieldErrors.purpose }}</p>
@@ -399,7 +399,7 @@ async function handleNewRequest() {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Destination</label>
+          <label class="app-label">Destination</label>
           <input v-model="form.destination" @input="() => validateField('destination')" type="text"
                  :class="['rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full', fieldErrors.destination ? 'border-danger-500' : 'border-slate-200']" />
           <p v-if="fieldErrors.destination" class="text-danger-600 text-xs mt-1">{{ fieldErrors.destination }}</p>
@@ -408,13 +408,13 @@ async function handleNewRequest() {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Time of Departure</label>
+            <label class="app-label">Time of Departure</label>
             <input v-model="form.time_of_departure" @input="() => validateField('time_of_departure')" type="time"
                    :class="['rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full', fieldErrors.time_of_departure ? 'border-danger-500' : 'border-slate-200']" />
             <p v-if="fieldErrors.time_of_departure" class="text-danger-600 text-xs mt-1">{{ fieldErrors.time_of_departure }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Estimated Time of Arrival</label>
+            <label class="app-label">Estimated Time of Arrival</label>
             <input v-model="form.eta" @input="() => validateField('eta')" type="time"
                    :class="['rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full', fieldErrors.eta ? 'border-danger-500' : 'border-slate-200']" />
             <p v-if="fieldErrors.eta" class="text-danger-600 text-xs mt-1">{{ fieldErrors.eta }}</p>
@@ -422,7 +422,7 @@ async function handleNewRequest() {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Date(s) Needed</label>
+          <label class="app-label">Date(s) Needed</label>
           <div class="mt-1 flex flex-col sm:flex-row sm:items-start gap-2">
             <input v-model="dateInput" type="date"
                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
@@ -439,7 +439,7 @@ async function handleNewRequest() {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Vehicle Type</label>
+          <label class="app-label">Vehicle Type</label>
           <select v-model="form.vehicle_type" @change="() => validateField('vehicle_type')"
                   :class="['rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full', fieldErrors.vehicle_type ? 'border-danger-500' : 'border-slate-200']">
             <option value="">Select vehicle</option>
@@ -449,7 +449,7 @@ async function handleNewRequest() {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Division Chief (Approver)</label>
+          <label class="app-label">Division Chief (Approver)</label>
           <select v-model="form.division_chief_id" @change="() => validateField('division_chief_id')"
                   :class="['rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full', fieldErrors.division_chief_id ? 'border-danger-500' : 'border-slate-200']">
             <option value="">Select division chief</option>
@@ -459,7 +459,7 @@ async function handleNewRequest() {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Passengers</label>
+          <label class="app-label">Passengers</label>
           <input v-model.number="form.passengers" @input="() => validateField('passengers')" type="number" min="1"
                  :class="['rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-24', fieldErrors.passengers ? 'border-danger-500' : 'border-slate-200']" />
           <p v-if="fieldErrors.passengers" class="text-danger-600 text-xs mt-1">{{ fieldErrors.passengers }}</p>

@@ -16,7 +16,7 @@
       <!-- ── Current Active Schedule ──────────────────────────────────────── -->
       <AppCard :padded="false">
         <template #header>
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
             <ClockIcon class="h-4 w-4 text-indigo-500" /> Current Active Schedule
           </h2>
         </template>
@@ -47,7 +47,7 @@
                   </AppBadge>
                 </div>
                 <p class="text-xs text-slate-500 font-mono mt-0.5">{{ entry.time_in }} – {{ entry.time_out }}</p>
-                <p v-if="entry.lunch_start && entry.lunch_end" class="text-[10px] text-slate-400 font-mono mt-0.5">
+                <p v-if="entry.lunch_start && entry.lunch_end" class="text-[11px] text-slate-400 font-mono mt-0.5">
                   Lunch: {{ entry.lunch_start }} – {{ entry.lunch_end }}
                 </p>
               </div>
@@ -78,7 +78,7 @@
                 </AppBadge>
               </div>
               <p class="text-xs text-warning-700 font-mono mt-0.5">{{ entry.time_in }} – {{ entry.time_out }}</p>
-              <p v-if="entry.lunch_start && entry.lunch_end" class="text-[10px] text-warning-600 font-mono mt-0.5">
+              <p v-if="entry.lunch_start && entry.lunch_end" class="text-[11px] text-warning-600 font-mono mt-0.5">
                 Lunch: {{ entry.lunch_start }} – {{ entry.lunch_end }}
               </p>
             </div>
@@ -95,7 +95,7 @@
       <AppCard :padded="false" :class="pendingSubmission ? 'opacity-60 pointer-events-none' : ''">
         <template #header>
           <div>
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               <PlusCircleIcon class="h-4 w-4 text-indigo-500" />
               {{ pendingSubmission ? 'Submit New Schedule (cancel pending first)' : 'Submit New Schedule Request' }}
             </h2>
@@ -107,9 +107,9 @@
 
           <!-- Preset picker -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Load from Preset (optional)</label>
+            <label class="app-label">Load from Preset (optional)</label>
             <select v-model="selectedPresetId" @change="loadPreset"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              class="app-input">
               <option value="">— Select a preset to pre-fill times —</option>
               <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
@@ -117,9 +117,9 @@
 
           <!-- Schedule name -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Schedule Name <span class="text-danger-600">*</span></label>
+            <label class="app-label">Schedule Name <span class="text-danger-600">*</span></label>
             <input v-model="submitForm.name" type="text" placeholder="e.g. My Flex Schedule"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+              class="app-input" />
             <p v-if="submitForm.errors.name" class="text-danger-600 text-xs mt-1">{{ submitForm.errors.name }}</p>
           </div>
 
@@ -185,15 +185,15 @@
           <!-- Effective date + remarks -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Effective Date <span class="text-danger-600">*</span></label>
+              <label class="app-label">Effective Date <span class="text-danger-600">*</span></label>
               <input v-model="submitForm.effective_date" type="date" :min="today"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                class="app-input" />
               <p v-if="submitForm.errors.effective_date" class="text-danger-600 text-xs mt-1">{{ submitForm.errors.effective_date }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Remarks (optional)</label>
+              <label class="app-label">Remarks (optional)</label>
               <input v-model="submitForm.remarks" type="text" placeholder="e.g. Shifting to hybrid arrangement"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                class="app-input" />
             </div>
           </div>
 
@@ -211,7 +211,7 @@
       <!-- ── Schedule History ────────────────────────────────────────────── -->
       <AppCard v-if="history.length" :padded="false">
         <template #header>
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
             <DocumentTextIcon class="h-4 w-4 text-indigo-500" /> Past Submissions
           </h2>
         </template>

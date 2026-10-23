@@ -65,7 +65,7 @@ const showShortcuts = computed(() => !search.value && category.value === 'all')
         </section>
       </template>
 
-      <div v-if="!grouped.length" class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div v-if="!grouped.length" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <EmptyState v-if="!reports.length" title="No reports available yet" subtitle="Your account has no report categories assigned. Ask an administrator for access." />
         <EmptyState v-else title="No reports match" subtitle="Try a different search or category." />
       </div>
@@ -74,7 +74,7 @@ const showShortcuts = computed(() => !search.value && category.value === 'all')
         <h2 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ c.label }}</h2>
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <Link v-for="r in c.items" :key="r.key" :href="route('reports.show', r.key)"
-            class="group rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-indigo-300">
+            class="group rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-indigo-300">
             <div class="flex items-start gap-3">
               <span class="rounded-lg bg-indigo-50 p-2 text-indigo-600"><ChartBarIcon class="h-5 w-5" /></span>
               <div>

@@ -176,7 +176,7 @@ function viewRecord(row) {
       </section>
 
       <!-- Drill-down table -->
-      <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 class="font-heading text-sm font-semibold text-slate-900">Coverage by Teaching Assignment</h2>
           <div class="flex flex-wrap items-center gap-2">
@@ -198,12 +198,12 @@ function viewRecord(row) {
         <AppTable :is-empty="!filtered.length" :skeleton-cols="6">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Teacher</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Subject</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Section</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Quarters</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider" title="CIM 4.6 Character Rating completed by the teacher">Character</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Section</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Quarters</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider" title="CIM 4.6 Character Rating completed by the teacher">Character</th>
               <th class="px-4 py-3"></th>
             </tr>
           </template>

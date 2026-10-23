@@ -1,14 +1,14 @@
 <template>
   <Head :title="`Payroll — ${run.control_no}`" />
   <AdminLayout :title="`Payroll Run ${run.control_no}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Run Header Card -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-5">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div class="space-y-1">
             <div class="flex items-center gap-3">
-              <h1 class="text-lg font-semibold text-slate-800">{{ run.control_no }}</h1>
+              <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ run.control_no }}</h1>
               <AppBadge :color="runStatusColor(run.status)">{{ run.status.replace('_', ' ') }}</AppBadge>
             </div>
             <p class="text-sm text-slate-500">
@@ -96,15 +96,15 @@
 
       <!-- Summary Strip -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
           <p class="text-xs text-slate-500 font-medium uppercase">Employees</p>
           <p class="text-2xl font-bold text-slate-800 mt-1">{{ run.employee_count }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
           <p class="text-xs text-slate-500 font-medium uppercase">Gross Pay</p>
           <p class="text-lg font-bold text-slate-800 mt-1">{{ fmt(run.total_gross) }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
           <p class="text-xs text-slate-500 font-medium uppercase">Deductions</p>
           <p class="text-lg font-bold text-danger-600 mt-1">{{ fmt(run.total_deductions) }}</p>
         </div>
@@ -117,22 +117,22 @@
       <!-- Records Table -->
       <div>
         <div class="px-1 pb-3 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-700">Employee Records</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">Employee Records</h2>
           <span class="text-xs text-slate-400">{{ records.total }} records</span>
         </div>
         <AppTable :is-empty="!records.data?.length" :skeleton-cols="10">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">SG / Step</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Monthly Salary</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Basic Pay</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Gross Pay</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Deductions</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">WHT</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Net Pay</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Details</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">SG / Step</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Monthly Salary</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Basic Pay</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Gross Pay</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Deductions</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">WHT</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Net Pay</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Details</th>
             </tr>
           </template>
 
@@ -216,7 +216,7 @@
       </div>
 
       <div v-if="breakdown.record?.allowances?.length" class="mb-4">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Allowances</p>
+        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Allowances</p>
         <div v-for="a in breakdown.record.allowances" :key="a.id" class="flex justify-between text-sm py-0.5">
           <span class="text-slate-600">{{ a.allowance_type?.name }}</span>
           <span class="text-success-600 font-medium">+{{ fmt(a.amount) }}</span>
@@ -228,7 +228,7 @@
       </div>
 
       <div v-if="breakdown.record?.deductions?.length" class="mb-4">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Deductions</p>
+        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Deductions</p>
         <div v-for="d in breakdown.record.deductions" :key="d.id" class="flex justify-between text-sm py-0.5">
           <span class="text-slate-600">{{ d.allowance_type?.name }}</span>
           <span class="text-danger-600 font-medium">-{{ fmt(d.amount) }}</span>

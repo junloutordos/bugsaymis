@@ -1389,7 +1389,7 @@ async function saveQuarterOption() {
       </div>
 
       <!-- Quarter tabs -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <!-- Quarter tab bar -->
         <div class="flex border-b border-slate-100">
           <button v-for="q in [1,2,3,4]" :key="q"
@@ -1611,7 +1611,7 @@ async function saveQuarterOption() {
                           <option :value="true">Graded</option>
                           <option :value="false">Non-graded</option>
                         </select>
-                        <span v-if="isMajorRow(row)" class="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold uppercase tracking-wide">Major</span>
+                        <span v-if="isMajorRow(row)" class="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">Major</span>
                       </td>
                       <td class="px-4 py-2">
                         <div v-if="row.activity_dates?.length" class="mb-1.5 flex flex-wrap gap-1">
@@ -1621,7 +1621,7 @@ async function saveQuarterOption() {
                             :title="isWatLocked(date) ? WAT_LOCK_REASON : undefined">
                             <LockClosedIcon v-if="isWatLocked(date)" class="h-3 w-3 text-slate-400" />
                             {{ date }}
-                            <span v-if="dateIndex === 0" class="text-[9px] font-semibold uppercase text-indigo-400">Primary</span>
+                            <span v-if="dateIndex === 0" class="text-[11px] font-semibold uppercase text-indigo-400">Primary</span>
                             <button v-if="!isLocked && !isReadOnly && canEditCategory(cat)" type="button"
                               class="text-indigo-400 hover:text-red-500" title="Remove this date"
                               @click="removeActivityDate(row, date)">
@@ -1633,7 +1633,7 @@ async function saveQuarterOption() {
                           :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
                           :disabled-weekdays="disabledWeekdaysForCategory(cat)"
                           @change="onDateChange(row)" />
-                        <p class="mt-1 text-[10px] text-slate-400">Choose another date to add it to the same assessment.</p>
+                        <p class="mt-1 text-[11px] text-slate-400">Choose another date to add it to the same assessment.</p>
                         <p v-if="row._dateWarning" class="text-red-500 text-[11px] mt-1">{{ row._dateWarning }}</p>
                       </td>
                       <td class="px-4 py-2">
@@ -1646,7 +1646,7 @@ async function saveQuarterOption() {
                       </td>
                       <td v-if="!isLocked && !isReadOnly && canEditCategory(cat)" class="px-2 py-2 text-center">
                         <span v-if="row._pendingDeletion"
-                          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap cursor-pointer"
+                          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap cursor-pointer"
                           title="Awaiting Assistant CID Chief for Academic Affairs approval"
                           @click="removeAssessmentRow(cat.id, rIdx)">
                           <ClockIcon class="h-3 w-3" /> Deletion Requested
@@ -1760,9 +1760,9 @@ async function saveQuarterOption() {
     size="md" @close="showCopyFromRecordModal = false">
     <div class="space-y-3">
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Source Class Record</label>
+        <label class="app-label">Source Class Record</label>
         <select v-model="copyFromRecordId"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          class="app-input">
           <option :value="null" disabled>Select section…</option>
           <option v-for="r in sameSubjectRecords" :key="r.id" :value="r.id">
             {{ r.year_level_section }} ({{ r.school_year }})
@@ -1770,9 +1770,9 @@ async function saveQuarterOption() {
         </select>
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Copy from Quarter</label>
+        <label class="app-label">Copy from Quarter</label>
         <select v-model="copyFromRecordQ"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          class="app-input">
           <option v-for="n in 4" :key="n" :value="n">Quarter {{ n }}</option>
         </select>
       </div>
@@ -1798,10 +1798,10 @@ async function saveQuarterOption() {
         Only this implementation date will be removed. The assessment and its scores will remain.
       </p>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Reason for Deletion <span class="text-danger-500">*</span></label>
+        <label class="app-label">Reason for Deletion <span class="text-danger-500">*</span></label>
         <textarea v-model="requestDeletionReason" rows="3" maxlength="1000"
           placeholder="Why does this assessment need to be removed?"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          class="app-input"></textarea>
       </div>
     </div>
     <template #footer>
@@ -1862,18 +1862,18 @@ async function saveQuarterOption() {
       </p>
       <template v-else>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Subject</label>
+          <label class="app-label">Subject</label>
           <select v-model="selectedCoTeacherSubjectId"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option :value="null" disabled>Select subject…</option>
             <option v-for="s in coTeacherCandidates.subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Teacher</label>
+          <label class="app-label">Teacher</label>
           <select v-model="selectedCoTeacherUserId"
             :disabled="!selectedCoTeacherSubjectId"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option :value="null" disabled>Select teacher…</option>
             <option v-for="t in coTeacherCandidates.teachers_by_subject[selectedCoTeacherSubjectId] ?? []" :key="t.id" :value="t.id">
               {{ t.name }}
@@ -1900,7 +1900,7 @@ async function saveQuarterOption() {
     size="md" @close="showChangeGradingOptionModal = false">
     <div class="space-y-3">
       <select v-model="changeGradingOptionId"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        class="app-input">
         <option v-for="opt in gradingOptions" :key="opt.id" :value="opt.id">
           {{ opt.name }}{{ opt.owner_designation ? ` (${opt.owner_designation.name.replace(/^Academic Unit Head\s*-\s*/i, '')})` : '' }}
         </option>
@@ -1924,7 +1924,7 @@ async function saveQuarterOption() {
     size="md" @close="showQuarterOptionModal = false">
     <div class="space-y-3">
       <select v-model="quarterOptionId"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        class="app-input">
         <option v-for="opt in applicableGradingOptions" :key="opt.id" :value="opt.id">
           {{ opt.name }}{{ opt.owner_designation ? ` (${opt.owner_designation.name.replace(/^Academic Unit Head\s*-\s*/i, '')})` : '' }}
         </option>

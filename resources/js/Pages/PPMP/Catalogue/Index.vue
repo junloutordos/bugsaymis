@@ -70,7 +70,7 @@ const filtered = computed(() => {
 <template>
     <Head title="PS-DBM Catalogue — Part I" />
     <AdminLayout title="PS-DBM Catalogue (Part I)">
-      <div class="space-y-5">
+      <div class="space-y-6">
 
         <AppPageHeader title="PS-DBM Catalogue (Part I)"
                         subtitle="Upload and browse the official PS-DBM APP-CSE price list used for PPMP costing." />
@@ -95,7 +95,7 @@ const filtered = computed(() => {
             </p>
             <div class="flex flex-wrap items-end gap-3">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Fiscal Year</label>
+                    <label class="app-label">Fiscal Year</label>
                     <select v-model="uploadYear" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         <option v-for="y in availableYears" :key="y" :value="y">{{ y }}</option>
                         <option :value="new Date().getFullYear() + 1">{{ new Date().getFullYear() + 1 }}</option>
@@ -113,7 +113,7 @@ const filtered = computed(() => {
 
         <!-- Catalogue header + filters -->
         <div class="flex flex-wrap items-center gap-3">
-            <h3 class="text-sm font-semibold text-slate-700">FY {{ fiscalYear }} Catalogue</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">FY {{ fiscalYear }} Catalogue</h3>
             <AppBadge color="indigo">Part I: {{ part1Count }}</AppBadge>
             <AppBadge color="green">Part II: {{ part2Count }}</AppBadge>
         </div>

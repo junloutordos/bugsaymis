@@ -118,7 +118,7 @@ function openSpecs(eq) {
 <template>
   <Head :title="`${room.name} — Computer Laboratory`" />
   <AdminLayout :title="room.name">
-    <div class="space-y-4">
+    <div class="space-y-6">
       <AppButton as="link" variant="ghost" size="sm" :href="route('computer-labs.index')">
         <ArrowLeftIcon class="w-4 h-4" /> Back to Computer Laboratories
       </AppButton>
@@ -136,7 +136,7 @@ function openSpecs(eq) {
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        <div class="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="lg:col-span-3 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
           <div
             v-for="r in rows"
             :key="r"
@@ -159,20 +159,20 @@ function openSpecs(eq) {
                   class="flex flex-col items-center"
                 >
                   <ComputerDesktopIcon class="w-6 h-6" />
-                  <div class="text-[10px] font-medium mt-1 truncate max-w-full px-1">{{ cellMap[`${r}-${c}`].property_no || cellMap[`${r}-${c}`].serial_no }}</div>
+                  <div class="text-[11px] font-medium mt-1 truncate max-w-full px-1">{{ cellMap[`${r}-${c}`].property_no || cellMap[`${r}-${c}`].serial_no }}</div>
                 </div>
               </template>
-              <span v-else class="text-[10px]">R{{ r }}C{{ c }}</span>
+              <span v-else class="text-[11px]">R{{ r }}C{{ c }}</span>
             </div>
           </div>
         </div>
 
         <div
-          class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:sticky lg:top-4 self-start"
+          class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 lg:sticky lg:top-4 self-start"
           @dragover.prevent
           @drop="onDropTray"
         >
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">
             Unassigned ({{ unassigned.length }})
           </div>
           <p v-if="canManage" class="text-[11px] text-slate-400 mb-3">Drag a unit onto the grid to place it, or drag a placed unit back here to unassign it.</p>

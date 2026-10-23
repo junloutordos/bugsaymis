@@ -110,7 +110,7 @@ function statusBadgeColor(status) {
   <Head title="Student Clearance" />
 
   <AdminLayout title="Student Clearance">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Student Year-End Clearance" subtitle="Registrar">
         <template #actions>
@@ -155,7 +155,7 @@ function statusBadgeColor(status) {
         <AppCard>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 class="text-sm font-semibold text-slate-900">Active records</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">Active records</h2>
               <p class="mt-1 text-sm text-slate-500">{{ period?.title ?? 'Select a clearance period' }}</p>
             </div>
             <AppSelect v-model="selectedPeriodId" :show-blank="false">
@@ -193,7 +193,7 @@ function statusBadgeColor(status) {
         <template #header>
           <div class="flex items-center gap-2">
             <Cog6ToothIcon class="h-5 w-5 text-slate-400" />
-            <h2 class="text-sm font-semibold text-slate-900">Requirement signatories</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900">Requirement signatories</h2>
           </div>
         </template>
 

@@ -209,13 +209,13 @@ async function submit() {
 <template>
   <Head title="Upload Payroll — Cashier" />
   <AdminLayout title="Upload Payroll">
-    <div class="max-w-2xl mx-auto space-y-5">
+    <div class="max-w-2xl mx-auto space-y-6">
 
       <!-- Shared header card -->
       <AppCard>
         <div class="space-y-5">
         <div>
-          <h2 class="text-base font-semibold text-slate-800">Upload Payroll CSV</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">Upload Payroll CSV</h2>
           <p class="text-sm text-slate-500 mt-1">Select disbursement type(s), then upload the CSV file(s). Non-monthly types support multiple months (accumulated release).</p>
         </div>
 
@@ -288,7 +288,7 @@ async function submit() {
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">CSV File <span class="text-red-500">*</span></label>
+              <label class="app-label">CSV File <span class="text-red-500">*</span></label>
               <input type="file" accept=".csv" @change="(e) => onFileChange(e, type)"
                      class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800
                             file:mr-3 file:rounded file:border-0 file:bg-indigo-50 file:text-indigo-700 file:text-xs file:font-medium" />
@@ -331,7 +331,7 @@ async function submit() {
                 <!-- Month & Year pickers -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Month <span class="text-red-500">*</span></label>
+                    <label class="app-label">Month <span class="text-red-500">*</span></label>
                     <select v-model="entry.periodMonth"
                             class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                       <option value="">— Select —</option>
@@ -339,15 +339,15 @@ async function submit() {
                     </select>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Year <span class="text-red-500">*</span></label>
+                    <label class="app-label">Year <span class="text-red-500">*</span></label>
                     <input v-model.number="entry.periodYear" type="number" min="2020" max="2040" placeholder="e.g. 2026"
-                           class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                           class="app-input" />
                   </div>
                 </div>
 
                 <!-- CSV file -->
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">CSV File <span class="text-red-500">*</span></label>
+                  <label class="app-label">CSV File <span class="text-red-500">*</span></label>
                   <input type="file" accept=".csv" @change="(e) => onEntryFileChange(e, type, ei)"
                          class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800
                                 file:mr-3 file:rounded file:border-0 file:bg-indigo-50 file:text-indigo-700 file:text-xs file:font-medium" />

@@ -1,7 +1,7 @@
 <template>
   <Head title="My DTR" />
   <AdminLayout title="My DTR">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Employee Header -->
       <AppCard>
@@ -11,7 +11,7 @@
               {{ initials(employee.name) }}
             </div>
             <div>
-              <h1 class="text-lg font-semibold text-slate-800">{{ employee.name }}</h1>
+              <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ employee.name }}</h1>
               <p class="text-sm text-slate-500">
                 {{ employee.position || 'No position' }}
                 <span v-if="employee.badge_id" class="ml-1 text-slate-400">· Badge {{ employee.badge_id }}</span>
@@ -43,13 +43,13 @@
             </AppButton>
             <div v-if="isCos" class="flex flex-wrap items-end gap-2 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2">
               <div>
-                <label class="block text-[10px] font-semibold uppercase tracking-wide text-amber-700">Checklist from</label>
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-amber-700">Checklist from</label>
                 <input v-model="cosDateFrom" type="date"
                   class="mt-1 border border-amber-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
                   title="Checklist date from" />
               </div>
               <div>
-                <label class="block text-[10px] font-semibold uppercase tracking-wide text-amber-700">Checklist to</label>
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-amber-700">Checklist to</label>
                 <input v-model="cosDateTo" type="date"
                   class="mt-1 border border-amber-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
                   title="Checklist date to" />
@@ -116,43 +116,43 @@
       <!-- Summary Stats -->
       <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
         <div class="bg-emerald-50 rounded-xl border border-emerald-100 p-3 text-center">
-          <p class="text-[10px] text-emerald-600 font-semibold uppercase tracking-wide">Present</p>
+          <p class="text-[11px] text-emerald-600 font-semibold uppercase tracking-wide">Present</p>
           <p class="text-xl font-bold text-emerald-700 mt-0.5">{{ summary.present }}</p>
         </div>
         <div class="bg-red-50 rounded-xl border border-red-100 p-3 text-center">
-          <p class="text-[10px] text-red-500 font-semibold uppercase tracking-wide">Absent</p>
+          <p class="text-[11px] text-red-500 font-semibold uppercase tracking-wide">Absent</p>
           <p class="text-xl font-bold text-red-600 mt-0.5">{{ summary.absent }}</p>
         </div>
         <div class="bg-amber-50 rounded-xl border border-amber-100 p-3 text-center">
-          <p class="text-[10px] text-amber-600 font-semibold uppercase tracking-wide">Half Day</p>
+          <p class="text-[11px] text-amber-600 font-semibold uppercase tracking-wide">Half Day</p>
           <p class="text-xl font-bold text-amber-700 mt-0.5">{{ summary.half_day }}</p>
         </div>
         <div class="bg-blue-50 rounded-xl border border-blue-100 p-3 text-center">
-          <p class="text-[10px] text-blue-600 font-semibold uppercase tracking-wide">On Leave</p>
+          <p class="text-[11px] text-blue-600 font-semibold uppercase tracking-wide">On Leave</p>
           <p class="text-xl font-bold text-blue-700 mt-0.5">{{ summary.on_leave }}</p>
         </div>
         <div class="bg-violet-50 rounded-xl border border-violet-100 p-3 text-center">
-          <p class="text-[10px] text-violet-600 font-semibold uppercase tracking-wide">Holiday</p>
+          <p class="text-[11px] text-violet-600 font-semibold uppercase tracking-wide">Holiday</p>
           <p class="text-xl font-bold text-violet-700 mt-0.5">{{ summary.holiday }}</p>
         </div>
         <div class="bg-rose-50 rounded-xl border border-rose-100 p-3 text-center">
-          <p class="text-[10px] text-rose-600 font-semibold uppercase tracking-wide">WFH</p>
+          <p class="text-[11px] text-rose-600 font-semibold uppercase tracking-wide">WFH</p>
           <p class="text-xl font-bold text-rose-700 mt-0.5">{{ summary.wfh ?? 0 }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
-          <p class="text-[10px] text-slate-500 font-semibold uppercase tracking-wide">Total Hrs</p>
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
+          <p class="text-[11px] text-slate-500 font-semibold uppercase tracking-wide">Total Hrs</p>
           <p class="text-xl font-bold text-slate-800 mt-0.5">{{ summary.total_hours }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
-          <p class="text-[10px] text-amber-500 font-semibold uppercase tracking-wide">Late (m)</p>
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
+          <p class="text-[11px] text-amber-500 font-semibold uppercase tracking-wide">Late (m)</p>
           <p class="text-xl font-bold text-amber-600 mt-0.5">{{ summary.total_late }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
-          <p class="text-[10px] text-orange-500 font-semibold uppercase tracking-wide">Undertime</p>
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
+          <p class="text-[11px] text-orange-500 font-semibold uppercase tracking-wide">Undertime</p>
           <p class="text-xl font-bold text-orange-600 mt-0.5">{{ summary.total_ut }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
-          <p class="text-[10px] text-emerald-500 font-semibold uppercase tracking-wide">Overtime</p>
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-3 text-center">
+          <p class="text-[11px] text-emerald-500 font-semibold uppercase tracking-wide">Overtime</p>
           <p class="text-xl font-bold text-emerald-600 mt-0.5">{{ summary.total_ot }}</p>
         </div>
       </div>
@@ -160,7 +160,7 @@
       <!-- Calendar Grid -->
       <AppCard :padded="false">
        <div class="p-4">
-        <h2 class="text-sm font-semibold text-slate-700 mb-3">{{ monthLabel }}</h2>
+        <h2 class="font-heading text-sm font-semibold text-slate-900 mb-3">{{ monthLabel }}</h2>
         <div class="grid grid-cols-7 mb-1">
           <div v-for="d in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']" :key="d"
                class="text-center text-[11px] font-semibold text-slate-400 py-1.5">{{ d }}</div>
@@ -177,7 +177,7 @@
               <span v-if="cell.isToday" class="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-indigo-500 align-middle"></span>
             </span>
             <template v-if="cell.record">
-              <div class="font-mono text-[9px] text-slate-500 leading-[1.4] space-y-px flex-1">
+              <div class="font-mono text-[11px] text-slate-500 leading-[1.4] space-y-px flex-1">
                 <!-- AM In -->
                 <div v-if="cell.record.time_in_am || cell.record.penned_time_in_am || cell.wfhIn" class="flex gap-1">
                   <span class="text-slate-400">in</span>
@@ -207,12 +207,12 @@
                   </span>
                 </div>
                 <!-- Leave / Gate Pass label -->
-                <div v-if="cellSpecialLabel(cell)" class="text-red-500 font-bold text-[9px]">
+                <div v-if="cellSpecialLabel(cell)" class="text-red-500 font-bold text-[11px]">
                   {{ cellSpecialLabel(cell) }}
                 </div>
               </div>
               <div v-if="cell.schedIn || cell.schedOut"
-                class="font-mono text-[8px] text-indigo-400 leading-tight border-t border-indigo-100 mt-0.5 pt-0.5 text-center">
+                class="font-mono text-[11px] text-indigo-400 leading-tight border-t border-indigo-100 mt-0.5 pt-0.5 text-center">
                 {{ fmtTime(cell.schedIn) }}{{ cell.schedIn && cell.schedOut ? '–' : '' }}{{ fmtTime(cell.schedOut) }}
               </div>
               <div :class="[statusBadge(cell.record.attendance_status), 'mt-1 text-center rounded text-[8px] font-bold py-0.5 px-1 uppercase tracking-wide']">
@@ -232,19 +232,19 @@
             </template>
             <!-- WFH-only cell (no DTR record but WFH data exists) -->
             <template v-else-if="wfhByDate[cell.date]">
-              <div class="font-mono text-[9px] text-red-500 leading-[1.4] space-y-px flex-1">
+              <div class="font-mono text-[11px] text-red-500 leading-[1.4] space-y-px flex-1">
                 <div class="flex gap-1"><span class="text-slate-400">in</span><span>{{ fmtTime(wfhByDate[cell.date].time_in) }}</span></div>
                 <div v-if="wfhByDate[cell.date].break_out" class="flex gap-1"><span class="text-slate-400">out</span><span>{{ fmtTime(wfhByDate[cell.date].break_out) }}</span></div>
                 <div v-if="wfhByDate[cell.date].break_in" class="flex gap-1"><span class="text-slate-400">in</span><span>{{ fmtTime(wfhByDate[cell.date].break_in) }}</span></div>
                 <div class="flex gap-1"><span class="text-slate-400">out</span><span>{{ fmtTime(wfhByDate[cell.date].time_out) }}</span></div>
               </div>
-              <div class="mt-1 text-center rounded text-[8px] font-bold py-0.5 px-1 uppercase tracking-wide bg-indigo-100 text-indigo-700">WFH</div>
+              <div class="mt-1 text-center rounded text-[11px] font-bold py-0.5 px-1 uppercase tracking-wide bg-indigo-100 text-indigo-700">WFH</div>
             </template>
             <template v-else-if="!cell.isWorkDay">
-              <span class="text-[9px] text-slate-300 mt-auto text-center">rest</span>
+              <span class="text-[11px] text-slate-300 mt-auto text-center">rest</span>
             </template>
             <template v-else>
-              <span class="text-[9px] font-bold text-red-300 mt-auto text-center uppercase tracking-wide">absent</span>
+              <span class="text-[11px] font-bold text-red-300 mt-auto text-center uppercase tracking-wide">absent</span>
             </template>
           </div>
         </div>
@@ -254,25 +254,25 @@
       <!-- Detail Table -->
       <AppCard :padded="false">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-700">Detail Records</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">Detail Records</h2>
           <p class="text-xs text-slate-400">Click the pencil icon on any row to submit a penned entry for missing time slots.</p>
         </div>
         <AppTable :card="false" :is-empty="!records.length" :skeleton-cols="14">
           <template #head>
               <tr>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Day</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">AM In</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">AM Out</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">PM In</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">PM Out</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Day</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">AM In</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">AM Out</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">PM In</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">PM Out</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. In</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. Out</th>
-                <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Hrs</th>
+                <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hrs</th>
                 <th class="px-4 py-3 text-right text-xs font-semibold text-amber-500 uppercase tracking-wide">Late</th>
                 <th class="px-4 py-3 text-right text-xs font-semibold text-orange-500 uppercase tracking-wide">UT</th>
                 <th class="px-4 py-3 text-right text-xs font-semibold text-emerald-500 uppercase tracking-wide">OT</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
                 <th class="px-4 py-3"></th>
               </tr>
           </template>
@@ -327,7 +327,7 @@
                     </AppBadge>
                     <!-- Gate pass badge (replaces main status badge) -->
                     <span v-if="gatepassByDate[toDateStr(r.work_date)]"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-600 whitespace-nowrap"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-600 whitespace-nowrap"
                           :title="gatepassTitle(toDateStr(r.work_date))">
                       {{ gatepassByDate[toDateStr(r.work_date)].label }}
                       <span v-if="gatepassByDate[toDateStr(r.work_date)].consumed_minutes > 0"
@@ -337,21 +337,21 @@
                     </span>
                     <!-- WFH badge — only when supplementary (status is not already 'wfh') -->
                     <span v-if="r.wfh_attendance_id && r.attendance_status !== 'wfh'"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-600 whitespace-nowrap"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-600 whitespace-nowrap"
                           title="Times sourced from WFH attendance log">WFH</span>
                     <!-- Leave type badge (replaces main status badge) -->
                     <span v-if="r.attendance_status === 'on_leave'"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 whitespace-nowrap"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 whitespace-nowrap"
                           :title="leaveTitle(r)">
                       {{ r.leave_application?.leave_type?.code || 'L' }}
                     </span>
                     <!-- Travel badge (replaces main status badge) -->
                     <span v-if="r.is_travel"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-600 whitespace-nowrap"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-600 whitespace-nowrap"
                           :title="r.penned_remarks || 'On official travel'">T</span>
                     <!-- Advance entry badge -->
                     <span v-if="r.is_advance"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap"
                           title="Advance entry — cut-off date, pending biometric confirmation">Advance</span>
                   </div>
                 </td>
@@ -391,17 +391,17 @@
                     {{ statusLabel(r.attendance_status) }}
                   </AppBadge>
                   <span v-if="gatepassByDate[toDateStr(r.work_date)]"
-                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-600 whitespace-nowrap">
+                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-600 whitespace-nowrap">
                     {{ gatepassByDate[toDateStr(r.work_date)].label }}
                   </span>
                   <span v-if="r.attendance_status === 'on_leave'"
-                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 whitespace-nowrap">
+                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 whitespace-nowrap">
                     {{ r.leave_application?.leave_type?.code || 'L' }}
                   </span>
                   <span v-if="r.is_travel"
-                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-600 whitespace-nowrap">T</span>
+                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-600 whitespace-nowrap">T</span>
                   <span v-if="r.is_advance"
-                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap">Advance</span>
+                        class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700 whitespace-nowrap">Advance</span>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-mono">
@@ -488,9 +488,9 @@
                   : 'w-full border border-red-200 rounded-lg px-3 py-2 text-sm font-mono text-red-600 focus:outline-none focus:ring-2 focus:ring-red-400'" />
             </div>
             <div class="col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+              <label class="app-label">Remarks</label>
               <input v-model="editForm.penned_remarks" type="text" placeholder="Reason for penned entry (e.g. biometric malfunction)…"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400" />
+                class="app-input focus:ring-red-400" />
             </div>
           </div>
 

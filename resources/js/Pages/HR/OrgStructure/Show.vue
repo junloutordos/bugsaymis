@@ -216,7 +216,7 @@ function categoryColor(c) {
 <template>
   <Head :title="unit.name" />
   <AdminLayout :title="unit.name">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- ── Breadcrumb ───────────────────────────────────────────────────────── -->
       <AppBreadcrumb :items="breadcrumbItems" />
@@ -238,7 +238,7 @@ function categoryColor(c) {
               <span class="text-xs font-mono text-slate-400">{{ unit.code }}</span>
               <AppBadge v-if="!unit.is_active" color="amber">Inactive</AppBadge>
             </div>
-            <h1 class="text-xl font-semibold text-slate-800 mt-2">{{ unit.name }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">{{ unit.name }}</h1>
             <p v-if="unit.short_name" class="text-sm text-slate-500">{{ unit.short_name }}</p>
             <p v-if="unit.description" class="text-sm text-slate-600 mt-2 max-w-2xl">{{ unit.description }}</p>
 
@@ -293,7 +293,7 @@ function categoryColor(c) {
           <div class="lg:col-span-2">
             <AppCard :padded="false">
               <template #header>
-                <h3 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                <h3 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
                   <BuildingOfficeIcon class="h-4 w-4 text-indigo-400" />
                   Child Units
                   <span class="text-xs text-slate-400 font-normal">({{ unit.active_children?.length ?? 0 }})</span>
@@ -319,18 +319,18 @@ function categoryColor(c) {
 
         <!-- ── Tab: Employees ──────────────────────────────────────────────────── -->
         <div v-if="activeTab === 'assignments'">
-          <div v-if="!unit.division_id && !unit.office_id" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 px-5 py-10 text-center text-sm text-slate-400">
+          <div v-if="!unit.division_id && !unit.office_id" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 px-5 py-10 text-center text-sm text-slate-400">
             This unit is not linked to a Division or Office. Run a sync to link it.
           </div>
           <AppTable v-else :is-empty="!employees.length" :skeleton-cols="unit.office_id ? 5 : 6">
             <template #head>
               <tr>
-                <th class="px-5 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Badge ID</th>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Position</th>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Sex</th>
-                <th v-if="!unit.office_id" class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell">Office/Unit</th>
+                <th class="px-5 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Badge ID</th>
+                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden sm:table-cell">Position</th>
+                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Sex</th>
+                <th v-if="!unit.office_id" class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Office/Unit</th>
               </tr>
             </template>
 
@@ -359,7 +359,7 @@ function categoryColor(c) {
           <AppCard :padded="false">
             <template #header>
               <div class="flex items-center justify-between gap-3 w-full">
-                <h3 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                <h3 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
                   <UserCircleIcon class="h-4 w-4 text-indigo-400" /> Head Designations
                 </h3>
                 <AppButton v-if="can.heads" size="sm" variant="secondary" @click="openHeadModal">
@@ -398,9 +398,9 @@ function categoryColor(c) {
 
         <!-- Employee select -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Employee <span class="text-danger-600">*</span></label>
+          <label class="app-label">Employee <span class="text-danger-600">*</span></label>
           <select v-model="assignForm.user_id"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
             :class="{ 'border-danger-500': errors.user_id }"
           >
             <option :value="null">— Select employee —</option>
@@ -412,18 +412,18 @@ function categoryColor(c) {
         <div class="grid grid-cols-2 gap-4">
           <!-- Assignment type -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Assignment Type <span class="text-danger-600">*</span></label>
+            <label class="app-label">Assignment Type <span class="text-danger-600">*</span></label>
             <select v-model="assignForm.assignment_type"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             >
               <option v-for="(label, val) in ASSIGNMENT_TYPE_LABELS" :key="val" :value="val">{{ label }}</option>
             </select>
           </div>
           <!-- Appointment type -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Appointment Type</label>
+            <label class="app-label">Appointment Type</label>
             <select v-model="assignForm.appointment_type"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             >
               <option v-for="(label, val) in APPOINTMENT_TYPE_LABELS" :key="val" :value="val">{{ label }}</option>
             </select>
@@ -432,23 +432,23 @@ function categoryColor(c) {
 
         <!-- Position title -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Position Title</label>
+          <label class="app-label">Position Title</label>
           <input v-model="assignForm.position_title" type="text" placeholder="e.g. Division Chief III"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
           />
         </div>
 
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Item Number</label>
+            <label class="app-label">Item Number</label>
             <input v-model="assignForm.item_number" type="text" placeholder="Plantilla item #"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Effective Date <span class="text-danger-600">*</span></label>
+            <label class="app-label">Effective Date <span class="text-danger-600">*</span></label>
             <input v-model="assignForm.effective_date" type="date"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.effective_date }"
             />
             <p v-if="errors.effective_date" class="text-danger-600 text-xs mt-1">{{ errors.effective_date[0] }}</p>
@@ -473,9 +473,9 @@ function categoryColor(c) {
     <AppModal :show="showHead" title="Designate Unit Head" size="lg" @close="showHead = false">
       <form @submit.prevent="submitHead" class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Employee <span class="text-danger-600">*</span></label>
+          <label class="app-label">Employee <span class="text-danger-600">*</span></label>
           <select v-model="headForm.user_id"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
             :class="{ 'border-danger-500': errors.user_id }"
           >
             <option :value="null">— Select employee —</option>
@@ -484,24 +484,24 @@ function categoryColor(c) {
           <p v-if="errors.user_id" class="text-danger-600 text-xs mt-1">{{ errors.user_id[0] }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Designation Title</label>
+          <label class="app-label">Designation Title</label>
           <input v-model="headForm.designation_title" type="text" placeholder="e.g. Division Chief, OIC Director"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
           />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Effective Date <span class="text-danger-600">*</span></label>
+            <label class="app-label">Effective Date <span class="text-danger-600">*</span></label>
             <input v-model="headForm.effective_date" type="date"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.effective_date }"
             />
             <p v-if="errors.effective_date" class="text-danger-600 text-xs mt-1">{{ errors.effective_date[0] }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Designation Order No.</label>
+            <label class="app-label">Designation Order No.</label>
             <input v-model="headForm.designation_order" type="text" placeholder="DO No. / CSC Order"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
         </div>

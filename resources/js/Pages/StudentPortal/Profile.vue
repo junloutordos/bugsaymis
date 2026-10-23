@@ -151,7 +151,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
             </div>
 
             <!-- Tabs + Form -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm overflow-hidden">
                 <div class="flex overflow-x-auto border-b border-slate-200">
                     <button
                         v-for="tab in tabs" :key="tab.key"
@@ -180,7 +180,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                                 subjecttaugtworst: 'Least-taught subject',
                             }" :key="key">
                                 <label class="block text-sm font-medium text-slate-700 mb-1">{{ label }}</label>
-                                <input v-model="academic[key]" type="text" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                <input v-model="academic[key]" type="text" class="app-input" />
                             </div>
                         </div>
                         <button @click="saveTab('academic')" :disabled="saving" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-5 py-2 rounded-lg text-sm font-medium">
@@ -242,7 +242,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Personality Traits</label>
                             <p class="text-xs text-slate-400 mb-2">Describe your personality in your own words.</p>
-                            <textarea v-model="social.traits" rows="3" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                            <textarea v-model="social.traits" rows="3" class="app-input" />
                         </div>
 
                         <!-- Self-assessment -->
@@ -251,7 +251,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                             <div class="grid sm:grid-cols-2 gap-3">
                                 <div v-for="(label, key) in { physical: 'Physical', mental: 'Mental/Academic', speech_en: 'English Communication', speech_fil: 'Filipino Communication', writing: 'Writing', personality: 'Personality', character1: 'Character' }" :key="key">
                                     <label class="block text-sm text-slate-600 mb-1">{{ label }}</label>
-                                    <select v-model="social[key]" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                                    <select v-model="social[key]" class="app-input">
                                         <option value="">Select…</option>
                                         <option v-for="o in ratingOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
                                     </select>
@@ -265,7 +265,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                             <div class="space-y-3">
                                 <div v-for="(label, i) in selfLabels" :key="i">
                                     <label class="block text-sm text-slate-500 mb-1">{{ label }}</label>
-                                    <input v-model="social[`state${i+1}`]" type="text" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                    <input v-model="social[`state${i+1}`]" type="text" class="app-input" />
                                 </div>
                             </div>
                         </div>
@@ -284,7 +284,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                         <div class="grid sm:grid-cols-2 gap-4">
                             <div v-for="(label, key) in { fr_age: 'Friends same age?', fr_older: 'Friends older than you?', fr_younger: 'Friends younger than you?', fr_boys: 'Friends who are boys?', fr_girls: 'Friends who are girls?', fr_otherschool: 'Friends from other schools?', fr_fromthischool: 'Friends from PSHS-CRC?' }" :key="key">
                                 <label class="block text-sm text-slate-600 mb-1">{{ label }}</label>
-                                <select v-model="social[key]" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                                <select v-model="social[key]" class="app-input">
                                     <option value="">Select…</option>
                                     <option v-for="o in yesNoOptions" :key="o" :value="o">{{ o }}</option>
                                 </select>
@@ -312,11 +312,11 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                         <div class="space-y-4 max-w-md">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">1st Choice Career</label>
-                                <input v-model="career['1stchoice']" type="text" placeholder="e.g. Medical Doctor" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                <input v-model="career['1stchoice']" type="text" placeholder="e.g. Medical Doctor" class="app-input" />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">2nd Choice Career</label>
-                                <input v-model="career['2ndchoice']" type="text" placeholder="e.g. Engineer" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                <input v-model="career['2ndchoice']" type="text" placeholder="e.g. Engineer" class="app-input" />
                             </div>
                         </div>
                         <button @click="saveTab('career')" :disabled="saving" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-5 py-2 rounded-lg text-sm font-medium">
@@ -329,7 +329,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                         <div class="grid sm:grid-cols-2 gap-4 max-w-lg">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Residence Type</label>
-                                <select v-model="residence.residencetype" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                                <select v-model="residence.residencetype" class="app-input">
                                     <option value="">Select…</option>
                                     <option>Family Home</option>
                                     <option>School Dormitory</option>
@@ -339,7 +339,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Mode of Transportation</label>
-                                <select v-model="residence.transportation" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                                <select v-model="residence.transportation" class="app-input">
                                     <option value="">Select…</option>
                                     <option>Family-owned vehicle</option>
                                     <option>Car-pool</option>
@@ -361,15 +361,15 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                         <div class="grid sm:grid-cols-2 gap-4 max-w-lg">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Weight (kg)</label>
-                                <input v-model="health.weight" type="text" placeholder="e.g. 55" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                <input v-model="health.weight" type="text" placeholder="e.g. 55" class="app-input" />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Height (cm)</label>
-                                <input v-model="health.height" type="text" placeholder="e.g. 162" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                <input v-model="health.height" type="text" placeholder="e.g. 162" class="app-input" />
                             </div>
                             <div v-for="(label, key) in { sight: 'Sight issue?', hearing: 'Hearing issue?', speech: 'Speech issue?', ailment: 'Any ailment?' }" :key="key">
                                 <label class="block text-sm font-medium text-slate-700 mb-1">{{ label }}</label>
-                                <select v-model="health[key]" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                                <select v-model="health[key]" class="app-input">
                                     <option value="No">No</option>
                                     <option value="Yes">Yes</option>
                                 </select>
@@ -377,7 +377,7 @@ function removeItem(list, i) { if (list.value.length > 1) list.value.splice(i, 1
                         </div>
                         <div v-if="health.ailment === 'Yes'" class="max-w-lg">
                             <label class="block text-sm font-medium text-slate-700 mb-1">Ailment details</label>
-                            <input v-model="health.ailment_remarks" type="text" placeholder="Describe your ailment" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                            <input v-model="health.ailment_remarks" type="text" placeholder="Describe your ailment" class="app-input" />
                         </div>
                         <button @click="saveTab('health')" :disabled="saving" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-5 py-2 rounded-lg text-sm font-medium">
                             {{ saving ? 'Saving…' : 'Save Health' }}

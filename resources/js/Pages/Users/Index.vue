@@ -497,7 +497,7 @@ function formatSg(user) {
                 <td :class="TD">{{ user.position ?? '—' }}</td>
                 <td class="px-4 py-3 text-xs text-slate-700">{{ user.division?.division_name ?? '—' }}</td>
                 <td v-if="isEmployeesPage" :class="TD">
-                  <span v-if="user.emp_category" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium"
+                  <span v-if="user.emp_category" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium"
                     :class="user.emp_category?.includes('Teaching') && !user.emp_category?.includes('Non') ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'">
                     {{ user.emp_category }}
                   </span>
@@ -630,33 +630,33 @@ function formatSg(user) {
             <!-- CREATE / EDIT FORM -->
             <form v-else @submit.prevent="submitUser" class="space-y-4 sm:grid sm:grid-cols-2 sm:gap-4 sm:space-y-0">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Name</label>
+                <label class="app-label">Name</label>
                 <input v-model="form.name" type="text" required
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Pre-Nominal Title</label>
+                <label class="app-label">Pre-Nominal Title</label>
                 <input v-model="form.prenominal_title" type="text" placeholder="e.g. Dr., Engr., Atty." maxlength="50"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Post-Nominal Title</label>
+                <label class="app-label">Post-Nominal Title</label>
                 <input v-model="form.postnominal_title" type="text" placeholder="e.g. Ph.D., CESO III, LPT" maxlength="100"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div v-if="!isEmployeesPage">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Biometric ID</label>
+                <label class="app-label">Biometric ID</label>
                 <input v-model="form.badge_id" type="text"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Sex</label>
+                <label class="app-label">Sex</label>
                 <select v-model="form.sex" required
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                  class="app-input">
                   <option value="">-- Select Sex --</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
@@ -664,40 +664,40 @@ function formatSg(user) {
               </div>
 
               <div class="sm:col-span-2" v-if="!isEmployeesPage">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Email</label>
+                <label class="app-label">Email</label>
                 <input v-model="form.email" type="email" required
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Position</label>
+                <label class="app-label">Position</label>
                 <input v-model="form.position" type="text"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Employee No.</label>
+                <label class="app-label">Employee No.</label>
                 <input v-model="form.employee_no" type="text" placeholder="e.g. pshscrc13-00123"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Employee ID Number</label>
+                <label class="app-label">Employee ID Number</label>
                 <input v-model="form.employee_idno_new" type="text" placeholder="e.g. E13-2020-06-001"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full font-mono" />
+                  class="app-input font-mono" />
                 <p class="mt-1 text-[11px] text-slate-400">Printed on the CR-80 ID card. Format: E13-YYYY-MM-XXX.</p>
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Specialization</label>
+                <label class="app-label">Specialization</label>
                 <input v-model="form.specialization" type="text" placeholder="e.g. Mathematics, Biology"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                  class="app-input" />
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Division</label>
+                <label class="app-label">Division</label>
                 <select v-model="form.division_id"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                  class="app-input">
                   <option value="">-- Select Division --</option>
                   <option v-for="d in divisionsList" :key="d.id" :value="d.id">{{ d.division_name }}</option>
                 </select>
@@ -708,9 +708,9 @@ function formatSg(user) {
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Office</label>
+                <label class="app-label">Office</label>
                 <select v-model="form.office_id"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                  class="app-input">
                   <option value="">-- Select Office --</option>
                   <option v-if="!form.division_id" disabled value="">Select a division first</option>
                   <option v-for="o in filteredOffices" :key="o.id" :value="o.id">{{ o.name }}</option>
@@ -719,16 +719,16 @@ function formatSg(user) {
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Employee Category</label>
+                <label class="app-label">Employee Category</label>
                 <select v-model="form.emp_category"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                  class="app-input">
                   <option value="">-- Select Category --</option>
                   <option v-for="cat in EMP_CATEGORIES" :key="cat" :value="cat">{{ cat }}</option>
                 </select>
               </div>
 
               <div v-if="modalMode === 'edit'" class="sm:col-span-2">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Account Status</label>
+                <label class="app-label">Account Status</label>
                 <div class="rounded-xl border p-4 flex items-start gap-3"
                   :class="form.status === 'inactive' ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'">
                   <div class="flex-1">
@@ -749,13 +749,13 @@ function formatSg(user) {
               </div>
 
               <div v-if="modalMode === 'edit'" class="sm:col-span-2">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Profile Photo</label>
+                <label class="app-label">Profile Photo</label>
                 <div class="flex items-center gap-4 rounded-xl border border-slate-200 p-4">
                   <div class="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                     <img v-if="selectedUser?.profile_picture"
                       :src="storageUrl(selectedUser.profile_picture.startsWith('profile_pictures/') ? selectedUser.profile_picture : 'profile_pictures/' + selectedUser.profile_picture) + '?v=' + (photoVersions[selectedUser.id] || 0)"
                       alt="Current photo" class="h-full w-full object-cover" />
-                    <div v-else class="flex h-full w-full items-center justify-center text-[10px] text-slate-400">No photo</div>
+                    <div v-else class="flex h-full w-full items-center justify-center text-[11px] text-slate-400">No photo</div>
                   </div>
                   <AppButton type="button" variant="secondary" @click="openPhotoModal(selectedUser)">
                     <ArrowUpOnSquareIcon class="h-4 w-4" /> Change Photo
@@ -764,22 +764,22 @@ function formatSg(user) {
               </div>
 
               <div v-if="modalMode === 'edit'" class="sm:col-span-2">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Emergency Contact</label>
+                <label class="app-label">Emergency Contact</label>
                 <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-2">
                   <div>
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Contact Person Name</label>
                     <input v-model="form.emergency_contact_name" type="text"
-                      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                      class="app-input" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Mobile No.</label>
                     <input v-model="form.emergency_contact_phone" type="text"
-                      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                      class="app-input" />
                   </div>
                   <div class="sm:col-span-2">
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Address</label>
                     <input v-model="form.emergency_contact_address" type="text"
-                      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                      class="app-input" />
                   </div>
                 </div>
               </div>
@@ -894,9 +894,9 @@ function formatSg(user) {
           <div class="space-y-4">
             <!-- Grade select -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Salary Grade <span class="text-red-500">*</span></label>
+              <label class="app-label">Salary Grade <span class="text-red-500">*</span></label>
               <select v-model="sgForm.salary_grade"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                class="app-input">
                 <option value="">-- Select Grade --</option>
                 <option v-for="g in distinctGrades" :key="g" :value="g">SG {{ g }}</option>
               </select>
@@ -904,9 +904,9 @@ function formatSg(user) {
 
             <!-- Step select -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Step <span class="text-red-500">*</span></label>
+              <label class="app-label">Step <span class="text-red-500">*</span></label>
               <select v-model="sgForm.salary_step" :disabled="!sgForm.salary_grade"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50">
+                class="app-input disabled:opacity-50">
                 <option v-for="s in availableSteps" :key="s" :value="s">Step {{ s }}</option>
               </select>
             </div>

@@ -23,14 +23,14 @@ function decide(nomination, decision) {
 <template>
   <Head title="PRAISE Approvals" />
   <AdminLayout title="PRAISE Approvals">
-    <div class="max-w-4xl mx-auto py-6 px-4 space-y-4">
-      <h1 class="text-xl font-semibold text-slate-800 mb-2">Awaiting Chairperson Decision</h1>
+    <div class="max-w-4xl mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-2 tracking-tight">Awaiting Chairperson Decision</h1>
 
-      <div v-for="n in nominations" :key="n.id" class="bg-white rounded-lg border border-slate-200 p-5">
+      <div v-for="n in nominations" :key="n.id" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 shadow-sm">
         <div class="font-medium text-slate-800">{{ n.nominee?.name || 'Team nomination' }} — {{ n.award_type.name }}</div>
         <div class="text-xs text-slate-500 mb-3">Nominated by {{ n.nominator?.name }}</div>
 
-        <textarea v-model="formFor(n.id).remarks" placeholder="Remarks (optional)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mb-2"></textarea>
+        <textarea v-model="formFor(n.id).remarks" placeholder="Remarks (optional)" class="app-input mb-2"></textarea>
         <div class="flex gap-2">
           <button @click="decide(n, 'approved')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Approve</button>
           <button @click="decide(n, 'rejected')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Reject</button>

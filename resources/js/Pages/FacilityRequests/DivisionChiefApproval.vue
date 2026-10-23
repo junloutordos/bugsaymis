@@ -122,7 +122,7 @@ const submitDecline = () => {
 <template>
   <Head title="DC Approval - Facility Requests" />
   <AdminLayout title="DC Approval - Facility Requests">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Division Chief Approval — Facility Requests" subtitle="Pending facility requests from your division awaiting your approval" />
 
@@ -130,7 +130,7 @@ const submitDecline = () => {
         <div class="relative flex-1 min-w-[180px] sm:w-64 sm:flex-none">
           <input v-model="search" type="text" placeholder="Search requests…"
                  @keydown.enter.prevent="applyFilters"
-                 class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                 class="app-input placeholder-slate-400" />
           <span v-if="isLoading" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">Loading…</span>
         </div>
         <template #actions>
@@ -142,13 +142,13 @@ const submitDecline = () => {
       <AppTable :is-empty="filteredRequests.length === 0" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Requestor</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Activity</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Purpose</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Requestor</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Activity</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Purpose</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
 
@@ -213,7 +213,7 @@ const submitDecline = () => {
       <AppModal :show="declineModal" title="Decline Facility Request" size="md" @close="closeDecline">
         <label class="block text-sm font-medium text-slate-700 mb-2">Reason for Decline <span class="text-red-500">*</span></label>
         <textarea v-model="declineReason" rows="4" placeholder="Provide a reason for declining this request…"
-                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"></textarea>
+                  class="app-input focus:ring-red-400"></textarea>
         <template #footer>
           <AppButton variant="secondary" @click="closeDecline">Cancel</AppButton>
           <AppButton variant="danger" :disabled="!declineReason.trim() || isSubmitting" @click="submitDecline">

@@ -396,7 +396,7 @@ const overallBadgeCls = computed(() => {
 <template>
   <Head :title="`${document.tracking_no} — Document Tracking`" />
   <AdminLayout :title="document.tracking_no">
-    <div class="space-y-5 max-w-5xl">
+    <div class="mx-auto space-y-6 max-w-5xl">
 
       <AppBreadcrumb :items="breadcrumbItems" />
 
@@ -531,7 +531,7 @@ const overallBadgeCls = computed(() => {
       <!-- ── Routing Slip ─────────────────────────────────────────────────── -->
       <AppCard v-if="document.origin_type === 'external' && (routingSlip || canPrintSlip)">
         <div class="flex items-center justify-between gap-3 mb-3">
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-1.5">
             <ClipboardDocumentListIcon class="h-4 w-4 text-slate-400" /> Routing Slip
           </h2>
           <AppButton v-if="canPrintSlip" as="a" :href="route('document-tracking.routing-slip.pdf', document.id)" target="_blank" variant="secondary" size="sm">
@@ -553,7 +553,7 @@ const overallBadgeCls = computed(() => {
 
       <!-- ── Attachments / Scans ──────────────────────────────────────────── -->
       <AppCard v-if="document.attachments?.length">
-        <h2 class="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-1.5">
+        <h2 class="font-heading text-sm font-semibold text-slate-900 mb-3 flex items-center gap-1.5">
           <PaperClipIcon class="h-4 w-4 text-slate-400" /> Scans & Attachments
         </h2>
         <ul class="divide-y divide-slate-100">
@@ -696,7 +696,7 @@ const overallBadgeCls = computed(() => {
         <!-- Return tab -->
         <template v-if="reviewTab === 'return'">
           <div>
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Return to</p>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Return to</p>
             <div class="space-y-2">
               <label class="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors"
                 :class="reviewForm.return_target === 'original' ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50'">
@@ -723,7 +723,7 @@ const overallBadgeCls = computed(() => {
                   <select
                     v-if="reviewForm.return_target === 'step'"
                     v-model="reviewForm.return_target_routing_id"
-                    class="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    class="app-input mt-2">
                     <option :value="null">Select step…</option>
                     <option v-for="r in routingChain" :key="r.id" :value="r.id">
                       Step {{ r.sequence }} — {{ r.receiver?.name }} ({{ r.status }})
@@ -861,7 +861,7 @@ const overallBadgeCls = computed(() => {
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-1">Due date</label>
         <input type="date" v-model="slipForm.due_date"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-auto" />
+          class="app-input sm:w-auto" />
       </div>
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-1">Scanned slip <span class="text-red-500">*</span></label>
@@ -901,7 +901,7 @@ const overallBadgeCls = computed(() => {
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Document Type <span class="text-red-500">*</span></label>
           <select v-model="editForm.document_type_id" required
-            class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option value="">Select type…</option>
             <option v-for="t in availableEditTypes" :key="t.id" :value="t.id">[{{ t.code }}] {{ t.name }}</option>
           </select>

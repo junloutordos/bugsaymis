@@ -15,10 +15,10 @@ const choose = (e) => e.target.value && router.get(route('unit-evaluations.show'
 <template>
   <Head title="Unit Evaluation Results" />
   <AdminLayout title="Unit Evaluation Results">
-    <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-6xl space-y-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900">Unit Evaluation Results</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Unit Evaluation Results</h1>
           <p class="mt-1 text-sm text-slate-500">Released student evaluations of the teachers in your academic unit.</p>
         </div>
         <select class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" :value="selected?.id ?? ''" @change="choose">
@@ -30,12 +30,12 @@ const choose = (e) => e.target.value && router.get(route('unit-evaluations.show'
       <p v-if="!selected" class="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Choose an evaluation period to see your unit's released results.</p>
 
       <template v-else>
-        <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+        <div class="flex items-center justify-between rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <div><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Unit mean</div><div class="text-2xl font-semibold text-slate-900">{{ fmt(unit_mean) }}</div></div>
           <a :href="route('unit-evaluations.consolidated', selected.id)" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><ArrowDownTrayIcon class="h-4 w-4" /> Unit summary PDF</a>
         </div>
 
-        <div v-for="u in data.units" :key="u.name" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div v-for="u in data.units" :key="u.name" class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
           <div class="bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800">{{ u.name }}</div>
           <table class="w-full text-sm">
             <thead class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-2">Teacher</th><th class="px-4 py-2">Subject</th><th class="px-4 py-2">Grade</th><th class="px-4 py-2">Respondents</th><th class="px-4 py-2 text-right">GWA</th><th class="px-4 py-2">Follow-up</th><th class="px-4 py-2" /></tr></thead>

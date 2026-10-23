@@ -135,7 +135,7 @@ function statusColor(status) {
 <template>
   <Head title="Org Versions" />
   <AdminLayout title="Organizational Versions">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Header -->
       <AppPageHeader title="Version History" subtitle="Track and manage org structure versions over time.">
@@ -176,11 +176,11 @@ function statusColor(status) {
       <AppTable :is-empty="!versions.length" :skeleton-cols="can.manage ? 6 : 5">
         <template #head>
           <tr>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Version</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden sm:table-cell">Effective</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Summary</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell">Created by</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Version</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden sm:table-cell">Effective</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Summary</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Created by</th>
             <th v-if="can.manage" class="px-4 py-3"></th>
           </tr>
         </template>
@@ -232,17 +232,17 @@ function statusColor(status) {
       <form @submit.prevent="submitCreate" class="space-y-4">
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Version Number <span class="text-danger-600">*</span></label>
+            <label class="app-label">Version Number <span class="text-danger-600">*</span></label>
             <input v-model="form.version_number" type="text" placeholder="e.g. 2026-001"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.version_number }"
             />
             <p v-if="errors.version_number" class="text-danger-600 text-xs mt-1">{{ errors.version_number[0] }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Effective Date <span class="text-danger-600">*</span></label>
+            <label class="app-label">Effective Date <span class="text-danger-600">*</span></label>
             <input v-model="form.effective_date" type="date"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-danger-500': errors.effective_date }"
             />
             <p v-if="errors.effective_date" class="text-danger-600 text-xs mt-1">{{ errors.effective_date[0] }}</p>
@@ -250,25 +250,25 @@ function statusColor(status) {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-danger-600">*</span></label>
+          <label class="app-label">Name <span class="text-danger-600">*</span></label>
           <input v-model="form.name" type="text" placeholder="e.g. FY 2026 Reorganization"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
             :class="{ 'border-danger-500': errors.name }"
           />
           <p v-if="errors.name" class="text-danger-600 text-xs mt-1">{{ errors.name[0] }}</p>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Change Summary</label>
+          <label class="app-label">Change Summary</label>
           <textarea v-model="form.change_summary" rows="2" placeholder="What changed in this version?"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+            class="app-input resize-none"
           ></textarea>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Basis Document</label>
+          <label class="app-label">Basis Document</label>
           <input v-model="form.basis_document" type="text" placeholder="BOD Res. No. / EO No. / AO No."
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
           />
         </div>
       </form>

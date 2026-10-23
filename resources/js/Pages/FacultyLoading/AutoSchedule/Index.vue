@@ -1,12 +1,12 @@
 <template>
   <Head title="AI Auto Schedule Generator" />
   <AdminLayout title="AI Auto Schedule Generator">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Page header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 class="text-xl font-semibold text-slate-800 flex items-center gap-2">
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 flex items-center gap-2 tracking-tight">
             <SparklesIcon class="h-5 w-5 text-indigo-500" />
             AI Timetable Generator
           </h1>
@@ -26,9 +26,9 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- School Year -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">School Year</label>
+              <label class="app-label">School Year</label>
               <select v-model="form.school_year_id" @change="onSchoolYearChange"
-                class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                class="app-input focus:border-transparent">
                 <option :value="null" disabled>Select school year…</option>
                 <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">
                   {{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}
@@ -38,9 +38,9 @@
 
             <!-- Academic Term -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Academic Term</label>
+              <label class="app-label">Academic Term</label>
               <select v-model="form.academic_term_id" :disabled="!form.school_year_id"
-                class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:opacity-50">
+                class="app-input focus:border-transparent disabled:opacity-50">
                 <option :value="null" disabled>Select term…</option>
                 <option v-for="t in selectedSchoolYear?.terms ?? []" :key="t.id" :value="t.id">
                   {{ t.label }}{{ t.is_current ? ' (current)' : '' }}
@@ -51,7 +51,7 @@
 
           <!-- Grade scope -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Grade Scope <span class="text-slate-400 font-normal">(optional)</span>
             </label>
             <div class="flex flex-wrap gap-1.5">
@@ -126,7 +126,7 @@
         <!-- ── Per-section coverage report ─────────────────────────────── -->
         <AppCard v-if="sectionReport.length" :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100">
-            <h2 class="text-sm font-semibold text-slate-700">Section Coverage</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900">Section Coverage</h2>
             <p class="text-xs text-slate-500 mt-0.5">Sessions placed vs. required per section.</p>
           </div>
           <div class="overflow-x-auto">
@@ -159,7 +159,7 @@
         <AppCard v-if="patternGroups.length" :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
             <div>
-              <h2 class="text-sm font-semibold text-slate-700">Day-Pattern Consistency</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">Day-Pattern Consistency</h2>
               <p class="text-xs text-slate-500 mt-0.5">
                 A faculty teaching the same subject to multiple sections should land on the same weekday(s)
                 for each session.
@@ -286,7 +286,7 @@
 
                 <!-- Alternatives for slot A -->
                 <div v-if="c.alternatives_a.length">
-                  <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                  <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
                     Move "{{ c.subject_a }}" to:
                   </p>
                   <div class="space-y-1.5">
@@ -307,7 +307,7 @@
 
                 <!-- Alternatives for slot B -->
                 <div v-if="c.alternatives_b.length">
-                  <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                  <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
                     Move "{{ c.subject_b }}" to:
                   </p>
                   <div class="space-y-1.5">
@@ -355,7 +355,7 @@
         <!-- Schedule preview table -->
         <AppCard :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <h2 class="text-sm font-semibold text-slate-700">Preview — Generated Schedule</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900">Preview — Generated Schedule</h2>
             <div class="flex items-center gap-2">
               <!-- Filter by day -->
               <AppSelect v-model="previewFilter.day" placeholder="All Days" class="w-36">
@@ -435,7 +435,7 @@
       <!-- ── Recent Jobs ─────────────────────────────────────────────── -->
       <AppCard v-if="recentJobs.length" :padded="false" class="overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-100">
-          <h2 class="text-sm font-semibold text-slate-700">Recent Generation History</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">Recent Generation History</h2>
         </div>
         <table class="min-w-full divide-y divide-slate-50 text-sm">
           <thead>
@@ -487,7 +487,7 @@
                     class="text-xs text-warning-600 hover:text-warning-700 font-medium disabled:opacity-50">
                     {{ restoringJobId === job.id ? 'Restoring…' : 'Restore' }}
                   </button>
-                  <span v-if="job.restored_at" class="text-[10px] text-slate-400">
+                  <span v-if="job.restored_at" class="text-[11px] text-slate-400">
                     restored {{ fmtDateTime(job.restored_at) }}
                   </span>
                 </div>

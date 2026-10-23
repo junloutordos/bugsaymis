@@ -24,7 +24,7 @@ function submit() {
 
             <!-- Logo -->
             <div class="text-center space-y-2">
-                <div class="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center mx-auto shadow-lg">
+                <div class="w-16 h-16 rounded-xl bg-indigo-600 flex items-center justify-center mx-auto shadow-lg">
                     <AcademicCapIcon class="w-8 h-8 text-white" />
                 </div>
                 <h1 class="text-xl font-bold text-slate-800">One more step</h1>
@@ -32,7 +32,7 @@ function submit() {
             </div>
 
             <!-- Card -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 space-y-5">
+            <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm p-8 space-y-5">
                 <div class="flex items-start gap-3 bg-indigo-50 border border-indigo-100 rounded-lg p-3">
                     <IdentificationIcon class="w-5 h-5 text-indigo-500 mt-0.5 shrink-0" />
                     <p class="text-sm text-indigo-800">

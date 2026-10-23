@@ -119,7 +119,7 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
 
 <template>
   <div class="space-y-5">
-    <div v-if="!minutes" class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+    <div v-if="!minutes" class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
       <template v-if="meeting.status === 'processing'"><p class="text-sm text-slate-500">The minutes are being drafted…</p></template>
       <template v-else-if="meeting.status === 'ready'">
         <p class="text-sm font-medium text-slate-700">{{ meeting.error_message || 'No minutes yet.' }}</p>
@@ -171,7 +171,7 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
       <section class="space-y-3">
         <div class="flex items-center justify-between"><p :class="h">Agenda &amp; discussion</p>
           <button v-if="canEdit" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700" @click="form.agenda_items.push({ title: '', discussion: '', decision: '', key_points: '', concerns: '', start_ms: null, end_ms: null })"><PlusIcon class="h-3.5 w-3.5" /> Add item</button></div>
-        <div v-for="(a, i) in form.agenda_items" :key="i" class="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+        <div v-for="(a, i) in form.agenda_items" :key="i" class="space-y-2 rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm">
           <div class="flex gap-2"><input v-model="a.title" :disabled="!canEdit" placeholder="Topic" :class="field" />
             <button v-if="canEdit" class="text-slate-400 hover:text-red-600" aria-label="Remove item" @click="form.agenda_items.splice(i, 1)"><TrashIcon class="h-4 w-4" /></button></div>
           <textarea v-model="a.discussion" rows="7" :disabled="!canEdit" placeholder="Discussion" :class="field" />
@@ -202,7 +202,7 @@ const h = 'text-xs font-semibold text-slate-500 uppercase tracking-wide'
       <section class="space-y-2">
         <div class="flex items-center justify-between"><p :class="h">Action items</p>
           <button v-if="canEdit" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-700" @click="form.action_items.push({ task: '', owner_id: null, owner_name: null, due_date: null, source_ms: null, done: false })"><PlusIcon class="h-3.5 w-3.5" /> Add action</button></div>
-        <div v-for="(a, i) in form.action_items" :key="a.id || 'n' + i" class="grid items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_180px_150px_auto]">
+        <div v-for="(a, i) in form.action_items" :key="a.id || 'n' + i" class="grid items-start gap-2 rounded-xl ring-1 ring-slate-200/70 bg-white p-3 sm:grid-cols-[1fr_180px_150px_auto] shadow-sm">
           <input v-model="a.task" :disabled="!canEdit" placeholder="Task" :class="field" />
           <select :value="ownerValue(a)" :disabled="!canEdit" :class="field" @change="setOwner(a, $event.target.value)">
             <option value="">Unassigned</option>

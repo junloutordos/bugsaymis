@@ -47,14 +47,14 @@ const statCards = computed(() => [
   { label: 'Unassigned Grades 7–10', value: props.stats.unassignedRequired || 0, icon: UserMinusIcon, tone: 'bg-warning-50 text-warning-600', href: route('alp.unassigned.index') },
 ])
 
-const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap'
+const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap'
 const TD = 'px-4 py-3 text-sm text-slate-600'
 </script>
 
 <template>
   <Head title="Alternative Learning Program" />
   <AdminLayout title="Alternative Learning Program">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         hero
         title="Alternative Learning Program"

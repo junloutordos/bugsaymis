@@ -22,7 +22,7 @@ async function toggleClaim() {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+  <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
     <div class="flex items-center gap-2">
       <UserGroupIcon class="h-4 w-4 text-slate-400" />
       <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Responding</h4>

@@ -73,7 +73,7 @@ onMounted(() => {
 <template>
   <div v-if="loaded && current" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 p-4">
     <div
-      class="flex w-full max-w-2xl max-h-[90vh] flex-col rounded-2xl bg-white p-6 shadow-2xl"
+      class="flex w-full max-w-2xl max-h-[90vh] flex-col rounded-xl bg-white p-6 shadow-2xl"
       :class="current.kind === 'emergency-alert' ? 'border-4 border-red-600' : ''"
     >
       <p v-if="queue.length > 1" class="mb-2 shrink-0 text-xs font-medium text-slate-400">
@@ -87,7 +87,7 @@ onMounted(() => {
         Emergency Alert{{ current.severity ? ` — ${current.severity}` : '' }}
       </span>
 
-      <h2 class="shrink-0 text-lg font-semibold text-slate-900">{{ current.title }}</h2>
+      <h2 class="font-heading shrink-0 text-lg font-semibold text-slate-900">{{ current.title }}</h2>
 
       <div class="mt-2 min-h-0 flex-1 overflow-y-auto">
         <p class="whitespace-pre-line text-sm text-slate-600">{{ current.body || current.message }}</p>

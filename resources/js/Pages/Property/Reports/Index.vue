@@ -14,7 +14,7 @@ const asOf = ref(new Date().toISOString().split('T')[0])
 <template>
   <Head title="Property Reports" />
   <AdminLayout title="Property Reports">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Property Reports" subtitle="Generate COA-compliant property and inventory reports." />
 

@@ -39,13 +39,13 @@ function markAllPresent() {
   <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
     <AppInput v-model="form.title" label="Title of Activity" required :error="form.errors.title" />
     <div>
-      <label class="block text-xs font-medium text-slate-600 mb-1">Date of Activity</label>
+      <label class="app-label">Date of Activity</label>
       <input type="date" v-model="form.activity_date"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        class="app-input" />
       <p v-if="form.errors.activity_date" class="mt-1 text-xs text-red-600">{{ form.errors.activity_date }}</p>
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-600 mb-1">Activity covers</label>
+      <label class="app-label">Activity covers</label>
       <div class="inline-flex rounded-lg ring-1 ring-slate-200 overflow-hidden">
         <button v-for="o in SESSIONS" :key="o.value" type="button" @click="form.session = o.value"
           :class="form.session === o.value ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
@@ -64,7 +64,7 @@ function markAllPresent() {
       <AppButton variant="secondary" size="sm" @click="markAllPresent">Mark All Present</AppButton>
     </div>
     <table class="min-w-full text-sm">
-      <thead class="bg-slate-50">
+      <thead class="bg-slate-50/80">
         <tr>
           <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
           <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">AM</th>
@@ -77,7 +77,7 @@ function markAllPresent() {
             <label v-if="'included' in row" class="flex items-center gap-2">
               <input type="checkbox" v-model="row.included" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
               <span :class="row.included ? '' : 'text-slate-400'">{{ students[i]?.name }}</span>
-              <span v-if="!row.included" class="text-[10px] uppercase tracking-wide text-slate-400">Not logged</span>
+              <span v-if="!row.included" class="text-[11px] uppercase tracking-wide text-slate-400">Not logged</span>
             </label>
             <template v-else>{{ students[i]?.name }}</template>
           </td>

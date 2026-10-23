@@ -35,12 +35,12 @@ const FIELDS = [
 <template>
   <Head title="Meeting usage" />
   <AdminLayout title="Meeting usage">
-    <div class="mx-auto max-w-5xl space-y-5">
+    <div class="mx-auto max-w-5xl space-y-6">
       <Link :href="route('meetings.index')" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"><ArrowLeftIcon class="h-4 w-4" /> All meetings</Link>
 
       <header class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 class="text-xl font-semibold text-[#0b1f4d]">Usage &amp; limits</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-[#0b1f4d] text-slate-900 tracking-tight">Usage &amp; limits</h1>
           <p class="mt-1 text-sm text-slate-500">Transcription minutes charged to the campus budget. Costs are estimates (AWS Transcribe ≈ ${{ rates.usd_per_minute }}/min at ₱{{ rates.php_per_usd }}/$).</p>
         </div>
         <select :value="period" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" aria-label="Month" @change="goMonth">
@@ -48,7 +48,7 @@ const FIELDS = [
         </select>
       </header>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-5">
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <p class="text-sm font-medium text-slate-700">{{ monthLabel(period) }}</p>
           <p class="text-sm text-slate-600"><span class="text-lg font-semibold text-[#0b1f4d]">{{ num(used) }}</span> of {{ num(cap) }} minutes · {{ percent }}% · ≈ {{ peso(totalCost) }}</p>
@@ -56,7 +56,7 @@ const FIELDS = [
         <div class="mt-3 h-2.5 rounded-full bg-slate-100"><div class="h-2.5 rounded-full transition-all" :class="barClass" :style="{ width: Math.min(100, percent) + '%' }" /></div>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white">
+      <section class="rounded-xl border border-slate-200 bg-white">
         <h2 class="border-b border-slate-100 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">By organizer</h2>
         <p v-if="!rows.length" class="px-5 py-8 text-center text-sm text-slate-500">No transcription in this month yet.</p>
         <table v-else class="w-full text-sm">
@@ -67,7 +67,7 @@ const FIELDS = [
         </table>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-5">
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
         <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Last 6 months</h2>
         <ul class="mt-3 space-y-2">
           <li v-for="h in history" :key="h.period" class="flex items-center gap-3 text-sm">
@@ -78,7 +78,7 @@ const FIELDS = [
         </ul>
       </section>
 
-      <form v-if="can_manage" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" @submit.prevent="save">
+      <form v-if="can_manage" class="space-y-4 rounded-xl border border-slate-200 bg-white p-5" @submit.prevent="save">
         <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Limits</h2>
         <div class="grid gap-4 sm:grid-cols-2">
           <div v-for="[key, text] in FIELDS" :key="key">

@@ -82,7 +82,7 @@ function submitReturn() {
 <template>
     <Head :title="requirement.title" />
     <AdminLayout :title="requirement.title">
-        <div class="space-y-5">
+        <div class="space-y-6">
             <AppPageHeader :title="requirement.title" :subtitle="requirement.description || 'No instructions provided.'">
                 <template #actions>
                     <AppButton variant="secondary" :loading="syncForm.processing" @click="sync">
@@ -97,19 +97,19 @@ function submitReturn() {
             <div v-if="flash.success" class="bg-success-50 border border-success-100 text-success-700 rounded-lg px-4 py-3 text-sm">{{ flash.success }}</div>
 
             <div class="grid grid-cols-4 gap-3 text-sm">
-                <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm">
                     <p class="text-[11px] uppercase text-slate-400">Due</p>
                     <p class="font-medium text-slate-800">{{ new Date(requirement.due_at).toLocaleString('en-PH') }}</p>
                 </div>
-                <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm">
                     <p class="text-[11px] uppercase text-slate-400">Compliance</p>
                     <p class="font-medium text-slate-800">{{ requirement.stats.compliance_pct }}% ({{ requirement.stats.accepted }}/{{ requirement.stats.total }})</p>
                 </div>
-                <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm">
                     <p class="text-[11px] uppercase text-slate-400">Accepted File Types</p>
                     <p class="font-medium text-slate-800">{{ requirement.accepted_file_types || 'Any' }}</p>
                 </div>
-                <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm">
                     <p class="text-[11px] uppercase text-slate-400">Late Submission</p>
                     <p class="font-medium text-slate-800">{{ requirement.allow_late_submission ? 'Allowed' : 'Blocked after deadline' }}</p>
                 </div>
@@ -128,11 +128,11 @@ function submitReturn() {
             <AppTable :is-empty="filteredAssignments.length === 0" :skeleton-cols="5">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Research Group</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Adviser(s)</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Latest Submission</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Research Group</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Adviser(s)</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Latest Submission</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                     </tr>
                 </template>
                 <tr v-for="a in filteredAssignments" :key="a.id" :class="a.excluded ? 'opacity-40' : ''" class="hover:bg-slate-50/50">
@@ -186,8 +186,8 @@ function submitReturn() {
 
         <AppModal :show="showAddModal" title="Add Research Group" @close="showAddModal = false">
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Research Group</label>
-                <select v-model="addForm.research_group_id" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                <label class="app-label">Research Group</label>
+                <select v-model="addForm.research_group_id" class="app-input">
                     <option value="">Select group…</option>
                     <option v-for="g in availableGroups" :key="g.id" :value="g.id">{{ g.title }} (Grade {{ g.grade_level }})</option>
                 </select>
@@ -201,8 +201,8 @@ function submitReturn() {
 
         <AppModal :show="returnModal.show" title="Return for Revision" @close="returnModal.show = false">
             <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Comment <span class="text-red-500">*</span></label>
-                <textarea v-model="reviewForm.comment" rows="3" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                <label class="app-label">Comment <span class="text-red-500">*</span></label>
+                <textarea v-model="reviewForm.comment" rows="3" class="app-input" />
                 <p v-if="reviewForm.errors.comment" class="mt-1 text-xs text-danger-500">{{ reviewForm.errors.comment }}</p>
             </div>
             <template #footer>

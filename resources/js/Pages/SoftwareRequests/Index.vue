@@ -60,7 +60,7 @@ const shown = computed(() => props.requests.filter(r => matches(r, filter.value)
         </button>
       </div>
 
-      <div v-if="shown.length" class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div v-if="shown.length" class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <ul class="divide-y divide-slate-100">
           <li v-for="r in shown" :key="r.id">
             <Link :href="route('software-requests.show', r.id)" class="block px-5 py-4 transition-colors hover:bg-slate-50/70 focus:outline-none focus-visible:bg-slate-50">
@@ -80,7 +80,7 @@ const shown = computed(() => props.requests.filter(r => matches(r, filter.value)
         </ul>
       </div>
 
-      <div v-else class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div v-else class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <EmptyState
           :icon="CodeBracketSquareIcon"
           :title="requests.length ? 'Nothing in this view' : 'No requests yet'"

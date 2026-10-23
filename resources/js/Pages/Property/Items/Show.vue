@@ -40,7 +40,7 @@ function statusColor(status) {
 <template>
   <Head :title="`Property — ${item.property_number}`" />
   <AdminLayout :title="`Property: ${item.property_number}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader :title="`Property: ${item.property_number}`">
         <template #actions>

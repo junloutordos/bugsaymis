@@ -235,7 +235,7 @@ const voidRow = async (row) => {
       <AppCard :padded="false">
         <template #header>
           <div>
-            <h3 class="text-sm font-semibold text-slate-700">{{ monthLabel }}</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">{{ monthLabel }}</h3>
             <p class="text-xs text-slate-400 mt-0.5">Minutes are totalled for the month, then converted once with CSC Table IV. Daily rate = monthly salary ÷ {{ divisor }}.</p>
           </div>
           <AppButton :disabled="!selected.length || busy" @click="confirmPost(rows.filter((r) => selected.includes(r.id)))">

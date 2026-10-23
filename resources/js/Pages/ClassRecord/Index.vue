@@ -1,7 +1,7 @@
 <template>
   <Head title="Class Records" />
   <AdminLayout title="Class Records">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Class Records" subtitle="Manage grade class records per subject and section">
         <template #actions>
@@ -49,7 +49,7 @@
       <!-- Search -->
       <AppFilterBar>
         <input v-model="searchQuery" type="text" placeholder="Search by subject, section, teacher, or school year…" @input="onSearchInput"
-          class="w-full sm:w-80 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          class="app-input sm:w-80 placeholder-slate-400" />
         <select v-model="gradeFilter" @change="onGradeChange" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">All grade levels</option>
           <option v-for="g in filterOptions.grades" :key="g" :value="String(g)">Grade {{ g }}</option>
@@ -81,13 +81,13 @@
       <AppTable :is-empty="!rows.length" :skeleton-cols="isAdmin ? 8 : 7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Subject</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Year Level &amp; Section</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">School Year</th>
-            <th v-if="isAdmin" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Teacher</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Grading Option</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Quarters</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Year Level &amp; Section</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">School Year</th>
+            <th v-if="isAdmin" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Grading Option</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Quarters</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -184,7 +184,7 @@
       :subtitle="currentSchoolYear ? `SY ${currentSchoolYear}` : null"
       size="lg" body-class="px-6 py-4" @close="showModal = false">
 
-      <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">
+      <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">
         {{ isAdmin ? 'Step 1 — Select teaching assignment(s)' : 'Select your teaching assignment(s)' }}
       </p>
       <p class="text-xs text-slate-400 mb-3">
@@ -266,7 +266,7 @@
 
       <!-- Step 2: Grading option (only shown when at least one assignment selected) -->
       <div v-if="selectedLoads.length" class="mt-5 pt-4 border-t border-slate-100">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">
+        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">
           Step 2 — Grading Option
         </p>
 
@@ -295,7 +295,7 @@
         </div>
 
         <select v-model="gradingOptionId"
-          class="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          class="app-input"
           :class="createErrors.grading_option_id ? 'border-red-400' : 'border-slate-200'">
           <option value="">— Select a grading option —</option>
           <option v-for="opt in gradingOptions" :key="opt.id" :value="opt.id">
@@ -325,14 +325,14 @@
         <!-- Option meta -->
         <div class="grid grid-cols-2 gap-4">
           <div class="col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Option Name <span class="text-red-500">*</span></label>
+            <label class="app-label">Option Name <span class="text-red-500">*</span></label>
             <input v-model="manageOptionForm.name" type="text"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+              class="app-input" />
           </div>
           <div class="col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+            <label class="app-label">Description</label>
             <input v-model="manageOptionForm.description" type="text"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+              class="app-input" />
           </div>
           <div class="col-span-2 flex items-center gap-2">
             <input type="checkbox" v-model="manageOptionForm.is_active" id="opt-active" class="rounded text-indigo-600" />
@@ -341,9 +341,9 @@
 
           <!-- Unit ownership: only settable at creation time -->
           <div v-if="managingOption === null" class="col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Academic Unit</label>
+            <label class="app-label">Academic Unit</label>
             <select v-if="showUnitPicker" v-model="manageOptionForm.owner_designation_id"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              class="app-input">
               <option v-if="isAdmin" :value="null">Campus-wide (all units)</option>
               <option v-for="unit in gradingOptionUnits" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
             </select>
@@ -352,7 +352,7 @@
             </p>
           </div>
           <div v-else class="col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Academic Unit</label>
+            <label class="app-label">Academic Unit</label>
             <p class="text-sm text-slate-600 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               {{ unitLabel(managingOption) }}
             </p>
@@ -406,30 +406,30 @@
           <div v-if="manageOptionForm.grading_mode === 'compliance'" class="mt-3 space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">
+                <label class="app-label">
                   Pass Threshold (%) <span class="text-red-500">*</span>
                 </label>
                 <input v-model.number="manageOptionForm.compliance_pass_threshold" type="number" min="0" max="100" step="1"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  class="app-input" />
                 <p class="text-[11px] text-slate-400 mt-1">% of weighted activities completed to pass a quarter.</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">School-Year Rule</label>
+                <label class="app-label">School-Year Rule</label>
                 <select v-model="manageOptionForm.compliance_sy_rule"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                  class="app-input">
                   <option value="all_quarters_pass">Every quarter must pass</option>
                   <option value="average_threshold">Average of all 4 quarters vs threshold</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Pass Label</label>
+                <label class="app-label">Pass Label</label>
                 <input v-model="manageOptionForm.compliance_pass_label" type="text" maxlength="50"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Fail Label</label>
+                <label class="app-label">Fail Label</label>
                 <input v-model="manageOptionForm.compliance_fail_label" type="text" maxlength="50"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  class="app-input" />
               </div>
             </div>
           </div>

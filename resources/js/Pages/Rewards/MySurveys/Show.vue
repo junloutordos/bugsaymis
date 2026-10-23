@@ -17,8 +17,8 @@ function submit() {
 <template>
   <Head title="Complete Survey" />
   <AdminLayout title="Complete Survey">
-    <div class="max-w-lg mx-auto py-6 px-4">
-      <h1 class="text-lg font-semibold text-slate-800 mb-1">{{ roster.criterion.label }}</h1>
+    <div class="max-w-lg mx-auto">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-1 tracking-tight">{{ roster.criterion.label }}</h1>
       <p class="text-sm text-slate-500 mb-6">Rate each statement from 1 (strongly disagree) to 5 (strongly agree).</p>
 
       <form @submit.prevent="submit" class="space-y-5 bg-white rounded-lg border border-slate-200 p-6">
@@ -39,7 +39,7 @@ function submit() {
 
         <div>
           <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Comments (optional)</label>
-          <textarea v-model="form.remarks" rows="3" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+          <textarea v-model="form.remarks" rows="3" class="app-input mt-1"></textarea>
         </div>
 
         <div v-if="Object.keys(form.errors).length" class="text-sm text-red-600 space-y-1">

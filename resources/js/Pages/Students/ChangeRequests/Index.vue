@@ -36,17 +36,17 @@ function statusColor(status) {
 <template>
   <Head title="Student Update Requests" />
   <AdminLayout title="Student Update Requests">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader title="Student Update Requests" subtitle="Self-submitted personal-info changes awaiting registrar review" />
 
       <AppTable :is-empty="requests.length === 0" :skeleton-cols="5">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Requested Changes</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Submitted</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Requested Changes</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Submitted</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
 
@@ -79,10 +79,10 @@ function statusColor(status) {
     </div>
 
     <div v-if="rejecting" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
-        <h2 class="mb-3 text-lg font-semibold text-slate-900">Reject update for {{ rejecting.student_name }}</h2>
+      <div class="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl">
+        <h2 class="font-heading mb-3 text-lg font-semibold text-slate-900">Reject update for {{ rejecting.student_name }}</h2>
         <textarea v-model="rejectNotes" rows="3" placeholder="Reason for rejection (required)"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input" />
         <div class="mt-4 flex justify-end gap-2">
           <AppButton size="sm" variant="secondary" @click="rejecting = null">Cancel</AppButton>
           <AppButton size="sm" :disabled="!rejectNotes.trim()" @click="submitReject">Reject</AppButton>

@@ -1,7 +1,7 @@
 <template>
   <Head title="File Leave Application" />
   <AdminLayout title="File Leave Application">
-    <div class="max-w-2xl mx-auto space-y-5">
+    <div class="max-w-2xl mx-auto space-y-6">
 
       <AppPageHeader title="File Leave Application" subtitle="Submit a new leave request for approval." />
 
@@ -61,7 +61,7 @@
                 />
                 {{ lt.label }}
                 <span v-if="typeByCode[lt.code] && !isEligibleByEmploymentType(lt.code)"
-                      class="text-[10px] text-amber-500 font-normal">(may not apply)</span>
+                      class="text-[11px] text-amber-500 font-normal">(may not apply)</span>
               </label>
 
               <!-- Other purpose row -->
@@ -96,7 +96,7 @@
                 />
                 {{ opt.label }}
                 <span v-if="typeByCode[opt.code] && !isEligibleByEmploymentType(opt.code)"
-                      class="text-[10px] text-amber-500 font-normal">(may not apply)</span>
+                      class="text-[11px] text-amber-500 font-normal">(may not apply)</span>
               </label>
             </div>
           </div>
@@ -194,7 +194,7 @@
 
           <!-- Supporting Document -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Supporting Document <span class="font-normal text-slate-400">(PDF/JPG/PNG, max 5MB)</span></label>
+            <label class="app-label">Supporting Document <span class="font-normal text-slate-400">(PDF/JPG/PNG, max 5MB)</span></label>
             <input @change="e => form.supporting_document = e.target.files[0]"
                    type="file" accept=".pdf,.jpg,.jpeg,.png"
                    class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-200 file:text-xs file:font-medium file:bg-slate-50 hover:file:bg-slate-100" />

@@ -12,7 +12,7 @@
             <ArrowLeftIcon class="h-5 w-5" />
           </Link>
           <div>
-            <h1 class="text-xl font-semibold text-slate-800">{{ section.full_label }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ section.full_label }}</h1>
             <p class="text-sm text-slate-500 mt-0.5">
               {{ section.school_year?.name }}
               <span v-if="section.section_code" class="mx-1 text-slate-300">·</span>
@@ -41,7 +41,7 @@
 
       <!-- Break Times Card -->
       <AppCard v-if="section.recess_start || section.lunch_start">
-        <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
           <ClockIcon class="h-4 w-4" /> Break Times
         </h2>
         <div class="flex flex-wrap gap-6">
@@ -77,7 +77,7 @@
       <!-- ── Subjects (full catalog for this grade) ──────────────────── -->
       <AppCard :padded="false">
         <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
             <BookOpenIcon class="h-4 w-4 text-indigo-500" />
             Subjects
             <span class="text-xs font-normal text-slate-400">
@@ -157,7 +157,7 @@
       <!-- ── Students ──────────────────────────────────────────────── -->
       <AppCard :padded="false">
         <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
             <UsersIcon class="h-4 w-4 text-success-500" /> Students
             <span class="text-xs font-normal text-slate-400">({{ filteredStudents.length }})</span>
           </h2>

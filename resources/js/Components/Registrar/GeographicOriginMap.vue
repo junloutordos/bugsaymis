@@ -381,7 +381,7 @@ const printBreakdownUrl = computed(() => route('registrar.analytics.geographic-p
   -->
   <div
     class="bg-white isolate"
-    :class="isExpanded ? 'fixed inset-3 z-[45] flex flex-col rounded-2xl shadow-xl ring-1 ring-slate-200/70 p-4' : ''"
+    :class="isExpanded ? 'fixed inset-3 z-[45] flex flex-col rounded-xl shadow-xl ring-1 ring-slate-200/70 p-4' : ''"
   >
     <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
       <p class="text-sm text-slate-600">

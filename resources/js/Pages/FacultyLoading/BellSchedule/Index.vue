@@ -206,7 +206,7 @@ async function resetToDefault() {
 <template>
   <Head title="Bell Schedule" />
   <AdminLayout title="Bell Schedule">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Bell Schedule"
         subtitle="Edit the fixed daily blocks — flag ceremony, recess, lunch, consultation / home bound, homeroom, Wednesday/Friday activities — per grade group and day pattern.">
@@ -237,7 +237,7 @@ async function resetToDefault() {
       <div v-if="mode === 'special'" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
         <AppCard v-for="s in specials" :key="s.key" :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               {{ s.label }}
               <AppBadge v-if="s.is_overridden" color="amber">Edited</AppBadge>
             </h2>
@@ -344,7 +344,7 @@ async function resetToDefault() {
         <AppCard v-if="active" :padded="false" class="lg:col-span-3 overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+              <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
                 <ClockIcon class="h-4 w-4 text-indigo-500" /> {{ active.label }}
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">

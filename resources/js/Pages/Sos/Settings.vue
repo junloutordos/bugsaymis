@@ -52,12 +52,12 @@ function saveMobile(user) {
   <Head title="SOS Settings" />
   <AdminLayout title="SOS Settings">
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <AdjustmentsHorizontalIcon class="h-4 w-4" /> Escalation Tiers
         </h2>
 
-        <div v-if="tiers.length === 0" class="mb-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
+        <div v-if="tiers.length === 0" class="mb-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
           No escalation tiers configured yet.
         </div>
         <div v-for="tier in tiers" :key="tier.id" class="mb-2 flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
@@ -69,15 +69,15 @@ function saveMobile(user) {
         </div>
 
         <form class="mt-4 space-y-2 rounded-xl border border-slate-200 p-4" @submit.prevent="submitTier">
-          <select v-model="tierForm.alert_type" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <select v-model="tierForm.alert_type" class="app-input">
             <option v-for="t in ALERT_TYPES" :key="t" :value="t">{{ t.replace('_', ' ') }}</option>
           </select>
-          <input v-model.number="tierForm.order" type="number" min="1" placeholder="Order" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-          <select v-model="tierForm.role_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <input v-model.number="tierForm.order" type="number" min="1" placeholder="Order" class="app-input" />
+          <select v-model="tierForm.role_id" class="app-input">
             <option :value="null">No role (explicit users only)</option>
             <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
-          <input v-model.number="tierForm.timeout_minutes" type="number" min="1" placeholder="Timeout minutes (blank = final tier)" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+          <input v-model.number="tierForm.timeout_minutes" type="number" min="1" placeholder="Timeout minutes (blank = final tier)" class="app-input" />
           <div class="flex gap-3 text-sm">
             <label v-for="c in CHANNELS" :key="c" class="flex items-center gap-1">
               <input type="checkbox" :value="c" v-model="tierForm.channels" /> {{ c }}
@@ -88,12 +88,12 @@ function saveMobile(user) {
         </form>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <PhoneIcon class="h-4 w-4" /> External Contacts
         </h2>
 
-        <div v-if="externalContacts.length === 0" class="mb-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
+        <div v-if="externalContacts.length === 0" class="mb-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
           No external contacts added yet.
         </div>
         <div v-for="contact in externalContacts" :key="contact.id" class="mb-2 flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
@@ -104,16 +104,16 @@ function saveMobile(user) {
         </div>
 
         <form class="mt-4 space-y-2 rounded-xl border border-slate-200 p-4" @submit.prevent="submitContact">
-          <input v-model="contactForm.name" placeholder="Name" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-          <input v-model="contactForm.org" placeholder="Organization" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-          <input v-model="contactForm.phone" placeholder="Phone" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-          <input v-model="contactForm.email" placeholder="Email" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+          <input v-model="contactForm.name" placeholder="Name" class="app-input" />
+          <input v-model="contactForm.org" placeholder="Organization" class="app-input" />
+          <input v-model="contactForm.phone" placeholder="Phone" class="app-input" />
+          <input v-model="contactForm.email" placeholder="Email" class="app-input" />
           <div class="flex flex-wrap gap-3 text-sm">
             <label v-for="t in ALERT_TYPES" :key="t" class="flex items-center gap-1">
               <input type="checkbox" :value="t" v-model="contactForm.alert_types" /> {{ t.replace('_', ' ') }}
             </label>
           </div>
-          <select v-model="contactForm.channel" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <select v-model="contactForm.channel" class="app-input">
             <option value="sms">SMS</option>
             <option value="email">Email</option>
             <option value="both">Both</option>
@@ -122,13 +122,13 @@ function saveMobile(user) {
         </form>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+      <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
         <h2 class="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <DevicePhoneMobileIcon class="h-4 w-4" /> Responder Mobile Numbers
         </h2>
         <p class="mb-3 text-xs text-slate-500">Used for the SMS channel on escalation tiers — a responder with no number set here won't receive SMS, only in-app/email.</p>
 
-        <div v-if="users.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
+        <div v-if="users.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
           No responders to configure.
         </div>
         <div v-for="user in users" :key="user.id" class="mb-2 flex items-center gap-2">

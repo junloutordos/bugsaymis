@@ -22,12 +22,12 @@
 
         <!-- Remarks slot (optional) -->
         <div v-if="showRemarks" class="pt-1">
-          <label class="block text-xs font-medium text-slate-600 mb-1">
+          <label class="app-label">
             Remarks <span v-if="remarksRequired" class="text-danger-500">*</span>
           </label>
           <textarea v-model="localRemarks" rows="3"
             :placeholder="remarksPlaceholder ?? 'Enter remarks…'"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            class="app-input" />
         </div>
 
         <div class="flex gap-3 justify-end pt-2">

@@ -157,10 +157,10 @@ function groupedPerms(permissions) {
         <AppTable :loading="loading" :is-empty="!users.length" :skeleton-cols="4">
           <template #head>
             <tr>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap hidden sm:table-cell">Position</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Roles</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap hidden sm:table-cell">Position</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Roles</th>
+              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
             </tr>
           </template>
 
@@ -283,10 +283,10 @@ function groupedPerms(permissions) {
             </div>
             <div v-else class="space-y-2 max-h-64 overflow-y-auto pr-1">
               <div v-for="[mod, perms] in groupedPerms(previewRole.permissions)" :key="mod">
-                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{{ mod }}</p>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{{ mod }}</p>
                 <div class="flex flex-wrap gap-1">
                   <span v-for="p in perms" :key="p.id"
-                    class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-indigo-50 text-indigo-700 border border-indigo-100"
+                    class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono bg-indigo-50 text-indigo-700 border border-indigo-100"
                     :title="p.description">
                     {{ p.name }}
                   </span>

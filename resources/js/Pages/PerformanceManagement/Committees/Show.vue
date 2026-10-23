@@ -228,7 +228,7 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
 <template>
   <Head :title="`${committee.name} — Committee`" />
   <AdminLayout :title="committee.name">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Header -->
       <div class="flex items-center gap-3">
@@ -307,12 +307,12 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
             <AppTable :is-empty="!roster?.length">
               <template #head>
                 <tr>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Role</th>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Task</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Load Units</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">This Term</th>
-                  <th v-if="canManageRoster" class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">Action</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Role</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Task</th>
+                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Load Units</th>
+                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">This Term</th>
+                  <th v-if="canManageRoster" class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">Action</th>
                 </tr>
               </template>
 
@@ -367,14 +367,14 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
             <AppTable :is-empty="!members?.length">
               <template #head>
                 <tr>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Member</th>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Role</th>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider max-w-xs">Accomplishment / MOV</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-10">Q</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-10">E</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-10">T</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-14">Avg</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-40">Action</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Member</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Role</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider max-w-xs">Accomplishment / MOV</th>
+                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-10">Q</th>
+                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-10">E</th>
+                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-10">T</th>
+                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-14">Avg</th>
+                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-40">Action</th>
                 </tr>
               </template>
 
@@ -502,7 +502,7 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
     <AppModal :show="showAddMemberModal" title="Add Member" :subtitle="committee.name" size="md" @close="closeAddMemberModal">
       <form @submit.prevent="submitAddMember" class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Member <span class="text-red-500">*</span></label>
+          <label class="app-label">Member <span class="text-red-500">*</span></label>
           <AppInput v-model="memberSearch" placeholder="Search users…" class="mb-2" />
           <div class="border border-slate-200 rounded-lg max-h-48 overflow-y-auto">
             <button v-for="u in filteredAvailableUsers" :key="u.id" type="button"

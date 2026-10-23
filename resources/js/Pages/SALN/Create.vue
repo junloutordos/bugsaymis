@@ -1,7 +1,7 @@
 <template>
   <Head title="File New SALN" />
   <AdminLayout title="File New SALN">
-    <div class="max-w-2xl mx-auto space-y-5">
+    <div class="max-w-2xl mx-auto space-y-6">
 
       <!-- Back -->
       <Link :href="route('saln.index')" class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-800">
@@ -42,7 +42,7 @@
 
           <!-- Spouse / Dependent Info -->
           <div class="border-t border-slate-100 pt-5">
-            <h2 class="text-sm font-semibold text-slate-700 mb-3">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 mb-3">
               Spouse Information
               <span class="text-slate-400 font-normal">(if applicable)</span>
             </h2>

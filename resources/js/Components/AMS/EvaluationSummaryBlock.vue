@@ -44,12 +44,12 @@ function scaleMax(sec) {
 
     <!-- Summary cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white rounded-xl border border-slate-200 p-4 text-center">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 text-center shadow-sm">
         <p class="text-2xl font-bold text-indigo-600">{{ count }}</p>
         <p class="text-xs text-slate-500 mt-1 uppercase tracking-wide">Responses</p>
       </div>
       <div v-for="sec in sections" :key="sec.key"
-           class="bg-white rounded-xl border border-slate-200 p-4 text-center">
+           class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 text-center shadow-sm">
         <p class="text-2xl font-bold text-indigo-600">
           {{ sec.avg !== null ? sec.avg.toFixed(2) : '—' }}
         </p>
@@ -59,7 +59,7 @@ function scaleMax(sec) {
 
     <!-- Per-section question breakdown -->
     <div v-for="sec in sections" :key="sec.key"
-         class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+         class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
       <div class="bg-indigo-50 border-b border-indigo-100 px-5 py-3 flex items-center justify-between">
         <h3 class="text-sm font-semibold text-indigo-700 uppercase tracking-wide">
           Section {{ sec.key }} — {{ sec.label }}
@@ -99,7 +99,7 @@ function scaleMax(sec) {
     </div>
 
     <!-- Individual responses -->
-    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
       <div class="px-5 py-3 bg-slate-50 border-b border-slate-100">
         <h3 class="text-sm font-semibold text-slate-700">Individual Responses ({{ count }})</h3>
       </div>

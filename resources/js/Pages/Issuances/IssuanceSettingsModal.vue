@@ -161,10 +161,10 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
       <AppTable :is-empty="types.length === 0" :skeleton-cols="5">
         <template #head>
           <tr>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-20">Code</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Label / Description</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16 text-center">Pad</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-20 text-center">Active</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-20">Code</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Label / Description</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16 text-center">Pad</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">Active</th>
             <th class="px-3 py-2.5 w-24"></th>
           </tr>
         </template>
@@ -252,20 +252,20 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
           <div>
             <label class="block text-xs text-slate-500 mb-1">Code <span class="text-danger-600">*</span></label>
             <input v-model="newType.code" placeholder="e.g. RES" maxlength="20"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="app-input font-mono uppercase"
               @input="newType.code = newType.code.toUpperCase().replace(/[^A-Z0-9]/g, '')" />
-            <p class="text-[10px] text-slate-400 mt-0.5">Uppercase letters and numbers only</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Uppercase letters and numbers only</p>
           </div>
           <div>
             <label class="block text-xs text-slate-500 mb-1">Label <span class="text-danger-600">*</span></label>
             <input v-model="newType.label" placeholder="e.g. Resolution" maxlength="100"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
         </div>
         <div>
           <label class="block text-xs text-slate-500 mb-1">Description <span class="text-slate-300">(optional)</span></label>
           <input v-model="newType.description" placeholder="Brief description of this issuance type" maxlength="500"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div class="flex items-center gap-3">
           <label class="text-xs text-slate-500">Series number padding:</label>
@@ -306,9 +306,9 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
       <AppTable :is-empty="types.filter(t => t.is_active).length === 0" :skeleton-cols="4">
         <template #head>
           <tr>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-44">Continue from #</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-36">Next will be</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-44">Continue from #</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-36">Next will be</th>
             <th class="px-3 py-2.5 w-20"></th>
           </tr>
         </template>

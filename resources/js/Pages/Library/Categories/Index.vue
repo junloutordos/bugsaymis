@@ -1,7 +1,7 @@
 <template>
   <Head title="Collection Categories" />
   <AdminLayout title="Collection Categories">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Collection Categories" subtitle="Manage library collection categories and borrowing day limits.">
         <template #actions>
@@ -34,11 +34,11 @@
       <AppTable :is-empty="!categories.data?.length" :skeleton-cols="5">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Student Days</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee Days</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Student Days</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee Days</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -98,19 +98,19 @@
       <AppModal :show="showModal" :title="editing ? 'Edit Category' : 'New Category'" @close="closeModal">
         <form @submit.prevent="submitForm">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Name</label>
-            <input v-model="form.name" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            <label class="app-label">Name</label>
+            <input v-model="form.name" class="app-input placeholder-slate-400" />
             <div v-if="errors.name" class="text-red-600 text-xs mt-1">{{ errors.name[0] }}</div>
           </div>
           <div class="mt-3 grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Student Borrowing Days</label>
-              <input v-model="form.student_borrowing_days" type="number" min="1" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              <label class="app-label">Student Borrowing Days</label>
+              <input v-model="form.student_borrowing_days" type="number" min="1" class="app-input" />
               <div v-if="errors.student_borrowing_days" class="text-red-600 text-xs mt-1">{{ errors.student_borrowing_days[0] }}</div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Employee Borrowing Days</label>
-              <input v-model="form.employee_borrowing_days" type="number" min="1" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              <label class="app-label">Employee Borrowing Days</label>
+              <input v-model="form.employee_borrowing_days" type="number" min="1" class="app-input" />
               <div v-if="errors.employee_borrowing_days" class="text-red-600 text-xs mt-1">{{ errors.employee_borrowing_days[0] }}</div>
             </div>
           </div>

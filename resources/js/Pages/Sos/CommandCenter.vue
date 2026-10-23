@@ -212,16 +212,16 @@ function subscribeEmergencyChannel() {
     </div>
 
     <div v-show="activeTab === 'active'">
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
         <h2 class="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <BellAlertIcon class="h-4 w-4" /> Active Alerts
         </h2>
-        <div v-if="activeAlerts.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
+        <div v-if="activeAlerts.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
           No active SOS alerts.
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div v-for="alert in activeAlerts" :key="alert.id"
-               class="group cursor-pointer rounded-2xl border border-slate-200 border-l-4 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+               class="group cursor-pointer rounded-xl border border-slate-200 border-l-4 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                :class="[accentClass(alert.status), alert.status === 'triggered' ? 'animate-pulse' : '']"
                @click="openAlert(alert)">
             <div class="flex items-center justify-between">
@@ -241,11 +241,11 @@ function subscribeEmergencyChannel() {
         </div>
       </div>
 
-      <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="mt-6 rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
         <h2 class="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <CheckBadgeIcon class="h-4 w-4" /> Closed
         </h2>
-        <div v-if="closedAlerts.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
+        <div v-if="closedAlerts.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
           No closed alerts yet.
         </div>
         <div v-else class="space-y-2">
@@ -272,11 +272,11 @@ function subscribeEmergencyChannel() {
         </button>
       </div>
 
-      <div v-if="activeEmergencyAlerts.length === 0" class="mt-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
+      <div v-if="activeEmergencyAlerts.length === 0" class="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">
         No active emergency alerts.
       </div>
       <div v-for="alert in activeEmergencyAlerts" :key="alert.id"
-           class="mb-3 mt-3 rounded-2xl border-2 border-red-200 bg-red-50/40 p-4 shadow-sm">
+           class="mb-3 mt-3 rounded-xl border-2 border-red-200 bg-red-50/40 p-4 shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-sm font-semibold text-slate-900">#{{ alert.id }} — {{ alert.title }}</span>
           <span class="rounded-full px-2.5 py-1 text-xs font-medium" :class="severityClass[alert.severity]">{{ alert.severity }}</span>
@@ -304,15 +304,15 @@ function subscribeEmergencyChannel() {
 
     <!-- Broadcast form modal -->
     <div v-if="showBroadcastForm" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-      <div class="w-full max-w-md rounded-2xl border-4 border-red-600 bg-white p-6 shadow-2xl">
-        <h3 class="flex items-center gap-2 text-lg font-semibold text-slate-900">
+      <div class="w-full max-w-md rounded-xl border-4 border-red-600 bg-white p-6 shadow-2xl">
+        <h3 class="font-heading flex items-center gap-2 text-lg font-semibold text-slate-900">
           <MegaphoneIcon class="h-5 w-5 text-red-600" />
           {{ showBroadcastForm === 'standalone' ? 'New Emergency Alert' : 'Broadcast Public Alert' }}
         </h3>
 
         <div class="mt-4 space-y-3">
-          <input v-model="broadcastForm.title" placeholder="Title" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          <textarea v-model="broadcastForm.message" placeholder="Message" rows="3" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <input v-model="broadcastForm.title" placeholder="Title" class="app-input" />
+          <textarea v-model="broadcastForm.message" placeholder="Message" rows="3" class="app-input"></textarea>
 
           <div class="flex gap-2">
             <select v-model="broadcastForm.severity" class="w-1/2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
@@ -352,7 +352,7 @@ function subscribeEmergencyChannel() {
               <ExclamationTriangleIcon class="h-5 w-5" />
             </span>
             <div>
-              <h3 class="text-base font-semibold text-slate-900">
+              <h3 class="font-heading text-base font-semibold text-slate-900">
                 Alert #{{ selected.id }} — {{ alertTypeLabels[selected.alert_type] ?? selected.alert_type }}
               </h3>
               <p class="text-xs text-slate-500">{{ reporterLabel(selected) }} · <span class="capitalize">{{ selected.status }}</span></p>
@@ -366,7 +366,7 @@ function subscribeEmergencyChannel() {
         <div class="mx-auto max-w-5xl px-4 py-6 sm:px-8">
           <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div class="space-y-6 lg:col-span-2">
-              <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
                 <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Reporter</h4>
                 <div class="mt-3 flex items-center gap-3">
                   <span class="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
@@ -388,7 +388,7 @@ function subscribeEmergencyChannel() {
 
               <AlertLocationPanel :alert="selected" />
 
-              <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
                 <h4 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <SignalIcon class="h-4 w-4" /> Timeline
                 </h4>
@@ -406,7 +406,7 @@ function subscribeEmergencyChannel() {
             <div class="space-y-6">
               <ResponderList :alert="selected" :current-user-id="authUserId" @updated="(data) => { upsertAlert(data); selected = data }" />
 
-              <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
                 <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</h4>
 
                 <button
@@ -424,13 +424,13 @@ function subscribeEmergencyChannel() {
 
                 <div v-if="!['resolved', 'false_alarm'].includes(selected.status)" class="mt-4 space-y-3 border-t border-slate-100 pt-4">
                   <div>
-                    <input v-model="falseAlarmReason" placeholder="Reason for false alarm" class="mb-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input v-model="falseAlarmReason" placeholder="Reason for false alarm" class="app-input mb-1.5" />
                     <button class="w-full rounded-xl bg-slate-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50" :disabled="!falseAlarmReason"
                             @click="act(selected, 'false-alarm', { reason: falseAlarmReason })">Mark False Alarm</button>
                   </div>
 
                   <div>
-                    <textarea v-model="resolutionNotes" placeholder="Resolution notes" class="mb-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    <textarea v-model="resolutionNotes" placeholder="Resolution notes" class="app-input mb-1.5"></textarea>
                     <button class="w-full rounded-xl bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
                             @click="act(selected, 'resolve', { notes: resolutionNotes })">Resolve</button>
                   </div>

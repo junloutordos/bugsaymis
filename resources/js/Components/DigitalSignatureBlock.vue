@@ -19,7 +19,7 @@ const when = computed(() => formatSignedAt(props.signedAt))
 </script>
 
 <template>
-  <div class="flex items-stretch overflow-hidden rounded-lg border border-slate-200 bg-white">
+  <div class="flex items-stretch overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
     <div v-if="image"
       class="flex shrink-0 items-center justify-center border-r border-slate-200 bg-slate-50"
       :class="compact ? 'w-28 px-2 py-1.5' : 'w-40 px-3 py-2'">

@@ -1,7 +1,7 @@
 <template>
   <Head title="Announcements" />
   <AdminLayout title="Announcements">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Announcements"
         subtitle="Campus announcements and advisories">
@@ -40,7 +40,7 @@
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="text-base font-semibold text-slate-800">{{ a.title }}</h3>
+                  <h3 class="font-heading text-base font-semibold text-slate-900">{{ a.title }}</h3>
                   <AppBadge v-if="a.status === 'draft'" color="amber">Draft</AppBadge>
                   <AppBadge v-if="canManage" :color="a.audience === 'all' ? 'indigo' : 'blue'">
                     {{ audienceLabel(a) }}
@@ -121,7 +121,7 @@
 
       <!-- Poster -->
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1.5">Poster / Art Card (optional)</label>
+        <label class="app-label">Poster / Art Card (optional)</label>
         <div class="flex items-start gap-3">
           <label class="cursor-pointer inline-flex items-center gap-2 px-3 py-2 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
             <PhotoIcon class="h-4 w-4" />
@@ -141,7 +141,7 @@
 
       <!-- Audience -->
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1.5">Audience *</label>
+        <label class="app-label">Audience *</label>
         <div class="inline-flex flex-wrap rounded-lg border border-slate-200 overflow-hidden text-sm">
           <button v-for="(opt, i) in audienceOptions" :key="opt.value" type="button"
             @click="form.audience = opt.value"
@@ -154,7 +154,7 @@
 
       <!-- Specific targets -->
       <div v-if="form.audience === 'specific'" class="space-y-2">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Recipients</p>
+        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Recipients</p>
         <div class="relative">
           <MagnifyingGlassIcon class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input v-model="targetQuery" type="text" placeholder="Search employee by name..."

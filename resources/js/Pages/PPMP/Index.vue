@@ -149,7 +149,7 @@ const deadlinePassed = computed(() => {
 <template>
     <Head title="PPMP" />
     <AdminLayout title="Project Procurement Management Plan">
-      <div class="space-y-5">
+      <div class="space-y-6">
 
         <AppPageHeader title="Project Procurement Management Plan"
                         subtitle="Unit → Division → Property Officer → Budget Officer → OCD approval workflow.">
@@ -261,13 +261,13 @@ const deadlinePassed = computed(() => {
         <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
             <template #head>
                 <tr>
-                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PPMP No.</th>
-                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Title</th>
-                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unit / Division</th>
-                    <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Items</th>
-                    <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Budget</th>
-                    <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Prepared By</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PPMP No.</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit / Division</th>
+                    <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Items</th>
+                    <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Budget</th>
+                    <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Prepared By</th>
                 </tr>
             </template>
 
@@ -339,7 +339,7 @@ const deadlinePassed = computed(() => {
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">Fiscal Year</label>
                     <select v-model="divisionConsolidateForm.fiscal_year"
-                            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                            class="app-input">
                         <option v-for="y in fiscalYears" :key="y" :value="y">FY {{ y }}</option>
                     </select>
                 </div>
@@ -391,7 +391,7 @@ const deadlinePassed = computed(() => {
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">Fiscal Year</label>
                     <select v-model="propertyConsolidateForm.fiscal_year"
-                            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                            class="app-input">
                         <option v-for="y in fiscalYears" :key="y" :value="y">FY {{ y }}</option>
                     </select>
                 </div>

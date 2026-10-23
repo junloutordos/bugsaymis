@@ -29,11 +29,11 @@ function go(key) { router.get(route('software-requests.manage.queue'), { tab: ke
 <template>
   <Head title="Software Request Queue" />
   <AdminLayout title="Software Request Queue">
-    <div class="mx-auto max-w-6xl space-y-5">
+    <div class="mx-auto max-w-6xl space-y-6">
       <AppPageHeader title="Software Request Queue" subtitle="Review the analysis, edit the plan, and decide what gets built." />
 
       <AppTabs :tabs="tabs" :model-value="tab" @update:model-value="go">
-        <div v-if="requests.length" class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <div v-if="requests.length" class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
           <ul class="divide-y divide-slate-100">
             <li v-for="r in requests" :key="r.id">
               <Link :href="route('software-requests.manage.review', r.id)" class="grid grid-cols-1 items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-slate-50/70 focus:outline-none focus-visible:bg-slate-50 md:grid-cols-[minmax(0,1fr)_auto]">
@@ -55,7 +55,7 @@ function go(key) { router.get(route('software-requests.manage.queue'), { tab: ke
             </li>
           </ul>
         </div>
-        <div v-else class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <div v-else class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
           <EmptyState :icon="InboxIcon" title="Nothing here" subtitle="New requests appear in Needs review once they are filed." />
         </div>
       </AppTabs>

@@ -16,7 +16,7 @@ const props = defineProps({
 <template>
   <Head title="OPCR" />
   <AdminLayout title="Office Performance Commitment and Review (OPCR)">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader title="OPCR" subtitle="Every fiscal year's Office Performance Commitment and Review" />
 
       <AppTable :is-empty="years.length === 0" :skeleton-cols="4">
@@ -31,7 +31,7 @@ const props = defineProps({
         <tr v-for="row in years" :key="row.year" class="hover:bg-indigo-50/40">
           <td class="px-3 py-2 text-sm font-medium text-slate-700">
             FY {{ row.year }}
-            <span v-if="row.is_current" class="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">Current</span>
+            <span v-if="row.is_current" class="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">Current</span>
           </td>
           <td class="px-3 py-2 text-sm text-slate-700">{{ row.indicator_count }}</td>
           <td class="px-3 py-2">

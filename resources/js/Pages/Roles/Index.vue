@@ -1,7 +1,7 @@
 <template>
   <Head title="Roles" />
   <AdminLayout title="Roles Management">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Roles List" subtitle="Manage system roles.">
         <template #actions>
@@ -17,7 +17,7 @@
           v-model="searchQuery"
           type="text"
           placeholder="Search roles..."
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-64"
+          class="app-input placeholder-slate-400 sm:w-64"
         />
       </AppFilterBar>
 
@@ -25,10 +25,10 @@
       <AppTable :is-empty="filteredRoles.length === 0" :skeleton-cols="4">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Role Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Created At</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Role Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Created At</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -87,11 +87,11 @@
       <AppModal :show="showModal" :title="modalMode === 'create' ? 'New Role' : 'Edit Role'" @close="closeModal">
         <form @submit.prevent="submitRole">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Role Name</label>
+            <label class="app-label">Role Name</label>
             <input
               v-model="form.name"
               type="text"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
               required
             />
           </div>

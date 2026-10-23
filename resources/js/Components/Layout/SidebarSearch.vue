@@ -58,7 +58,7 @@ defineExpose({ focus })
         @keydown.esc.prevent="clear" />
       <kbd
         v-if="!modelValue"
-        class="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-400 md:inline-flex"
+        class="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[11px] font-medium text-slate-400 md:inline-flex"
         aria-hidden="true">{{ shortcut }}</kbd>
       <button
         v-if="modelValue"

@@ -1,7 +1,7 @@
 <template>
   <Head title="Upload OED Issuance" />
   <AdminLayout title="Upload OED Issuance">
-    <div class="max-w-3xl space-y-5">
+    <div class="mx-auto max-w-3xl space-y-6">
 
       <Link :href="route('km.index')" class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800">
         <ChevronLeftIcon class="h-4 w-4" /> Back to Knowledge Management

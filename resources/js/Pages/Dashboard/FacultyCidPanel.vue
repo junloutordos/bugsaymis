@@ -140,7 +140,7 @@ const records = computed(() => props.data.classRecords || [])
       <div
         v-for="(kpi, index) in kpis"
         :key="kpi.label"
-        class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
+        class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -165,7 +165,7 @@ const records = computed(() => props.data.classRecords || [])
 
     <!-- Analytics row: load distribution · assessment activity · attendance -->
     <section class="grid grid-cols-1 gap-5 lg:grid-cols-3">
-      <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
             <ChartPieIcon class="h-4 w-4 text-indigo-600" />
@@ -188,7 +188,7 @@ const records = computed(() => props.data.classRecords || [])
         </div>
       </div>
 
-      <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
             <ClipboardDocumentListIcon class="h-4 w-4 text-indigo-600" />
@@ -207,7 +207,7 @@ const records = computed(() => props.data.classRecords || [])
         </div>
       </div>
 
-      <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
             <CalendarDaysIcon class="h-4 w-4 text-indigo-600" />
@@ -243,7 +243,7 @@ const records = computed(() => props.data.classRecords || [])
 
     <!-- Today's schedule + class-record completion -->
     <section class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-      <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
           <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
             <ClockIcon class="h-4 w-4 text-indigo-600" />
@@ -272,7 +272,7 @@ const records = computed(() => props.data.classRecords || [])
         </p>
       </div>
 
-      <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <div class="flex min-w-0 items-center gap-2.5">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">

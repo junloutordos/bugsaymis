@@ -79,7 +79,7 @@ async function cancel(id) {
 <template>
   <Head title="Property Transfers" />
   <AdminLayout title="Property Transfers">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Property Transfers" subtitle="Transfer accountability of property items between officers.">
         <template #actions>
@@ -103,13 +103,13 @@ async function cancel(id) {
       <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Transfer No.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">From</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">To</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Items</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Transfer No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">From</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">To</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Items</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
 
@@ -182,26 +182,26 @@ async function cancel(id) {
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Transfer Date *</label>
-            <input v-model="form.transfer_date" type="date" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="form.transfer_date" type="date" required class="app-input" />
           </div>
           <div></div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">From Officer *</label>
-            <select v-model="form.from_officer_id" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select v-model="form.from_officer_id" required class="app-input">
               <option value="">— Select —</option>
               <option v-for="u in officers" :key="u.id" :value="u.id">{{ u.name }}</option>
             </select>
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">To Officer *</label>
-            <select v-model="form.to_officer_id" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select v-model="form.to_officer_id" required class="app-input">
               <option value="">— Select —</option>
               <option v-for="u in officers" :key="u.id" :value="u.id">{{ u.name }}</option>
             </select>
           </div>
           <div class="col-span-2">
             <label class="block text-sm font-medium text-slate-700 mb-1">Remarks</label>
-            <textarea v-model="form.remarks" rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            <textarea v-model="form.remarks" rows="2" class="app-input"></textarea>
           </div>
         </div>
         <div>

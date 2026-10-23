@@ -165,7 +165,7 @@ const purposeLabel = (p) => ({
 <template>
   <Head title="Leave Passes" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Leave Passes" subtitle="F-RHU-07 — Dormer leave pass management">
         <template #actions>
@@ -193,7 +193,7 @@ const purposeLabel = (p) => ({
       <!-- Filters -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+          <label class="app-label">Status</label>
           <select v-model="statusF" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
@@ -205,7 +205,7 @@ const purposeLabel = (p) => ({
           </select>
         </div>
         <div class="flex-1 min-w-[200px]">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <label class="app-label">Search</label>
           <div class="relative">
             <MagnifyingGlassIcon class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input v-model="search" @input="currentPage = 1" type="text" placeholder="Student name…"
@@ -218,11 +218,11 @@ const purposeLabel = (p) => ({
       <AppTable :is-empty="!displayed.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Hall</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Purpose</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell">Expected Return</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Hall</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Purpose</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Expected Return</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -296,24 +296,24 @@ const purposeLabel = (p) => ({
     <AppModal :show="showAdd" title="New Leave Pass" size="lg" @close="showAdd = false; addForm.reset(); studentQuery = ''">
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Dormer ID</label>
+            <label class="app-label">Dormer ID</label>
             <input v-model.number="addForm.rh_intern_id" type="number" placeholder="Enter dormer record ID"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
             <p class="text-xs text-slate-400 mt-1">Find the dormer ID from the Dormer Roster.</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Purpose</label>
+            <label class="app-label">Purpose</label>
             <select v-model="addForm.purpose"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    class="app-input">
               <option value="go_home">Go Home</option>
               <option value="school_activity">School Activity</option>
               <option value="other">Other</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Destination</label>
+            <label class="app-label">Destination</label>
             <input v-model="addForm.destination" type="text"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div class="flex items-center gap-2">
             <input v-model="addForm.with_companion" type="checkbox" id="with_companion" class="rounded" />
@@ -321,26 +321,26 @@ const purposeLabel = (p) => ({
           </div>
           <div v-if="addForm.with_companion" class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Companion Name</label>
+              <label class="app-label">Companion Name</label>
               <input v-model="addForm.companion_name" type="text"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Companion Contact</label>
+              <label class="app-label">Companion Contact</label>
               <input v-model="addForm.companion_contact" type="text"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Expected Return</label>
+              <label class="app-label">Expected Return</label>
               <input v-model="addForm.expected_return_at" type="datetime-local"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Student Signature Date</label>
+              <label class="app-label">Student Signature Date</label>
               <input v-model="addForm.student_signature_at" type="datetime-local"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
             </div>
           </div>
         </div>
@@ -360,9 +360,9 @@ const purposeLabel = (p) => ({
               :subtitle="showApprove ? `${showApprove.student_name} — ${purposeLabel(showApprove.purpose)}` : ''"
               size="md" @close="showApprove = null">
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Remarks (optional)</label>
+        <label class="app-label">Remarks (optional)</label>
         <textarea v-model="approveRemarks" rows="2"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                  class="app-input"></textarea>
       </div>
 
       <template #footer>

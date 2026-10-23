@@ -305,7 +305,7 @@ const canCanvaser = computed(() => o.value.status === 'at_canvaser')
                 <!-- Budget Officer action -->
                 <template v-else-if="actionModal === 'bo_action'">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Action</label>
+                        <label class="app-label">Action</label>
                         <div class="flex gap-4">
                             <label class="flex items-center gap-2 text-sm cursor-pointer">
                                 <input type="radio" v-model="actionForm.action" value="approve" class="text-indigo-600 focus:ring-indigo-500" />
@@ -324,7 +324,7 @@ const canCanvaser = computed(() => o.value.status === 'at_canvaser')
                 <!-- Bookkeeper -->
                 <template v-else-if="actionModal === 'bookkeeper'">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Action</label>
+                        <label class="app-label">Action</label>
                         <div class="flex gap-4">
                             <label class="flex items-center gap-2 text-sm cursor-pointer">
                                 <input type="radio" v-model="actionForm.action" value="forward" class="text-indigo-600 focus:ring-indigo-500" />

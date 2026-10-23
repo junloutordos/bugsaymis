@@ -1,7 +1,7 @@
 <template>
   <Head title="My Load Assignments" />
   <AdminLayout title="My Load Assignments">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="My Load Assignments" subtitle="Your teaching load summary for the selected term">
         <template #actions>
@@ -58,9 +58,9 @@
           <AppTable :is-empty="!load.assignments || load.assignments.length === 0" :skeleton-cols="3" :card="false">
             <template #head>
               <tr>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Assignment</th>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-                <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Units</th>
+                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Assignment</th>
+                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+                <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Units</th>
               </tr>
             </template>
 

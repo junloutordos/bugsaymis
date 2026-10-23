@@ -69,14 +69,14 @@ const isFlipped = ref(false)
               <div class="flex items-center gap-2">
                 <img src="/images/pshslogo.png" class="h-9 w-9 flex-shrink-0 object-contain" alt="" onerror="this.style.display='none'" />
                 <div class="leading-tight">
-                  <p class="text-[8px] font-medium text-indigo-100">Republic of the Philippines</p>
-                  <p class="text-[8px] font-medium text-indigo-100">Department of Science and Technology</p>
+                  <p class="text-[11px] font-medium text-indigo-100">Republic of the Philippines</p>
+                  <p class="text-[11px] font-medium text-indigo-100">Department of Science and Technology</p>
                   <p class="text-[11px] font-bold uppercase tracking-wide text-white">Philippine Science High School</p>
-                  <p class="text-[8px] font-bold uppercase tracking-wide text-indigo-100">Caraga Region Campus in Butuan City</p>
+                  <p class="text-[11px] font-bold uppercase tracking-wide text-indigo-100">Caraga Region Campus in Butuan City</p>
                 </div>
               </div>
               <span
-                class="inline-flex flex-shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold uppercase tracking-wide backdrop-blur"
+                class="inline-flex flex-shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold uppercase tracking-wide backdrop-blur"
                 :class="employee.is_active ? 'border-white/30 bg-white/15 text-white' : 'border-white/20 bg-black/20 text-white/70'"
               >
                 <span class="h-1.5 w-1.5 rounded-full" :class="employee.is_active ? 'bg-emerald-300' : 'bg-slate-300'"></span>
@@ -85,7 +85,7 @@ const isFlipped = ref(false)
             </div>
 
             <div class="relative z-10 mt-5 flex justify-center">
-              <div class="flex h-32 w-32 items-center justify-center overflow-hidden rounded-2xl border-4 border-white/30 bg-white/20 shadow-2xl backdrop-blur">
+              <div class="flex h-32 w-32 items-center justify-center overflow-hidden rounded-xl border-4 border-white/30 bg-white/20 shadow-2xl backdrop-blur">
                 <img v-if="photoUrl" :src="photoUrl" class="h-full w-full object-cover" style="object-position: center 20%" alt="" />
                 <span v-else class="select-none text-3xl font-bold text-white">{{ initials }}</span>
               </div>
@@ -102,12 +102,12 @@ const isFlipped = ref(false)
             </div>
 
             <div v-if="employee.employee_no" class="mb-5 rounded-xl bg-slate-50 px-4 py-2.5 text-center">
-              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Employee ID Number</p>
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Employee ID Number</p>
               <p class="mt-0.5 text-sm font-bold tracking-wider text-slate-800">{{ employee.employee_no }}</p>
             </div>
 
             <div class="flex flex-col items-center">
-              <div class="rounded-2xl border border-slate-100 bg-white p-3 [&>svg]:h-32 [&>svg]:w-32" v-html="qr_svg"></div>
+              <div class="rounded-xl border border-slate-100 bg-white p-3 [&>svg]:h-32 [&>svg]:w-32" v-html="qr_svg"></div>
               <p class="mt-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">Scan to verify</p>
             </div>
 

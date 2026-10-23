@@ -39,15 +39,15 @@ function remove(member) {
 <template>
   <Head title="PRAISE Committee" />
   <AdminLayout title="PRAISE Committee">
-    <div class="max-w-5xl mx-auto py-6 px-4">
+    <div class="max-w-5xl mx-auto">
       <div class="flex items-center justify-between mb-6">
-        <h1 class="text-xl font-semibold text-slate-800">PRAISE Committee Membership</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">PRAISE Committee Membership</h1>
         <button @click="openModal" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1">
           <PlusIcon class="w-4 h-4" /> Add Member
         </button>
       </div>
 
-      <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wide">
             <tr>
@@ -84,19 +84,19 @@ function remove(member) {
         <div class="bg-white rounded-lg p-6 w-full max-w-md">
           <h2 class="text-lg font-semibold mb-4">Add Committee Member</h2>
           <form @submit.prevent="submit" class="space-y-3">
-            <select v-model="form.user_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full">
+            <select v-model="form.user_id" required class="app-input">
               <option value="" disabled>Select employee</option>
               <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
             </select>
-            <input v-model="form.seat" required placeholder="Seat (e.g. Campus Director)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-            <select v-model="form.level" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full">
+            <input v-model="form.seat" required placeholder="Seat (e.g. Campus Director)" class="app-input" />
+            <select v-model="form.level" class="app-input">
               <option value="campus">Campus</option>
               <option value="system">System</option>
             </select>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.is_chairperson" /> Chairperson</label>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.is_secretariat" /> Secretariat</label>
-            <input v-model="form.active_from" type="date" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-            <input v-model="form.active_until" type="date" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" placeholder="Active until (optional)" />
+            <input v-model="form.active_from" type="date" required class="app-input" />
+            <input v-model="form.active_until" type="date" class="app-input" placeholder="Active until (optional)" />
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" @click="showModal = false" class="px-4 py-2 text-sm text-slate-600">Cancel</button>
               <button type="submit" :disabled="form.processing" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save</button>

@@ -209,7 +209,7 @@ function badgeColor(status) { return ({ verified: 'green', draft: 'amber', super
       </AppCard>
 
       <AppCard v-else title="Certified versions" subtitle="Immutable snapshots created when official Service Records are issued.">
-        <div v-if="versions.length" class="divide-y divide-slate-100"><div v-for="version in versions" :key="version.id" class="flex items-center justify-between py-3"><div class="flex items-center gap-3"><DocumentTextIcon class="h-5 w-5 text-indigo-500" /><div><p class="text-sm font-medium text-slate-900">Version {{ version.version }}</p><p class="text-xs text-slate-500">Certified {{ formatDate(version.certified_at || version.created_at) }}</p></div></div><code class="text-[10px] text-slate-400">{{ version.content_hash.slice(0, 16) }}…</code></div></div><p v-else class="py-10 text-center text-sm text-slate-500">No certified Service Record has been issued from this ledger.</p>
+        <div v-if="versions.length" class="divide-y divide-slate-100"><div v-for="version in versions" :key="version.id" class="flex items-center justify-between py-3"><div class="flex items-center gap-3"><DocumentTextIcon class="h-5 w-5 text-indigo-500" /><div><p class="text-sm font-medium text-slate-900">Version {{ version.version }}</p><p class="text-xs text-slate-500">Certified {{ formatDate(version.certified_at || version.created_at) }}</p></div></div><code class="text-[11px] text-slate-400">{{ version.content_hash.slice(0, 16) }}…</code></div></div><p v-else class="py-10 text-center text-sm text-slate-500">No certified Service Record has been issued from this ledger.</p>
       </AppCard>
     </div>
 

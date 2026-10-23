@@ -115,7 +115,7 @@ function fmt(v) {
         v-if="editable"
         v-model="draftComments"
         rows="3"
-        class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        class="app-input"
         placeholder="Enter comments and recommendations..."
       ></textarea>
       <p v-else class="text-sm text-slate-600 whitespace-pre-line">{{ comments || "—" }}</p>

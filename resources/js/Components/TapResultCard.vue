@@ -97,7 +97,7 @@ function formatTime(t) {
 </script>
 
 <template>
-  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 text-center">
+  <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-6 text-center">
 
     <!-- Icon -->
     <div :class="['mx-auto w-20 h-20 rounded-full flex items-center justify-center text-3xl mb-4', statusConfig.iconBg]">

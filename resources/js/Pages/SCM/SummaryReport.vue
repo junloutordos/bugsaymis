@@ -36,11 +36,11 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
 <template>
   <Head title="SCM Summary Report" />
   <AdminLayout title="SCM Summary Report">
-    <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-6xl space-y-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link :href="route('scm.index', { school_year_id: report.school_year.id, quarter: report.quarter })" class="text-xs font-medium text-indigo-700 hover:underline">← SCM Documents</Link>
-          <h1 class="mt-1 text-xl font-semibold tracking-tight text-slate-900">Summary Report for the {{ report.ordinal }} Scholarship Committee Meeting</h1>
+          <h1 class="mt-1 font-heading text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Summary Report for the {{ report.ordinal }} Scholarship Committee Meeting</h1>
           <p class="text-sm text-slate-500">{{ report.ordinal }} Quarter, Academic Year {{ report.school_year.name }} · built from the advisers' SCM packets</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -71,7 +71,7 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
 
       <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table class="w-full text-sm">
-          <thead class="bg-slate-50">
+          <thead class="bg-slate-50/80">
             <tr>
               <th :class="[head, 'px-3 py-2.5 text-left']">Grade Level</th>
               <th v-for="c in COLUMNS" :key="c[0]" :class="[head, 'px-3 py-2.5 text-center normal-case']">{{ c[1] }}</th>
@@ -94,7 +94,7 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
       </div>
       <p class="text-xs text-slate-500">Highest GWA is the best (lowest) average and Lowest GWA the weakest (highest) among the counted students; grades are truncated, never rounded, to two decimals.</p>
 
-      <div v-if="missing.length" class="rounded-xl border border-slate-200 bg-white p-4">
+      <div v-if="missing.length" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
         <p :class="[head, 'mb-2']">Sections not counted</p>
         <div class="flex flex-wrap gap-2">
           <span v-for="c in missing" :key="c.level + c.section" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs" :class="chip[c.status][1]">
@@ -103,7 +103,7 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
         </div>
       </div>
 
-      <div class="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2">
+      <div class="grid gap-4 rounded-xl ring-1 ring-slate-200/70 bg-white p-4 text-sm sm:grid-cols-2 shadow-sm">
         <div>
           <p :class="head">Prepared by</p>
           <p v-for="p in report.signatories.prepared" :key="p.name" class="mt-1"><span class="font-semibold uppercase text-slate-800">{{ p.name }}</span><br /><span class="text-slate-500">{{ p.title }}</span></p>

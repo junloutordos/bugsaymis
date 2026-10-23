@@ -174,15 +174,15 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
     </p>
 
     <div v-if="loading && !data && !overview" class="space-y-4">
-      <div class="h-40 animate-pulse rounded-2xl bg-slate-100"></div>
+      <div class="h-40 animate-pulse rounded-xl bg-slate-100"></div>
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><div v-for="n in 3" :key="n" class="h-32 animate-pulse rounded-xl bg-slate-100"></div></div>
     </div>
 
     <!-- ── All sections (coordinator / admin) ─────────────────────────────── -->
     <template v-else-if="isAll && overview">
       <div class="grid gap-4 xl:grid-cols-5">
-        <section class="xl:col-span-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70 shadow-sm">
-          <header class="border-b border-slate-100 px-5 py-3.5"><h3 class="text-sm font-semibold text-slate-800">Sections</h3><p class="text-xs text-slate-500">Worst first. Open a section to see who owes attendance.</p></header>
+        <section class="xl:col-span-3 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200/70 shadow-sm">
+          <header class="border-b border-slate-100 px-5 py-3.5"><h3 class="font-heading text-sm font-semibold text-slate-900">Sections</h3><p class="text-xs text-slate-500">Worst first. Open a section to see who owes attendance.</p></header>
           <button v-for="s in overview.sections" :key="s.section_id" type="button"
             class="flex w-full items-center gap-4 border-b border-slate-100 px-5 py-3 text-left last:border-0 hover:bg-slate-50" @click="sectionId = String(s.section_id)">
             <div class="min-w-0 flex-1">
@@ -194,8 +194,8 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
           </button>
           <p v-if="!overview.sections.length" class="py-10 text-center text-sm text-slate-400">No sections in your scope.</p>
         </section>
-        <section class="xl:col-span-2 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70 shadow-sm">
-          <header class="border-b border-slate-100 px-5 py-3.5"><h3 class="text-sm font-semibold text-slate-800">Teachers with missing attendance</h3><p class="text-xs text-slate-500">Across every section in your scope.</p></header>
+        <section class="xl:col-span-2 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200/70 shadow-sm">
+          <header class="border-b border-slate-100 px-5 py-3.5"><h3 class="font-heading text-sm font-semibold text-slate-900">Teachers with missing attendance</h3><p class="text-xs text-slate-500">Across every section in your scope.</p></header>
           <p v-if="!overview.teachers.length" class="py-10 text-center text-sm text-slate-400">No missing class attendance in this period.</p>
           <ul v-else class="divide-y divide-slate-100">
             <li v-for="t in overview.teachers" :key="t.teacher_id" class="flex items-center justify-between gap-3 px-5 py-3">
@@ -211,7 +211,7 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
     <!-- ── One section ────────────────────────────────────────────────────── -->
     <template v-else-if="data && summary">
       <!-- Hero -->
-      <section class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
+      <section class="rounded-xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
         <div class="flex flex-wrap items-center gap-x-8 gap-y-5">
           <div class="relative h-28 w-28 shrink-0">
             <svg viewBox="0 0 100 100" class="h-28 w-28 -rotate-90">
@@ -220,11 +220,11 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center">
               <span class="text-2xl font-semibold tabular-nums text-slate-800">{{ rate !== null ? rate + '%' : '—' }}</span>
-              <span class="text-[10px] font-medium uppercase tracking-wide text-slate-400">logged</span>
+              <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">logged</span>
             </div>
           </div>
           <div class="min-w-0 flex-1">
-            <h2 class="text-lg font-semibold text-slate-800">{{ sectionName }}</h2>
+            <h2 class="font-heading text-lg font-semibold text-slate-900">{{ sectionName }}</h2>
             <p class="text-sm text-slate-500">{{ quarterLabel }} · {{ matrix.dates.length }} school day{{ matrix.dates.length === 1 ? '' : 's' }} checked</p>
             <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
               <div><dt class="text-[11px] uppercase tracking-wide text-slate-400">Class meetings</dt><dd class="text-xl font-semibold tabular-nums text-slate-800">{{ summary.expected }}</dd></div>
@@ -245,10 +245,10 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
         <!-- Who owes attendance -->
         <section class="xl:col-span-2">
           <div class="mb-2 flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-slate-800">Who owes attendance <span class="ml-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">{{ owing.length }}</span></h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Who owes attendance <span class="ml-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">{{ owing.length }}</span></h3>
           </div>
-          <div v-if="!teachers.length" class="rounded-2xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-400">No active class schedule found for this section, so there is nothing to check yet.</div>
-          <div v-else-if="!owing.length" class="flex flex-col items-center gap-2 rounded-2xl bg-emerald-50/60 py-12 text-center ring-1 ring-emerald-100">
+          <div v-if="!teachers.length" class="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-400">No active class schedule found for this section, so there is nothing to check yet.</div>
+          <div v-else-if="!owing.length" class="flex flex-col items-center gap-2 rounded-xl bg-emerald-50/60 py-12 text-center ring-1 ring-emerald-100">
             <CheckBadgeIcon class="h-9 w-9 text-emerald-500" />
             <p class="text-sm font-medium text-emerald-800">Every subject teacher is up to date.</p>
           </div>
@@ -257,7 +257,7 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
           </div>
 
           <template v-if="upToDate.length">
-            <h3 class="mb-2 mt-6 text-sm font-semibold text-slate-800">Up to date <span class="ml-1 text-xs font-normal text-slate-400">{{ upToDate.length }}</span></h3>
+            <h3 class="font-heading mb-2 mt-6 text-sm font-semibold text-slate-900">Up to date <span class="ml-1 text-xs font-normal text-slate-400">{{ upToDate.length }}</span></h3>
             <div class="grid gap-3 md:grid-cols-2">
               <TeacherCard v-for="t in upToDate" :key="t.teacher_id" :teacher="t" @open="drawerTeacher = $event" />
             </div>
@@ -266,14 +266,14 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
 
         <!-- Right rail -->
         <aside class="space-y-4">
-          <section class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-800">School days at a glance</h3>
+          <section class="rounded-xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
+            <h3 class="font-heading text-sm font-semibold text-slate-900">School days at a glance</h3>
             <p class="mb-3 text-xs text-slate-500">Hover a day to see how much was logged.</p>
             <HeatStrip :dates="matrix.dates" :by-date="matrix.byDate" :none-logged-days="matrix.noneLoggedDays" />
           </section>
 
-          <section class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-800">Reminders sent</h3>
+          <section class="rounded-xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Reminders sent</h3>
             <p v-if="!data.reminders.length" class="mt-2 text-xs text-slate-400">None yet for this section.</p>
             <ol v-else class="relative mt-3 space-y-3 border-l border-slate-200 pl-4">
               <li v-for="r in data.reminders.slice(0, 8)" :key="r.id" class="relative text-xs">
@@ -284,8 +284,8 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
             </ol>
           </section>
 
-          <section v-if="matrix.waivers?.length" class="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-800">Excused meetings</h3>
+          <section v-if="matrix.waivers?.length" class="rounded-xl bg-white p-5 ring-1 ring-slate-200/70 shadow-sm">
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Excused meetings</h3>
             <ul class="mt-2 space-y-2">
               <li v-for="w in matrix.waivers.slice(0, 6)" :key="w.id" class="text-xs"><span class="font-medium text-slate-700">{{ w.teacher }}</span> <span class="text-slate-400">· {{ fmtDay(w.date) }}</span><div class="text-slate-500">{{ w.reason }}</div></li>
             </ul>
@@ -294,9 +294,9 @@ const barTone = r => (r >= 90 ? 'bg-emerald-500' : r >= 70 ? 'bg-amber-500' : 'b
       </div>
 
       <!-- Day by day -->
-      <section class="mt-4 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70 shadow-sm">
+      <section class="mt-4 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200/70 shadow-sm">
         <button type="button" class="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left" @click="showMatrix = !showMatrix">
-          <div><h3 class="text-sm font-semibold text-slate-800">Day-by-day matrix</h3><p class="text-xs text-slate-500">Every subject against every school day</p></div>
+          <div><h3 class="font-heading text-sm font-semibold text-slate-900">Day-by-day matrix</h3><p class="text-xs text-slate-500">Every subject against every school day</p></div>
           <ChevronDownIcon class="h-4 w-4 text-slate-400 transition-transform" :class="showMatrix ? 'rotate-180' : ''" />
         </button>
         <div v-if="showMatrix" class="border-t border-slate-100 p-4">

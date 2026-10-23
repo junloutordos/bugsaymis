@@ -1,7 +1,7 @@
 <template>
   <Head title="My Document Requests" />
   <AdminLayout title="My Document Requests">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader title="My Document Requests" subtitle="Request official HR certifications and securely track every stage.">
         <template #actions><AppButton @click="openRequest"><PlusIcon class="h-4 w-4" /> New Request</AppButton></template>
       </AppPageHeader>
@@ -9,8 +9,8 @@
       <div v-if="$page.props.flash?.success" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ $page.props.flash.success }}</div>
 
       <div class="grid gap-3 md:grid-cols-3 xl:grid-cols-4">
-        <button v-for="type in types" :key="type.id" @click="openRequest(type)" class="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md">
-          <div class="mb-3 flex items-start justify-between gap-2"><div class="rounded-xl bg-indigo-50 p-2 text-indigo-600"><DocumentTextIcon class="h-5 w-5" /></div><span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ type.sla_business_days }} business days</span></div>
+        <button v-for="type in types" :key="type.id" @click="openRequest(type)" class="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md">
+          <div class="mb-3 flex items-start justify-between gap-2"><div class="rounded-xl bg-indigo-50 p-2 text-indigo-600"><DocumentTextIcon class="h-5 w-5" /></div><span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{{ type.sla_business_days }} business days</span></div>
           <p class="font-semibold text-slate-800">{{ type.name }}</p>
           <p class="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{{ type.description }}</p>
           <p v-if="type.requires_ocd_approval" class="mt-3 text-[11px] font-medium text-amber-600">Requires OCD approval and signature</p>
@@ -31,7 +31,7 @@
 
     <AppModal :show="showModal" title="New HR Document Request" size="2xl" body-class="space-y-4 px-6 py-5" @close="showModal=false">
       <div v-if="Object.keys(form.errors).length" class="rounded-lg bg-rose-50 p-3 text-xs text-rose-700"><p v-for="error in form.errors" :key="error">{{ error }}</p></div>
-      <div><label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Document Type</label><select v-model="form.request_type_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="" disabled>Select a document</option><option v-for="type in types" :key="type.id" :value="type.id">{{ type.name }}</option></select></div>
+      <div><label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Document Type</label><select v-model="form.request_type_id" class="app-input"><option value="" disabled>Select a document</option><option v-for="type in types" :key="type.id" :value="type.id">{{ type.name }}</option></select></div>
       <AppTextarea v-model="form.purpose" label="Purpose" :rows="3" placeholder="State exactly where and why the document will be used" />
       <div class="grid gap-3 md:grid-cols-2"><AppInput v-model="form.addressed_to" label="Addressed To" placeholder="Person or office (optional)" /><AppInput v-model="form.destination_agency" label="Receiving Agency" placeholder="Agency or institution" /><AppInput v-model="form.needed_at" type="date" label="Date Needed" /><AppInput v-model="form.copies" type="number" min="1" max="10" label="Number of Copies" /></div>
       <div><label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Delivery Method</label><div class="flex gap-4 text-sm"><label class="flex items-center gap-2"><input v-model="form.delivery_method" type="radio" value="digital"> Secure digital copy</label><label class="flex items-center gap-2"><input v-model="form.delivery_method" type="radio" value="pickup"> Physical pickup</label></div></div>

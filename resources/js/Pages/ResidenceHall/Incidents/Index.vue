@@ -99,7 +99,7 @@ const fmtDate = (d) => d
 <template>
   <Head title="Incidents" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Incident Log" subtitle="Health, behavioral, and psychological incident records">
         <template #actions>
@@ -112,7 +112,7 @@ const fmtDate = (d) => d
       <!-- Filters -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Type</label>
+          <label class="app-label">Type</label>
           <select v-model="typeF" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All Types</option>
@@ -122,7 +122,7 @@ const fmtDate = (d) => d
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+          <label class="app-label">Status</label>
           <select v-model="statusF" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
@@ -131,7 +131,7 @@ const fmtDate = (d) => d
           </select>
         </div>
         <div class="flex-1 min-w-[200px]">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <label class="app-label">Search</label>
           <div class="relative">
             <MagnifyingGlassIcon class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input v-model="search" @input="currentPage = 1" type="text" placeholder="Student name…"
@@ -144,12 +144,12 @@ const fmtDate = (d) => d
       <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Hall</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell">Description</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Hall</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Description</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -216,36 +216,36 @@ const fmtDate = (d) => d
     <AppModal :show="showAdd" title="Log Incident" size="lg" @close="showAdd = false; addForm.reset()">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Dormer ID</label>
+          <label class="app-label">Dormer ID</label>
           <input v-model.number="addForm.rh_intern_id" type="number" placeholder="Intern record ID"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Incident Type</label>
+          <label class="app-label">Incident Type</label>
           <select v-model="addForm.incident_type"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  class="app-input">
             <option value="health">Health</option>
             <option value="behavioral">Behavioral</option>
             <option value="psychological">Psychological</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+          <label class="app-label">Description</label>
           <textarea v-model="addForm.description" rows="3"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    class="app-input"
                     placeholder="Describe the incident…"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Initial Intervention</label>
+          <label class="app-label">Initial Intervention</label>
           <textarea v-model="addForm.initial_intervention" rows="2"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    class="app-input"
                     placeholder="Actions taken immediately…"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Referred To</label>
+          <label class="app-label">Referred To</label>
           <input v-model="addForm.referred_to" type="text"
                  placeholder="e.g. School Nurse, Guidance Counselor"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
         </div>
       </div>
 
@@ -263,19 +263,19 @@ const fmtDate = (d) => d
     <AppModal :show="!!showEdit" title="Update Incident" :subtitle="showEdit ? `${showEdit.student_name} — ${showEdit.incident_type}` : ''" size="lg" @close="showEdit = null">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Initial Intervention</label>
+          <label class="app-label">Initial Intervention</label>
           <textarea v-model="editData.initial_intervention" rows="2"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    class="app-input"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Referred To</label>
+          <label class="app-label">Referred To</label>
           <input v-model="editData.referred_to" type="text"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Follow-up Notes</label>
+          <label class="app-label">Follow-up Notes</label>
           <textarea v-model="editData.follow_up_notes" rows="3"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    class="app-input"></textarea>
         </div>
       </div>
 

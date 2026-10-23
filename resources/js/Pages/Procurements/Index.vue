@@ -219,7 +219,7 @@ const removeItem = async (item, idx) => {
 <template>
     <Head title="Purchase Requests" />
     <AdminLayout title="Purchase Requests">
-        <div class="space-y-5">
+        <div class="space-y-6">
 
             <AppPageHeader title="Purchase Requests" subtitle="Manage and track all purchase requests">
                 <template #actions>
@@ -249,20 +249,20 @@ const removeItem = async (item, idx) => {
             <!-- Filter -->
             <AppFilterBar>
                 <input v-model="searchQuery" type="text" placeholder="Search PR No, purpose, requester…"
-                    class="w-full sm:w-72 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    class="app-input sm:w-72" />
             </AppFilterBar>
 
             <!-- Table -->
             <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PR No</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Requested By</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Purpose</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Items</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PR No</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Requested By</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Purpose</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Items</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                     </tr>
                 </template>
 
@@ -366,31 +366,31 @@ const removeItem = async (item, idx) => {
         <AppModal :show="showModal" :title="editId ? 'Edit Purchase Request' : 'New Purchase Request'" size="lg" @close="closeModal">
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">PR Date</label>
+                    <label class="app-label">PR Date</label>
                     <input type="date" v-model="form.pr_date"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="app-input" />
                     <p v-if="form.errors.pr_date" class="text-danger-600 text-xs mt-1">{{ form.errors.pr_date }}</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Division</label>
+                    <label class="app-label">Division</label>
                     <select v-model="form.division_id"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        class="app-input">
                         <option :value="null">— Select division —</option>
                         <option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.division_name }}</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Purpose</label>
+                    <label class="app-label">Purpose</label>
                     <textarea v-model="form.purpose" rows="3"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400"
+                        class="app-input placeholder-slate-400"
                         placeholder="Brief description of what is being purchased…"></textarea>
                     <p v-if="form.errors.purpose" class="text-danger-600 text-xs mt-1">{{ form.errors.purpose }}</p>
                 </div>
                 <!-- Link to PPMP -->
                 <div v-if="availablePpmps.length">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Link to PPMP (optional)</label>
+                    <label class="app-label">Link to PPMP (optional)</label>
                     <select v-model="form.ppmp_id"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        class="app-input">
                         <option :value="null">— No PPMP link —</option>
                         <option v-for="p in availablePpmps" :key="p.id" :value="p.id">{{ p.label }}</option>
                     </select>
@@ -398,7 +398,7 @@ const removeItem = async (item, idx) => {
                 </div>
                 <!-- Market Study / Pre-canvass -->
                 <div v-if="!editId">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Market Study / Pre-canvass (optional)</label>
+                    <label class="app-label">Market Study / Pre-canvass (optional)</label>
                     <label class="flex items-center gap-2 cursor-pointer rounded-lg border border-dashed border-slate-300 px-3 py-2.5 hover:bg-slate-50 transition-colors">
                         <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="sr-only" @change="onMarketStudyChange" />
                         <DocumentArrowUpIcon class="w-4 h-4 text-slate-400 shrink-0" />
@@ -429,35 +429,35 @@ const removeItem = async (item, idx) => {
             <div class="space-y-4">
                 <!-- Add row -->
                 <div class="bg-slate-50 rounded-xl p-4">
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Add Item</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Add Item</p>
                     <div class="grid grid-cols-12 gap-2 items-end">
                         <div class="col-span-2">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">PPMP No</label>
+                            <label class="app-label">PPMP No</label>
                             <input v-model="newItem.ppmp_line_item_no"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                class="app-input" />
                         </div>
                         <div class="col-span-2">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Unit</label>
+                            <label class="app-label">Unit</label>
                             <select v-model="newItem.unit"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                class="app-input">
                                 <option value="">Select</option>
                                 <option v-for="u in units" :key="u.id" :value="u.name">{{ u.name }}</option>
                             </select>
                         </div>
                         <div class="col-span-4">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+                            <label class="app-label">Description</label>
                             <input v-model="newItem.description"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                class="app-input" />
                         </div>
                         <div class="col-span-1">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Qty</label>
+                            <label class="app-label">Qty</label>
                             <input type="number" v-model.number="newItem.quantity" min="1"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                class="app-input" />
                         </div>
                         <div class="col-span-2">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Unit Cost</label>
+                            <label class="app-label">Unit Cost</label>
                             <input type="number" step="0.01" v-model="newItem.unit_cost"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                class="app-input" />
                         </div>
                         <div class="col-span-1">
                             <AppButton block :loading="addingItem" @click="addItem">Add</AppButton>
@@ -468,11 +468,11 @@ const removeItem = async (item, idx) => {
                 <AppTable :is-empty="!itemsList.length" :skeleton-cols="6" :card="false">
                     <template #head>
                         <tr>
-                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PPMP No</th>
-                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unit</th>
-                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Qty</th>
-                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unit Cost</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PPMP No</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Qty</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit Cost</th>
                             <th class="px-4 py-3"></th>
                         </tr>
                     </template>

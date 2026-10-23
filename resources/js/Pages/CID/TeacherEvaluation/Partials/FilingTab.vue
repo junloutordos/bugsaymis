@@ -53,7 +53,7 @@ function pickScan(e) {
 
 <template>
   <div v-if="checklist" class="space-y-5">
-    <div class="rounded-xl border border-slate-200 bg-white p-5">
+    <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
       <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Checklist — {{ checklist.teachers }} teachers</h3>
       <ul class="mt-3 space-y-1.5 text-sm">
         <li :class="checklist.unreleased ? 'text-amber-700' : 'text-emerald-700'">{{ checklist.unreleased ? `${checklist.unreleased} result(s) not released yet` : 'All results released' }}</li>
@@ -67,7 +67,7 @@ function pickScan(e) {
       <p v-if="error" class="mt-3 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
     </div>
 
-    <div v-if="filing" class="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+    <div v-if="filing" class="space-y-3 rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
       <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Filed — {{ filing.file_code }} v{{ filing.version }}</h3>
       <p class="text-sm text-slate-600">{{ fmt(filing.filed_at) }}<span v-if="filing.incomplete_count"> · filed with {{ filing.incomplete_count }} incomplete teacher(s)</span></p>
       <p class="text-sm" :class="filing.hr_recipient_count ? 'text-slate-600' : 'text-amber-700'">{{ filing.hr_recipient_count ? `HR notified (${filing.hr_recipient_count} account${filing.hr_recipient_count === 1 ? '' : 's'}) on ${fmt(filing.hr_notified_at)}` : 'No active HR account was found — nobody was notified.' }}</p>

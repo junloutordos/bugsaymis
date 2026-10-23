@@ -425,7 +425,7 @@ const rangeLabel = tab => {
     <!-- Grid -->
     <div v-else class="overflow-x-auto rounded-xl border border-slate-100 bg-white">
       <table class="min-w-full text-xs border-collapse">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide w-8 border-r border-slate-100">#</th>
             <th class="sticky left-8 z-10 bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide min-w-[180px] border-r border-slate-200">Student</th>
@@ -441,17 +441,17 @@ const rangeLabel = tab => {
                   <XMarkIcon class="h-3 w-3" />
                 </button>
               </div>
-              <div class="text-[9px] font-normal text-slate-400">{{ weekday(col.date) }}</div>
-              <div v-if="col.windows?.length" class="text-[9px] font-semibold text-amber-600" :title="windowText(col.windows)">Part-day</div>
+              <div class="text-[11px] font-normal text-slate-400">{{ weekday(col.date) }}</div>
+              <div v-if="col.windows?.length" class="text-[11px] font-semibold text-amber-600" :title="windowText(col.windows)">Part-day</div>
               <button v-if="isDaily && complianceFor(col.date)" type="button"
-                class="mt-0.5 text-[9px] font-semibold underline-offset-2 hover:underline" :class="complianceTone(complianceFor(col.date))"
+                class="mt-0.5 text-[11px] font-semibold underline-offset-2 hover:underline" :class="complianceTone(complianceFor(col.date))"
                 :title="complianceTitle(complianceFor(col.date))" @click="dayPanelDate = col.date">
                 {{ complianceFor(col.date).logged }}/{{ complianceFor(col.date).expected }} subj
               </button>
-              <div v-else-if="isDaily" class="mt-0.5 text-[9px] font-semibold text-slate-300" :title="complianceTitle(null)">—</div>
+              <div v-else-if="isDaily" class="mt-0.5 text-[11px] font-semibold text-slate-300" :title="complianceTitle(null)">—</div>
               <button v-if="!col.saved && !confirmedDates.has(col.date)" type="button" @click="confirmColumn(col.date)"
-                class="mt-0.5 text-[9px] font-semibold text-amber-700 underline underline-offset-2">Confirm</button>
-              <div v-else-if="!col.saved" class="mt-0.5 text-[9px] font-semibold text-indigo-600">Unsaved</div>
+                class="mt-0.5 text-[11px] font-semibold text-amber-700 underline underline-offset-2">Confirm</button>
+              <div v-else-if="!col.saved" class="mt-0.5 text-[11px] font-semibold text-indigo-600">Unsaved</div>
             </th>
             <template v-if="isDaily">
               <th class="px-3 py-2.5 text-center text-xs font-semibold text-amber-500 uppercase tracking-wide w-14 border-r border-slate-100">Tardy</th>
@@ -477,7 +477,7 @@ const rangeLabel = tab => {
                 :title="rapMismatchFor(student.student_id).join('\n')">
                 {{ student.name }}
                 <span v-if="rapMismatchFor(student.student_id).length"
-                  class="ml-1 inline-flex rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-700">≠ RAP</span>
+                  class="ml-1 inline-flex rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">≠ RAP</span>
               </td>
               <td v-for="col in columns" :key="col.date" class="px-0.5 py-1.5 text-center border-r border-slate-100"
                 :class="isUnconfirmed(col) ? 'bg-amber-50/40' : ''">
@@ -496,19 +496,19 @@ const rangeLabel = tab => {
                   {{ STATUS_BY_VALUE[cell(student.student_id, col.date).status].code }}
                 </button>
                 <div v-if="isDaily && cell(student.student_id, col.date).excused !== 'n_a'"
-                  class="mt-0.5 text-[9px] font-semibold"
+                  class="mt-0.5 text-[11px] font-semibold"
                   :class="cell(student.student_id, col.date).excused === 'excused' ? 'text-emerald-600' : 'text-red-500'">
                   {{ EXCUSED_LABELS[cell(student.student_id, col.date).excused] }}
                 </div>
                 <div v-if="isDaily && cell(student.student_id, col.date).cc" class="mt-0.5 flex justify-center">
-                  <span class="rounded-md px-1 text-[9px] font-bold"
+                  <span class="rounded-md px-1 text-[11px] font-bold"
                     :class="cell(student.student_id, col.date).cc === 'ecc' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'"
                     title="Marked by a subject teacher on Class Record Attendance (read-only)">
                     {{ cell(student.student_id, col.date).cc === 'ecc' ? 'ECC' : 'CC' }}
                   </span>
                 </div>
                 <button v-if="isException(student.student_id, col.date) && !isResolved(student.student_id, col.date)" type="button"
-                  class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[8px] font-semibold transition-colors"
+                  class="mx-auto mt-0.5 flex items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors"
                   :class="cell(student.student_id, col.date).remarks ? 'text-indigo-600' : 'text-slate-400 hover:text-indigo-600'"
                   :title="cell(student.student_id, col.date).remarks || 'Add an optional remark'"
                   @click.stop="openRemarks(student, col)">
@@ -519,7 +519,7 @@ const rangeLabel = tab => {
                   title="Incomplete Uniform — independent of Present/Absent/Tardy">
                   <input type="checkbox" :checked="cell(student.student_id, col.date).iu" @change="toggleIu(student.student_id, col.date)"
                     class="h-3 w-3 rounded-sm border-slate-300 text-yellow-600 focus:ring-yellow-500" />
-                  <span class="text-[8px] font-semibold text-yellow-600">IU</span>
+                  <span class="text-[11px] font-semibold text-yellow-600">IU</span>
                 </label>
               </td>
 
@@ -571,7 +571,7 @@ const rangeLabel = tab => {
               <div class="truncate text-xs text-slate-500">{{ r.teacher }}</div>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" :class="STATE_TONE[g.state]">{{ STATE_LABEL[g.state] }}</span>
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="STATE_TONE[g.state]">{{ STATE_LABEL[g.state] }}</span>
               <Link v-if="g.state === 'missing'" :href="monitorHref(r.teacher_id)" class="text-xs font-medium text-indigo-600 hover:underline">Monitor</Link>
             </div>
           </li>
@@ -584,7 +584,7 @@ const rangeLabel = tab => {
 
     <AppModal :show="!!remarkCell" title="Remark" :subtitle="remarkCell ? `${remarkCell.student.name} — ${longDate(remarkCell.col.date)}` : ''" size="md" @close="remarkCell = null">
       <textarea v-model="remarkDraft" rows="3" maxlength="255" placeholder="Optional context (e.g. reason reported by the student)"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        class="app-input" />
       <div class="mt-4 flex justify-end gap-2">
         <AppButton variant="secondary" size="sm" @click="remarkCell = null">Cancel</AppButton>
         <AppButton size="sm" @click="applyRemark">Apply</AppButton>

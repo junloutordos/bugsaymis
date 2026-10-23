@@ -78,7 +78,7 @@ const downloadQrPdf = () => {
 <template>
   <Head title="Office QR Codes" />
   <AdminLayout title="CSM Feedback">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Office QR Codes" subtitle="View and print each office's client satisfaction survey QR code">
         <template #actions>
@@ -90,7 +90,7 @@ const downloadQrPdf = () => {
       <AppFilterBar>
         <input v-model="searchQuery" type="text" placeholder="Search offices..."
           @keydown.enter.prevent="applyFilters"
-          class="w-full sm:w-80 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input sm:w-80" />
 
         <template #actions>
           <AppButton size="sm" @click="applyFilters">Search</AppButton>
@@ -102,10 +102,10 @@ const downloadQrPdf = () => {
       <AppTable :is-empty="!filteredOffices.length" :skeleton-cols="4">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Division</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Survey Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Division</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Survey Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -181,7 +181,7 @@ const downloadQrPdf = () => {
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Public survey link</label>
+            <label class="app-label">Public survey link</label>
             <div class="flex gap-2">
               <input :value="qrOffice.survey_url" readonly
                 class="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-600" />

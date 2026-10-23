@@ -82,7 +82,7 @@ function removeRow(list, i) { if (list.value.length > 1) list.value.splice(i, 1)
                 <CheckCircleIcon class="w-4 h-4 shrink-0" /> {{ flash.success }}
             </div>
 
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm overflow-hidden">
                 <!-- Tabs -->
                 <div class="flex overflow-x-auto border-b border-slate-200">
                     <button
@@ -104,14 +104,14 @@ function removeRow(list, i) { if (list.value.length > 1) list.value.splice(i, 1)
                         <div v-for="(row, i) in allergies" :key="i" class="flex gap-3 items-start flex-wrap">
                             <div class="w-28">
                                 <label class="block text-xs text-slate-500 mb-1">Has allergy?</label>
-                                <select v-model="row.allergy" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full">
+                                <select v-model="row.allergy" class="app-input focus:ring-rose-400">
                                     <option value="yes">Yes</option>
                                     <option value="no">No</option>
                                 </select>
                             </div>
                             <div class="flex-1 min-w-0">
                                 <label class="block text-xs text-slate-500 mb-1">Medication / Details</label>
-                                <input v-model="row.medication" :disabled="row.allergy === 'no'" placeholder="e.g. Amoxicillin, antihistamine" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full disabled:bg-slate-50 disabled:text-slate-400" />
+                                <input v-model="row.medication" :disabled="row.allergy === 'no'" placeholder="e.g. Amoxicillin, antihistamine" class="app-input focus:ring-rose-400 disabled:bg-slate-50 disabled:text-slate-400" />
                             </div>
                             <button @click="removeRow(allergies, i)" class="mt-6 p-2 text-slate-400 hover:text-red-500"><TrashIcon class="w-4 h-4" /></button>
                         </div>
@@ -129,11 +129,11 @@ function removeRow(list, i) { if (list.value.length > 1) list.value.splice(i, 1)
                         <div v-for="(row, i) in immunizations" :key="i" class="flex gap-3 items-start flex-wrap">
                             <div class="flex-1 min-w-0">
                                 <label class="block text-xs text-slate-500 mb-1">Vaccine name</label>
-                                <input v-model="row.vaccine" placeholder="e.g. COVID-19 (Pfizer), HPV Dose 1" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full" />
+                                <input v-model="row.vaccine" placeholder="e.g. COVID-19 (Pfizer), HPV Dose 1" class="app-input focus:ring-rose-400" />
                             </div>
                             <div class="w-44">
                                 <label class="block text-xs text-slate-500 mb-1">Date administered</label>
-                                <input v-model="row.date_administered" type="date" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full" />
+                                <input v-model="row.date_administered" type="date" class="app-input focus:ring-rose-400" />
                             </div>
                             <button @click="removeRow(immunizations, i)" class="mt-6 p-2 text-slate-400 hover:text-red-500"><TrashIcon class="w-4 h-4" /></button>
                         </div>
@@ -152,11 +152,11 @@ function removeRow(list, i) { if (list.value.length > 1) list.value.splice(i, 1)
                             <div class="flex gap-3 flex-wrap">
                                 <div class="flex-1 min-w-0">
                                     <label class="block text-xs text-slate-500 mb-1">Disease / Condition</label>
-                                    <input v-model="row.disease" placeholder="e.g. Dengue, Chicken Pox" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full" />
+                                    <input v-model="row.disease" placeholder="e.g. Dengue, Chicken Pox" class="app-input focus:ring-rose-400" />
                                 </div>
                                 <div class="w-44">
                                     <label class="block text-xs text-slate-500 mb-1">Date</label>
-                                    <input v-model="row.date_sustained" type="date" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full" />
+                                    <input v-model="row.date_sustained" type="date" class="app-input focus:ring-rose-400" />
                                 </div>
                                 <button @click="removeRow(history, i)" class="mt-5 p-2 text-slate-400 hover:text-red-500"><TrashIcon class="w-4 h-4" /></button>
                             </div>
@@ -183,11 +183,11 @@ function removeRow(list, i) { if (list.value.length > 1) list.value.splice(i, 1)
                         <div v-for="(row, i) in vitamins" :key="i" class="flex gap-3 items-start flex-wrap">
                             <div class="flex-1 min-w-0">
                                 <label class="block text-xs text-slate-500 mb-1">Supplement / Vitamin</label>
-                                <input v-model="row.vitamin" placeholder="e.g. Vitamin C, Cherifer with Zinc" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full" />
+                                <input v-model="row.vitamin" placeholder="e.g. Vitamin C, Cherifer with Zinc" class="app-input focus:ring-rose-400" />
                             </div>
                             <div class="w-44">
                                 <label class="block text-xs text-slate-500 mb-1">Date started</label>
-                                <input v-model="row.date_taken" type="date" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 w-full" />
+                                <input v-model="row.date_taken" type="date" class="app-input focus:ring-rose-400" />
                             </div>
                             <button @click="removeRow(vitamins, i)" class="mt-6 p-2 text-slate-400 hover:text-red-500"><TrashIcon class="w-4 h-4" /></button>
                         </div>

@@ -139,10 +139,10 @@ const subtitle = computed(() => [props.employee?.badge_id, props.employee?.posit
 <template>
   <Head :title="`Leave Ledger — ${employee?.name ?? ''}`" />
   <AdminLayout :title="`Leave Ledger — ${employee?.name ?? ''}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- ── Hero: identity, balances, filters ─────────────────────────────── -->
-      <section class="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <section class="relative overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-100" aria-hidden="true"></div>
 
         <div class="px-4 pt-5 sm:px-6">

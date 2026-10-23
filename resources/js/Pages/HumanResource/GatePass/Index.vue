@@ -1,7 +1,7 @@
 <template>
   <Head title="Gate Pass" />
   <AdminLayout title="Gate Pass">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         :title="isDivisionChief ? 'Division Gate Pass Requests' : 'Gate Pass'"
@@ -18,7 +18,7 @@
       <AppFilterBar>
         <input v-model="searchQuery" placeholder="Search by name, control no, destination, purpose…"
                @keydown.enter.prevent="applyFilters"
-               class="w-full sm:w-80 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+               class="app-input sm:w-80" />
         <select v-model="activeStatus"
                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option v-for="s in statusOptions" :key="s.value" :value="s.value">
@@ -35,14 +35,14 @@
       <AppTable :is-empty="!paginated.length" :skeleton-cols="isSelf ? 8 : 9">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Control No.</th>
-            <th v-if="!isSelf" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Time Out / In</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Destination</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Purpose</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Control No.</th>
+            <th v-if="!isSelf" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time Out / In</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Destination</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Purpose</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -191,9 +191,9 @@
     <AppModal :show="formModal" :title="editingId ? 'Edit Gate Pass' : 'New Gate Pass'" size="lg" @close="formModal = false">
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Type <span class="text-danger-500">*</span></label>
+          <label class="app-label">Type <span class="text-danger-500">*</span></label>
           <select v-model="form.gatepass_type"
-                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                  class="app-input">
             <option value="">— Select type —</option>
             <option value="Official Business">Official Business</option>
             <option value="Personal">Personal</option>
@@ -201,31 +201,31 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Date <span class="text-danger-500">*</span></label>
+          <label class="app-label">Date <span class="text-danger-500">*</span></label>
           <input v-model="form.gatepass_date" type="date" :min="todayDate"
-                 class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                 class="app-input" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Time Out</label>
+            <label class="app-label">Time Out</label>
             <input v-model="form.gatepass_timeout" type="time"
-                   class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                   class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Time In (Return)</label>
+            <label class="app-label">Time In (Return)</label>
             <input v-model="form.gatepass_timein" type="time"
-                   class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                   class="app-input" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Destination <span class="text-danger-500">*</span></label>
+          <label class="app-label">Destination <span class="text-danger-500">*</span></label>
           <input v-model="form.destination" type="text" placeholder="Where are you going?"
-                 class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                 class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Purpose <span class="text-danger-500">*</span></label>
+          <label class="app-label">Purpose <span class="text-danger-500">*</span></label>
           <textarea v-model="form.purpose" rows="3" placeholder="Reason for leaving…"
-                    class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"></textarea>
+                    class="app-input resize-none"></textarea>
         </div>
       </div>
       <template #footer>
@@ -241,9 +241,9 @@
       <p class="text-sm text-slate-600 mb-3">
         Declining gate pass <span class="font-medium">{{ declineTarget?.controlno }}</span> for <span class="font-medium">{{ declineTarget?.name }}</span>.
       </p>
-      <label class="block text-xs font-medium text-slate-600 mb-1">Reason <span class="text-danger-500">*</span></label>
+      <label class="app-label">Reason <span class="text-danger-500">*</span></label>
       <textarea v-model="declineReason" rows="3" placeholder="Provide a reason for declining…"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"></textarea>
+                class="app-input resize-none"></textarea>
       <template #footer>
         <AppButton variant="secondary" :disabled="saving" @click="declineModal = false">Cancel</AppButton>
         <AppButton variant="danger" :loading="saving" :disabled="!declineReason.trim()" @click="submitDecline">
@@ -310,14 +310,14 @@
       <div class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Actual Time Out</label>
+            <label class="app-label">Actual Time Out</label>
             <input v-model="actualForm.actual_timeout" type="time"
-                   class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                   class="app-input font-mono" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Actual Time In</label>
+            <label class="app-label">Actual Time In</label>
             <input v-model="actualForm.actual_timein" type="time"
-                   class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                   class="app-input font-mono" />
           </div>
         </div>
         <p class="text-xs text-slate-400">
@@ -344,9 +344,9 @@
       <p class="text-sm text-slate-600 mb-3">
         Declining the cancellation request for <span class="font-medium">{{ cancellationDeclineTarget?.controlno }}</span>. The gate pass remains in effect.
       </p>
-      <label class="block text-xs font-medium text-slate-600 mb-1">Reason <span class="text-danger-500">*</span></label>
+      <label class="app-label">Reason <span class="text-danger-500">*</span></label>
       <textarea v-model="cancellationDeclineReason" rows="3" placeholder="Why is this cancellation request being declined…"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"></textarea>
+                class="app-input resize-none"></textarea>
       <template #footer>
         <AppButton variant="secondary" :disabled="saving" @click="cancellationDeclineModal = false">Cancel</AppButton>
         <AppButton variant="danger" :loading="saving" :disabled="!cancellationDeclineReason.trim()" @click="submitCancellationDecline">

@@ -1,7 +1,7 @@
 <template>
   <Head title="Resolve Adjusted Schedule Conflicts" />
   <AdminLayout title="Resolve Adjusted Schedule Conflicts">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         :title="`Resolve Conflicts — ${formattedEffectiveDate}`"
         subtitle="Manually correct a flagged entry's time before publishing. Regular classroom/faculty assignments are unaffected."

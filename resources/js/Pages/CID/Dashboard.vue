@@ -302,45 +302,45 @@ const donutChartOptions = {
     <!-- ── Row 1: Summary Cards ─────────────────────────────────────────── -->
     <div class="dash-section grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6" style="--stagger: 1">
 
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Assessments Today</span>
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Assessments Today</span>
           <CalendarDaysIcon class="w-5 h-5 text-red-400" />
         </div>
         <p class="text-3xl font-bold text-slate-800 tabular-nums">{{ kpiValues[0] ?? cards.assessments_today }}</p>
         <p class="text-xs text-slate-400 mt-0.5">from class records</p>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Sections at Max</span>
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sections at Max</span>
           <ExclamationTriangleIcon class="w-5 h-5 text-amber-400" />
         </div>
         <p class="text-3xl font-bold text-slate-800 tabular-nums">{{ kpiValues[1] ?? cards.sections_at_max }}</p>
         <p class="text-xs text-slate-400 mt-0.5">3 assessments today</p>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Teachers Present</span>
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teachers Present</span>
           <UserGroupIcon class="w-5 h-5 text-green-400" />
         </div>
         <p class="text-3xl font-bold text-slate-800 tabular-nums">{{ kpiValues[2] ?? cards.teachers_present_today }}</p>
         <p class="text-xs text-slate-400 mt-0.5">today via tap-in</p>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Class Records</span>
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Class Records</span>
           <ClipboardDocumentCheckIcon class="w-5 h-5 text-indigo-400" />
         </div>
         <p class="text-3xl font-bold text-slate-800 tabular-nums">{{ kpiValues[3] ?? cards.class_records_pending }}</p>
         <p class="text-xs text-slate-400 mt-0.5">pending review</p>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">This Week</span>
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">This Week</span>
           <DocumentTextIcon class="w-5 h-5 text-blue-400" />
         </div>
         <p class="text-3xl font-bold text-slate-800 tabular-nums">{{ kpiValues[4] ?? cards.activities_this_week }}</p>
@@ -397,7 +397,7 @@ const donutChartOptions = {
               <span
                 v-if="day.current && dayHasMaxedSection(day.events)"
                 title="A section has reached 3 assessments today"
-                class="text-amber-500 font-bold text-[10px]"
+                class="text-amber-500 font-bold text-[11px]"
               >3/3</span>
             </div>
             <div class="space-y-0.5 overflow-hidden">
@@ -430,7 +430,7 @@ const donutChartOptions = {
       <!-- Today / Selected Day Panel (1/3) -->
       <AppCard class="flex flex-col">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-slate-700">
+          <h3 class="font-heading text-sm font-semibold text-slate-900">
             {{ selectedDayDate && selectedDayDate !== todayStr ? selectedDayDate : 'Today' }}
           </h3>
           <button
@@ -517,9 +517,9 @@ const donutChartOptions = {
 
     <!-- ── Create / Edit Modal (CID activities only) ─────────────────────── -->
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg">
+      <div class="bg-white rounded-xl shadow-xl w-full max-w-lg">
         <div class="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100">
-          <h2 class="text-base font-semibold text-slate-800">
+          <h2 class="font-heading text-base font-semibold text-slate-900">
             {{ editingSchedule ? 'Edit Activity' : 'New Activity' }}
           </h2>
           <button @click="closeModal" class="p-1.5 rounded hover:bg-slate-100">
@@ -536,14 +536,14 @@ const donutChartOptions = {
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Title <span class="text-red-500">*</span></label>
             <input v-model="form.title" type="text" placeholder="e.g. Department Meeting"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
             <p v-if="formErrors.title" class="text-red-500 text-xs mt-1">{{ formErrors.title[0] }}</p>
           </div>
 
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Type <span class="text-red-500">*</span></label>
             <select v-model="form.type"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+              class="app-input">
               <option value="meeting">Meeting</option>
               <option value="event">Event</option>
               <option value="training">Training</option>
@@ -554,14 +554,14 @@ const donutChartOptions = {
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Date <span class="text-red-500">*</span></label>
             <input v-model="form.scheduled_date" type="date"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
             <p v-if="formErrors.scheduled_date" class="text-red-500 text-xs mt-1">{{ formErrors.scheduled_date[0] }}</p>
           </div>
 
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Section</label>
             <select v-model="form.section_id"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+              class="app-input">
               <option value="">— All sections / Not section-specific —</option>
               <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.label }}</option>
             </select>
@@ -570,7 +570,7 @@ const donutChartOptions = {
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Subject</label>
             <select v-model="form.subject_id"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+              class="app-input">
               <option value="">— Not subject-specific —</option>
               <option v-for="s in subjects" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
@@ -580,19 +580,19 @@ const donutChartOptions = {
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">Start Time</label>
               <input v-model="form.start_time" type="time"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                class="app-input" />
             </div>
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">End Time</label>
               <input v-model="form.end_time" type="time"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                class="app-input" />
             </div>
           </div>
 
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
             <textarea v-model="form.description" rows="3" placeholder="Optional notes…"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full resize-none" />
+              class="app-input resize-none" />
           </div>
 
         </div>

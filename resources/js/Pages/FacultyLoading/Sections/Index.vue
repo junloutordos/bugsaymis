@@ -1,7 +1,7 @@
 <template>
   <Head title="Sections" />
   <AdminLayout title="Sections">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Sections" subtitle="Manage student sections (Grades 7–12)">
         <template #actions>
@@ -38,19 +38,19 @@
       <div v-else class="space-y-4">
         <AppCard v-for="grade in gradesPresent" :key="grade" :padded="false">
           <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-slate-700">Grade {{ grade }}</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Grade {{ grade }}</h3>
             <span class="text-xs text-slate-400">{{ byGrade[grade].length }} section(s)</span>
           </div>
 
           <AppTable :card="false">
             <template #head>
               <tr>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Code</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Capacity</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Home Room</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Adviser</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Code</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Capacity</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Home Room</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Adviser</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
                 <th class="px-4 py-3"></th>
               </tr>
             </template>
@@ -93,9 +93,9 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Grade Level *</label>
+          <label class="app-label">Grade Level *</label>
           <select v-model.number="form.levelid"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option v-for="g in [7,8,9,10,11,12]" :key="g" :value="g">Grade {{ g }}</option>
           </select>
         </div>
@@ -105,9 +105,9 @@
         <AppInput v-model.number="form.capacity" type="number" min="1" max="60" label="Capacity" />
 
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Home Room</label>
+          <label class="app-label">Home Room</label>
           <select v-model.number="form.classroom_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">No fixed room</option>
             <option v-for="r in classrooms" :key="r.id" :value="r.id">
               {{ r.name }}<template v-if="r.code"> ({{ r.code }})</template>
@@ -118,7 +118,7 @@
 
         <!-- Break times -->
         <div class="col-span-2 pt-1">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Break Times</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Break Times</p>
           <div class="grid grid-cols-2 gap-3">
             <AppInput v-model="form.recess_start" type="time" label="Recess Start" />
             <AppInput v-model="form.recess_end" type="time" label="Recess End" />
@@ -128,9 +128,9 @@
         </div>
 
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Adviser</label>
+          <label class="app-label">Adviser</label>
           <select v-model="form.adviser"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">No adviser</option>
             <option v-for="f in faculty" :key="f.id" :value="f.id">{{ f.name }}</option>
           </select>
@@ -138,9 +138,9 @@
 
         <!-- School year (create only) -->
         <div v-if="!form.id" class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">School Year *</label>
+          <label class="app-label">School Year *</label>
           <select v-model="form.syid"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">Select school year...</option>
             <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">{{ sy.name }}</option>
           </select>

@@ -46,14 +46,14 @@ function remove(l) { if (confirm('Remove this waste log?')) router.delete(route(
 
     <AppModal :show="showModal" title="Log Waste Disposal" size="lg" @close="showModal = false">
       <div class="grid grid-cols-2 gap-3">
-        <label class="text-sm">Date *<input type="date" v-model="form.waste_date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Type<select v-model="form.waste_type" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 capitalize"><option v-for="t in types" :key="t" :value="t">{{ t }}</option></select></label>
-        <label class="text-sm">Lab<select v-model="form.room_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <label class="text-sm">Unit<input v-model="form.unit" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="col-span-2 text-sm">Description *<input v-model="form.description" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Quantity<input v-model="form.quantity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Disposal Method<input v-model="form.disposal_method" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+        <label class="text-sm">Date *<input type="date" v-model="form.waste_date" class="app-input mt-1" /></label>
+        <label class="text-sm">Type<select v-model="form.waste_type" class="app-input mt-1 capitalize"><option v-for="t in types" :key="t" :value="t">{{ t }}</option></select></label>
+        <label class="text-sm">Lab<select v-model="form.room_id" class="app-input mt-1"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <label class="text-sm">Unit<input v-model="form.unit" class="app-input mt-1" /></label>
+        <label class="col-span-2 text-sm">Description *<input v-model="form.description" class="app-input mt-1" /></label>
+        <label class="text-sm">Quantity<input v-model="form.quantity" class="app-input mt-1" /></label>
+        <label class="text-sm">Disposal Method<input v-model="form.disposal_method" class="app-input mt-1" /></label>
+        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
       <template #footer><button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
     </AppModal>

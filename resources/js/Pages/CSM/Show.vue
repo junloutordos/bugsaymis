@@ -75,7 +75,7 @@ const serviceAvailed = computed(() => {
 <template>
   <Head :title="`CSM Response #${response.id}`" />
   <AdminLayout :title="`CSM Response #${response.id}`">
-    <div class="space-y-5 max-w-3xl">
+    <div class="mx-auto space-y-6 max-w-3xl">
 
       <!-- Back + header -->
       <div class="flex items-center gap-3">
@@ -83,7 +83,7 @@ const serviceAvailed = computed(() => {
           <ArrowLeftIcon class="h-4 w-4" />
         </AppIconButton>
         <div>
-          <h1 class="text-lg font-bold text-slate-800">CSM Response #{{ response.id }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">CSM Response #{{ response.id }}</h1>
           <p class="text-xs text-slate-500">{{ fmtDate(response.created_at) }} · {{ moduleLabel }}</p>
         </div>
         <AppBadge class="ml-auto !px-3 !py-1 !text-sm" :color="adjectivalBadgeColor(adjectival)">
@@ -129,7 +129,7 @@ const serviceAvailed = computed(() => {
       <!-- SQD Scorecard -->
       <AppCard>
         <template #header>
-          <h2 class="text-sm font-semibold text-slate-700">Service Quality Dimensions (SQD)</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">Service Quality Dimensions (SQD)</h2>
           <span class="text-xs text-slate-400">1 = Strongly Disagree · 5 = Strongly Agree · 6 = N/A</span>
         </template>
         <div class="space-y-3">
@@ -144,7 +144,7 @@ const serviceAvailed = computed(() => {
                   :style="{ width: sqdBar(response[item.key]).width }"></div>
               </div>
             </div>
-            <span class="shrink-0 text-[10px] text-slate-400 w-24 text-right leading-tight mt-1">
+            <span class="shrink-0 text-[11px] text-slate-400 w-24 text-right leading-tight mt-1">
               {{ sqdLabels[response[item.key]] ?? '' }}
             </span>
           </div>

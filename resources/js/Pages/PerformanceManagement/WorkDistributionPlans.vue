@@ -105,7 +105,7 @@ const modalTitle = computed(() => {
 <template>
   <Head title="Work Distribution Plan" />
   <AdminLayout title="Work Distribution Plan">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Work Distribution Plan" subtitle="Manage performance indicators and success indicators across offices, committees, and assignments.">
         <template #actions>
@@ -134,12 +134,12 @@ const modalTitle = computed(() => {
       <AppTable :is-empty="filteredPlans.length === 0" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Performance Indicator</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Success Indicator</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Office/Unit Involved</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Rated By</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Performance Indicator</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Success Indicator</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Office/Unit Involved</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Rated By</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -236,7 +236,7 @@ const modalTitle = computed(() => {
 
           <!-- Tag-based Office/Unit Involved selector -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Office/Unit/Committee Involved</label>
+            <label class="app-label">Office/Unit/Committee Involved</label>
 
             <!-- Selected tags -->
             <div v-if="form.involved.length" class="flex flex-wrap gap-1 mb-2">

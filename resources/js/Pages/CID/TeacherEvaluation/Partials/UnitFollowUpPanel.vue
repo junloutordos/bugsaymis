@@ -83,8 +83,8 @@ const progress = (a, status) => call('progress', () => axios.put(u('plan.progres
 
           <form v-if="data.plan.status === 'draft'" class="space-y-2 rounded-lg bg-slate-50 p-3" @submit.prevent="addAction">
             <div v-if="data.suggestions.length" class="flex flex-wrap items-center gap-2 text-xs text-slate-500">Lowest-rated: <button v-for="s in data.suggestions" :key="s.section_id" type="button" class="rounded-full bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100" @click="suggest(s)">{{ s.title }} ({{ s.mean }})</button></div>
-            <input v-model="draft.focus" required maxlength="200" placeholder="Focus area" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
-            <textarea v-model="draft.action" required rows="2" placeholder="Action to take" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+            <input v-model="draft.focus" required maxlength="200" placeholder="Focus area" class="app-input" />
+            <textarea v-model="draft.action" required rows="2" placeholder="Action to take" class="app-input" />
             <div class="grid grid-cols-2 gap-2"><input v-model="draft.timeline" maxlength="160" placeholder="Timeline (e.g. 2 weeks)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" /><input v-model="draft.due_date" type="date" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" /></div>
             <button type="submit" :disabled="!!busy" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50">Add action</button>
           </form>
@@ -95,7 +95,7 @@ const progress = (a, status) => call('progress', () => axios.put(u('plan.progres
             <button v-if="data.plan.status === 'approved'" :disabled="!!busy" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-50" @click="complete">Complete plan</button>
           </div>
           <div v-if="data.plan.status === 'awaiting_auh'" class="space-y-2">
-            <textarea v-model="returnNote" rows="2" placeholder="Or return it to draft with a note…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+            <textarea v-model="returnNote" rows="2" placeholder="Or return it to draft with a note…" class="app-input" />
             <button :disabled="!returnNote || !!busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" @click="returnPlan">Return to draft</button>
           </div>
         </section>

@@ -76,16 +76,16 @@ function destroy(type) {
 <template>
   <Head title="PRAISE Award Types" />
   <AdminLayout title="PRAISE Award Types">
-    <div class="max-w-5xl mx-auto py-6 px-4">
+    <div class="max-w-5xl mx-auto">
       <div class="flex items-center justify-between mb-6">
-        <h1 class="text-xl font-semibold text-slate-800">Award Types</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Award Types</h1>
         <button @click="openCreate" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1">
           <PlusIcon class="w-4 h-4" /> New Award Type
         </button>
       </div>
 
       <div class="space-y-3">
-        <div v-for="type in awardTypes" :key="type.id" class="bg-white rounded-lg border border-slate-200 p-4">
+        <div v-for="type in awardTypes" :key="type.id" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm">
           <div class="flex items-start justify-between">
             <div>
               <div class="font-medium text-slate-800">{{ type.name }}</div>
@@ -107,33 +107,33 @@ function destroy(type) {
           <h2 class="text-lg font-semibold mb-4">{{ editing ? 'Edit' : 'New' }} Award Type</h2>
           <form @submit.prevent="submit" class="space-y-3">
             <div class="grid grid-cols-2 gap-3">
-              <input v-model="form.code" placeholder="Code (e.g. OUTSTANDING-L1)" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-              <input v-model="form.name" placeholder="Name" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-              <input v-model="form.official_form_no" placeholder="Official form no." class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-              <select v-model="form.scoring_mode" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full">
+              <input v-model="form.code" placeholder="Code (e.g. OUTSTANDING-L1)" required class="app-input" />
+              <input v-model="form.name" placeholder="Name" required class="app-input" />
+              <input v-model="form.official_form_no" placeholder="Official form no." class="app-input" />
+              <select v-model="form.scoring_mode" class="app-input">
                 <option value="scored">Scored</option>
                 <option value="eligibility_only">Eligibility only</option>
               </select>
-              <select v-model="form.level" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full">
+              <select v-model="form.level" class="app-input">
                 <option value="campus">Campus</option>
                 <option value="system">System</option>
               </select>
-              <select v-model="form.category" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full">
+              <select v-model="form.category" class="app-input">
                 <option value="individual">Individual</option>
                 <option value="team">Team</option>
               </select>
-              <input v-model.number="form.min_years_employed" type="number" placeholder="Min years employed" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-              <input v-model.number="form.min_vs_rating_periods" type="number" placeholder="Min VS-rating periods" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-              <input v-model.number="form.min_evaluators" type="number" placeholder="Min evaluators" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-              <input v-model.number="form.campus_cash_prize_max" type="number" placeholder="Campus cash prize max (₱)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" />
-              <input v-model="form.campus_incentive_note" placeholder="Incentive note" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full col-span-2" />
+              <input v-model.number="form.min_years_employed" type="number" placeholder="Min years employed" class="app-input" />
+              <input v-model.number="form.min_vs_rating_periods" type="number" placeholder="Min VS-rating periods" class="app-input" />
+              <input v-model.number="form.min_evaluators" type="number" placeholder="Min evaluators" class="app-input" />
+              <input v-model.number="form.campus_cash_prize_max" type="number" placeholder="Campus cash prize max (₱)" class="app-input" />
+              <input v-model="form.campus_incentive_note" placeholder="Incentive note" class="app-input col-span-2" />
             </div>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.requires_clearance" /> Requires clearance attestation</label>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.is_active" /> Active</label>
 
             <div v-if="form.scoring_mode === 'scored'" class="border-t border-slate-200 pt-3">
               <div class="flex items-center justify-between mb-2">
-                <h3 class="text-sm font-semibold text-slate-700">Criteria (must total 100%)</h3>
+                <h3 class="font-heading text-sm font-semibold text-slate-900">Criteria (must total 100%)</h3>
                 <span :class="weightSum() === 100 ? 'text-green-600' : 'text-red-600'" class="text-xs font-medium">{{ weightSum() }}%</span>
               </div>
               <div v-for="(c, i) in form.criteria" :key="i" class="flex gap-2 mb-2 items-start">

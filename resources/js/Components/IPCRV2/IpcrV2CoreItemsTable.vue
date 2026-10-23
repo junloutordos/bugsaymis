@@ -241,7 +241,7 @@ function selfRowAverage(item) {
             </div>
             <div>
               <label class="text-xs font-medium text-slate-500">Means of Verification (link)</label>
-              <input v-if="isOwner && isMutable" v-model="activeItem.mov_link" placeholder="MOV link" class="border rounded-lg px-3 py-2 text-sm w-full mt-1" />
+              <input v-if="isOwner && isMutable" v-model="activeItem.mov_link" placeholder="MOV link" class="app-input mt-1" />
               <p v-else-if="activeItem.mov_link"><a :href="activeItem.mov_link" target="_blank" class="text-indigo-600 hover:underline text-sm break-all">{{ activeItem.mov_link }}</a></p>
               <p v-else class="text-sm text-slate-400 mt-1">—</p>
             </div>
@@ -326,7 +326,7 @@ function selfRowAverage(item) {
 
           <div class="mt-3">
             <label class="text-xs font-medium text-slate-500">Remarks</label>
-            <input v-if="canRate" v-model="activeItem.remarks" class="border rounded-lg px-3 py-2 text-sm w-full mt-1" />
+            <input v-if="canRate" v-model="activeItem.remarks" class="app-input mt-1" />
             <p v-else class="text-sm text-slate-700 mt-1">{{ activeItem.remarks ?? "—" }}</p>
           </div>
 

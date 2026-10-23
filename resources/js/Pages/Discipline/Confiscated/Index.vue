@@ -53,7 +53,7 @@ function printPdf(item) { window.open(route('discipline.confiscated.pdf', item.i
 <template>
   <Head title="Confiscated Items" />
   <AdminLayout title="Confiscated Items">
-    <div class="max-w-4xl mx-auto space-y-5">
+    <div class="max-w-4xl mx-auto space-y-6">
 
       <AppPageHeader title="Confiscated Items" subtitle="Confiscation receipts and item claims">
         <template #actions>
@@ -91,9 +91,9 @@ function printPdf(item) { window.open(route('discipline.confiscated.pdf', item.i
               <option value="dorm">Dorm Manager</option>
             </AppSelect>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Acknowledged by (person) <span class="text-red-500">*</span></label>
+              <label class="app-label">Acknowledged by (person) <span class="text-red-500">*</span></label>
               <select v-model="claimForm.claim_ack_by"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      class="app-input"
                       :class="{ 'border-red-400': claimForm.errors.claim_ack_by }">
                 <option value="">— Select —</option>
                 <option v-for="u in staff" :key="u.id" :value="u.id">{{ u.name }}</option>
@@ -113,11 +113,11 @@ function printPdf(item) { window.open(route('discipline.confiscated.pdf', item.i
       <AppTable :is-empty="!items.data.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Receipt</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Item</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Confiscated</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Receipt</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Item</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Confiscated</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>

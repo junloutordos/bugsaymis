@@ -1,7 +1,7 @@
 <template>
   <Head title="Error Reports Dashboard" />
   <AdminLayout title="Error Reports Dashboard">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Error Reports Dashboard" subtitle="Trends, workload, and hotspots across all reported bugs" />
 

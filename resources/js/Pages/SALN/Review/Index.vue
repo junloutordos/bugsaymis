@@ -1,7 +1,7 @@
 <template>
   <Head title="SALN Review Queue" />
   <AdminLayout title="SALN Review Queue">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="SALN Review Queue" subtitle="Submitted SALN records pending committee review" />
 
@@ -14,7 +14,7 @@
       <!-- Stats bar -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div v-for="stat in stats" :key="stat.label"
-          class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4 text-center">
+          class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 text-center">
           <p class="text-2xl font-bold" :class="stat.color">{{ stat.value }}</p>
           <p class="text-xs text-slate-500 mt-0.5">{{ stat.label }}</p>
         </div>
@@ -24,12 +24,12 @@
       <AppTable :is-empty="!records.data?.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Year</th>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Net Worth</th>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Submitted</th>
-            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Action</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Year</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Net Worth</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Submitted</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
           </tr>
         </template>
 

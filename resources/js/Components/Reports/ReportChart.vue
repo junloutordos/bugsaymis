@@ -30,7 +30,7 @@ const options = computed(() => ({
 </script>
 
 <template>
-  <div class="mb-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+  <div class="mb-5 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
     <div class="h-64">
       <Doughnut v-if="isDoughnut" :data="data" :options="options" />
       <Bar v-else :data="data" :options="options" />

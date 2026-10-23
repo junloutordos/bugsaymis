@@ -35,7 +35,7 @@ const submit = () => {
 <template>
     <Head title="Create PPMP" />
     <AdminLayout title="Create PPMP">
-        <div class="max-w-2xl mx-auto space-y-5">
+        <div class="max-w-2xl mx-auto space-y-6">
             <AppPageHeader title="New Project Procurement Management Plan" />
 
             <AppCard>
@@ -54,7 +54,7 @@ const submit = () => {
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Fiscal Year</label>
                         <select v-model="form.fiscal_year"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                class="app-input">
                             <option v-for="y in fiscalYears" :key="y" :value="y">{{ y }}</option>
                         </select>
                         <p v-if="form.errors.fiscal_year" class="mt-1 text-sm text-danger-600">{{ form.errors.fiscal_year }}</p>
@@ -77,7 +77,7 @@ const submit = () => {
                         <div v-if="form.is_supplemental">
                             <label class="block text-sm font-medium text-slate-700 mb-1">Parent PPMP</label>
                             <select v-model="form.parent_ppmp_id"
-                                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    class="app-input">
                                 <option :value="null">— Select parent PPMP —</option>
                                 <option v-for="p in supplementablePpmps" :key="p.id" :value="p.id">
                                     {{ p.ppmp_number }} — {{ p.title }} (FY {{ p.fiscal_year }})
@@ -92,7 +92,7 @@ const submit = () => {
                     <div v-if="!form.is_supplemental && previousPpmps.length">
                         <label class="block text-sm font-medium text-slate-700 mb-1">Copy items from previous PPMP (optional)</label>
                         <select v-model="form.source_ppmp_id"
-                                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                class="app-input">
                             <option :value="null">— Start fresh —</option>
                             <option v-for="p in previousPpmps" :key="p.id" :value="p.id">
                                 {{ p.ppmp_number }} — {{ p.title }} (FY {{ p.fiscal_year }})

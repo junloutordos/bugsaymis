@@ -171,7 +171,7 @@ onUnmounted(() => {
     <Teleport to="body">
       <div
         v-if="open"
-        class="fixed z-[200] w-80 rounded-2xl border border-slate-100 bg-white shadow-2xl overflow-hidden"
+        class="fixed z-[200] w-80 rounded-xl border border-slate-100 bg-white shadow-2xl overflow-hidden"
         style="top: 56px; right: 12px;"
         @click.stop
       >
@@ -222,7 +222,7 @@ onUnmounted(() => {
             </div>
 
             <div class="min-w-0 flex-1">
-              <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 {{ n.request_type }}
               </p>
               <p class="text-sm font-medium text-slate-800 leading-snug truncate">

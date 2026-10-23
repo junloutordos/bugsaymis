@@ -13,11 +13,11 @@ function update(field, value) {
     <div class="grid grid-cols-2 gap-3">
       <div>
         <label class="text-sm font-medium text-slate-700">h-index</label>
-        <input type="number" min="0" :value="modelValue.h_index" @input="update('h_index', Number($event.target.value))" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
+        <input type="number" min="0" :value="modelValue.h_index" @input="update('h_index', Number($event.target.value))" class="app-input mt-1" />
       </div>
       <div>
         <label class="text-sm font-medium text-slate-700">Google Scholar Profile URL</label>
-        <input :value="modelValue.google_scholar_url" @input="update('google_scholar_url', $event.target.value)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
+        <input :value="modelValue.google_scholar_url" @input="update('google_scholar_url', $event.target.value)" class="app-input mt-1" />
       </div>
     </div>
   </div>

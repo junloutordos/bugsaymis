@@ -177,7 +177,7 @@ const categoryBadgeColor = (cat) => {
 <template>
   <Head title="Initialize Leave Credits" />
   <AdminLayout title="Initialize Leave Credits">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         title="Initialize Leave Credits"
@@ -206,10 +206,10 @@ const categoryBadgeColor = (cat) => {
       <AppTable :is-empty="pageData.length === 0" :skeleton-cols="4">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Position</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
           </tr>
         </template>
 
@@ -266,7 +266,7 @@ const categoryBadgeColor = (cat) => {
 
           <!-- ── Leave Credit Balances ───────────────────────────────────────── -->
           <div>
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Leave Credit Balances</p>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Leave Credit Balances</p>
             <div class="space-y-2">
               <div v-for="(b, i) in form.balances" :key="b.leave_type_code"
                    class="flex items-center gap-3">
@@ -277,7 +277,7 @@ const categoryBadgeColor = (cat) => {
                 <div class="flex-1">
                   <input v-model.number="form.balances[i].amount" type="number" min="0" step="0.5"
                          placeholder="0"
-                         class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                         class="app-input" />
                   <p v-if="existingFor(b.leave_type_code)?.used > 0" class="mt-1 text-xs text-amber-700">
                     Current balance {{ existingFor(b.leave_type_code).balance }} ·
                     {{ existingFor(b.leave_type_code).used }} day(s) already used this year will still be subtracted.

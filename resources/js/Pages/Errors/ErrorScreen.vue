@@ -14,7 +14,7 @@ const copy = async () => {
 <template>
   <Head :title="error.title" />
   <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-    <div class="w-full max-w-lg rounded-2xl border border-slate-100 bg-white p-8 text-center shadow-sm">
+    <div class="w-full max-w-lg rounded-xl border border-slate-100 bg-white p-8 text-center shadow-sm">
       <ErrorIllustration :code="error.code" class="mx-auto h-40 w-40" />
       <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Error {{ error.status }}</p>
       <h1 class="mt-1 text-xl font-semibold text-slate-800">{{ error.title }}</h1>

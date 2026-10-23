@@ -1,7 +1,7 @@
 <template>
   <Head title="Lost & Found" />
   <AdminLayout title="Lost & Found">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Lost & Found"
         subtitle="Report lost items, turn over found items to GSU, and earn honesty points">
@@ -85,7 +85,7 @@
       </div>
 
       <!-- Tabs -->
-      <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-sm bg-white">
+      <div class="inline-flex rounded-xl ring-1 ring-slate-200/70 overflow-hidden text-sm bg-white shadow-sm">
         <button v-for="t in tabs" :key="t.key" type="button" @click="tab = t.key"
           :class="['px-4 py-2 font-medium transition-colors border-l border-slate-200 first:border-l-0',
             tab === t.key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50']">
@@ -102,7 +102,7 @@
         </AppCard>
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           <div v-for="item in board" :key="item.id"
-            class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden flex flex-col">
+            class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden flex flex-col">
             <div class="h-36 bg-slate-100 flex items-center justify-center overflow-hidden">
               <img v-if="item.has_photo" :src="route('lost-found.photo', item.id)"
                 class="w-full h-full object-cover" loading="lazy" alt="" />
@@ -133,11 +133,11 @@
         <AppTable :is-empty="myReports.length === 0" :skeleton-cols="5" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Item</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Where is it?</th>
-              <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Item</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Where is it?</th>
+              <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
           <tr v-for="r in myReports" :key="r.id" class="hover:bg-indigo-50/40">
@@ -260,7 +260,7 @@
     <AppModal :show="reportModal" title="Report an Item" size="lg"
       body-class="px-6 py-4 space-y-4" @close="reportModal = false">
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1.5">What happened? *</label>
+        <label class="app-label">What happened? *</label>
         <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-sm">
           <button type="button" @click="form.type = 'lost'"
             :class="['px-4 py-2 font-medium transition-colors', form.type === 'lost' ? 'bg-amber-500 text-white' : 'bg-white text-slate-600 hover:bg-slate-50']">
@@ -293,7 +293,7 @@
             placeholder="Color, brand, distinguishing marks..." />
         </div>
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Photo (optional)</label>
+          <label class="app-label">Photo (optional)</label>
           <input type="file" accept="image/*" @change="onPhotoSelected"
             class="block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100" />
           <img v-if="form.photo_base64" :src="form.photo_base64" class="mt-2 h-24 rounded-lg object-cover" alt="Preview" />
@@ -327,14 +327,14 @@
           <AppTextarea v-model="walkInForm.description" label="Description" :rows="2" />
         </div>
         <div class="col-span-2 border-t border-slate-100 pt-3">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Finder (for honesty points)</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Finder (for honesty points)</p>
           <div class="grid grid-cols-2 gap-3">
             <AppInput v-model="walkInForm.finder_name" label="Finder Name (visitor / unknown)" placeholder="Walk-in name" />
             <AppInput v-model="walkInForm.finder_student_id" type="number" label="Student ID (if student)" placeholder="students.id" />
           </div>
         </div>
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Photo (optional)</label>
+          <label class="app-label">Photo (optional)</label>
           <input type="file" accept="image/*" @change="onWalkInPhotoSelected"
             class="block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100" />
           <img v-if="walkInForm.photo_base64" :src="walkInForm.photo_base64" class="mt-2 h-24 rounded-lg object-cover" alt="Preview" />

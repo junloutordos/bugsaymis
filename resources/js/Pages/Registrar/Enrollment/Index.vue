@@ -661,13 +661,13 @@ function clearanceLabel(status) {
             <AppTable :loading="loadingStudents" :is-empty="filteredStudents.length === 0" :skeleton-cols="7" :card="false">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">#</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PISAY ID</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Clearance</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PISAY ID</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Clearance</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </template>
 
@@ -728,10 +728,10 @@ function clearanceLabel(status) {
 
         <!-- Grade level (native — plain integer enum, not FK) -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Grade Level</label>
+          <label class="app-label">Grade Level</label>
           <select
             v-model.number="enrollForm.grade_level"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
           >
             <option v-for="grade in gradeLevels" :key="grade" :value="grade">Grade {{ grade }}</option>
           </select>
@@ -739,7 +739,7 @@ function clearanceLabel(status) {
 
         <!-- Student search -->
         <div class="relative">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search Student</label>
+          <label class="app-label">Search Student</label>
           <div class="relative">
             <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 z-10" />
             <AppInput
@@ -917,7 +917,7 @@ function clearanceLabel(status) {
           v-model="bulkCsvText"
           rows="6"
           placeholder="20240001&#10;20240002&#10;20240003"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          class="app-input font-mono"
         />
 
         <div class="flex items-center gap-3">
@@ -930,10 +930,10 @@ function clearanceLabel(status) {
 
         <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Grade Level</label>
+            <label class="app-label">Grade Level</label>
             <select
               v-model.number="bulkForm.grade_level"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="app-input"
             >
               <option v-for="grade in gradeLevels" :key="grade" :value="grade">Grade {{ grade }}</option>
             </select>
@@ -968,7 +968,7 @@ function clearanceLabel(status) {
     >
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">Scope</label>
+          <label class="app-label">Scope</label>
           <div class="space-y-2">
             <label class="flex items-center gap-2 text-sm">
               <input type="radio" v-model="exportScope" value="all" class="text-indigo-600 focus:ring-indigo-500" />
@@ -990,20 +990,20 @@ function clearanceLabel(status) {
         </div>
 
         <div v-if="exportScope === 'grade'">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Grade Level</label>
+          <label class="app-label">Grade Level</label>
           <select
             v-model.number="exportGradeLevel"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
           >
             <option v-for="grade in gradeLevels" :key="grade" :value="grade">Grade {{ grade }}</option>
           </select>
         </div>
 
         <div v-if="exportScope === 'section'">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Section</label>
+          <label class="app-label">Section</label>
           <select
             v-model.number="exportSectionId"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
           >
             <option :value="null" disabled>Select a section…</option>
             <option v-for="section in exportSections" :key="section.id" :value="section.id">
@@ -1013,7 +1013,7 @@ function clearanceLabel(status) {
         </div>
 
         <div v-if="exportScope === 'student'" class="relative">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search Student</label>
+          <label class="app-label">Search Student</label>
           <div class="relative">
             <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 z-10" />
             <AppInput

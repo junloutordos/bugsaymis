@@ -158,7 +158,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
       <button v-if="editable" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
         @click="fillBlankVG">Fill empty cells with VG</button>
     </div>
-    <div v-if="board.length" class="rounded-xl border border-slate-200 bg-white p-4">
+    <div v-if="board.length" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
       <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
         Subject-teacher ratings · {{ boardDone }} of {{ board.length }} teachers complete
         <span class="ml-1 font-normal normal-case text-slate-400">(mode needs at least {{ minRaters }} teachers per trait)</span>
@@ -219,7 +219,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
               </template>
               <td v-for="(t, k) in doc.traits" :key="t.code" class="px-2 text-center font-semibold text-slate-700" :class="k === 0 ? 'border-l border-slate-200' : ''">
                 {{ summaries[p.student_id].traits[t.code] || '' }}
-                <span v-if="extras[p.student_id][t.code]" class="block text-[9px] font-normal text-slate-400" :title="`${extras[p.student_id][t.code]} more teacher(s) counted in the mode`">+{{ extras[p.student_id][t.code] }}</span>
+                <span v-if="extras[p.student_id][t.code]" class="block text-[11px] font-normal text-slate-400" :title="`${extras[p.student_id][t.code]} more teacher(s) counted in the mode`">+{{ extras[p.student_id][t.code] }}</span>
               </td>
               <td class="px-2 text-right">
                 <span v-if="state[p.student_id]" class="mr-2" :class="state[p.student_id] === 'error' ? 'text-red-600' : 'text-slate-400'">{{ stateLabel[state[p.student_id]] }}</span>
@@ -239,7 +239,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
         <p class="text-xs text-slate-500">Trait {{ cd.code }} · {{ cd.traitName }}. The teacher's own rating is not changed; yours replaces it in this packet, is marked with an asterisk, and is listed under Adjustments.</p>
         <div v-if="cd.slots.length">
           <label class="mb-1 block text-xs font-medium text-slate-600">On behalf of</label>
-          <select v-model="cd.slot" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="cd.slot" class="app-input">
             <option v-for="b in cd.slots" :key="b.slot" :value="b.slot">{{ b.subject }} — {{ b.rater }}</option>
           </select>
         </div>
@@ -253,7 +253,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
         <div>
           <label class="mb-1 block text-xs font-medium text-slate-600">Reason <span class="text-red-500">*</span></label>
           <textarea v-model="cd.reason" rows="3" maxlength="500"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            class="app-input"></textarea>
         </div>
         <p v-if="cd.error" class="text-xs text-red-600">{{ cd.error }}</p>
         <div class="flex items-center justify-between pt-1">

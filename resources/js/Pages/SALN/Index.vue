@@ -1,7 +1,7 @@
 <template>
   <Head title="My SALN" />
   <AdminLayout title="My SALN">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         :title="viewedUser ? viewedUser.name + ' — SALN History' : 'My SALN'"
@@ -24,7 +24,7 @@
       </div>
 
       <!-- Empty state -->
-      <div v-if="records.length === 0" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div v-if="records.length === 0" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <EmptyState title="No SALN records yet" subtitle="File your first SALN to get started." :icon="DocumentTextIcon">
           <AppButton v-if="!viewedUser" as="link" :href="route('saln.create')" class="mt-4">
             <PlusIcon class="h-4 w-4" /> File SALN
@@ -35,7 +35,7 @@
       <!-- Records grid -->
       <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div v-for="rec in records" :key="rec.id"
-          class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-5 flex flex-col gap-3 hover:shadow-md transition-shadow">
+          class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5 flex flex-col gap-3 hover:shadow-md transition-shadow">
 
           <!-- Year + status -->
           <div class="flex items-start justify-between">
@@ -49,15 +49,15 @@
           <!-- Financial summary -->
           <div class="grid grid-cols-3 gap-2 text-center">
             <div class="bg-slate-50 rounded-lg p-2">
-              <p class="text-[10px] text-slate-400 uppercase tracking-wide">Assets</p>
+              <p class="text-[11px] text-slate-400 uppercase tracking-wide">Assets</p>
               <p class="text-sm font-semibold text-slate-700 mt-0.5">{{ fmtMoney(rec.total_assets) }}</p>
             </div>
             <div class="bg-slate-50 rounded-lg p-2">
-              <p class="text-[10px] text-slate-400 uppercase tracking-wide">Liabilities</p>
+              <p class="text-[11px] text-slate-400 uppercase tracking-wide">Liabilities</p>
               <p class="text-sm font-semibold text-slate-700 mt-0.5">{{ fmtMoney(rec.total_liabilities) }}</p>
             </div>
             <div class="rounded-lg p-2" :class="rec.net_worth >= 0 ? 'bg-emerald-50' : 'bg-red-50'">
-              <p class="text-[10px] text-slate-400 uppercase tracking-wide">Net Worth</p>
+              <p class="text-[11px] text-slate-400 uppercase tracking-wide">Net Worth</p>
               <p class="text-sm font-semibold mt-0.5" :class="rec.net_worth >= 0 ? 'text-emerald-700' : 'text-red-600'">
                 {{ fmtMoney(rec.net_worth) }}
               </p>

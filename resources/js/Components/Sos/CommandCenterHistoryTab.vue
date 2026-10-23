@@ -35,7 +35,7 @@ onMounted(() => load())
 
 <template>
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+    <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm lg:col-span-2">
       <div class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
         <input v-model="filters.from" type="date" class="rounded-lg border border-slate-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         <input v-model="filters.to" type="date" class="rounded-lg border border-slate-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -55,7 +55,7 @@ onMounted(() => load())
       </div>
       <button class="mb-4 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700" @click="load(1)">Apply filters</button>
 
-      <div v-if="alerts.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">No matching alerts.</div>
+      <div v-if="alerts.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-sm text-slate-400">No matching alerts.</div>
       <div v-for="alert in alerts" :key="alert.id"
            class="mb-2 cursor-pointer rounded-xl border border-slate-100 p-3.5 text-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/30"
            :class="selected?.id === alert.id ? 'border-indigo-300 bg-indigo-50/40' : ''"
@@ -81,7 +81,7 @@ onMounted(() => load())
       </div>
     </div>
 
-    <div v-if="selected" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div v-if="selected" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-slate-900">Alert #{{ selected.id }}</h3>
         <button class="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100" @click="selected = null">

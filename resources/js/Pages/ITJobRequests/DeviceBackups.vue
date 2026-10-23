@@ -162,11 +162,11 @@ const errorsDevice = ref(null)
 <template>
   <Head title="Device Backups" />
   <AdminLayout title="Device Backups">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <!-- Header -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="flex items-center gap-2 text-lg font-semibold text-slate-800">
+          <h1 class="flex items-center gap-2 font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
             <CloudArrowUpIcon class="h-6 w-6 text-indigo-600" />
             Atlas Sentinel — Document Backups
           </h1>
@@ -212,11 +212,11 @@ const errorsDevice = ref(null)
         <table class="min-w-full divide-y divide-slate-200 text-sm">
           <thead class="bg-slate-50/80">
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Device</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Schedule</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Last backup</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Backed up</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Device</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Schedule</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Last backup</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Backed up</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -358,7 +358,7 @@ const errorsDevice = ref(null)
           <select
             v-model="form.device_id"
             required
-            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+            class="app-input"
           >
             <option :value="null" disabled>Select an enrolled device…</option>
             <option v-for="d in unscheduledDevices" :key="d.id" :value="d.id">
@@ -373,7 +373,7 @@ const errorsDevice = ref(null)
             <label class="mb-1 block text-sm font-medium text-slate-700">Frequency</label>
             <select
               v-model="form.frequency"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+              class="app-input"
             >
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
@@ -383,7 +383,7 @@ const errorsDevice = ref(null)
             <label class="mb-1 block text-sm font-medium text-slate-700">Day of week</label>
             <select
               v-model.number="form.weekly_day"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+              class="app-input"
             >
               <option v-for="(name, i) in DAY_NAMES" :key="i" :value="i">{{ name }}</option>
             </select>
@@ -392,7 +392,7 @@ const errorsDevice = ref(null)
             <label class="mb-1 block text-sm font-medium text-slate-700">Start after (hour)</label>
             <select
               v-model.number="form.preferred_hour"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+              class="app-input"
             >
               <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ h - 1 }}:00</option>
             </select>
@@ -405,7 +405,7 @@ const errorsDevice = ref(null)
               type="number"
               min="1"
               max="2048"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+              class="app-input"
             />
             <p v-if="form.errors.max_file_mb" class="mt-1 text-xs text-red-600">{{ form.errors.max_file_mb }}</p>
           </div>

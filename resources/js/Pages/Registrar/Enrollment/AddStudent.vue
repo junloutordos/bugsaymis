@@ -97,7 +97,7 @@ const labelCls = 'block text-xs font-medium text-slate-600 mb-1'
 
       <!-- Enrollment -->
       <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
-        <h2 class="text-base font-semibold text-slate-800 mb-4">Enrollment</h2>
+        <h2 class="font-heading text-base font-semibold text-slate-900 mb-4">Enrollment</h2>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label :class="labelCls">PISAY ID <span class="text-danger-500">*</span></label>
@@ -125,7 +125,7 @@ const labelCls = 'block text-xs font-medium text-slate-600 mb-1'
 
       <!-- Personal Info -->
       <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
-        <h2 class="text-base font-semibold text-slate-800 mb-4">Personal Information</h2>
+        <h2 class="font-heading text-base font-semibold text-slate-900 mb-4">Personal Information</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="sm:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-4">
             <div>
@@ -173,7 +173,7 @@ const labelCls = 'block text-xs font-medium text-slate-600 mb-1'
 
       <!-- Previous School -->
       <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
-        <h2 class="text-base font-semibold text-slate-800 mb-4">Previous School</h2>
+        <h2 class="font-heading text-base font-semibold text-slate-900 mb-4">Previous School</h2>
         <div>
           <label :class="labelCls">Previous School Name <span class="text-danger-500">*</span></label>
           <input v-model="form.previous_school" :class="inputCls" placeholder="School name or N/A" />
@@ -183,10 +183,10 @@ const labelCls = 'block text-xs font-medium text-slate-600 mb-1'
 
       <!-- Parent / Guardian -->
       <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
-        <h2 class="text-base font-semibold text-slate-800 mb-4">Parent / Guardian Information</h2>
+        <h2 class="font-heading text-base font-semibold text-slate-900 mb-4">Parent / Guardian Information</h2>
         <div class="space-y-5">
           <div>
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Father</p>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Father</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <input v-model="form.father_name" :class="inputCls" placeholder="Full name or N/A *" />
@@ -203,7 +203,7 @@ const labelCls = 'block text-xs font-medium text-slate-600 mb-1'
             </div>
           </div>
           <div>
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Mother</p>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Mother</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <input v-model="form.mother_name" :class="inputCls" placeholder="Full name or N/A *" />
@@ -220,7 +220,7 @@ const labelCls = 'block text-xs font-medium text-slate-600 mb-1'
             </div>
           </div>
           <div>
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Guardian <span class="font-normal text-slate-400">(if different from parents)</span></p>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Guardian <span class="font-normal text-slate-400">(if different from parents)</span></p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <input v-model="form.guardian_name" :class="inputCls" placeholder="Full name or N/A *" />
@@ -237,7 +237,7 @@ const labelCls = 'block text-xs font-medium text-slate-600 mb-1'
 
       <!-- Contact & Address -->
       <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
-        <h2 class="text-base font-semibold text-slate-800 mb-4">Contact & Address</h2>
+        <h2 class="font-heading text-base font-semibold text-slate-900 mb-4">Contact & Address</h2>
         <div class="space-y-4">
           <div>
             <label :class="labelCls">Home Address <span class="text-danger-500">*</span></label>

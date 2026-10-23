@@ -113,7 +113,7 @@ function statusClass(status) {
             </div>
 
             <!-- Tabs -->
-            <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-sm bg-white">
+            <div class="inline-flex rounded-xl ring-1 ring-slate-200/70 overflow-hidden text-sm bg-white shadow-sm">
                 <button type="button" @click="tab = 'board'"
                     :class="['px-4 py-2 font-medium', tab === 'board' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50']">
                     Found Items ({{ board.length }})
@@ -134,7 +134,7 @@ function statusClass(status) {
                 </div>
                 <div v-else class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div v-for="item in board" :key="item.id"
-                        class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
+                        class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden flex flex-col shadow-sm">
                         <div class="h-28 bg-slate-100 flex items-center justify-center overflow-hidden">
                             <img v-if="item.has_photo" :src="route('student-portal.lost-found.photo', item.id)"
                                 class="w-full h-full object-cover" loading="lazy" alt="" />
@@ -180,7 +180,7 @@ function statusClass(status) {
         <Teleport to="body">
             <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
                 <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="showModal = false" />
-                <div class="relative w-full max-w-lg bg-white rounded-2xl shadow-xl z-10 max-h-[90vh] overflow-y-auto">
+                <div class="relative w-full max-w-lg bg-white rounded-xl shadow-xl z-10 max-h-[90vh] overflow-y-auto">
                     <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                         <h2 class="text-base font-semibold text-slate-800">Report an Item</h2>
                         <button @click="showModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
@@ -190,7 +190,7 @@ function statusClass(status) {
 
                     <div class="px-5 py-4 space-y-4">
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1.5">What happened?</label>
+                            <label class="app-label">What happened?</label>
                             <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-sm">
                                 <button type="button" @click="form.type = 'lost'"
                                     :class="['px-4 py-2 font-medium', form.type === 'lost' ? 'bg-amber-500 text-white' : 'bg-white text-slate-600']">
@@ -207,45 +207,45 @@ function statusClass(status) {
                         </div>
 
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Item Name *</label>
+                            <label class="app-label">Item Name *</label>
                             <input v-model="form.item_name" type="text" placeholder="e.g. Blue water bottle, scientific calculator"
-                                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                class="app-input" />
                         </div>
 
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+                                <label class="app-label">Category</label>
                                 <select v-model="form.category"
-                                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                                    class="app-input">
                                     <option value="">Select...</option>
                                     <option v-for="(label, value) in categories" :key="value" :value="value">{{ label }}</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">
+                                <label class="app-label">
                                     {{ form.type === 'found' ? 'Date Found' : 'Date Lost' }} *
                                 </label>
                                 <input v-model="form.date_lost_found" type="date"
-                                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                    class="app-input" />
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">
+                            <label class="app-label">
                                 {{ form.type === 'found' ? 'Where did you find it?' : 'Where did you last see it?' }}
                             </label>
                             <input v-model="form.location" type="text" placeholder="e.g. Canteen, Room 204, Gym"
-                                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                                class="app-input" />
                         </div>
 
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+                            <label class="app-label">Description</label>
                             <textarea v-model="form.description" rows="2" placeholder="Color, brand, distinguishing marks..."
-                                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"></textarea>
+                                class="app-input"></textarea>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Photo (optional)</label>
+                            <label class="app-label">Photo (optional)</label>
                             <input type="file" accept="image/*" @change="onPhotoSelected"
                                 class="block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700" />
                             <img v-if="form.photo_base64" :src="form.photo_base64" class="mt-2 h-24 rounded-lg object-cover" alt="Preview" />

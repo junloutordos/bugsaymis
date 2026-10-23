@@ -7,7 +7,7 @@ defineEmits(['approve', 'clarify', 'defer', 'decline'])
 </script>
 
 <template>
-  <div class="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/95 px-5 py-3 shadow-md ring-1 ring-slate-200 backdrop-blur-sm">
+  <div class="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/95 px-5 py-3 shadow-md ring-1 ring-slate-200 backdrop-blur-sm">
     <p class="text-xs text-slate-500">Your decision is emailed to the requester.</p>
     <div class="flex flex-wrap items-center gap-2">
       <AppButton variant="ghost" size="sm" :disabled="busy" @click="$emit('decline')">Decline</AppButton>

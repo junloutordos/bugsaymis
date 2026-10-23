@@ -96,7 +96,7 @@ function exportHistory() {
     <!-- Header -->
     <div class="flex items-center justify-between mb-6">
       <div>
-        <h1 class="text-xl font-bold text-slate-800">Teacher Attendance</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Teacher Attendance</h1>
         <p v-if="scopedUnit" class="text-sm text-slate-500 mt-0.5">
           Academic Unit: <span class="font-medium text-slate-700">{{ scopedUnit.name }}</span>
         </p>
@@ -159,7 +159,7 @@ function exportHistory() {
         <div v-else class="overflow-x-auto">
           <table class="w-full text-sm">
             <thead>
-              <tr class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+              <tr class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
                 <th class="text-left py-3 px-4">Time</th>
                 <th class="text-left py-3 px-4">Teacher</th>
                 <th class="text-left py-3 px-4">Subject</th>
@@ -289,7 +289,7 @@ function exportHistory() {
         <div v-else class="overflow-x-auto">
           <table class="w-full text-sm">
             <thead>
-              <tr class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+              <tr class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
                 <th class="text-left py-3 px-4">Tapped At</th>
                 <th class="text-left py-3 px-4">Teacher</th>
                 <th class="text-left py-3 px-4">Room</th>

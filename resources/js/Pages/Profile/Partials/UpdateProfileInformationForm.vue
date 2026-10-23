@@ -38,7 +38,7 @@ const form = useForm({
             class="space-y-5"
         >
             <div>
-                <label for="name" class="block text-xs font-medium text-slate-600 mb-1">Name</label>
+                <label for="name" class="app-label">Name</label>
 
                 <TextInput
                     id="name"
@@ -54,7 +54,7 @@ const form = useForm({
             </div>
 
             <div>
-                <label for="email" class="block text-xs font-medium text-slate-600 mb-1">Email</label>
+                <label for="email" class="app-label">Email</label>
 
                 <TextInput
                     id="email"

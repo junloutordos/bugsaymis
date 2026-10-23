@@ -25,7 +25,7 @@ const stageLabel = computed(() => (props.stage === 'acidaa' ? 'Assistant CID Chi
         and the previous approver can no longer act on it.
       </p>
       <select v-model="userId"
-        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        class="app-input">
         <option value="" disabled>Select a person</option>
         <option v-for="c in candidates" :key="c.id" :value="c.id">{{ c.name }}</option>
       </select>

@@ -23,9 +23,9 @@ function forwardToSystem() {
 <template>
   <Head :title="`Nomination — ${nomination.nominee?.name || 'Team'}`" />
   <AdminLayout title="PRAISE Nomination">
-    <div class="max-w-3xl mx-auto py-6 px-4 space-y-6">
-      <div class="bg-white rounded-lg border border-slate-200 p-6">
-        <h1 class="text-lg font-semibold text-slate-800">{{ nomination.award_type.name }}</h1>
+    <div class="max-w-3xl mx-auto space-y-6">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-6 shadow-sm">
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ nomination.award_type.name }}</h1>
         <p class="text-sm text-slate-500">{{ nomination.nominee?.name || (nomination.team_members || []).join(', ') }} · Status: {{ nomination.status.replace('_', ' ') }}</p>
         <a :href="route('rewards.nominations.pdf', nomination.id)" target="_blank" class="inline-block mt-3 text-sm text-indigo-600 hover:text-indigo-700 font-medium">
           Download PDF
@@ -74,32 +74,32 @@ function forwardToSystem() {
         </div>
       </div>
 
-      <div v-if="nomination.status === 'submitted'" class="bg-white rounded-lg border border-slate-200 p-6">
-        <h2 class="text-sm font-semibold text-slate-700 mb-2">Screening</h2>
-        <textarea v-model="screenForm.remarks" placeholder="Remarks (optional)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mb-2"></textarea>
+      <div v-if="nomination.status === 'submitted'" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-6 shadow-sm">
+        <h2 class="font-heading text-sm font-semibold text-slate-900 mb-2">Screening</h2>
+        <textarea v-model="screenForm.remarks" placeholder="Remarks (optional)" class="app-input mb-2"></textarea>
         <div class="flex gap-2">
           <button @click="submitScreen('pass')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Pass</button>
           <button @click="submitScreen('fail')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Fail</button>
         </div>
       </div>
 
-      <div v-if="nomination.status === 'approved'" class="bg-white rounded-lg border border-slate-200 p-6">
-        <h2 class="text-sm font-semibold text-slate-700 mb-2">System-Level Forwarding</h2>
+      <div v-if="nomination.status === 'approved'" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-6 shadow-sm">
+        <h2 class="font-heading text-sm font-semibold text-slate-900 mb-2">System-Level Forwarding</h2>
         <button @click="forwardToSystem" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
           Forward to System Level
         </button>
       </div>
 
-      <div v-if="['screened_fail', 'rejected'].includes(nomination.status)" class="bg-white rounded-lg border border-slate-200 p-6">
-        <h2 class="text-sm font-semibold text-slate-700 mb-2">File an Appeal</h2>
-        <textarea v-model="appealForm.reason" placeholder="State the grounds for your appeal" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mb-2"></textarea>
+      <div v-if="['screened_fail', 'rejected'].includes(nomination.status)" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-6 shadow-sm">
+        <h2 class="font-heading text-sm font-semibold text-slate-900 mb-2">File an Appeal</h2>
+        <textarea v-model="appealForm.reason" placeholder="State the grounds for your appeal" class="app-input mb-2"></textarea>
         <button @click="fileAppeal('campus')" :disabled="appealForm.processing" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
           File Appeal
         </button>
       </div>
 
-      <div class="bg-white rounded-lg border border-slate-200 p-6">
-        <h2 class="text-sm font-semibold text-slate-700 mb-2">History</h2>
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-6 shadow-sm">
+        <h2 class="font-heading text-sm font-semibold text-slate-900 mb-2">History</h2>
         <ul class="text-xs text-slate-500 space-y-1">
           <li v-for="log in nomination.logs" :key="log.id">{{ new Date(log.acted_at).toLocaleString('en-PH') }} — {{ log.actor?.name }}: {{ log.action }}</li>
         </ul>

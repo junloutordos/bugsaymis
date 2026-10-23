@@ -270,7 +270,7 @@ const submitAccomplishment = () => {
         <div class="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
           <div class="h-full rounded-full bg-emerald-500" :style="{ width: (m.total ? (m.done / m.total) * 100 : 0) + '%' }" />
         </div>
-        <span class="text-[10px] text-slate-400">{{ m.done }}/{{ m.total }}</span>
+        <span class="text-[11px] text-slate-400">{{ m.done }}/{{ m.total }}</span>
       </div>
     </div>
 
@@ -431,7 +431,7 @@ const submitAccomplishment = () => {
         </div>
 
         <div v-if="canManageBoard">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Assignees</label>
+          <label class="app-label">Assignees</label>
           <div class="max-h-40 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
             <label v-for="m in boardMembers" :key="m.id" class="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-slate-50">
               <input type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
@@ -494,7 +494,7 @@ const submitAccomplishment = () => {
           <p class="text-sm text-slate-700 whitespace-pre-line">{{ drawerTask.latest_accomplishment.body }}</p>
           <a v-if="drawerTask.latest_accomplishment.mov_link" :href="drawerTask.latest_accomplishment.mov_link" target="_blank" rel="noopener noreferrer"
             class="text-xs text-indigo-600 hover:underline break-all">{{ drawerTask.latest_accomplishment.mov_link }}</a>
-          <p class="text-[10px] text-slate-400 mt-1">{{ new Date(drawerTask.latest_accomplishment.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) }}</p>
+          <p class="text-[11px] text-slate-400 mt-1">{{ new Date(drawerTask.latest_accomplishment.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) }}</p>
         </div>
 
         <!-- Submit Accomplishment -->
@@ -505,7 +505,7 @@ const submitAccomplishment = () => {
             <CheckCircleIcon class="w-4 h-4" /> Submit Accomplishment
           </button>
           <form v-else class="space-y-2" @submit.prevent="submitAccomplishment">
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Submit Accomplishment</p>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Submit Accomplishment</p>
             <AppTextarea v-model="accomplishmentForm.body" placeholder="What did you actually deliver?" :rows="3" required />
             <AppInput v-model="accomplishmentForm.mov_link" placeholder="Means of Verification (MOV) link — required" required />
             <div class="flex justify-end gap-2">
@@ -520,7 +520,7 @@ const submitAccomplishment = () => {
 
         <!-- Updates feed -->
         <div class="border-t border-slate-100 pt-3">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Updates</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Updates</p>
           <div v-if="canWorkTask(drawerTask)" class="flex gap-2 mb-3">
             <AppInput v-model="updateBody" placeholder="Write an update…" class="flex-1" @keydown.enter.prevent="postUpdate" />
             <AppButton :disabled="isSubmitting || !updateBody.trim()" @click="postUpdate">Post</AppButton>
@@ -533,7 +533,7 @@ const submitAccomplishment = () => {
                   {{ u.user?.name }}
                   <AppBadge v-if="u.is_accomplishment" color="green">Accomplishment</AppBadge>
                 </span>
-                <span class="text-[10px] text-slate-400">{{ new Date(u.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }}</span>
+                <span class="text-[11px] text-slate-400">{{ new Date(u.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }}</span>
               </div>
               <p class="text-sm text-slate-600 mt-0.5 whitespace-pre-line">{{ u.body }}</p>
               <a v-if="u.mov_link" :href="u.mov_link" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:underline break-all">{{ u.mov_link }}</a>

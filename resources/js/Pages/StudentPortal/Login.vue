@@ -24,7 +24,7 @@ function googleLogin() {
 
             <!-- Logo -->
             <div class="text-center space-y-2">
-                <div class="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center mx-auto shadow-lg">
+                <div class="w-16 h-16 rounded-xl bg-indigo-600 flex items-center justify-center mx-auto shadow-lg">
                     <AcademicCapIcon class="w-8 h-8 text-white" />
                 </div>
                 <h1 class="text-xl font-bold text-slate-800">Student Portal</h1>
@@ -40,7 +40,7 @@ function googleLogin() {
             </div>
 
             <!-- Sign-in card -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 space-y-5">
+            <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm p-8 space-y-5">
                 <p class="text-sm text-slate-600 text-center">
                     Sign in with your official PSHS-CRC school account to access and update your guidance and medical records.
                 </p>

@@ -91,7 +91,7 @@ async function submit() {
 <template>
   <Head title="New IAR" />
   <AdminLayout title="New Inspection & Acceptance Report">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="New Inspection & Acceptance Report" subtitle="Record a delivery for inspection and acceptance into stock." />
 
@@ -100,9 +100,9 @@ async function submit() {
         <AppCard title="IAR Details">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Purchase Order (optional)</label>
+              <label class="app-label">Purchase Order (optional)</label>
               <select v-model="form.purchase_order_id"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                class="app-input">
                 <option value="">— None / Direct Delivery —</option>
                 <option v-for="po in purchaseOrders" :key="po.id" :value="po.id">{{ po.label }}</option>
               </select>
@@ -113,17 +113,17 @@ async function submit() {
             <AppInput v-model="form.delivery_date" type="date" label="Delivery Date" required :error="errors.delivery_date?.[0]" />
             <AppInput v-model="form.inspection_date" type="date" label="Inspection Date" :error="errors.inspection_date?.[0]" />
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Inspector</label>
+              <label class="app-label">Inspector</label>
               <select v-model="form.inspector_id"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                class="app-input">
                 <option value="">— Select —</option>
                 <option v-for="u in officers" :key="u.id" :value="u.id">{{ u.name }}</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Property Officer</label>
+              <label class="app-label">Property Officer</label>
               <select v-model="form.property_officer_id"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                class="app-input">
                 <option value="">— Select —</option>
                 <option v-for="u in officers" :key="u.id" :value="u.id">{{ u.name }}</option>
               </select>
@@ -154,9 +154,9 @@ async function submit() {
             </button>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div class="md:col-span-3">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Link to Supply Item (optional)</label>
+                <label class="app-label">Link to Supply Item (optional)</label>
                 <select v-model="item.supply_item_id" @change="onSupplyItemSelect(idx)"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                  class="app-input">
                   <option value="">— Not linked —</option>
                   <option v-for="si in supplyItems" :key="si.id" :value="si.id">
                     {{ si.item_code }} — {{ si.description }}

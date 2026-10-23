@@ -117,7 +117,7 @@ function formatDate(d) {
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
       <table class="min-w-full text-sm">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</th>
@@ -148,7 +148,7 @@ function formatDate(d) {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 mt-6">
-      <h2 class="text-sm font-semibold text-slate-800">Activity days (no suspected cuts)</h2>
+      <h2 class="font-heading text-sm font-semibold text-slate-900">Activity days (no suspected cuts)</h2>
       <p class="mt-1 text-xs text-slate-500">
         Homeroom is held but subject classes are not. On these dates a subject "absent" beside a homeroom "present" is not treated as a suspected cut.
         A cut a teacher marked directly as Cut Class is never affected.
@@ -163,7 +163,7 @@ function formatDate(d) {
         <AppButton :loading="exemptForm.processing" @click="addExemption">Add</AppButton>
       </div>
       <table class="mt-4 min-w-full text-sm">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Scope</th>
