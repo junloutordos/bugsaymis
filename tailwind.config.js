@@ -14,10 +14,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        // Use Inter first, fallback to Figtree, then system sans
+        // Inter is the one in-app face (body, tables, sidebar, headings)
         sans: [
           'Inter',        // Primary: clean, modern
-          'Figtree',      // Secondary: fallback from Laravel Breeze
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',
@@ -28,8 +27,10 @@ export default {
           'Noto Sans',
           'sans-serif',
         ],
-        // Atlas brand heading typeface — apply via `font-heading`
-        heading: ['Poppins', ...defaultTheme.fontFamily.sans],
+        // In-app headings use Inter so titles, sidebar and content read as one family — apply via `font-heading`
+        heading: ['Inter', ...defaultTheme.fontFamily.sans],
+        // Poppins is kept for brand surfaces only (sign-in and account pages) — apply via `font-brand`
+        brand: ['Poppins', ...defaultTheme.fontFamily.sans],
       },
       colors: {
         // Atlas brand blue scale — overrides Tailwind's stock `indigo`, anchored on the 2026 logo.

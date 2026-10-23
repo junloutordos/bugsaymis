@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter at heading sizes reads best slightly tightened. */
+.font-heading { letter-spacing: -0.011em; }
+
 /* ============================= */
 /* Calendar Styling */
 /* ============================= */
@@ -123,7 +126,7 @@
     0 0 0 1px rgba(226, 232, 240, 0.6);           /* shadow-xl + hairline ring */
 }
 .swal2-title {
-  font-family: 'Poppins', 'Inter', system-ui, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 1.125rem;
   color: #0f172a;                                  /* slate-900 */
 }

@@ -25,7 +25,7 @@ const verificationLinkSent = computed(
     <GuestLayout>
         <Head title="Email Verification" />
 
-        <h1 class="font-heading text-lg font-semibold text-slate-800 mb-1">Verify your email</h1>
+        <h1 class="font-brand text-lg font-semibold text-slate-800 mb-1">Verify your email</h1>
         <p class="mb-4 text-sm text-slate-500">
             Thanks for signing up! Before getting started, could you verify your
             email address by clicking on the link we just emailed to you? If you

@@ -33,7 +33,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Reset Password" />
 
-        <h1 class="font-heading text-lg font-semibold text-slate-800 mb-4">Reset your password</h1>
+        <h1 class="font-brand text-lg font-semibold text-slate-800 mb-4">Reset your password</h1>
 
         <form @submit.prevent="submit" class="space-y-4">
             <AppInput

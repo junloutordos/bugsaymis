@@ -13,7 +13,7 @@
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|figtree:400,500,600|poppins:600,700,800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|poppins:600,700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         {{-- Guests get only the public route map (config/ziggy.php); signed-in users get all routes.

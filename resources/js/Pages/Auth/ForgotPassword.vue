@@ -23,7 +23,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="Forgot Password" />
 
-        <h1 class="font-heading text-lg font-semibold text-slate-800 mb-1">Forgot your password?</h1>
+        <h1 class="font-brand text-lg font-semibold text-slate-800 mb-1">Forgot your password?</h1>
         <p class="mb-4 text-sm text-slate-500">
             No problem. Just let us know your email address and we will email
             you a password reset link that will allow you to choose a new one.
