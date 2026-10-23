@@ -9,49 +9,47 @@
 <head>
 <meta charset="utf-8">
 <style>
-    * { font-family: 'dejavusans', sans-serif; }
-    body { font-size: 9.5px; color: #1b2430; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #0f172a; background: #fff; }
+    .page-body { padding: 1mm 12mm 0; }
     .center { text-align: center; }
-    .org { font-size: 10px; font-weight: bold; letter-spacing: .3px; }
-    .muted { color: #5b6573; }
-    h1 { font-size: 14px; margin: 5px 0 1px; }
-    h2 { font-size: 11px; margin: 14px 0 4px; padding-bottom: 3px; border-bottom: 1.5px solid #1f2a44; color: #1f2a44; }
-    h3 { font-size: 9.5px; margin: 10px 0 3px; color: #1f2a44; text-transform: uppercase; letter-spacing: .4px; }
+    .muted { color: #475569; }
+    h1 { font-size: 13pt; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; margin: 0 0 1.5mm; }
+    h2 { font-size: 10.5pt; font-weight: bold; margin: 4mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1.5px solid #1f2a44; color: #1f2a44; }
+    h3 { font-size: 8.5pt; font-weight: bold; margin: 3.5mm 0 1mm; color: #1f2a44; text-transform: uppercase; letter-spacing: .4px; }
     table { width: 100%; border-collapse: collapse; }
-    th { background: #eef1f6; color: #3a4556; font-size: 8px; text-transform: uppercase; letter-spacing: .3px; text-align: left; padding: 4px 5px; border: 0.5px solid #c5ccd8; }
-    td { padding: 4px 5px; border: 0.5px solid #d3d9e3; vertical-align: top; }
+    th { background: #eef1f6; color: #3a4556; font-size: 7.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: .3px; text-align: left; padding: 1.2mm 1.5mm; border: 0.5px solid #c5ccd8; }
+    td { padding: 1.2mm 1.5mm; border: 0.5px solid #d3d9e3; vertical-align: top; }
     .num { text-align: center; }
     .bad { color: #b42318; font-weight: bold; }
     .ok { color: #067647; font-weight: bold; }
     .warn { color: #b54708; font-weight: bold; }
-    .stat td { border: none; padding: 0 8px 0 0; }
-    .stat .v { font-size: 15px; font-weight: bold; color: #1f2a44; }
-    .stat .l { font-size: 7.5px; text-transform: uppercase; color: #5b6573; letter-spacing: .3px; }
-    .note { font-size: 8px; color: #5b6573; margin-top: 3px; }
-    .sig td { border: none; padding-top: 26px; width: 50%; }
-    .line { border-top: 0.6px solid #333; padding-top: 2px; font-size: 8.5px; }
+    .stat td { border: none; padding: 0 3mm 0 0; }
+    .note { font-size: 7.5pt; color: #475569; margin-top: 1mm; }
+    .sig td { border: none; padding-top: 9mm; width: 50%; }
+    .line { border-top: 0.6px solid #333; padding-top: 0.7mm; font-size: 8pt; }
     .pb { page-break-before: always; }
 </style>
 </head>
 <body>
+<div class="page-body">
 @foreach($report['sections'] as $i => $s)
     <div class="{{ $i > 0 ? 'pb' : '' }}">
         <div class="center">
-            <div class="org">PHILIPPINE SCIENCE HIGH SCHOOL SYSTEM — CARAGA REGION CAMPUS</div>
             <h1>Subject Teacher Attendance Compliance</h1>
             <div class="muted">School Year {{ $report['school_year'] }} · {{ $report['quarter_label'] }}
                 @if($s['from']) · {{ $fmt($s['from']) }} – {{ $fmt($s['to']) }} ({{ $s['school_days'] }} school days) @endif</div>
         </div>
 
-        <h2>{{ $s['name'] }}@if($s['adviser']) <span class="muted" style="font-weight:normal;font-size:9px;">· Adviser: {{ $s['adviser'] }}</span>@endif</h2>
+        <h2>{{ $s['name'] }}@if($s['adviser']) <span class="muted" style="font-weight:normal;font-size:8pt;">· Adviser: {{ $s['adviser'] }}</span>@endif</h2>
 
         <table class="stat" style="width:100%;margin-top:6px;"><tr>
-            <td><div class="v" style="font-size:16px;font-weight:bold;color:#1f2a44;">{{ $rate($s['summary']['rate']) }}</div><div class="l" style="font-size:7.5px;text-transform:uppercase;color:#5b6573;">Compliance rate</div></td>
-            <td><div class="v" style="font-size:16px;font-weight:bold;color:#1f2a44;">{{ $s['summary']['expected'] }}</div><div class="l" style="font-size:7.5px;text-transform:uppercase;color:#5b6573;">Class meetings</div></td>
-            <td><div class="v" style="font-size:16px;font-weight:bold;color:#1f2a44;">{{ $s['summary']['logged'] }}</div><div class="l" style="font-size:7.5px;text-transform:uppercase;color:#5b6573;">Logged</div></td>
-            <td><div class="v {{ $s['summary']['missing'] ? 'bad' : '' }}" style="font-size:16px;font-weight:bold;">{{ $s['summary']['missing'] }}</div><div class="l" style="font-size:7.5px;text-transform:uppercase;color:#5b6573;">Not logged</div></td>
-            <td><div class="v" style="font-size:16px;font-weight:bold;color:#1f2a44;">{{ $s['summary']['pending'] }}</div><div class="l" style="font-size:7.5px;text-transform:uppercase;color:#5b6573;">Pending (today)</div></td>
-            <td><div class="v" style="font-size:16px;font-weight:bold;color:#1f2a44;">{{ $s['summary']['waived'] ?? 0 }}</div><div class="l" style="font-size:7.5px;text-transform:uppercase;color:#5b6573;">Waived</div></td>
+            <td><div class="v" style="font-size:13pt;font-weight:bold;color:#1f2a44;">{{ $rate($s['summary']['rate']) }}</div><div class="l" style="font-size:6.5pt;text-transform:uppercase;color:#5b6573;">Compliance rate</div></td>
+            <td><div class="v" style="font-size:13pt;font-weight:bold;color:#1f2a44;">{{ $s['summary']['expected'] }}</div><div class="l" style="font-size:6.5pt;text-transform:uppercase;color:#5b6573;">Class meetings</div></td>
+            <td><div class="v" style="font-size:13pt;font-weight:bold;color:#1f2a44;">{{ $s['summary']['logged'] }}</div><div class="l" style="font-size:6.5pt;text-transform:uppercase;color:#5b6573;">Logged</div></td>
+            <td><div class="v {{ $s['summary']['missing'] ? 'bad' : '' }}" style="font-size:13pt;font-weight:bold;">{{ $s['summary']['missing'] }}</div><div class="l" style="font-size:6.5pt;text-transform:uppercase;color:#5b6573;">Not logged</div></td>
+            <td><div class="v" style="font-size:13pt;font-weight:bold;color:#1f2a44;">{{ $s['summary']['pending'] }}</div><div class="l" style="font-size:6.5pt;text-transform:uppercase;color:#5b6573;">Pending (today)</div></td>
+            <td><div class="v" style="font-size:13pt;font-weight:bold;color:#1f2a44;">{{ $s['summary']['waived'] ?? 0 }}</div><div class="l" style="font-size:6.5pt;text-transform:uppercase;color:#5b6573;">Waived</div></td>
         </tr></table>
         <div class="note">Rate = logged ÷ (logged + not logged). Today and waived meetings are not counted against a teacher.</div>
 
@@ -119,5 +117,6 @@
         </tr></table>
     </div>
 @endforeach
+</div>
 </body>
 </html>
