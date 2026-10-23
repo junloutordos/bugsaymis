@@ -296,6 +296,84 @@ class ApprovalInboxController extends Controller
         return response()->json($result);
     }
 
+    /**
+     * POST /inbox/bulk-approve — one PIN approves many items of ONE type. Each item still runs the full
+     * single-approve pipeline (resolve → authorise → pending-check → the module's own approve), so a
+     * stale item or one the user has no authority over at its stage is skipped and reported, never
+     * blocks the rest. The PIN is verified once up front so a typo costs one lockout attempt, not fifty.
+     */
+    public function bulkApprove(Request $request)
+    {
+        $validated = $request->validate([
+            'type' => 'required|string|in:'.implode(',', self::VALID_TYPES),
+            'ids' => 'required|array|min:1|max:50',
+            'ids.*' => 'integer',
+            'pin' => 'nullable|string',
+        ]);
+
+        $user = $request->user();
+        abort_unless($this->isApprover($user), 403, 'You do not have an approver role.');
+        app(DigitalSignatureService::class)->assertSigningPin($user, $validated['pin'] ?? null);
+
+        $session = $request->session();
+        $flashBefore = $session->get('_flash.new', []);
+        $approved = [];
+        $skipped = [];
+
+        foreach (array_values(array_unique($validated['ids'])) as $id) {
+            $session->forget(['errors', 'error']);
+            try {
+                // A fresh request per item: handlers merge() stage/action into theirs.
+                $sub = Request::create($request->path(), 'POST', ['pin' => $validated['pin'] ?? null]);
+                $sub->setUserResolver(fn () => $user);
+                $sub->setLaravelSession($session);
+
+                [, $record] = $this->resolveRecord($validated['type'], (int) $id);
+                $this->authoriseApprove($user, $validated['type'], $record);
+                $this->checkPending($validated['type'], $record);
+                $response = $this->delegateApprove($sub, $validated['type'], $record);
+
+                $failure = $this->bulkFailureMessage($response, $session);
+                if ($failure !== null) {
+                    $skipped[] = ['id' => (int) $id, 'reason' => $failure];
+                } else {
+                    $approved[] = (int) $id;
+                }
+            } catch (ValidationException $e) {
+                $skipped[] = ['id' => (int) $id, 'reason' => collect($e->errors())->flatten()->first() ?: 'Could not be approved.'];
+            } catch (HttpResponseException|HttpException $e) {
+                $skipped[] = ['id' => (int) $id, 'reason' => ($e instanceof HttpException ? $e->getMessage() : '') ?: 'Could not be approved.'];
+            } catch (\Throwable $e) {
+                logger()->error('ApprovalInboxController::bulkApprove item failed', ['type' => $validated['type'], 'id' => $id, 'error' => $e->getMessage()]);
+                $skipped[] = ['id' => (int) $id, 'reason' => 'An unexpected error occurred.'];
+            }
+        }
+
+        // The handlers flash "success" for a redirect nobody follows — don't leave it for the next page load.
+        $session->forget(array_diff($session->get('_flash.new', []), $flashBefore));
+        $session->put('_flash.new', $flashBefore);
+        $session->forget(['errors', 'error']);
+
+        return response()->json(compact('approved', 'skipped'));
+    }
+
+    /** A delegated approve can "fail" without throwing: an error JSON, or a redirect carrying an error flash. */
+    private function bulkFailureMessage($response, $session): ?string
+    {
+        if ($response instanceof \Illuminate\Http\JsonResponse && $response->getStatusCode() >= 400) {
+            return $response->getData(true)['message'] ?? 'Could not be approved.';
+        }
+        if ($error = $session->get('error')) {
+            return is_string($error) ? $error : 'Could not be approved.';
+        }
+        $bag = $session->get('errors');
+        if ($bag && method_exists($bag, 'any') && $bag->any()) {
+            return $bag->first() ?: 'Could not be approved.';
+        }
+
+        return null;
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private function isApprover($user): bool

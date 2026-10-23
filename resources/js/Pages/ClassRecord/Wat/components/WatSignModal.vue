@@ -39,9 +39,9 @@ watch(() => props.show, async (val) => {
 watch(() => props.serverError, () => { if (props.serverError) pin.value = '' })
 
 const tones = {
-  indigo:  { head: 'from-indigo-600 via-indigo-600 to-violet-600', btn: 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/30', ring: 'focus:ring-indigo-500/40' },
-  emerald: { head: 'from-emerald-600 via-emerald-600 to-teal-600', btn: 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/30', ring: 'focus:ring-emerald-500/40' },
-  rose:    { head: 'from-rose-600 via-rose-600 to-orange-500',     btn: 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/30',       ring: 'focus:ring-rose-500/40' },
+  indigo:  { head: 'bg-indigo-600',  btn: 'bg-indigo-600 hover:bg-indigo-700',   ring: 'focus:ring-indigo-500/40' },
+  emerald: { head: 'bg-emerald-600', btn: 'bg-emerald-600 hover:bg-emerald-700', ring: 'focus:ring-emerald-500/40' },
+  rose:    { head: 'bg-rose-600',    btn: 'bg-rose-600 hover:bg-rose-700',       ring: 'focus:ring-rose-500/40' },
 }
 const t = computed(() => tones[props.tone] ?? tones.indigo)
 const error = computed(() => localError.value || props.serverError)
@@ -71,14 +71,12 @@ function confirm() {
         <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10" role="dialog" aria-modal="true" :aria-label="title">
 
           <!-- Header -->
-          <div :class="['relative overflow-hidden bg-gradient-to-br px-6 pb-5 pt-5 text-white', t.head]">
-            <span class="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
-            <span class="pointer-events-none absolute -bottom-12 left-10 h-24 w-24 rounded-full bg-white/10 blur-xl" />
+          <div :class="['relative px-6 pb-5 pt-5 text-white', t.head]">
             <button type="button" class="absolute right-3 top-3 rounded-lg p-1.5 text-white/70 transition hover:bg-white/15 hover:text-white" aria-label="Close" @click="emit('cancel')">
               <XMarkIcon class="h-4 w-4" />
             </button>
             <div class="relative flex items-center gap-3">
-              <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
+              <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
                 <FingerPrintIcon class="h-6 w-6" />
               </span>
               <div>
@@ -149,7 +147,7 @@ function confirm() {
           <div class="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">
             <button type="button" :disabled="loading" class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50" @click="emit('cancel')">Cancel</button>
             <button type="button" :disabled="loading"
-              :class="['inline-flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white shadow-lg transition active:scale-[0.98] disabled:opacity-60', t.btn]"
+              :class="['inline-flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60', t.btn]"
               @click="confirm">
               <svg v-if="loading" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" /><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" /></svg>
               <FingerPrintIcon v-else class="h-4 w-4" />

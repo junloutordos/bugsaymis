@@ -43,11 +43,11 @@
           <button
             v-for="tab in visibleTabs"
             :key="tab.type"
-            @click="activeTab = tab.type"
+            @click="switchTab(tab.type)"
             :class="[
               'inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
               activeTab === tab.type
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-indigo-600 text-white'
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50',
             ]"
           >
@@ -70,6 +70,10 @@
               class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
+          <select v-if="activeTab !== 'wat_reviews'" v-model="sort" aria-label="Sort" class="rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="oldest">Oldest first</option>
+            <option value="newest">Newest first</option>
+          </select>
         </AppFilterBar>
 
         <!-- Weekly Assessment Trackers: grouped cards with multi-select bulk sign -->
@@ -81,7 +85,11 @@
         <AppTable v-else :is-empty="filteredItems.length === 0" :skeleton-cols="7">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">#</th>
+              <th class="w-10 px-4 py-3">
+                <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  :checked="allSelected" :indeterminate.prop="someSelected && !allSelected"
+                  aria-label="Select all in this view" @change="toggleAll" />
+              </th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Requestor</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Reference No.</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Summary</th>
@@ -91,12 +99,19 @@
             </tr>
           </template>
 
-          <tr v-for="(item, idx) in filteredItems" :key="item.id" class="hover:bg-indigo-50/40">
-            <td class="px-4 py-3 text-slate-500 text-xs">{{ idx + 1 }}</td>
+          <tr v-for="item in filteredItems" :key="item.id"
+            :class="['transition-colors', selected.has(item.id) ? 'bg-indigo-50/60' : 'hover:bg-slate-50/70']">
+            <td class="px-4 py-3">
+              <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                :checked="selected.has(item.id)" :aria-label="`Select ${item.reference_no}`" @change="toggle(item)" />
+            </td>
             <td class="px-4 py-3 text-slate-700">{{ item.requester_name }}</td>
             <td class="px-4 py-3 text-slate-700 font-mono text-xs">{{ item.reference_no }}</td>
             <td class="px-4 py-3 text-slate-700 max-w-xs truncate">{{ item.summary }}</td>
-            <td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap">{{ formatDate(item.filed_at) }}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <p class="text-xs text-slate-600">{{ formatDate(item.filed_at) }}</p>
+              <p :class="['text-[11px]', item.overdue ? 'font-semibold text-rose-600' : 'text-slate-400']">{{ ageLabel(item.filed_at) }}</p>
+            </td>
             <td class="px-4 py-3">
               <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
               <AppBadge v-if="item.overdue" color="red" class="ml-1">Overdue</AppBadge>
@@ -110,17 +125,21 @@
           </tr>
 
           <template #mobileCard>
-            <div v-for="(item, idx) in filteredItems" :key="item.id" class="p-4 space-y-2">
+            <div v-for="item in filteredItems" :key="item.id" :class="['p-4 space-y-2', selected.has(item.id) ? 'bg-indigo-50/60' : '']">
               <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="text-xs text-slate-500">#{{ idx + 1 }} &middot; {{ item.requester_name }}</p>
-                  <p class="font-mono text-xs text-slate-700">{{ item.reference_no }}</p>
-                </div>
+                <label class="flex items-start gap-3">
+                  <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    :checked="selected.has(item.id)" :aria-label="`Select ${item.reference_no}`" @change="toggle(item)" />
+                  <span>
+                    <span class="block text-xs text-slate-500">{{ item.requester_name }}</span>
+                    <span class="block font-mono text-xs text-slate-700">{{ item.reference_no }}</span>
+                  </span>
+                </label>
                 <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
               </div>
               <p class="text-sm text-slate-700">{{ item.summary }}</p>
               <div class="flex items-center justify-between pt-1">
-                <span class="text-xs text-slate-400">Filed {{ formatDate(item.filed_at) }}</span>
+                <span :class="['text-xs', item.overdue ? 'font-semibold text-rose-600' : 'text-slate-400']">Filed {{ formatDate(item.filed_at) }} · {{ ageLabel(item.filed_at) }}</span>
                 <AppButton size="sm" @click="openModal(item)" title="View details and take action">
                   <EyeIcon class="w-3.5 h-3.5" />
                   Review
@@ -203,15 +222,15 @@
             <div v-if="selectedItem.wat_stats" class="border-t border-slate-100 pt-4 mb-4">
               <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Week at a glance</p>
               <dl class="grid grid-cols-3 gap-2.5 text-center">
-                <div class="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 shadow-sm">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <dd :class="['text-xl font-bold', selectedItem.wat_stats.over_weekly ? 'text-rose-600' : 'text-slate-900']">{{ selectedItem.wat_stats.graded }}<span class="text-xs font-medium text-slate-400">/{{ selectedItem.wat_stats.graded_limit }}</span></dd>
                   <dt class="text-[11px] text-slate-500">Graded</dt>
                 </div>
-                <div class="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 shadow-sm">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <dd :class="['text-xl font-bold', selectedItem.wat_stats.over_weekly ? 'text-rose-600' : 'text-slate-900']">{{ selectedItem.wat_stats.major }}<span class="text-xs font-medium text-slate-400">/{{ selectedItem.wat_stats.major_limit }}</span></dd>
                   <dt class="text-[11px] text-slate-500">Major</dt>
                 </div>
-                <div class="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 shadow-sm">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <dd class="text-xl font-bold text-slate-900">{{ selectedItem.wat_stats.teachers_plotted }}<span class="text-xs font-medium text-slate-400">/{{ selectedItem.wat_stats.teachers_total }}</span></dd>
                   <dt class="text-[11px] text-slate-500">Teachers plotted</dt>
                 </div>
@@ -280,6 +299,9 @@
       </div>
     </div>
 
+    <ApprovalBulkBar v-if="activeTab !== 'wat_reviews'" :count="selectedItems.length" :noun="activeTabData?.label ? 'request' : 'item'"
+      :busy="pinModalLoading" @clear="clearSelection" @approve="confirmBulk" />
+
     <!-- Digital Signature PIN modal for approvals -->
     <DigitalSignaturePin
       :show="showPinModal"
@@ -287,7 +309,7 @@
       :signatureUri="signatureUri"
       :loading="pinModalLoading"
       :serverError="pinModalError"
-      :confirmLabel="pendingApproveItem?.type === 'wat_reviews' ? 'Sign' : 'Approve'"
+      :confirmLabel="bulkMode ? `Approve ${selectedItems.length}` : (pendingApproveItem?.type === 'wat_reviews' ? 'Sign' : 'Approve')"
       @confirm="handlePinConfirm"
       @cancel="handlePinCancel"
     />
@@ -311,6 +333,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import ApprovalTimeline from '@/Pages/ClassRecord/components/ApprovalTimeline.vue'
 import WatInboxPanel from './WatInboxPanel.vue'
+import ApprovalBulkBar from './ApprovalBulkBar.vue'
 import WatStepper from '@/Pages/ClassRecord/Wat/components/WatStepper.vue'
 
 const props = defineProps({
@@ -336,6 +359,11 @@ const showPinModal   = ref(false)
 const pinModalLoading = ref(false)
 const pendingApproveItem = ref(null)
 const pinModalError  = ref('')
+const bulkMode       = ref(false)
+
+// Bulk selection: one tab at a time, cleared whenever the tab changes.
+const selected = ref(new Set())
+const sort     = ref('oldest')
 
 // ── Computed ──────────────────────────────────────────────────────────────────
 const visibleTabs = computed(() => localTabs.value.filter(t => t.count > 0))
@@ -345,13 +373,19 @@ const activeTabData = computed(() => localTabs.value.find(t => t.type === active
 const filteredItems = computed(() => {
   const items = activeTabData.value?.items ?? []
   const q = search.value.trim().toLowerCase()
-  if (!q) return items
-  return items.filter(i =>
+  const matched = !q ? items : items.filter(i =>
     (i.requester_name ?? '').toLowerCase().includes(q) ||
     (i.reference_no   ?? '').toLowerCase().includes(q) ||
     (i.summary        ?? '').toLowerCase().includes(q)
   )
+  const time = i => (i.filed_at ? new Date(i.filed_at).getTime() : Infinity)
+  return [...matched].sort((a, b) => (sort.value === 'newest' ? time(b) - time(a) : time(a) - time(b)))
 })
+
+// Only what is on screen can be approved in bulk — a selected row hidden by the search is not.
+const selectedItems = computed(() => filteredItems.value.filter(i => selected.value.has(i.id)))
+const allSelected   = computed(() => filteredItems.value.length > 0 && selectedItems.value.length === filteredItems.value.length)
+const someSelected  = computed(() => selectedItems.value.length > 0)
 
 const canSubmitDecline = computed(() => declineReason.value.trim().length > 0)
 
@@ -403,6 +437,28 @@ function statusColor(status) {
   if (s.startsWith('awaiting')) return 'amber'
 
   return 'slate'
+}
+
+function ageLabel(iso) {
+  if (!iso) return ''
+  const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  return `${Math.floor(s / 86400)}d ago`
+}
+
+function toggle(item) {
+  const next = new Set(selected.value)
+  next.has(item.id) ? next.delete(item.id) : next.add(item.id)
+  selected.value = next
+}
+function toggleAll() {
+  selected.value = allSelected.value ? new Set() : new Set(filteredItems.value.map(i => i.id))
+}
+function clearSelection() { selected.value = new Set() }
+function switchTab(type) {
+  activeTab.value = type
+  clearSelection()
 }
 
 function removeItemFromTabs(type, id) {
@@ -460,7 +516,43 @@ function confirmApprove(item) {
   showPinModal.value = true
 }
 
+function confirmBulk() {
+  bulkMode.value = true
+  pendingApproveItem.value = null
+  pinModalError.value = ''
+  showPinModal.value = true
+}
+
+async function submitBulk(pin) {
+  const type = activeTab.value
+  const ids = selectedItems.value.map(i => i.id)
+  pinModalError.value = ''
+  pinModalLoading.value = true
+  try {
+    const { data } = await axios.post(route('approvals.bulk-approve'), { type, ids, pin })
+    showPinModal.value = false
+    bulkMode.value = false
+    data.approved.forEach(id => removeItemFromTabs(type, id))
+    clearSelection()
+    if (data.skipped.length) {
+      await Swal.fire({
+        icon: data.approved.length ? 'warning' : 'error',
+        title: `${data.approved.length} approved, ${data.skipped.length} skipped`,
+        html: `<ul style="text-align:left;font-size:13px">${data.skipped.map(s => `<li>#${s.id}: ${s.reason}</li>`).join('')}</ul>`,
+      })
+    } else {
+      Swal.fire({ icon: 'success', title: 'Approved', text: `${data.approved.length} request${data.approved.length === 1 ? '' : 's'} approved.`, timer: 2200, showConfirmButton: false })
+    }
+  } catch (err) {
+    // A wrong PIN keeps the modal open for an immediate retry; nothing was approved.
+    pinModalError.value = err.response?.data?.errors?.pin?.[0] ?? err.response?.data?.message ?? 'Could not approve the selected requests.'
+  } finally {
+    pinModalLoading.value = false
+  }
+}
+
 function handlePinConfirm(pin) {
+  if (bulkMode.value) return submitBulk(pin)
   const item = pendingApproveItem.value
   if (! item) return
 
@@ -517,6 +609,7 @@ function handlePinConfirm(pin) {
 }
 
 function handlePinCancel() {
+  bulkMode.value = false
   showPinModal.value = false
   pendingApproveItem.value = null
   pinModalError.value = ''
