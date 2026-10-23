@@ -21,7 +21,9 @@ class SchoolCalendarService
             return false;
         }
 
+        // Only a whole-day event closes the day; a time-windowed suspension leaves the rest of it open.
         return ! SchoolCalendarEvent::where('date', $date)
+            ->whereNull('start_time')
             ->where(function ($query) use ($gradeLevel) {
                 $query->whereNull('grade_level');
                 if ($gradeLevel !== null) {
@@ -46,6 +48,7 @@ class SchoolCalendarService
         }
 
         $closed = SchoolCalendarEvent::whereIn('date', $dates)
+            ->whereNull('start_time')
             ->where(function ($query) use ($gradeLevel) {
                 $query->whereNull('grade_level');
                 if ($gradeLevel !== null) {
@@ -78,6 +81,7 @@ class SchoolCalendarService
         while ($candidate->lessThanOrEqualTo($limit)) {
             if (! $candidate->isWeekend()) {
                 $events = SchoolCalendarEvent::whereDate('date', $candidate->toDateString())
+                    ->whereNull('start_time')
                     ->get(['grade_level']);
 
                 $campusClosed = $events->contains(fn ($event) => $event->grade_level === null);
@@ -92,5 +96,80 @@ class SchoolCalendarService
         }
 
         throw new RuntimeException('No common school day was found within the academic term.');
+    }
+
+    /**
+     * Partial-day suspension windows for the given dates (campus-wide and the grade's own), keyed by date.
+     * Whole-day events are not windows — see isSchoolDay().
+     *
+     * @param  array<int, string>  $dates  Y-m-d
+     * @return array<string, list<array{start:string, end:string, title:string}>>
+     */
+    public function windowsFor(array $dates, ?int $gradeLevel = null): array
+    {
+        if ($dates === []) {
+            return [];
+        }
+
+        $out = [];
+        $events = SchoolCalendarEvent::whereIn('date', array_values(array_unique($dates)))
+            ->whereNotNull('start_time')->whereNotNull('end_time')
+            ->where(function ($query) use ($gradeLevel) {
+                $query->whereNull('grade_level');
+                if ($gradeLevel !== null) {
+                    $query->orWhere('grade_level', $gradeLevel);
+                }
+            })
+            ->get(['date', 'start_time', 'end_time', 'title']);
+
+        foreach ($events as $event) {
+            $out[CarbonImmutable::parse($event->date)->toDateString()][] = [
+                'start' => self::clock($event->start_time), 'end' => self::clock($event->end_time), 'title' => (string) $event->title,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** True when the class slot overlaps any of the day's suspension windows. A slot without times is never suspended. */
+    public static function slotSuspended(?string $start, ?string $end, array $windows): bool
+    {
+        if (! $start || ! $end) {
+            return false;
+        }
+        [$start, $end] = [self::clock($start), self::clock($end)];
+
+        foreach ($windows as $w) {
+            if ($start < $w['end'] && $end > $w['start']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Every one of the subject's slots that day is suspended (so nothing was held). No slots = unknown, not suspended.
+     *
+     * @param  array<int, array{0:?string, 1:?string}>  $slots  [start, end] pairs
+     */
+    public static function allSlotsSuspended(array $slots, array $windows): bool
+    {
+        if ($slots === [] || $windows === []) {
+            return false;
+        }
+        foreach ($slots as [$start, $end]) {
+            if (! self::slotSuspended($start, $end, $windows)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Normalise "H:i" / "H:i:s" so times compare as strings. */
+    private static function clock(string $time): string
+    {
+        return CarbonImmutable::parse($time)->format('H:i:s');
     }
 }

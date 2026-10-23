@@ -254,6 +254,19 @@ class SubjectComplianceTest extends TestCase
         $this->assertNotContains('2025-10-08', $json['noneLoggedDays']); // today is still pending
     }
 
+    public function test_a_time_bounded_suspension_excuses_only_the_classes_inside_its_window(): void
+    {
+        // Math meets 08:00–09:00. Wed 10-01: morning suspension covers it. Mon 10-06: afternoon-only suspension does not.
+        SchoolCalendarEvent::create(['date' => '2025-10-01', 'event_type' => 'suspension', 'grade_level' => null, 'start_time' => '07:00', 'end_time' => '12:00', 'title' => 'Morning activity', 'created_by' => $this->adviser->id]);
+        SchoolCalendarEvent::create(['date' => '2025-10-06', 'event_type' => 'suspension', 'grade_level' => null, 'start_time' => '13:00', 'end_time' => '16:00', 'title' => 'Afternoon activity', 'created_by' => $this->adviser->id]);
+
+        $json = $this->matrix()->json();
+
+        $this->assertContains('2025-10-01', $json['dates']);                 // the day is still a school day
+        $this->assertNull($this->cellState($json, '2025-10-01'));            // but the suspended class is not expected
+        $this->assertSame('missing', $this->cellState($json, '2025-10-06')); // the unaffected class still needs attendance
+    }
+
     public function test_holidays_and_non_active_schedules_are_not_expected(): void
     {
         SchoolCalendarEvent::create(['date' => '2025-10-01', 'event_type' => 'holiday', 'grade_level' => null, 'title' => 'Holiday', 'created_by' => $this->adviser->id]);

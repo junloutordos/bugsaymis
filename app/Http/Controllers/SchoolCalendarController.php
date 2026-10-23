@@ -18,7 +18,7 @@ class SchoolCalendarController extends Controller
 
         $events = SchoolCalendarEvent::whereYear('date', $year)
             ->orderBy('date')
-            ->get(['id', 'date', 'event_type', 'grade_level', 'title']);
+            ->get(['id', 'date', 'event_type', 'grade_level', 'start_time', 'end_time', 'title']);
 
         $exemptions = AttendanceCutExemption::whereYear('date', $year)
             ->orderBy('date')
@@ -39,6 +39,9 @@ class SchoolCalendarController extends Controller
             'date'        => ['required', 'date'],
             'event_type'  => ['required', 'in:holiday,suspension'],
             'grade_level' => ['nullable', 'integer', 'between:7,12'],
+            // A time window makes it a partial-day suspension; only classes inside it are suspended.
+            'start_time'  => ['nullable', 'date_format:H:i', 'required_with:end_time', 'prohibited_if:event_type,holiday'],
+            'end_time'    => ['nullable', 'date_format:H:i', 'required_with:start_time', 'after:start_time', 'prohibited_if:event_type,holiday'],
             'title'       => ['required', 'string', 'max:255'],
         ]);
 
