@@ -21,7 +21,7 @@
     .notes { font-size: 7pt; color: #52657a; margin-top: 1.5mm; }
     table.sig { width: 100%; margin-top: 7mm; page-break-inside: avoid; }
     table.sig td { vertical-align: top; padding: 0 3mm 0 0; }
-    .signame { font-weight: bold; text-transform: uppercase; font-size: 8pt; color: #0b2545; }
+    .signame { font-weight: bold; font-size: 8pt; color: #0b2545; }
     .sigrole { font-size: 7.5pt; color: #52657a; }
     .siglbl { font-size: 7.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.3pt; }
     .box { border: 0.3pt solid #aebccc; border-left: 1.2pt solid #1f4e79; background-color: #f8fafc; padding: 1.6mm 2.2mm; margin-top: 1.8mm; font-size: 7.5pt; }
