@@ -5,8 +5,9 @@ import { ref, computed } from 'vue'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import WatSignModal from '@/Pages/ClassRecord/Wat/components/WatSignModal.vue'
+import ApprovalBulkBar from './ApprovalBulkBar.vue'
 import {
-  CheckBadgeIcon, DocumentTextIcon, ClockIcon, ExclamationTriangleIcon, Square3Stack3DIcon, XMarkIcon, ArrowRightIcon,
+  CheckBadgeIcon, DocumentTextIcon, ClockIcon, ExclamationTriangleIcon, Square3Stack3DIcon, ArrowRightIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -111,7 +112,7 @@ async function confirmBulk({ pin }) {
           :class="['group relative overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg',
             selected.has(item.id) ? 'border-indigo-400 ring-2 ring-indigo-500/20' : 'border-slate-200 hover:border-indigo-200']">
           <!-- stage rail -->
-          <span :class="['absolute inset-y-0 left-0 w-1', item.wat?.stage === 'cid' ? 'bg-gradient-to-b from-violet-500 to-fuchsia-500' : 'bg-gradient-to-b from-indigo-500 to-sky-500']" />
+          <span :class="['absolute inset-y-0 left-0 w-1', item.wat?.stage === 'cid' ? 'bg-indigo-700' : 'bg-indigo-400']" />
 
           <div class="flex items-start gap-3 pl-1.5">
             <label class="mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center">
@@ -130,13 +131,13 @@ async function confirmBulk({ pin }) {
               </div>
 
               <span :class="['mt-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                item.wat?.stage === 'cid' ? 'bg-violet-50 text-violet-700' : 'bg-indigo-50 text-indigo-700']">
+                item.wat?.stage === 'cid' ? 'bg-indigo-100 text-indigo-800' : 'bg-indigo-50 text-indigo-700']">
                 {{ item.status }}
               </span>
               <span v-if="item.wat?.cycle > 1" class="ml-1 text-[10px] text-slate-400">Round {{ item.wat.cycle }}</span>
 
               <div class="mt-3 flex items-center gap-2">
-                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-[10px] font-bold text-white shadow-sm">{{ initials(item.wat?.coordinator) }}</span>
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-700">{{ initials(item.wat?.coordinator) }}</span>
                 <div class="min-w-0 text-xs leading-tight">
                   <p class="truncate font-medium text-slate-700">{{ item.wat?.coordinator ?? '—' }}</p>
                   <p class="flex items-center gap-1 text-slate-400"><ClockIcon class="h-3 w-3" /> Signed {{ ago(item.wat?.coordinator_at) }}</p>
@@ -144,7 +145,7 @@ async function confirmBulk({ pin }) {
               </div>
 
               <div class="mt-3 flex items-center gap-2">
-                <button type="button" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-600 active:scale-[0.98]" @click="emit('open', item)">
+                <button type="button" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 active:scale-[0.98]" @click="emit('open', item)">
                   Review &amp; sign <ArrowRightIcon class="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </button>
                 <a :href="item.view_url" target="_blank" rel="noopener" title="Open the printed WAT form (PDF)"
@@ -158,23 +159,11 @@ async function confirmBulk({ pin }) {
       </div>
     </section>
 
-    <!-- Floating bulk action bar -->
-    <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="translate-y-4 opacity-0" enter-to-class="translate-y-0 opacity-100"
-      leave-active-class="transition duration-150 ease-in" leave-from-class="translate-y-0 opacity-100" leave-to-class="translate-y-4 opacity-0">
-      <div v-if="selectedItems.length" class="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-[min(92vw,34rem)] items-center gap-3 rounded-2xl border border-white/10 bg-slate-900/95 px-4 py-3 text-white shadow-2xl shadow-slate-900/30 backdrop-blur">
-        <span class="flex h-8 min-w-8 items-center justify-center rounded-full bg-indigo-500 px-2 text-sm font-bold">{{ selectedItems.length }}</span>
-        <p class="flex-1 text-sm"><span class="font-semibold">selected</span> <span class="text-slate-400">· one PIN signs each</span></p>
-        <button type="button" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white" aria-label="Clear selection" @click="clear"><XMarkIcon class="h-4 w-4" /></button>
-        <button type="button" class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-semibold shadow-lg shadow-indigo-600/40 transition hover:from-indigo-400 hover:to-violet-400 active:scale-[0.98]"
-          @click="signError = ''; showSign = true">
-          <CheckBadgeIcon class="h-4 w-4" /> Approve &amp; sign
-        </button>
-      </div>
-    </Transition>
+    <ApprovalBulkBar :count="selectedItems.length" noun="section-week" @clear="clear" @approve="signError = ''; showSign = true" />
 
     <WatSignModal :show="showSign" title="Approve & sign selected" subtitle="Each Weekly Assessment Tracker gets your e-signature"
       :summary="summary" consequence="Items that changed since the coordinator signed, or that you are not the designated signer for, are skipped and reported."
       :has-pin="hasPin" :signature-uri="signatureUri" :loading="signing" :server-error="signError" confirm-label="Sign all"
-      tone="emerald" @confirm="confirmBulk" @cancel="showSign = false" />
+      tone="indigo" @confirm="confirmBulk" @cancel="showSign = false" />
   </div>
 </template>

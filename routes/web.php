@@ -516,6 +516,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     // ── Unified Approvals Inbox ───────────────────────────────────────────────
     Route::get('/inbox', [ApprovalInboxController::class, 'index'])->name('approvals.inbox');
     Route::get('/inbox/print', [ApprovalInboxController::class, 'print'])->name('approvals.print');
+    Route::post('/inbox/bulk-approve', [ApprovalInboxController::class, 'bulkApprove'])->name('approvals.bulk-approve');
     Route::post('/inbox/{type}/{id}/approve', [ApprovalInboxController::class, 'approve'])->name('approvals.approve');
     Route::post('/inbox/{type}/{id}/decline', [ApprovalInboxController::class, 'decline'])->name('approvals.decline');
     Route::get('/inbox/class-record-approvals/{approval}/detail', [ApprovalInboxController::class, 'classRecordDetail'])->name('approvals.class-record-detail');
