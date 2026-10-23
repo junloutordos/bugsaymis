@@ -464,11 +464,12 @@ async function saveSetup() {
   }
 
   try {
-    const submit = (confirmScoreRemoval = false) => axios.post(
+    const submit = (flags = {}) => axios.post(
       route('class-records.assessments.upsert', { classRecord: props.classRecord.id, q: activeQuarter.value }),
       {
         assessments,
-        confirm_non_graded_score_removal: confirmScoreRemoval,
+        confirm_non_graded_score_removal: !!flags.confirmScoreRemoval,
+        confirm_locked_score_change:      !!flags.confirmLockedScoreChange,
       }
     )
     let response
@@ -476,16 +477,29 @@ async function saveSetup() {
       response = await submit()
     } catch (err) {
       if (err.response?.status !== 409 || !err.response?.data?.requires_confirmation) throw err
-      const result = await Swal.fire({
-        icon: 'warning',
-        title: 'Remove saved scores?',
-        text: err.response.data.message,
-        showCancelButton: true,
-        confirmButtonText: 'Remove scores and continue',
-        confirmButtonColor: '#dc2626',
-      })
-      if (!result.isConfirmed) return
-      response = await submit(true)
+      if (err.response.data.confirmation === 'locked_score_change') {
+        // Max score edited in a reviewed week where students already have saved scores.
+        const result = await Swal.fire({
+          icon: 'warning',
+          title: 'Check the recorded scores',
+          text: err.response.data.message,
+          showCancelButton: true,
+          confirmButtonText: 'Save and I will check the scores',
+        })
+        if (!result.isConfirmed) return
+        response = await submit({ confirmLockedScoreChange: true })
+      } else {
+        const result = await Swal.fire({
+          icon: 'warning',
+          title: 'Remove saved scores?',
+          text: err.response.data.message,
+          showCancelButton: true,
+          confirmButtonText: 'Remove scores and continue',
+          confirmButtonColor: '#dc2626',
+        })
+        if (!result.isConfirmed) return
+        response = await submit({ confirmScoreRemoval: true })
+      }
     }
     const { data } = response
     if (data.warnings?.length) {
@@ -599,7 +613,7 @@ function mondayKey(dateStr) {
 }
 const isWatLocked = dateStr => !props.canOverrideWatLock && (props.watWeeks?.locked ?? []).includes(mondayKey(dateStr))
 const inRevisionWindow = dateStr => (props.watWeeks?.revision ?? []).includes(mondayKey(dateStr))
-const WAT_LOCK_REASON = 'This week\'s Weekly Assessment Tracker is already reviewed and signed by the Homeroom Coordinator, so it is locked.'
+const WAT_LOCK_REASON = 'This week\'s Weekly Assessment Tracker is already reviewed and signed by the Homeroom Coordinator, so its dates and assessments are locked (you can still correct an assessment\'s title or max score).'
 function pastPlottingDeadline(dateStr) {
   return new Date() > plottingDeadline(dateStr) && !inRevisionWindow(dateStr)
 }

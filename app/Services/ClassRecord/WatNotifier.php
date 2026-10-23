@@ -72,10 +72,21 @@ class WatNotifier
         foreach ($teachers as $teacher) {
             NotificationService::notifyUser(
                 $teacher, 'Weekly Assessment Tracker', $this->label($r), 'Reviewed and locked by '.$coordinator->name,
-                $this->weekUrl($r), 'You can no longer modify this week\'s plotted assessments.',
+                $this->weekUrl($r), 'You can no longer add, remove or re-date this week\'s plotted assessments (you may still correct a title or max score).',
             );
         }
         $this->handoff($r);
+    }
+
+    /** A teacher corrected a title / max score in a signed week (bell only — nobody has to act). */
+    public function editedAfterReview(WatReview $r, User $teacher, string $summary, iterable $recipients): void
+    {
+        foreach ($recipients as $user) {
+            NotificationService::notifyUser(
+                $user, 'Weekly Assessment Tracker', $this->label($r), 'Entry corrected by '.$teacher->name.' after review',
+                $this->weekUrl($r), $summary,
+            );
+        }
     }
 
     public function approved(WatReview $r, iterable $recipients): void

@@ -146,7 +146,7 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
     <div class="space-y-2 px-5 pt-4 empty:hidden">
       <div v-if="wf.locked" class="flex items-start gap-2.5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-800">
         <LockClosedIcon class="mt-0.5 h-4 w-4 shrink-0" />
-        <span><strong>Locked for teachers.</strong> This week was reviewed and signed by the Homeroom Coordinator, so dates and entries can no longer be changed. The ACIDAA or CID Chief can return it for revision.</span>
+        <span><strong>Locked for teachers.</strong> This week was reviewed and signed by the Homeroom Coordinator, so dates and the list of assessments can no longer be changed. Teachers may still correct an assessment's title or max score — those edits are noted on this review and do not need a re-review. The ACIDAA or CID Chief can return it for revision.</span>
       </div>
       <div v-else-if="wf.revision_window" class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
         <SparklesIcon class="mt-0.5 h-4 w-4 shrink-0" />

@@ -206,6 +206,7 @@ class ClassRecordAssessmentController extends Controller
             'assessments.*.max_score' => 'nullable|numeric|min:0',
             'assessments.*.sort_order' => 'sometimes|integer|min:0',
             'confirm_non_graded_score_removal' => 'sometimes|boolean',
+            'confirm_locked_score_change' => 'sometimes|boolean',
         ]);
 
         // Assessments may only attach to LEAF categories of the grading option
@@ -534,7 +535,12 @@ class ClassRecordAssessmentController extends Controller
         // be added, re-dated, edited or removed. Only rows that actually change are checked — the
         // Setup tab resubmits every row on each save, so untouched rows in a locked week must pass.
         // (assessment_number / sort_order are ignored: they shift whenever a sibling row is removed.)
+        //
+        // Exception: correcting ONLY the title and/or max score of an existing row (same dates, same
+        // category, same graded flag) is allowed in a signed week — it is not a structural change, so it
+        // skips this check and is audited afterwards (WatReviewService::recordPostReviewEdits).
         $touchedDates = collect();
+        $metadataEdits = [];
         foreach ($items as $item) {
             $existing = $item['_existing'];
             if (! $existing) {
@@ -542,13 +548,23 @@ class ClassRecordAssessmentController extends Controller
 
                 continue;
             }
-            $changed = $item['_date_changed']
-                || $existing->title !== $item['title']
+            $structural = $item['_date_changed']
                 || (int) $existing->grading_category_id !== (int) $item['grading_category_id']
-                || (bool) $existing->is_graded !== (bool) $item['is_graded']
-                || abs((float) $existing->max_score - (float) $item['max_score']) > 0.0001;
-            if ($changed) {
+                || (bool) $existing->is_graded !== (bool) $item['is_graded'];
+            $titleChanged = $existing->title !== $item['title'];
+            $maxChanged = abs((float) $existing->max_score - (float) $item['max_score']) > 0.0001;
+            if ($structural) {
                 $touchedDates = $touchedDates->merge($existing->activityDateStrings())->merge($item['activity_dates']);
+            } elseif ($titleChanged || $maxChanged) {
+                $metadataEdits[] = [
+                    'id' => (int) $existing->id,
+                    'dates' => $existing->activityDateStrings()->all(),
+                    'title_from' => (string) $existing->title,
+                    'title_to' => (string) $item['title'],
+                    'max_from' => (float) $existing->max_score,
+                    'max_to' => (float) $item['max_score'],
+                    'graded' => (bool) $existing->is_graded,
+                ];
             }
         }
         foreach ($existingById->only($toDeleteIds->all()) as $removed) {
@@ -556,6 +572,36 @@ class ClassRecordAssessmentController extends Controller
         }
         if ($lockMessage = $this->watLock->lockedMessageForRecord($classRecord, $touchedDates->unique()->values())) {
             return response()->json(['message' => $lockMessage], 422);
+        }
+
+        // Metadata edits that fall in a signed week (the Administrator bypass reports no lock, so it is
+        // an ordinary edit there). A lowered max score must not leave a saved score above it, and any
+        // max score change on an assessment that already has scores needs the teacher's confirmation
+        // to go and re-check the recorded scores.
+        $signedWeekEdits = collect($metadataEdits)
+            ->filter(fn (array $edit) => $this->watLock->lockedMessageForRecord($classRecord, $edit['dates']) !== null)
+            ->values();
+        $scoreReview = [];
+        foreach ($signedWeekEdits->filter(fn (array $e) => $e['graded'] && abs($e['max_from'] - $e['max_to']) > 0.0001) as $edit) {
+            $scored = ClassRecordScore::where('class_record_assessment_id', $edit['id'])->whereNotNull('score');
+            $count = (clone $scored)->count();
+            if ($count === 0) {
+                continue;
+            }
+            $highest = (float) (clone $scored)->max('score');
+            if ($edit['max_to'] < $highest) {
+                return response()->json([
+                    'message' => "Cannot lower the Max Score of \"{$edit['title_to']}\" to ".(float) $edit['max_to'].": a student already has a score of {$highest}. Correct that score first.",
+                ], 422);
+            }
+            $scoreReview[] = "\"{$edit['title_to']}\" (".(float) $edit['max_from'].' → '.(float) $edit['max_to'].", {$count} saved score(s))";
+        }
+        if ($scoreReview && ! ($validated['confirm_locked_score_change'] ?? false)) {
+            return response()->json([
+                'message' => 'You are changing the Max Score of '.implode('; ', $scoreReview).'. Student scores are not recomputed or rescaled — please check the recorded scores in Scores & Grades after saving.',
+                'requires_confirmation' => true,
+                'confirmation' => 'locked_score_change',
+            ], 409);
         }
 
         if ($toDeleteIds->isNotEmpty()) {
@@ -656,6 +702,11 @@ class ClassRecordAssessmentController extends Controller
                 $upserted[] = $assessment;
             }
         });
+
+        if ($signedWeekEdits->isNotEmpty()) {
+            app(\App\Services\ClassRecord\WatReviewService::class)
+                ->recordPostReviewEdits($classRecord, $signedWeekEdits->all(), Auth::user());
+        }
 
         return response()->json([
             'message' => count($upserted).' assessment(s) saved.',

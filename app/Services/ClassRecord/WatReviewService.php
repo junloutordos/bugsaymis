@@ -384,6 +384,75 @@ class WatReviewService
         return $r;
     }
 
+    // ── Teacher corrections after the coordinator signed ──────────────────────
+
+    /**
+     * A teacher corrected the title / max score of assessments in a signed week (nothing else can change
+     * there). No re-review: for every locking review covering the touched dates this writes an audit
+     * note, refreshes the stored content hash of reviews still awaiting ACIDAA / CID Chief — so their
+     * "changed after the coordinator signed" check keeps passing — and tells the people who signed or
+     * must sign next. An already-approved review keeps the hash it was signed with.
+     *
+     * @param  array<int, array{id: int, dates: array<int, string>, title_from: string, title_to: string, max_from: float, max_to: float}>  $edits
+     */
+    public function recordPostReviewEdits(ClassRecord $record, array $edits, User $user): void
+    {
+        $lock = app(WatLockService::class);
+        $perReview = [];
+        foreach ($edits as $edit) {
+            foreach ($edit['dates'] as $date) {
+                foreach ($lock->lockingReviews($record->section_id, (int) $record->school_year_id, $date) as $review) {
+                    $perReview[$review->id]['review'] = $review;
+                    $perReview[$review->id]['edits'][$edit['id']] = $edit;
+                }
+            }
+        }
+
+        foreach ($perReview as $entry) {
+            /** @var WatReview $review */
+            $review = $entry['review'];
+            $lines = collect($entry['edits'])->map(function (array $e) {
+                $parts = [];
+                if ($e['title_from'] !== $e['title_to']) {
+                    $parts[] = 'title "'.$e['title_from'].'" → "'.$e['title_to'].'"';
+                }
+                if (abs($e['max_from'] - $e['max_to']) > 0.0001) {
+                    $parts[] = 'max score '.(float) $e['max_from'].' → '.(float) $e['max_to'];
+                }
+
+                return implode('; ', $parts);
+            })->filter()->values();
+            if ($lines->isEmpty()) {
+                continue;
+            }
+
+            $summary = $lines->implode(' | ');
+            $body = "Post-review edit by {$user->name} ({$record->subject_name}): {$summary}";
+            WatReviewComment::create([
+                'wat_review_id' => $review->id, 'author_id' => $user->id,
+                'kind' => WatReviewComment::KIND_NOTE, 'cycle' => $review->cycle, 'body' => mb_substr($body, 0, 2000),
+            ]);
+
+            if ($review->content_hash && in_array($review->status, WatReview::OPEN_STATUSES, true)) {
+                WatReview::whereKey($review->id)->whereIn('status', WatReview::OPEN_STATUSES)->update([
+                    'content_hash' => $this->contentHash($review->section_id, $review->school_year_id, $review->week_start->toDateString()),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            $ids = array_filter([
+                $review->coordinator_by_id ?: $review->coordinator_user_id,
+                $review->status === WatReview::STATUS_APPROVED ? $review->acidaa_by_id : null,
+                $review->status === WatReview::STATUS_APPROVED ? $review->cid_by_id : null,
+            ]);
+            $recipients = User::whereIn('id', $ids)->get()
+                ->concat($this->notifier->nextApprovers($review))
+                ->reject(fn (User $u) => (int) $u->id === (int) $user->id)
+                ->unique('id');
+            $this->notifier->editedAfterReview($review, $user, $record->subject_name.' — '.$summary, $recipients);
+        }
+    }
+
     /** Atomic compare-and-set on status; a racing or stale caller gets 409. */
     private function cas(WatReview $r, string $from, array $set): void
     {

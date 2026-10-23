@@ -177,7 +177,7 @@ class WatReviewWorkflowTest extends TestCase
         // add / re-date / edit / remove through the Setup save
         $this->save($this->teacher, [['id' => $quizId, 'title' => 'Quiz 1', 'date' => '2025-09-16'], ['title' => 'Quiz 2', 'date' => '2025-09-17']])->assertStatus(422)->assertJsonFragment(['message' => app(WatLockService::class)->lockedMessage($this->section->id, $this->sy->id, ['2025-09-17'], $this->teacher)]);
         $this->save($this->teacher, [['id' => $quizId, 'title' => 'Quiz 1', 'date' => self::W2]])->assertStatus(422);
-        $this->save($this->teacher, [['id' => $quizId, 'title' => 'Quiz 1 (renamed)', 'date' => '2025-09-16']])->assertStatus(422);
+        // (a pure title / max-score correction is allowed — see the post-review correction tests below)
         $this->save($this->teacher, [['title' => 'Unrelated', 'date' => '2025-09-24']])->assertStatus(422);   // would delete Quiz 1
 
         // calendar "plot" endpoint
@@ -565,5 +565,129 @@ class WatReviewWorkflowTest extends TestCase
     {
         $this->assertSame('2025-09-11 17:00:00', WatReview::coordinatorDeadline('2025-09-17')->toDateTimeString());
         $this->assertSame('2025-09-12 12:00:00', WatReview::acidaaDeadline('2025-09-15')->toDateTimeString());
+    }
+
+    // ── Post-review corrections: title + max score only, no re-review ─────────
+
+    /** @param  array<int, array{id?: int, title: string, date: string, max?: float|int|null, graded?: bool}>  $rows */
+    private function saveWith(array $rows, array $extra = [])
+    {
+        $payload = collect($rows)->values()->map(fn ($r, $i) => array_filter([
+            'id' => $r['id'] ?? null,
+            'grading_category_id' => $this->category->id,
+            'assessment_number' => $i + 1,
+            'title' => $r['title'],
+            'is_graded' => $r['graded'] ?? true,
+            'activity_date' => $r['date'],
+            'max_score' => $r['max'] ?? 20,
+        ], fn ($v) => $v !== null))->all();
+
+        return $this->actingAs($this->teacher)->postJson("/api/v1/class-records/{$this->record->id}/quarters/1/assessments", ['assessments' => $payload] + $extra);
+    }
+
+    private function addScore(int $assessmentId, float $score): void
+    {
+        $quarter = \App\Models\ClassRecord\ClassRecordQuarter::where('class_record_id', $this->record->id)->where('quarter', 1)->firstOrFail();
+        $student = \App\Models\ClassRecord\ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'family_name' => 'Dela Cruz', 'given_name' => 'Juan '.uniqid(),
+            'sex' => 'M', 'sequence_number' => 1, 'is_active' => true,
+        ]);
+        \App\Models\ClassRecord\ClassRecordScore::create([
+            'class_record_student_id' => $student->id, 'class_record_assessment_id' => $assessmentId, 'score' => $score,
+        ]);
+    }
+
+    public function test_title_and_max_score_can_be_corrected_in_a_signed_week_and_the_chain_still_signs_without_re_review(): void
+    {
+        $quizId = $this->plotQuizInW();
+        $this->coordinatorSigns();
+        $before = $this->review();
+
+        $this->saveWith([['id' => $quizId, 'title' => 'Quiz 1 (corrected)', 'date' => '2025-09-16', 'max' => 25]])->assertOk();
+
+        $quiz = ClassRecordAssessment::findOrFail($quizId);
+        $this->assertSame('Quiz 1 (corrected)', $quiz->title);
+        $this->assertEquals(25, $quiz->max_score);
+
+        // still waiting on ACIDAA — no re-review — but the hash follows the corrected content
+        $review = $this->review();
+        $this->assertSame(WatReview::STATUS_COORDINATOR_REVIEWED, $review->status);
+        $this->assertSame((int) $before->cycle, (int) $review->cycle);
+        $this->assertNotSame($before->content_hash, $review->content_hash);
+        $this->assertSame($review->content_hash, app(\App\Services\ClassRecord\WatReviewService::class)->contentHash($this->section->id, $this->sy->id, self::W));
+
+        // audit note + the coordinator is told
+        $this->assertTrue($review->comments->contains(fn ($c) => $c->kind === 'note' && str_contains($c->body, 'Post-review edit') && str_contains($c->body, 'Quiz 1 (corrected)')));
+        $this->assertGreaterThanOrEqual(1, $this->coordinator->fresh()->notifications->count());
+
+        // the rest of the chain signs normally (no 409 "changed after the coordinator signed")
+        $this->inboxApprove($this->acidaa, $review)->assertRedirect();
+        $this->inboxApprove($this->cid, $review)->assertRedirect();
+        $this->assertSame(WatReview::STATUS_APPROVED, $review->fresh()->status);
+    }
+
+    public function test_an_approved_week_still_accepts_a_title_correction_and_keeps_its_signed_hash(): void
+    {
+        $quizId = $this->plotQuizInW();
+        $this->coordinatorSigns();
+        $review = $this->review();
+        $this->inboxApprove($this->acidaa, $review)->assertRedirect();
+        $this->inboxApprove($this->cid, $review)->assertRedirect();
+        $signedHash = $review->fresh()->content_hash;
+
+        $this->saveWith([['id' => $quizId, 'title' => 'Quiz 1 — fixed typo', 'date' => '2025-09-16']])->assertOk();
+
+        $this->assertSame('Quiz 1 — fixed typo', ClassRecordAssessment::findOrFail($quizId)->title);
+        $this->assertSame(WatReview::STATUS_APPROVED, $this->review()->status);
+        $this->assertSame($signedHash, $this->review()->content_hash);
+        $this->assertTrue($this->review()->comments->contains(fn ($c) => str_contains($c->body, 'Post-review edit')));
+    }
+
+    public function test_structural_changes_in_a_signed_week_are_still_rejected_even_alongside_a_title_edit(): void
+    {
+        $quizId = $this->plotQuizInW();
+        $this->coordinatorSigns();
+
+        // re-date
+        $this->saveWith([['id' => $quizId, 'title' => 'Renamed', 'date' => '2025-09-17']])->assertStatus(422);
+        // graded → non-graded
+        $this->saveWith([['id' => $quizId, 'title' => 'Renamed', 'date' => '2025-09-16', 'graded' => false, 'max' => null]])->assertStatus(422);
+        // edit + a brand-new row in the signed week
+        $this->saveWith([['id' => $quizId, 'title' => 'Renamed', 'date' => '2025-09-16'], ['title' => 'Quiz 2', 'date' => '2025-09-18']])->assertStatus(422);
+        // edit + removing the row
+        $this->saveWith([['title' => 'Other', 'date' => '2025-09-24']])->assertStatus(422);
+
+        $this->assertSame('Quiz 1', ClassRecordAssessment::findOrFail($quizId)->title);
+        $this->assertSame(0, $this->review()->comments->where('kind', 'note')->count());
+    }
+
+    public function test_changing_max_score_with_saved_scores_needs_confirmation_and_cannot_drop_below_a_saved_score(): void
+    {
+        $quizId = $this->plotQuizInW();
+        $this->addScore($quizId, 18);
+        $this->coordinatorSigns();
+
+        // below the highest saved score: refused outright
+        $this->saveWith([['id' => $quizId, 'title' => 'Quiz 1', 'date' => '2025-09-16', 'max' => 15]], ['confirm_locked_score_change' => true])
+            ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'already has a score'));
+
+        // otherwise: prompt first, nothing saved…
+        $this->saveWith([['id' => $quizId, 'title' => 'Quiz 1', 'date' => '2025-09-16', 'max' => 30]])
+            ->assertStatus(409)->assertJson(['requires_confirmation' => true, 'confirmation' => 'locked_score_change']);
+        $this->assertEquals(20, ClassRecordAssessment::findOrFail($quizId)->max_score);
+
+        // …then saved once confirmed
+        $this->saveWith([['id' => $quizId, 'title' => 'Quiz 1', 'date' => '2025-09-16', 'max' => 30]], ['confirm_locked_score_change' => true])->assertOk();
+        $this->assertEquals(30, ClassRecordAssessment::findOrFail($quizId)->max_score);
+        $this->assertDatabaseHas('class_record_scores', ['class_record_assessment_id' => $quizId, 'score' => 18]);
+    }
+
+    public function test_a_title_only_correction_with_saved_scores_needs_no_confirmation(): void
+    {
+        $quizId = $this->plotQuizInW();
+        $this->addScore($quizId, 18);
+        $this->coordinatorSigns();
+
+        $this->saveWith([['id' => $quizId, 'title' => 'Quiz 1 v2', 'date' => '2025-09-16']])->assertOk();
     }
 }
