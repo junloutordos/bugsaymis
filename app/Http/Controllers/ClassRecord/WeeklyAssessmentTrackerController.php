@@ -570,8 +570,6 @@ class WeeklyAssessmentTrackerController extends Controller
         $deadline = WatReview::coordinatorDeadline($weekStart);
         $acidaaDeadline = WatReview::acidaaDeadline($weekStart);
         $locked = $model->isLocked();
-        // Past the coordinator deadline only an Administrator may still comment or sign.
-        $coordinatorOpen = ! now()->greaterThan($deadline) || $user->isSuperAdmin();
         $coordinator = $model->coordinator_user_id ? User::find($model->coordinator_user_id) : null;
         $comments = $review
             ? $review->comments()->with('author:id,name')->get()->map(fn ($c) => [
@@ -594,8 +592,8 @@ class WeeklyAssessmentTrackerController extends Controller
             'locked' => $locked,
             'revision_window' => $model->status === WatReview::STATUS_IN_REVIEW,
             'stage' => $stage,
-            'can_comment' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked && $coordinatorOpen,
-            'can_sign' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked && $coordinatorOpen,
+            'can_comment' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked,
+            'can_sign' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked,
             'can_act_in_inbox' => in_array($stage, [\App\Services\ClassRecord\WatReviewService::ACIDAA, \App\Services\ClassRecord\WatReviewService::CID], true),
             'coordinator' => $coordinator ? ['id' => $coordinator->id, 'name' => $coordinator->name] : null,
             'timeline' => $svc->timeline($model),
