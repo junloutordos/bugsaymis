@@ -11,6 +11,9 @@ final class ScmDocuments
         'anecdotal_report', 'academic_behavior_summary', 'character_rating',
     ];
 
+    /** The CID Academic Performance Form: a packet document with its own PDF layout, so it is not part of ORDER. */
+    public const FORM = 'academic_performance_form';
+
     public const TITLES = [
         'class_profile' => 'Class Profile',
         'attendance_graph' => 'Attendance Graph',
@@ -25,6 +28,7 @@ final class ScmDocuments
         'anecdotal_report' => 'Anecdotal Report',
         'academic_behavior_summary' => 'Academic & Behavioral Problems',
         'character_rating' => 'Character Rating',
+        'academic_performance_form' => 'Academic Performance Form',
     ];
 
     /** Documents printed in landscape; the rest are portrait. */

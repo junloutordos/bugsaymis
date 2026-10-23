@@ -8,6 +8,7 @@ import StatusStepper from './../components/StatusStepper.vue'
 import DocTable from './../components/DocTable.vue'
 import AttendanceChart from './../components/AttendanceChart.vue'
 import NarrativeSection from './../components/NarrativeSection.vue'
+import PerformanceFormSection from './../components/PerformanceFormSection.vue'
 import CharacterGrid from './../components/CharacterGrid.vue'
 import AdjustmentsPanel from './../components/AdjustmentsPanel.vue'
 import { AdjustmentsHorizontalIcon, ArrowLeftIcon, ArrowDownTrayIcon, ChevronDownIcon, ExclamationTriangleIcon, InformationCircleIcon } from '@heroicons/vue/24/outline'
@@ -23,7 +24,7 @@ const ghost = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm tex
 const GROUPS = [
   { key: 'overview', label: 'Overview', docs: ['class_profile'] },
   { key: 'attendance', label: 'Attendance', docs: ['attendance_graph', 'attendance_infraction', 'attendance_summary', 'unexcused_summary'] },
-  { key: 'academics', label: 'Academics', docs: ['grading_sheet', 'directors_list', 'low_grade_summary', 'low_grade_report', 'smct_gwa_summary'] },
+  { key: 'academics', label: 'Academics', docs: ['grading_sheet', 'directors_list', 'low_grade_summary', 'low_grade_report', 'academic_performance_form', 'smct_gwa_summary'] },
   { key: 'conduct', label: 'Conduct', docs: ['anecdotal_report', 'academic_behavior_summary', 'character_rating'] },
 ]
 const groups = computed(() => GROUPS.map((g) => ({ ...g, docs: g.docs.filter((d) => props.docOrder.includes(d)) })).filter((g) => g.docs.length))
@@ -47,7 +48,8 @@ const ADJUST_TARGET = {
   directors_list: ['profile', "Scholar category (the attendance cap follows the attendance counts)"],
   academic_behavior_summary: ['cases', 'Discipline cases'],
 }
-const GRADE_DOCS = ['grading_sheet', 'low_grade_summary', 'low_grade_report', 'smct_gwa_summary']
+const GRADE_DOCS = ['grading_sheet', 'low_grade_summary', 'low_grade_report', 'smct_gwa_summary', 'academic_performance_form']
+const FORM_TAB = 'academic_performance_form'
 const canOverride = computed(() => !!props.abilities.override)
 const adjustTarget = computed(() => (canOverride.value ? ADJUST_TARGET[tab.value] ?? null : null))
 
@@ -129,7 +131,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
                   <div class="fixed inset-0 z-10" @click="exportOpen = false" />
                   <div class="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg">
                     <a :href="route('scm.packets.pdf', packet.id)" target="_blank" class="block px-3 py-2 text-slate-700 hover:bg-slate-50" @click="exportOpen = false">Print packet (PDF)</a>
-                    <a v-if="tab" :href="route('scm.packets.pdf', [packet.id, tab])" target="_blank" class="block px-3 py-2 text-slate-700 hover:bg-slate-50" @click="exportOpen = false">Print this document</a>
+                    <a v-if="tab" :href="tab === FORM_TAB ? route('scm.packets.forms.pdf', packet.id) : route('scm.packets.pdf', [packet.id, tab])" target="_blank" class="block px-3 py-2 text-slate-700 hover:bg-slate-50" @click="exportOpen = false">Print this document</a>
                     <a :href="route('scm.packets.xlsx', packet.id)" class="block px-3 py-2 text-slate-700 hover:bg-slate-50" @click="exportOpen = false">Download Excel</a>
                   </div>
                 </template>
@@ -188,7 +190,8 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
         </div>
 
         <AttendanceChart v-if="tab === 'attendance_graph'" :months="doc.months" :series="doc.series" />
-        <DocTable v-if="!['attendance_graph', 'character_rating'].includes(tab)" :tables="tabTables" />
+        <DocTable v-if="!['attendance_graph', 'character_rating', FORM_TAB].includes(tab)" :tables="tabTables" />
+        <PerformanceFormSection v-if="tab === FORM_TAB" :key="packet.id" :doc="doc" :packet-id="packet.id" :editable="abilities.edit" />
 
         <NarrativeSection v-if="['low_grade_report', 'smct_gwa_summary', 'anecdotal_report'].includes(tab)"
           :tab="tab" :doc="doc" :packet-id="packet.id" :editable="abilities.edit"

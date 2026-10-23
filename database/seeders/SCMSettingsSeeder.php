@@ -25,6 +25,7 @@ class SCMSettingsSeeder extends Seeder
             ['campus_director', 'MELBA C. PATACSIL, PhD', 'Campus Director'],
             ['student_conduct_officer', 'LILY DALE M. SUBLA', 'Student Conduct Officer'],
             ['sco_chair', 'JESSEVIM R. GALEON', 'Student Conduct Committee Chairperson'],
+            ['academic_unit_head', '', 'Academic Unit Head'],
         ];
         foreach ($roles as $i => [$key, $name, $title]) {
             ScmSignatory::firstOrCreate(['role_key' => $key], ['display_name' => $name, 'title' => $title, 'sort' => $i]);
