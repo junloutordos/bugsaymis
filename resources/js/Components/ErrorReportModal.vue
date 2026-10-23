@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-[9999] flex items-start justify-center bg-black/40 backdrop-blur-sm p-4 overflow-y-auto">
+  <div v-if="open" class="fixed inset-0 z-[9999] flex items-start justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4 my-8">
 
       <!-- Header -->

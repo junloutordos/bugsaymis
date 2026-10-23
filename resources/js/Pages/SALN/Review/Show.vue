@@ -101,10 +101,10 @@
             <AppTable :card="false" :is-empty="saln.real_properties.length === 0" :skeleton-cols="4">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Location</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fair Market Value</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Owner</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Location</th>
+                  <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fair Market Value</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Owner</th>
                 </tr>
               </template>
               <tr v-for="p in saln.real_properties" :key="p.id">
@@ -140,10 +140,10 @@
             <AppTable :card="false" :is-empty="saln.personal_properties.length === 0" :skeleton-cols="4">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Acquisition Cost</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Owner</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                  <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Acquisition Cost</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Owner</th>
                 </tr>
               </template>
               <tr v-for="p in saln.personal_properties" :key="p.id">
@@ -179,9 +179,9 @@
             <AppTable :card="false" :is-empty="saln.liabilities.length === 0" :skeleton-cols="3">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Nature</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Creditor</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Outstanding Balance</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Nature</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Creditor</th>
+                  <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Outstanding Balance</th>
                 </tr>
               </template>
               <tr v-for="l in saln.liabilities" :key="l.id">
@@ -233,10 +233,10 @@
             <AppTable :card="false" :is-empty="saln.relatives.length === 0" :skeleton-cols="4">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Relationship</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Agency</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Relationship</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Agency</th>
                 </tr>
               </template>
               <tr v-for="r in saln.relatives" :key="r.id">

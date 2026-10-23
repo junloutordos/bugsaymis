@@ -119,7 +119,7 @@
 
     <!-- Manage Categories Modal -->
     <Teleport to="body">
-      <div v-if="showCatModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+      <div v-if="showCatModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col">
 
           <!-- Header -->

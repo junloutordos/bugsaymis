@@ -38,7 +38,7 @@ function cancel() {
 <template>
     <Teleport to="body">
         <div v-if="props.show"
-             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
             <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
 
                 <!-- Header -->

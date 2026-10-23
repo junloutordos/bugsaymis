@@ -272,26 +272,26 @@ function formatDate(d) {
         <AppTable :is-empty="!requests.length" :skeleton-cols="5" card>
           <template #head>
             <tr>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Items</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Reason</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Attachment</th>
-              <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Action</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Items</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Attachment</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
             </tr>
           </template>
           <tr v-for="req in requests" :key="req.id" class="hover:bg-slate-50">
-            <td class="px-4 py-2 text-slate-700">{{ req.student_name }}</td>
-            <td class="px-4 py-2 text-slate-500 text-xs">
+            <td class="px-4 py-3 text-slate-700">{{ req.student_name }}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs">
               <div v-for="(it, i) in req.items" :key="i">{{ formatDate(it.date) }} — {{ it.label }}</div>
             </td>
-            <td class="px-4 py-2 text-slate-500 text-xs">{{ req.reason }}</td>
-            <td class="px-4 py-2 text-slate-500 text-xs">
+            <td class="px-4 py-3 text-slate-500 text-xs">{{ req.reason }}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs">
               <button v-if="req.document_url" type="button" class="text-indigo-600 hover:underline" @click="viewRequestDocument(req)">
                 {{ req.attachment_type_label ?? 'View file' }}
               </button>
               <span v-else>—</span>
             </td>
-            <td class="px-4 py-2 text-right">
+            <td class="px-4 py-3 text-right">
               <AppButton @click="openReview(req)">Review</AppButton>
             </td>
           </tr>
@@ -308,17 +308,17 @@ function formatDate(d) {
       <AppTable :is-empty="!filteredPending.length" :skeleton-cols="5" card class="mb-6">
         <template #head>
           <tr>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Infraction</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Subjects</th>
-            <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Infraction</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subjects</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
           </tr>
         </template>
         <tr v-for="record in filteredPending" :key="`${record.type}_${record.reference_id}`" class="hover:bg-slate-50">
-          <td class="px-4 py-2 text-slate-700">{{ record.student_name }}</td>
-          <td class="px-4 py-2 text-slate-500">{{ formatDate(record.date) }}</td>
-          <td class="px-4 py-2 text-slate-500">
+          <td class="px-4 py-3 text-slate-700">{{ record.student_name }}</td>
+          <td class="px-4 py-3 text-slate-500">{{ formatDate(record.date) }}</td>
+          <td class="px-4 py-3 text-slate-500">
             <span :class="record.infraction_type === 'cutting_suspected' ? 'text-slate-400' : ''">
               {{ record.infraction_type_label }}
             </span>
@@ -326,8 +326,8 @@ function formatDate(d) {
             <span v-else-if="record.infraction_type === 'cutting_suspected'" class="ml-1 text-[11px] text-slate-400 normal-case">(detected — subject absent, homeroom present)</span>
             <span v-else-if="record.type === 'subject_only'" class="ml-1 text-[11px] text-slate-400 normal-case">(marked by subject teacher, no homeroom record)</span>
           </td>
-          <td class="px-4 py-2 text-slate-500 text-xs">{{ record.subjects?.length ? record.subjects.join(', ') : '—' }}</td>
-          <td class="px-4 py-2 text-right">
+          <td class="px-4 py-3 text-slate-500 text-xs">{{ record.subjects?.length ? record.subjects.join(', ') : '—' }}</td>
+          <td class="px-4 py-3 text-right">
             <AppIconButton label="Issue Slip" variant="primary" @click="openSlipModal(record)">
               <ClipboardDocumentCheckIcon class="h-4 w-4" />
             </AppIconButton>
@@ -344,22 +344,22 @@ function formatDate(d) {
       <AppTable :is-empty="!displayedIssued.length" :skeleton-cols="5">
         <template #head>
           <tr>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Attachment</th>
-            <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Attachment</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
         <tr v-for="slip in displayedIssued" :key="slip.id" class="hover:bg-slate-50">
-          <td class="px-4 py-2 text-slate-700">{{ slip.student_name }}</td>
-          <td class="px-4 py-2 text-slate-500">{{ formatDate(slip.infraction_date) }}</td>
-          <td class="px-4 py-2">
+          <td class="px-4 py-3 text-slate-700">{{ slip.student_name }}</td>
+          <td class="px-4 py-3 text-slate-500">{{ formatDate(slip.infraction_date) }}</td>
+          <td class="px-4 py-3">
             <AppBadge :color="slip.excused_status === 'excused' ? 'green' : 'red'">{{ slip.excused_status }}</AppBadge>
             <div v-if="slip.unexcused_reason_label" class="text-xs text-slate-400 mt-0.5">{{ slip.unexcused_reason_label }}</div>
           </td>
-          <td class="px-4 py-2 text-slate-500 text-xs">{{ slip.attachment_type_label ?? '—' }}</td>
-          <td class="px-4 py-2 text-right">
+          <td class="px-4 py-3 text-slate-500 text-xs">{{ slip.attachment_type_label ?? '—' }}</td>
+          <td class="px-4 py-3 text-right">
             <div class="flex items-center justify-end gap-1.5">
               <AppIconButton label="Print" @click="printSlip(slip)">
                 <PrinterIcon class="h-4 w-4" />

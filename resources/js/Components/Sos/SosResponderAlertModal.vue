@@ -27,7 +27,7 @@ defineExpose({ receiveNewAlert })
 </script>
 
 <template>
-  <div v-if="visible" class="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 px-4 pt-20">
+  <div v-if="visible" class="fixed inset-0 z-[60] flex items-start justify-center bg-slate-900/50 backdrop-blur-sm px-4 pt-20">
     <div class="w-full max-w-md rounded-xl border-2 border-red-600 bg-white p-6 shadow-2xl">
       <div class="mb-3 flex items-center gap-2 text-red-700">
         <ExclamationTriangleIcon class="h-6 w-6 animate-pulse" />

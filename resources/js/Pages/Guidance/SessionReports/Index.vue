@@ -31,28 +31,28 @@
         <AppTable :is-empty="!displayed.length" :skeleton-cols="8">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">CS No.</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Date Filed</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">SY</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Client Name</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Grade/Section</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Strategy</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Accomplished By</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">CS No.</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date Filed</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">SY</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Client Name</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Grade/Section</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Strategy</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Accomplished By</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
 
           <tr v-for="r in displayed" :key="r.id" class="hover:bg-slate-50 transition-colors">
-            <td class="px-4 py-2.5 font-mono text-xs text-indigo-700 font-semibold">{{ r.cs_no }}</td>
-            <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">{{ fmtDate(r.date_filed) }}</td>
-            <td class="px-4 py-2.5 text-slate-500">{{ r.school_year }}</td>
-            <td class="px-4 py-2.5 font-medium text-slate-800">{{ r.client_name }}</td>
-            <td class="px-4 py-2.5 text-slate-600">{{ r.grade_section ?? '—' }}</td>
-            <td class="px-4 py-2.5">
+            <td class="px-4 py-3 font-mono text-xs text-indigo-700 font-semibold">{{ r.cs_no }}</td>
+            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ fmtDate(r.date_filed) }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ r.school_year }}</td>
+            <td class="px-4 py-3 font-medium text-slate-800">{{ r.client_name }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ r.grade_section ?? '—' }}</td>
+            <td class="px-4 py-3">
               <AppBadge v-for="s in (r.referral_strategies ?? [])" :key="s" color="indigo" class="mr-1">{{ s }}</AppBadge>
             </td>
-            <td class="px-4 py-2.5 text-slate-600">{{ r.accomplished_by_user?.name ?? '—' }}</td>
-            <td class="px-4 py-2.5">
+            <td class="px-4 py-3 text-slate-600">{{ r.accomplished_by_user?.name ?? '—' }}</td>
+            <td class="px-4 py-3">
               <div class="flex items-center gap-1.5">
                 <AppIconButton label="Edit" size="sm" @click="openEdit(r)">
                   <PencilIcon class="h-4 w-4" />

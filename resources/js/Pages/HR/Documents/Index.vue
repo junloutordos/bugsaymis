@@ -269,7 +269,7 @@
 
     <!-- Delete Confirmation -->
     <Teleport to="body">
-      <div v-if="deleteTarget" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" @click.self="deleteTarget = null">
+      <div v-if="deleteTarget" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm" @click.self="deleteTarget = null">
         <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm mx-4">
           <div class="flex items-start gap-3 mb-4">
             <div class="shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-red-50">

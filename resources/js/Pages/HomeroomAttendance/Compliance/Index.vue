@@ -130,8 +130,8 @@ async function remind(t) {
         <table v-else class="min-w-full text-sm">
           <thead class="bg-slate-50/80">
             <tr>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Teacher</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Where it's missing</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Where it's missing</th>
               <th class="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide w-24">Not logged</th>
               <th class="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide w-20">Rate</th>
               <th class="px-4 py-2.5 w-44"></th>
@@ -139,13 +139,13 @@ async function remind(t) {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="t in teachers" :key="t.teacher_id">
-              <td class="px-4 py-2.5 font-medium text-slate-700">{{ t.teacher_name }}</td>
-              <td class="px-4 py-2.5 text-xs text-slate-500">
+              <td class="px-4 py-3 font-medium text-slate-700">{{ t.teacher_name }}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">
                 <div v-for="(c, i) in t.classes" :key="i">{{ c.subject }} · {{ c.section }} <span class="text-red-600 font-semibold">({{ c.missing }})</span></div>
               </td>
-              <td class="px-4 py-2.5 text-center font-mono font-semibold text-red-600">{{ t.missing }}</td>
-              <td class="px-4 py-2.5 text-center font-mono font-semibold" :class="rateTone(t.rate)">{{ t.rate !== null ? t.rate + '%' : '—' }}</td>
-              <td class="px-4 py-2.5 text-right">
+              <td class="px-4 py-3 text-center font-mono font-semibold text-red-600">{{ t.missing }}</td>
+              <td class="px-4 py-3 text-center font-mono font-semibold" :class="rateTone(t.rate)">{{ t.rate !== null ? t.rate + '%' : '—' }}</td>
+              <td class="px-4 py-3 text-right">
                 <AppButton size="sm" variant="secondary" :disabled="reminding === t.teacher_id || remindedToday(t)" @click="remind(t)">
                   <BellAlertIcon class="h-3.5 w-3.5" /> Remind
                 </AppButton>

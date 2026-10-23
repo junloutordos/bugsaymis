@@ -60,11 +60,11 @@ const statusColor = { submitted: 'amber', approved: 'green' }
       <table class="min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Section</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Month</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Submitted By</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-            <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Section</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Month</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Submitted By</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -72,11 +72,11 @@ const statusColor = { submitted: 'amber', approved: 'green' }
             <td colspan="5" class="px-4 py-8 text-center text-slate-400 text-sm">No reports submitted yet.</td>
           </tr>
           <tr v-for="r in reports" :key="r.id">
-            <td class="px-4 py-2 text-slate-700">Grade {{ r.level }} - {{ r.section }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ MONTHS[r.month - 1] }} {{ r.year }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ r.submitted_by }}</td>
-            <td class="px-4 py-2"><AppBadge :color="statusColor[r.status]">{{ r.status }}</AppBadge></td>
-            <td class="px-4 py-2 text-right space-x-2">
+            <td class="px-4 py-3 text-slate-700">Grade {{ r.level }} - {{ r.section }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ MONTHS[r.month - 1] }} {{ r.year }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ r.submitted_by }}</td>
+            <td class="px-4 py-3"><AppBadge :color="statusColor[r.status]">{{ r.status }}</AppBadge></td>
+            <td class="px-4 py-3 text-right space-x-2">
               <a :href="route('homeroom-attendance.monthly-report.print', r.id)" target="_blank" class="text-indigo-600 hover:underline text-xs">Print</a>
               <template v-if="r.status === 'submitted'">
                 <AppButton size="sm" variant="secondary" @click="openModal(r, 'return')">Return</AppButton>

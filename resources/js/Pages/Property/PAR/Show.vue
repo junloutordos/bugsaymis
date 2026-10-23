@@ -43,13 +43,13 @@ function statusColor(status) {
       <AppCard :padded="false">
         <table class="min-w-full divide-y divide-slate-100">
           <thead><tr class="bg-slate-50">
-            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">#</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Property No.</th>
-            <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Description</th>
-            <th class="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase">Unit</th>
-            <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase">Qty</th>
-            <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase">Unit Cost</th>
-            <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase">Total</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Property No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Qty</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit Cost</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total</th>
           </tr></thead>
           <tbody class="divide-y divide-slate-50">
             <tr v-for="(item,idx) in par.items" :key="item.id">

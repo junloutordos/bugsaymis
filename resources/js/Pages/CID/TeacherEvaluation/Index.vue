@@ -63,7 +63,7 @@ function submit() {
       </div>
     </div>
 
-    <div v-if="showCreate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="showCreate = false">
+    <div v-if="showCreate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="showCreate = false">
       <form class="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="submit">
         <h2 class="font-heading text-lg font-semibold text-slate-900">New evaluation period</h2>
         <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Name

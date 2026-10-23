@@ -864,16 +864,16 @@ const utilizationRate = computed(() => {
             <AppTable :card="false">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">PPMP No.</th>
-                        <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Title</th>
-                        <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Status</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PPMP No.</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
                     </tr>
                 </template>
                 <tr v-for="u in unitPpmps" :key="u.id" class="hover:bg-indigo-50/40 cursor-pointer"
                     @click="router.visit(route('ppmp.show', u.id))">
-                    <td class="px-4 py-2 font-medium text-indigo-600">{{ u.ppmp_number }}</td>
-                    <td class="px-4 py-2 text-slate-700">{{ u.title }}</td>
-                    <td class="px-4 py-2 text-center">
+                    <td class="px-4 py-3 font-medium text-indigo-600">{{ u.ppmp_number }}</td>
+                    <td class="px-4 py-3 text-slate-700">{{ u.title }}</td>
+                    <td class="px-4 py-3 text-center">
                         <AppBadge :color="statusBadgeColor(u.status)">{{ statusLabel(u.status) }}</AppBadge>
                     </td>
                 </tr>
@@ -889,18 +889,18 @@ const utilizationRate = computed(() => {
             <AppTable :card="false">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">PPMP No.</th>
-                        <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Title</th>
-                        <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Division</th>
-                        <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Status</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PPMP No.</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Division</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
                     </tr>
                 </template>
                 <tr v-for="d in divisionPpmps" :key="d.id" class="hover:bg-indigo-50/40 cursor-pointer"
                     @click="router.visit(route('ppmp.show', d.id))">
-                    <td class="px-4 py-2 font-medium text-indigo-600">{{ d.ppmp_number }}</td>
-                    <td class="px-4 py-2 text-slate-700">{{ d.title }}</td>
-                    <td class="px-4 py-2 text-slate-600">{{ d.division?.division_name }}</td>
-                    <td class="px-4 py-2 text-center">
+                    <td class="px-4 py-3 font-medium text-indigo-600">{{ d.ppmp_number }}</td>
+                    <td class="px-4 py-3 text-slate-700">{{ d.title }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ d.division?.division_name }}</td>
+                    <td class="px-4 py-3 text-center">
                         <AppBadge :color="statusBadgeColor(d.status)">{{ statusLabel(d.status) }}</AppBadge>
                     </td>
                 </tr>
@@ -1179,7 +1179,7 @@ const utilizationRate = computed(() => {
         </AppCard>
 
         <!-- ══ PART I CATALOGUE PICKER MODAL ══════════════════════════════════ -->
-        <div v-if="showCatModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div v-if="showCatModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
             <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                     <div>
@@ -1300,7 +1300,7 @@ const utilizationRate = computed(() => {
         </div>
 
         <!-- ══ PART II CATALOGUE PICKER MODAL ════════════════════════════════ -->
-        <div v-if="showCat2Modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div v-if="showCat2Modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
             <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                     <div>
@@ -1437,7 +1437,7 @@ const utilizationRate = computed(() => {
         </div>
 
         <!-- Edit Item Modal (Part I: schedule only; Part II catalogue: price+schedule; Manual: full edit) -->
-        <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
             <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                     <div>

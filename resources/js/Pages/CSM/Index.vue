@@ -128,21 +128,21 @@ const moduleOptions = Object.entries(props.moduleLabels).map(([value, label]) =>
         </template>
 
         <tr v-for="r in responses.data" :key="r.id" class="hover:bg-indigo-50/40">
-          <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap text-xs">{{ fmtDate(r.created_at) }}</td>
-          <td class="px-4 py-2.5">
+          <td class="px-4 py-3 text-slate-600 whitespace-nowrap text-xs">{{ fmtDate(r.created_at) }}</td>
+          <td class="px-4 py-3">
             <AppBadge color="indigo">{{ r.module_label }}</AppBadge>
           </td>
-          <td class="px-4 py-2.5 text-slate-700">{{ r.user?.name ?? '—' }}</td>
-          <td class="px-4 py-2.5 text-slate-600 capitalize text-xs">{{ r.client_type }}</td>
-          <td class="px-4 py-2.5 text-slate-600 text-xs">{{ r.office_availed }}</td>
-          <td class="px-4 py-2.5 text-center font-semibold tabular-nums"
+          <td class="px-4 py-3 text-slate-700">{{ r.user?.name ?? '—' }}</td>
+          <td class="px-4 py-3 text-slate-600 capitalize text-xs">{{ r.client_type }}</td>
+          <td class="px-4 py-3 text-slate-600 text-xs">{{ r.office_availed }}</td>
+          <td class="px-4 py-3 text-center font-semibold tabular-nums"
             :class="r.avg_sqd >= 4 ? 'text-success-700' : r.avg_sqd >= 3 ? 'text-warning-600' : 'text-danger-600'">
             {{ r.avg_sqd?.toFixed(2) ?? '—' }}
           </td>
-          <td class="px-4 py-2.5">
+          <td class="px-4 py-3">
             <AppBadge :color="adjectivalColor(r.adjectival)">{{ r.adjectival }}</AppBadge>
           </td>
-          <td class="px-4 py-2.5">
+          <td class="px-4 py-3">
             <Link :href="route('csm.show', r.id)"
               class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 text-xs font-medium">
               <EyeIcon class="h-3.5 w-3.5" /> View

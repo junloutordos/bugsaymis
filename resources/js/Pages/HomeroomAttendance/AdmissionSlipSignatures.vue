@@ -98,30 +98,30 @@ const open = (url) => window.open(url, '_blank')
           <template #head>
             <tr>
               <th class="w-10 px-4 py-2.5"></th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Offense</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">You sign as</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Issued</th>
-              <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Offense</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">You sign as</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Issued</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
           <tr v-for="s in pending" :key="s.id" class="hover:bg-slate-50">
-            <td class="px-4 py-2"><input v-model="selected" type="checkbox" :value="s.id" class="rounded border-slate-300" /></td>
-            <td class="px-4 py-2 text-slate-700">
+            <td class="px-4 py-3"><input v-model="selected" type="checkbox" :value="s.id" class="rounded border-slate-300" /></td>
+            <td class="px-4 py-3 text-slate-700">
               {{ s.student_name }}
               <div class="text-xs text-slate-400">{{ s.section }}</div>
             </td>
-            <td class="px-4 py-2 text-slate-500 text-sm">
+            <td class="px-4 py-3 text-slate-500 text-sm">
               {{ s.infraction_type_label }}
               <span v-if="s.offense_count" class="text-xs text-slate-400">· {{ s.offense_count }} {{ s.offense_unit_label }}</span>
               <div class="text-xs text-slate-400">{{ formatDate(s.infraction_date) }}</div>
             </td>
-            <td class="px-4 py-2 text-xs text-slate-500">
+            <td class="px-4 py-3 text-xs text-slate-500">
               <AppBadge v-for="r in s.roles" :key="r" color="slate" class="mr-1">{{ r }}</AppBadge>
               <div v-if="s.subjects.length" class="mt-1">{{ s.subjects.join(', ') }}</div>
             </td>
-            <td class="px-4 py-2 text-slate-500 text-xs">{{ formatDate(s.issued_at) }}</td>
-            <td class="px-4 py-2 text-right">
+            <td class="px-4 py-3 text-slate-500 text-xs">{{ formatDate(s.issued_at) }}</td>
+            <td class="px-4 py-3 text-right">
               <div class="flex items-center justify-end gap-1.5">
                 <AppIconButton label="View slip" @click="open(s.print_url)"><PrinterIcon class="h-4 w-4" /></AppIconButton>
                 <AppButton size="sm" @click="start([s.id])">Sign</AppButton>
@@ -135,24 +135,24 @@ const open = (url) => window.open(url, '_blank')
         <AppTable :is-empty="!signed.length" :skeleton-cols="5">
           <template #head>
             <tr>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Offense</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Signed as</th>
-              <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Signed</th>
-              <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Offense</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Signed as</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Signed</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
           <tr v-for="s in signed" :key="s.id" class="hover:bg-slate-50">
-            <td class="px-4 py-2 text-slate-700">
+            <td class="px-4 py-3 text-slate-700">
               {{ s.student_name }}
               <div class="text-xs text-slate-400">{{ s.section }}</div>
             </td>
-            <td class="px-4 py-2 text-slate-500 text-sm">{{ s.infraction_type_label }} · {{ formatDate(s.infraction_date) }}</td>
-            <td class="px-4 py-2 text-xs text-slate-500">
+            <td class="px-4 py-3 text-slate-500 text-sm">{{ s.infraction_type_label }} · {{ formatDate(s.infraction_date) }}</td>
+            <td class="px-4 py-3 text-xs text-slate-500">
               <AppBadge v-for="r in s.roles" :key="r" color="green" class="mr-1">{{ r }}</AppBadge>
             </td>
-            <td class="px-4 py-2 text-slate-500 text-xs">{{ formatDateTime(s.signed_at) }}</td>
-            <td class="px-4 py-2 text-right">
+            <td class="px-4 py-3 text-slate-500 text-xs">{{ formatDateTime(s.signed_at) }}</td>
+            <td class="px-4 py-3 text-right">
               <AppIconButton label="View slip" @click="open(s.print_url)"><PrinterIcon class="h-4 w-4" /></AppIconButton>
             </td>
           </tr>

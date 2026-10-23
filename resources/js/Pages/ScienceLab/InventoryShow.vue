@@ -30,14 +30,14 @@ const lotBadgeColor = { available: 'green', depleted: 'slate', expired: 'red', d
       <AppCard title="Lots (FIFO / FEFO)" :padded="false">
         <AppTable :is-empty="!lots.length" :skeleton-cols="5" :card="false">
           <template #head>
-            <tr><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Lot</th><th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500">Qty</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Received</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Expiry</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Status</th></tr>
+            <tr><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Lot</th><th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Qty</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Received</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Expiry</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th></tr>
           </template>
           <tr v-for="l in lots" :key="l.id">
-            <td class="px-4 py-2">{{ l.lot_no || '—' }}</td>
-            <td class="px-4 py-2 text-right">{{ l.quantity }}</td>
-            <td class="px-4 py-2 text-xs">{{ l.received_date || '—' }}</td>
-            <td class="px-4 py-2 text-xs">{{ l.expiry_date || '—' }}</td>
-            <td class="px-4 py-2"><AppBadge :color="lotBadgeColor[l.status] ?? 'slate'"><span class="capitalize">{{ l.status }}</span></AppBadge></td>
+            <td class="px-4 py-3">{{ l.lot_no || '—' }}</td>
+            <td class="px-4 py-3 text-right">{{ l.quantity }}</td>
+            <td class="px-4 py-3 text-xs">{{ l.received_date || '—' }}</td>
+            <td class="px-4 py-3 text-xs">{{ l.expiry_date || '—' }}</td>
+            <td class="px-4 py-3"><AppBadge :color="lotBadgeColor[l.status] ?? 'slate'"><span class="capitalize">{{ l.status }}</span></AppBadge></td>
           </tr>
           <template #empty><p class="text-sm text-slate-400">No lots.</p></template>
         </AppTable>
@@ -46,14 +46,14 @@ const lotBadgeColor = { available: 'green', depleted: 'slate', expired: 'red', d
       <AppCard title="Stock Ledger" :padded="false">
         <AppTable :is-empty="!movements.length" :skeleton-cols="5" :card="false">
           <template #head>
-            <tr><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Date</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Ref</th><th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500">In</th><th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500">Out</th><th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500">Balance</th></tr>
+            <tr><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Ref</th><th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">In</th><th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Out</th><th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Balance</th></tr>
           </template>
           <tr v-for="m in movements" :key="m.id">
-            <td class="px-4 py-2 text-xs">{{ m.transaction_date }}</td>
-            <td class="px-4 py-2 text-xs">{{ m.reference_type }}<span v-if="m.reference_number"> · {{ m.reference_number }}</span></td>
-            <td class="px-4 py-2 text-right text-success-700">{{ Number(m.qty_received) > 0 ? m.qty_received : '' }}</td>
-            <td class="px-4 py-2 text-right text-danger-600">{{ Number(m.qty_issued) > 0 ? m.qty_issued : '' }}</td>
-            <td class="px-4 py-2 text-right font-medium">{{ m.balance_after }}</td>
+            <td class="px-4 py-3 text-xs">{{ m.transaction_date }}</td>
+            <td class="px-4 py-3 text-xs">{{ m.reference_type }}<span v-if="m.reference_number"> · {{ m.reference_number }}</span></td>
+            <td class="px-4 py-3 text-right text-success-700">{{ Number(m.qty_received) > 0 ? m.qty_received : '' }}</td>
+            <td class="px-4 py-3 text-right text-danger-600">{{ Number(m.qty_issued) > 0 ? m.qty_issued : '' }}</td>
+            <td class="px-4 py-3 text-right font-medium">{{ m.balance_after }}</td>
           </tr>
           <template #empty><p class="text-sm text-slate-400">No movements.</p></template>
         </AppTable>

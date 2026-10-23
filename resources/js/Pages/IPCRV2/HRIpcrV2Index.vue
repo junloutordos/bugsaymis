@@ -33,9 +33,9 @@ function batchSubmit() {
         <thead>
           <tr>
             <th class="px-4 py-2"></th>
-            <th class="text-left text-xs font-semibold text-slate-500 uppercase px-4 py-2">Employee</th>
-            <th class="text-left text-xs font-semibold text-slate-500 uppercase px-4 py-2">Period</th>
-            <th class="text-left text-xs font-semibold text-slate-500 uppercase px-4 py-2">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Period</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th></th>
           </tr>
         </thead>

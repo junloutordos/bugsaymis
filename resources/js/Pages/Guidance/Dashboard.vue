@@ -107,7 +107,7 @@
                   <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Concern</th>
                   <th class="px-4 py-3 text-center text-xs font-semibold text-blue-600 uppercase">Male</th>
                   <th class="px-4 py-3 text-center text-xs font-semibold text-pink-600 uppercase">Female</th>
-                  <th class="px-4 py-3 text-center text-xs font-semibold text-slate-400 uppercase">Unspecified</th>
+                  <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unspecified</th>
                   <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase">Total</th>
                   <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase w-48">Distribution</th>
                 </tr>
@@ -152,7 +152,7 @@
               </thead>
               <tbody class="divide-y divide-slate-50">
                 <tr v-for="(data, status) in byStatus" :key="status" class="hover:bg-slate-50">
-                  <td class="px-4 py-2.5">
+                  <td class="px-4 py-3">
                     <span :class="`inline-block w-2 h-2 rounded-full mr-1.5 ${statusDot(status)}`"></span>
                     <span class="font-medium text-slate-700">{{ status }}</span>
                   </td>
@@ -182,7 +182,7 @@
               </thead>
               <tbody class="divide-y divide-slate-50">
                 <tr v-for="(data, type) in byType" :key="type" class="hover:bg-slate-50">
-                  <td class="px-4 py-2.5 font-medium text-slate-700">{{ typeLabel(type) }}</td>
+                  <td class="px-4 py-3 font-medium text-slate-700">{{ typeLabel(type) }}</td>
                   <td class="px-3 py-2.5 text-center text-blue-600 font-semibold">{{ data.Male }}</td>
                   <td class="px-3 py-2.5 text-center text-pink-600 font-semibold">{{ data.Female }}</td>
                   <td class="px-3 py-2.5 text-center text-slate-400 font-semibold">{{ data.Unspecified }}</td>
@@ -209,10 +209,10 @@
                   <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Indicator</th>
                   <th class="px-4 py-3 text-center text-xs font-semibold text-blue-600 uppercase">Male</th>
                   <th class="px-4 py-3 text-center text-xs font-semibold text-pink-600 uppercase">Female</th>
-                  <th class="px-4 py-3 text-center text-xs font-semibold text-slate-400 uppercase">Unspecified</th>
+                  <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unspecified</th>
                   <th class="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase">Total</th>
-                  <th class="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase">% Male</th>
-                  <th class="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase">% Female</th>
+                  <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">% Male</th>
+                  <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">% Female</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">

@@ -495,7 +495,7 @@ function handleSigCancel() {
       </div>
 
       <!-- Modal -->
-      <div v-if="showModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
+      <div v-if="showModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm z-50 p-4">
         <div
           class="bg-white w-full max-w-2xl rounded-xl shadow-xl max-h-[90vh] overflow-y-auto"
         >
@@ -780,7 +780,7 @@ function handleSigCancel() {
     </div>
     <!-- Export PDF Modal -->
     <Teleport to="body">
-      <div v-if="showExportModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div v-if="showExportModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
           <div class="flex items-center justify-between mb-4">
             <h3 class="font-heading text-base font-semibold text-slate-900">Export IT Job Request Report</h3>

@@ -80,7 +80,7 @@ function pickScan(e) {
       </div>
     </div>
 
-    <div v-if="confirmForce" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="confirmForce = false">
+    <div v-if="confirmForce" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="confirmForce = false">
       <div class="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl">
         <h2 class="text-lg font-semibold text-slate-900">File with incomplete follow-up?</h2>
         <p class="text-sm text-slate-600">Some teachers have no held conference or approved plan, or some results are unreleased. The packet will show what exists, and the filing records how many were incomplete. You can file again later.</p>

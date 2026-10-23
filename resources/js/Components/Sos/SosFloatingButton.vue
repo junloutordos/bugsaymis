@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
     </button>
   </div>
 
-  <div v-if="pickerOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+  <div v-if="pickerOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
     <div class="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl">
       <div class="mb-4 flex items-center justify-between">
         <h2 class="text-lg font-semibold text-slate-900">Emergency SOS</h2>

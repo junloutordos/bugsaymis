@@ -233,7 +233,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
     <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. Each trait's mode is its most frequent rating (ties resolve E, then VG, then NI).
       Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who). The adviser can change one, or fill a blank on a teacher's behalf, with a reason; the teacher's own rating is never altered and a changed cell is outlined in amber with an asterisk. Manual cells are only used for traits no teacher has rated.</p>
 
-    <div v-if="cd.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="cd.open = false">
+    <div v-if="cd.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="cd.open = false">
       <div class="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">
         <h3 class="text-sm font-semibold text-slate-800">{{ cd.slots.length ? 'Fill a teacher rating' : 'Change a teacher rating' }} — {{ cd.name }}</h3>
         <p class="text-xs text-slate-500">Trait {{ cd.code }} · {{ cd.traitName }}. The teacher's own rating is not changed; yours replaces it in this packet, is marked with an asterisk, and is listed under Adjustments.</p>

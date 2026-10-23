@@ -54,29 +54,29 @@
             <AppTable :card="false">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Step</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Monthly Rate</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Annual Rate</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PHTR</th>
-                  <th class="px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Current</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Step</th>
+                  <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Monthly Rate</th>
+                  <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Annual Rate</th>
+                  <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PHTR</th>
+                  <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Current</th>
                   <th class="px-4 py-2"></th>
                 </tr>
               </template>
 
               <tr v-for="r in group.steps" :key="r.id" class="hover:bg-slate-50/50">
-                <td class="px-4 py-2.5 font-medium text-slate-700">Step {{ r.step }}</td>
-                <td class="px-4 py-2.5 text-right text-slate-700">{{ phpFmt(r.monthly_rate) }}</td>
-                <td class="px-4 py-2.5 text-right font-semibold text-slate-800">{{ phpFmt(r.annual_rate) }}</td>
-                <td class="px-4 py-2.5 text-right text-success-700 font-mono text-xs">
+                <td class="px-4 py-3 font-medium text-slate-700">Step {{ r.step }}</td>
+                <td class="px-4 py-3 text-right text-slate-700">{{ phpFmt(r.monthly_rate) }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-slate-800">{{ phpFmt(r.annual_rate) }}</td>
+                <td class="px-4 py-3 text-right text-success-700 font-mono text-xs">
                   {{ phpFmt(phtr(r.annual_rate)) }}
                 </td>
-                <td class="px-4 py-2.5 text-center">
+                <td class="px-4 py-3 text-center">
                   <span v-if="r.is_current" class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-success-100">
                     <CheckCircleIcon class="h-3 w-3 text-success-600" />
                   </span>
                   <span v-else class="text-xs text-slate-300">—</span>
                 </td>
-                <td class="px-4 py-2.5 text-right">
+                <td class="px-4 py-3 text-right">
                   <AppIconButton label="Edit" @click="openForm(r)"><PencilIcon class="h-3.5 w-3.5" /></AppIconButton>
                 </td>
               </tr>

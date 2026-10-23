@@ -223,7 +223,7 @@ function outcomeTypeColor(type) {
       </AppTable>
 
       <!-- Modal -->
-      <div v-if="showModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
+      <div v-if="showModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm z-50 p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 class="font-heading text-base font-semibold text-slate-900">

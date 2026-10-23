@@ -119,7 +119,7 @@ const checkinStaleBadge = computed(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
+  <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
     <div class="bg-white w-full max-w-3xl rounded-xl shadow-xl max-h-[90vh] overflow-y-auto">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
         <h2 class="text-base font-semibold text-slate-800">

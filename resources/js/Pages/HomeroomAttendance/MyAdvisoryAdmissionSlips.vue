@@ -73,19 +73,19 @@ function open(url) {
       <AppTable class="mb-6" :skeleton-cols="4">
         <template #head>
           <tr>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Requested</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Items</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Reason</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Requested</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Items</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
           </tr>
         </template>
         <tr v-for="r in sectionRequests" :key="r.id" class="hover:bg-slate-50">
-          <td class="px-4 py-2 text-slate-700">{{ r.student_name }}</td>
-          <td class="px-4 py-2 text-slate-500">{{ formatDate(r.created_at) }}</td>
-          <td class="px-4 py-2 text-slate-500 text-xs">
+          <td class="px-4 py-3 text-slate-700">{{ r.student_name }}</td>
+          <td class="px-4 py-3 text-slate-500">{{ formatDate(r.created_at) }}</td>
+          <td class="px-4 py-3 text-slate-500 text-xs">
             <div v-for="(i, idx) in r.items" :key="idx">{{ formatDate(i.date) }} — {{ i.label }}</div>
           </td>
-          <td class="px-4 py-2 text-slate-500 text-xs">
+          <td class="px-4 py-3 text-slate-500 text-xs">
             {{ r.reason || '—' }}
             <span v-if="r.attachment_type_label" class="ml-1 text-slate-400">({{ r.attachment_type_label }})</span>
           </td>
@@ -108,33 +108,33 @@ function open(url) {
     <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
       <template #head>
         <tr>
-          <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-          <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-          <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</th>
-          <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-          <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Subjects</th>
-          <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Issued</th>
-          <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>
+          <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+          <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+          <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+          <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+          <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subjects</th>
+          <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Issued</th>
+          <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
         </tr>
       </template>
       <tr v-for="slip in displayed" :key="slip.id" class="hover:bg-slate-50">
-        <td class="px-4 py-2 text-slate-700">{{ slip.student_name }}</td>
-        <td class="px-4 py-2 text-slate-500">{{ formatDate(slip.infraction_date) }}</td>
-        <td class="px-4 py-2 text-slate-500">
+        <td class="px-4 py-3 text-slate-700">{{ slip.student_name }}</td>
+        <td class="px-4 py-3 text-slate-500">{{ formatDate(slip.infraction_date) }}</td>
+        <td class="px-4 py-3 text-slate-500">
           {{ slip.infraction_type_label }}
           <span v-if="slip.offense_count" class="text-xs text-slate-400">· {{ slip.offense_count }} {{ slip.offense_unit_label }}</span>
           <div v-if="slip.reason" class="text-xs text-slate-400">{{ slip.reason }}</div>
         </td>
-        <td class="px-4 py-2">
+        <td class="px-4 py-3">
           <AppBadge :color="slip.excused_status === 'excused' ? 'green' : 'red'">{{ slip.excused_status }}</AppBadge>
           <div v-if="slip.unexcused_reason_label" class="text-xs text-slate-400 mt-0.5">{{ slip.unexcused_reason_label }}</div>
         </td>
-        <td class="px-4 py-2 text-slate-500 text-xs">{{ slip.subjects?.length ? slip.subjects.join(', ') : '—' }}</td>
-        <td class="px-4 py-2 text-slate-500 text-xs">
+        <td class="px-4 py-3 text-slate-500 text-xs">{{ slip.subjects?.length ? slip.subjects.join(', ') : '—' }}</td>
+        <td class="px-4 py-3 text-slate-500 text-xs">
           {{ formatDate(slip.issued_at) }}
           <div v-if="slip.issued_by" class="text-slate-400">{{ slip.issued_by }}</div>
         </td>
-        <td class="px-4 py-2 text-right">
+        <td class="px-4 py-3 text-right">
           <div class="flex items-center justify-end gap-1.5">
             <AppIconButton label="Print" @click="open(slip.print_url)">
               <PrinterIcon class="h-4 w-4" />

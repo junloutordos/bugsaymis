@@ -379,22 +379,22 @@ async function resetToDefault() {
               <tbody class="divide-y divide-slate-50">
                 <tr v-for="(row, idx) in active.rows" :key="idx"
                   :class="overlaps.has(idx) ? 'bg-red-50/50' : 'hover:bg-slate-50/50'">
-                  <td class="px-4 py-2">
+                  <td class="px-4 py-3">
                     <input v-model="row.start" type="time"
                       class="rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </td>
-                  <td class="px-4 py-2">
+                  <td class="px-4 py-3">
                     <input v-model="row.end" type="time"
                       :class="['rounded-lg border px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500',
                         row.end && row.end <= row.start ? 'border-red-300' : 'border-slate-200']" />
                   </td>
-                  <td class="px-4 py-2">
+                  <td class="px-4 py-3">
                     <select v-model="row.type"
                       :class="['rounded-lg border px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500', typeChipClass(row.type)]">
                       <option v-for="t in types" :key="t" :value="t">{{ t }}</option>
                     </select>
                   </td>
-                  <td class="px-4 py-2">
+                  <td class="px-4 py-3">
                     <input v-model="row.label" type="text" maxlength="60" placeholder="e.g. Recess"
                       class="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </td>

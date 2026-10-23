@@ -37,9 +37,9 @@ const resultBadgeColor = { pass: 'green', fail: 'red', adjusted: 'blue' }
         <AppCard title="Service / Repair Log" :padded="false">
           <AppTable :is-empty="!equipment.service_logs?.length" :skeleton-cols="5" :card="false">
             <template #head>
-              <tr><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Date</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Type</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Particulars</th><th class="px-4 py-2 text-right text-xs font-semibold uppercase text-slate-500">Cost</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Serviced By</th></tr>
+              <tr><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Particulars</th><th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Cost</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Serviced By</th></tr>
             </template>
-            <tr v-for="l in equipment.service_logs" :key="l.id"><td class="px-4 py-2 text-xs">{{ l.log_date }}</td><td class="px-4 py-2 text-xs capitalize">{{ l.type }}</td><td class="px-4 py-2">{{ l.particulars }}</td><td class="px-4 py-2 text-right">{{ Number(l.cost_of_materials).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</td><td class="px-4 py-2">{{ l.serviced_by || '—' }}</td></tr>
+            <tr v-for="l in equipment.service_logs" :key="l.id"><td class="px-4 py-3 text-xs">{{ l.log_date }}</td><td class="px-4 py-3 text-xs capitalize">{{ l.type }}</td><td class="px-4 py-3">{{ l.particulars }}</td><td class="px-4 py-3 text-right">{{ Number(l.cost_of_materials).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</td><td class="px-4 py-3">{{ l.serviced_by || '—' }}</td></tr>
             <template #empty><p class="text-sm text-slate-400">No service history.</p></template>
           </AppTable>
         </AppCard>
@@ -47,14 +47,14 @@ const resultBadgeColor = { pass: 'green', fail: 'red', adjusted: 'blue' }
         <AppCard title="Calibration History" :padded="false">
           <AppTable :is-empty="!equipment.calibration_events?.length" :skeleton-cols="5" :card="false">
             <template #head>
-              <tr><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Actual</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">By</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Due</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Result</th><th class="px-4 py-2 text-left text-xs font-semibold uppercase text-slate-500">Cert</th></tr>
+              <tr><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actual</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">By</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Due</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Result</th><th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Cert</th></tr>
             </template>
             <tr v-for="ev in equipment.calibration_events" :key="ev.id">
-              <td class="px-4 py-2 text-xs">{{ ev.actual_date || '—' }}</td>
-              <td class="px-4 py-2">{{ ev.calibrated_by || '—' }}</td>
-              <td class="px-4 py-2 text-xs">{{ ev.due_date || '—' }}</td>
-              <td class="px-4 py-2"><AppBadge :color="resultBadgeColor[ev.result] ?? 'slate'"><span class="capitalize">{{ ev.result }}</span></AppBadge></td>
-              <td class="px-4 py-2"><a v-if="ev.certificate_path" :href="storageUrl(ev.certificate_path)" target="_blank" class="text-indigo-600 hover:underline">View</a><span v-else>—</span></td>
+              <td class="px-4 py-3 text-xs">{{ ev.actual_date || '—' }}</td>
+              <td class="px-4 py-3">{{ ev.calibrated_by || '—' }}</td>
+              <td class="px-4 py-3 text-xs">{{ ev.due_date || '—' }}</td>
+              <td class="px-4 py-3"><AppBadge :color="resultBadgeColor[ev.result] ?? 'slate'"><span class="capitalize">{{ ev.result }}</span></AppBadge></td>
+              <td class="px-4 py-3"><a v-if="ev.certificate_path" :href="storageUrl(ev.certificate_path)" target="_blank" class="text-indigo-600 hover:underline">View</a><span v-else>—</span></td>
             </tr>
             <template #empty><p class="text-sm text-slate-400">No calibration records.</p></template>
           </AppTable>

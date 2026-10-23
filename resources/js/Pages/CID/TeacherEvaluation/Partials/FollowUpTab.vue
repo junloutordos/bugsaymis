@@ -116,7 +116,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
       <button :disabled="page === totalPages" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40" @click="page++">Next</button>
     </div>
 
-    <div v-if="open" class="fixed inset-0 z-50 flex justify-end bg-slate-900/40" @click.self="open = null">
+    <div v-if="open" class="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm" @click.self="open = null">
       <aside class="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl">
         <header class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white p-5">
           <div><h2 class="text-lg font-semibold text-slate-900">{{ open.teacher }}</h2><p class="text-sm text-slate-500">GWA {{ fmt(open.gwa) }} · {{ open.unit }}</p></div>

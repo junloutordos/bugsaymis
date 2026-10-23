@@ -154,7 +154,7 @@ const canSubmit = computed(() =>
         </div>
 
         <!-- File Leave Pass Modal -->
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-start justify-center bg-black/40 overflow-y-auto py-8">
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-sm overflow-y-auto py-8">
             <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6 space-y-4">
                 <div class="flex items-center justify-between">
                     <h3 class="text-base font-semibold text-slate-800">File Leave Pass</h3>
