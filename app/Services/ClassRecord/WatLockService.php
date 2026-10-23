@@ -22,6 +22,11 @@ use Illuminate\Support\Facades\Auth;
  *
  * Only the Administrator role may modify a locked week; class-records.admin (which the CID Chief
  * holds) deliberately may not.
+ *
+ * One exception: a teacher may still correct an existing assessment's TITLE and MAX SCORE in a signed
+ * week (dates, category, graded flag and the set of assessments stay locked). That path skips the lock
+ * check in ClassRecordAssessmentController::upsert and is recorded through
+ * WatReviewService::recordPostReviewEdits() — audit note, notification, no re-review.
  */
 class WatLockService
 {
@@ -61,16 +66,27 @@ class WatLockService
     /** The locking review (coordinator_reviewed or later) covering this section on this date, if any. */
     public function lockingReview(?int $sectionId, int $schoolYearId, string|Carbon $date): ?WatReview
     {
+        return $this->lockingReviews($sectionId, $schoolYearId, $date)->first();
+    }
+
+    /**
+     * Every locking review (coordinator_reviewed or later) covering this section on this date. More than
+     * one for a pooled Science Core / Elective record whose grade has several signed homerooms.
+     *
+     * @return \Illuminate\Support\Collection<int, WatReview>
+     */
+    public function lockingReviews(?int $sectionId, int $schoolYearId, string|Carbon $date): \Illuminate\Support\Collection
+    {
         $covering = $this->coveringSectionIds($sectionId, $schoolYearId);
         if ($covering === []) {
-            return null;
+            return collect();
         }
 
         return WatReview::where('school_year_id', $schoolYearId)
             ->where('week_start', self::monday($date))
             ->whereIn('section_id', $covering)
             ->whereIn('status', WatReview::LOCKED_STATUSES)
-            ->first();
+            ->get();
     }
 
     /**
