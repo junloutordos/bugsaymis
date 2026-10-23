@@ -7,7 +7,11 @@ use App\Models\ClassRecord\ClassRecordQuarter;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\StanineLookup;
 use App\Models\SCM\ScmSubjectGroupItem;
+use App\Models\FacultyLoading\AcademicUnit;
+use App\Models\FacultyLoading\SchoolYear;
+use App\Models\User;
 use App\Services\ClassRecord\GradeComputationService;
+use App\Services\PerformanceManagement\IPCRWorkflowService;
 use App\Services\PersonNameFormatter;
 
 class ScmGradeSource
@@ -75,7 +79,10 @@ class ScmGradeSource
      * Academic Performance Form. `tentative` is the cumulative average before the final grade is truncated or
      * transmuted; `final` is the running grade the packet prints.
      *
-     * @return array{previous:?float, tentative:?float, final:?float, teacher:?string, breakdown:list<array{label:string,score:string,weighted:float}>}
+     * `unit_head` is the subject teacher's Academic Unit Head from Faculty Loading → Academic Units (the resolver IPCR and
+     * Leave use); `teacher_is_unit_head` is true when that teacher heads a unit, so the form needs another signer.
+     *
+     * @return array{previous:?float, tentative:?float, final:?float, teacher:?string, unit_head:?string, teacher_is_unit_head:bool, breakdown:list<array{label:string,score:string,weighted:float}>}
      */
     public function lowGradeDetails(int $classRecordId, int $studentId, int $quarter): array
     {
@@ -105,13 +112,41 @@ class ScmGradeSource
             }
         }
 
+        $unit = $this->unitHeadOf($record->teacher);
+
         return [
             'previous' => $previous,
             'tentative' => $qModel ? $this->tentativeGrade($record, $qModel, $row, $running, $quarter) : null,
             'final' => $running[$quarter] ?? null,
             'teacher' => $record->teacher ? app(PersonNameFormatter::class)->formal($record->teacher) : null,
+            'unit_head' => $unit['name'],
+            'teacher_is_unit_head' => $unit['is_head'],
             'breakdown' => $breakdown,
         ];
+    }
+
+    /** @var array<int, array{name:?string, is_head:bool}> */
+    private array $unitHeads = [];
+
+    /** @return array{name:?string, is_head:bool} */
+    private function unitHeadOf(?User $teacher): array
+    {
+        if (! $teacher) {
+            return ['name' => null, 'is_head' => false];
+        }
+
+        return $this->unitHeads[$teacher->id] ??= $this->resolveUnitHead($teacher);
+    }
+
+    /** @return array{name:?string, is_head:bool} */
+    private function resolveUnitHead(User $teacher): array
+    {
+        $head = app(IPCRWorkflowService::class)->academicUnitHeadFor($teacher);
+        $syId = SchoolYear::where('is_current', true)->value('id');
+        $heads = ($head && (int) $head->id === (int) $teacher->id)
+            || ($syId && AcademicUnit::active()->where('school_year_id', $syId)->where('head_user_id', $teacher->id)->exists());
+
+        return ['name' => $head ? app(PersonNameFormatter::class)->formal($head) : null, 'is_head' => (bool) $heads];
     }
 
     /** This quarter's grade blended with the previous one, before the truncation/transmutation that makes it final. */
