@@ -475,10 +475,10 @@ const sidebarSearchResultCount = computed(() =>
         />
 
         <!-- Page Content -->
-        <main id="main-content" ref="mainEl" tabindex="-1" class="min-w-0 flex-1 p-4 focus:outline-none md:p-6">
+        <main id="main-content" ref="mainEl" tabindex="-1" class="min-w-0 flex-1 p-4 focus:outline-none md:p-6 lg:px-8 lg:py-7">
           <Transition name="page-fade" mode="out-in">
             <PageSkeleton v-if="isNavigating" key="skeleton" />
-            <div v-else key="content"><slot /></div>
+            <div v-else key="content" class="mx-auto w-full max-w-[1600px]"><slot /></div>
           </Transition>
         </main>
       </div>
