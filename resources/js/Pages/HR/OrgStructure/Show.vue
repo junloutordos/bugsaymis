@@ -326,9 +326,9 @@ function categoryColor(c) {
             <template #head>
               <tr>
                 <th class="px-5 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Badge ID</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Badge ID</th>
                 <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden sm:table-cell">Position</th>
-                <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
                 <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Sex</th>
                 <th v-if="!unit.office_id" class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">Office/Unit</th>
               </tr>
@@ -336,9 +336,9 @@ function categoryColor(c) {
 
             <tr v-for="emp in employees" :key="emp.id" class="hover:bg-indigo-50/40 transition-colors">
               <td class="px-5 py-2.5 font-medium text-slate-800">{{ emp.name }}</td>
-              <td class="px-4 py-2.5 font-mono text-xs text-slate-500">{{ emp.badge_id ?? '—' }}</td>
+              <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ emp.badge_id ?? '—' }}</td>
               <td class="px-4 py-2.5 text-slate-600 text-xs hidden sm:table-cell">{{ emp.position ?? '—' }}</td>
-              <td class="px-4 py-2.5">
+              <td class="px-4 py-3">
                 <AppBadge v-if="emp.emp_category" :color="categoryColor(emp.emp_category)">{{ emp.emp_category }}</AppBadge>
                 <span v-else class="text-xs text-slate-400">—</span>
               </td>

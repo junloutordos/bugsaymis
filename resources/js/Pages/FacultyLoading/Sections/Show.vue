@@ -179,13 +179,13 @@
           </template>
 
           <tr v-for="(st, i) in displayedStudents" :key="st.id" class="hover:bg-slate-50/50">
-            <td class="px-4 py-2.5 text-slate-400 text-xs">{{ (currentPage - 1) * PER_PAGE + i + 1 }}</td>
-            <td class="px-4 py-2.5 font-medium text-slate-800">{{ st.full_name }}</td>
-            <td class="px-4 py-2.5 font-mono text-xs text-slate-500">{{ st.lrn ?? '—' }}</td>
-            <td class="px-4 py-2.5 font-mono text-xs text-slate-500">{{ st.system_id ?? '—' }}</td>
-            <td class="px-4 py-2.5 text-center text-slate-600 text-xs">{{ st.sex ?? '—' }}</td>
-            <td class="px-4 py-2.5 text-slate-500 text-xs">{{ st.email ?? '—' }}</td>
-            <td class="px-4 py-2.5 text-center">
+            <td class="px-4 py-3 text-slate-400 text-xs">{{ (currentPage - 1) * PER_PAGE + i + 1 }}</td>
+            <td class="px-4 py-3 font-medium text-slate-800">{{ st.full_name }}</td>
+            <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ st.lrn ?? '—' }}</td>
+            <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ st.system_id ?? '—' }}</td>
+            <td class="px-4 py-3 text-center text-slate-600 text-xs">{{ st.sex ?? '—' }}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs">{{ st.email ?? '—' }}</td>
+            <td class="px-4 py-3 text-center">
               <AppBadge :color="!st.status || st.status === 'active' ? 'green' : 'slate'" class="capitalize">
                 {{ st.status ?? 'active' }}
               </AppBadge>

@@ -206,10 +206,10 @@ function categoryColor(c) {
                 <template #head>
                   <tr>
                     <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Badge ID</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
-                    <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sex</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Badge ID</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+                    <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sex</th>
                   </tr>
                 </template>
                 <tr
@@ -218,13 +218,13 @@ function categoryColor(c) {
                   class="hover:bg-slate-50/70 transition-colors"
                 >
                   <td class="px-5 py-2.5 font-medium text-slate-800">{{ emp.name }}</td>
-                  <td class="px-4 py-2.5 font-mono text-xs text-slate-500">{{ emp.badge_id ?? '—' }}</td>
-                  <td class="px-4 py-2.5 text-slate-600 text-xs">{{ emp.position ?? '—' }}</td>
-                  <td class="px-4 py-2.5">
+                  <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ emp.badge_id ?? '—' }}</td>
+                  <td class="px-4 py-3 text-slate-600 text-xs">{{ emp.position ?? '—' }}</td>
+                  <td class="px-4 py-3">
                     <AppBadge v-if="emp.emp_category" :color="categoryColor(emp.emp_category)">{{ emp.emp_category }}</AppBadge>
                     <span v-else class="text-xs text-slate-400">—</span>
                   </td>
-                  <td class="px-4 py-2.5 text-xs text-slate-500 capitalize">{{ emp.sex ?? '—' }}</td>
+                  <td class="px-4 py-3 text-xs text-slate-500 capitalize">{{ emp.sex ?? '—' }}</td>
                 </tr>
               </AppTable>
               <p v-else class="px-5 py-3 text-xs text-slate-400 italic">No employees assigned to this office.</p>
@@ -245,13 +245,13 @@ function categoryColor(c) {
                   class="hover:bg-warning-50/40"
                 >
                   <td class="px-5 py-2.5 font-medium text-slate-800 w-1/3">{{ emp.name }}</td>
-                  <td class="px-4 py-2.5 font-mono text-xs text-slate-500">{{ emp.badge_id ?? '—' }}</td>
-                  <td class="px-4 py-2.5 text-slate-600 text-xs">{{ emp.position ?? '—' }}</td>
-                  <td class="px-4 py-2.5">
+                  <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ emp.badge_id ?? '—' }}</td>
+                  <td class="px-4 py-3 text-slate-600 text-xs">{{ emp.position ?? '—' }}</td>
+                  <td class="px-4 py-3">
                     <AppBadge v-if="emp.emp_category" :color="categoryColor(emp.emp_category)">{{ emp.emp_category }}</AppBadge>
                     <span v-else class="text-xs text-slate-400">—</span>
                   </td>
-                  <td class="px-4 py-2.5 text-xs text-slate-500 capitalize">{{ emp.sex ?? '—' }}</td>
+                  <td class="px-4 py-3 text-xs text-slate-500 capitalize">{{ emp.sex ?? '—' }}</td>
                 </tr>
               </AppTable>
             </div>

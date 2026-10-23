@@ -83,7 +83,7 @@ async function release() {
       </div>
       <p v-if="notice" class="rounded-lg px-4 py-3 text-sm" :class="notice.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'">{{ notice.text }}</p>
 
-      <div v-if="confirmRelease" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="confirmRelease = false">
+      <div v-if="confirmRelease" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="confirmRelease = false">
         <div class="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl">
           <h2 class="text-lg font-semibold text-slate-900">Release {{ selectedIds.length }} result(s)?</h2>
           <p class="text-sm text-slate-600">Each teacher is notified in Atlas and receives an email with their PDF. Their Academic Unit Head can then see the results. You can release again after changing comments or remarks; teachers get a new version.</p>

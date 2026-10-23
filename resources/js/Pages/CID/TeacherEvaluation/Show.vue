@@ -106,7 +106,7 @@ async function act(name, payload = {}) {
       </template>
     </div>
 
-    <div v-if="gate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="gate = null">
+    <div v-if="gate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="gate = null">
       <div class="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl">
         <h2 class="font-heading text-lg font-semibold text-slate-900">Some evaluations are incomplete</h2>
         <p class="text-sm text-slate-600">{{ gate.incomplete.toLocaleString('en-PH') }} student evaluation(s) have not been submitted. Closing now leaves them as missed. You can still reopen the period before results are finalized.</p>

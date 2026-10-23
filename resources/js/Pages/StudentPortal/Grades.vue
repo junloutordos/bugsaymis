@@ -138,24 +138,24 @@ function geColor(ge) {
         <table v-else class="min-w-full text-sm">
           <thead class="bg-slate-50 border-b border-slate-200">
             <tr>
-              <th class="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Subject</th>
-              <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Q1</th>
-              <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Q2</th>
-              <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Q3</th>
-              <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Q4</th>
-              <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Final</th>
-              <th class="px-4 py-2 text-center text-xs font-semibold text-slate-500 uppercase">Remarks</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Q1</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Q2</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Q3</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Q4</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Final</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Remarks</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="g in grades" :key="g.subject_name" class="hover:bg-slate-50">
-              <td class="px-4 py-2.5 font-medium text-slate-800">{{ g.subject_name }}</td>
-              <td class="px-4 py-2.5 text-center tabular-nums" :class="geColor(g.q1_ge)">{{ g.q1_ge ?? '—' }}</td>
-              <td class="px-4 py-2.5 text-center tabular-nums" :class="geColor(g.q2_ge)">{{ g.q2_ge ?? '—' }}</td>
-              <td class="px-4 py-2.5 text-center tabular-nums" :class="geColor(g.q3_ge)">{{ g.q3_ge ?? '—' }}</td>
-              <td class="px-4 py-2.5 text-center tabular-nums" :class="geColor(g.q4_ge)">{{ g.q4_ge ?? '—' }}</td>
-              <td class="px-4 py-2.5 text-center tabular-nums font-bold" :class="geColor(g.final_ge)">{{ g.final_ge ?? '—' }}</td>
-              <td class="px-4 py-2.5 text-center">
+              <td class="px-4 py-3 font-medium text-slate-800">{{ g.subject_name }}</td>
+              <td class="px-4 py-3 text-center tabular-nums" :class="geColor(g.q1_ge)">{{ g.q1_ge ?? '—' }}</td>
+              <td class="px-4 py-3 text-center tabular-nums" :class="geColor(g.q2_ge)">{{ g.q2_ge ?? '—' }}</td>
+              <td class="px-4 py-3 text-center tabular-nums" :class="geColor(g.q3_ge)">{{ g.q3_ge ?? '—' }}</td>
+              <td class="px-4 py-3 text-center tabular-nums" :class="geColor(g.q4_ge)">{{ g.q4_ge ?? '—' }}</td>
+              <td class="px-4 py-3 text-center tabular-nums font-bold" :class="geColor(g.final_ge)">{{ g.final_ge ?? '—' }}</td>
+              <td class="px-4 py-3 text-center">
                 <span v-if="g.remarks" :class="[
                   'text-xs px-2 py-0.5 rounded-full font-medium',
                   g.passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'

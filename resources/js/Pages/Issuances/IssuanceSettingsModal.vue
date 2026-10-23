@@ -162,7 +162,7 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
         <template #head>
           <tr>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-20">Code</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Label / Description</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Label / Description</th>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16 text-center">Pad</th>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">Active</th>
             <th class="px-3 py-2.5 w-24"></th>
@@ -207,7 +207,7 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
             <td class="px-4 py-3">
               <span class="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">{{ type.code }}</span>
             </td>
-            <td class="px-4 py-2 space-y-1.5" colspan="2">
+            <td class="px-4 py-3 space-y-1.5" colspan="2">
               <input v-model="editForm.label" placeholder="Label" maxlength="100"
                 class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               <input v-model="editForm.description" placeholder="Description (optional)" maxlength="500"
@@ -306,7 +306,7 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
       <AppTable :is-empty="types.filter(t => t.is_active).length === 0" :skeleton-cols="4">
         <template #head>
           <tr>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-44">Continue from #</th>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-36">Next will be</th>
             <th class="px-3 py-2.5 w-20"></th>
@@ -318,7 +318,7 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
             <p class="font-medium text-slate-800">{{ type.label }}</p>
             <span class="font-mono text-[11px] text-indigo-600">{{ type.code }}</span>
           </td>
-          <td class="px-4 py-2.5">
+          <td class="px-4 py-3">
             <input v-model.number="type.series_start" type="number" min="0"
               class="w-28 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </td>

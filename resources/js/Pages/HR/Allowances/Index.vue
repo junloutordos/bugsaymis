@@ -177,15 +177,15 @@ function toggleActive(type) {
         <AppTable :is-empty="!filteredTypes.length" :skeleton-cols="9" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Code</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Name</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Category</th>
-              <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Default Amount</th>
-              <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Fixed?</th>
-              <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Taxable?</th>
-              <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Mandatory?</th>
-              <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Active</th>
-              <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Code</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Default Amount</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fixed?</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Taxable?</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Mandatory?</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Active</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
 
@@ -324,7 +324,7 @@ function toggleActive(type) {
     >
       <div
         v-if="showModal"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4"
         @click.self="closeModal"
       >
         <transition

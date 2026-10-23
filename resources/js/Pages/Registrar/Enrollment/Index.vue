@@ -661,13 +661,13 @@ function clearanceLabel(status) {
             <AppTable :loading="loadingStudents" :is-empty="filteredStudents.length === 0" :skeleton-cols="7" :card="false">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PISAY ID</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Clearance</th>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PISAY ID</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Clearance</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </template>
 
@@ -676,20 +676,20 @@ function clearanceLabel(status) {
                 :key="s.id"
                 class="hover:bg-slate-50"
               >
-                <td class="px-4 py-2 text-slate-400 tabular-nums">{{ idx + 1 }}</td>
-                <td class="px-4 py-2 font-medium text-slate-800">{{ s.full_name }}</td>
-                <td class="px-4 py-2 text-slate-500 tabular-nums">{{ s.pisays_id ?? '—' }}</td>
-                <td class="px-4 py-2 text-slate-500 capitalize">{{ s.enrollment_type }}</td>
-                <td class="px-4 py-2">
+                <td class="px-4 py-3 text-slate-400 tabular-nums">{{ idx + 1 }}</td>
+                <td class="px-4 py-3 font-medium text-slate-800">{{ s.full_name }}</td>
+                <td class="px-4 py-3 text-slate-500 tabular-nums">{{ s.pisays_id ?? '—' }}</td>
+                <td class="px-4 py-3 text-slate-500 capitalize">{{ s.enrollment_type }}</td>
+                <td class="px-4 py-3">
                   <AppBadge :color="statusBadge(s.status)">{{ statusLabel(s.status) }}</AppBadge>
                 </td>
-                <td class="px-4 py-2">
+                <td class="px-4 py-3">
                   <AppBadge :color="clearanceBadge(s.clearance_status)" class="capitalize">{{ clearanceLabel(s.clearance_status) }}</AppBadge>
                   <p v-if="s.clearance_progress" class="mt-1 text-[11px] text-slate-400">
                     {{ s.clearance_progress.done }}/{{ s.clearance_progress.total }} signed
                   </p>
                 </td>
-                <td class="px-4 py-2">
+                <td class="px-4 py-3">
                   <div class="flex items-center gap-1">
                     <AppIconButton
                       v-if="s.status === 'enrolled'"

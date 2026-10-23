@@ -176,7 +176,7 @@ const statusLabel = {
 
     <!-- Approve Modal -->
     <Teleport to="body">
-      <div v-if="approveModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div v-if="approveModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm mx-4">
           <h3 class="font-heading text-base font-semibold text-slate-900 mb-4">Approve Enrollment</h3>
           <p class="text-sm text-slate-500 mb-4">
@@ -202,7 +202,7 @@ const statusLabel = {
         </div>
       </div>
 
-      <div v-if="rejectModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div v-if="rejectModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm mx-4">
           <h3 class="font-heading text-base font-semibold text-slate-900 mb-4">Reject Application</h3>
           <div class="mb-4">

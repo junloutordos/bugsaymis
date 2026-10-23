@@ -341,19 +341,19 @@
             <!-- Transfer rows -->
             <template v-if="confirm.suggestion?.type === 'transfer'">
               <tr>
-                <td class="px-4 py-2.5 font-medium text-slate-700">{{ confirm.suggestion.from_faculty_name }}</td>
-                <td class="px-4 py-2.5 text-center text-slate-500">{{ confirm.suggestion.from_current_total }} u</td>
-                <td class="px-4 py-2.5 text-center text-slate-400">→</td>
-                <td class="px-4 py-2.5 text-center font-semibold" :class="statusTextClass(confirm.suggestion.from_new_status)">
+                <td class="px-4 py-3 font-medium text-slate-700">{{ confirm.suggestion.from_faculty_name }}</td>
+                <td class="px-4 py-3 text-center text-slate-500">{{ confirm.suggestion.from_current_total }} u</td>
+                <td class="px-4 py-3 text-center text-slate-400">→</td>
+                <td class="px-4 py-3 text-center font-semibold" :class="statusTextClass(confirm.suggestion.from_new_status)">
                   {{ confirm.suggestion.from_new_total }} u
                   <span class="ml-1 font-normal text-slate-400">({{ statusLabel(confirm.suggestion.from_new_status) }})</span>
                 </td>
               </tr>
               <tr>
-                <td class="px-4 py-2.5 font-medium text-slate-700">{{ confirm.suggestion.to_faculty_name }}</td>
-                <td class="px-4 py-2.5 text-center text-slate-500">{{ confirm.suggestion.to_current_total }} u</td>
-                <td class="px-4 py-2.5 text-center text-slate-400">→</td>
-                <td class="px-4 py-2.5 text-center font-semibold" :class="statusTextClass(confirm.suggestion.to_new_status)">
+                <td class="px-4 py-3 font-medium text-slate-700">{{ confirm.suggestion.to_faculty_name }}</td>
+                <td class="px-4 py-3 text-center text-slate-500">{{ confirm.suggestion.to_current_total }} u</td>
+                <td class="px-4 py-3 text-center text-slate-400">→</td>
+                <td class="px-4 py-3 text-center font-semibold" :class="statusTextClass(confirm.suggestion.to_new_status)">
                   {{ confirm.suggestion.to_new_total }} u
                   <span class="ml-1 font-normal text-slate-400">({{ statusLabel(confirm.suggestion.to_new_status) }})</span>
                 </td>
@@ -363,19 +363,19 @@
             <!-- Swap rows -->
             <template v-else-if="confirm.suggestion?.type === 'swap'">
               <tr>
-                <td class="px-4 py-2.5 font-medium text-slate-700">{{ confirm.suggestion.faculty_a_name }}</td>
-                <td class="px-4 py-2.5 text-center text-slate-500">{{ confirm.suggestion.faculty_a_current_total }} u</td>
-                <td class="px-4 py-2.5 text-center text-slate-400">⇄</td>
-                <td class="px-4 py-2.5 text-center font-semibold" :class="statusTextClass(confirm.suggestion.faculty_a_new_status)">
+                <td class="px-4 py-3 font-medium text-slate-700">{{ confirm.suggestion.faculty_a_name }}</td>
+                <td class="px-4 py-3 text-center text-slate-500">{{ confirm.suggestion.faculty_a_current_total }} u</td>
+                <td class="px-4 py-3 text-center text-slate-400">⇄</td>
+                <td class="px-4 py-3 text-center font-semibold" :class="statusTextClass(confirm.suggestion.faculty_a_new_status)">
                   {{ confirm.suggestion.faculty_a_new_total }} u
                   <span class="ml-1 font-normal text-slate-400">({{ statusLabel(confirm.suggestion.faculty_a_new_status) }})</span>
                 </td>
               </tr>
               <tr>
-                <td class="px-4 py-2.5 font-medium text-slate-700">{{ confirm.suggestion.faculty_b_name }}</td>
-                <td class="px-4 py-2.5 text-center text-slate-500">{{ confirm.suggestion.faculty_b_current_total }} u</td>
-                <td class="px-4 py-2.5 text-center text-slate-400">⇄</td>
-                <td class="px-4 py-2.5 text-center font-semibold" :class="statusTextClass(confirm.suggestion.faculty_b_new_status)">
+                <td class="px-4 py-3 font-medium text-slate-700">{{ confirm.suggestion.faculty_b_name }}</td>
+                <td class="px-4 py-3 text-center text-slate-500">{{ confirm.suggestion.faculty_b_current_total }} u</td>
+                <td class="px-4 py-3 text-center text-slate-400">⇄</td>
+                <td class="px-4 py-3 text-center font-semibold" :class="statusTextClass(confirm.suggestion.faculty_b_new_status)">
                   {{ confirm.suggestion.faculty_b_new_total }} u
                   <span class="ml-1 font-normal text-slate-400">({{ statusLabel(confirm.suggestion.faculty_b_new_status) }})</span>
                 </td>

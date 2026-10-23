@@ -78,7 +78,7 @@ function statusColor(status) {
       </AppTable>
     </div>
 
-    <div v-if="rejecting" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+    <div v-if="rejecting" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
       <div class="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl">
         <h2 class="font-heading mb-3 text-lg font-semibold text-slate-900">Reject update for {{ rejecting.student_name }}</h2>
         <textarea v-model="rejectNotes" rows="3" placeholder="Reason for rejection (required)"

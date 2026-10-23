@@ -179,7 +179,7 @@ const inputClass =
       </div>
 
       <!-- Pillar Modal -->
-      <div v-if="showPillarModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
+      <div v-if="showPillarModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm z-50 p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 class="font-heading text-base font-semibold text-slate-900">
@@ -219,7 +219,7 @@ const inputClass =
       </div>
 
       <!-- Strategy Modal -->
-      <div v-if="showStrategyModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
+      <div v-if="showStrategyModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm z-50 p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 class="font-heading text-base font-semibold text-slate-900">
@@ -262,7 +262,7 @@ const inputClass =
       </div>
 
       <!-- Sub-Strategy Modal -->
-      <div v-if="showSubStrategyModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
+      <div v-if="showSubStrategyModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm z-50 p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-md">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 class="font-heading text-base font-semibold text-slate-900">
@@ -286,7 +286,7 @@ const inputClass =
       </div>
 
       <!-- New Full Entry chain wizard -->
-      <div v-if="showChainWizard" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
+      <div v-if="showChainWizard" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm z-50 p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
             <h2 class="font-heading text-base font-semibold text-slate-900">New Full Entry</h2>

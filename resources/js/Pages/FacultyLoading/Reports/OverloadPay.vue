@@ -53,46 +53,46 @@
         <template #head>
           <tr>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-8">#</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Faculty</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">SG</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Annual Rate</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PHTR</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">OL Units</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hrs/Week</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Weeks</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Pay</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Approved</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Faculty</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">SG</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Annual Rate</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PHTR</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">OL Units</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hrs/Week</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Weeks</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Pay</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Approved</th>
           </tr>
         </template>
 
         <tr v-for="(c, i) in computations" :key="c.id" class="hover:bg-indigo-50/40">
-          <td class="px-4 py-2.5 text-slate-400 text-xs">{{ i + 1 }}</td>
-          <td class="px-4 py-2.5">
+          <td class="px-4 py-3 text-slate-400 text-xs">{{ i + 1 }}</td>
+          <td class="px-4 py-3">
             <p class="font-medium text-slate-800">{{ c.faculty_name }}</p>
             <p v-if="c.position" class="text-xs text-slate-400">{{ c.position }}</p>
           </td>
-          <td class="px-4 py-2.5 text-center text-slate-600">{{ c.salary_grade ?? '—' }}</td>
-          <td class="px-4 py-2.5 text-right text-slate-600 font-mono text-xs">{{ phpFmt(c.annual_rate) }}</td>
-          <td class="px-4 py-2.5 text-right text-success-700 font-mono text-xs">{{ phpFmt(c.phtr) }}</td>
-          <td class="px-4 py-2.5 text-center text-slate-600">{{ c.overload_units }}</td>
-          <td class="px-4 py-2.5 text-center text-slate-600">{{ c.overload_hours }}</td>
-          <td class="px-4 py-2.5 text-center text-slate-600">{{ c.term_weeks }}</td>
-          <td class="px-4 py-2.5 text-right font-semibold text-slate-800">{{ phpFmt(c.total_overload_pay) }}</td>
-          <td class="px-4 py-2.5 text-center">
+          <td class="px-4 py-3 text-center text-slate-600">{{ c.salary_grade ?? '—' }}</td>
+          <td class="px-4 py-3 text-right text-slate-600 font-mono text-xs">{{ phpFmt(c.annual_rate) }}</td>
+          <td class="px-4 py-3 text-right text-success-700 font-mono text-xs">{{ phpFmt(c.phtr) }}</td>
+          <td class="px-4 py-3 text-center text-slate-600">{{ c.overload_units }}</td>
+          <td class="px-4 py-3 text-center text-slate-600">{{ c.overload_hours }}</td>
+          <td class="px-4 py-3 text-center text-slate-600">{{ c.term_weeks }}</td>
+          <td class="px-4 py-3 text-right font-semibold text-slate-800">{{ phpFmt(c.total_overload_pay) }}</td>
+          <td class="px-4 py-3 text-center">
             <AppBadge :color="statusColor(c.status)">{{ statusLabel(c.status) }}</AppBadge>
           </td>
-          <td class="px-4 py-2.5 text-center text-xs text-slate-500">
+          <td class="px-4 py-3 text-center text-xs text-slate-500">
             {{ c.approved_at ?? '—' }}
           </td>
         </tr>
 
         <!-- Grand total row -->
         <tr v-if="computations.length" class="bg-slate-50/80 border-t border-slate-200">
-          <td colspan="8" class="px-4 py-2.5 text-right text-xs font-semibold text-slate-600 uppercase tracking-wide">
+          <td colspan="8" class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wide">
             Grand Total
           </td>
-          <td class="px-4 py-2.5 text-right font-bold text-slate-800">{{ phpFmt(grandTotal) }}</td>
+          <td class="px-4 py-3 text-right font-bold text-slate-800">{{ phpFmt(grandTotal) }}</td>
           <td colspan="2"></td>
         </tr>
 

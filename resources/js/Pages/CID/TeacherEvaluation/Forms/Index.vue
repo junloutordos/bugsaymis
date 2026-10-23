@@ -43,7 +43,7 @@ async function clone() {
       </div>
     </div>
 
-    <div v-if="cloning" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="cloning = null">
+    <div v-if="cloning" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="cloning = null">
       <form class="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="clone">
         <h2 class="font-heading text-lg font-semibold text-slate-900">Clone {{ cloning.version }}</h2>
         <input v-model="version" required maxlength="40" placeholder="New version, e.g. Ver03 Rev0" class="app-input" />

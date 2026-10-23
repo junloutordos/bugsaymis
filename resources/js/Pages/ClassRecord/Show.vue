@@ -1593,16 +1593,16 @@ async function saveQuarterOption() {
                   <tbody class="divide-y divide-slate-100">
                     <tr v-for="(row, rIdx) in assessmentDraft[cat.id]" :key="rIdx"
                       class="hover:bg-slate-50/40">
-                      <td class="px-4 py-2 text-xs font-bold text-slate-500 whitespace-nowrap">
+                      <td class="px-4 py-3 text-xs font-bold text-slate-500 whitespace-nowrap">
                         {{ cat.code }}{{ assessmentDisplayNumber(cat, row) }}
                       </td>
-                      <td class="px-4 py-2">
+                      <td class="px-4 py-3">
                         <input v-model="row.title" type="text"
                           :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
                           :placeholder="`${cat.code}${assessmentDisplayNumber(cat, row)} title…`"
                           class="w-full rounded border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400" />
                       </td>
-                      <td class="px-4 py-2">
+                      <td class="px-4 py-3">
                         <span v-if="isSetupComplianceMode" class="text-xs italic text-slate-400">Checkbox item</span>
                         <select v-else v-model="row.is_graded"
                           :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
@@ -1613,7 +1613,7 @@ async function saveQuarterOption() {
                         </select>
                         <span v-if="isMajorRow(row)" class="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">Major</span>
                       </td>
-                      <td class="px-4 py-2">
+                      <td class="px-4 py-3">
                         <div v-if="row.activity_dates?.length" class="mb-1.5 flex flex-wrap gap-1">
                           <span v-for="(date, dateIndex) in row.activity_dates" :key="date"
                             :class="['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]',
@@ -1636,7 +1636,7 @@ async function saveQuarterOption() {
                         <p class="mt-1 text-[11px] text-slate-400">Choose another date to add it to the same assessment.</p>
                         <p v-if="row._dateWarning" class="text-red-500 text-[11px] mt-1">{{ row._dateWarning }}</p>
                       </td>
-                      <td class="px-4 py-2">
+                      <td class="px-4 py-3">
                         <span v-if="isSetupComplianceMode" class="text-xs italic text-slate-400">Complied / not complied</span>
                         <input v-else-if="row.is_graded" v-model.number="row.max_score" type="number" min="0.01" step="0.5" @wheel="$event.target.blur()"
                           :disabled="isLocked || isReadOnly || !canEditCategory(cat)"

@@ -261,7 +261,7 @@
 
     <!-- Add/Edit Preset Modal -->
     <Teleport to="body">
-      <div v-if="presetModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div v-if="presetModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl mx-4 flex flex-col max-h-[90vh]">
           <div class="px-6 py-4 border-b border-slate-100 shrink-0">
             <h3 class="font-heading text-base font-semibold text-slate-900">
@@ -364,7 +364,7 @@
 
     <!-- Reject Modal -->
     <Teleport to="body">
-      <div v-if="rejectModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div v-if="rejectModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4">
           <div class="px-6 py-4 border-b border-slate-100">
             <h3 class="font-heading text-base font-semibold text-slate-900">Reject Schedule Submission</h3>

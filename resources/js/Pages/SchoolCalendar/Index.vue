@@ -119,11 +119,11 @@ function formatDate(d) {
       <table class="min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Scope</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Hours</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Title</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Scope</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hours</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
             <th class="px-4 py-2.5"></th>
           </tr>
         </thead>
@@ -132,12 +132,12 @@ function formatDate(d) {
             <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">No holidays or suspensions flagged for {{ year }}.</td>
           </tr>
           <tr v-for="event in events" :key="event.id">
-            <td class="px-4 py-2 text-slate-700">{{ formatDate(event.date) }}</td>
-            <td class="px-4 py-2 capitalize">{{ event.event_type }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ event.grade_level ? `Grade ${event.grade_level}` : 'Campus-wide' }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ hours(event) }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ event.title }}</td>
-            <td class="px-4 py-2 text-right">
+            <td class="px-4 py-3 text-slate-700">{{ formatDate(event.date) }}</td>
+            <td class="px-4 py-3 capitalize">{{ event.event_type }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ event.grade_level ? `Grade ${event.grade_level}` : 'Campus-wide' }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ hours(event) }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ event.title }}</td>
+            <td class="px-4 py-3 text-right">
               <button @click="remove(event)" class="text-slate-300 hover:text-red-500">
                 <TrashIcon class="h-4 w-4" />
               </button>
@@ -165,9 +165,9 @@ function formatDate(d) {
       <table class="mt-4 min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Scope</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Reason</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Scope</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
             <th class="px-4 py-2.5"></th>
           </tr>
         </thead>
@@ -176,10 +176,10 @@ function formatDate(d) {
             <td colspan="4" class="px-4 py-6 text-center text-slate-400 text-sm">No activity days for {{ year }}.</td>
           </tr>
           <tr v-for="ex in exemptions" :key="ex.id">
-            <td class="px-4 py-2 text-slate-700">{{ formatDate(ex.date) }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ ex.grade_level ? `Grade ${ex.grade_level}` : 'Campus-wide' }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ ex.reason }}</td>
-            <td class="px-4 py-2 text-right">
+            <td class="px-4 py-3 text-slate-700">{{ formatDate(ex.date) }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ ex.grade_level ? `Grade ${ex.grade_level}` : 'Campus-wide' }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ ex.reason }}</td>
+            <td class="px-4 py-3 text-right">
               <button @click="removeExemption(ex)" class="text-slate-300 hover:text-red-500">
                 <TrashIcon class="h-4 w-4" />
               </button>

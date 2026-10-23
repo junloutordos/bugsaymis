@@ -43,7 +43,7 @@ const STATUS = computed(() => ({ none: 'No remarks', draft: 'Draft', approved: '
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex justify-end bg-slate-900/40" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm" @click.self="emit('close')">
     <aside class="flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-white shadow-2xl">
       <header class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white p-5">
         <div v-if="data">

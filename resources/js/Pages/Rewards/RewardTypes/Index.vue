@@ -102,7 +102,7 @@ function destroy(type) {
         </div>
       </div>
 
-      <div v-if="showModal" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 overflow-y-auto py-8" @click.self="showModal = false">
+      <div v-if="showModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 overflow-y-auto py-8" @click.self="showModal = false">
         <div class="bg-white rounded-lg p-6 w-full max-w-2xl">
           <h2 class="text-lg font-semibold mb-4">{{ editing ? 'Edit' : 'New' }} Award Type</h2>
           <form @submit.prevent="submit" class="space-y-3">

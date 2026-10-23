@@ -97,17 +97,17 @@
           </tr>
           <tr v-for="sub in committee.sub_committees" :key="'sub-' + sub.id"
             class="bg-slate-50/40 hover:bg-slate-50">
-            <td class="px-4 py-2 pl-10 text-slate-600">
+            <td class="px-4 py-3 pl-10 text-slate-600">
               <span class="text-slate-400 mr-1">└</span>
               {{ sub.name }}
               <span class="ml-1 text-xs italic text-slate-400">Sub-committee</span>
             </td>
-            <td class="px-4 py-2"></td>
-            <td class="px-4 py-2 text-slate-600 text-xs">{{ sub.head?.name ?? "—" }}</td>
-            <td class="px-4 py-2 text-slate-600 text-xs">{{ sub.active_assignment_count ?? 0 }}</td>
-            <td class="px-4 py-2 text-slate-400 text-xs">—</td>
-            <td class="px-4 py-2 text-slate-400 text-xs">—</td>
-            <td class="px-4 py-2 text-center">
+            <td class="px-4 py-3"></td>
+            <td class="px-4 py-3 text-slate-600 text-xs">{{ sub.head?.name ?? "—" }}</td>
+            <td class="px-4 py-3 text-slate-600 text-xs">{{ sub.active_assignment_count ?? 0 }}</td>
+            <td class="px-4 py-3 text-slate-400 text-xs">—</td>
+            <td class="px-4 py-3 text-slate-400 text-xs">—</td>
+            <td class="px-4 py-3 text-center">
               <Link :href="route('pm-committees.show', sub.id) + '?tab=board'"
                 class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors mx-auto" title="View Task Board">
                 <ArrowRightIcon class="w-4 h-4" />

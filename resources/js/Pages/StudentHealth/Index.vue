@@ -59,10 +59,10 @@ const displayed = computed(() => {
             <AppTable :is-empty="displayed.length === 0" :skeleton-cols="5">
                 <template #head>
                     <tr>
-                        <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
                         <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden sm:table-cell">Barcode</th>
                         <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Batch</th>
-                        <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Records</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Records</th>
                         <th class="px-4 py-3"></th>
                     </tr>
                 </template>

@@ -145,7 +145,7 @@ async function confirmExcuse() {
       <button :disabled="page === totalPages" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40" @click="page++">Next</button>
     </div>
 
-    <div v-if="excusing" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="excusing = null">
+    <div v-if="excusing" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="excusing = null">
       <form class="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="confirmExcuse">
         <h2 class="text-lg font-semibold text-slate-900">Excuse evaluation</h2>
         <p class="text-sm text-slate-600">Excused evaluations count as done (e.g. absent, withdrawn, exempt).</p>

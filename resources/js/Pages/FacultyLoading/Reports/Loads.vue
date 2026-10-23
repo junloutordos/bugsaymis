@@ -71,41 +71,41 @@
         <template #head>
           <tr>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-8">#</th>
-            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Faculty</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">SG</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teaching</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Research</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Admin</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Co-Curr.</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Cmte.</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total</th>
-            <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Overload</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">OL Approved</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Faculty</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">SG</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teaching</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Research</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Admin</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Co-Curr.</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Cmte.</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Overload</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">OL Approved</th>
           </tr>
         </template>
 
         <tr v-for="(l, i) in loads" :key="l.id" class="hover:bg-indigo-50/40">
-          <td class="px-4 py-2.5 text-slate-400 text-xs">{{ i + 1 }}</td>
-          <td class="px-4 py-2.5">
+          <td class="px-4 py-3 text-slate-400 text-xs">{{ i + 1 }}</td>
+          <td class="px-4 py-3">
             <p class="font-medium text-slate-800">{{ l.faculty_name }}</p>
             <p v-if="l.position" class="text-xs text-slate-400">{{ l.position }}</p>
           </td>
-          <td class="px-4 py-2.5 text-center text-slate-600">{{ l.salary_grade ?? '—' }}</td>
-          <td class="px-4 py-2.5 text-right text-slate-600">{{ l.teaching_units }}</td>
-          <td class="px-4 py-2.5 text-right text-slate-600">{{ l.research_units }}</td>
-          <td class="px-4 py-2.5 text-right text-slate-600">{{ l.admin_units }}</td>
-          <td class="px-4 py-2.5 text-right text-slate-600">{{ l.cocurricular_units }}</td>
-          <td class="px-4 py-2.5 text-right text-slate-600">{{ l.committee_units }}</td>
-          <td class="px-4 py-2.5 text-right font-semibold text-slate-800">{{ l.total_units }}</td>
-          <td class="px-4 py-2.5 text-right">
+          <td class="px-4 py-3 text-center text-slate-600">{{ l.salary_grade ?? '—' }}</td>
+          <td class="px-4 py-3 text-right text-slate-600">{{ l.teaching_units }}</td>
+          <td class="px-4 py-3 text-right text-slate-600">{{ l.research_units }}</td>
+          <td class="px-4 py-3 text-right text-slate-600">{{ l.admin_units }}</td>
+          <td class="px-4 py-3 text-right text-slate-600">{{ l.cocurricular_units }}</td>
+          <td class="px-4 py-3 text-right text-slate-600">{{ l.committee_units }}</td>
+          <td class="px-4 py-3 text-right font-semibold text-slate-800">{{ l.total_units }}</td>
+          <td class="px-4 py-3 text-right">
             <span v-if="l.overload_units > 0" class="text-danger-600 font-medium">+{{ l.overload_units }}</span>
             <span v-else class="text-slate-300">—</span>
           </td>
-          <td class="px-4 py-2.5 text-center">
+          <td class="px-4 py-3 text-center">
             <AppBadge :color="statusColor(l.load_status)">{{ statusLabel(l.load_status) }}</AppBadge>
           </td>
-          <td class="px-4 py-2.5 text-center">
+          <td class="px-4 py-3 text-center">
             <span v-if="l.load_status === 'overload'">
               <CheckCircleIcon v-if="l.overload_approved" class="h-4 w-4 text-success-500 mx-auto" />
               <span v-else class="text-xs text-warning-500 font-medium">Pending</span>

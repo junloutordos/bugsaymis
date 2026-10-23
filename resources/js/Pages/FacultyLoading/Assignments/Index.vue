@@ -363,7 +363,7 @@
             <tbody class="divide-y divide-slate-50">
               <tr v-for="group in groupedAssignments(p.assignments)" :key="group.subject_id" class="hover:bg-slate-50">
                 <!-- Checkbox — selects/deselects all sections for this subject -->
-                <td class="px-4 py-2">
+                <td class="px-4 py-3">
                   <input type="checkbox"
                     :checked="isGroupSelected(p.faculty_id, group)"
                     @change="toggleGroup(p.faculty_id, group, $event.target.checked)"

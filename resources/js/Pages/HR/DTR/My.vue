@@ -278,8 +278,8 @@
           </template>
 
               <tr v-for="r in records" :key="r.id" :class="r.is_advance ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-indigo-50/40'">
-                <td class="px-4 py-2.5 text-slate-700 whitespace-nowrap text-xs">{{ toDateStr(r.work_date) }}</td>
-                <td class="px-4 py-2.5 text-slate-500 text-xs font-medium">{{ getDayName(r.work_date) }}</td>
+                <td class="px-4 py-3 text-slate-700 whitespace-nowrap text-xs">{{ toDateStr(r.work_date) }}</td>
+                <td class="px-4 py-3 text-slate-500 text-xs font-medium">{{ getDayName(r.work_date) }}</td>
                 <template v-if="r.is_advance">
                   <td v-for="pf in ['penned_time_in_am','penned_time_out_am','penned_time_in_pm','penned_time_out_pm']" :key="pf" class="px-2 py-1.5">
                     <input v-model="advancePennedForm[pf]" type="time"
@@ -288,37 +288,37 @@
                 </template>
                 <template v-else>
                   <!-- AM In -->
-                  <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_in_am')">
+                  <td class="px-4 py-3 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_in_am')">
                     {{ tableCellText(r, 'time_in_am') }}
                   </td>
                   <!-- AM Out -->
-                  <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_out_am')">
+                  <td class="px-4 py-3 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_out_am')">
                     {{ tableCellText(r, 'time_out_am') }}
                   </td>
                   <!-- PM In -->
-                  <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_in_pm')">
+                  <td class="px-4 py-3 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_in_pm')">
                     {{ tableCellText(r, 'time_in_pm') }}
                   </td>
                   <!-- PM Out -->
-                  <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_out_pm')">
+                  <td class="px-4 py-3 font-mono text-xs whitespace-nowrap" :class="tableCellClass(r, 'time_out_pm')">
                     {{ tableCellText(r, 'time_out_pm') }}
                   </td>
                 </template>
-                <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-indigo-400">{{ fmtTime(r.scheduled_time_in) || '–' }}</td>
-                <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-indigo-400">{{ fmtTime(r.scheduled_time_out) || '–' }}</td>
-                <td class="px-4 py-2.5 text-right text-slate-700 text-xs tabular-nums">{{ r.hours_worked > 0 ? r.hours_worked : '—' }}</td>
-                <td class="px-4 py-2.5 text-right text-xs tabular-nums" :class="r.late_minutes > 0 ? 'text-amber-600 font-semibold' : 'text-slate-300'">
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap text-indigo-400">{{ fmtTime(r.scheduled_time_in) || '–' }}</td>
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap text-indigo-400">{{ fmtTime(r.scheduled_time_out) || '–' }}</td>
+                <td class="px-4 py-3 text-right text-slate-700 text-xs tabular-nums">{{ r.hours_worked > 0 ? r.hours_worked : '—' }}</td>
+                <td class="px-4 py-3 text-right text-xs tabular-nums" :class="r.late_minutes > 0 ? 'text-amber-600 font-semibold' : 'text-slate-300'">
                   <span v-if="!r.schedule_name" class="cursor-help text-slate-200" title="No schedule">n/a</span>
                   <span v-else>{{ fmtMinutes(r.late_minutes) }}</span>
                 </td>
-                <td class="px-4 py-2.5 text-right text-xs tabular-nums" :class="r.undertime_minutes > 0 ? 'text-orange-600 font-semibold' : 'text-slate-300'">
+                <td class="px-4 py-3 text-right text-xs tabular-nums" :class="r.undertime_minutes > 0 ? 'text-orange-600 font-semibold' : 'text-slate-300'">
                   <span v-if="!r.schedule_name" class="cursor-help text-slate-200" title="No schedule">n/a</span>
                   <span v-else>{{ fmtMinutes(r.undertime_minutes) }}</span>
                 </td>
-                <td class="px-4 py-2.5 text-right text-xs tabular-nums" :class="r.overtime_minutes > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-300'">
+                <td class="px-4 py-3 text-right text-xs tabular-nums" :class="r.overtime_minutes > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-300'">
                   {{ fmtMinutes(r.overtime_minutes) }}
                 </td>
-                <td class="px-4 py-2.5">
+                <td class="px-4 py-3">
                   <div class="flex items-center gap-1 flex-wrap">
                     <!-- Main status badge — hidden when a specific badge below replaces it -->
                     <AppBadge v-if="r.attendance_status !== 'on_leave' && !r.is_travel && !gatepassByDate[toDateStr(r.work_date)]"
@@ -355,7 +355,7 @@
                           title="Advance entry — cut-off date, pending biometric confirmation">Advance</span>
                   </div>
                 </td>
-                <td class="px-4 py-2.5">
+                <td class="px-4 py-3">
                   <template v-if="r.is_advance">
                     <button @click="saveAdvancePenned(r)" :disabled="advancePennedForm.processing"
                       class="text-xs bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded font-medium disabled:opacity-50 whitespace-nowrap">

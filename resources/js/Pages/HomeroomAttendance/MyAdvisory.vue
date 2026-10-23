@@ -46,25 +46,25 @@ function viewStudent(student) {
       <table class="min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">LRN</th>
-            <th class="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">Sex</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Birthday</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">LRN</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sex</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Birthday</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-for="student in activeGroup?.students ?? []" :key="student.student_id"
             class="cursor-pointer hover:bg-slate-50" @click="viewStudent(student)">
-            <td class="px-4 py-2 text-slate-700">
+            <td class="px-4 py-3 text-slate-700">
               <div class="flex items-center gap-2.5">
                 <img v-if="student.photo_url" :src="student.photo_url" class="h-8 w-8 rounded-full object-cover ring-1 ring-slate-200" />
                 <UserCircleIcon v-else class="h-8 w-8 text-slate-300" />
                 {{ student.name }}
               </div>
             </td>
-            <td class="px-4 py-2 text-slate-500">{{ student.lrn ?? '—' }}</td>
-            <td class="px-4 py-2 text-center text-slate-500">{{ student.sex ?? '—' }}</td>
-            <td class="px-4 py-2 text-slate-500">{{ student.birthday ?? '—' }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ student.lrn ?? '—' }}</td>
+            <td class="px-4 py-3 text-center text-slate-500">{{ student.sex ?? '—' }}</td>
+            <td class="px-4 py-3 text-slate-500">{{ student.birthday ?? '—' }}</td>
           </tr>
           <tr v-if="!activeGroup?.students?.length">
             <td colspan="4" class="px-4 py-6 text-center text-sm text-slate-400">No students enrolled in this section yet.</td>

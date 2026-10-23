@@ -451,12 +451,12 @@ function fmtDateTime(d) {
             </tr>
           </template>
           <tr v-for="r in recentRequests" :key="r.id" class="hover:bg-indigo-50/40">
-            <td class="px-4 py-2.5 text-xs font-mono text-slate-600">{{ r.itjr_no }}</td>
-            <td class="px-4 py-2.5 text-slate-700 max-w-xs truncate">{{ r.title }}</td>
-            <td class="px-4 py-2.5 text-slate-500 text-xs">{{ r.category }}</td>
-            <td class="px-4 py-2.5 text-slate-500 text-xs">{{ r.user?.name ?? '—' }}</td>
-            <td class="px-4 py-2.5 text-slate-500 text-xs whitespace-nowrap">{{ fmtDate(r.created_at) }}</td>
-            <td class="px-4 py-2.5">
+            <td class="px-4 py-3 text-xs font-mono text-slate-600">{{ r.itjr_no }}</td>
+            <td class="px-4 py-3 text-slate-700 max-w-xs truncate">{{ r.title }}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs">{{ r.category }}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs">{{ r.user?.name ?? '—' }}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs whitespace-nowrap">{{ fmtDate(r.created_at) }}</td>
+            <td class="px-4 py-3">
               <AppBadge :color="statusBadge(r.status)" class="whitespace-nowrap">{{ statusShort(r.status) }}</AppBadge>
             </td>
           </tr>

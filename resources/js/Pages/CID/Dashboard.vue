@@ -516,7 +516,7 @@ const donutChartOptions = {
     </div>
 
     <!-- ── Create / Edit Modal (CID activities only) ─────────────────────── -->
-    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
       <div class="bg-white rounded-xl shadow-xl w-full max-w-lg">
         <div class="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100">
           <h2 class="font-heading text-base font-semibold text-slate-900">

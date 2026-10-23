@@ -202,16 +202,16 @@
               </tr>
 
               <tr v-if="filteredSummaries.length" class="bg-slate-50 border-t-2 border-slate-200">
-                <td colspan="2" class="px-4 py-2 text-xs font-semibold text-slate-500 uppercase">Totals</td>
-                <td class="px-4 py-2 text-center text-xs font-bold text-emerald-700">{{ sumCol('present_count') }}</td>
-                <td class="px-4 py-2 text-center text-xs font-bold text-red-600">{{ sumCol('absent_count') }}</td>
-                <td class="px-4 py-2 text-center text-xs font-bold text-amber-700">{{ sumCol('half_day_count') }}</td>
-                <td class="px-4 py-2 text-center text-xs font-bold text-blue-600">{{ sumCol('on_leave_count') }}</td>
-                <td class="px-4 py-2 text-center text-xs font-bold text-purple-600">{{ sumCol('holiday_count') }}</td>
-                <td class="px-4 py-2 text-right text-xs font-bold text-slate-700">{{ sumCol('total_hours') }}</td>
-                <td class="px-4 py-2 text-right text-xs font-bold text-amber-600">{{ sumCol('total_late') > 0 ? fmtMin(sumCol('total_late')) : '—' }}</td>
-                <td class="px-4 py-2 text-right text-xs font-bold text-orange-600">{{ sumCol('total_ut') > 0 ? fmtMin(sumCol('total_ut')) : '—' }}</td>
-                <td class="px-4 py-2 text-right text-xs font-bold text-emerald-600">{{ sumCol('total_ot') > 0 ? fmtMin(sumCol('total_ot')) : '—' }}</td>
+                <td colspan="2" class="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Totals</td>
+                <td class="px-4 py-3 text-center text-xs font-bold text-emerald-700">{{ sumCol('present_count') }}</td>
+                <td class="px-4 py-3 text-center text-xs font-bold text-red-600">{{ sumCol('absent_count') }}</td>
+                <td class="px-4 py-3 text-center text-xs font-bold text-amber-700">{{ sumCol('half_day_count') }}</td>
+                <td class="px-4 py-3 text-center text-xs font-bold text-blue-600">{{ sumCol('on_leave_count') }}</td>
+                <td class="px-4 py-3 text-center text-xs font-bold text-purple-600">{{ sumCol('holiday_count') }}</td>
+                <td class="px-4 py-3 text-right text-xs font-bold text-slate-700">{{ sumCol('total_hours') }}</td>
+                <td class="px-4 py-3 text-right text-xs font-bold text-amber-600">{{ sumCol('total_late') > 0 ? fmtMin(sumCol('total_late')) : '—' }}</td>
+                <td class="px-4 py-3 text-right text-xs font-bold text-orange-600">{{ sumCol('total_ut') > 0 ? fmtMin(sumCol('total_ut')) : '—' }}</td>
+                <td class="px-4 py-3 text-right text-xs font-bold text-emerald-600">{{ sumCol('total_ot') > 0 ? fmtMin(sumCol('total_ot')) : '—' }}</td>
                 <td></td>
               </tr>
 

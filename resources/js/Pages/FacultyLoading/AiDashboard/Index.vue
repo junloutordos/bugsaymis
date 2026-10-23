@@ -268,30 +268,30 @@ function jobStatusClass(status) {
         <AppTable :card="false" :is-empty="!recentJobs.length" :skeleton-cols="6">
           <template #head>
             <tr>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Term</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Run at</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Slots</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Conflicts</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fitness</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Term</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Run at</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Slots</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Conflicts</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fitness</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             </tr>
           </template>
 
           <tr v-for="job in recentJobs" :key="job.id" class="hover:bg-slate-50/50">
-            <td class="px-4 py-2.5 text-slate-700">{{ job.academic_term_label }}</td>
-            <td class="px-4 py-2.5 text-xs text-slate-500">
+            <td class="px-4 py-3 text-slate-700">{{ job.academic_term_label }}</td>
+            <td class="px-4 py-3 text-xs text-slate-500">
               {{ fmtDateTime(job.created_at) }}
               <span class="text-slate-400"> · {{ job.created_by_name }}</span>
             </td>
-            <td class="px-4 py-2.5 text-center text-slate-600">{{ job.schedules_generated }}</td>
-            <td class="px-4 py-2.5 text-center">
+            <td class="px-4 py-3 text-center text-slate-600">{{ job.schedules_generated }}</td>
+            <td class="px-4 py-3 text-center">
               <span :class="job.hard_conflicts === 0 ? 'text-success-600' : 'text-danger-600'"
                 class="font-semibold text-xs">{{ job.hard_conflicts }}</span>
             </td>
-            <td class="px-4 py-2.5 text-center text-xs text-slate-500 tabular-nums">
+            <td class="px-4 py-3 text-center text-xs text-slate-500 tabular-nums">
               {{ job.fitness_score?.toLocaleString() ?? '—' }}
             </td>
-            <td class="px-4 py-2.5 text-center">
+            <td class="px-4 py-3 text-center">
               <AppBadge :color="jobStatusClass(job.status)">{{ job.status }}</AppBadge>
             </td>
           </tr>

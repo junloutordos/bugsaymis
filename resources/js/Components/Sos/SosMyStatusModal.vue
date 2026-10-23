@@ -62,7 +62,7 @@ defineExpose({ open })
     SOS: {{ status?.status ?? '...' }}
   </div>
 
-  <div v-else-if="visible" class="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 px-4 pt-20">
+  <div v-else-if="visible" class="fixed inset-0 z-[60] flex items-start justify-center bg-slate-900/50 backdrop-blur-sm px-4 pt-20">
     <div class="w-full max-w-md rounded-xl border-2 border-red-600 bg-white p-6 shadow-2xl">
       <h2 class="text-lg font-semibold text-red-700">Your SOS Alert</h2>
       <p class="mt-2 text-sm text-slate-700">

@@ -135,15 +135,15 @@
             <AppTable :card="false" :is-empty="saln.children.length === 0">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name of Child</th>
+                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name of Child</th>
                   <th class="px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">Age</th>
                   <th v-if="saln.is_editable" class="px-4 py-2 w-20"></th>
                 </tr>
               </template>
               <tr v-for="c in saln.children" :key="c.id" class="group">
-                <td class="px-4 py-2.5 font-medium text-slate-800">{{ c.name }}</td>
-                <td class="px-4 py-2.5 text-center text-slate-600">{{ c.age }}</td>
-                <td v-if="saln.is_editable" class="px-4 py-2.5 text-right">
+                <td class="px-4 py-3 font-medium text-slate-800">{{ c.name }}</td>
+                <td class="px-4 py-3 text-center text-slate-600">{{ c.age }}</td>
+                <td v-if="saln.is_editable" class="px-4 py-3 text-right">
                   <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 justify-end">
                     <AppIconButton label="Edit" size="sm" @click="openEditChild(c)"><PencilIcon class="h-4 w-4" /></AppIconButton>
                     <AppIconButton label="Delete" variant="danger" size="sm" @click="deleteChild(c.id)"><TrashIcon class="h-4 w-4" /></AppIconButton>

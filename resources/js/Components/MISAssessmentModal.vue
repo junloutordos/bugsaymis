@@ -175,7 +175,7 @@ const isHardware = computed(() =>
   <Teleport to="body">
     <div
       v-if="show"
-      class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4"
+      class="fixed inset-0 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm z-50 p-4"
       @mousedown.self="close"
     >
       <div class="bg-white w-full max-w-2xl rounded-xl shadow-xl max-h-[90vh] overflow-y-auto">
