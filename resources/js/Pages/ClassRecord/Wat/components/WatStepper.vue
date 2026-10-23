@@ -31,16 +31,15 @@ const progress = computed(() => {
     <!-- rail -->
     <span class="pointer-events-none absolute top-5 hidden h-0.5 rounded-full bg-slate-200 sm:block"
       :style="{ left: `calc(100% / ${steps.length * 2})`, right: `calc(100% / ${steps.length * 2})` }">
-      <span class="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-500 transition-all duration-700 ease-out" :style="{ width: progress + '%' }" />
+      <span class="block h-full rounded-full bg-emerald-500 transition-all duration-700 ease-out" :style="{ width: progress + '%' }" />
     </span>
 
-    <li v-for="s in steps" :key="s.key" class="relative flex flex-col items-center text-center">
+    <li v-for="s in steps" :key="s.key" class="relative flex min-w-0 flex-col items-center text-center">
       <!-- node -->
       <span class="relative z-10 flex h-10 w-10 items-center justify-center">
-        <span v-if="s.state === 'current'" class="absolute inset-0 animate-ping rounded-full bg-indigo-400/30" />
         <span :class="['relative flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white transition-all',
-          s.state === 'done' && 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md shadow-emerald-500/30',
-          s.state === 'current' && 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/40',
+          s.state === 'done' && 'bg-emerald-500 text-white',
+          s.state === 'current' && 'bg-indigo-600 text-white',
           s.state === 'pending' && 'bg-slate-100 text-slate-400',
           s.state === 'skipped' && 'border border-dashed border-slate-300 bg-white text-slate-300']">
           <CheckIcon v-if="s.state === 'done'" class="h-5 w-5" />
@@ -49,9 +48,9 @@ const progress = computed(() => {
         </span>
       </span>
 
-      <div class="mt-2.5 min-w-0 px-1">
+      <div class="mt-2.5 w-full min-w-0 px-1">
         <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{{ s.label }}</p>
-        <p :class="['mt-0.5 truncate text-sm font-semibold', s.state === 'skipped' ? 'text-slate-400' : 'text-slate-800']">
+        <p :class="['mt-0.5 break-words text-sm font-semibold leading-snug', s.state === 'skipped' ? 'text-slate-400' : 'text-slate-800']">
           {{ s.name || (s.state === 'skipped' ? 'Not required' : 'Unassigned') }}
         </p>
         <p class="text-[11px] leading-snug text-slate-500">{{ s.position }}</p>
