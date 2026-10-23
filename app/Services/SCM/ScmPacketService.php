@@ -3,6 +3,7 @@
 namespace App\Services\SCM;
 
 use App\Jobs\NotifyScmGradesReleasedJob;
+use App\Models\SCM\ScmFormIntervention;
 use App\Models\SCM\ScmPacket;
 use App\Services\AuditLogger;
 use App\Services\SCM\Documents\AcademicDocuments;
@@ -50,6 +51,13 @@ class ScmPacketService
             $narratives["{$n->student_id}|{$n->kind}|{$n->subject_key}"] = $n->fields;
         }
 
+        $interventions = [];
+        foreach (ScmFormIntervention::where('packet_id', $packet->id)->whereIn('student_id', $rosterIds)->orderBy('sort')->orderBy('id')->get() as $i) {
+            $interventions["{$i->student_id}|{$i->subject_key}"][] = [
+                'date' => $i->intervention_date?->toDateString(), 'intervention' => $i->intervention, 'remarks' => (string) $i->remarks,
+            ];
+        }
+
         $ratings = [];
         foreach ($packet->characterRatings()->whereIn('student_id', $rosterIds)->get() as $r) {
             $ratings[$r->student_id][$r->trait] ??= array_fill(0, 7, null);
@@ -71,6 +79,8 @@ class ScmPacketService
             'smct_gwa_summary' => $this->academic->smctGwaSummary($data, $rules, $narratives),
             'anecdotal_report' => $this->behavior->anecdotalReport($data, $rules, $narratives),
             'academic_behavior_summary' => $this->behavior->academicBehaviorSummary($data),
+            // Not in ScmDocuments::ORDER: it has its own PDF layout (the CID form) and is reached through the forms route.
+            'academic_performance_form' => $this->academic->academicPerformanceForms($data, $rules, $narratives, $interventions),
             'character_rating' => $this->behavior->characterRating($data, $ratings, $teacherRatings, (int) $rules->get('character_min_raters')),
         ];
 

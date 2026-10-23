@@ -3,6 +3,7 @@
 use App\Http\Controllers\SCM\AdjustmentController;
 use App\Http\Controllers\SCM\CharacterRatingController;
 use App\Http\Controllers\SCM\ExportController;
+use App\Http\Controllers\SCM\FormInterventionController;
 use App\Http\Controllers\SCM\NarrativeController;
 use App\Http\Controllers\SCM\PacketController;
 use App\Http\Controllers\SCM\SettingsController;
@@ -58,6 +59,8 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
 
     Route::put('/packets/{packet}/narratives', [NarrativeController::class, 'upsert'])
         ->middleware('permission:scm.packet.edit')->name('packets.narratives.upsert');
+    Route::put('/packets/{packet}/form-interventions', [FormInterventionController::class, 'upsert'])
+        ->middleware('permission:scm.packet.edit')->name('packets.form-interventions.upsert');
 
     Route::middleware('permission:scm.character.edit')->group(function () {
         Route::put('/packets/{packet}/character-ratings', [CharacterRatingController::class, 'upsert'])->name('packets.ratings.upsert');
@@ -68,6 +71,7 @@ Route::middleware(['auth'])->prefix('scm')->name('scm.')->group(function () {
     Route::middleware('permission:scm.packet.view|scm.packet.view-all')->group(function () {
         Route::get('/packets/{packet}/pdf/{docKey?}', [ExportController::class, 'pdf'])
             ->where('docKey', implode('|', ScmDocuments::ORDER))->name('packets.pdf');
+        Route::get('/packets/{packet}/forms/pdf', [ExportController::class, 'forms'])->name('packets.forms.pdf');
         Route::get('/packets/{packet}/xlsx', [ExportController::class, 'xlsx'])->name('packets.xlsx');
     });
 });
