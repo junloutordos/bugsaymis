@@ -41,8 +41,7 @@ async function remindTeachers() {
   }
 }
 const isTeacher = (sid, code) => sources[sid]?.[code] === 'teachers'
-const summaries = reactive({})
-const overrides = reactive({})    // student -> { rating, memo_ref, reason } | null — the adviser's overall rating
+const summaries = reactive({})    // student -> { traits: { A: mode, … } } — the mode of each trait's ratings
 const state = reactive({})
 const timers = {}
 const error = reactive({ message: '' })
@@ -54,8 +53,7 @@ function load() {
     extras[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].extra ?? 0]))
     byLabel[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].by ?? []]))
     cellMeta[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].cells ?? []]))
-    summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])), summary: r.summary }
-    overrides[r.student_id] = r.override ?? null
+    summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])) }
   }
 }
 load()
@@ -80,7 +78,7 @@ async function save(sid) {
       // teacher-sourced traits are read-only here — never copy them into the manual grid
       ratings: Object.fromEntries(Object.entries(grid[sid]).filter(([code]) => !isTeacher(sid, code))),
     })
-    summaries[sid] = { traits: Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, v.mode])), summary: data.summary }
+    summaries[sid] = { traits: Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, v.mode])) }
     state[sid] = 'saved'
     error.message = ''
   } catch (e) {
@@ -105,34 +103,12 @@ async function fillVG(ids) {
     await axios.post(route('scm.packets.ratings.fill', props.packetId), { rating: 'VG', student_ids: ids })
     for (const sid of ids) {
       for (const t of props.doc.traits) grid[sid][t.code] = Array(7).fill('VG')
-      summaries[sid] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, 'VG'])), summary: { E: 0, VG: 7, NI: 0, mode: overrides[sid]?.rating ?? 'VG' } }
+      summaries[sid] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, 'VG'])) }
       state[sid] = 'saved'
     }
     error.message = ''
   } catch (e) {
     error.message = e.response?.data?.message || 'Could not fill the ratings. Try again.'
-  }
-}
-// ---- overall-rating override (e.g. a Discipline Office memo for a behavioral case) ----------------
-const ovr = reactive({ open: false, sid: null, name: '', rating: 'NI', memo: '', reason: '', busy: false, error: '' })
-function openOverride(p) {
-  const cur = overrides[p.student_id]
-  Object.assign(ovr, { open: true, sid: p.student_id, name: p.name, rating: cur?.rating ?? 'NI', memo: cur?.memo_ref ?? '', reason: cur?.reason ?? '', busy: false, error: '' })
-}
-async function saveOverride(reset = false) {
-  ovr.busy = true
-  ovr.error = ''
-  try {
-    await axios.put(route('scm.packets.ratings.overall', props.packetId), {
-      student_id: ovr.sid, rating: reset ? null : ovr.rating, memo_ref: reset ? null : ovr.memo, reason: reset ? null : ovr.reason,
-    })
-    ovr.open = false
-    router.reload({ preserveScroll: true })
-  } catch (e) {
-    const errs = e.response?.data?.errors
-    ovr.error = errs ? Object.values(errs).flat()[0] : e.response?.data?.message || 'Could not save the override.'
-  } finally {
-    ovr.busy = false
   }
 }
 // ---- teacher-cell override: change a teacher's rating, or fill a blank on their behalf -------------
@@ -211,15 +187,21 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
         <thead class="border-b border-slate-200 bg-slate-50">
           <tr>
             <th class="sticky left-0 z-10 min-w-[11rem] bg-slate-50 px-3 py-2 text-left font-semibold uppercase tracking-wide text-slate-500">Name</th>
-            <th v-for="t in doc.traits" :key="t.code" colspan="8" class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" :title="t.name">{{ t.code }} · {{ t.name }}</th>
-            <th class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" colspan="4">Summary</th>
+            <th v-for="t in doc.traits" :key="t.code" colspan="7" class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" :title="t.name">{{ t.code }} · {{ t.name }}</th>
+            <th class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" :colspan="doc.traits.length">Mode</th>
             <th class="w-24 px-2 py-2" />
+          </tr>
+          <tr class="border-t border-slate-200 bg-slate-50 text-[11px] text-slate-500">
+            <th class="sticky left-0 z-10 bg-slate-50" />
+            <th :colspan="doc.traits.length * 7" />
+            <th v-for="(t, k) in doc.traits" :key="t.code" class="px-2 font-semibold text-slate-600" :class="k === 0 ? 'border-l border-slate-200' : ''" :title="t.name">{{ t.code }}</th>
+            <th class="w-24 px-2" />
           </tr>
         </thead>
         <tbody>
           <template v-for="(p, idx) in people" :key="p.student_id">
             <tr v-if="idx === 0 || people[idx - 1].sex !== p.sex" class="bg-slate-100">
-              <td :colspan="1 + 8 * 7 + 4 + 1" class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{{ p.sex === 'M' ? 'Male' : 'Female' }}</td>
+              <td :colspan="1 + 7 * 7 + 7 + 1" class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{{ p.sex === 'M' ? 'Male' : 'Female' }}</td>
             </tr>
             <tr class="border-t border-slate-100">
               <td class="sticky left-0 z-10 bg-white px-3 py-1.5 font-medium text-slate-800">{{ p.name }}</td>
@@ -234,21 +216,10 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
                     :disabled="isTeacher(p.student_id, t.code) ? !overridable : !editable"
                     @click="isTeacher(p.student_id, t.code) ? openCell(p, t, i - 1) : cycle(p.student_id, t.code, i - 1)">{{ grid[p.student_id][t.code][i - 1] || '·' }}<span v-if="cellMeta[p.student_id][t.code][i - 1]?.override" class="text-amber-600">*</span></button>
                 </td>
-                <td class="px-1 text-center font-semibold text-slate-700">
-                  {{ summaries[p.student_id].traits[t.code] || '' }}
-                  <span v-if="extras[p.student_id][t.code]" class="block text-[9px] font-normal text-slate-400" :title="`${extras[p.student_id][t.code]} more teacher(s) counted in the mode`">+{{ extras[p.student_id][t.code] }}</span>
-                </td>
               </template>
-              <td class="border-l border-slate-200 px-1 text-center">{{ summaries[p.student_id].summary.E }}</td>
-              <td class="px-1 text-center">{{ summaries[p.student_id].summary.VG }}</td>
-              <td class="px-1 text-center">{{ summaries[p.student_id].summary.NI }}</td>
-              <td class="px-2 text-center font-semibold text-slate-800 whitespace-nowrap">
-                <span :title="overrides[p.student_id] ? `Set by the adviser per ${overrides[p.student_id].memo_ref}: ${overrides[p.student_id].reason}` : ''">
-                  {{ summaries[p.student_id].summary.mode || '' }}<span v-if="overrides[p.student_id]" class="text-amber-600">*</span>
-                </span>
-                <button v-if="overridable" type="button" class="ml-1 text-[10px] font-normal text-indigo-600 hover:underline" @click="openOverride(p)">
-                  {{ overrides[p.student_id] ? 'edit' : 'override' }}
-                </button>
+              <td v-for="(t, k) in doc.traits" :key="t.code" class="px-2 text-center font-semibold text-slate-700" :class="k === 0 ? 'border-l border-slate-200' : ''">
+                {{ summaries[p.student_id].traits[t.code] || '' }}
+                <span v-if="extras[p.student_id][t.code]" class="block text-[9px] font-normal text-slate-400" :title="`${extras[p.student_id][t.code]} more teacher(s) counted in the mode`">+{{ extras[p.student_id][t.code] }}</span>
               </td>
               <td class="px-2 text-right">
                 <span v-if="state[p.student_id]" class="mr-2" :class="state[p.student_id] === 'error' ? 'text-red-600' : 'text-slate-400'">{{ stateLabel[state[p.student_id]] }}</span>
@@ -259,41 +230,9 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
         </tbody>
       </table>
     </div>
-    <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. The overall rating is the most frequent rating (ties resolve E, then VG, then NI).
+    <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. Each trait's mode is its most frequent rating (ties resolve E, then VG, then NI).
       Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who). The adviser can change one, or fill a blank on a teacher's behalf, with a reason; the teacher's own rating is never altered and a changed cell is outlined in amber with an asterisk. Manual cells are only used for traits no teacher has rated.</p>
 
-    <div v-if="ovr.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="ovr.open = false">
-      <div class="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">
-        <h3 class="text-sm font-semibold text-slate-800">Override overall rating — {{ ovr.name }}</h3>
-        <p class="text-xs text-slate-500">Use only when the overall rating must differ from the computed one, for example per a Discipline Office memo. It is recorded, shown on the packet with an asterisk, and listed under Adjustments.</p>
-        <div>
-          <label class="mb-1 block text-xs font-medium text-slate-600">Overall rating</label>
-          <div class="flex gap-4 text-sm">
-            <label v-for="r in ['E', 'VG', 'NI']" :key="r" class="flex items-center gap-1.5"><input v-model="ovr.rating" type="radio" :value="r" /> {{ r }}</label>
-          </div>
-        </div>
-        <div>
-          <label class="mb-1 block text-xs font-medium text-slate-600">Memo number <span class="text-red-500">*</span></label>
-          <input v-model="ovr.memo" type="text" maxlength="150" placeholder="e.g. DO Memo No. 2026-014"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label class="mb-1 block text-xs font-medium text-slate-600">Reason <span class="text-red-500">*</span></label>
-          <textarea v-model="ovr.reason" rows="3" maxlength="500"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-        </div>
-        <p v-if="ovr.error" class="text-xs text-red-600">{{ ovr.error }}</p>
-        <div class="flex items-center justify-between pt-1">
-          <button v-if="overrides[ovr.sid]" type="button" class="text-sm text-red-600 hover:underline" :disabled="ovr.busy" @click="saveOverride(true)">Remove override</button>
-          <span v-else></span>
-          <div class="flex gap-2">
-            <button type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="ovr.open = false">Cancel</button>
-            <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-              :disabled="ovr.busy || !ovr.memo.trim() || !ovr.reason.trim()" @click="saveOverride(false)">Save override</button>
-          </div>
-        </div>
-      </div>
-    </div>
     <div v-if="cd.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="cd.open = false">
       <div class="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">
         <h3 class="text-sm font-semibold text-slate-800">{{ cd.slots.length ? 'Fill a teacher rating' : 'Change a teacher rating' }} — {{ cd.name }}</h3>

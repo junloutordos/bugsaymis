@@ -5,7 +5,6 @@ namespace Tests\Feature\SCM;
 use App\Models\SCM\ScmCharacterOverride;
 use App\Models\SCM\ScmPacket;
 use App\Models\User;
-use App\Services\SCM\ScmDocumentTables;
 use App\Services\SCM\ScmPacketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -121,7 +120,7 @@ class ScmCharacterOverallOverrideTest extends TestCase
         $this->assertSame('NI', $snapshot['summary']['mode']);
     }
 
-    public function test_the_override_is_audited_listed_as_an_adjustment_and_footnoted_in_the_table(): void
+    public function test_the_override_is_audited_and_listed_as_an_adjustment(): void
     {
         $this->actingAs($this->adviser)->putJson($this->url(), $this->body())->assertOk();
 
@@ -130,9 +129,5 @@ class ScmCharacterOverallOverrideTest extends TestCase
         $view = app(ScmPacketService::class)->buildLive($this->packet);
         $this->assertSame('NI', $view['adjustments']['character'][0]['rating']);
         $this->assertSame('ALPHA', explode(',', $view['adjustments']['character'][0]['name'])[0]);
-
-        $tables = ScmDocumentTables::build('character_rating', $view['documents']['character_rating'], $view['meta']);
-        $this->assertStringContainsString('NI*', json_encode($tables));
-        $this->assertStringContainsString('DO Memo No. 2026-014', json_encode($tables));
     }
 }

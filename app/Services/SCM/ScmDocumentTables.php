@@ -348,12 +348,14 @@ class ScmDocumentTables
             for ($i = 1; $i <= 7; $i++) {
                 $cols[] = self::col("{$t['code']}{$i}", "{$t['code']}{$i}", 'text', 'center');
             }
-            $cols[] = self::col("{$t['code']}_mode", $t['code'], 'text', 'center');
         }
-        array_push($cols, self::col('E', 'E', 'int'), self::col('VG', 'VG', 'int'), self::col('NI', 'NI', 'int'), self::col('overall', 'Overall', 'text', 'center'));
+        // one mode column per trait (A–G) after all the rater columns
+        foreach ($doc['traits'] as $t) {
+            $cols[] = self::col("{$t['code']}_mode", "{$t['code']} mode", 'text', 'center');
+        }
 
         $map = function (array $r) use ($doc): array {
-            $row = ['no' => $r['no'], 'name' => $r['name'], 'E' => $r['summary']['E'], 'VG' => $r['summary']['VG'], 'NI' => $r['summary']['NI'], 'overall' => $r['summary']['mode'].(! empty($r['override']) ? '*' : '')];
+            $row = ['no' => $r['no'], 'name' => $r['name']];
             foreach ($doc['traits'] as $t) {
                 foreach ($r['traits'][$t['code']]['ratings'] as $i => $rating) {
                     $adjusted = ! empty($r['traits'][$t['code']]['cells'][$i]['override']);
@@ -368,17 +370,12 @@ class ScmDocumentTables
         $notes = array_map(fn ($t) => "{$t['code']} — {$t['name']}", $doc['traits']);
         $min = (int) ($doc['min_raters'] ?? 5);
         foreach (array_merge($doc['males'], $doc['females']) as $r) {
-            if (! empty($r['override'])) {
-                $notes[] = "* Overall rating of {$r['name']} set by the adviser to {$r['override']['rating']} per {$r['override']['memo_ref']}: {$r['override']['reason']}";
-            }
-        }
-        foreach (array_merge($doc['males'], $doc['females']) as $r) {
             foreach ($r['cell_adjustments'] ?? [] as $a) {
                 $was = $a['teacher'] === null ? 'no rating from the teacher' : "the teacher rated {$a['teacher']}";
                 $notes[] = "* {$r['name']}, trait {$a['trait']} — {$a['by']}: {$was}; set by the adviser to {$a['rating']}: {$a['reason']}";
             }
         }
-        $notes[] = "Each trait rating is the mode of the ratings of at least {$min} subject teachers (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";
+        $notes[] = "Each trait's mode is the most frequent rating of at least {$min} subject teachers (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";
 
         return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null, $notes, true)];
     }
