@@ -15,7 +15,8 @@
     .sig { width: 33%; vertical-align: top; padding-right: 6mm; }
     .sig .cap { font-size: 9pt; margin-bottom: 1mm; }
     .sig .img { height: 11mm; }
-    .sig .name { font-weight: bold; font-size: 9.5pt; text-transform: uppercase; }
+    /* Names arrive uppercased by PersonNameFormatter; no CSS uppercase so nominal titles keep the user's case. */
+    .sig .name { font-weight: bold; font-size: 9.5pt; }
     .sig .pos { font-size: 9pt; }
   </style>
 </head>
