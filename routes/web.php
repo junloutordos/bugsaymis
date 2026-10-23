@@ -2803,6 +2803,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/class-records/wat/coordinator-review', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'coordinatorReview'])->name('class-records.wat.coordinator-review');
     Route::post('/class-records/wat/coordinator-review-all', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'coordinatorReviewAll'])->name('class-records.wat.coordinator-review-all');
 
+    // Summary of ILA Compliance (ACIDAA → CID Chief → Campus Director) — before the {classRecord} wildcard
+    Route::get('/class-records/ila-summary',      [\App\Http\Controllers\ClassRecord\IlaComplianceSummaryController::class, 'index'])->name('class-records.ila-summary.index');
+    Route::get('/class-records/ila-summary/pdf',  [\App\Http\Controllers\ClassRecord\IlaComplianceSummaryController::class, 'pdf'])->name('class-records.ila-summary.pdf');
+    Route::post('/class-records/ila-summary/submit', [\App\Http\Controllers\ClassRecord\IlaComplianceSummaryController::class, 'submit'])->name('class-records.ila-summary.submit');
+
     // CID Chief / Academic Unit Head read-only monitoring dashboard — must be
     // registered BEFORE the {classRecord} wildcard
     Route::get('/class-records/monitoring', [\App\Http\Controllers\ClassRecord\ClassRecordMonitorController::class, 'index'])->name('class-records.monitor.index');
