@@ -91,10 +91,10 @@ const formatDate = value => value
       <div class="grid gap-6 lg:grid-cols-2">
         <AppCard :title="`Laboratory Reservation Calendar — ${calendarTitle}`" :padded="false">
           <template #header><CalendarDaysIcon class="h-5 w-5 text-indigo-500" /></template>
-          <div class="grid grid-cols-7 border-t border-slate-100 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-400"><div v-for="day in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']" :key="day" class="border-r border-slate-100 py-2 last:border-r-0">{{ day }}</div></div>
+          <div class="grid grid-cols-7 border-t border-slate-100 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-400"><div v-for="day in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']" :key="day" class="border-r border-slate-100 py-2 last:border-r-0">{{ day }}</div></div>
           <div class="grid grid-cols-7 border-t border-slate-100">
             <div v-for="(cell, index) in calendarCells" :key="index" class="min-h-20 border-b border-r border-slate-100 p-1 last:border-r-0" :class="!cell && 'bg-slate-50/60'">
-              <template v-if="cell"><div class="mb-1 text-right text-[10px] font-medium text-slate-400">{{ cell.day }}</div><div v-for="booking in cell.bookings.slice(0, 2)" :key="booking.id" class="mb-1 truncate rounded bg-indigo-50 px-1 py-0.5 text-[9px] text-indigo-700" :title="`${booking.room} — ${booking.subject}`">{{ booking.time_start }} {{ booking.room }}</div><div v-if="cell.bookings.length > 2" class="text-[9px] text-slate-400">+{{ cell.bookings.length - 2 }} more</div></template>
+              <template v-if="cell"><div class="mb-1 text-right text-[11px] font-medium text-slate-400">{{ cell.day }}</div><div v-for="booking in cell.bookings.slice(0, 2)" :key="booking.id" class="mb-1 truncate rounded bg-indigo-50 px-1 py-0.5 text-[11px] text-indigo-700" :title="`${booking.room} — ${booking.subject}`">{{ booking.time_start }} {{ booking.room }}</div><div v-if="cell.bookings.length > 2" class="text-[9px] text-slate-400">+{{ cell.bookings.length - 2 }} more</div></template>
             </div>
           </div>
         </AppCard>

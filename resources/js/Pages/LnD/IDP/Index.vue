@@ -312,16 +312,16 @@ const hasFilters = computed(() =>
       <AppTable :loading="isLoading" :is-empty="!idps.data?.length" :skeleton-cols="10">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Competency</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Gap</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Intervention</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Program</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Timeline</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Year</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Approval</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Progress</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Competency</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Gap</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Intervention</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Program</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Timeline</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Year</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Approval</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Progress</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -433,17 +433,17 @@ const hasFilters = computed(() =>
         <!-- Employee + Supervisor -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Employee <span class="text-danger-600">*</span></label>
+            <label class="app-label">Employee <span class="text-danger-600">*</span></label>
             <select v-model="form.employee_id" required :disabled="!!editingItem"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 disabled:bg-slate-50">
+              class="app-input disabled:bg-slate-50">
               <option value="">— Select —</option>
               <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Supervisor <span class="text-danger-600">*</span></label>
+            <label class="app-label">Supervisor <span class="text-danger-600">*</span></label>
             <select v-model="form.supervisor_id" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">— Select —</option>
               <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
             </select>
@@ -453,14 +453,14 @@ const hasFilters = computed(() =>
         <!-- Year + Learning Program -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Year <span class="text-danger-600">*</span></label>
+            <label class="app-label">Year <span class="text-danger-600">*</span></label>
             <input v-model="form.year" type="number" min="2000" max="2099" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Learning Program</label>
+            <label class="app-label">Learning Program</label>
             <select v-model="form.learning_program_id"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">— None —</option>
               <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.title }}</option>
             </select>
@@ -469,17 +469,17 @@ const hasFilters = computed(() =>
 
         <!-- Competency -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Competency <span class="text-danger-600">*</span></label>
+          <label class="app-label">Competency <span class="text-danger-600">*</span></label>
           <input v-model="form.competency" type="text" required
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            class="app-input placeholder-slate-400" />
         </div>
 
         <!-- Current / Target Level -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Current Level <span class="text-danger-600">*</span></label>
+            <label class="app-label">Current Level <span class="text-danger-600">*</span></label>
             <select v-model="form.current_level" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="none">None</option>
               <option value="basic">Basic</option>
               <option value="intermediate">Intermediate</option>
@@ -487,9 +487,9 @@ const hasFilters = computed(() =>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Target Level <span class="text-danger-600">*</span></label>
+            <label class="app-label">Target Level <span class="text-danger-600">*</span></label>
             <select v-model="form.target_level" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="none">None</option>
               <option value="basic">Basic</option>
               <option value="intermediate">Intermediate</option>
@@ -500,17 +500,17 @@ const hasFilters = computed(() =>
 
         <!-- Development Activity -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Development Activity <span class="text-danger-600">*</span></label>
+          <label class="app-label">Development Activity <span class="text-danger-600">*</span></label>
           <textarea v-model="form.development_activity" rows="2" required
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
 
         <!-- Intervention + Status -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Intervention Type <span class="text-danger-600">*</span></label>
+            <label class="app-label">Intervention Type <span class="text-danger-600">*</span></label>
             <select v-model="form.intervention_type" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="training">Training</option>
               <option value="coaching">Coaching</option>
               <option value="assignment">Assignment</option>
@@ -520,9 +520,9 @@ const hasFilters = computed(() =>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Progress Status <span class="text-danger-600">*</span></label>
+            <label class="app-label">Progress Status <span class="text-danger-600">*</span></label>
             <select v-model="form.status" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="planned">Planned</option>
               <option value="ongoing">Ongoing</option>
               <option value="completed">Completed</option>
@@ -535,22 +535,22 @@ const hasFilters = computed(() =>
         <!-- Timeline -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Start Date</label>
+            <label class="app-label">Start Date</label>
             <input v-model="form.timeline_start" type="date"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">End Date</label>
+            <label class="app-label">End Date</label>
             <input v-model="form.timeline_end" type="date" :min="form.timeline_start"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
         </div>
 
         <!-- Employee Remarks -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Employee Remarks</label>
+          <label class="app-label">Employee Remarks</label>
           <textarea v-model="form.employee_remarks" rows="2"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
       </div>
 
@@ -580,9 +580,9 @@ const hasFilters = computed(() =>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Supervisor Remarks</label>
+          <label class="app-label">Supervisor Remarks</label>
           <textarea v-model="approveForm.supervisor_remarks" rows="3" placeholder="Optional remarks…"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
       </div>
       <template #footer>
@@ -600,9 +600,9 @@ const hasFilters = computed(() =>
           <span class="font-medium">{{ statusItem.employee?.name }}</span> — {{ statusItem.competency }}
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Progress Status <span class="text-danger-600">*</span></label>
+          <label class="app-label">Progress Status <span class="text-danger-600">*</span></label>
           <select v-model="statusForm.status" required
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+            class="app-input">
             <option value="planned">Planned</option>
             <option value="ongoing">Ongoing</option>
             <option value="completed">Completed</option>
@@ -611,9 +611,9 @@ const hasFilters = computed(() =>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Employee Remarks</label>
+          <label class="app-label">Employee Remarks</label>
           <textarea v-model="statusForm.employee_remarks" rows="3"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
       </div>
       <template #footer>

@@ -1,7 +1,7 @@
 <template>
   <Head title="Teachers by Grade Level" />
   <AdminLayout title="Teachers by Grade Level">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Teachers by Grade Level" subtitle="Teachers and the subjects they handle, grouped by grade level">
         <template #actions>
@@ -36,7 +36,7 @@
 
       <AppCard v-for="g in groups" :key="g.grade" :padded="false">
         <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-slate-800">Grade {{ g.grade }}</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Grade {{ g.grade }}</h3>
           <span class="text-xs text-slate-500">{{ g.teachers.length }} teacher{{ g.teachers.length === 1 ? '' : 's' }}</span>
         </div>
         <div class="divide-y divide-slate-100">

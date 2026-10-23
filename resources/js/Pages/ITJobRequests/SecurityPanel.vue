@@ -61,7 +61,7 @@ watch(() => props.equipmentId, load)
       <ShieldCheckIcon v-else class="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
       <div class="flex-1">
         <div class="flex items-center justify-between">
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Threat Containment</div>
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Threat Containment</div>
           <AppBadge :color="status === 'contained' ? 'red' : 'green'">
             {{ status === 'contained' ? 'Contained' : 'Healthy' }}
           </AppBadge>

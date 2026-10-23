@@ -94,7 +94,7 @@ async function release() {
         </div>
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
         <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
         <table v-else class="w-full text-sm">
           <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">

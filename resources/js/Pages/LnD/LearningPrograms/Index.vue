@@ -171,7 +171,7 @@ const yearOptions = computed(() => {
 <template>
   <Head title="Learning Programs" />
   <AdminLayout title="Learning Programs">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Learning Programs" subtitle="Manage training and development programs">
         <template #actions>
@@ -219,14 +219,14 @@ const yearOptions = computed(() => {
       <AppTable :loading="isLoading" :is-empty="!programs.data.length" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Title</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Provider</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Hours</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Sessions</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Duration</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Title</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Provider</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Hours</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Sessions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Duration</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -277,17 +277,17 @@ const yearOptions = computed(() => {
 
         <!-- Title -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Title <span class="text-red-500">*</span></label>
+          <label class="app-label">Title <span class="text-red-500">*</span></label>
           <input v-model="form.title" type="text" required
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            class="app-input placeholder-slate-400" />
         </div>
 
         <!-- Type + Status -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Type <span class="text-red-500">*</span></label>
+            <label class="app-label">Type <span class="text-red-500">*</span></label>
             <select v-model="form.type" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="mandatory">Mandatory</option>
               <option value="technical">Technical</option>
               <option value="leadership">Leadership</option>
@@ -295,9 +295,9 @@ const yearOptions = computed(() => {
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Status <span class="text-red-500">*</span></label>
+            <label class="app-label">Status <span class="text-red-500">*</span></label>
             <select v-model="form.status" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="planned">Planned</option>
               <option value="ongoing">Ongoing</option>
               <option value="completed">Completed</option>
@@ -309,57 +309,57 @@ const yearOptions = computed(() => {
         <!-- Competency Area + Target Position -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Competency Area</label>
+            <label class="app-label">Competency Area</label>
             <input v-model="form.competency_area" type="text"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input placeholder-slate-400" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Target Position</label>
+            <label class="app-label">Target Position</label>
             <input v-model="form.target_position" type="text"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input placeholder-slate-400" />
           </div>
         </div>
 
         <!-- Provider -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Provider / Organizer</label>
+          <label class="app-label">Provider / Organizer</label>
           <input v-model="form.provider" type="text"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            class="app-input placeholder-slate-400" />
         </div>
 
         <!-- Start / End date -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Start Date</label>
+            <label class="app-label">Start Date</label>
             <input v-model="form.start_date" type="date"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">End Date</label>
+            <label class="app-label">End Date</label>
             <input v-model="form.end_date" type="date" :min="form.start_date"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
         </div>
 
         <!-- Hours + Budget -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Training Hours</label>
+            <label class="app-label">Training Hours</label>
             <input v-model="form.hours" type="number" min="1"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Budget (₱)</label>
+            <label class="app-label">Budget (₱)</label>
             <input v-model="form.budget" type="number" min="0" step="0.01"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
         </div>
 
         <!-- Description -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+          <label class="app-label">Description</label>
           <textarea v-model="form.description" rows="3"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
       </div>
 

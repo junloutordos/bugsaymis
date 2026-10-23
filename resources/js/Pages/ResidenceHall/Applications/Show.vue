@@ -56,7 +56,7 @@ const statusColor = (s) => ({
 <template>
   <Head title="Application Review" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5 max-w-3xl">
+    <div class="mx-auto space-y-6 max-w-3xl">
 
       <!-- Back + Title -->
       <div class="flex items-center gap-3">
@@ -144,9 +144,9 @@ const statusColor = (s) => ({
            title="RH Committee Evaluation">
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Recommendation</label>
+            <label class="app-label">Recommendation</label>
             <select v-model="evaluateForm.status"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    class="app-input">
               <option value="">— Select —</option>
               <option value="evaluated">Recommend for Approval</option>
               <option value="waitlisted">Waitlist</option>
@@ -154,15 +154,15 @@ const statusColor = (s) => ({
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Evaluation Notes</label>
+            <label class="app-label">Evaluation Notes</label>
             <textarea v-model="evaluateForm.evaluation_notes" rows="3"
-                      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      class="app-input"
                       placeholder="Notes on accommodation priority, grade level, distance, etc."></textarea>
           </div>
           <div v-if="evaluateForm.status === 'rejected'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Rejection Reason</label>
+            <label class="app-label">Rejection Reason</label>
             <textarea v-model="evaluateForm.rejection_reason" rows="2"
-                      class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                      class="app-input"></textarea>
           </div>
           <div class="flex justify-end">
             <AppButton :disabled="!evaluateForm.status" @click="submitEvaluation">Submit Evaluation</AppButton>

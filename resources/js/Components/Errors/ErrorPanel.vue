@@ -42,7 +42,7 @@ const report = () => {
     leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
     leave-to-class="translate-y-3 opacity-0"
   >
-    <div v-if="error" class="fixed bottom-4 right-4 z-[9998] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-lg" role="alert">
+    <div v-if="error" class="fixed bottom-4 right-4 z-[9998] w-[calc(100vw-2rem)] max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-lg" role="alert">
       <div class="flex items-start gap-3">
         <ErrorIllustration :code="error.code" class="h-14 w-14 shrink-0" />
         <div class="min-w-0 flex-1">

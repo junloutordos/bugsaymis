@@ -70,7 +70,7 @@ const STEPS = [
 
       <form class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]" @submit.prevent="submit">
         <div class="space-y-6">
-          <div class="space-y-5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
+          <div class="space-y-5 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
             <TypePicker v-model="form.type" :error="errors.type" />
 
             <AppInput v-model="form.title" label="Title" required maxlength="200" placeholder="e.g. Visitor logbook for the guard house" :error="errors.title" />
@@ -105,13 +105,13 @@ const STEPS = [
             </div>
           </div>
 
-          <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
+          <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
             <h2 class="font-heading text-sm font-semibold text-slate-800">Flowchart and supporting files</h2>
             <p class="mb-4 mt-0.5 text-xs text-slate-500">A flowchart of the process you want is the most useful thing you can attach.</p>
             <AttachmentDropzone v-model="files" :error="errors.attachments" />
           </div>
 
-          <div class="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/95 px-5 py-3 shadow-sm ring-1 ring-slate-200/70 backdrop-blur-sm">
+          <div class="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/95 px-5 py-3 shadow-sm ring-1 ring-slate-200/70 backdrop-blur-sm">
             <p v-if="failure" class="text-sm text-red-600" role="alert">{{ failure }}</p>
             <p v-else class="text-xs text-slate-500">{{ valid ? 'Ready to send.' : 'Choose a type, add a title, and describe what you need.' }}</p>
             <div class="flex items-center gap-2">
@@ -122,7 +122,7 @@ const STEPS = [
         </div>
 
         <aside class="lg:sticky lg:top-6 lg:self-start">
-          <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <h2 class="font-heading text-sm font-semibold text-slate-800">What happens next</h2>
             <ol class="mt-4 space-y-4">
               <li v-for="([t, d], i) in STEPS" :key="t" class="flex gap-3">

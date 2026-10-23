@@ -18,14 +18,14 @@ function decide(id, decision) {
 <template>
   <Head title="Appeals" />
   <AdminLayout title="PRAISE Appeals">
-    <div class="max-w-3xl mx-auto py-6 px-4 space-y-4">
-      <h1 class="text-xl font-semibold text-slate-800 mb-2">Pending Appeals</h1>
+    <div class="max-w-3xl mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-2 tracking-tight">Pending Appeals</h1>
 
-      <div v-for="a in appeals" :key="a.id" class="bg-white rounded-lg border border-slate-200 p-5">
+      <div v-for="a in appeals" :key="a.id" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 shadow-sm">
         <div class="font-medium text-slate-800">{{ a.nomination.nominee?.name || 'Team nomination' }} — {{ a.nomination.award_type.name }}</div>
         <div class="text-xs text-slate-500 mb-2">Filed by {{ a.filed_by?.name }} · {{ a.scope }} level</div>
         <p class="text-sm text-slate-600 mb-3">{{ a.reason }}</p>
-        <textarea v-model="formFor(a.id).remarks" placeholder="Decision remarks (optional)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mb-2"></textarea>
+        <textarea v-model="formFor(a.id).remarks" placeholder="Decision remarks (optional)" class="app-input mb-2"></textarea>
         <div class="flex gap-2">
           <button @click="decide(a.id, 'granted')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Grant (Reopen)</button>
           <button @click="decide(a.id, 'denied')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium">Deny</button>

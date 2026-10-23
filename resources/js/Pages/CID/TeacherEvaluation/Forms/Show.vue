@@ -28,18 +28,18 @@ const publish = () => call(() => axios.post(route('cid.teacher-evaluation-forms.
 <template>
   <Head :title="`${form.code} ${form.version}`" />
   <AdminLayout title="Evaluation Forms">
-    <div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-3xl space-y-6">
       <Link :href="route('cid.teacher-evaluation-forms.index')" class="text-sm text-slate-500 underline">All forms</Link>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900">{{ form.code }} · {{ form.version }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ form.code }} · {{ form.version }}</h1>
           <p class="text-sm text-slate-500">{{ editable ? 'Draft — editable. Section weight equals its number of items.' : 'Published — locked.' }}</p>
         </div>
         <button v-if="editable" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" @click="publish">Publish form</button>
       </div>
       <p v-if="error" class="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
 
-      <div v-for="s in sections" :key="s.id" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div v-for="s in sections" :key="s.id" class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
         <div class="flex items-center gap-3 bg-slate-50 px-4 py-2.5">
           <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Section {{ s.number }}</span>
           <input v-if="editable" :value="s.title" class="flex-1 rounded border border-transparent bg-transparent px-2 py-1 text-sm font-medium text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:outline-none" @change="saveSection(s, $event)" />

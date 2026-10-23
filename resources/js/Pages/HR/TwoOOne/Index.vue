@@ -1,7 +1,7 @@
 <template>
   <Head title="201 Files" />
   <AdminLayout title="201 Files">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         title="Employee 201 Files"
@@ -32,18 +32,18 @@
       <AppTable :is-empty="filtered.length === 0" :skeleton-cols="5 + requiredCategories.length">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden md:table-cell">Position / Division</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Completeness</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">Position / Division</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Completeness</th>
             <th
               v-for="cat in requiredCategories"
               :key="cat.value"
-              class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider hidden lg:table-cell"
+              class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell"
               :title="cat.label"
             >
               Folder {{ cat.folder }}
             </th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Docs</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Docs</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -77,7 +77,7 @@
                   :style="{ width: emp.completeness + '%' }"
                 ></div>
               </div>
-              <span class="text-[10px] text-slate-400">{{ emp.completed_required }}/{{ emp.total_required }} req.</span>
+              <span class="text-[11px] text-slate-400">{{ emp.completed_required }}/{{ emp.total_required }} req.</span>
             </div>
           </td>
           <!-- Per-required-folder indicator -->
@@ -128,7 +128,7 @@
                   :style="{ width: emp.completeness + '%' }"
                 ></div>
               </div>
-              <span class="text-[10px] text-slate-400 whitespace-nowrap">{{ emp.completed_required }}/{{ emp.total_required }} req.</span>
+              <span class="text-[11px] text-slate-400 whitespace-nowrap">{{ emp.completed_required }}/{{ emp.total_required }} req.</span>
             </div>
             <div class="pt-1">
               <AppButton as="link" :href="route('hr.employees.documents.index', emp.id)" variant="secondary" size="sm" block>
@@ -145,9 +145,9 @@
       </AppTable>
 
       <!-- CSC PRIME-HRM Folder Reference -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <div class="px-5 py-4 border-b border-slate-100">
-          <h2 class="text-sm font-semibold text-slate-700">CSC PRIME-HRM 201 File Folder Reference</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">CSC PRIME-HRM 201 File Folder Reference</h2>
           <p class="text-xs text-slate-400 mt-0.5">Based on CSC Memorandum Circular No. 3, s. 2001</p>
         </div>
         <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -164,7 +164,7 @@
             <div class="min-w-0">
               <p class="text-xs font-semibold text-slate-700 flex items-center gap-1">
                 {{ cat.label }}
-                <span v-if="cat.required" class="inline-flex items-center rounded-full bg-indigo-100 px-1.5 py-0 text-[9px] font-bold text-indigo-600 uppercase tracking-wide">
+                <span v-if="cat.required" class="inline-flex items-center rounded-full bg-indigo-100 px-1.5 py-0 text-[11px] font-bold text-indigo-600 uppercase tracking-wide">
                   Required
                 </span>
               </p>

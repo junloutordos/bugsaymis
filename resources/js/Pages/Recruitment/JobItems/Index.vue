@@ -348,7 +348,7 @@ const regenerateArtCard = (item) => {
       <AppFilterBar>
         <div class="relative flex-1 min-w-[180px] sm:max-w-xs">
           <input v-model="search" type="text" placeholder="Search position…"
-                 class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                 class="app-input placeholder-slate-400" />
           <span v-if="isLoading" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">…</span>
         </div>
         <select v-model="typeId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
@@ -368,14 +368,14 @@ const regenerateArtCard = (item) => {
       <AppTable :is-empty="!items.data?.length" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Position</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Engagement Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">SG / Salary</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Office</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Req.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Position</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Engagement Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">SG / Salary</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Office</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Req.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -491,13 +491,13 @@ const regenerateArtCard = (item) => {
 
         <!-- Section 1: Classification -->
         <fieldset class="border border-slate-200 rounded-xl p-4">
-          <legend class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">Classification</legend>
+          <legend class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-1">Classification</legend>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
 
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Engagement / Employment Type *</label>
+              <label class="app-label">Engagement / Employment Type *</label>
               <select v-model="form.recruitment_type_id" required
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+                      class="app-input">
                 <option value="" disabled>Select engagement type</option>
                 <option v-for="t in recruitmentTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
               </select>
@@ -506,14 +506,14 @@ const regenerateArtCard = (item) => {
             </div>
 
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Position Title *</label>
+              <label class="app-label">Position Title *</label>
               <input v-model="form.position_title" type="text" required
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
               <p v-if="errors.position_title" class="text-danger-500 text-xs mt-1">{{ errors.position_title }}</p>
             </div>
 
             <div v-if="isPlantilla" class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Plantilla Item No.(s) *</label>
+              <label class="app-label">Plantilla Item No.(s) *</label>
               <p class="text-xs text-slate-400 mb-2">Add one row per vacancy this position covers — e.g. 4 item numbers for 4 vacancies of the same position.</p>
               <div class="space-y-2">
                 <div v-for="(row, idx) in plantillaRows" :key="idx" class="flex items-center gap-2">
@@ -532,8 +532,8 @@ const regenerateArtCard = (item) => {
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Nature of Appointment</label>
-              <select v-model="form.duration_type" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              <label class="app-label">Nature of Appointment</label>
+              <select v-model="form.duration_type" class="app-input">
                 <option value="">— Select —</option>
                 <option value="permanent">Permanent</option>
                 <option value="temporary">Temporary</option>
@@ -545,8 +545,8 @@ const regenerateArtCard = (item) => {
             </div>
 
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Assigned Office / Unit</label>
-              <select v-model="form.office_id" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              <label class="app-label">Assigned Office / Unit</label>
+              <select v-model="form.office_id" class="app-input">
                 <option value="">— None —</option>
                 <option v-for="o in offices" :key="o.id" :value="o.id">{{ o.name }}</option>
               </select>
@@ -556,28 +556,28 @@ const regenerateArtCard = (item) => {
 
         <!-- Section 2: Compensation -->
         <fieldset class="border border-slate-200 rounded-xl p-4">
-          <legend class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">Compensation</legend>
+          <legend class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-1">Compensation</legend>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
 
             <template v-if="isPlantilla">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Salary Grade (SG)</label>
-                <select v-model="form.salary_grade" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+                <label class="app-label">Salary Grade (SG)</label>
+                <select v-model="form.salary_grade" class="app-input">
                   <option value="">— Select SG —</option>
                   <option v-for="g in 33" :key="g" :value="g">SG {{ g }}</option>
                 </select>
                 <p v-if="errors.salary_grade" class="text-danger-500 text-xs mt-1">{{ errors.salary_grade }}</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Step</label>
-                <select v-model="form.salary_step" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+                <label class="app-label">Step</label>
+                <select v-model="form.salary_step" class="app-input">
                   <option v-for="s in 8" :key="s" :value="s">Step {{ s }}</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Monthly Salary (PHP)</label>
+                <label class="app-label">Monthly Salary (PHP)</label>
                 <input v-model="form.monthly_salary" type="number" min="0" step="0.01"
-                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+                       class="app-input placeholder-slate-400"
                        placeholder="Auto-filled from SG table" />
                 <p class="text-xs text-slate-400 mt-1">Auto-fills from SG table. You may override.</p>
               </div>
@@ -585,9 +585,9 @@ const regenerateArtCard = (item) => {
 
             <template v-else>
               <div class="sm:col-span-2">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Daily Rate (PHP)</label>
+                <label class="app-label">Daily Rate (PHP)</label>
                 <input v-model="form.daily_rate" type="number" min="0" step="0.01"
-                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+                       class="app-input placeholder-slate-400"
                        placeholder="e.g. 650.00" />
                 <p v-if="errors.daily_rate" class="text-danger-500 text-xs mt-1">{{ errors.daily_rate }}</p>
                 <p class="text-xs text-slate-400 mt-1">COS / JO / GIP / OJT positions are compensated by daily rate, not salary grade.</p>
@@ -595,50 +595,50 @@ const regenerateArtCard = (item) => {
             </template>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Budget Source</label>
+              <label class="app-label">Budget Source</label>
               <input v-model="form.budget_source" type="text" placeholder="e.g. DBM, CHED, Local"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
           </div>
         </fieldset>
 
         <!-- Section 3: Qualifications -->
         <fieldset class="border border-slate-200 rounded-xl p-4">
-          <legend class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">Qualifications</legend>
+          <legend class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-1">Qualifications</legend>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Education</label>
+              <label class="app-label">Education</label>
               <textarea v-model="form.education" rows="2"
                         placeholder="e.g. Bachelor's Degree relevant to the job"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                        class="app-input placeholder-slate-400" />
               <p v-if="errors.education" class="text-danger-500 text-xs mt-1">{{ errors.education }}</p>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Experience</label>
+              <label class="app-label">Experience</label>
               <textarea v-model="form.experience" rows="2"
                         placeholder="e.g. 2 years of relevant work experience"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                        class="app-input placeholder-slate-400" />
               <p v-if="errors.experience" class="text-danger-500 text-xs mt-1">{{ errors.experience }}</p>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Training</label>
+              <label class="app-label">Training</label>
               <textarea v-model="form.training" rows="2"
                         placeholder="e.g. 4 hours of relevant training"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                        class="app-input placeholder-slate-400" />
               <p v-if="errors.training" class="text-danger-500 text-xs mt-1">{{ errors.training }}</p>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Eligibility</label>
+              <label class="app-label">Eligibility</label>
               <textarea v-model="form.eligibility" rows="2"
                         placeholder="e.g. RA 1080 (Teacher) / Career Service Professional"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                        class="app-input placeholder-slate-400" />
               <p v-if="errors.eligibility" class="text-danger-500 text-xs mt-1">{{ errors.eligibility }}</p>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Duties &amp; Responsibilities</label>
+              <label class="app-label">Duties &amp; Responsibilities</label>
               <textarea v-model="form.duties_responsibilities" rows="3"
                         placeholder="Key duties and responsibilities of this position…"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                        class="app-input placeholder-slate-400" />
             </div>
           </div>
         </fieldset>
@@ -685,29 +685,29 @@ const regenerateArtCard = (item) => {
 
         <!-- Section 3c: Posting / Art Card Details -->
         <fieldset class="border border-slate-200 rounded-xl p-4">
-          <legend class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">Posting Card Details</legend>
+          <legend class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-1">Posting Card Details</legend>
           <p class="text-xs text-slate-400 mt-2 mb-3">Used on the auto-generated art card (downloadable for social media / website posting).</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Submit Application To (Name)</label>
+              <label class="app-label">Submit Application To (Name)</label>
               <input v-model="form.submit_to_name" type="text" placeholder="e.g. Engr. Ramil A. Sanchez"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Title / Position</label>
+              <label class="app-label">Title / Position</label>
               <input v-model="form.submit_to_title" type="text" placeholder="e.g. Director III"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <template v-if="!isPlantilla">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Contract Start Date</label>
+                <label class="app-label">Contract Start Date</label>
                 <input v-model="form.contract_start_date" type="date"
-                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                       class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Contract End Date</label>
+                <label class="app-label">Contract End Date</label>
                 <input v-model="form.contract_end_date" type="date"
-                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                       class="app-input" />
                 <p v-if="errors.contract_end_date" class="text-danger-500 text-xs mt-1">{{ errors.contract_end_date }}</p>
               </div>
             </template>
@@ -769,18 +769,18 @@ const regenerateArtCard = (item) => {
     <AppModal :show="showPublishModal" title="Publish Vacancy" :subtitle="publishTarget?.position_title" size="md" @close="closePublish">
       <form @submit.prevent="submitPublish" class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Posting Date *</label>
-          <input v-model="publishForm.posting_date" type="date" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Posting Date *</label>
+          <input v-model="publishForm.posting_date" type="date" required class="app-input" />
           <p v-if="errors.posting_date" class="text-danger-500 text-xs mt-1">{{ errors.posting_date }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Closing Date *</label>
-          <input v-model="publishForm.closing_date" type="date" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+          <label class="app-label">Closing Date *</label>
+          <input v-model="publishForm.closing_date" type="date" required class="app-input" />
           <p v-if="errors.closing_date" class="text-danger-500 text-xs mt-1">{{ errors.closing_date }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Publication Type *</label>
-          <select v-model="publishForm.publication_type" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+          <label class="app-label">Publication Type *</label>
+          <select v-model="publishForm.publication_type" required class="app-input">
             <option value="internal">Internal Only</option>
             <option value="external">External (CSC Portal)</option>
             <option value="both">Both</option>

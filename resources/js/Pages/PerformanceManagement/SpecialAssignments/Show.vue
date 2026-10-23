@@ -115,7 +115,7 @@ const statusColor = (status) => {
 <template>
   <Head :title="`Special Assignment — ${assignment.name}`" />
   <AdminLayout :title="assignment.name">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <!-- Header -->
       <div class="flex items-center gap-3">
         <Link :href="route('pm-special-assignments.index')"
@@ -158,17 +158,17 @@ const statusColor = (status) => {
         <AppTable v-else :card="false">
           <template #head>
             <tr>
-              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Member</th>
-              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Task / Role</th>
-              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Rating Period</th>
-              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">IPCR Status</th>
-              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Accomplishment</th>
-              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Q</th>
-              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">E</th>
-              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">T</th>
-              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Avg</th>
-              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Rating</th>
-              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Member</th>
+              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Task / Role</th>
+              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Rating Period</th>
+              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">IPCR Status</th>
+              <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Accomplishment</th>
+              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Q</th>
+              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">E</th>
+              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">T</th>
+              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Avg</th>
+              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Rating</th>
+              <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
             </tr>
           </template>
 

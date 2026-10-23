@@ -1,7 +1,7 @@
 <template>
   <Head title="Buildings" />
   <AdminLayout title="Buildings">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Flash -->
       <div v-if="page.props.flash?.success" class="px-4 py-3 rounded-lg bg-success-50 border border-success-100 text-success-700 text-sm">
@@ -18,7 +18,7 @@
       <AppFilterBar>
         <input v-model="searchQuery" type="text" placeholder="Search buildings..."
           @keydown.enter.prevent="applyFilters"
-          class="w-full sm:w-80 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input sm:w-80" />
 
         <template #actions>
           <AppButton size="sm" @click="applyFilters">Search</AppButton>
@@ -30,13 +30,13 @@
       <AppTable :is-empty="!filteredBuildings.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Code</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">No of Rooms</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">No of Floors</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Occupants</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Code</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">No of Rooms</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">No of Floors</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Occupants</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -131,25 +131,25 @@
         <form @submit.prevent="submitForm">
           <div class="space-y-3 sm:space-y-0 sm:grid sm:grid-cols-2 sm:gap-4">
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-danger-600">*</span></label>
+              <label class="app-label">Name <span class="text-danger-600">*</span></label>
               <input v-model="form.name" type="text"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+                class="app-input placeholder-slate-400"
                 required />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Code</label>
+              <label class="app-label">Code</label>
               <input v-model="form.code" type="text"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">No of Rooms</label>
+              <label class="app-label">No of Rooms</label>
               <input v-model="form.no_of_rooms" type="number" min="0"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input" />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Building Use</label>
+              <label class="app-label">Building Use</label>
               <select v-model="form.building_use" multiple
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+                class="app-input">
                 <option value="Classrooms">Classrooms</option>
                 <option value="Laboratories">Laboratories</option>
                 <option value="Admin">Admin</option>
@@ -159,29 +159,29 @@
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Number of Floors</label>
+              <label class="app-label">Number of Floors</label>
               <input v-model="form.number_of_floors" type="number" min="0"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Year Constructed</label>
+              <label class="app-label">Year Constructed</label>
               <input v-model="form.year_constructed" type="number" min="1800" :max="new Date().getFullYear()+1"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Year Completed</label>
+              <label class="app-label">Year Completed</label>
               <input v-model="form.year_completed" type="number" min="1800" :max="new Date().getFullYear()+1"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Amount</label>
+              <label class="app-label">Amount</label>
               <input v-model="form.amount" type="number" min="0" step="0.01"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input" />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+              <label class="app-label">Remarks</label>
               <textarea v-model="form.remarks" rows="3"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"></textarea>
+                class="app-input placeholder-slate-400"></textarea>
             </div>
           </div>
           <div class="flex justify-end gap-2 pt-4 mt-2 border-t border-slate-100">

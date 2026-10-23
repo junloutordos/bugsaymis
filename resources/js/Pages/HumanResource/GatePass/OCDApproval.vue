@@ -1,7 +1,7 @@
 <template>
   <Head title="OCD Approval — Gate Pass" />
   <AdminLayout title="OCD Approval — Gate Pass">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="OCD Approval — Gate Pass" subtitle="Gate passes forwarded by Division Chiefs awaiting Campus Director approval." />
 
@@ -9,7 +9,7 @@
       <AppFilterBar>
         <input v-model="search" type="text" placeholder="Search by employee name or purpose…"
                @keydown.enter.prevent="applyFilters"
-               class="w-full sm:w-80 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+               class="app-input sm:w-80" />
         <template #actions>
           <span v-if="isLoading" class="text-xs text-slate-400">Searching…</span>
           <AppButton size="sm" :disabled="isLoading" @click="applyFilters">Search</AppButton>
@@ -21,12 +21,12 @@
       <AppTable :is-empty="!filteredRequests.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Control No.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Destination</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Control No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Destination</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -147,9 +147,9 @@
       <p class="text-sm text-slate-600 mb-3">
         Declining gate pass from <span class="font-medium">{{ declineTarget?.requester_name }}</span>.
       </p>
-      <label class="block text-xs font-medium text-slate-600 mb-1">Reason <span class="text-danger-500">*</span></label>
+      <label class="app-label">Reason <span class="text-danger-500">*</span></label>
       <textarea v-model="declineReason" rows="3" placeholder="Provide a reason for declining…"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"></textarea>
+                class="app-input resize-none"></textarea>
       <template #footer>
         <AppButton variant="secondary" :disabled="isSubmitting" @click="declineModal = false">Cancel</AppButton>
         <AppButton variant="danger" :loading="isSubmitting" :disabled="!declineReason.trim()" @click="submitDecline">

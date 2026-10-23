@@ -6,7 +6,7 @@ defineProps({
 </script>
 
 <template>
-  <div class="inline-flex items-center gap-3 bg-white/10 rounded-2xl px-6 py-4 backdrop-blur-sm">
+  <div class="inline-flex items-center gap-3 bg-white/10 rounded-xl px-6 py-4 backdrop-blur-sm">
     <span class="text-xs font-medium uppercase tracking-widest text-white/60">Game PIN</span>
     <div class="flex gap-2">
       <span

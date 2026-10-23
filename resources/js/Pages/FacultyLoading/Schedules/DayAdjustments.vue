@@ -1,7 +1,7 @@
 <template>
   <Head title="Adjusted Day Schedules" />
   <AdminLayout title="Adjusted Day Schedules">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         title="Adjusted Day Schedules"
         subtitle="Create date-specific flag-ceremony or shortened-class schedules without changing the regular weekly timetable."
@@ -48,7 +48,7 @@
       <AppCard v-else padding="none">
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200">
-            <thead class="bg-slate-50">
+            <thead class="bg-slate-50/80">
               <tr>
                 <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Date</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Adjustment</th>
@@ -124,7 +124,7 @@
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-700">Adjustment type</label>
           <select v-model="form.adjustment_type" @change="onTypeChange"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option value="flag_ceremony">Transferred Flag Ceremony</option>
             <option value="shortened_classes">30-Minute Classes for Official Activity</option>
             <option value="flag_ceremony_shortened_classes">Transferred Flag Ceremony + 30-Minute Classes</option>
@@ -156,14 +156,14 @@
           <div v-if="hasFlag(form.adjustment_type)">
             <label class="mb-1 block text-sm font-medium text-slate-700">Postponed Monday</label>
             <input v-model="form.postponed_from_date" type="date" :min="term?.start_date" :max="term?.end_date" @change="suggestNextDay"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
             <p v-if="form.errors.postponed_from_date" class="mt-1 text-xs text-rose-600">{{ form.errors.postponed_from_date }}</p>
           </div>
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">{{ hasFlag(form.adjustment_type) ? 'Next common school day' : 'Effective date' }}</label>
             <input v-model="form.effective_date" type="date" :readonly="hasFlag(form.adjustment_type)" :min="term?.start_date" :max="term?.end_date"
               :class="hasFlag(form.adjustment_type) ? 'bg-slate-50' : 'bg-white'"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
             <p v-if="suggesting" class="mt-1 text-xs text-indigo-500">Checking the Academic Calendar…</p>
             <p v-if="form.errors.effective_date" class="mt-1 text-xs text-rose-600">{{ form.errors.effective_date }}</p>
           </div>
@@ -173,20 +173,20 @@
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">Official activity</label>
             <input v-model="form.activity_title" type="text" placeholder="Example: Research Congress"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
             <p v-if="form.errors.activity_title" class="mt-1 text-xs text-rose-600">{{ form.errors.activity_title }}</p>
           </div>
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">Activity starts</label>
               <input v-model="form.activity_start_time" type="time"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
               <p v-if="form.errors.activity_start_time" class="mt-1 text-xs text-rose-600">{{ form.errors.activity_start_time }}</p>
             </div>
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">Activity ends</label>
               <input v-model="form.activity_end_time" type="time"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
               <p v-if="form.errors.activity_end_time" class="mt-1 text-xs text-rose-600">{{ form.errors.activity_end_time }}</p>
             </div>
           </div>
@@ -202,37 +202,37 @@
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">Day starts</label>
               <input v-model="form.day_start_time" type="time"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
             </div>
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">STEM period (min)</label>
               <input v-model.number="form.stem_class_duration_minutes" type="number" min="10" max="60"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
             </div>
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">Non-STEM period (min)</label>
               <input v-model.number="form.non_stem_class_duration_minutes" type="number" min="10" max="60"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
             </div>
           </div>
 
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">Health break (optional)</label>
             <input v-model="form.health_break_title" type="text" placeholder="Example: Snack Break"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
             <p v-if="form.errors.health_break_title" class="mt-1 text-xs text-rose-600">{{ form.errors.health_break_title }}</p>
           </div>
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">Break starts</label>
               <input v-model="form.health_break_start_time" type="time"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
               <p v-if="form.errors.health_break_start_time" class="mt-1 text-xs text-rose-600">{{ form.errors.health_break_start_time }}</p>
             </div>
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">Break ends</label>
               <input v-model="form.health_break_end_time" type="time"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
               <p v-if="form.errors.health_break_end_time" class="mt-1 text-xs text-rose-600">{{ form.errors.health_break_end_time }}</p>
             </div>
           </div>
@@ -242,7 +242,7 @@
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-700">Reason</label>
           <textarea v-model="form.reason" rows="3" placeholder="Official activity or schedule adjustment reason"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            class="app-input"></textarea>
           <p v-if="form.errors.reason" class="mt-1 text-xs text-rose-600">{{ form.errors.reason }}</p>
         </div>
 

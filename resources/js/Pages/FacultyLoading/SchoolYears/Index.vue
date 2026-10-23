@@ -1,7 +1,7 @@
 <template>
   <Head title="School Years & Terms" />
   <AdminLayout title="School Years & Terms">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="School Years & Terms" subtitle="Manage school years and academic term periods">
         <template #actions>

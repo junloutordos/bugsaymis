@@ -110,7 +110,7 @@ async function confirmBulk({ pin }) {
 
       <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <article v-for="item in g.items" :key="item.id"
-          :class="['group relative overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg',
+          :class="['group relative overflow-hidden rounded-xl border bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg',
             selected.has(item.id) ? 'border-indigo-400 ring-2 ring-indigo-500/20' : 'border-slate-200 hover:border-indigo-200']">
           <!-- stage rail -->
           <span :class="['absolute inset-y-0 left-0 w-1', item.wat?.stage === 'cid' ? 'bg-indigo-700' : 'bg-indigo-400']" />
@@ -126,7 +126,7 @@ async function confirmBulk({ pin }) {
             <div class="min-w-0 flex-1">
               <div class="flex items-start justify-between gap-2">
                 <h4 class="truncate text-sm font-semibold text-slate-900">{{ item.wat?.section_label }}</h4>
-                <span v-if="item.overdue" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600">
+                <span v-if="item.overdue" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600">
                   <ExclamationTriangleIcon class="h-3 w-3" /> Overdue
                 </span>
               </div>
@@ -138,7 +138,7 @@ async function confirmBulk({ pin }) {
               <span v-if="item.wat?.cycle > 1" class="ml-1 text-[10px] text-slate-400">Round {{ item.wat.cycle }}</span>
 
               <div class="mt-3 flex items-center gap-2">
-                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-700">{{ initials(item.wat?.coordinator) }}</span>
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">{{ initials(item.wat?.coordinator) }}</span>
                 <div class="min-w-0 text-xs leading-tight">
                   <p class="truncate font-medium text-slate-700">{{ item.wat?.coordinator ?? '—' }}</p>
                   <p class="flex items-center gap-1 text-slate-400"><ClockIcon class="h-3 w-3" /> Signed {{ ago(item.wat?.coordinator_at) }}</p>

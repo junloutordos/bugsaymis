@@ -646,7 +646,7 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
               <th v-for="a in assessmentsByCategory[cat.id]" :key="a.id"
                 class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-600 min-w-[56px]">
                 <div>{{ cat.code }}{{ assessmentDisplayNumber(cat, a) }}</div>
-                <div v-if="!isComplianceMode" class="text-[10px] text-slate-400 font-normal">/{{ a.max_score }}</div>
+                <div v-if="!isComplianceMode" class="text-[11px] text-slate-400 font-normal">/{{ a.max_score }}</div>
               </th>
               <!-- T, %, W% -->
               <th class="border border-slate-200 px-2 py-1 text-center font-semibold text-slate-500 min-w-[44px]">T</th>

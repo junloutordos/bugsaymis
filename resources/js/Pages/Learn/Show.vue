@@ -335,7 +335,7 @@ function addDiscussion(moduleId) {
 <template>
   <Head :title="`Learn — ${course.subject_name}`" />
   <AdminLayout :title="course.subject_name">
-    <div class="max-w-5xl mx-auto py-6 px-4 space-y-5">
+    <div class="max-w-5xl mx-auto space-y-6">
       <AppPageHeader
         hero
         :title="course.subject_name"

@@ -1,7 +1,7 @@
 <template>
   <Head title="All SALN Records" />
   <AdminLayout title="All SALN Records">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="All SALN Records" subtitle="HR view — all employees' SALN filings">
         <template #actions>
@@ -21,7 +21,7 @@
       <AppFilterBar>
         <input v-model="filters.search" type="text" placeholder="Search employee…"
           @input="applyFilters"
-          class="w-full sm:w-72 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input sm:w-72" />
         <select v-model="filters.year" @change="applyFilters"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option value="">All Years</option>
@@ -43,13 +43,13 @@
       <AppTable :is-empty="records.data.length === 0" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Year</th>
-            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Assets</th>
-            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Liabilities</th>
-            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Net Worth</th>
-            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Year</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Assets</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Liabilities</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Net Worth</th>
+            <th class="px-5 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-5 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
 

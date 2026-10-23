@@ -1,7 +1,7 @@
 <template>
   <Head title="Refer to Guidance" />
   <AdminLayout title="Refer to Guidance">
-    <div class="max-w-2xl mx-auto space-y-5">
+    <div class="max-w-2xl mx-auto space-y-6">
 
       <AppPageHeader title="Refer a Student to the Guidance Office" subtitle="Search for a student and fill in the referral details below." />
 
@@ -19,14 +19,14 @@
 
         <!-- Student Search -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Student <span class="text-red-500">*</span></label>
+          <label class="app-label">Student <span class="text-red-500">*</span></label>
           <div class="relative">
             <input
               v-model="studentSearchQuery"
               type="text"
               placeholder="Type student name or ID…"
               autocomplete="off"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-red-400': errors.student }"
             />
             <span v-if="searchingStudents" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">Searching…</span>
@@ -65,12 +65,12 @@
 
         <!-- Brief Description -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Brief Description of the Concern <span class="text-red-500">*</span></label>
+          <label class="app-label">Brief Description of the Concern <span class="text-red-500">*</span></label>
           <textarea
             v-model="form.brief_description"
             rows="4"
             placeholder="Describe the situation or concern…"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+            class="app-input resize-none"
             :class="{ 'border-red-400': errors.brief_description }"
           ></textarea>
           <p v-if="errors.brief_description" class="text-red-500 text-xs mt-1">{{ errors.brief_description }}</p>
@@ -92,7 +92,7 @@
               v-model="form.behavior_other"
               type="text"
               placeholder="Please specify…"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-red-400': errors.behavior_other }"
             />
             <p v-if="errors.behavior_other" class="text-red-500 text-xs mt-1">{{ errors.behavior_other }}</p>

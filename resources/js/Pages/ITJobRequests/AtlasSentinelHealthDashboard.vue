@@ -247,36 +247,36 @@ function offlineAfterFailedUpdate(device) {
 <template>
   <Head title="Atlas Sentinel Health Dashboard" />
   <AdminLayout title="Atlas Sentinel Health Dashboard">
-    <div class="space-y-4">
+    <div class="space-y-6">
       <AppPageHeader hero class="dash-section" style="--stagger: 0" title="Atlas Sentinel Health Dashboard" :subtitle="`${devices.length} managed device${devices.length === 1 ? '' : 's'} — health, risk, and agent status`" />
 
-      <div class="dash-section bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden" style="--stagger: 1">
+      <div class="dash-section bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden" style="--stagger: 1">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 border-b border-slate-200">
             <tr>
               <th class="w-8"></th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider cursor-pointer" @click="sortBy('hostname')">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer" @click="sortBy('hostname')">
                 Device
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 Owner / Room
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider cursor-pointer" @click="sortBy('health_score')">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer" @click="sortBy('health_score')">
                 Health
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider cursor-pointer" @click="sortBy('risk_tier')">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer" @click="sortBy('risk_tier')">
                 Risk
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider cursor-pointer" @click="sortBy('agent_version')">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer" @click="sortBy('agent_version')">
                 Version
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider cursor-pointer" @click="sortBy('agent_status')">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer" @click="sortBy('agent_status')">
                 Status
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 Open Alerts
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider cursor-pointer" @click="sortBy('last_checkin_at')">
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer" @click="sortBy('last_checkin_at')">
                 Last Check-in
               </th>
               <th class="px-4 py-3"></th>

@@ -52,12 +52,12 @@ const isImage = (a) => a.mime.startsWith('image/')
         <template #actions><StatusPill :status="request.status" /></template>
       </AppPageHeader>
 
-      <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
+      <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
         <StatusStepper :status="request.status" />
       </div>
 
       <div v-if="request.decision_note && ['needs_info','declined','deferred','approved'].includes(request.status)"
-        :class="['rounded-2xl border px-5 py-4', request.status === 'needs_info' ? 'border-amber-200 bg-amber-50/60' : 'border-slate-200 bg-white']">
+        :class="['rounded-xl border px-5 py-4', request.status === 'needs_info' ? 'border-amber-200 bg-amber-50/60' : 'border-slate-200 bg-white']">
         <p class="text-sm font-semibold text-indigo-900">
           {{ request.status === 'needs_info' ? 'The MIS team needs more information' : 'Note from the MIS administrator' }}
         </p>
@@ -66,7 +66,7 @@ const isImage = (a) => a.mime.startsWith('image/')
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div class="space-y-6">
-          <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
             <h2 class="font-heading text-sm font-semibold text-slate-800">Request</h2>
             <p class="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{{ request.description }}</p>
             <template v-if="request.justification">
@@ -75,7 +75,7 @@ const isImage = (a) => a.mime.startsWith('image/')
             </template>
           </section>
 
-          <section v-if="request.attachments.length" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
+          <section v-if="request.attachments.length" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
             <h2 class="font-heading text-sm font-semibold text-slate-800">Attachments</h2>
             <div v-if="flowcharts().length" class="mt-3 grid gap-3 sm:grid-cols-2">
               <button v-for="a in flowcharts()" :key="a.id" type="button"
@@ -96,7 +96,7 @@ const isImage = (a) => a.mime.startsWith('image/')
             </ul>
           </section>
 
-          <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
             <h2 class="font-heading text-sm font-semibold text-slate-800">{{ request.status === 'needs_info' ? 'Reply to the MIS team' : 'Add a comment' }}</h2>
             <AppTextarea v-model="reply" :rows="3" maxlength="2000" class="mt-3"
               :placeholder="request.status === 'needs_info' ? 'Answer the question above. Your request goes back into review.' : 'Add detail or a question for the MIS team.'"
@@ -110,7 +110,7 @@ const isImage = (a) => a.mime.startsWith('image/')
         </div>
 
         <aside class="space-y-6">
-          <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <h2 class="font-heading text-sm font-semibold text-slate-800">Details</h2>
             <dl class="mt-3 space-y-3 text-sm">
               <div><dt class="text-xs text-slate-500">Urgency</dt><dd class="text-slate-800">{{ URGENCY_META[request.urgency]?.label }}</dd></div>
@@ -120,7 +120,7 @@ const isImage = (a) => a.mime.startsWith('image/')
             </dl>
           </section>
 
-          <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <h2 class="mb-4 font-heading text-sm font-semibold text-slate-800">Activity</h2>
             <Timeline :events="request.events" />
           </section>

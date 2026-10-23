@@ -69,12 +69,12 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
 
     <AppModal :show="showProc" title="Safety Procedure" size="lg" @close="showProc = false">
       <div class="grid grid-cols-2 gap-3">
-        <label class="col-span-2 text-sm">Title *<input v-model="procForm.title" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Lab<select v-model="procForm.room_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <label class="text-sm">Unit<input v-model="procForm.unit" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Effective Date<input type="date" v-model="procForm.effective_date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="col-span-2 text-sm">Title *<input v-model="procForm.title" class="app-input mt-1" /></label>
+        <label class="text-sm">Lab<select v-model="procForm.room_id" class="app-input mt-1"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <label class="text-sm">Unit<input v-model="procForm.unit" class="app-input mt-1" /></label>
+        <label class="text-sm">Effective Date<input type="date" v-model="procForm.effective_date" class="app-input mt-1" /></label>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="procForm.is_posted" /> Posted in lab</label>
-        <label class="col-span-2 text-sm">Body<textarea v-model="procForm.body" rows="4" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+        <label class="col-span-2 text-sm">Body<textarea v-model="procForm.body" rows="4" class="app-input mt-1"></textarea></label>
         <label class="col-span-2 text-sm">Document (PDF)<input type="file" accept="application/pdf,image/*" @change="onDoc" class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-600" /></label>
       </div>
       <template #footer><button @click="showProc = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitProc" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
@@ -82,25 +82,25 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
 
     <AppModal :show="showOrient" title="Safety Orientation" size="md" @close="showOrient = false">
       <div class="grid grid-cols-2 gap-3">
-        <label class="text-sm">Lab<select v-model="orientForm.room_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <label class="text-sm">Date *<input type="date" v-model="orientForm.orientation_date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Section<input v-model="orientForm.grade_level_section" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Topic<input v-model="orientForm.topic" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="text-sm">Lab<select v-model="orientForm.room_id" class="app-input mt-1"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <label class="text-sm">Date *<input type="date" v-model="orientForm.orientation_date" class="app-input mt-1" /></label>
+        <label class="text-sm">Section<input v-model="orientForm.grade_level_section" class="app-input mt-1" /></label>
+        <label class="text-sm">Topic<input v-model="orientForm.topic" class="app-input mt-1" /></label>
         <label class="col-span-2 text-sm">Document (PDF)<input type="file" accept="application/pdf,image/*" @change="onOrientDoc" class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-600" /></label>
-        <label class="col-span-2 text-sm">Remarks<textarea v-model="orientForm.remarks" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+        <label class="col-span-2 text-sm">Remarks<textarea v-model="orientForm.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
       <template #footer><button @click="showOrient = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitOrient" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Log</button></template>
     </AppModal>
 
     <AppModal :show="showAid" title="First-Aid Kit Check" size="md" @close="showAid = false">
       <div class="grid grid-cols-2 gap-3">
-        <label class="text-sm">Lab<select v-model="aidForm.room_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <label class="text-sm">Date *<input type="date" v-model="aidForm.check_date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="col-span-2 text-sm">Means of Verification<input v-model="aidForm.means_of_verification" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="col-span-2 text-sm">Inclusion<input v-model="aidForm.inclusion" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="text-sm">Lab<select v-model="aidForm.room_id" class="app-input mt-1"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <label class="text-sm">Date *<input type="date" v-model="aidForm.check_date" class="app-input mt-1" /></label>
+        <label class="col-span-2 text-sm">Means of Verification<input v-model="aidForm.means_of_verification" class="app-input mt-1" /></label>
+        <label class="col-span-2 text-sm">Inclusion<input v-model="aidForm.inclusion" class="app-input mt-1" /></label>
         <label class="col-span-2 text-sm">Document (PDF)<input type="file" accept="application/pdf,image/*" @change="onAidDoc" class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-600" /></label>
         <label class="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" v-model="aidForm.is_complete" /> Kit complete &amp; within expiry</label>
-        <label class="col-span-2 text-sm">Remarks<textarea v-model="aidForm.remarks" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+        <label class="col-span-2 text-sm">Remarks<textarea v-model="aidForm.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
       <template #footer><button @click="showAid = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button><button @click="submitAid" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save</button></template>
     </AppModal>

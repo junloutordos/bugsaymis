@@ -275,7 +275,7 @@ async function savePermissions() {
     <AppModal :show="showPermModal" size="3xl" :show-close-button="false" body-class="px-6 py-5 space-y-5" @close="showPermModal = false">
       <template #header>
         <div class="min-w-0 flex-1">
-          <h2 class="text-base font-semibold text-slate-800">
+          <h2 class="font-heading text-base font-semibold text-slate-900">
             Permissions — <span class="text-indigo-600">{{ editingRole?.name }}</span>
           </h2>
           <p class="text-xs text-slate-400 mt-0.5">{{ rolePerms.length }} of {{ totalPerms }} permissions selected</p>
@@ -321,7 +321,7 @@ async function savePermissions() {
               class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 mt-0.5 shrink-0" />
             <div class="min-w-0">
               <div class="text-xs text-slate-700 font-medium leading-tight">{{ perm.description || perm.name }}</div>
-              <div class="text-[10px] font-mono text-slate-400 mt-0.5">{{ perm.name }}</div>
+              <div class="text-[11px] font-mono text-slate-400 mt-0.5">{{ perm.name }}</div>
             </div>
           </label>
         </div>

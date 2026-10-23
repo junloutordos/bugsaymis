@@ -1,14 +1,14 @@
 <template>
   <Head :title="issuance.title" />
   <AdminLayout :title="issuance.title">
-    <div class="max-w-4xl space-y-5">
+    <div class="mx-auto max-w-4xl space-y-6">
 
       <Link :href="route('km.index')" class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800">
         <ChevronLeftIcon class="h-4 w-4" /> Back to Knowledge Management
       </Link>
 
       <!-- Header -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <div class="h-1.5 bg-indigo-600"></div>
         <div class="p-6">
           <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -18,7 +18,7 @@
                 <span v-if="issuance.reference_no" class="font-mono text-xs font-bold text-slate-600">{{ issuance.reference_no }}</span>
                 <AppBadge v-if="canManage" :color="statusBadgeColor(issuance.status)" class="capitalize">{{ issuance.status }}</AppBadge>
               </div>
-              <h1 class="text-xl font-semibold text-slate-800">{{ issuance.title }}</h1>
+              <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ issuance.title }}</h1>
               <p v-if="issuance.description" class="text-sm text-slate-600 mt-1">{{ issuance.description }}</p>
               <p class="text-xs text-slate-500 mt-2">
                 Issued {{ fmtDate(issuance.issued_date) }}
@@ -74,7 +74,7 @@
           <!-- Visibility -->
           <AppCard v-if="canManage">
             <template #header>
-              <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                 <component :is="issuance.recipient_type === 'all' ? GlobeAltIcon : LockClosedIcon" class="h-3.5 w-3.5" />
                 Visibility
               </h2>
@@ -94,7 +94,7 @@
           <!-- Acknowledgment progress (manager) -->
           <AppCard v-if="canManage && ackStats">
             <template #header>
-              <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                 <UserGroupIcon class="h-3.5 w-3.5" /> Read Receipts
               </h2>
             </template>
@@ -110,7 +110,7 @@
               <div v-for="a in ackStats.recent" :key="a.user?.id"
                 class="flex items-center justify-between py-1.5 border-b border-slate-50 last:border-0">
                 <p class="text-xs font-medium text-slate-700 truncate">{{ a.user?.name ?? '—' }}</p>
-                <span class="text-[10px] text-slate-400 shrink-0 ml-2">{{ fmtDateTime(a.acknowledged_at) }}</span>
+                <span class="text-[11px] text-slate-400 shrink-0 ml-2">{{ fmtDateTime(a.acknowledged_at) }}</span>
               </div>
             </div>
           </AppCard>
@@ -118,7 +118,7 @@
           <!-- Acknowledged badge (non-manager) -->
           <AppCard v-if="!canManage">
             <template #header>
-              <h2 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldCheckIcon class="h-3.5 w-3.5 text-success-600" /> Read Status
               </h2>
             </template>

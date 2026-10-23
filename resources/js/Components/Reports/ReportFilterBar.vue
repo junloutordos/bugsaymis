@@ -36,7 +36,7 @@ const firstError = (name) => (props.errors?.[name] || [])[0]
 </script>
 
 <template>
-  <form class="mb-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" @submit.prevent="emit('apply', { ...form })">
+  <form class="mb-5 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" @submit.prevent="emit('apply', { ...form })">
     <div v-if="report.usesDateRange" class="mb-3 flex flex-wrap gap-2">
       <button v-for="p in PRESETS" :key="p[0]" type="button"
         class="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:border-indigo-300 hover:text-indigo-700" @click="preset(p[0])">{{ p[1] }}</button>

@@ -30,7 +30,7 @@ const formatThresholdLabel = (key) => {
 <template>
     <Head title="PPMP Settings" />
     <AdminLayout title="PPMP Settings">
-        <div class="max-w-2xl mx-auto space-y-5">
+        <div class="max-w-2xl mx-auto space-y-6">
             <AppPageHeader title="PPMP Settings" subtitle="Configure agency defaults and procurement method thresholds." />
 
             <form @submit.prevent="save" class="space-y-6">

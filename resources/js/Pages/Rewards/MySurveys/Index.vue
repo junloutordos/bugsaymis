@@ -8,8 +8,8 @@ defineProps({ surveys: Array })
 <template>
   <Head title="My PRAISE Surveys" />
   <AdminLayout title="My PRAISE Surveys">
-    <div class="max-w-lg mx-auto py-6 px-4 space-y-4">
-      <h1 class="text-lg font-semibold text-slate-800">Pending Surveys</h1>
+    <div class="max-w-lg mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Pending Surveys</h1>
 
       <Link
         v-for="s in surveys"

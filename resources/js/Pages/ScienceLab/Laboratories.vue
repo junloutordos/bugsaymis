@@ -129,7 +129,7 @@ function remove(p) {
       </div>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
       <table class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
@@ -152,7 +152,7 @@ function remove(p) {
             <td class="px-4 py-3">{{ floorLabel(p.floor) }}</td>
             <td class="px-4 py-3">
               {{ p.in_charge || '—' }}
-              <span v-if="p.in_charge_type" class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{{ p.in_charge_type }}</span>
+              <span v-if="p.in_charge_type" class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">{{ p.in_charge_type }}</span>
             </td>
             <td class="px-4 py-3">
               <a v-if="p.has_safety_doc" :href="p.safety_doc_url" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-indigo-600 hover:underline">
@@ -181,7 +181,7 @@ function remove(p) {
       <form @submit.prevent="submit" class="space-y-4">
         <div v-if="!editing">
           <label class="mb-1 block text-sm font-medium text-slate-600">Room</label>
-          <select v-model="form.room_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.room_id" class="app-input">
             <option value="">Select room…</option>
             <option v-for="r in availableRooms" :key="r.id" :value="r.id">{{ r.label }}</option>
           </select>
@@ -205,7 +205,7 @@ function remove(p) {
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-600">In-charge (SRS/SRA)</label>
-            <select v-model="form.in_charge_user_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <select v-model="form.in_charge_user_id" class="app-input">
               <option value="">—</option>
               <option v-for="s in staff" :key="s.id" :value="s.id">{{ s.name }} ({{ s.type }})</option>
             </select>
@@ -213,7 +213,7 @@ function remove(p) {
           </div>
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-600">Status</label>
-            <select v-model="form.status" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <select v-model="form.status" class="app-input">
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
             </select>
@@ -232,7 +232,7 @@ function remove(p) {
         </div>
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-600">Remarks</label>
-          <textarea v-model="form.remarks" rows="2" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+          <textarea v-model="form.remarks" rows="2" class="app-input"></textarea>
         </div>
       </form>
       <template #footer>

@@ -1,7 +1,7 @@
 <template>
   <Head title="Divisions" />
   <AdminLayout title="Divisions Management">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Divisions List" subtitle="Manage campus divisions and their chiefs.">
         <template #actions>
@@ -17,7 +17,7 @@
           v-model="searchQuery"
           type="text"
           placeholder="Search divisions..."
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-64"
+          class="app-input placeholder-slate-400 sm:w-64"
         />
       </AppFilterBar>
 
@@ -25,14 +25,14 @@
       <AppTable :is-empty="filteredDivisions.length === 0" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Division Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Acronym</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Chief</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Year Assigned</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Created At</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Division Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Acronym</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Chief</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Year Assigned</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Created At</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -129,31 +129,31 @@
         <!-- CREATE / EDIT FORM -->
         <form v-else @submit.prevent="submitDivision" class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Division Name</label>
+            <label class="app-label">Division Name</label>
             <input
               v-model="form.division_name"
               type="text"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
               required
             />
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Acronym (optional)</label>
+            <label class="app-label">Acronym (optional)</label>
             <input
               v-model="form.acronym"
               type="text"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
               placeholder="e.g. FAD"
               maxlength="20"
             />
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Division Chief (optional)</label>
+            <label class="app-label">Division Chief (optional)</label>
             <select
               v-model="form.division_chief_id"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input"
             >
               <option :value="null">— None —</option>
               <option v-for="user in props.users" :key="user.id" :value="user.id">
@@ -163,23 +163,23 @@
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Year Assigned</label>
+            <label class="app-label">Year Assigned</label>
             <input
               v-model="form.year"
               type="number"
               min="1900"
               max="2100"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
               placeholder="e.g. 2023"
             />
           </div>
 
           <!-- Status -->
           <div v-if="modalMode === 'edit'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+            <label class="app-label">Status</label>
             <select
               v-model="form.status"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input"
             >
               <option value="active">Active</option>
               <option value="not_active">Not Active</option>
@@ -199,7 +199,7 @@
     <AppModal :show="showUploadModal" title="Upload Electronic Signature" @close="closeUploadModal">
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Signature Image (PNG/JPG/SVG)</label>
+          <label class="app-label">Signature Image (PNG/JPG/SVG)</label>
           <input type="file" accept="image/*" class="mt-2 text-sm text-slate-600" @change="onFileChange" />
         </div>
 

@@ -162,7 +162,7 @@ const markComplete = async (s) => {
 <template>
   <Head title="Training Sessions" />
   <AdminLayout title="Training Sessions">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Training Sessions" subtitle="Schedule and manage training sessions">
         <template #actions>
@@ -209,14 +209,14 @@ const markComplete = async (s) => {
       <AppTable :loading="isLoading" :is-empty="!sessions.data.length" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Program</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Time</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Venue</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Mode</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Participants</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Program</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Time</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Venue</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Mode</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Participants</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -290,9 +290,9 @@ const markComplete = async (s) => {
 
         <!-- Program -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Learning Program <span class="text-danger-600">*</span></label>
+          <label class="app-label">Learning Program <span class="text-danger-600">*</span></label>
           <select v-model="form.learning_program_id" required
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option value="">— Select program —</option>
             <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.title }}</option>
           </select>
@@ -300,40 +300,40 @@ const markComplete = async (s) => {
 
         <!-- Date -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Session Date <span class="text-danger-600">*</span></label>
+          <label class="app-label">Session Date <span class="text-danger-600">*</span></label>
           <input v-model="form.session_date" type="date" required
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
 
         <!-- Time -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Start Time <span class="text-danger-600">*</span></label>
+            <label class="app-label">Start Time <span class="text-danger-600">*</span></label>
             <input v-model="form.start_time" type="time" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">End Time <span class="text-danger-600">*</span></label>
+            <label class="app-label">End Time <span class="text-danger-600">*</span></label>
             <input v-model="form.end_time" type="time" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
         </div>
 
         <!-- Mode + Status -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Mode <span class="text-danger-600">*</span></label>
+            <label class="app-label">Mode <span class="text-danger-600">*</span></label>
             <select v-model="form.mode" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              class="app-input">
               <option value="face_to_face">Face-to-Face</option>
               <option value="online">Online</option>
               <option value="blended">Blended</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Status <span class="text-danger-600">*</span></label>
+            <label class="app-label">Status <span class="text-danger-600">*</span></label>
             <select v-model="form.status" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              class="app-input">
               <option value="scheduled">Scheduled</option>
               <option value="ongoing">Ongoing</option>
               <option value="completed">Completed</option>
@@ -344,28 +344,28 @@ const markComplete = async (s) => {
 
         <!-- Venue + Facilitator -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Venue</label>
+          <label class="app-label">Venue</label>
           <input v-model="form.venue" type="text"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input placeholder-slate-400" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Facilitator</label>
+            <label class="app-label">Facilitator</label>
             <input v-model="form.facilitator" type="text"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input placeholder-slate-400" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Max Participants</label>
+            <label class="app-label">Max Participants</label>
             <input v-model="form.max_participants" type="number" min="1"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
         </div>
 
         <!-- Remarks -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+          <label class="app-label">Remarks</label>
           <textarea v-model="form.remarks" rows="2"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
 
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">

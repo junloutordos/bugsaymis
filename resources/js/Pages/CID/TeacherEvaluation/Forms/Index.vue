@@ -24,15 +24,15 @@ async function clone() {
 <template>
   <Head title="Evaluation Forms" />
   <AdminLayout title="Evaluation Forms">
-    <div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-3xl space-y-6">
       <div class="flex items-end justify-between">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900">Evaluation forms</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Evaluation forms</h1>
           <p class="mt-1 text-sm text-slate-500">Published forms are locked. Clone one to a draft to change questions.</p>
         </div>
         <Link :href="route('cid.teacher-evaluations.index')" class="text-sm text-slate-500 underline">Back to periods</Link>
       </div>
-      <div class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div class="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
         <div v-for="f in forms" :key="f.id" class="flex items-center gap-4 p-4">
           <Link :href="route('cid.teacher-evaluation-forms.show', f.id)" class="min-w-0 flex-1">
             <p class="font-medium text-slate-900">{{ f.code }} · {{ f.version }}</p>
@@ -45,8 +45,8 @@ async function clone() {
 
     <div v-if="cloning" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="cloning = null">
       <form class="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="clone">
-        <h2 class="text-lg font-semibold text-slate-900">Clone {{ cloning.version }}</h2>
-        <input v-model="version" required maxlength="40" placeholder="New version, e.g. Ver03 Rev0" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <h2 class="font-heading text-lg font-semibold text-slate-900">Clone {{ cloning.version }}</h2>
+        <input v-model="version" required maxlength="40" placeholder="New version, e.g. Ver03 Rev0" class="app-input" />
         <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
         <div class="flex justify-end gap-2">
           <button type="button" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="cloning = null">Cancel</button>

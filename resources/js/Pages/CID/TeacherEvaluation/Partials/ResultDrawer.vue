@@ -102,10 +102,10 @@ const STATUS = computed(() => ({ none: 'No remarks', draft: 'Draft', approved: '
             </button>
           </div>
           <label class="block text-sm font-medium text-slate-700">Positive remarks
-            <textarea v-model="positive" rows="4" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <textarea v-model="positive" rows="4" class="app-input mt-1" />
           </label>
           <label class="block text-sm font-medium text-slate-700">Suggestions to improve teaching
-            <textarea v-model="suggestions" rows="4" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <textarea v-model="suggestions" rows="4" class="app-input mt-1" />
           </label>
           <p class="text-xs text-slate-400">Drafts are written by AI from the visible comments. Review and edit before approving.</p>
           <div class="flex justify-end gap-2">

@@ -172,7 +172,7 @@ const balanceSummary = computed(() => {
 <template>
   <Head title="Adjust Leave Credits" />
   <AdminLayout title="Adjust Leave Credits">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Adjust Leave Credits" subtitle="Add or remove leave credits with a required audit remarks." />
 
@@ -200,8 +200,8 @@ const balanceSummary = computed(() => {
           <AppTable :is-empty="pageData.length === 0" :skeleton-cols="3">
             <template #head>
               <tr>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
                 <th class="px-4 py-3"></th>
               </tr>
             </template>
@@ -242,7 +242,7 @@ const balanceSummary = computed(() => {
           <AppCard v-if="selectedUser">
             <template #header>
               <div class="flex items-center justify-between gap-3 w-full">
-                <h2 class="text-sm font-semibold text-slate-800">Current Balances — {{ selectedUser.name }}</h2>
+                <h2 class="font-heading text-sm font-semibold text-slate-900">Current Balances — {{ selectedUser.name }}</h2>
                 <div class="flex items-center gap-2">
                   <label class="text-xs text-slate-500">Year:</label>
                   <input v-model.number="form.year" type="number" min="2000" max="2100"
@@ -268,7 +268,7 @@ const balanceSummary = computed(() => {
 
           <!-- Adjustment form -->
           <AppCard v-if="selectedUser">
-            <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-4">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2 mb-4">
               <AdjustmentsHorizontalIcon class="w-4 h-4 text-indigo-600" /> New Adjustment
             </h2>
 

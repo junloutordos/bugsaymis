@@ -19,13 +19,13 @@ function decide(id, decision) {
 <template>
   <Head title="System-Level Review" />
   <AdminLayout title="System-Level Review">
-    <div class="max-w-3xl mx-auto py-6 px-4 space-y-4">
-      <h1 class="text-xl font-semibold text-slate-800 mb-2">System-Level Review</h1>
+    <div class="max-w-3xl mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-2 tracking-tight">System-Level Review</h1>
 
-      <div v-for="f in forwards" :key="f.id" class="bg-white rounded-lg border border-slate-200 p-5">
+      <div v-for="f in forwards" :key="f.id" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 shadow-sm">
         <div class="font-medium text-slate-800">{{ f.nomination.nominee?.name || 'Team nomination' }} — {{ f.nomination.award_type.name }}</div>
         <div class="text-xs text-slate-500 mb-3">Forwarded by {{ f.forwarded_by?.name }}</div>
-        <textarea v-model="formFor(f.id).remarks" placeholder="Remarks (optional)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mb-2"></textarea>
+        <textarea v-model="formFor(f.id).remarks" placeholder="Remarks (optional)" class="app-input mb-2"></textarea>
         <div class="flex gap-2">
           <button @click="decide(f.id, 'approved')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Approve</button>
           <button @click="decide(f.id, 'rejected')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Reject</button>

@@ -637,33 +637,33 @@ async function removeCoPro(cp) {
           <div>
             <label class="text-xs text-slate-500">Start Date</label>
             <input v-model="moveForm.start_date" type="date"
-                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                   class="app-input" />
           </div>
           <div>
             <label class="text-xs text-slate-500">Start Time</label>
             <input v-model="moveForm.start_time" type="time"
-                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                   class="app-input" />
           </div>
           <div>
             <label class="text-xs text-slate-500">End Date</label>
             <input v-model="moveForm.end_date" type="date"
-                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                   class="app-input" />
           </div>
           <div>
             <label class="text-xs text-slate-500">End Time</label>
             <input v-model="moveForm.end_time" type="time"
-                   class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                   class="app-input" />
           </div>
         </div>
         <div>
           <label class="text-xs text-slate-500">Venue</label>
           <input v-model="moveForm.venue" type="text"
-                 class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                 class="app-input" />
         </div>
         <div>
           <label class="text-xs text-slate-500">Reason (optional)</label>
           <textarea v-model="moveForm.reason" rows="2"
-                    class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+                    class="app-input"
                     placeholder="e.g. Original venue double-booked"></textarea>
         </div>
       </div>
@@ -684,7 +684,7 @@ async function removeCoPro(cp) {
         <div>
           <label class="text-xs text-slate-500">Reason (optional)</label>
           <textarea v-model="cancelReason" rows="2"
-                    class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+                    class="app-input"
                     placeholder="e.g. Not being pursued this quarter"></textarea>
         </div>
       </div>
@@ -720,7 +720,7 @@ async function removeCoPro(cp) {
     <div v-if="activeTab === 'details'">
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="lg:col-span-2">
-        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
 
           <!-- Banner -->
           <div class="bg-slate-100 border-b border-slate-200" style="height: 200px;">
@@ -744,7 +744,7 @@ async function removeCoPro(cp) {
               <XCircleIcon class="w-3.5 h-3.5 mr-1" /> Cancelled
             </AppBadge>
           </div>
-          <h1 class="text-xl font-bold text-slate-800 mb-1">{{ activity.title }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-1 tracking-tight">{{ activity.title }}</h1>
           <p v-if="activity.status === 'cancelled' && activity.status_reason" class="text-sm text-red-600 mb-4">
             Cancelled: {{ activity.status_reason }}
           </p>
@@ -868,7 +868,7 @@ async function removeCoPro(cp) {
       </div>
 
       <div>
-        <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 shadow-sm">
           <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-3 flex items-center gap-2">
             <PaperClipIcon class="w-4 h-4" /> Attachments
           </h2>
@@ -1005,7 +1005,7 @@ async function removeCoPro(cp) {
       </AppModal>
 
       <!-- ── Participants datatable ─────────────────────────────────────── -->
-      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
 
         <!-- Search + Filter toolbar -->
         <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center gap-3">
@@ -1032,7 +1032,7 @@ async function removeCoPro(cp) {
         <!-- Table -->
         <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider bg-slate-50">
+            <tr class="border-b border-slate-100 text-[11px] font-semibold text-slate-500 uppercase tracking-wider bg-slate-50">
               <th class="text-left px-4 py-2">Name</th>
               <th class="text-center px-3 py-2 w-24">Type</th>
               <th class="text-center px-3 py-2 w-28">Hours</th>
@@ -1112,7 +1112,7 @@ async function removeCoPro(cp) {
                   <div class="border border-slate-200 rounded-lg overflow-hidden overflow-x-auto">
                     <table class="w-full text-sm">
                       <thead>
-                        <tr class="bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                        <tr class="bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                           <th class="text-left px-3 py-2">Day</th>
                           <th class="text-center px-3 py-2 w-28">Attendance</th>
                           <th class="text-center px-3 py-2 w-24">Hours</th>
@@ -1207,7 +1207,7 @@ async function removeCoPro(cp) {
                   <div class="border border-slate-200 rounded-lg overflow-hidden overflow-x-auto">
                     <table class="w-full text-sm">
                       <thead>
-                        <tr class="bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                        <tr class="bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                           <th class="text-left px-3 py-2">Day</th>
                           <th class="text-center px-3 py-2 w-28">Attendance</th>
                           <th class="text-center px-3 py-2 w-24">Hours</th>
@@ -1276,7 +1276,7 @@ async function removeCoPro(cp) {
                       <div class="border border-slate-200 rounded-lg overflow-hidden">
                         <table class="w-full text-sm">
                           <thead>
-                            <tr class="bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                            <tr class="bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                               <th class="text-left px-3 py-2">Student</th>
                               <th class="text-center px-3 py-2 w-28">Hours</th>
                               <th class="text-center px-3 py-2 w-28">Attendance</th>
@@ -1335,7 +1335,7 @@ async function removeCoPro(cp) {
                               <td colspan="5" class="px-6 py-3 border-t border-slate-100">
                                 <div class="flex flex-wrap gap-3">
                                   <div v-for="date in activity.attendance_days" :key="date" class="border border-slate-200 rounded-lg px-3 py-2 bg-white min-w-[140px]">
-                                    <p class="text-[10px] text-slate-400 uppercase tracking-wide mb-1">{{ formatMealDay(date) }}</p>
+                                    <p class="text-[11px] text-slate-400 uppercase tracking-wide mb-1">{{ formatMealDay(date) }}</p>
                                     <button v-if="canManage" @click="getStudentDay(student, date).attended = getStudentDay(student, date).attended === 'yes' ? 'no' : 'yes'">
                                       <AppBadge :color="attendanceColor(getStudentDay(student, date).attended)">
                                         {{ getStudentDay(student, date).attended === 'yes' ? 'Present' : 'Absent' }}
@@ -1388,7 +1388,7 @@ async function removeCoPro(cp) {
 
       <AppModal :show="showAddCoPro && canManage" title="Add Co-Proponent" size="sm" @close="showAddCoPro = false">
         <select v-model="coproEmployeeId"
-                class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                class="app-input">
           <option value="">— Select employee —</option>
           <option v-for="e in availableForCoPro" :key="e.id" :value="e.id">{{ e.name }}</option>
         </select>
@@ -1398,7 +1398,7 @@ async function removeCoPro(cp) {
         </template>
       </AppModal>
 
-      <div v-if="activity.co_proponents.length" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div v-if="activity.co_proponents.length" class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
         <div class="divide-y divide-slate-100">
           <div v-for="cp in activity.co_proponents" :key="cp.id" class="flex items-center gap-3 px-4 py-3">
             <UserIcon class="w-4 h-4 text-slate-400 shrink-0" />
@@ -1416,7 +1416,7 @@ async function removeCoPro(cp) {
     <div v-if="activeTab === 'evaluations'" class="space-y-6">
 
       <!-- Evaluation Period -->
-      <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-4 flex-wrap">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 flex items-center justify-between gap-4 flex-wrap shadow-sm">
         <div>
           <div class="flex items-center gap-2">
             <AppBadge :color="activity.evaluation_open ? 'green' : 'red'">
@@ -1443,7 +1443,7 @@ async function removeCoPro(cp) {
       </div>
 
       <!-- Walk-in (QR) evaluation -->
-      <div v-if="walkinEvalQr" class="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4">
+      <div v-if="walkinEvalQr" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 flex items-center gap-4 shadow-sm">
         <img :src="walkinEvalQr.qrData" alt="Walk-in evaluation QR code" class="w-28 h-28 shrink-0" />
         <div class="min-w-0">
           <p class="text-sm font-semibold text-slate-700">Scan to evaluate (walk-in / guest)</p>

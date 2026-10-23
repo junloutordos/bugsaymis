@@ -330,7 +330,7 @@ function submitTransferSwap() {
 <template>
   <Head title="Computer Laboratories" />
   <AdminLayout title="Computer Laboratories">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader title="Computer Laboratory Scheduling" subtitle="Priority computer subjects are synchronized from the official timetable. Remaining periods are available for other booking requests.">
         <template #actions>
           <AppButton v-if="capabilities.canManage && selectedTermId" variant="secondary" :loading="actionForm.processing" @click="synchronize">
@@ -372,7 +372,7 @@ function submitTransferSwap() {
         {{ $page.props.errors.booking }}
       </div>
 
-      <div v-if="!labs.length" class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div v-if="!labs.length" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <EmptyState title="No computer laboratories yet" subtitle="Set a room's type in Data Management → Rooms." />
       </div>
 
@@ -395,7 +395,7 @@ function submitTransferSwap() {
           </component>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <div class="flex flex-wrap items-center gap-3">
             <div class="w-72">
               <AppSelect v-model.number="filters.term_id" :show-blank="false" @update:model-value="applyFilters">

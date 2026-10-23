@@ -47,7 +47,7 @@ async function act(name, payload = {}) {
 <template>
   <Head :title="period.name" />
   <AdminLayout :title="period.name">
-    <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-6xl space-y-6">
       <Link :href="route('cid.teacher-evaluations.index')" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700">
         <ArrowLeftIcon class="h-4 w-4" /> All periods
       </Link>
@@ -55,7 +55,7 @@ async function act(name, payload = {}) {
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-xl font-semibold text-slate-900">{{ period.name }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ period.name }}</h1>
             <span class="rounded-full px-2 py-0.5 text-xs font-medium capitalize" :class="STATUS[period.status]">{{ period.status }}</span>
           </div>
           <p class="mt-1 text-sm text-slate-500">{{ period.school_year }} · {{ period.term }} · {{ period.form }} · Scheduled {{ fmt(period.opens_on) }} – {{ fmt(period.closes_on) }}</p>
@@ -87,12 +87,12 @@ async function act(name, payload = {}) {
 
       <section v-if="tab === 'overview'" class="space-y-4">
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Evaluations</div><div class="mt-1 text-2xl font-semibold text-slate-900">{{ total.toLocaleString('en-PH') }}</div></div>
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submitted</div><div class="mt-1 text-2xl font-semibold text-emerald-700">{{ n('submitted').toLocaleString('en-PH') }}</div></div>
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pending</div><div class="mt-1 text-2xl font-semibold text-amber-700">{{ (n('pending') + n('in_progress')).toLocaleString('en-PH') }}</div></div>
-          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Excused</div><div class="mt-1 text-2xl font-semibold text-slate-700">{{ n('excused').toLocaleString('en-PH') }}</div></div>
+          <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Evaluations</div><div class="mt-1 text-2xl font-semibold text-slate-900">{{ total.toLocaleString('en-PH') }}</div></div>
+          <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submitted</div><div class="mt-1 text-2xl font-semibold text-emerald-700">{{ n('submitted').toLocaleString('en-PH') }}</div></div>
+          <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pending</div><div class="mt-1 text-2xl font-semibold text-amber-700">{{ (n('pending') + n('in_progress')).toLocaleString('en-PH') }}</div></div>
+          <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm"><div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Excused</div><div class="mt-1 text-2xl font-semibold text-slate-700">{{ n('excused').toLocaleString('en-PH') }}</div></div>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <div class="flex justify-between text-sm text-slate-600"><span>Overall completion</span><span class="font-medium">{{ pct }}%</span></div>
           <div class="mt-2 h-2 rounded-full bg-slate-100"><div class="h-2 rounded-full bg-indigo-600 transition-all" :style="{ width: pct + '%' }" /></div>
         </div>
@@ -108,7 +108,7 @@ async function act(name, payload = {}) {
 
     <div v-if="gate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="gate = null">
       <div class="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl">
-        <h2 class="text-lg font-semibold text-slate-900">Some evaluations are incomplete</h2>
+        <h2 class="font-heading text-lg font-semibold text-slate-900">Some evaluations are incomplete</h2>
         <p class="text-sm text-slate-600">{{ gate.incomplete.toLocaleString('en-PH') }} student evaluation(s) have not been submitted. Closing now leaves them as missed. You can still reopen the period before results are finalized.</p>
         <div class="flex justify-end gap-2">
           <button class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="gate = null">Keep open</button>

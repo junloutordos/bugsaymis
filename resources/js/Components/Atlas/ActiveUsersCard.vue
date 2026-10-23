@@ -91,7 +91,7 @@ onUnmounted(() => {
   <AppCard :padded="false">
     <template #header>
       <div class="flex w-full items-center justify-between">
-        <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+        <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
           <UsersIcon class="h-4 w-4" /> Active Users
           <span v-if="data" class="normal-case font-normal tracking-normal text-slate-400">
             · refreshed {{ timeAgo(data.refreshed_at) }}
@@ -127,19 +127,19 @@ onUnmounted(() => {
         <!-- Stat tiles -->
         <div class="grid grid-cols-3 gap-3 p-5 pb-4">
           <div class="rounded-lg bg-emerald-50 px-4 py-3 text-center">
-            <p class="text-[10px] font-medium text-emerald-500 uppercase tracking-wide">Online Now</p>
+            <p class="text-[11px] font-medium text-emerald-500 uppercase tracking-wide">Online Now</p>
             <p class="text-2xl font-bold text-emerald-700">{{ data.counts.now }}</p>
-            <p class="text-[10px] text-emerald-400">&lt; 5 min</p>
+            <p class="text-[11px] text-emerald-400">&lt; 5 min</p>
           </div>
           <div class="rounded-lg bg-indigo-50 px-4 py-3 text-center">
-            <p class="text-[10px] font-medium text-indigo-500 uppercase tracking-wide">Recently Active</p>
+            <p class="text-[11px] font-medium text-indigo-500 uppercase tracking-wide">Recently Active</p>
             <p class="text-2xl font-bold text-indigo-700">{{ data.counts.recent }}</p>
-            <p class="text-[10px] text-indigo-400">last 30 min</p>
+            <p class="text-[11px] text-indigo-400">last 30 min</p>
           </div>
           <div class="rounded-lg bg-slate-50 px-4 py-3 text-center">
-            <p class="text-[10px] font-medium text-slate-500 uppercase tracking-wide">Today</p>
+            <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Today</p>
             <p class="text-2xl font-bold text-slate-700">{{ data.counts.today }}</p>
-            <p class="text-[10px] text-slate-400">unique users</p>
+            <p class="text-[11px] text-slate-400">unique users</p>
           </div>
         </div>
 

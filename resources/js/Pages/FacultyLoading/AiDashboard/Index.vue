@@ -56,7 +56,7 @@ function jobStatusClass(status) {
       <!-- Page header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 class="text-xl font-semibold text-slate-800 flex items-center gap-2">
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 flex items-center gap-2 tracking-tight">
             <CpuChipIcon class="h-5 w-5 text-indigo-500" />
             AI Optimization Dashboard
           </h1>
@@ -111,7 +111,7 @@ function jobStatusClass(status) {
               <div>
                 <div class="flex items-center gap-2 mb-1">
                   <SparklesIcon class="h-5 w-5 text-indigo-500" />
-                  <h2 class="text-sm font-semibold text-slate-800">AI Timetable Generator</h2>
+                  <h2 class="font-heading text-sm font-semibold text-slate-900">AI Timetable Generator</h2>
                   <AppBadge color="indigo">Phase 9</AppBadge>
                 </div>
                 <p class="text-xs text-slate-500">
@@ -166,7 +166,7 @@ function jobStatusClass(status) {
               <div>
                 <div class="flex items-center gap-2 mb-1">
                   <ScaleIcon class="h-5 w-5 text-emerald-600" />
-                  <h2 class="text-sm font-semibold text-slate-800">Load Balancing Engine</h2>
+                  <h2 class="font-heading text-sm font-semibold text-slate-900">Load Balancing Engine</h2>
                   <AppBadge color="green">Phase 10</AppBadge>
                 </div>
                 <p class="text-xs text-slate-500">
@@ -255,7 +255,7 @@ function jobStatusClass(status) {
       <!-- ── Recent AI Jobs ──────────────────────────────────────────── -->
       <AppCard :padded="false">
         <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
             <ClockIcon class="h-4 w-4 text-slate-400" />
             Recent Schedule Generation Runs
           </h2>
@@ -268,12 +268,12 @@ function jobStatusClass(status) {
         <AppTable :card="false" :is-empty="!recentJobs.length" :skeleton-cols="6">
           <template #head>
             <tr>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Term</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Run at</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Slots</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Conflicts</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fitness</th>
-              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Term</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Run at</th>
+              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Slots</th>
+              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Conflicts</th>
+              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fitness</th>
+              <th class="px-4 py-2.5 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             </tr>
           </template>
 

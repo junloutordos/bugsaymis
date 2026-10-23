@@ -65,7 +65,7 @@
                       :class="attendance.break_out ? 'text-amber-700' : 'text-slate-300'">
                   {{ attendance.break_out ? formatTime(attendance.break_out) : '—' }}
                 </span>
-                <span class="text-[10px] text-slate-400">Lunch start</span>
+                <span class="text-[11px] text-slate-400">Lunch start</span>
               </div>
 
               <div class="rounded-xl p-3 flex flex-col items-center gap-1 border-2"
@@ -80,7 +80,7 @@
                       :class="attendance.break_in ? 'text-teal-700' : 'text-slate-300'">
                   {{ attendance.break_in ? formatTime(attendance.break_in) : '—' }}
                 </span>
-                <span class="text-[10px] text-slate-400">Lunch end</span>
+                <span class="text-[11px] text-slate-400">Lunch end</span>
               </div>
             </div>
 
@@ -195,7 +195,7 @@
       <!-- ── My WFH History ──────────────────────────────────────────────────── -->
       <AppCard :padded="false" class="dash-section" style="--stagger: 4">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
-          <h2 class="text-base font-semibold text-slate-800">My WFH History</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">My WFH History</h2>
           <div class="flex items-center gap-2">
             <input
               type="month"
@@ -266,7 +266,7 @@
             <div v-if="expandedHistoryId === record.id" class="px-5 pb-5 space-y-4 bg-slate-50/60">
               <!-- Accomplishments for this day -->
               <div class="pt-4">
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Accomplishments</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Accomplishments</p>
                 <AccomplishmentList
                   :items="historyAccomplishments[record.id] ?? record.accomplishments ?? []"
                   @deleted="(id) => onHistoryAccomplishmentDeleted(record.id, id)"
@@ -276,7 +276,7 @@
 
               <!-- Add accomplishment for this past day -->
               <div class="border-t border-slate-200 pt-4">
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Add Accomplishment</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Add Accomplishment</p>
                 <AccomplishmentForm
                   :attendance-id="record.id"
                   @saved="(item) => onHistoryAccomplishmentSaved(record.id, item)"
@@ -317,27 +317,27 @@
           </div>
 
           <div v-if="tlPrintMode === 'daily'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Date</label>
+            <label class="app-label">Date</label>
             <input type="date" v-model="tlPrintDate"
-              class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
 
           <div v-if="tlPrintMode === 'monthly'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Month</label>
+            <label class="app-label">Month</label>
             <input type="month" v-model="tlPrintMonth"
-              class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
 
           <div v-if="tlPrintMode === 'range'" class="space-y-2">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">From</label>
+              <label class="app-label">From</label>
               <input type="date" v-model="tlPrintDateFrom"
-                class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">To</label>
+              <label class="app-label">To</label>
               <input type="date" v-model="tlPrintDateTo"
-                class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                class="app-input" />
             </div>
           </div>
         </div>
@@ -360,27 +360,27 @@
           </div>
 
           <div v-if="printMode === 'daily'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Date</label>
+            <label class="app-label">Date</label>
             <input type="date" v-model="printDate"
-              class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
 
           <div v-if="printMode === 'monthly'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Month</label>
+            <label class="app-label">Month</label>
             <input type="month" v-model="printMonth"
-              class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
 
           <div v-if="printMode === 'range'" class="space-y-2">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">From</label>
+              <label class="app-label">From</label>
               <input type="date" v-model="printDateFrom"
-                class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">To</label>
+              <label class="app-label">To</label>
               <input type="date" v-model="printDateTo"
-                class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                class="app-input" />
             </div>
           </div>
         </div>

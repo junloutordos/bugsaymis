@@ -165,7 +165,7 @@ function dtrRoute(userId) {
         <div
           v-for="(count, status) in summary"
           :key="status"
-          class="rounded-lg border border-slate-200 bg-white p-3"
+          class="rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm"
         >
           <AppBadge :color="statusColor(status)">{{ statusLabel(status) }}</AppBadge>
           <div class="mt-2 text-xl font-semibold text-slate-800">{{ count }}</div>

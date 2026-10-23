@@ -74,7 +74,7 @@ function geColor(ge) {
       <!-- Enrollment status -->
       <div
         v-if="enrollment"
-        class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center gap-4"
+        class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 flex flex-wrap items-center gap-4 shadow-sm"
       >
         <div class="flex items-center gap-2">
           <CheckCircleIcon class="w-5 h-5 text-green-600" />
@@ -91,7 +91,7 @@ function geColor(ge) {
       </div>
 
       <!-- Academic standing summary -->
-      <div v-if="standing" class="bg-white rounded-xl border border-slate-200 p-5">
+      <div v-if="standing" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 shadow-sm">
         <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-3">Academic Standing</h2>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div class="bg-slate-50 rounded-lg p-3 text-center">
@@ -125,7 +125,7 @@ function geColor(ge) {
       </div>
 
       <!-- Grades table -->
-      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
         <div class="px-5 py-3 border-b border-slate-100">
           <h2 class="text-sm font-semibold text-slate-700">Subject Grades — S.Y. {{ selectedSYName }}</h2>
           <p v-if="releasedQuarters.length" class="mt-0.5 text-xs text-slate-500">Released: {{ releasedQuarters.map((q) => `Q${q}`).join(', ') }}</p>

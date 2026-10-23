@@ -55,14 +55,14 @@ const displayed = computed(() => {
   return filtered.value.slice(start, start + PER_PAGE)
 })
 
-const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap'
+const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap'
 const TD = 'px-4 py-3 text-sm text-slate-600'
 </script>
 
 <template>
   <Head title="ALP Active Members" />
   <AdminLayout title="ALP Active Members">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         title="Active Members"
         subtitle="All active ALP members across every program cycle."

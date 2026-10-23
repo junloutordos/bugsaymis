@@ -608,30 +608,30 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   <!-- Name Fields -->
   <div class="grid grid-cols-3 gap-4">
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Surname</label>
+      <label class="app-label">Surname</label>
       <input v-model="form.personal_info.surname" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">First Name</label>
+      <label class="app-label">First Name</label>
       <input v-model="form.personal_info.first_name" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Middle Name</label>
+      <label class="app-label">Middle Name</label>
       <input v-model="form.personal_info.middle_name" class="input w-full" :readonly="!editMode" />
     </div>
   </div>
 
   <div class="grid grid-cols-3 gap-4 mt-2">
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Extension (Jr., Sr., III)</label>
+      <label class="app-label">Extension (Jr., Sr., III)</label>
       <input v-model="form.personal_info.name_ext" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Date of Birth</label>
+      <label class="app-label">Date of Birth</label>
       <input type="date" v-model="form.personal_info.date_of_birth" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Place of Birth</label>
+      <label class="app-label">Place of Birth</label>
       <input v-model="form.personal_info.place_of_birth" class="input w-full" :readonly="!editMode" />
     </div>
   </div>
@@ -640,7 +640,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   <div class="grid grid-cols-3 gap-4 mt-2">
   <!-- Sex at Birth -->
   <div>
-    <label class="block text-xs font-medium text-slate-500 mb-1">Sex at Birth</label>
+    <label class="app-label">Sex at Birth</label>
     <select v-model="form.personal_info.sex_at_birth" class="input w-full" :disabled="!editMode">
       <option value="" disabled>Select Sex</option>
       <option value="Male">Male</option>
@@ -650,7 +650,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
   <!-- Civil Status -->
   <div>
-    <label class="block text-xs font-medium text-slate-500 mb-1">Civil Status</label>
+    <label class="app-label">Civil Status</label>
     <select v-model="form.personal_info.civil_status" class="input w-full" :disabled="!editMode">
       <option value="" disabled>Select Civil Status</option>
       <option value="Single">Single</option>
@@ -662,7 +662,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
   <!-- Citizenship Type -->
   <div>
-    <label class="block text-xs font-medium text-slate-500 mb-1">Citizenship</label>
+    <label class="app-label">Citizenship</label>
     <select v-model="form.personal_info.citizenship_type" class="input w-full" :disabled="!editMode">
       <option value="" disabled>Select Citizenship</option>
       <option value="Filipino">Filipino</option>
@@ -673,7 +673,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   <!-- Dual Citizenship Fields -->
   <template v-if="form.personal_info.citizenship_type === 'Dual'">
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Dual Citizenship Type</label>
+      <label class="app-label">Dual Citizenship Type</label>
       <select
         v-model="form.personal_info.citizenship_dual_type"
         class="input w-full"
@@ -685,7 +685,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
       </select>
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Country</label>
+      <label class="app-label">Country</label>
       <input
         v-model="form.personal_info.citizenship_dual_country"
         class="input w-full"
@@ -700,15 +700,15 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   <!-- Physical Info -->
   <div class="grid grid-cols-3 gap-4 mt-2">
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Height (m)</label>
+      <label class="app-label">Height (m)</label>
       <input v-model="form.personal_info.height" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Weight (kg)</label>
+      <label class="app-label">Weight (kg)</label>
       <input v-model="form.personal_info.weight" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Blood Type</label>
+      <label class="app-label">Blood Type</label>
       <input v-model="form.personal_info.blood_type" class="input w-full" :readonly="!editMode" />
     </div>
   </div>
@@ -716,45 +716,45 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   <!-- Government Numbers -->
   <div class="grid grid-cols-3 gap-4 mt-2">
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">UMID ID No.</label>
+      <label class="app-label">UMID ID No.</label>
       <input v-model="form.personal_info.umid_id_no" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">PAG-IBIG ID No.</label>
+      <label class="app-label">PAG-IBIG ID No.</label>
       <input v-model="form.personal_info.pagibig_id_no" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">PhilHealth No.</label>
+      <label class="app-label">PhilHealth No.</label>
       <input v-model="form.personal_info.philhealth_no" class="input w-full" :readonly="!editMode" />
     </div>
   </div>
 
   <div class="grid grid-cols-3 gap-4 mt-2">
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">PhilSys No.</label>
+      <label class="app-label">PhilSys No.</label>
       <input v-model="form.personal_info.philsys_no" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">TIN No.</label>
+      <label class="app-label">TIN No.</label>
       <input v-model="form.personal_info.tin_no" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Agency Employee No.</label>
+      <label class="app-label">Agency Employee No.</label>
       <input v-model="form.personal_info.agency_employee_no" class="input w-full" :readonly="!editMode" />
     </div>
   </div>
 
   <div class="grid grid-cols-3 gap-4 mt-2">
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Telephone No.</label>
+      <label class="app-label">Telephone No.</label>
       <input v-model="form.personal_info.telephone_no" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Mobile No.</label>
+      <label class="app-label">Mobile No.</label>
       <input v-model="form.personal_info.mobile_no" class="input w-full" :readonly="!editMode" />
     </div>
     <div>
-      <label class="block text-xs font-medium text-slate-500 mb-1">Email Address</label>
+      <label class="app-label">Email Address</label>
       <input v-model="form.personal_info.email_address" class="input w-full" :readonly="!editMode" />
     </div>
   </div>
@@ -780,37 +780,37 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         <!-- Spouse -->
         <div class="grid grid-cols-4 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Spouse's Surname</label>
+              <label class="app-label">Spouse's Surname</label>
               <input v-model="form.family_background.spouse_surname" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Spouse's First Name</label>
+              <label class="app-label">Spouse's First Name</label>
               <input v-model="form.family_background.spouse_first_name" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Spouse's Middle Name</label>
+              <label class="app-label">Spouse's Middle Name</label>
               <input v-model="form.family_background.spouse_middle_name" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Spouse's Name Extension</label>
+              <label class="app-label">Spouse's Name Extension</label>
               <input v-model="form.family_background.spouse_name_ext" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
         <div class="grid grid-cols-4 gap-4 mt-2">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Spouse's Occupation</label>
+              <label class="app-label">Spouse's Occupation</label>
               <input v-model="form.family_background.spouse_occupation" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Employer/Business</label>
+              <label class="app-label">Employer/Business</label>
               <input v-model="form.family_background.spouse_employer" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Business Address</label>
+              <label class="app-label">Business Address</label>
               <input v-model="form.family_background.spouse_business_address" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Telephone No.</label>
+              <label class="app-label">Telephone No.</label>
               <input v-model="form.family_background.spouse_telephone_no" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
@@ -818,21 +818,21 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         <!-- Father -->
         <div class="grid grid-cols-3 gap-4 mt-4">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Father's Surname</label>
+              <label class="app-label">Father's Surname</label>
               <input v-model="form.family_background.father_surname" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Father's First Name</label>
+              <label class="app-label">Father's First Name</label>
               <input v-model="form.family_background.father_first_name" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Father's Middle Name</label>
+              <label class="app-label">Father's Middle Name</label>
               <input v-model="form.family_background.father_middle_name" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
         <div class="grid grid-cols-4 gap-4 mt-2">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Father's Name Extension (Jr., Sr., III)</label>
+              <label class="app-label">Father's Name Extension (Jr., Sr., III)</label>
               <input v-model="form.family_background.father_name_ext" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
@@ -840,15 +840,15 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         <!-- Mother -->
         <div class="grid grid-cols-3 gap-4 mt-4">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Mother's Maiden Surname</label>
+              <label class="app-label">Mother's Maiden Surname</label>
               <input v-model="form.family_background.mother_maiden_surname" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Mother's First Name</label>
+              <label class="app-label">Mother's First Name</label>
               <input v-model="form.family_background.mother_maiden_first_name" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Mother's Maiden Middle Name</label>
+              <label class="app-label">Mother's Maiden Middle Name</label>
               <input v-model="form.family_background.mother_maiden_middle_name" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
@@ -1386,7 +1386,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             </label>
             <div class="grid grid-cols-3 gap-4 mt-1">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Date Filed</label>
+              <label class="app-label">Date Filed</label>
               <input
                 type="date"
                 v-model="form.questions.q35b_date_filed"
@@ -1395,7 +1395,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Status</label>
+              <label class="app-label">Status</label>
               <input
                 v-model="form.questions.q35b_status"
                 placeholder="Status"
@@ -1404,7 +1404,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Details</label>
+              <label class="app-label">Details</label>
               <input
                 v-model="form.questions.q35b_details"
                 placeholder="Details"
@@ -1634,22 +1634,22 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
         <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Government ID</label>
+              <label class="app-label">Government ID</label>
               <input v-model="form.other_info.government_id" class="input w-full" :readonly="!editMode" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">ID Number</label>
+              <label class="app-label">ID Number</label>
               <input v-model="form.other_info.id_no" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
 
         <div class="grid grid-cols-2 gap-4 mt-2">
             <div>
-              <label class="block text-xs font-medium text-slate-500 mb-1">Date &amp; Place of Issuance</label>
+              <label class="app-label">Date &amp; Place of Issuance</label>
               <input v-model="form.other_info.date_place_issuance" class="input w-full" :readonly="!editMode" />
             </div>
             <div v-if="editMode && props.pds">
-              <label class="block text-xs font-medium text-slate-500 mb-1">Passport Photo</label>
+              <label class="app-label">Passport Photo</label>
               <input type="file" accept="image/*" :disabled="passportPhotoUploading" @change="e => uploadPassportPhoto(e.target.files[0])" class="input" />
               <p v-if="passportPhotoUploading" class="text-xs text-indigo-600 mt-1">Uploading…</p>
               <p v-if="passportPhotoError" class="text-xs text-danger-600 mt-1">{{ passportPhotoError }}</p>
@@ -1668,13 +1668,13 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
           <!-- Header row -->
           <div>
-            <h2 class="text-lg font-semibold text-slate-800">Work Experience Sheet</h2>
+            <h2 class="font-heading text-lg font-semibold text-slate-900">Work Experience Sheet</h2>
             <p class="text-xs text-slate-500 mt-0.5">Attachment to CS Form No. 212 — list from most recent first.</p>
           </div>
 
           <!-- Entries -->
           <div v-for="(wes, wi) in form.work_experience_sheets" :key="wi"
-            class="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm"
+            class="bg-white ring-1 ring-slate-200/70 rounded-xl p-5 space-y-4 shadow-sm"
             :class="{ 'pds-row-error': hasRowError('work_experience_sheets', wi) }">
 
             <!-- Entry header -->
@@ -1690,13 +1690,13 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             <!-- Duration -->
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Duration From</label>
+                <label class="app-label">Duration From</label>
                 <input v-model="wes.from_date" type="text" placeholder="e.g. 11 February 2011 or 2002"
                   :readonly="!editMode"
                   class="input w-full" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Duration To</label>
+                <label class="app-label">Duration To</label>
                 <input v-model="wes.to_date" type="text" placeholder="e.g. Present or 10 February 2011"
                   :readonly="!editMode"
                   class="input w-full" />
@@ -1705,7 +1705,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
             <!-- Position -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Position</label>
+              <label class="app-label">Position</label>
               <input v-model="wes.position" type="text" placeholder="e.g. Human Resource Management Officer III"
                 :readonly="!editMode"
                 class="input w-full" />
@@ -1713,7 +1713,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
             <!-- Office/Unit -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Name of Office/Unit</label>
+              <label class="app-label">Name of Office/Unit</label>
               <input v-model="wes.office_unit" type="text" placeholder="e.g. Finance and Administrative Service"
                 :readonly="!editMode"
                 class="input w-full" />
@@ -1721,7 +1721,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
             <!-- Immediate Supervisor -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Immediate Supervisor</label>
+              <label class="app-label">Immediate Supervisor</label>
               <input v-model="wes.immediate_supervisor" type="text" placeholder="e.g. Maria Estrada"
                 :readonly="!editMode"
                 class="input w-full" />
@@ -1729,7 +1729,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
 
             <!-- Agency/Organization -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Name of Agency/Organization and Location</label>
+              <label class="app-label">Name of Agency/Organization and Location</label>
               <textarea v-model="wes.agency_organization_location"
                 rows="2" placeholder="e.g. Department of Human Resources, Metro Manila"
                 :readonly="!editMode"

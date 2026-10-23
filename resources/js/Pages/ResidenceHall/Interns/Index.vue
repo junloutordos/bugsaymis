@@ -106,7 +106,7 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
 <template>
   <Head title="Dormer Roster" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Dormer Roster" subtitle="Active dormitory residents">
         <template #actions>
@@ -119,7 +119,7 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
       <!-- Filters -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">School Year</label>
+          <label class="app-label">School Year</label>
           <select v-model="syId" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">
@@ -128,7 +128,7 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+          <label class="app-label">Status</label>
           <select v-model="statusF" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
@@ -139,7 +139,7 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
           </select>
         </div>
         <div class="flex-1 min-w-[200px]">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <label class="app-label">Search</label>
           <div class="relative">
             <MagnifyingGlassIcon class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input v-model="search" @input="currentPage = 1" type="text" placeholder="Student name…"
@@ -152,12 +152,12 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
       <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Hall</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Room</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Bed</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Check-in</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hall</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Room</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Bed</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Check-in</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -219,10 +219,10 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
 
             <!-- Student search -->
             <div class="relative">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Student</label>
+              <label class="app-label">Student</label>
               <input v-model="studentQuery" @input="searchStudents" type="text"
                      placeholder="Type name or PISAY ID…"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
               <ul v-if="studentResults.length"
                   class="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                 <li v-for="s in studentResults" :key="s.id"
@@ -236,49 +236,49 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">School Year</label>
+                <label class="app-label">School Year</label>
                 <select v-model="addForm.school_year_id"
-                        class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        class="app-input">
                   <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">SY {{ sy.name }}</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Room</label>
+                <label class="app-label">Room</label>
                 <input v-model.number="addForm.rh_room_id" type="number" placeholder="Room ID"
-                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                       class="app-input" />
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Bed No.</label>
+                <label class="app-label">Bed No.</label>
                 <input v-model="addForm.bed_number" type="text" placeholder="e.g. A1"
-                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                       class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Monthly Lodging Fee (₱)</label>
+                <label class="app-label">Monthly Lodging Fee (₱)</label>
                 <input v-model.number="addForm.lodging_fee_monthly" type="number" min="0"
-                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                       class="app-input" />
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Check-in Date</label>
+                <label class="app-label">Check-in Date</label>
                 <input v-model="addForm.check_in_date" type="date"
-                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                       class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Contract Start</label>
+                <label class="app-label">Contract Start</label>
                 <input v-model="addForm.contract_start" type="date"
-                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                       class="app-input" />
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Contract End</label>
+              <label class="app-label">Contract End</label>
               <input v-model="addForm.contract_end" type="date"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
             </div>
 
           </div>

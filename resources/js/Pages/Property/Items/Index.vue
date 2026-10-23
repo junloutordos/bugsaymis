@@ -113,7 +113,7 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
 <template>
   <Head title="Property Items" />
   <AdminLayout title="Property Items Registry">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Property Items Registry" subtitle="Semi-expendable property and equipment/PPE inventory.">
         <template #actions>
@@ -140,10 +140,10 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
 
       <!-- Summary -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-white rounded-xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Items</div><div class="text-2xl font-bold mt-1">{{ summary.total }}</div></div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Serviceable</div><div class="text-2xl font-bold text-success-700 mt-1">{{ summary.serviceable }}</div></div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Cost</div><div class="text-xl font-bold mt-1">₱{{ summary.total_cost.toLocaleString('en-PH',{minimumFractionDigits:2}) }}</div></div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4"><div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Book Value</div><div class="text-xl font-bold text-indigo-700 mt-1">₱{{ summary.book_value.toLocaleString('en-PH',{minimumFractionDigits:2}) }}</div></div>
+        <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm"><div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Items</div><div class="text-2xl font-bold mt-1">{{ summary.total }}</div></div>
+        <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm"><div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Serviceable</div><div class="text-2xl font-bold text-success-700 mt-1">{{ summary.serviceable }}</div></div>
+        <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm"><div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Cost</div><div class="text-xl font-bold mt-1">₱{{ summary.total_cost.toLocaleString('en-PH',{minimumFractionDigits:2}) }}</div></div>
+        <div class="bg-white rounded-xl ring-1 ring-slate-200/70 p-4 shadow-sm"><div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Book Value</div><div class="text-xl font-bold text-indigo-700 mt-1">₱{{ summary.book_value.toLocaleString('en-PH',{minimumFractionDigits:2}) }}</div></div>
       </div>
 
       <!-- Filters -->
@@ -172,13 +172,13 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
       <AppTable :is-empty="!displayed.length" :skeleton-cols="canManage ? 8 : 7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Property No.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Cost</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Book Value</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Officer</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Property No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Cost</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Book Value</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Officer</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th v-if="canManage" class="px-4 py-3"></th>
           </tr>
         </template>
@@ -246,34 +246,34 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
       <div class="grid grid-cols-2 gap-4">
         <div class="col-span-2">
           <label class="block text-sm font-medium text-slate-700 mb-1">Description *</label>
-          <input v-model="form.description" type="text" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.description" type="text" required class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Category *</label>
-          <select v-model="form.category_id" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.category_id" required class="app-input">
             <option value="">Select…</option>
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Unit *</label>
-          <input v-model="form.unit" type="text" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.unit" type="text" required class="app-input" />
         </div>
         <div v-if="!editId">
           <label class="block text-sm font-medium text-slate-700 mb-1">Quantity *</label>
-          <input v-model="form.quantity" type="number" step="0.001" min="0.001" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.quantity" type="number" step="0.001" min="0.001" required class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Unit Cost *</label>
-          <input v-model="form.unit_cost" type="number" step="0.01" min="0" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.unit_cost" type="number" step="0.01" min="0" required class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Acquisition Date *</label>
-          <input v-model="form.acquisition_date" type="date" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.acquisition_date" type="date" required class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Mode *</label>
-          <select v-model="form.acquisition_mode" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.acquisition_mode" class="app-input">
             <option value="purchase">Purchase</option>
             <option value="donation">Donation</option>
             <option value="transfer">Transfer</option>
@@ -282,30 +282,30 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Brand</label>
-          <input v-model="form.brand" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.brand" type="text" class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Model</label>
-          <input v-model="form.model" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.model" type="text" class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Serial No.</label>
-          <input v-model="form.serial_number" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.serial_number" type="text" class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Location</label>
-          <input v-model="form.location" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="form.location" type="text" class="app-input" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Accountable Officer</label>
-          <select v-model="form.current_officer_id" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.current_officer_id" class="app-input">
             <option value="">— None —</option>
             <option v-for="u in officers" :key="u.id" :value="u.id">{{ u.name }}</option>
           </select>
         </div>
         <div v-if="editId">
           <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
-          <select v-model="form.status" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select v-model="form.status" class="app-input">
             <option value="serviceable">Serviceable</option>
             <option value="unserviceable">Unserviceable</option>
             <option value="disposed">Disposed</option>
@@ -315,7 +315,7 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
         </div>
         <div class="col-span-2">
           <label class="block text-sm font-medium text-slate-700 mb-1">Remarks</label>
-          <textarea v-model="form.remarks" rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <textarea v-model="form.remarks" rows="2" class="app-input"></textarea>
         </div>
       </div>
 
@@ -402,27 +402,27 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
       <div class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Name *</label>
-          <input v-model="catForm.name" type="text" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input v-model="catForm.name" type="text" required class="app-input" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Account Code</label>
-            <input v-model="catForm.account_code" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="catForm.account_code" type="text" class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Type *</label>
-            <select v-model="catForm.type" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select v-model="catForm.type" class="app-input">
               <option value="semi_expendable">Semi-Expendable</option>
               <option value="equipment">Equipment/PPE</option>
             </select>
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Useful Life (years) *</label>
-            <input v-model="catForm.useful_life_years" type="number" min="1" max="50" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="catForm.useful_life_years" type="number" min="1" max="50" required class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Residual Rate</label>
-            <input v-model="catForm.residual_rate" type="number" step="0.01" min="0" max="1" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="catForm.residual_rate" type="number" step="0.01" min="0" max="1" class="app-input" />
             <p class="text-xs text-slate-400 mt-1">5% default per GAM (0.05)</p>
           </div>
         </div>

@@ -1,12 +1,12 @@
 <template>
   <Head title="Load Balancing Optimization" />
   <AdminLayout title="Load Balancing Optimization">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Page header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 class="text-xl font-semibold text-slate-800 flex items-center gap-2">
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 flex items-center gap-2 tracking-tight">
             <ScaleIcon class="h-5 w-5 text-indigo-500" />
             Load Balancing Optimization
           </h1>
@@ -32,9 +32,9 @@
       <AppCard>
         <div class="flex flex-col sm:flex-row gap-4 items-end">
           <div class="flex-1">
-            <label class="block text-xs font-medium text-slate-600 mb-1">School Year</label>
+            <label class="app-label">School Year</label>
             <select v-model="form.school_year_id" @change="onSYChange"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              class="app-input focus:border-transparent">
               <option :value="null" disabled>Select school year…</option>
               <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">
                 {{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}
@@ -42,9 +42,9 @@
             </select>
           </div>
           <div class="flex-1">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Academic Term</label>
+            <label class="app-label">Academic Term</label>
             <select v-model="form.academic_term_id" :disabled="!form.school_year_id"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent disabled:opacity-50">
+              class="app-input focus:border-transparent disabled:opacity-50">
               <option :value="null" disabled>Select term…</option>
               <option v-for="t in selectedTerms" :key="t.id" :value="t.id">
                 {{ t.name }}{{ t.is_current ? ' (current)' : '' }}
@@ -95,8 +95,8 @@
         </div>
 
         <!-- Workload Distribution Chart -->
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-5">
-          <h2 class="text-sm font-semibold text-slate-700 mb-4">Workload Distribution</h2>
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 mb-4">Workload Distribution</h2>
           <div class="space-y-2.5">
             <div v-for="f in sortedFaculty" :key="f.user_id" class="flex items-center gap-3">
               <!-- Name + status -->
@@ -199,7 +199,7 @@
                         :class="(f.daily_hours[day] ?? 0) > 6 ? 'bg-red-400' : 'bg-indigo-300'"
                         :style="{ height: Math.min(100, ((f.daily_hours[day] ?? 0) / 8) * 100) + '%' }" />
                     </div>
-                    <span class="text-[9px] text-slate-400">{{ day.slice(0, 2) }}</span>
+                    <span class="text-[11px] text-slate-400">{{ day.slice(0, 2) }}</span>
                   </div>
                 </div>
               </div>
@@ -221,7 +221,7 @@
         <!-- ── Suggestions Panel ──────────────────────────────────── -->
         <AppCard :padded="false" class="overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               <LightBulbIcon class="h-4 w-4 text-warning-500" />
               Rebalancing Suggestions
             </h2>

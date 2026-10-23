@@ -7,7 +7,7 @@ defineProps({ preview: { type: Object, default: null } })
 <template>
   <div v-if="preview?.title" class="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300">
+      <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300">
         {{ preview.label || 'Preview' }}
       </span>
       <p class="text-sm font-semibold text-slate-900">{{ preview.title }}</p>

@@ -49,17 +49,17 @@ const progress = computed(() => {
       </span>
 
       <div class="mt-2.5 w-full min-w-0 px-1">
-        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{{ s.label }}</p>
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ s.label }}</p>
         <p :class="['mt-0.5 break-words text-sm font-semibold leading-snug', s.state === 'skipped' ? 'text-slate-400' : 'text-slate-800']">
           {{ s.name || (s.state === 'skipped' ? 'Not required' : 'Unassigned') }}
         </p>
         <p class="text-[11px] leading-snug text-slate-500">{{ s.position }}</p>
 
-        <p v-if="s.state === 'done' && s.at" class="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+        <p v-if="s.state === 'done' && s.at" class="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
           <ShieldCheckIcon class="h-3 w-3" /> Signed {{ when(s.at) }}
         </p>
-        <p v-else-if="s.state === 'current'" class="mt-1 inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">Waiting on this step</p>
-        <p v-if="s.note && s.state !== 'skipped' && s.state !== 'done'" class="mt-1 text-[10px] font-medium text-amber-600">{{ s.note }}</p>
+        <p v-else-if="s.state === 'current'" class="mt-1 inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">Waiting on this step</p>
+        <p v-if="s.note && s.state !== 'skipped' && s.state !== 'done'" class="mt-1 text-[11px] font-medium text-amber-600">{{ s.note }}</p>
         <a v-if="verifyUrl && s.verify_token && s.state === 'done'" :href="verifyUrl(s.verify_token)" target="_blank" rel="noopener"
           class="mt-1 block text-[11px] font-medium text-indigo-600 hover:underline">Verify signature</a>
       </div>

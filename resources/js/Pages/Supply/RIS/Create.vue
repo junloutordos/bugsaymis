@@ -67,7 +67,7 @@ async function submit() {
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Division / Office</label>
             <select v-model="form.division_id"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+              class="app-input">
               <option value="">— Select —</option>
               <option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.division_name }}</option>
             </select>
@@ -85,7 +85,7 @@ async function submit() {
 
       <AppCard>
         <template #header>
-          <h3 class="text-sm font-semibold text-slate-700">Items Requested</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Items Requested</h3>
         </template>
 
         <div class="flex justify-end mb-4">
@@ -106,9 +106,9 @@ async function submit() {
           </AppIconButton>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div class="md:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Supply Item <span class="text-red-500">*</span></label>
+              <label class="app-label">Supply Item <span class="text-red-500">*</span></label>
               <select v-model="item.supply_item_id" required
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                class="app-input">
                 <option value="">— Select item —</option>
                 <option v-for="si in supplyItems" :key="si.id" :value="si.id"
                   :disabled="si.balance_quantity <= 0">

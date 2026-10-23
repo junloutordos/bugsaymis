@@ -212,7 +212,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
       <!-- ── 1. HR Core ─────────────────────────────────────────────────────── -->
       <section v-if="hr" class="dash-section space-y-4" style="--stagger: 1">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">HR Core</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">HR Core</h2>
           <input v-model="hrMonth" type="month" @change="goHrMonth"
                  class="border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
         </div>
@@ -222,7 +222,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <component :is="card.icon" class="h-5 w-5 opacity-70" />
             <div class="text-2xl font-bold leading-none tabular-nums">{{ hrKpiValues[i] ?? card.value ?? '—' }}</div>
             <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-            <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+            <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
           </div>
         </div>
 
@@ -237,7 +237,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
 
         <AppCard v-if="hr.leaveTypeBreakdown?.length" title="Leave Type Breakdown (this year)">
           <table class="w-full text-sm">
-            <thead><tr class="text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><th class="py-1">Leave Type</th><th class="py-1 text-right">Applications</th><th class="py-1 text-right">Days</th></tr></thead>
+            <thead><tr class="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><th class="py-1">Leave Type</th><th class="py-1 text-right">Applications</th><th class="py-1 text-right">Days</th></tr></thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="row in hr.leaveTypeBreakdown" :key="row.name">
                 <td class="py-1.5 text-slate-700">{{ row.name }}</td>
@@ -254,7 +254,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
           <AppCard>
             <div class="flex items-center gap-2 mb-3">
               <CalendarDaysIcon class="h-4 w-4 text-amber-500" />
-              <h3 class="text-sm font-semibold text-slate-700">On Leave Today</h3>
+              <h3 class="font-heading text-sm font-semibold text-slate-900">On Leave Today</h3>
               <span class="ml-auto text-xs font-semibold text-amber-600 bg-amber-50 rounded-full px-2 py-0.5">{{ hr.onLeaveToday?.length ?? 0 }}</span>
             </div>
             <div v-if="hr.onLeaveToday?.length" class="divide-y divide-slate-100">
@@ -275,7 +275,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
           <AppCard>
             <div class="flex items-center gap-2 mb-3">
               <ArrowRightEndOnRectangleIcon class="h-4 w-4 text-sky-500" />
-              <h3 class="text-sm font-semibold text-slate-700">On Gate Pass Today</h3>
+              <h3 class="font-heading text-sm font-semibold text-slate-900">On Gate Pass Today</h3>
               <span class="ml-auto text-xs font-semibold text-sky-600 bg-sky-50 rounded-full px-2 py-0.5">{{ hr.onGatepassToday?.length ?? 0 }}</span>
             </div>
             <div v-if="hr.onGatepassToday?.length" class="divide-y divide-slate-100">
@@ -297,7 +297,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
       <!-- ── 2. Recruitment ─────────────────────────────────────────────────── -->
       <section v-if="recruitment" class="dash-section space-y-4 border-t border-slate-100 pt-6" style="--stagger: 2">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">Recruitment</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">Recruitment</h2>
           <div class="flex items-center gap-3">
             <input v-model="recruitmentYear" type="number" @change="goRecruitmentYear"
                    class="w-24 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
@@ -310,7 +310,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <component :is="card.icon" class="h-5 w-5 opacity-70" />
             <div class="text-2xl font-bold leading-none tabular-nums">{{ recruitmentKpiValues[i] ?? card.value ?? '—' }}</div>
             <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-            <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+            <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
           </div>
         </div>
 
@@ -335,7 +335,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
       <!-- ── 3. Performance Management ──────────────────────────────────────── -->
       <section v-if="pms" class="dash-section space-y-4 border-t border-slate-100 pt-6" style="--stagger: 3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">Performance Management (IPCR/PMS)</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">Performance Management (IPCR/PMS)</h2>
           <select v-model="pmsPeriod" @change="goPmsPeriod"
                   class="border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
             <option v-for="p in pms.periods" :key="p" :value="p">{{ p }}</option>
@@ -347,7 +347,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <component :is="card.icon" class="h-5 w-5 opacity-70" />
             <div class="text-2xl font-bold leading-none tabular-nums">{{ pmsKpiValues[i] ?? card.value ?? '—' }}</div>
             <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-            <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+            <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
           </div>
         </div>
 
@@ -375,7 +375,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
       <!-- ── 4. Learning & Development ──────────────────────────────────────── -->
       <section v-if="lnd" class="dash-section space-y-4 border-t border-slate-100 pt-6" style="--stagger: 4">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">Learning &amp; Development</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">Learning &amp; Development</h2>
           <input v-model="lndYear" type="number" @change="goLndYear"
                  class="w-24 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
         </div>
@@ -385,7 +385,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <component :is="card.icon" class="h-5 w-5 opacity-70" />
             <div class="text-2xl font-bold leading-none tabular-nums">{{ lndKpiValues[i] ?? card.value ?? '—' }}</div>
             <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-            <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+            <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
           </div>
         </div>
 
@@ -397,7 +397,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
       <!-- ── 5. SALN ─────────────────────────────────────────────────────────── -->
       <section v-if="saln" class="dash-section space-y-4 border-t border-slate-100 pt-6" style="--stagger: 5">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">SALN</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">SALN</h2>
           <div class="flex items-center gap-3">
             <input v-model="salnYear" type="number" @change="goSalnYear"
                    class="w-24 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
@@ -410,7 +410,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <component :is="card.icon" class="h-5 w-5 opacity-70" />
             <div class="text-2xl font-bold leading-none tabular-nums">{{ salnKpiValues[i] ?? card.value ?? '—' }}</div>
             <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-            <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+            <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
           </div>
         </div>
 
@@ -422,7 +422,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
       <!-- ── 6. Rewards & Recognition ───────────────────────────────────────── -->
       <section v-if="rewards" class="dash-section space-y-4 border-t border-slate-100 pt-6" style="--stagger: 6">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">Rewards &amp; Recognition</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">Rewards &amp; Recognition</h2>
           <div class="flex items-center gap-3">
             <input v-model="rewardsYear" type="number" @change="goRewardsYear"
                    class="w-24 border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
@@ -435,7 +435,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <component :is="card.icon" class="h-5 w-5 opacity-70" />
             <div class="text-2xl font-bold leading-none tabular-nums">{{ rewardsKpiValues[i] ?? card.value ?? '—' }}</div>
             <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-            <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+            <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
           </div>
         </div>
 
@@ -445,7 +445,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
           </AppCard>
           <AppCard title="Awards by Incentive Type">
             <table v-if="rewards.awardsByIncentive?.length" class="w-full text-sm">
-              <thead><tr class="text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><th class="py-1">Type</th><th class="py-1 text-right">Count</th><th class="py-1 text-right">Total Value</th></tr></thead>
+              <thead><tr class="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><th class="py-1">Type</th><th class="py-1 text-right">Count</th><th class="py-1 text-right">Total Value</th></tr></thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="row in rewards.awardsByIncentive" :key="row.incentive_type">
                   <td class="py-1.5 text-slate-700 capitalize">{{ row.incentive_type?.replace('_', ' ') }}</td>

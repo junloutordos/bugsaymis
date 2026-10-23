@@ -1,7 +1,7 @@
 <template>
   <Head title="Salary Schedule" />
   <AdminLayout title="Salary Schedule">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="DBM Salary Schedule" subtitle="Monthly and annual rates per Salary Grade and Step — used for PHTR computation">
         <template #actions>
@@ -45,7 +45,7 @@
       <div v-else class="space-y-4">
         <AppCard v-for="group in byGrade" :key="group.salary_grade" :padded="false">
           <template #header>
-            <h3 class="text-sm font-semibold text-slate-700">Salary Grade {{ group.salary_grade }}</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Salary Grade {{ group.salary_grade }}</h3>
           </template>
           <template #default>
             <div class="px-5 pt-4" v-if="group.position_code">
@@ -54,11 +54,11 @@
             <AppTable :card="false">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Step</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Monthly Rate</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Annual Rate</th>
-                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PHTR</th>
-                  <th class="px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Current</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Step</th>
+                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Monthly Rate</th>
+                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Annual Rate</th>
+                  <th class="px-4 py-2 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PHTR</th>
+                  <th class="px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Current</th>
                   <th class="px-4 py-2"></th>
                 </tr>
               </template>
@@ -92,8 +92,8 @@
       <div class="grid grid-cols-2 gap-3">
         <AppInput v-if="!form.id" v-model.number="form.salary_grade" label="Salary Grade" required type="number" min="1" max="33" />
         <div v-if="!form.id">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Step <span class="text-red-500">*</span></label>
-          <select v-model.number="form.step" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <label class="app-label">Step <span class="text-red-500">*</span></label>
+          <select v-model.number="form.step" class="app-input focus:border-transparent">
             <option v-for="s in 8" :key="s" :value="s">Step {{ s }}</option>
           </select>
         </div>
@@ -129,8 +129,8 @@
     <AppModal :show="activateModal" title="Activate Salary Schedule" size="sm" @close="activateModal = false">
       <p class="text-sm text-slate-600 mb-4">All entries matching the selected schedule name will be marked as current. Existing current entries will be deactivated first.</p>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Schedule Name</label>
-        <select v-model="activateName" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+        <label class="app-label">Schedule Name</label>
+        <select v-model="activateName" class="app-input focus:border-transparent">
           <option v-for="s in scheduleNames" :key="s.schedule_name" :value="s.schedule_name">
             {{ s.schedule_name }}
           </option>

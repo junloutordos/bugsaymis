@@ -1,6 +1,6 @@
 <template>
   <AdminLayout title="Salary Grade Table">
-    <div class="max-w-full space-y-6">
+    <div class="mx-auto max-w-full space-y-6">
 
       <AppPageHeader title="Salary Grade Table" subtitle="SSL V — Philippine Government Salary Standardization Law">
         <template #actions>
@@ -42,13 +42,13 @@
       <AppTable :skeleton-cols="steps.length + 1">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border-r border-slate-100 w-16 sticky left-0 bg-slate-50">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border-r border-slate-100 w-16 sticky left-0 bg-slate-50">
               SG
             </th>
             <th
               v-for="step in steps"
               :key="step"
-              class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap border-r border-slate-100 min-w-[130px]"
+              class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap border-r border-slate-100 min-w-[130px]"
             >
               Step {{ step }}
             </th>
@@ -112,30 +112,30 @@
     <AppModal :show="showNewTranche" title="Create New Tranche" subtitle="Copy an existing tranche with an optional salary increment." @close="showNewTranche = false">
       <form id="new-tranche-form" @submit.prevent="submitNewTranche" class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Tranche Name <span class="text-danger-600">*</span></label>
+          <label class="app-label">Tranche Name <span class="text-danger-600">*</span></label>
           <input v-model="newTranche.tranche" type="text" placeholder="e.g. SSL V T5 2025"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+            class="app-input placeholder-slate-400"
             required />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Effective Date <span class="text-danger-600">*</span></label>
+          <label class="app-label">Effective Date <span class="text-danger-600">*</span></label>
           <input v-model="newTranche.effective_date" type="date"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+            class="app-input"
             required />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Base Tranche <span class="text-danger-600">*</span></label>
+          <label class="app-label">Base Tranche <span class="text-danger-600">*</span></label>
           <select v-model="newTranche.base_tranche"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+            class="app-input"
             required>
             <option value="">— Select base —</option>
             <option v-for="t in tranches" :key="t.tranche" :value="t.tranche">{{ t.tranche }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Increment % <span class="text-slate-400">(optional)</span></label>
+          <label class="app-label">Increment % <span class="text-slate-400">(optional)</span></label>
           <input v-model="newTranche.increment_pct" type="number" step="0.01" min="0" max="100" placeholder="0 = copy as-is"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            class="app-input placeholder-slate-400" />
           <p class="text-xs text-slate-400 mt-1">All rates in the new tranche will be multiplied by (1 + increment%).</p>
         </div>
       </form>

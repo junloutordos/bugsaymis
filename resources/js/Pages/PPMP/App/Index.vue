@@ -73,7 +73,7 @@ const consolidate = async () => {
 <template>
     <Head :title="`APP — FY ${fiscalYear}`" />
     <AdminLayout :title="`Annual Procurement Plan — FY ${fiscalYear}`">
-      <div class="space-y-5">
+      <div class="space-y-6">
 
         <AppPageHeader :title="`Annual Procurement Plan — FY ${fiscalYear}`"
                         subtitle="Consolidated APP-CSE view of all approved PPMPs.">
@@ -114,7 +114,7 @@ const consolidate = async () => {
         <!-- Category totals -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <AppCard v-for="cat in (totals.categories || [])" :key="cat.category">
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{{ cat.label }}</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{{ cat.label }}</p>
                 <p class="text-lg font-bold text-slate-800">₱{{ formatPeso(cat.subtotal) }}</p>
                 <p class="text-xs text-slate-500">{{ cat.item_count }} item(s)</p>
             </AppCard>
@@ -144,7 +144,7 @@ const consolidate = async () => {
             </div>
 
             <!-- Part I -->
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
                 <div class="px-4 py-3 border-b border-slate-100 bg-blue-50">
                     <h3 class="text-sm font-semibold text-blue-800">Part I — PS-DBM Items (Agency-to-Agency)</h3>
                 </div>
@@ -185,7 +185,7 @@ const consolidate = async () => {
             </div>
 
             <!-- Part II -->
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
                 <div class="px-4 py-3 border-b border-slate-100 bg-emerald-50">
                     <h3 class="text-sm font-semibold text-emerald-800">Part II — Non-PS-DBM Items</h3>
                 </div>
@@ -239,7 +239,7 @@ const consolidate = async () => {
                 <input v-model="search" type="text" placeholder="Search by description or unit…"
                        class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-72" />
             </div>
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="min-w-[1500px] w-full text-sm">
                         <thead class="bg-slate-50/80">

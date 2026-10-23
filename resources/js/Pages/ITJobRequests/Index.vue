@@ -319,7 +319,7 @@ function handleSigCancel() {
       </AppFilterBar>
 
       <!-- Main card -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <!-- Loading overlay -->
         <div v-if="isLoading" class="relative">
           <div class="absolute inset-0 bg-white/70 flex items-center justify-center z-10 rounded-xl">
@@ -338,14 +338,14 @@ function handleSigCancel() {
           <table class="min-w-full divide-y divide-slate-100 text-sm">
             <thead class="bg-slate-50/80">
               <tr>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">ITJR #</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Title</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Category</th>
-                <th v-if="userRole === 'Administrator'" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Submitted By</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date Filed</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Priority</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap text-center">Action</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">ITJR #</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Title</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Category</th>
+                <th v-if="userRole === 'Administrator'" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Submitted By</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date Filed</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Priority</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap text-center">Action</th>
               </tr>
             </thead>
 
@@ -497,10 +497,10 @@ function handleSigCancel() {
       <!-- Modal -->
       <div v-if="showModal" class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4">
         <div
-          class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto"
+          class="bg-white w-full max-w-2xl rounded-xl shadow-xl max-h-[90vh] overflow-y-auto"
         >
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-base font-semibold text-slate-800">
+            <h2 class="font-heading text-base font-semibold text-slate-900">
               {{ modalMode==='create' ? 'New IT Job Request' : modalMode==='mis-assessment' ? 'MIS Assessment' : 'View Request' }}
             </h2>
             <button class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors" @click="closeModal"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg></button>
@@ -513,7 +513,7 @@ function handleSigCancel() {
               class="space-y-6"
             >
               <!-- Request Summary Card -->
-              <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-6">
+              <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-6">
                 <div class="flex items-start justify-between mb-4">
                   <div>
                     <h2 class="text-xl font-semibold text-slate-800">
@@ -571,9 +571,9 @@ function handleSigCancel() {
               <!-- Progress Tracking -->
               <div
                 v-if="selectedRequest.tracking_logs?.length"
-                class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-6"
+                class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-6"
               >
-                <h3 class="text-base font-semibold text-slate-800 mb-5">
+                <h3 class="font-heading text-base font-semibold text-slate-900 mb-5">
                   Progress Tracking
                 </h3>
 
@@ -626,15 +626,15 @@ function handleSigCancel() {
               <!-- Fields common to CREATE -->
               <template v-if="modalMode==='create'">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Request</label>
-                  <input v-model="form.title" type="text" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" required />
+                  <label class="app-label">Request</label>
+                  <input v-model="form.title" type="text" class="app-input placeholder-slate-400" required />
                 </div>
                 <!-- Category -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+                    <label class="app-label">Category</label>
                     <select
                     v-model="form.category"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+                    class="app-input"
                     required
                     >
                     <option value="">-- Select Request Type --</option>
@@ -647,14 +647,14 @@ function handleSigCancel() {
 
                 <!-- Date of Event — only for Technical Assistance on Events -->
                 <div v-if="form.category === 'Technical Assistance on Events'">
-                  <label class="block text-xs font-medium text-slate-600 mb-1">
+                  <label class="app-label">
                     Date of Event <span class="text-red-500">*</span>
                   </label>
                   <input
                     v-model="form.event_date"
                     type="date"
                     :min="minEventDate"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+                    class="app-input"
                     required
                   />
                   <p class="text-xs text-amber-600 mt-1">
@@ -664,11 +664,11 @@ function handleSigCancel() {
 
                 <!-- Description -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+                    <label class="app-label">Description</label>
                     <textarea
                     v-model="form.description"
                     rows="4"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+                    class="app-input placeholder-slate-400"
                     required
                     ></textarea>
                 </div>
@@ -781,9 +781,9 @@ function handleSigCancel() {
     <!-- Export PDF Modal -->
     <Teleport to="body">
       <div v-if="showExportModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-base font-semibold text-slate-800">Export IT Job Request Report</h3>
+            <h3 class="font-heading text-base font-semibold text-slate-900">Export IT Job Request Report</h3>
             <button @click="showExportModal = false" class="text-slate-400 hover:text-slate-600"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg></button>
           </div>
 
@@ -791,22 +791,22 @@ function handleSigCancel() {
             <!-- Date range -->
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Date From</label>
+                <label class="app-label">Date From</label>
                 <input v-model="exportDateFrom" type="date"
-                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                  class="app-input focus:ring-emerald-400" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Date To</label>
+                <label class="app-label">Date To</label>
                 <input v-model="exportDateTo" type="date"
-                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                  class="app-input focus:ring-emerald-400" />
               </div>
             </div>
 
             <!-- Category -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+              <label class="app-label">Category</label>
               <select v-model="exportCategory"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                class="app-input focus:ring-emerald-400">
                 <option value="">All Categories</option>
                 <option v-for="cat in props.categories" :key="cat.id" :value="cat.name">{{ cat.name }}</option>
               </select>

@@ -164,7 +164,7 @@ function sendAll() {
       <!-- Batch header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
-          <h1 class="text-xl font-semibold text-slate-800">Preview — {{ batch.payroll_no }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Preview — {{ batch.payroll_no }}</h1>
           <p class="text-sm text-slate-500 mt-0.5">
             Period: {{ batch.period_start }} to {{ batch.period_end }} &nbsp;|&nbsp;
             Net Total: ₱ {{ fmt(batch.totals_net) }}
@@ -246,7 +246,7 @@ function sendAll() {
       </div>
 
       <!-- Tabs -->
-      <div class="flex gap-1 mb-4 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-1 w-fit">
+      <div class="flex gap-1 mb-4 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-1 w-fit">
         <button v-for="tab in tabs" :key="tab.key"
                 @click="activeTab = tab.key"
                 :class="['flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
@@ -271,14 +271,14 @@ function sendAll() {
       <AppTable :is-empty="!currentItems.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Excel Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Matched User</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Position</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Basic</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Net Pay</th>
-            <th v-if="activeTab !== 'matched'" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Assign to</th>
-            <th v-if="activeTab === 'matched'" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Excel Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Matched User</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Position</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Basic</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Net Pay</th>
+            <th v-if="activeTab !== 'matched'" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Assign to</th>
+            <th v-if="activeTab === 'matched'" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
           </tr>
         </template>
 

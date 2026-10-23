@@ -1,14 +1,14 @@
 <template>
   <Head :title="`Leave — ${application.control_no ?? 'Application'}`" />
   <AdminLayout title="Leave Application">
-    <div class="max-w-2xl mx-auto space-y-5">
+    <div class="max-w-2xl mx-auto space-y-6">
 
       <!-- Header -->
       <div class="flex items-center justify-between">
         <div>
           <Link :href="route('hr.leave.index')"
                 class="text-xs text-slate-400 hover:text-slate-600 mb-1 inline-block">← Back to list</Link>
-          <h1 class="text-xl font-semibold text-slate-800">{{ application.control_no ?? 'Leave Application' }}</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ application.control_no ?? 'Leave Application' }}</h1>
         </div>
         <AppBadge :color="statusColor(application.status)" class="!text-sm !px-3 !py-1">
           {{ statusLabel(application.status) }}
@@ -24,13 +24,13 @@
       </div>
 
       <!-- Assign Substitute -->
-      <div v-if="application.status === 'approved'" class="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+      <div v-if="application.status === 'approved'" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 space-y-3 shadow-sm">
         <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Assign Substitute</h3>
-        <select v-model="substituteForm.substitute_user_id" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+        <select v-model="substituteForm.substitute_user_id" class="app-input">
           <option value="" disabled>Select a substitute…</option>
           <option v-for="u in eligibleSubstitutes" :key="u.id" :value="u.id">{{ u.name }}</option>
         </select>
-        <textarea v-model="substituteForm.notes" placeholder="Handoff notes (optional)" rows="2" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+        <textarea v-model="substituteForm.notes" placeholder="Handoff notes (optional)" rows="2" class="app-input" />
         <button
           @click="submitSubstitute"
           :disabled="!substituteForm.substitute_user_id || substituteForm.processing"
@@ -222,7 +222,7 @@
       <AppModal :show="cancellationDecideModal" title="Decide Cancellation Request" @close="cancellationDecideModal = false">
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Decision</label>
+            <label class="app-label">Decision</label>
             <div class="flex gap-3">
               <label class="flex items-center gap-2 cursor-pointer">
                 <input type="radio" v-model="cancellationDecideForm.action" value="approve" class="accent-indigo-600" />
@@ -248,13 +248,13 @@
           <!-- Stage — fixed to whatever stage this application is actually at;
                not user-selectable, so a reviewer can't skip ahead of the workflow. -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Review Stage</label>
+            <label class="app-label">Review Stage</label>
             <p class="text-sm font-medium text-slate-800">{{ stageLabel(approveForm.stage) }}</p>
           </div>
 
           <!-- Action -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Action</label>
+            <label class="app-label">Action</label>
             <div class="flex gap-3">
               <label v-for="opt in actionOptions" :key="opt.value"
                      class="flex items-center gap-2 cursor-pointer">

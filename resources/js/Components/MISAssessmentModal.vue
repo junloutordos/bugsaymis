@@ -178,7 +178,7 @@ const isHardware = computed(() =>
       class="fixed inset-0 flex items-center justify-center bg-slate-900/50 z-50 p-4"
       @mousedown.self="close"
     >
-      <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="bg-white w-full max-w-2xl rounded-xl shadow-xl max-h-[90vh] overflow-y-auto">
 
         <!-- Header -->
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -197,39 +197,39 @@ const isHardware = computed(() =>
 
           <!-- Initial Assessment -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Initial Assessment</label>
+            <label class="app-label">Initial Assessment</label>
             <textarea
               v-model="form.mis_assessment"
               rows="3"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
               placeholder="Describe the initial assessment…"
             ></textarea>
           </div>
 
           <!-- Expected Completion Date -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Expected Date of Completion</label>
+            <label class="app-label">Expected Date of Completion</label>
             <input
               v-model="form.expected_completion_date"
               type="date"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input"
             />
           </div>
 
           <!-- Recommendation -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Recommendation</label>
+            <label class="app-label">Recommendation</label>
             <textarea
               v-model="form.recommendation"
               rows="2"
               placeholder="e.g. Repair/Replace defective hardware component(s)"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
             ></textarea>
           </div>
 
           <!-- Repair Location -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Repair Location</label>
+            <label class="app-label">Repair Location</label>
             <div class="flex flex-wrap gap-4">
               <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                 <input type="radio" value="in_campus" v-model="form.repair_location" class="text-indigo-600" />
@@ -244,28 +244,28 @@ const isHardware = computed(() =>
 
           <!-- Action Taken -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Action Taken</label>
+            <label class="app-label">Action Taken</label>
             <textarea
               v-model="form.action_taken"
               rows="3"
               placeholder="Describe what was done to resolve the request…"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
             ></textarea>
           </div>
 
           <!-- Date Completed -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Date Completed</label>
+            <label class="app-label">Date Completed</label>
             <input
               v-model="form.completed_at"
               type="date"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input"
             />
           </div>
 
           <!-- Status/Condition -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Status/Condition</label>
+            <label class="app-label">Status/Condition</label>
             <div class="flex flex-col gap-2">
               <label class="inline-flex items-start gap-2 text-sm text-slate-700">
                 <input type="radio" value="completed_functional" v-model="form.completion_status" class="mt-0.5 text-indigo-600" />
@@ -280,7 +280,7 @@ const isHardware = computed(() =>
 
           <!-- ICT Equipment (Hardware only) -->
           <div v-if="isHardware" class="relative">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Tag ICT Equipment</label>
+            <label class="app-label">Tag ICT Equipment</label>
 
             <button
               type="button"

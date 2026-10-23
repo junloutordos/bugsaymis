@@ -49,13 +49,13 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
 <template>
   <Head :title="meeting.title" />
   <AdminLayout :title="meeting.title">
-    <div class="mx-auto max-w-4xl space-y-5">
+    <div class="mx-auto max-w-4xl space-y-6">
       <Link :href="route('meetings.index')" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"><ArrowLeftIcon class="h-4 w-4" /> All meetings</Link>
 
       <header>
         <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-xl font-semibold text-[#0b1f4d]">{{ meeting.title }}</h1>
-          <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300" title="Meetings is in pilot testing">Preview</span>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-[#0b1f4d] text-slate-900 tracking-tight">{{ meeting.title }}</h1>
+          <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300" title="Meetings is in pilot testing">Preview</span>
           <span v-if="meeting.source === 'upload'" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Uploaded recording</span>
           <button v-if="canDelete" type="button" class="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-red-200 hover:text-red-700" @click="showDelete = true"><TrashIcon class="h-4 w-4" /> Delete</button>
         </div>
@@ -90,7 +90,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
 
       <div v-if="meeting.upload_order_warning" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">The recording dates stored inside some files suggest a different order from the one you chose. Check that the parts below are in the right order; upload again if they are not.</div>
 
-      <div v-if="meeting.has_audio" class="rounded-2xl border border-slate-200 bg-white p-4">
+      <div v-if="meeting.has_audio" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recording</p>
         <MeetingAudioPlayer ref="player" :src="route('meetings.audio', meeting.id)" :duration-ms="meeting.duration_ms" :format="meeting.audio_format" @time="currentMs = $event" />
         <p v-if="meeting.audio_purge_after" class="mt-2 text-xs text-slate-500">Audio is kept until {{ new Date(meeting.audio_purge_after).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }}; the transcript and minutes are kept.</p>
@@ -101,7 +101,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
           </li>
         </ol>
       </div>
-      <div v-else-if="meeting.status === 'ready'" class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">The audio for this meeting has been deleted according to the retention policy.</div>
+      <div v-else-if="meeting.status === 'ready'" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 text-sm text-slate-600 shadow-sm">The audio for this meeting has been deleted according to the retention policy.</div>
 
       <nav class="flex gap-1 border-b border-slate-200" aria-label="Sections">
         <button v-for="t in TABS" :key="t.key" type="button" class="-mb-px border-b-2 px-4 py-2 text-sm font-medium" :class="tab === t.key ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'" @click="tab = t.key">{{ t.label }}</button>
@@ -112,7 +112,7 @@ onBeforeUnmount(() => { if (subscribed) window.Echo.leave(`meeting.${props.meeti
       </section>
 
       <section v-show="tab === 'overview'" class="space-y-5">
-        <div class="rounded-2xl border border-slate-200 bg-white p-4">
+        <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Participants</p>
           <ul class="flex flex-wrap gap-1.5">
             <li v-for="p in meeting.participants" :key="p.id" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{{ p.name }}</li>

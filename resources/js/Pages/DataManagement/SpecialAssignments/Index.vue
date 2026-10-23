@@ -27,7 +27,7 @@ const {
 <template>
   <Head title="Special Assignments" />
   <AdminLayout title="Special Assignments">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Special Assignments" subtitle="Manage special assignments and coordinators">
         <template #actions>
@@ -41,7 +41,7 @@ const {
       <AppFilterBar>
         <input v-model="searchQuery" type="text" placeholder="Search assignments..."
           @keydown.enter.prevent="applyFilters"
-          class="w-full sm:w-80 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input sm:w-80" />
 
         <template #actions>
           <AppButton size="sm" @click="applyFilters">Search</AppButton>
@@ -53,11 +53,11 @@ const {
       <AppTable :is-empty="!filteredAssignments.length" :skeleton-cols="5">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Coordinator</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Members</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Coordinator</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Members</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -146,27 +146,27 @@ const {
         <!-- FORM -->
         <form v-else @submit.prevent="submitAssignment" class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-danger-600">*</span></label>
+            <label class="app-label">Name <span class="text-danger-600">*</span></label>
             <input v-model="form.name" type="text" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input placeholder-slate-400" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Coordinator</label>
+            <label class="app-label">Coordinator</label>
             <select v-model="form.coordinator_id"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="">— None —</option>
               <option v-for="u in props.users" :key="u.id" :value="u.id">{{ u.name }}<span v-if="u.position"> ({{ u.position }})</span></option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+            <label class="app-label">Description</label>
             <textarea v-model="form.description" rows="2"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"></textarea>
+              class="app-input placeholder-slate-400"></textarea>
           </div>
 
           <!-- Members -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Members</label>
+            <label class="app-label">Members</label>
             <div class="border border-slate-200 rounded-lg p-2 max-h-52 overflow-y-auto space-y-2 text-sm">
               <div v-for="u in props.users" :key="u.id" class="flex items-start gap-2">
                 <input type="checkbox" :value="u.id" :checked="form.member_ids.includes(u.id)"

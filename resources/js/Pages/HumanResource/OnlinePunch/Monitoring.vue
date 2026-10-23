@@ -1,20 +1,20 @@
 <template>
   <Head title="Online Time Punches — Monitoring" />
   <AdminLayout title="Online Time Punches — Monitoring">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Online Time Punches" subtitle="Monitor face-verified time punches across employees." />
 
       <!-- Filters -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Month</label>
+          <label class="app-label">Month</label>
           <input v-model="filterMonth" type="month"
             class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+          <label class="app-label">Status</label>
           <select v-model="filterStatus"
             class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
@@ -25,9 +25,9 @@
         </div>
 
         <div class="flex-1 min-w-[160px]">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search Employee</label>
+          <label class="app-label">Search Employee</label>
           <input v-model="searchQuery" type="text" placeholder="Name…"
-            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+            class="app-input placeholder-slate-400" />
         </div>
 
         <template #actions>
@@ -41,16 +41,16 @@
       <AppTable :loading="loading" :is-empty="!rows.length" :skeleton-cols="10">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Punch</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Time</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Liveness</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Match Score</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Location</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Network</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Photo</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Punch</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Time</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Liveness</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Match Score</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Location</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Network</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Photo</th>
           </tr>
         </template>
 
@@ -178,22 +178,22 @@
     <AppModal :show="showZoneForm" :title="editingZone ? 'Edit Geofence Zone' : 'Add Geofence Zone'" size="sm" @close="showZoneForm = false">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Label</label>
-          <input v-model="zoneForm.label" type="text" placeholder="e.g. Main Campus" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label class="app-label">Label</label>
+          <input v-model="zoneForm.label" type="text" placeholder="e.g. Main Campus" class="app-input" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Latitude</label>
-            <input v-model.number="zoneForm.latitude" type="number" step="any" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="app-label">Latitude</label>
+            <input v-model.number="zoneForm.latitude" type="number" step="any" class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Longitude</label>
-            <input v-model.number="zoneForm.longitude" type="number" step="any" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="app-label">Longitude</label>
+            <input v-model.number="zoneForm.longitude" type="number" step="any" class="app-input" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Radius (meters)</label>
-          <input v-model.number="zoneForm.radius_meters" type="number" min="10" max="5000" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label class="app-label">Radius (meters)</label>
+          <input v-model.number="zoneForm.radius_meters" type="number" min="10" max="5000" class="app-input" />
         </div>
         <label class="flex items-center gap-2 text-sm text-slate-700">
           <input v-model="zoneForm.is_active" type="checkbox" class="rounded border-slate-300" />
@@ -210,12 +210,12 @@
     <AppModal :show="showRuleForm" :title="editingRule ? 'Edit Network Rule' : 'Add Network Rule'" size="sm" @close="showRuleForm = false">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Label</label>
-          <input v-model="ruleForm.label" type="text" placeholder="e.g. Main ISP" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label class="app-label">Label</label>
+          <input v-model="ruleForm.label" type="text" placeholder="e.g. Main ISP" class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">IP or CIDR</label>
-          <input v-model="ruleForm.cidr" type="text" placeholder="e.g. 136.239.178.120/32" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label class="app-label">IP or CIDR</label>
+          <input v-model="ruleForm.cidr" type="text" placeholder="e.g. 136.239.178.120/32" class="app-input" />
           <p class="text-xs text-slate-400 mt-1">A single IP is treated as /32. Avoid wide ranges shared with other customers on the same ISP.</p>
         </div>
         <label class="flex items-center gap-2 text-sm text-slate-700">

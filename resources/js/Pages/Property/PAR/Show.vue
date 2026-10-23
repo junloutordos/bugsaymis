@@ -17,7 +17,7 @@ function statusColor(status) {
 <template>
   <Head :title="`PAR ${par.par_number}`" />
   <AdminLayout :title="`PAR — ${par.par_number}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader :title="`PAR — ${par.par_number}`">
         <template #actions>

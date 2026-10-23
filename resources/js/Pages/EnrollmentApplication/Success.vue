@@ -12,7 +12,7 @@ const props = defineProps({
 
   <div class="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-50 flex items-center justify-center px-4">
     <div class="max-w-md w-full">
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-8 text-center">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-8 text-center">
 
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-success-100 mb-5">
           <CheckCircleIcon class="w-9 h-9 text-success-600" />

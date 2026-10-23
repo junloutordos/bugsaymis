@@ -39,7 +39,7 @@ function submit() {
 
         <div>
           <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Comments (optional)</label>
-          <textarea v-model="form.remarks" rows="3" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1"></textarea>
+          <textarea v-model="form.remarks" rows="3" class="app-input mt-1"></textarea>
         </div>
 
         <div v-if="Object.keys(form.errors).length" class="text-sm text-red-600 space-y-1">

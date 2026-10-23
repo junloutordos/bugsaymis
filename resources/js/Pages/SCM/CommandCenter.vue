@@ -52,10 +52,10 @@ function generate(s) {
 <template>
   <Head title="SCM Documents" />
   <AdminLayout title="SCM Documents">
-    <div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-6xl space-y-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="text-xl font-semibold tracking-tight text-slate-900">SCM Documents</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">SCM Documents</h1>
           <p class="text-sm text-slate-500">Scholarship Committee Meeting packets · {{ progress.done }} of {{ progress.total }} sections submitted</p>
           <div class="mt-2 h-1.5 w-64 max-w-full overflow-hidden rounded-full bg-slate-100">
             <div class="h-full rounded-full bg-indigo-600 transition-all" :style="{ width: (progress.total ? (progress.done / progress.total) * 100 : 0) + '%' }" />

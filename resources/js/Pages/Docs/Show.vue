@@ -48,7 +48,7 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
 
         <!-- Topic rail -->
         <aside class="hidden lg:block">
-          <div class="sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div class="sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="p-3">
               <HelpSearch size="sm" :show-all="showAll" placeholder="Search help" />
             </div>
@@ -68,7 +68,7 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
             <Link v-if="group" :href="route('docs.index') + suffix + '#' + group.id" class="hover:text-indigo-700">{{ group.label }}</Link>
           </nav>
 
-          <article class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <article class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
           <header class="mx-6 border-b border-slate-100 pb-6 pt-7 sm:mx-10 sm:pt-9">
             <div class="flex items-start gap-4">
               <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
@@ -156,7 +156,7 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { year: 'nume
 
         <!-- On this page -->
         <aside class="hidden xl:block">
-          <nav v-if="toc.length > 1" aria-label="On this page" class="sticky top-20 rounded-2xl bg-white px-4 py-4 shadow-sm ring-1 ring-slate-200/70">
+          <nav v-if="toc.length > 1" aria-label="On this page" class="sticky top-20 rounded-xl bg-white px-4 py-4 shadow-sm ring-1 ring-slate-200/70">
             <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">On this page</p>
             <ul class="space-y-0.5 border-l border-slate-200 text-sm">
               <li v-for="i in toc" :key="i.id">

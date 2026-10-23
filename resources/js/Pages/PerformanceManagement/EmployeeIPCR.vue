@@ -81,7 +81,7 @@ const addPlansModalTitle = computed(() => `Select Plans for "${selectedIPCR.valu
 <template>
   <Head title="My IPCR Targets" />
   <AdminLayout title="My IPCR Targets">
-    <div class="p-6 space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="My IPCR Targets">
         <template #actions>
@@ -104,15 +104,15 @@ const addPlansModalTitle = computed(() => `Select Plans for "${selectedIPCR.valu
       <AppTable :is-empty="!filteredIPCRs.length" :skeleton-cols="9">
         <template #head>
           <tr>
-            <th @click="sortBy('id')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap cursor-pointer">ID</th>
-            <th @click="sortBy('rating_period')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap cursor-pointer">Rating Period</th>
-            <th @click="sortBy('title')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap cursor-pointer">Title</th>
-            <th @click="sortBy('status')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap cursor-pointer">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Submitted at</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Approved at</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Accomplishment Submitted</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Rated at</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th @click="sortBy('id')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer">ID</th>
+            <th @click="sortBy('rating_period')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer">Rating Period</th>
+            <th @click="sortBy('title')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer">Title</th>
+            <th @click="sortBy('status')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap cursor-pointer">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Submitted at</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Approved at</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Accomplishment Submitted</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Rated at</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 

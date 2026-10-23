@@ -91,7 +91,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
       </p>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
       <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
       <table v-else class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -132,8 +132,8 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
             <template v-if="['to_schedule', 'scheduled', 'cancelled'].includes(detail.conference.status)">
               <p v-if="detail.conference.status === 'scheduled'" class="text-sm text-slate-600">{{ when(detail.conference.scheduled_at) }} · {{ detail.conference.venue || 'No venue' }}</p>
               <div class="grid grid-cols-2 gap-3">
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Date and time<input v-model="sched.scheduled_at" type="datetime-local" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800" /></label>
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Venue<input v-model="sched.venue" maxlength="160" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800" /></label>
+                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Date and time<input v-model="sched.scheduled_at" type="datetime-local" class="app-input mt-1" /></label>
+                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Venue<input v-model="sched.venue" maxlength="160" class="app-input mt-1" /></label>
               </div>
               <div class="flex gap-2">
                 <button :disabled="!sched.scheduled_at || !!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="schedule">{{ detail.conference.status === 'scheduled' ? 'Reschedule' : 'Schedule' }}</button>
@@ -141,9 +141,9 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
               </div>
               <template v-if="detail.conference.status === 'scheduled'">
                 <label class="block text-sm font-medium text-slate-700">Record the conference (notes are confidential)
-                  <textarea v-model="notes" rows="4" maxlength="5000" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <textarea v-model="notes" rows="4" maxlength="5000" class="app-input mt-1" />
                 </label>
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Held on (optional)<input v-model="heldAt" type="datetime-local" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800" /></label>
+                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Held on (optional)<input v-model="heldAt" type="datetime-local" class="app-input mt-1" /></label>
                 <button :disabled="!!busy" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:opacity-50" @click="record">Mark as held</button>
               </template>
             </template>
@@ -169,7 +169,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
               Work on this plan as Academic Unit Head
             </button>
             <div v-if="detail.plan.status === 'awaiting_chief'" class="space-y-2">
-              <textarea v-model="returnNote" rows="2" placeholder="If returning, say what needs to change…" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <textarea v-model="returnNote" rows="2" placeholder="If returning, say what needs to change…" class="app-input" />
               <div class="flex gap-2">
                 <button :disabled="!!busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" @click="approve">Approve plan</button>
                 <button :disabled="!returnNote || !!busy" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" @click="returnPlan">Return to draft</button>

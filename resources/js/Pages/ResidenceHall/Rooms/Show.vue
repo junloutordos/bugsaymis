@@ -71,7 +71,7 @@ const occupiedCount = computed(() => props.dormers.filter(d => d.bed_number).len
 <template>
   <Head :title="`Room ${room.room_number} — Bed Map`" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Header -->
       <div class="flex items-center gap-3">
@@ -95,8 +95,8 @@ const occupiedCount = computed(() => props.dormers.filter(d => d.bed_number).len
       <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
 
         <!-- Bed Grid -->
-        <div class="lg:col-span-3 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-6">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-4">Bed Layout</p>
+        <div class="lg:col-span-3 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-6">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">Bed Layout</p>
 
           <!-- 2-column bunk grid -->
           <div class="grid grid-cols-2 gap-4">
@@ -138,8 +138,8 @@ const occupiedCount = computed(() => props.dormers.filter(d => d.bed_number).len
         </div>
 
         <!-- Unassigned dormers panel -->
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4 lg:sticky lg:top-4 self-start">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 lg:sticky lg:top-4 self-start">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">
             Unassigned in {{ room.residence_hall }} ({{ unassignedList.length }})
           </p>
           <div class="space-y-1.5 max-h-80 overflow-y-auto">
@@ -166,9 +166,9 @@ const occupiedCount = computed(() => props.dormers.filter(d => d.bed_number).len
     <!-- Assign Modal -->
     <AppModal :show="showAssign" :title="`Assign to Bed ${assignBed}`" :subtitle="`Room ${room.room_number} · ${room.residence_hall}`" size="sm" @close="showAssign = false">
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Select Dormer</label>
+        <label class="app-label">Select Dormer</label>
         <select v-model="assignId"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                class="app-input">
           <option value="">— Select —</option>
           <option v-for="d in unassignedList" :key="d.id" :value="d.id">{{ d.name }}</option>
         </select>

@@ -95,7 +95,7 @@ function toggleId(id) {
 
     <!-- File -->
     <div>
-      <label class="block text-xs font-medium text-slate-600 mb-1">
+      <label class="app-label">
         {{ isEdit ? 'Replace File (optional)' : 'Document File' }} <span v-if="!isEdit" class="text-red-500">*</span>
       </label>
       <p v-if="isEdit && currentFileName" class="text-xs text-slate-500 mb-1.5">Current file: {{ currentFileName }}</p>
@@ -123,7 +123,7 @@ function toggleId(id) {
           :class="form.recipient_type === opt.key ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 hover:border-slate-300'">
           <component :is="opt.icon" class="h-5 w-5" :class="form.recipient_type === opt.key ? 'text-indigo-600' : 'text-slate-400'" />
           <p class="text-xs font-semibold" :class="form.recipient_type === opt.key ? 'text-indigo-700' : 'text-slate-700'">{{ opt.label }}</p>
-          <p class="text-[10px] text-slate-400">{{ opt.sub }}</p>
+          <p class="text-[11px] text-slate-400">{{ opt.sub }}</p>
         </button>
       </div>
 

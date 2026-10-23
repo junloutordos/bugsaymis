@@ -165,7 +165,7 @@ const deleteApplicant = async (applicant) => {
       <AppFilterBar>
         <div class="relative flex-1 min-w-[180px] sm:max-w-xs">
           <input v-model="search" type="text" placeholder="Search name or email…"
-                 class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                 class="app-input placeholder-slate-400" />
           <span v-if="isLoading" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">…</span>
         </div>
         <select v-model="status" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
@@ -181,14 +181,14 @@ const deleteApplicant = async (applicant) => {
       <AppTable :is-empty="!applicants.data?.length" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Email</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Eligibility</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">PRC License</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Applications</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Email</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Eligibility</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">PRC License</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Applications</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -262,9 +262,9 @@ const deleteApplicant = async (applicant) => {
 
     <!-- ── Add / Edit Modal ──────────────────────────────────────────────────── -->
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
-      <div class="bg-white rounded-2xl w-full max-w-2xl shadow-xl relative max-h-[90vh] overflow-y-auto">
+      <div class="bg-white rounded-xl w-full max-w-2xl shadow-xl relative max-h-[90vh] overflow-y-auto">
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">{{ editingItem ? 'Edit Applicant' : 'Add Applicant' }}</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">{{ editingItem ? 'Edit Applicant' : 'Add Applicant' }}</h2>
           <AppIconButton label="Close" @click="closeModal"><XMarkIcon class="h-4 w-4" /></AppIconButton>
         </div>
 
@@ -272,36 +272,36 @@ const deleteApplicant = async (applicant) => {
           <!-- Personal Info -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">First Name *</label>
+              <label class="app-label">First Name *</label>
               <input v-model="form.first_name" type="text" required
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
               <p v-if="errors.first_name" class="text-danger-500 text-xs mt-1">{{ errors.first_name }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Middle Name</label>
+              <label class="app-label">Middle Name</label>
               <input v-model="form.middle_name" type="text"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Last Name *</label>
+              <label class="app-label">Last Name *</label>
               <input v-model="form.last_name" type="text" required
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
               <p v-if="errors.last_name" class="text-danger-500 text-xs mt-1">{{ errors.last_name }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Suffix</label>
+              <label class="app-label">Suffix</label>
               <input v-model="form.suffix" type="text" placeholder="Jr., III, etc."
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Birthdate</label>
+              <label class="app-label">Birthdate</label>
               <input v-model="form.birthdate" type="date"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Civil Status</label>
+              <label class="app-label">Civil Status</label>
               <select v-model="form.civil_status"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+                      class="app-input">
                 <option value="">— Select —</option>
                 <option value="single">Single</option>
                 <option value="married">Married</option>
@@ -314,54 +314,54 @@ const deleteApplicant = async (applicant) => {
           <!-- Contact -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Email *</label>
+              <label class="app-label">Email *</label>
               <input v-model="form.email" type="email" required
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
               <p v-if="errors.email" class="text-danger-500 text-xs mt-1">{{ errors.email }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Contact Number</label>
+              <label class="app-label">Contact Number</label>
               <input v-model="form.contact_number" type="text"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Address</label>
+              <label class="app-label">Address</label>
               <textarea v-model="form.address" rows="2"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"></textarea>
+                        class="app-input placeholder-slate-400"></textarea>
             </div>
           </div>
 
           <!-- Qualifications -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">CSC Eligibility</label>
+              <label class="app-label">CSC Eligibility</label>
               <input v-model="form.eligibility" type="text" placeholder="e.g. CS Professional"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">PRC License No.</label>
+              <label class="app-label">PRC License No.</label>
               <input v-model="form.prc_license_no" type="text"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">School</label>
+              <label class="app-label">School</label>
               <input v-model="form.school" type="text"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Course / Degree</label>
+              <label class="app-label">Course / Degree</label>
               <input v-model="form.course" type="text"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Year Graduated</label>
+              <label class="app-label">Year Graduated</label>
               <input v-model="form.year_graduated" type="number" min="1970" :max="new Date().getFullYear()"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Source</label>
+              <label class="app-label">Source</label>
               <input v-model="form.source" type="text" placeholder="e.g. Walk-in, CSC Portal"
-                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                     class="app-input placeholder-slate-400" />
             </div>
           </div>
 

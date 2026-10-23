@@ -1,7 +1,7 @@
 <template>
   <Head :title="`SALN ${saln.year} — ${saln.user?.name}`" />
   <AdminLayout :title="`SALN ${saln.year}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Back -->
       <Link :href="route('saln.index')" class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-800">
@@ -38,15 +38,15 @@
 
       <!-- Net Worth Summary Bar -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 px-4 py-3 text-center">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 px-4 py-3 text-center">
           <p class="text-xs text-slate-400 uppercase tracking-wide">Real Properties</p>
           <p class="text-base font-bold text-slate-800 mt-1">{{ fmtMoney(saln.total_real_properties) }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 px-4 py-3 text-center">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 px-4 py-3 text-center">
           <p class="text-xs text-slate-400 uppercase tracking-wide">Personal Properties</p>
           <p class="text-base font-bold text-slate-800 mt-1">{{ fmtMoney(saln.total_personal_properties) }}</p>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 px-4 py-3 text-center">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 px-4 py-3 text-center">
           <p class="text-xs text-slate-400 uppercase tracking-wide">Total Liabilities</p>
           <p class="text-base font-bold text-danger-600 mt-1">{{ fmtMoney(saln.total_liabilities) }}</p>
         </div>
@@ -56,12 +56,12 @@
           <p class="text-base font-bold mt-1" :class="saln.net_worth >= 0 ? 'text-success-700' : 'text-danger-600'">
             {{ fmtMoney(saln.net_worth) }}
           </p>
-          <p class="text-[10px] text-slate-400 mt-0.5">Assets − Liabilities</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Assets − Liabilities</p>
         </div>
       </div>
 
       <!-- Main Tabs -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <!-- Tab nav -->
         <div class="px-4 pt-4 border-b border-slate-100 overflow-x-auto">
           <nav class="flex gap-0.5 min-w-max">
@@ -84,7 +84,7 @@
           <!-- ── Tab: Header Info ── -->
           <div v-if="activeTab === 'header'">
             <div class="flex items-center justify-between mb-4">
-              <h2 class="text-sm font-semibold text-slate-700">Personal Information & Spouse</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">Personal Information & Spouse</h2>
               <button v-if="saln.is_editable" @click="editHeader = !editHeader"
                 class="text-xs text-indigo-600 hover:underline">{{ editHeader ? 'Cancel' : 'Edit' }}</button>
             </div>
@@ -124,7 +124,7 @@
           <div v-if="activeTab === 'header'" class="mt-6 border-t border-slate-100 pt-5">
             <div class="flex items-center justify-between mb-3">
               <div>
-                <h2 class="text-sm font-semibold text-slate-700">Unmarried Children Below 18 in Declarant's Household</h2>
+                <h2 class="font-heading text-sm font-semibold text-slate-900">Unmarried Children Below 18 in Declarant's Household</h2>
                 <p class="text-xs text-slate-400 mt-0.5">As required by CSC SALN Form No. SALN-1</p>
               </div>
               <AppButton v-if="saln.is_editable" variant="secondary" size="sm" @click="showAddChild = true">
@@ -135,8 +135,8 @@
             <AppTable :card="false" :is-empty="saln.children.length === 0">
               <template #head>
                 <tr>
-                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name of Child</th>
-                  <th class="px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">Age</th>
+                  <th class="px-4 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name of Child</th>
+                  <th class="px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">Age</th>
                   <th v-if="saln.is_editable" class="px-4 py-2 w-20"></th>
                 </tr>
               </template>
@@ -362,7 +362,7 @@
 
           <!-- ── Tab: Audit Trail ── -->
           <div v-if="activeTab === 'trail'">
-            <h2 class="text-sm font-semibold text-slate-700 mb-4">Action History</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900 mb-4">Action History</h2>
             <div v-if="saln.reviews.length === 0" class="py-10 text-center text-slate-400 text-sm">No actions recorded yet.</div>
             <ol v-else class="relative border-l border-slate-200 ml-3 space-y-4">
               <li v-for="rev in saln.reviews" :key="rev.id" class="pl-6">

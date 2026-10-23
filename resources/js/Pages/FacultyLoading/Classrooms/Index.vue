@@ -1,7 +1,7 @@
 <template>
   <Head title="Classrooms" />
   <AdminLayout title="Classrooms">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Classrooms" subtitle="Manage classroom and laboratory inventory">
         <template #actions>
@@ -134,8 +134,8 @@
         <AppInput v-model="form.name" label="Name" required :error="form.errors.name" />
         <AppInput v-model="form.code" label="Code" required :error="form.errors.code" />
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Type *</label>
-          <select v-model="form.classroom_type" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <label class="app-label">Type *</label>
+          <select v-model="form.classroom_type" class="app-input focus:border-transparent">
             <option value="lecture">Lecture</option>
             <option value="laboratory">Laboratory</option>
             <option value="science_lab">Science Lab</option>
@@ -157,8 +157,8 @@
           <AppTextarea v-model="form.remarks" label="Remarks" :rows="2" />
         </div>
         <div v-if="form.classroom_type === 'ict_lab'" class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Physical Computer Laboratory</label>
-          <select v-model="form.room_id" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <label class="app-label">Physical Computer Laboratory</label>
+          <select v-model="form.room_id" class="app-input focus:border-transparent">
             <option :value="null">Not linked</option>
             <option v-for="lab in physicalComputerLabs" :key="lab.id" :value="lab.id">{{ lab.name }} ({{ lab.code }})</option>
           </select>
@@ -181,16 +181,16 @@
       @close="copyModal = false">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Source Year (copy from)</label>
-          <select v-model="copyForm.source_school_year_id" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <label class="app-label">Source Year (copy from)</label>
+          <select v-model="copyForm.source_school_year_id" class="app-input focus:border-transparent">
             <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">
               {{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}
             </option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Target Year (copy into)</label>
-          <select v-model="copyForm.target_school_year_id" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <label class="app-label">Target Year (copy into)</label>
+          <select v-model="copyForm.target_school_year_id" class="app-input focus:border-transparent">
             <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">
               {{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}
             </option>

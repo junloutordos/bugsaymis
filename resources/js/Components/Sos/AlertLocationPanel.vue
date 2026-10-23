@@ -13,7 +13,7 @@ const typeIcon = {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+  <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
     <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Location</h4>
 
     <div class="mt-3 flex items-start gap-3">

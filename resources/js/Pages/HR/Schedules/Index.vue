@@ -22,7 +22,7 @@
       <!-- ── Pending Submissions ──────────────────────────────────────────── -->
       <div class="bg-white rounded-xl border border-amber-200 shadow-sm">
         <div class="px-5 py-4 border-b border-amber-100 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
             <ClockIcon class="h-4 w-4 text-amber-500" /> Pending Schedule Submissions
           </h2>
           <AppBadge :color="pendingSubmissions.length ? 'amber' : 'slate'">{{ pendingSubmissions.length }} pending</AppBadge>
@@ -76,7 +76,7 @@
                   </AppBadge>
                 </div>
                 <p class="text-xs text-slate-500 font-mono mt-0.5">{{ entry.time_in }} – {{ entry.time_out }}</p>
-                <p v-if="entry.lunch_start && entry.lunch_end" class="text-[10px] text-slate-400 font-mono mt-0.5">
+                <p v-if="entry.lunch_start && entry.lunch_end" class="text-[11px] text-slate-400 font-mono mt-0.5">
                   Lunch: {{ entry.lunch_start }} – {{ entry.lunch_end }}
                 </p>
               </div>
@@ -88,9 +88,9 @@
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
 
         <!-- ── Schedule Presets ─────────────────────────────── -->
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               <ClockIcon class="h-4 w-4 text-indigo-500" /> Schedule Presets
             </h2>
             <span class="text-xs text-slate-400">{{ presets.length }} preset(s)</span>
@@ -121,9 +121,9 @@
         </div>
 
         <!-- ── Assign Schedule ──────────────────────────────── -->
-        <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
           <div class="px-5 py-4 border-b border-slate-100">
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               <UserGroupIcon class="h-4 w-4 text-indigo-500" /> Assign Schedule to Employees
             </h2>
             <p class="text-xs text-slate-400 mt-0.5">Force-assign a schedule to employees directly, bypassing the submission flow.</p>
@@ -132,9 +132,9 @@
           <div class="px-5 py-4 space-y-4">
             <!-- Step 1: Pick preset -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">1. Select Schedule Preset</label>
+              <label class="app-label">1. Select Schedule Preset</label>
               <select v-model="assignForm.preset_id"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                class="app-input">
                 <option value="">— Choose a preset —</option>
                 <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}</option>
               </select>
@@ -142,14 +142,14 @@
 
             <!-- Step 2: Effective date -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">2. Effective Date</label>
+              <label class="app-label">2. Effective Date</label>
               <input v-model="assignForm.effective_date" type="date"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                class="app-input" />
             </div>
 
             <!-- Step 3: Filter + pick employees -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">3. Select Employees</label>
+              <label class="app-label">3. Select Employees</label>
 
               <!-- Category filter tabs -->
               <div class="flex flex-wrap gap-2 mb-3">
@@ -213,9 +213,9 @@
       </div>
 
       <!-- Current Assignments Table -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <div class="px-5 py-4 border-b border-slate-100">
-          <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
             <TableCellsIcon class="h-4 w-4 text-indigo-500" /> Current Assignments
           </h2>
         </div>
@@ -223,11 +223,11 @@
         <AppTable :card="false" :is-empty="!assignments.length" :skeleton-cols="5">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Schedule</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Work Days / Times</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Effective</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Schedule</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Work Days / Times</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Effective</th>
             </tr>
           </template>
 
@@ -262,9 +262,9 @@
     <!-- Add/Edit Preset Modal -->
     <Teleport to="body">
       <div v-if="presetModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl mx-4 flex flex-col max-h-[90vh]">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl mx-4 flex flex-col max-h-[90vh]">
           <div class="px-6 py-4 border-b border-slate-100 shrink-0">
-            <h3 class="text-base font-semibold text-slate-800">
+            <h3 class="font-heading text-base font-semibold text-slate-900">
               {{ presetModal.mode === 'add' ? 'New Schedule Preset' : 'Edit Preset' }}
             </h3>
           </div>
@@ -272,9 +272,9 @@
           <div class="px-6 py-4 overflow-y-auto space-y-4">
             <!-- Name -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Preset Name <span class="text-red-500">*</span></label>
+              <label class="app-label">Preset Name <span class="text-red-500">*</span></label>
               <input v-model="presetForm.name" type="text" placeholder="e.g. Plantilla Non-Teaching"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                class="app-input" />
               <p v-if="presetForm.errors.name" class="text-red-500 text-xs mt-1">{{ presetForm.errors.name }}</p>
             </div>
 
@@ -329,26 +329,26 @@
             <!-- Metrics -->
             <div class="grid grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Grace (min)</label>
+                <label class="app-label">Grace (min)</label>
                 <input v-model.number="presetForm.grace_period_minutes" type="number" min="0" max="60"
-                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Late threshold (min)</label>
+                <label class="app-label">Late threshold (min)</label>
                 <input v-model.number="presetForm.late_threshold_minutes" type="number" min="0" max="480"
-                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Half-day (hrs)</label>
+                <label class="app-label">Half-day (hrs)</label>
                 <input v-model.number="presetForm.half_day_hours" type="number" min="1" max="8"
-                  class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                  class="app-input" />
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+              <label class="app-label">Remarks</label>
               <input v-model="presetForm.remarks" type="text" placeholder="Optional notes…"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                class="app-input" />
             </div>
           </div>
 
@@ -365,15 +365,15 @@
     <!-- Reject Modal -->
     <Teleport to="body">
       <div v-if="rejectModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4">
           <div class="px-6 py-4 border-b border-slate-100">
-            <h3 class="text-base font-semibold text-slate-800">Reject Schedule Submission</h3>
+            <h3 class="font-heading text-base font-semibold text-slate-900">Reject Schedule Submission</h3>
             <p class="text-sm text-slate-500 mt-0.5">{{ rejectModal.submission?.user?.name }}</p>
           </div>
           <div class="px-6 py-4">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Reason (optional)</label>
+            <label class="app-label">Reason (optional)</label>
             <textarea v-model="rejectForm.reason" rows="3" placeholder="e.g. Schedule conflicts with department requirements…"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none" />
+              class="app-input focus:ring-red-400 resize-none" />
           </div>
           <div class="px-6 py-4 border-t border-slate-100 flex gap-3 justify-end">
             <AppButton variant="secondary" @click="rejectModal.open = false">Cancel</AppButton>

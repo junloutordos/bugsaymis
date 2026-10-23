@@ -108,7 +108,7 @@ function statusColor(period) {
 <template>
   <Head title="Enrollment Periods" />
   <AdminLayout title="Enrollment Periods">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Enrollment Periods">
         <template #actions>
@@ -139,12 +139,12 @@ function statusColor(period) {
       <AppTable :is-empty="!periods.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Label</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Grade</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Opens</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Closes</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Label</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Grade</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Opens</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Closes</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
 
@@ -233,21 +233,21 @@ function statusColor(period) {
       <form @submit.prevent="submitForm" class="space-y-4">
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Label</label>
+          <label class="app-label">Label</label>
           <input
             v-model="form.label"
             type="text"
             placeholder="e.g. Grade 7 New Student Enrollment 2025-2026"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
           />
           <p v-if="form.errors.label" class="text-xs text-red-600 mt-1">{{ form.errors.label }}</p>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Grade Level <span class="text-slate-400">(leave blank for all grades)</span></label>
+          <label class="app-label">Grade Level <span class="text-slate-400">(leave blank for all grades)</span></label>
           <select
             v-model="form.grade_level"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="app-input"
           >
             <option :value="null">All Grades</option>
             <option v-for="g in [7,8,9,10,11,12]" :key="g" :value="g">Grade {{ g }}</option>
@@ -256,20 +256,20 @@ function statusColor(period) {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Opens</label>
+            <label class="app-label">Opens</label>
             <input
               v-model="form.open_at"
               type="datetime-local"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="app-input"
             />
             <p v-if="form.errors.open_at" class="text-xs text-red-600 mt-1">{{ form.errors.open_at }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Closes</label>
+            <label class="app-label">Closes</label>
             <input
               v-model="form.close_at"
               type="datetime-local"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="app-input"
             />
             <p v-if="form.errors.close_at" class="text-xs text-red-600 mt-1">{{ form.errors.close_at }}</p>
           </div>

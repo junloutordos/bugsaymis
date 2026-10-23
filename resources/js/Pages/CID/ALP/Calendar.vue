@@ -149,7 +149,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
 <template>
   <Head title="ALP Activity Calendar" />
   <AdminLayout title="ALP Activity Calendar">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         hero
         title="ALP Activity Calendar"
@@ -170,7 +170,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
       </AppPageHeader>
 
       <!-- Filters + legend -->
-      <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+      <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Clubs</p>
@@ -218,7 +218,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
       </div>
 
       <!-- Month grid (desktop / tablet) -->
-      <div class="hidden overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 sm:block">
+      <div class="hidden overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70 sm:block">
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-slate-50 px-4 py-3">
           <h2 class="font-heading text-sm font-semibold text-slate-800">{{ monthLabel }}</h2>
           <div class="flex items-center gap-1">
@@ -255,7 +255,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
               <div
                 v-for="activity in activitiesOn(day.key).slice(0, MAX_CHIPS)"
                 :key="activity.id + '-' + day.key"
-                class="truncate rounded border px-1.5 py-0.5 text-[10px] font-medium leading-tight"
+                class="truncate rounded border px-1.5 py-0.5 text-[11px] font-medium leading-tight"
                 :style="chipStyle(activity)"
                 :title="`${activity.title} — ${activity.program_name}`"
               >{{ activity.title }}</div>
@@ -269,7 +269,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
 
       <!-- Agenda list (mobile) -->
       <div class="space-y-3 sm:hidden">
-        <div class="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200/70">
+        <div class="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200/70">
           <h2 class="font-heading text-sm font-semibold text-slate-800">{{ monthLabel }}</h2>
           <div class="flex items-center gap-1">
             <button type="button" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-50" @click="shiftMonth(-1)"><ChevronLeftIcon class="h-4 w-4" /></button>
@@ -278,7 +278,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
         </div>
 
         <template v-for="day in gridDays.filter(d => d.inMonth && activitiesOn(d.key).length)" :key="day.key">
-          <div class="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70" @click="openDay(day.key)">
+          <div class="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70" @click="openDay(day.key)">
             <p class="mb-2 text-xs font-semibold text-slate-500">
               {{ day.date.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' }) }}
               <span v-if="day.key === todayKey" class="ml-1 text-indigo-600">· Today</span>
@@ -291,7 +291,7 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
           </div>
         </template>
 
-        <div v-if="!gridDays.some(d => d.inMonth && activitiesOn(d.key).length)" class="rounded-2xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm ring-1 ring-slate-200/70">
+        <div v-if="!gridDays.some(d => d.inMonth && activitiesOn(d.key).length)" class="rounded-xl bg-white p-6 text-center text-sm text-slate-400 shadow-sm ring-1 ring-slate-200/70">
           No activities scheduled this month.
         </div>
       </div>

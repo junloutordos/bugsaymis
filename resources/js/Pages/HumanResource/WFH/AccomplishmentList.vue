@@ -73,14 +73,14 @@
           <!-- Time range -->
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Time From</label>
+              <label class="app-label">Time From</label>
               <input v-model="editForm.time_from" type="time"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Time To</label>
+              <label class="app-label">Time To</label>
               <input v-model="editForm.time_to" type="time"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
+                class="app-input"
                 :class="{ 'border-danger-400': editErrors.time_to }" />
               <p v-if="editErrors.time_to" class="text-danger-600 text-xs mt-1">{{ editErrors.time_to }}</p>
             </div>
@@ -88,12 +88,12 @@
 
           <!-- Description -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Accomplishment <span class="text-danger-600">*</span></label>
+            <label class="app-label">Accomplishment <span class="text-danger-600">*</span></label>
             <textarea
               v-model="editForm.description"
               rows="3"
               maxlength="2000"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full resize-none"
+              class="app-input resize-none"
               :class="{ 'border-danger-400': editErrors.description }"
             />
             <p v-if="editErrors.description" class="text-danger-600 text-xs mt-1">{{ editErrors.description }}</p>

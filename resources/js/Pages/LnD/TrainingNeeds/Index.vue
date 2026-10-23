@@ -197,7 +197,7 @@ const deleteNeed = async (n) => {
 <template>
   <Head title="Training Needs (TNA)" />
   <AdminLayout title="Training Needs Analysis">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Training Needs Analysis (TNA)" subtitle="Identify and manage employee training needs">
         <template #actions>
@@ -260,16 +260,16 @@ const deleteNeed = async (n) => {
       <AppTable :loading="isLoading" :is-empty="!needs.data.length" :skeleton-cols="10">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Competency Area</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Gap</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Recommended Training</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Priority</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Source</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Year</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">IDP</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Competency Area</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Gap</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Recommended Training</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Priority</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Source</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Year</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">IDP</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -328,9 +328,9 @@ const deleteNeed = async (n) => {
 
         <!-- Employee -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Employee <span class="text-red-500">*</span></label>
+          <label class="app-label">Employee <span class="text-red-500">*</span></label>
           <select v-model="form.employee_id" required :disabled="!!editingItem"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 disabled:bg-slate-50 disabled:text-slate-400">
+            class="app-input disabled:bg-slate-50 disabled:text-slate-400">
             <option value="">— Select employee —</option>
             <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
           </select>
@@ -338,24 +338,24 @@ const deleteNeed = async (n) => {
 
         <!-- Competency Area -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Competency Area <span class="text-red-500">*</span></label>
+          <label class="app-label">Competency Area <span class="text-red-500">*</span></label>
           <input v-model="form.competency_area" type="text" required
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            class="app-input placeholder-slate-400" />
         </div>
 
         <!-- Competency Gap -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Competency Gap Description</label>
+          <label class="app-label">Competency Gap Description</label>
           <textarea v-model="form.competency_gap" rows="2"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
 
         <!-- Current / Target Level -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Current Level <span class="text-red-500">*</span></label>
+            <label class="app-label">Current Level <span class="text-red-500">*</span></label>
             <select v-model="form.current_level" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="none">None</option>
               <option value="basic">Basic</option>
               <option value="intermediate">Intermediate</option>
@@ -363,9 +363,9 @@ const deleteNeed = async (n) => {
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Target Level <span class="text-red-500">*</span></label>
+            <label class="app-label">Target Level <span class="text-red-500">*</span></label>
             <select v-model="form.target_level" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="none">None</option>
               <option value="basic">Basic</option>
               <option value="intermediate">Intermediate</option>
@@ -377,18 +377,18 @@ const deleteNeed = async (n) => {
         <!-- Priority + Source + Year -->
         <div class="grid grid-cols-3 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Priority <span class="text-red-500">*</span></label>
+            <label class="app-label">Priority <span class="text-red-500">*</span></label>
             <select v-model="form.priority_level" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="high">High</option>
               <option value="medium">Medium</option>
               <option value="low">Low</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Source <span class="text-red-500">*</span></label>
+            <label class="app-label">Source <span class="text-red-500">*</span></label>
             <select v-model="form.source" required
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+              class="app-input">
               <option value="self">Self</option>
               <option value="supervisor">Supervisor</option>
               <option value="hr">HR</option>
@@ -397,24 +397,24 @@ const deleteNeed = async (n) => {
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Year <span class="text-red-500">*</span></label>
+            <label class="app-label">Year <span class="text-red-500">*</span></label>
             <input v-model="form.year" type="number" required min="2000" max="2099"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              class="app-input" />
           </div>
         </div>
 
         <!-- Recommended Training -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Recommended Training</label>
+          <label class="app-label">Recommended Training</label>
           <input v-model="form.recommended_training" type="text"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            class="app-input placeholder-slate-400" />
         </div>
 
         <!-- Remarks -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+          <label class="app-label">Remarks</label>
           <textarea v-model="form.remarks" rows="2"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
       </div>
 
@@ -444,9 +444,9 @@ const deleteNeed = async (n) => {
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+          <label class="app-label">Remarks</label>
           <textarea v-model="approveForm.remarks" rows="3" placeholder="Optional remarks…"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 resize-none" />
+            class="app-input placeholder-slate-400 resize-none" />
         </div>
       </div>
 

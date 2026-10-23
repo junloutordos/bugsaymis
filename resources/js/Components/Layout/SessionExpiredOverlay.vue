@@ -11,7 +11,7 @@ defineProps({
 <template>
   <Teleport to="body">
     <div v-if="show" class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div class="w-full max-w-sm rounded-2xl bg-white px-8 py-8 text-center shadow-2xl">
+      <div class="w-full max-w-sm rounded-xl bg-white px-8 py-8 text-center shadow-2xl">
         <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100">
           <ExclamationTriangleIcon class="h-7 w-7 text-amber-600" />
         </div>

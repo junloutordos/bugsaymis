@@ -387,7 +387,7 @@ async function submitAnswer() {
           </div>
 
           <p class="text-center text-white/60 text-xs uppercase tracking-widest mb-3">💡 Did you know?</p>
-          <div class="bg-white/10 rounded-2xl p-5 quiz-pop">
+          <div class="bg-white/10 rounded-xl p-5 quiz-pop">
             <img
               v-if="explanation.image"
               :src="explanation.image"

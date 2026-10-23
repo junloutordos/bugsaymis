@@ -76,9 +76,9 @@ const successMsg = computed(() => page.props.flash?.success)
       </div>
 
       <!-- Current members card -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-slate-700">Current HRMPSB Members</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Current HRMPSB Members</h3>
           <AppBadge color="slate">{{ members.length }} member{{ members.length !== 1 ? 's' : '' }}</AppBadge>
         </div>
 
@@ -104,9 +104,9 @@ const successMsg = computed(() => page.props.flash?.success)
       </div>
 
       <!-- Add new member card -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <div class="px-5 py-4 border-b border-slate-100">
-          <h3 class="text-sm font-semibold text-slate-700">Add Member</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Add Member</h3>
         </div>
         <div class="p-5">
           <div class="flex gap-3">
@@ -140,8 +140,8 @@ const successMsg = computed(() => page.props.flash?.success)
       </div>
 
       <!-- Access summary card -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-5">
-        <h3 class="text-sm font-semibold text-slate-700 mb-3">HRMPSB Access Summary</h3>
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
+        <h3 class="font-heading text-sm font-semibold text-slate-900 mb-3">HRMPSB Access Summary</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-slate-600">
           <div class="flex items-center gap-2"><span class="text-success-600 font-bold">✓</span> View all job vacancies and applicant profiles</div>
           <div class="flex items-center gap-2"><span class="text-success-600 font-bold">✓</span> Score applicants on evaluation criteria</div>

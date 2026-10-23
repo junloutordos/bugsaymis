@@ -1,11 +1,11 @@
 <template>
   <Head title="Biometric Logs" />
   <AdminLayout title="Biometric Logs">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Biometric Logs" subtitle="Import and resolve biometric punch records." />
 
-      <div class="rounded-lg border border-slate-200 bg-white p-4 mb-6">
+      <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 mb-6 shadow-sm">
         <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Live Punch Feed</h3>
         <p v-if="livePunches.length === 0" class="text-sm text-slate-400">
           Waiting for punches from the guardhouse device…
@@ -43,14 +43,14 @@
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
         <!-- Upload Panel -->
-        <div v-if="canManage" class="lg:col-span-1 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-5">
-          <h2 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+        <div v-if="canManage" class="lg:col-span-1 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 mb-4 flex items-center gap-2">
             <ArrowUpTrayIcon class="h-4 w-4 text-indigo-500" />
             Upload Biometric File
           </h2>
           <form @submit.prevent="submitUpload" class="space-y-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Files (.dat or .txt)</label>
+              <label class="app-label">Files (.dat or .txt)</label>
               <input
                 type="file"
                 multiple
@@ -62,12 +62,12 @@
               <p v-if="uploadForm.errors.files" class="text-red-500 text-xs mt-1">{{ uploadForm.errors.files }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Device ID <span class="font-normal text-slate-400">(optional)</span></label>
+              <label class="app-label">Device ID <span class="font-normal text-slate-400">(optional)</span></label>
               <input
                 v-model="uploadForm.device_id"
                 type="text"
                 placeholder="e.g. TERMINAL-01"
-                class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                class="app-input"
               />
             </div>
             <AppButton
@@ -83,7 +83,7 @@
 
         <!-- Stats Cards -->
         <div :class="canManage ? 'lg:col-span-2' : 'lg:col-span-3'" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4">
+          <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
             <p class="text-xs text-slate-500 font-medium uppercase tracking-wide">Total</p>
             <p class="text-2xl font-bold text-slate-800 mt-1">{{ stats.total.toLocaleString() }}</p>
           </div>
@@ -105,17 +105,17 @@
       <!-- Filter Bar -->
       <AppFilterBar>
         <div class="flex-1 min-w-[160px]">
-          <label class="block text-xs font-medium text-slate-500 mb-1">Search Device ID</label>
+          <label class="app-label">Search Device ID</label>
           <input
             v-model="filters.search"
             type="text"
             placeholder="Search…"
-            class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="app-input"
             @change="applyFilters"
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Status</label>
+          <label class="app-label">Status</label>
           <select
             v-model="filters.resolved"
             @change="applyFilters"
@@ -135,13 +135,13 @@
       <AppTable :is-empty="!logs.data?.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Device Employee ID</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Matched User</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date &amp; Time</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Device</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Device Employee ID</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Matched User</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date &amp; Time</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Device</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -205,17 +205,17 @@
     <!-- Resolve Modal -->
     <Teleport to="body">
       <div v-if="resolveModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
-          <h3 class="text-base font-semibold text-slate-800 mb-1">Resolve Log</h3>
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
+          <h3 class="font-heading text-base font-semibold text-slate-900 mb-1">Resolve Log</h3>
           <p class="text-sm text-slate-500 mb-4">
             Map device ID <strong>{{ resolveModal.log?.device_employee_id }}</strong> to an employee.
             This will also resolve all other unresolved logs for this device ID.
           </p>
           <div class="mb-4">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Employee</label>
+            <label class="app-label">Employee</label>
             <select
               v-model="resolveForm.user_id"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             >
               <option value="">— Select employee —</option>
               <option v-for="u in users" :key="u.id" :value="u.id">

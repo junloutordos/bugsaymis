@@ -187,7 +187,7 @@ function printPdf() {
 <template>
   <Head :title="`Case ${c.case_no}`" />
   <AdminLayout :title="`Case ${c.case_no}`">
-    <div class="max-w-4xl mx-auto space-y-5">
+    <div class="max-w-4xl mx-auto space-y-6">
       <Link :href="route('discipline.cases.index')" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700">
         <ArrowLeftIcon class="w-4 h-4" /> Back to cases
       </Link>
@@ -195,7 +195,7 @@ function printPdf() {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div class="flex items-center gap-3">
-            <h1 class="text-xl font-semibold text-slate-800">{{ c.case_no }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ c.case_no }}</h1>
             <AppBadge :color="statusColor(c.status)">{{ c.status.replace('_', ' ') }}</AppBadge>
             <AppBadge v-if="c.is_bullying" color="red">Bullying</AppBadge>
           </div>
@@ -263,8 +263,8 @@ function printPdf() {
         <div class="space-y-4">
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Offense</label>
-              <select v-model="reviewForm.offense_id" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <label class="app-label">Offense</label>
+              <select v-model="reviewForm.offense_id" class="app-input">
                 <option value="">—</option>
                 <option v-for="o in offenses" :key="o.id" :value="o.id">L{{ o.level }} · {{ o.title }}</option>
               </select>
@@ -388,7 +388,7 @@ function printPdf() {
               <button type="button" class="text-xs text-slate-400 hover:text-rose-600" @click="pending.splice(i, 1)">Remove</button>
             </div>
             <input v-model="x.caption" type="text" maxlength="255" placeholder="What does this show? (required)"
-                   class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <AppButton :loading="uploading" @click="uploadPending">Upload {{ pending.length }} file{{ pending.length > 1 ? 's' : '' }}</AppButton>
         </div>

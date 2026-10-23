@@ -348,7 +348,7 @@ function studentTotals(studentId) {
     <!-- Grid -->
     <div v-else class="overflow-x-auto rounded-xl border border-slate-100">
       <table class="min-w-full text-xs border-collapse">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide w-8 border-r border-slate-100">#</th>
             <th class="sticky left-8 z-10 bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide min-w-[160px] border-r border-slate-200">Student</th>
@@ -357,7 +357,7 @@ function studentTotals(studentId) {
               <div class="flex items-center justify-center gap-1">
                 <BoltIcon v-if="d.is_auto_generated" class="h-3 w-3 text-indigo-400 shrink-0" />
                 <span :title="d.title || ''">{{ formatDate(d.date) }}</span>
-                <span v-if="d.is_graded" class="text-[9px] font-bold text-indigo-600 bg-indigo-50 rounded px-1 shrink-0" title="Scored in the Weekly Assessment Tracker">Graded</span>
+                <span v-if="d.is_graded" class="text-[11px] font-bold text-indigo-600 bg-indigo-50 rounded px-1 shrink-0" title="Scored in the Weekly Assessment Tracker">Graded</span>
                 <button v-if="!isLocked && !d.is_graded" @click="editTitle(d)"
                   class="p-0.5 rounded hover:bg-indigo-50 shrink-0 transition-all"
                   :class="d.title ? 'text-indigo-500' : 'text-slate-300 hover:text-indigo-500'"

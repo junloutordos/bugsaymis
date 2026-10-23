@@ -137,7 +137,7 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
 <template>
   <Head title="Document Types" />
   <AdminLayout title="Document Types">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         title="Document Types & Routing Templates"
@@ -161,7 +161,7 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
 
       <div v-else class="space-y-4">
         <div v-for="type in documentTypes" :key="type.id"
-          class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm overflow-hidden">
 
           <!-- Type header -->
           <div class="px-5 py-4 flex items-center justify-between gap-3 flex-wrap">
@@ -203,7 +203,7 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
           <!-- Routing steps (not applicable for external-only types) -->
           <div v-if="type.applicable_to !== 'external' && type.routing_steps?.length" class="border-t border-slate-100">
             <div class="px-4 py-2 bg-slate-50 flex items-center gap-2">
-              <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Routing Steps</span>
+              <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Routing Steps</span>
               <span class="text-xs text-slate-400">({{ type.routing_type === 'parallel' ? 'all notified at once' : 'one at a time' }})</span>
             </div>
             <div class="divide-y divide-slate-100">

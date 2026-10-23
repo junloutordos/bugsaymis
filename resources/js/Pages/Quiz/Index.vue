@@ -94,7 +94,7 @@ function deleteQuiz(quiz) {
       <div
         v-for="quiz in filtered"
         :key="quiz.id"
-        class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden flex flex-col"
+        class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden flex flex-col"
       >
         <div
           class="h-28 flex items-center justify-center"
@@ -107,7 +107,7 @@ function deleteQuiz(quiz) {
 
         <div class="p-4 flex-1 flex flex-col">
           <div class="flex items-start justify-between gap-2">
-            <h3 class="text-sm font-semibold text-slate-800 leading-snug line-clamp-2">{{ quiz.title }}</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900 leading-snug line-clamp-2">{{ quiz.title }}</h3>
             <AppBadge :color="statusColor[quiz.status] ?? 'slate'">{{ quiz.status }}</AppBadge>
           </div>
           <p class="mt-1 text-xs text-slate-500">

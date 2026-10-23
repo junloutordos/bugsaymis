@@ -87,7 +87,7 @@ onMounted(async () => {
 <template>
   <Head title="Changelog" />
   <AdminLayout title="Changelog">
-    <div class="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-5xl space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="font-heading text-lg font-semibold text-slate-800">Changelog</h1>

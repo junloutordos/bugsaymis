@@ -660,7 +660,7 @@ const pullFLAccomplishments = () => {
 <template>
   <Head :title="`IPCR #${ipcr.id} Plans`" />
   <AdminLayout :title="`IPCR: ${ipcr.title}`">
-    <div class="p-6 space-y-5">
+    <div class="space-y-6">
 
       <!-- Page Header -->
       <AppPageHeader :title="ipcr.title" :subtitle="`Rating Period: ${ipcr.rating_period}`" :breadcrumb="breadcrumbItems">
@@ -686,7 +686,7 @@ const pullFLAccomplishments = () => {
       <!-- IPCR Details Card -->
       <AppCard :padded="false">
         <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-base font-semibold text-slate-800">IPCR Details</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">IPCR Details</h2>
           <div class="flex flex-wrap items-center gap-2 no-print">
             <AppButton
               v-if="isMutable && isOwner && ipcr.status === 'New Target'"
@@ -766,7 +766,7 @@ const pullFLAccomplishments = () => {
       </AppCard>
 
       <!-- Plans Table Card -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70" id="ipcr-printable">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70" id="ipcr-printable">
 
         <!-- PMT Header Block (printable) -->
         <div v-if="isAtPMTStage || ipcr.status === 'Targets Approved'" class="p-5">
@@ -831,18 +831,18 @@ const pullFLAccomplishments = () => {
           <table class="min-w-full divide-y divide-slate-100 text-sm border-collapse border border-slate-200">
             <thead class="bg-slate-50/80">
               <tr>
-                <th rowspan="2" colspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Output</th>
-                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Success Indicators</th>
-                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actual Accomplishment</th>
-                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Means of Verification</th>
-                <th colspan="4" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Rating</th>
-                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Remarks</th>
+                <th rowspan="2" colspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Output</th>
+                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Success Indicators</th>
+                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actual Accomplishment</th>
+                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Means of Verification</th>
+                <th colspan="4" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rating</th>
+                <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Remarks</th>
               </tr>
               <tr>
-                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Q<sup>1</sup></th>
-                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">E<sup>2</sup></th>
-                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">T<sup>3</sup></th>
-                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">A<sup>4</sup></th>
+                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Q<sup>1</sup></th>
+                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">E<sup>2</sup></th>
+                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">T<sup>3</sup></th>
+                <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">A<sup>4</sup></th>
               </tr>
             </thead>
 
@@ -1099,16 +1099,16 @@ const pullFLAccomplishments = () => {
             <table class="min-w-full divide-y divide-slate-100 text-sm border-collapse border border-slate-200">
               <thead class="bg-slate-50/80">
                 <tr>
-                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-40">Output</th>
-                  <th colspan="4" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Rating</th>
-                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-24">% Weight</th>
-                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-40">Overall Weighted Score</th>
+                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-40">Output</th>
+                  <th colspan="4" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rating</th>
+                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-24">% Weight</th>
+                  <th rowspan="2" class="border border-slate-200 px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-40">Overall Weighted Score</th>
                 </tr>
                 <tr>
-                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">Q<sup>1</sup></th>
-                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">E<sup>2</sup></th>
-                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">T<sup>3</sup></th>
-                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-16">A<sup>4</sup></th>
+                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">Q<sup>1</sup></th>
+                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">E<sup>2</sup></th>
+                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">T<sup>3</sup></th>
+                  <th class="border border-slate-200 px-4 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">A<sup>4</sup></th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">

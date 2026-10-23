@@ -147,7 +147,7 @@ function submitEdit() {
           type="text"
           required
           placeholder="Short summary of this release..."
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          class="app-input"
         />
         <p v-if="editForm.errors.remarks" class="mt-1 text-xs text-red-500">{{ editForm.errors.remarks }}</p>
       </div>
@@ -158,7 +158,7 @@ function submitEdit() {
         <textarea
           v-model="editForm[group.key]"
           rows="3"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          class="app-input"
         />
       </div>
       <p class="text-xs text-slate-400">

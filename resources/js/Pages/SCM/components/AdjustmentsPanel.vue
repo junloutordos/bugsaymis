@@ -293,7 +293,7 @@ async function removeCase(c) {
           </div>
           <div class="overflow-x-auto rounded-lg border border-slate-200">
             <table class="min-w-full text-xs">
-              <thead class="bg-slate-50">
+              <thead class="bg-slate-50/80">
                 <tr>
                   <th rowspan="2" :class="[head, 'sticky left-0 z-10 bg-slate-50 px-3 py-2 text-left']">Student</th>
                   <th v-for="m in panel.months" :key="m.key" colspan="6" :class="[head, 'border-l border-slate-200 px-2 py-2 text-center']">{{ m.label }}</th>
@@ -368,7 +368,7 @@ async function removeCase(c) {
           <p class="text-xs text-slate-500">Scholar category feeds the Class Profile city/regional rows and the Director's List scholar column. It applies to every quarter of the school year.</p>
           <div class="overflow-x-auto rounded-lg border border-slate-200">
             <table class="min-w-full text-sm">
-              <thead class="bg-slate-50"><tr><th :class="[head, 'px-3 py-2 text-left']">Student</th><th :class="[head, 'px-3 py-2 text-left']">System</th><th :class="[head, 'px-3 py-2 text-left']">Scholar category</th></tr></thead>
+              <thead class="bg-slate-50/80"><tr><th :class="[head, 'px-3 py-2 text-left']">Student</th><th :class="[head, 'px-3 py-2 text-left']">System</th><th :class="[head, 'px-3 py-2 text-left']">Scholar category</th></tr></thead>
               <tbody>
                 <tr v-for="s in panel.students" :key="s.id" class="border-t border-slate-100">
                   <td class="px-3 py-1.5">{{ s.name }}</td>

@@ -191,7 +191,7 @@ function remainingColor(remaining) {
 <template>
   <Head title="Weekly Assessment Tracker" />
   <AdminLayout title="Weekly Assessment Tracker">
-    <div class="max-w-6xl mx-auto space-y-4">
+    <div class="max-w-6xl mx-auto space-y-6">
 
       <AppPageHeader title="Weekly Assessment Tracker"
         subtitle="Section-wide view of plotted assessments against the daily and weekly WAT limits.">
@@ -211,7 +211,7 @@ function remainingColor(remaining) {
       <!-- Quarter final exam windows (admin-only) -->
       <div v-if="canManageExamWindows && showExamWindows" class="bg-white rounded-xl border border-slate-100 p-4 space-y-3">
         <div>
-          <h3 class="text-sm font-semibold text-slate-800">Quarter Final Exam Windows — SY {{ schoolYear?.name }}</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Quarter Final Exam Windows — SY {{ schoolYear?.name }}</h3>
           <p class="text-xs text-slate-500 mt-0.5">
             Dates set here exempt Long Test/Quarterly Exam entries from the daily/weekly WAT caps and the schedule-day rule for that quarter. The Wednesday-before plotting deadline still applies.
           </p>
@@ -240,7 +240,7 @@ function remainingColor(remaining) {
       <!-- Quarter calendar (admin-only) -->
       <div v-if="canManageExamWindows && showExamWindows" class="bg-white rounded-xl border border-slate-100 p-4 space-y-3">
         <div>
-          <h3 class="text-sm font-semibold text-slate-800">Quarter Calendar — SY {{ schoolYear?.name }}</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Quarter Calendar — SY {{ schoolYear?.name }}</h3>
           <p class="text-xs text-slate-500 mt-0.5">
             Decides which quarter auto-generated ILA dates go into. Leave a side blank if it isn't known yet; a quarter with no end date stays open until the next quarter's start date is set.
           </p>
@@ -297,7 +297,7 @@ function remainingColor(remaining) {
         <div class="bg-white rounded-xl border border-slate-100 p-4">
           <div class="flex flex-wrap items-center gap-3">
             <div>
-              <h2 class="text-sm font-semibold text-slate-800">{{ sectionLabel }}</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">{{ sectionLabel }}</h2>
               <p class="text-xs text-slate-500">{{ weekLabel }} · SY {{ schoolYear?.name }}</p>
             </div>
             <div class="flex-1"></div>
@@ -360,14 +360,14 @@ function remainingColor(remaining) {
                 <p class="text-xs font-semibold text-slate-800 leading-tight">{{ item.subject_name }}</p>
                 <p class="text-[11px] text-slate-600 leading-tight mt-0.5">{{ item.title }}</p>
                 <div class="flex flex-wrap gap-1 mt-1">
-                  <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-medium">{{ item.type_label }}</span>
-                  <span v-if="item.is_major" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold uppercase tracking-wide">Major</span>
-                  <span v-if="!item.is_graded" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold uppercase tracking-wide">Non-graded</span>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-medium">{{ item.type_label }}</span>
+                  <span v-if="item.is_major" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">Major</span>
+                  <span v-if="!item.is_graded" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px] font-semibold uppercase tracking-wide">Non-graded</span>
                 </div>
-                <p class="text-[10px] text-slate-400 italic mt-1">{{ item.teacher_name }}</p>
+                <p class="text-[11px] text-slate-400 italic mt-1">{{ item.teacher_name }}</p>
 
                 <div v-if="item.compliance !== null" class="mt-1.5">
-                  <div class="flex items-center justify-between text-[10px] text-slate-500 mb-0.5">
+                  <div class="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
                     <span>Compliance</span>
                     <span class="font-semibold">{{ item.compliance }}% ({{ item.submitted_count }}/{{ item.roster_count }})</span>
                   </div>
@@ -384,7 +384,7 @@ function remainingColor(remaining) {
         <!-- ILA Monitoring Reports (Homeroom Coordinator, read-only) -->
         <div v-if="ilaReports.length" class="bg-white rounded-xl border border-slate-100 p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-semibold text-slate-800">ILA Monitoring Reports — {{ sectionLabel }}</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">ILA Monitoring Reports — {{ sectionLabel }}</h3>
             <p class="text-xs text-slate-500 mt-0.5">Read-only. Review each quarter's Independent Learning Activities report before the teacher submits it.</p>
           </div>
           <div class="divide-y divide-slate-100">

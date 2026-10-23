@@ -181,7 +181,7 @@ watch(type, (t) => {
   <Head title="New Issuance" />
   <AdminLayout title="New Issuance">
 
-    <div class="max-w-3xl">
+    <div class="mx-auto max-w-3xl">
 
       <!-- Back -->
       <Link :href="route('issuances.index')"
@@ -209,7 +209,7 @@ watch(type, (t) => {
       <AppCard v-if="step === 1" title="Issuance Details">
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Issuance Type <span class="text-red-500">*</span></label>
+            <label class="app-label">Issuance Type <span class="text-red-500">*</span></label>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button v-for="opt in typeOptions" :key="opt.code"
                 @click="type = opt.code"

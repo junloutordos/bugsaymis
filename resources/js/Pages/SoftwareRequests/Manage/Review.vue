@@ -88,7 +88,7 @@ const isImage = (a) => a.mime.startsWith('image/')
 <template>
   <Head :title="`Review ${request.request_no}`" />
   <AdminLayout :title="`Review ${request.request_no}`">
-    <div class="mx-auto max-w-7xl space-y-5">
+    <div class="mx-auto max-w-7xl space-y-6">
       <AppPageHeader
         :title="request.title"
         :subtitle="`${request.request_no} · ${TYPE_META[request.type]?.label} · ${request.reporter.name} · ${formatDate(request.created_at)}`"
@@ -109,7 +109,7 @@ const isImage = (a) => a.mime.startsWith('image/')
       <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <!-- Left: what was asked -->
         <div class="space-y-4">
-          <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <h2 class="font-heading text-sm font-semibold text-slate-800">What was asked</h2>
             <p class="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{{ request.description }}</p>
             <template v-if="request.justification">
@@ -123,7 +123,7 @@ const isImage = (a) => a.mime.startsWith('image/')
             </dl>
           </section>
 
-          <section v-if="request.attachments.length" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <section v-if="request.attachments.length" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <h2 class="font-heading text-sm font-semibold text-slate-800">Attachments</h2>
             <div v-if="flowcharts.length" class="mt-3 space-y-3">
               <button v-for="a in flowcharts" :key="a.id" type="button" class="block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="isImage(a) ? (lightbox = a) : null">
@@ -141,7 +141,7 @@ const isImage = (a) => a.mime.startsWith('image/')
             </ul>
           </section>
 
-          <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <h2 class="mb-4 font-heading text-sm font-semibold text-slate-800">History</h2>
             <Timeline :events="request.events" />
           </section>
@@ -151,7 +151,7 @@ const isImage = (a) => a.mime.startsWith('image/')
         <div class="space-y-4">
           <TriageAnalysis :triage="request.triage" :triage-status="request.triage_status" :triage-error="request.triage_error" @retry="retriage" @ask="ask" />
 
-          <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between gap-3">
               <div>
                 <h2 class="font-heading text-sm font-semibold text-slate-800">Implementation plan</h2>

@@ -313,13 +313,13 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
       <AppTable :is-empty="visibleSchedules.length === 0" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">ID</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Title</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">School Year</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Office</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Frequency</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">ID</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Title</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">School Year</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Office</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Frequency</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -424,7 +424,7 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
             <AppInput v-model="form.title" type="text" placeholder="Enter schedule title" label="Title" required />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">School Year</label>
+            <label class="app-label">School Year</label>
             <p class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
               {{ modalMode === 'edit' ? (selectedSchedule?.school_year || '—') : (currentSchoolYear?.name || 'No active school year set') }}
             </p>
@@ -452,7 +452,7 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
             </AppSelect>
           </div>
           <div class="col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Scheduled Date(s) <span class="text-red-500">*</span></label>
+            <label class="app-label">Scheduled Date(s) <span class="text-red-500">*</span></label>
             <div class="grid grid-cols-2 gap-2 mt-1">
               <div v-for="(d, i) in scheduleDates" :key="i">
                 <AppInput v-model="d.date" type="date" required />

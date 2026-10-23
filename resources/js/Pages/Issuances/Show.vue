@@ -259,7 +259,7 @@ function deleteDraft() {
       </Link>
 
       <!-- ── Document Header ─────────────────────────────────────────────── -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <!-- Colour band -->
         <div class="h-1.5 bg-indigo-600"></div>
 
@@ -271,7 +271,7 @@ function deleteDraft() {
               <AppBadge :color="statusColor(issuance.status)" class="capitalize">{{ issuance.status }}</AppBadge>
               <AppBadge v-if="issuance.archived_at" color="slate">Archived</AppBadge>
             </div>
-            <h1 class="text-xl font-semibold text-slate-800">{{ issuance.title }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ issuance.title }}</h1>
             <p class="text-xs text-slate-500 mt-1">
               Issued by <strong>{{ issuance.creator?.name }}</strong>
               <span v-if="issuance.released_at"> · Released {{ fmtDt(issuance.released_at) }}</span>
@@ -361,7 +361,7 @@ function deleteDraft() {
           <!-- Signature block -->
           <AppCard v-if="issuance.signature">
             <template #header>
-              <h3 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+              <h3 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
                 <ShieldCheckIcon class="h-4 w-4 text-success-500" /> Digital Signature
               </h3>
             </template>
@@ -405,7 +405,7 @@ function deleteDraft() {
               <AppButton variant="secondary" size="sm" block @click="copyVerifyUrl">
                 {{ qrCopied ? '✓ Copied!' : 'Copy verification link' }}
               </AppButton>
-              <p class="text-[10px] text-slate-400 text-center mt-2">Scan to verify authenticity</p>
+              <p class="text-[11px] text-slate-400 text-center mt-2">Scan to verify authenticity</p>
             </AppCard>
 
             <AppCard v-if="issuance.archived_at" title="Archive Record">
@@ -415,8 +415,8 @@ function deleteDraft() {
 
             <!-- Hash -->
             <AppCard v-if="issuance.content_hash" title="Content Hash">
-              <p class="font-mono text-[10px] text-slate-500 break-all bg-slate-50 rounded p-2">{{ issuance.content_hash }}</p>
-              <p class="text-[10px] text-slate-400 mt-1">SHA-256 tamper detection</p>
+              <p class="font-mono text-[11px] text-slate-500 break-all bg-slate-50 rounded p-2">{{ issuance.content_hash }}</p>
+              <p class="text-[11px] text-slate-400 mt-1">SHA-256 tamper detection</p>
             </AppCard>
           </div>
 
@@ -424,7 +424,7 @@ function deleteDraft() {
           <AppCard v-if="isAdmin && issuance.status === 'released'">
             <template #header>
               <div class="w-full space-y-2.5">
-                <h3 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <UserGroupIcon class="h-3.5 w-3.5" /> Acknowledgments
                 </h3>
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -448,7 +448,7 @@ function deleteDraft() {
             </div>
             <p class="text-xs text-slate-500">{{ ackPercent }}% acknowledged</p>
 
-            <label v-if="totalCount" class="mt-3 flex items-center gap-1.5 text-[10px] text-slate-400 cursor-pointer select-none">
+            <label v-if="totalCount" class="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer select-none">
               <input type="checkbox"
                 :checked="selectedRecipientIds.length === totalCount"
                 @change="toggleSelectAll"
@@ -464,9 +464,9 @@ function deleteDraft() {
                     class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5 shrink-0" />
                   <div class="min-w-0 flex-1">
                     <p class="text-xs font-medium text-slate-700 truncate">{{ r.user?.name ?? r.student?.full_name ?? r.office?.name ?? '—' }}</p>
-                    <p v-if="r.user?.position" class="text-[10px] text-slate-400 truncate">{{ r.user.position }}</p>
-                    <p v-else-if="r.student" class="text-[10px] text-slate-400 truncate">Student</p>
-                    <p v-if="r.email_status === 'failed' && r.email_error" class="text-[10px] text-red-500 truncate" :title="r.email_error">{{ r.email_error }}</p>
+                    <p v-if="r.user?.position" class="text-[11px] text-slate-400 truncate">{{ r.user.position }}</p>
+                    <p v-else-if="r.student" class="text-[11px] text-slate-400 truncate">Student</p>
+                    <p v-if="r.email_status === 'failed' && r.email_error" class="text-[11px] text-red-500 truncate" :title="r.email_error">{{ r.email_error }}</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">

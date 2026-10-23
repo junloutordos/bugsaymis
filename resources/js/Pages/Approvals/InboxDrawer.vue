@@ -157,7 +157,7 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
                 {{ isWat ? 'Reason for returning to the coordinator' : 'Reason for decline' }} <span class="text-rose-600">*</span>
               </label>
               <textarea id="inbox-decline-reason" v-model="reason" rows="3" placeholder="Say what needs to change…"
-                class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400/50" />
+                class="app-input focus:ring-rose-400/50" />
             </div>
             <div class="flex items-center gap-2">
               <a v-if="item.view_url && !showDecline" :href="item.view_url" target="_blank" rel="noopener"

@@ -214,7 +214,7 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
 <template>
   <Head title="Supply Item Catalog" />
   <AdminLayout title="Supply Item Catalog">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Supply Item Catalog" subtitle="Consumables, semi-expendable items, and equipment.">
         <template #actions>
@@ -238,15 +238,15 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
       <!-- Stats -->
       <div class="grid grid-cols-3 gap-4">
         <AppCard>
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Items</div>
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Items</div>
           <div class="text-2xl font-bold text-slate-800 mt-1">{{ items.length }}</div>
         </AppCard>
         <AppCard>
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Low Stock</div>
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Low Stock</div>
           <div class="text-2xl font-bold mt-1" :class="lowStockCount > 0 ? 'text-danger-600' : 'text-slate-800'">{{ lowStockCount }}</div>
         </AppCard>
         <AppCard>
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Stock Value</div>
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Stock Value</div>
           <div class="text-2xl font-bold text-success-700 mt-1">₱{{ totalStockValue.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</div>
         </AppCard>
       </div>
@@ -256,7 +256,7 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
         <div class="relative flex-1 min-w-48">
           <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input v-model="search" @input="currentPage=1" type="text" placeholder="Search items..."
-            class="pl-9 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+            class="app-input pl-9" />
         </div>
         <select v-model="filterCategory" @change="currentPage=1"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -280,13 +280,13 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
       <AppTable :is-empty="displayed.length === 0" :skeleton-cols="perms.canManage ? 8 : 7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Item Code</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unit</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Balance</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Avg Cost</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Value</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Item Code</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Balance</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Avg Cost</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Value</th>
             <th v-if="perms.canManage" class="px-4 py-3"></th>
           </tr>
         </template>
@@ -386,19 +386,19 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Description <span class="text-red-500">*</span></label>
           <input v-model="itemForm.description" type="text" required
-            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+            class="app-input" />
           <p v-if="itemForm.errors.description" class="text-xs text-danger-600 mt-1">{{ itemForm.errors.description }}</p>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Unit <span class="text-red-500">*</span></label>
             <input v-model="itemForm.unit" type="text" required placeholder="pcs, ream, box…"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Category <span class="text-red-500">*</span></label>
             <select v-model="itemForm.category_id" required
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+              class="app-input">
               <option value="">Select…</option>
               <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
             </select>
@@ -408,23 +408,23 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Est. Unit Cost</label>
             <input v-model="itemForm.estimated_unit_cost" type="number" step="0.01" min="0"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Reorder Point</label>
             <input v-model="itemForm.reorder_point" type="number" min="0"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Reorder Qty</label>
             <input v-model="itemForm.reorder_quantity" type="number" min="0"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Specifications</label>
           <textarea v-model="itemForm.specifications" rows="2"
-            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"></textarea>
+            class="app-input"></textarea>
         </div>
       </form>
       <template #footer>
@@ -441,18 +441,18 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Name <span class="text-red-500">*</span></label>
           <input v-model="catForm.name" type="text" required
-            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+            class="app-input" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Account Code</label>
             <input v-model="catForm.account_code" type="text" placeholder="e.g. 5-02-03-010"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+              class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Type <span class="text-red-500">*</span></label>
             <select v-model="catForm.type" required
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+              class="app-input">
               <option value="consumable">Consumable</option>
               <option value="semi_expendable">Semi-Expendable</option>
               <option value="equipment">Equipment</option>
@@ -462,7 +462,7 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
           <textarea v-model="catForm.description" rows="2"
-            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"></textarea>
+            class="app-input"></textarea>
         </div>
       </form>
       <template #footer>

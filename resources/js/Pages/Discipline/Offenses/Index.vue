@@ -1,7 +1,7 @@
 <template>
   <Head title="Offense Catalog" />
   <AdminLayout title="Offense Catalog">
-    <div class="max-w-4xl mx-auto space-y-5">
+    <div class="max-w-4xl mx-auto space-y-6">
 
       <AppPageHeader title="Offense Catalog" subtitle="Code of Conduct offenses (Level 1–3)">
         <template #actions>
@@ -16,11 +16,11 @@
       <AppTable :is-empty="!offenses.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Level</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Code</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Title</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Active</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Level</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Code</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Active</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -79,31 +79,31 @@
       <div class="space-y-4">
         <div class="grid sm:grid-cols-3 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Code</label>
-            <input v-model="form.code" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="app-label">Code</label>
+            <input v-model="form.code" type="text" class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Level <span class="text-red-500">*</span></label>
-            <select v-model="form.level" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <label class="app-label">Level <span class="text-red-500">*</span></label>
+            <select v-model="form.level" class="app-input">
               <option :value="1">Level 1</option>
               <option :value="2">Level 2</option>
               <option :value="3">Level 3</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
-            <input v-model="form.category" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="app-label">Category</label>
+            <input v-model="form.category" type="text" class="app-input" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Title <span class="text-red-500">*</span></label>
-          <input v-model="form.title" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          <label class="app-label">Title <span class="text-red-500">*</span></label>
+          <input v-model="form.title" type="text" class="app-input"
                  :class="{ 'border-red-400': form.errors.title }" />
           <p v-if="form.errors.title" class="text-red-500 text-xs mt-1">{{ form.errors.title }}</p>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Default sanction</label>
-          <textarea v-model="form.default_sanction" rows="2" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"></textarea>
+          <label class="app-label">Default sanction</label>
+          <textarea v-model="form.default_sanction" rows="2" class="app-input resize-y"></textarea>
         </div>
         <label class="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" v-model="form.is_active" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Active

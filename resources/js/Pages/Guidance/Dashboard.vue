@@ -36,7 +36,7 @@
 
           <!-- All time sex breakdown -->
           <AppCard>
-            <h2 class="text-sm font-semibold text-slate-700 mb-1">Sex Disaggregation — All Time</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900 mb-1">Sex Disaggregation — All Time</h2>
             <p class="text-xs text-slate-400 mb-4">Total: {{ stats.total }} consultation(s)</p>
             <div class="space-y-3">
               <div v-for="(count, sex) in bySex" :key="sex">
@@ -56,7 +56,7 @@
 
           <!-- This month sex breakdown -->
           <AppCard>
-            <h2 class="text-sm font-semibold text-slate-700 mb-1">Sex Disaggregation — This Month</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900 mb-1">Sex Disaggregation — This Month</h2>
             <p class="text-xs text-slate-400 mb-4">Total: {{ stats.thisMonth }} consultation(s)</p>
             <div class="space-y-3">
               <div v-for="(count, sex) in bySexThisMonth" :key="sex">
@@ -77,7 +77,7 @@
 
         <!-- ── Monthly trend (sex-disaggregated grouped bars) ──────────────── -->
         <AppCard>
-          <h2 class="text-sm font-semibold text-slate-700 mb-1">Monthly Trend — Last 6 Months</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900 mb-1">Monthly Trend — Last 6 Months</h2>
           <div class="flex items-center gap-4 mb-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-blue-500 inline-block"></span>Male</span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-pink-500 inline-block"></span>Female</span>
@@ -86,14 +86,14 @@
           <div class="flex items-end gap-3 h-40">
             <div v-for="month in trend" :key="month.label" class="flex-1 flex flex-col items-center gap-1">
               <!-- Stacked label -->
-              <span class="text-[10px] font-semibold text-slate-600">{{ month.total }}</span>
+              <span class="text-[11px] font-semibold text-slate-600">{{ month.total }}</span>
               <!-- Grouped bars -->
               <div class="w-full flex items-end justify-center gap-0.5" style="height:100px;">
                 <div class="flex-1 rounded-t bg-blue-500 transition-all" :style="{ height: barH(month.Male, trendMax) }" :title="`Male: ${month.Male}`"></div>
                 <div class="flex-1 rounded-t bg-pink-500 transition-all" :style="{ height: barH(month.Female, trendMax) }" :title="`Female: ${month.Female}`"></div>
                 <div class="flex-1 rounded-t bg-slate-300 transition-all" :style="{ height: barH(month.Unspecified, trendMax) }" :title="`Unspecified: ${month.Unspecified}`"></div>
               </div>
-              <span class="text-[9px] text-slate-500 text-center leading-tight">{{ month.label }}</span>
+              <span class="text-[11px] text-slate-500 text-center leading-tight">{{ month.label }}</span>
             </div>
           </div>
         </AppCard>
@@ -242,7 +242,7 @@
         <!-- ── Today's appointments ────────────────────────────────────────── -->
         <AppCard :padded="false">
           <template #header>
-            <h2 class="text-sm font-semibold text-slate-700">Today's Scheduled Appointments</h2>
+            <h2 class="font-heading text-sm font-semibold text-slate-900">Today's Scheduled Appointments</h2>
             <span class="text-xs bg-indigo-50 text-indigo-600 font-semibold px-2 py-0.5 rounded-full">{{ todayAppointments.length }}</span>
           </template>
           <div v-if="todayAppointments.length" class="divide-y divide-slate-50">
@@ -253,7 +253,7 @@
               </div>
               <div class="text-right">
                 <p class="text-xs font-semibold text-indigo-600">{{ fmtTime(appt.date_time_assigned) }}</p>
-                <span class="text-[10px] text-slate-400">{{ appt.consultation_type === 'referred' ? 'Referred' : 'Self-request' }}</span>
+                <span class="text-[11px] text-slate-400">{{ appt.consultation_type === 'referred' ? 'Referred' : 'Self-request' }}</span>
               </div>
             </div>
           </div>

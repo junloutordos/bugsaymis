@@ -47,7 +47,7 @@ function submitReturn() { returnForm.post(route('science-lab.equipment-requests.
     </div>
 
     <div class="space-y-3">
-      <div v-for="r in requests" :key="r.id" class="rounded-xl border border-slate-200 bg-white p-4">
+      <div v-for="r in requests" :key="r.id" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
@@ -111,7 +111,7 @@ function submitReturn() { returnForm.post(route('science-lab.equipment-requests.
       <p v-if="!hasPin" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-700">Set a signing PIN in your profile first.</p>
       <template v-else>
         <p class="mb-3 text-sm text-slate-500 capitalize">{{ signFor?.action }} {{ signFor?.r.control_no }}.</p>
-        <input v-model="signForm.pin" type="password" placeholder="Signing PIN" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-center tracking-widest" />
+        <input v-model="signForm.pin" type="password" placeholder="Signing PIN" class="app-input text-center tracking-widest" />
         <p v-if="signForm.errors.pin" class="mt-1 text-xs text-rose-600">{{ signForm.errors.pin }}</p>
       </template>
       <template #footer>

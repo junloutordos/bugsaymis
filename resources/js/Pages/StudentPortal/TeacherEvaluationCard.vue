@@ -7,7 +7,7 @@ defineProps({ card: Object })
 
 <template>
   <Link v-if="card" :href="route('student-portal.teacher-evaluations.index')"
-    class="flex items-center gap-4 rounded-2xl border bg-white p-5 shadow-sm transition-colors"
+    class="flex items-center gap-4 rounded-xl border bg-white p-5 shadow-sm transition-colors"
     :class="card.pending > 0 ? 'border-indigo-200 hover:border-indigo-300' : 'border-slate-200'">
     <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
       <ClipboardDocumentCheckIcon class="h-6 w-6" />

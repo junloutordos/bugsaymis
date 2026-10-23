@@ -51,7 +51,7 @@ function pushToClassRecord() {
     <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="max-w-3xl mx-auto py-6 px-4 space-y-4">
       <div>
-        <h1 class="text-lg font-semibold text-slate-800">{{ discussion.title }}</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ discussion.title }}</h1>
         <p class="text-sm text-slate-500">{{ discussion.max_score }} pts total</p>
       </div>
 

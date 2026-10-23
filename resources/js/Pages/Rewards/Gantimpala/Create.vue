@@ -17,10 +17,10 @@
               <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Employee / Unit Commended</p>
 
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Search Employee (optional — leave blank to type a unit/office name)</label>
+                <label class="app-label">Search Employee (optional — leave blank to type a unit/office name)</label>
                 <div class="relative">
                   <input v-model="employeeQuery" type="text" autocomplete="off" placeholder="Type employee name or email…"
-                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    class="app-input" />
                   <div v-if="employeeResults.length" class="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto">
                     <button v-for="e in employeeResults" :key="e.id" type="button" @click="pickEmployee(e)"
                       class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors">

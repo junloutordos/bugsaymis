@@ -62,7 +62,7 @@ function remainingColor(remaining) {
 <template>
   <Head title="My WAT Tracker" />
   <AdminLayout title="My WAT Tracker">
-    <div class="max-w-6xl mx-auto space-y-4">
+    <div class="max-w-6xl mx-auto space-y-6">
 
       <AppPageHeader title="Individual Faculty WAT Tracker"
         subtitle="Your own plotted assessments across every section and subject you teach, for the selected week." />
@@ -89,7 +89,7 @@ function remainingColor(remaining) {
         <div class="bg-white rounded-xl border border-slate-100 p-4">
           <div class="flex flex-wrap items-center gap-3">
             <div>
-              <h2 class="text-sm font-semibold text-slate-800">{{ weekLabel }}</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">{{ weekLabel }}</h2>
               <p class="text-xs text-slate-500">SY {{ schoolYear?.name }}</p>
             </div>
             <div class="flex-1"></div>
@@ -138,7 +138,7 @@ function remainingColor(remaining) {
           <div v-for="day in tracker.days" :key="day.date" class="bg-white rounded-xl border border-slate-100 p-3 flex flex-col">
             <div class="flex items-center justify-between mb-2">
               <h3 class="text-xs font-semibold text-slate-700">{{ dayName(day.date) }}</h3>
-              <span class="text-[10px] font-bold text-slate-400">
+              <span class="text-[11px] font-bold text-slate-400">
                 {{ day.graded_count }} graded · {{ day.major_count }} major
               </span>
             </div>
@@ -152,11 +152,11 @@ function remainingColor(remaining) {
                 <p class="text-xs font-semibold text-slate-800 leading-tight">{{ item.subject_name }}</p>
                 <p class="text-[11px] text-slate-600 leading-tight mt-0.5">{{ item.title }}</p>
                 <div class="flex flex-wrap gap-1 mt-1">
-                  <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-medium">{{ item.type_label }}</span>
-                  <span v-if="item.is_major" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold uppercase tracking-wide">Major</span>
-                  <span v-if="!item.is_graded" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold uppercase tracking-wide">Non-graded</span>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-medium">{{ item.type_label }}</span>
+                  <span v-if="item.is_major" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide">Major</span>
+                  <span v-if="!item.is_graded" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px] font-semibold uppercase tracking-wide">Non-graded</span>
                 </div>
-                <p class="text-[10px] text-slate-400 mt-1">Grade {{ item.grade }} — {{ item.section_name }}</p>
+                <p class="text-[11px] text-slate-400 mt-1">Grade {{ item.grade }} — {{ item.section_name }}</p>
               </div>
             </div>
           </div>

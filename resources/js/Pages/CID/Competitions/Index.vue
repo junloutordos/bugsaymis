@@ -1,7 +1,7 @@
 <template>
   <Head title="Competitions & Winnings" />
   <AdminLayout title="Competitions & Winnings">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Competitions & Winnings"
         subtitle="Competition participation and awards — employees and coached students">
@@ -65,12 +65,12 @@
         <AppTable :is-empty="displayed.length === 0" :skeleton-cols="6" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Competition</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Level</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Participants & Awards</th>
-              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Coach</th>
-              <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Competition</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Level</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Participants & Awards</th>
+              <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Coach</th>
+              <th class="px-4 py-2.5 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
             </tr>
           </template>
 
@@ -190,7 +190,7 @@
 
       <!-- Competition type -->
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1.5">Competition Type *</label>
+        <label class="app-label">Competition Type *</label>
         <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-sm">
           <button type="button" @click="setType('employee')"
             :class="['px-4 py-2 font-medium transition-colors', form.competition_type === 'employee' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50']">
@@ -234,7 +234,7 @@
 
       <!-- Employee participants -->
       <div v-if="form.competition_type === 'employee'" class="space-y-2">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee Participants & Awards</p>
+        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee Participants & Awards</p>
         <div v-for="(row, i) in form.employees" :key="i" class="flex items-center gap-2">
           <select v-model="row.user_id"
             class="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
@@ -256,7 +256,7 @@
       <!-- Student participants + coaches -->
       <template v-else>
         <div class="space-y-2">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student Participants & Awards</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student Participants & Awards</p>
 
           <!-- Student search -->
           <div class="relative">
@@ -288,7 +288,7 @@
         </div>
 
         <div class="space-y-2">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Coaching</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Coaching</p>
           <p class="text-sm text-slate-600">
             Coach: <span class="font-medium text-slate-800">{{ coachName }}</span>
           </p>

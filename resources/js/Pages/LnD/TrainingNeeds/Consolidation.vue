@@ -39,7 +39,7 @@ const entries = Object.entries(props.consolidated)
 <template>
   <Head title="TNA Consolidation" />
   <AdminLayout title="TNA Consolidation">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         title="TNA Consolidation"
@@ -68,7 +68,7 @@ const entries = Object.entries(props.consolidated)
       </AppCard>
 
       <!-- Grouped Cards -->
-      <div v-for="[area, needs] in entries" :key="area" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
+      <div v-for="[area, needs] in entries" :key="area" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
           <h3 class="font-semibold text-slate-800">{{ area }}</h3>
           <AppBadge color="indigo">{{ needs.length }} employee{{ needs.length !== 1 ? 's' : '' }}</AppBadge>
@@ -76,12 +76,12 @@ const entries = Object.entries(props.consolidated)
         <AppTable :card="false" :skeleton-cols="6">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Gap</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Recommended Training</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Priority</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Source</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Gap</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Recommended Training</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Priority</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Source</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
             </tr>
           </template>
 

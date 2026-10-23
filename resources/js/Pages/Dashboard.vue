@@ -279,8 +279,8 @@ function statusClass(status) {
   <Head title="Dashboard" />
 
   <AdminLayout title="Dashboard">
-    <div class="space-y-5">
-      <section class="relative overflow-hidden rounded-2xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6">
+    <div class="space-y-6">
+      <section class="relative overflow-hidden rounded-xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex min-w-0 items-center gap-4">
             <img
@@ -343,7 +343,7 @@ function statusClass(status) {
         <div
           v-for="(card, index) in summaryCards"
           :key="card.label"
-          class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
+          class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
         >
           <div class="flex items-start justify-between gap-3">
             <div>
@@ -360,7 +360,7 @@ function statusClass(status) {
 
       <section class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.65fr)]">
         <div class="space-y-5">
-          <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -404,7 +404,7 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -452,7 +452,7 @@ function statusClass(status) {
         </div>
 
         <aside class="space-y-5">
-          <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+          <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <div class="mb-3 flex items-center justify-between">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -487,7 +487,7 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -525,7 +525,7 @@ function statusClass(status) {
             <EmptyState v-else title="No notifications yet." />
           </div>
 
-          <div v-if="announcements.length" class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div v-if="announcements.length" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -567,7 +567,7 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div v-if="moreLinks.length" class="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div v-if="moreLinks.length" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
                 <UserCircleIcon class="h-4 w-4 text-indigo-600" />
@@ -595,7 +595,7 @@ function statusClass(status) {
 
           <div
             v-if="(summary.overdue_documents ?? 0) > 0"
-            class="rounded-2xl border border-danger-100 bg-danger-50 p-4 text-danger-700"
+            class="rounded-xl border border-danger-100 bg-danger-50 p-4 text-danger-700"
            
           >
             <div class="flex gap-3">

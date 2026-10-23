@@ -71,7 +71,7 @@ function syncFunctions() {
 
     <FlashMessage :success="flash.success" :error="syncError || flash.error" />
 
-    <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+    <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
       <IpcrV2DocumentHeader :employee="ipcr.user" :period="ipcr.period" :supervisor="supervisor" :ocd-user="ocdUser" :submitted-for-review-at="ipcr.submitted_for_review_at" :target-approved-at="ipcr.target_approved_at" />
       <div class="overflow-x-auto">
         <table class="min-w-full border-collapse border border-slate-200 text-sm">

@@ -112,7 +112,7 @@ function toggleActive(type) {
   <Head title="Allowance Types" />
   <AdminLayout title="Allowance Types">
 
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Allowance &amp; Deduction Types" subtitle="Manage allowances, deductions, bonuses, and other payroll components.">
         <template #actions>
@@ -341,7 +341,7 @@ function toggleActive(type) {
           >
             <!-- Modal header -->
             <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h2 class="text-base font-semibold text-slate-800">
+              <h2 class="font-heading text-base font-semibold text-slate-900">
                 {{ editingType ? 'Edit Allowance Type' : 'Add Allowance Type' }}
               </h2>
               <button
@@ -360,25 +360,25 @@ function toggleActive(type) {
               <!-- Code + Name (2-col) -->
               <div class="grid grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Code <span class="text-red-500">*</span></label>
+                  <label class="app-label">Code <span class="text-red-500">*</span></label>
                   <input
                     v-model="form.code"
                     type="text"
                     maxlength="20"
                     placeholder="e.g. PERA"
-                    class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    class="app-input placeholder-slate-400"
                     :class="{ 'border-red-400 focus:border-red-400 focus:ring-red-400': form.errors.code }"
                   />
                   <p v-if="form.errors.code" class="mt-1 text-xs text-red-500">{{ form.errors.code }}</p>
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-red-500">*</span></label>
+                  <label class="app-label">Name <span class="text-red-500">*</span></label>
                   <input
                     v-model="form.name"
                     type="text"
                     maxlength="100"
                     placeholder="Full name"
-                    class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    class="app-input placeholder-slate-400"
                     :class="{ 'border-red-400 focus:border-red-400 focus:ring-red-400': form.errors.name }"
                   />
                   <p v-if="form.errors.name" class="mt-1 text-xs text-red-500">{{ form.errors.name }}</p>
@@ -387,13 +387,13 @@ function toggleActive(type) {
 
               <!-- Description -->
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+                <label class="app-label">Description</label>
                 <textarea
                   v-model="form.description"
                   rows="2"
                   maxlength="500"
                   placeholder="Optional description"
-                  class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"
+                  class="app-input placeholder-slate-400 resize-none"
                   :class="{ 'border-red-400 focus:border-red-400 focus:ring-red-400': form.errors.description }"
                 />
                 <p v-if="form.errors.description" class="mt-1 text-xs text-red-500">{{ form.errors.description }}</p>
@@ -402,10 +402,10 @@ function toggleActive(type) {
               <!-- Category + Sort Order (2-col) -->
               <div class="grid grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Category <span class="text-red-500">*</span></label>
+                  <label class="app-label">Category <span class="text-red-500">*</span></label>
                   <select
                     v-model="form.category"
-                    class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
+                    class="app-input"
                     :class="{ 'border-red-400 focus:border-red-400 focus:ring-red-400': form.errors.category }"
                   >
                     <option value="allowance">Allowance</option>
@@ -416,12 +416,12 @@ function toggleActive(type) {
                   <p v-if="form.errors.category" class="mt-1 text-xs text-red-500">{{ form.errors.category }}</p>
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Sort Order</label>
+                  <label class="app-label">Sort Order</label>
                   <input
                     v-model.number="form.sort_order"
                     type="number"
                     placeholder="e.g. 10"
-                    class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    class="app-input placeholder-slate-400"
                     :class="{ 'border-red-400 focus:border-red-400 focus:ring-red-400': form.errors.sort_order }"
                   />
                   <p v-if="form.errors.sort_order" class="mt-1 text-xs text-red-500">{{ form.errors.sort_order }}</p>
@@ -448,7 +448,7 @@ function toggleActive(type) {
                   leave-to-class="opacity-0 -translate-y-1"
                 >
                   <div v-if="form.is_fixed_amount">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">
+                    <label class="app-label">
                       Default Amount <span class="text-red-500">*</span>
                     </label>
                     <input
@@ -457,7 +457,7 @@ function toggleActive(type) {
                       step="0.01"
                       min="0"
                       placeholder="0.00"
-                      class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      class="app-input placeholder-slate-400"
                       :class="{ 'border-red-400 focus:border-red-400 focus:ring-red-400': form.errors.default_amount }"
                     />
                     <p v-if="form.errors.default_amount" class="mt-1 text-xs text-red-500">{{ form.errors.default_amount }}</p>

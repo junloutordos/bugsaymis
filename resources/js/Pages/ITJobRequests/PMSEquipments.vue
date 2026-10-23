@@ -292,7 +292,7 @@ const equipmentHistoryMap = computed(() => {
         <div class="text-center mb-4">
           <h2 class="text-sm font-semibold">PHILIPPINE SCIENCE HIGH SCHOOL SYSTEM</h2>
           <h3 class="text-sm">CAMPUS: CARAGA REGION</h3>
-          <h1 class="text-lg font-bold mt-2 underline">PREVENTIVE MAINTENANCE SCHEDULE</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold mt-2 underline text-slate-900 tracking-tight">PREVENTIVE MAINTENANCE SCHEDULE</h1>
           <p class="mt-1">For the School Year <span class="underline">{{ pms.school_year }}</span></p>
         </div>
 

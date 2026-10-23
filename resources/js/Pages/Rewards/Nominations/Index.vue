@@ -23,9 +23,9 @@ function filterBy(field, value) {
 <template>
   <Head title="PRAISE Nominations" />
   <AdminLayout title="PRAISE Nominations">
-    <div class="max-w-5xl mx-auto py-6 px-4">
+    <div class="max-w-5xl mx-auto">
       <div class="flex items-center justify-between mb-4">
-        <h1 class="text-xl font-semibold text-slate-800">Nominations</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Nominations</h1>
         <Link :href="route('rewards.nominations.create')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
           New Nomination
         </Link>
@@ -36,7 +36,7 @@ function filterBy(field, value) {
         <option v-for="t in awardTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
       </select>
 
-      <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wide">
             <tr>

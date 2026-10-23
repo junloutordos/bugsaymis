@@ -1,7 +1,7 @@
 <template>
   <Head title="Campus Information" />
   <AdminLayout title="Campus Information">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Flash -->
       <div v-if="page.props.flash?.success" class="px-4 py-3 rounded-lg bg-success-50 border border-success-100 text-success-700 text-sm">
@@ -109,50 +109,50 @@
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="md:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-danger-600">*</span></label>
+              <label class="app-label">Name <span class="text-danger-600">*</span></label>
               <input v-model="form.name" type="text"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+                class="app-input placeholder-slate-400"
                 required />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Code</label>
+              <label class="app-label">Code</label>
               <input v-model="form.code" type="text"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Year Established</label>
+              <label class="app-label">Year Established</label>
               <input v-model="form.year_established" type="number" min="1800" :max="new Date().getFullYear()+1"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input" />
             </div>
             <div class="md:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Address</label>
+              <label class="app-label">Address</label>
               <textarea v-model="form.address" rows="3"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"></textarea>
+                class="app-input placeholder-slate-400"></textarea>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Telephone Number</label>
+              <label class="app-label">Telephone Number</label>
               <input v-model="form.telephone" type="text"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Mobile Number</label>
+              <label class="app-label">Mobile Number</label>
               <input v-model="form.mobile" type="text"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Official Email Address</label>
+              <label class="app-label">Official Email Address</label>
               <input v-model="form.email" type="email"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input placeholder-slate-400" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Website</label>
+              <label class="app-label">Website</label>
               <input v-model="form.website" type="url"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input placeholder-slate-400" />
             </div>
             <div class="md:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Facebook</label>
+              <label class="app-label">Facebook</label>
               <input v-model="form.facebook" type="text"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                class="app-input placeholder-slate-400" />
             </div>
           </div>
 

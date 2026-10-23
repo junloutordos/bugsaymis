@@ -24,7 +24,7 @@
             v-model="q"
             type="text"
             placeholder="Search consultations..."
-            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full sm:w-64"
+            class="app-input placeholder-slate-400 sm:w-64"
           />
         </AppFilterBar>
 
@@ -32,17 +32,17 @@
         <AppTable :is-empty="filtered.length === 0" :skeleton-cols="11">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Requestor</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Concern</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Referred By</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Referral Category</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Behavior Spotted</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Description</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Preferred</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Assigned</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Concern</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Referred By</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Referral Category</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Behavior Spotted</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Description</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Preferred</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap hidden md:table-cell">Assigned</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
             </tr>
           </template>
 
@@ -153,12 +153,12 @@
       <AppModal :show="showReferralModal" title="Student Referral to Guidance Office" size="2xl" @close="closeReferralModal">
         <div class="space-y-4">
           <div class="relative">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Student</label>
+            <label class="app-label">Student</label>
             <input
               v-model="studentSearchQuery"
               type="text"
               placeholder="Search student name..."
-              class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"
+              class="app-input placeholder-slate-400"
               autocomplete="off"
             />
             <div v-if="searchingStudents" class="text-xs text-slate-500 mt-1">Searching...</div>
@@ -188,8 +188,8 @@
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Brief Description</label>
-            <textarea v-model="referralForm.brief_description" rows="4" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"></textarea>
+            <label class="app-label">Brief Description</label>
+            <textarea v-model="referralForm.brief_description" rows="4" class="app-input placeholder-slate-400"></textarea>
           </div>
 
           <div>
@@ -201,8 +201,8 @@
               </label>
             </div>
             <div v-if="showBehaviorOtherInput" class="mt-3">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Others (please specify)</label>
-              <input v-model="referralForm.behavior_other" type="text" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+              <label class="app-label">Others (please specify)</label>
+              <input v-model="referralForm.behavior_other" type="text" class="app-input placeholder-slate-400" />
             </div>
           </div>
         </div>
@@ -225,12 +225,12 @@
       <AppModal :show="showAssignModal" title="Update Appointment" size="md" @close="closeAssign">
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Assigned Date & Time</label>
-            <input type="datetime-local" v-model="assignDateTime" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+            <label class="app-label">Assigned Date & Time</label>
+            <input type="datetime-local" v-model="assignDateTime" class="app-input placeholder-slate-400" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Class Adviser (Faculty)</label>
-            <select v-model="adviserId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+            <label class="app-label">Class Adviser (Faculty)</label>
+            <select v-model="adviserId" class="app-input placeholder-slate-400">
               <option :value="null">-- select adviser (optional) --</option>
               <option v-for="f in facultyUsers" :key="f.id" :value="f.id">{{ f.name }}</option>
             </select>
@@ -246,12 +246,12 @@
       <AppModal :show="showInterventionModal" title="Record Intervention" size="md" panel-class="intervention-modal" @close="closeIntervention">
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Intervention Details</label>
-            <textarea v-model="interventionText" rows="6" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"></textarea>
+            <label class="app-label">Intervention Details</label>
+            <textarea v-model="interventionText" rows="6" class="app-input placeholder-slate-400"></textarea>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
-            <select v-model="interventionStatus" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+            <label class="app-label">Status</label>
+            <select v-model="interventionStatus" class="app-input placeholder-slate-400">
               <option value="">-- select status --</option>
               <option>For Follow-up</option>
               <option>For Monitoring</option>
@@ -260,15 +260,15 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Class Adviser (Faculty)</label>
-            <select v-model="interventionTeacherId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+            <label class="app-label">Class Adviser (Faculty)</label>
+            <select v-model="interventionTeacherId" class="app-input placeholder-slate-400">
               <option :value="null">-- select adviser (optional) --</option>
               <option v-for="f in facultyUsers" :key="f.id" :value="f.id">{{ f.name }}</option>
             </select>
           </div>
           <div v-if="interventionStatus === 'For Follow-up'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Follow-up Date</label>
-            <input type="date" v-model="interventionFollowupDate" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+            <label class="app-label">Follow-up Date</label>
+            <input type="date" v-model="interventionFollowupDate" class="app-input placeholder-slate-400" />
           </div>
         </div>
         <template #footer>
@@ -281,12 +281,12 @@
       <AppModal :show="showEditInterventionModal" title="Update Intervention" size="md" panel-class="edit-intervention-modal" @close="closeEditIntervention">
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Previous Intervention Details</label>
-            <textarea v-model="editInterventionText" rows="6" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full"></textarea>
+            <label class="app-label">Previous Intervention Details</label>
+            <textarea v-model="editInterventionText" rows="6" class="app-input placeholder-slate-400"></textarea>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
-            <select v-model="editInterventionStatus" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+            <label class="app-label">Status</label>
+            <select v-model="editInterventionStatus" class="app-input placeholder-slate-400">
               <option value="">-- select status --</option>
               <option>For Follow-up</option>
               <option>For Monitoring</option>
@@ -295,15 +295,15 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Class Adviser (Faculty)</label>
-            <select v-model="editInterventionTeacherId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full">
+            <label class="app-label">Class Adviser (Faculty)</label>
+            <select v-model="editInterventionTeacherId" class="app-input placeholder-slate-400">
               <option :value="null">-- select adviser (optional) --</option>
               <option v-for="f in facultyUsers" :key="f.id" :value="f.id">{{ f.name }}</option>
             </select>
           </div>
           <div v-if="editInterventionStatus === 'For Follow-up'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Follow-up Date</label>
-            <input type="date" v-model="editInterventionFollowupDate" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+            <label class="app-label">Follow-up Date</label>
+            <input type="date" v-model="editInterventionFollowupDate" class="app-input placeholder-slate-400" />
           </div>
         </div>
         <template #footer>
@@ -318,42 +318,42 @@
 
           <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Date Filed <span class="text-danger-600">*</span></label>
-              <input v-model="srForm.date_filed" type="date" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">Date Filed <span class="text-danger-600">*</span></label>
+              <input v-model="srForm.date_filed" type="date" required class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">School Year <span class="text-danger-600">*</span></label>
-              <input v-model="srForm.school_year" type="text" placeholder="e.g. 2025-2026" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">School Year <span class="text-danger-600">*</span></label>
+              <input v-model="srForm.school_year" type="text" placeholder="e.g. 2025-2026" required class="app-input" />
             </div>
           </div>
 
           <fieldset class="border border-slate-200 rounded-xl p-4 space-y-3">
             <legend class="text-xs font-semibold text-slate-600 px-1">I. Client Profile</legend>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-danger-600">*</span></label>
-              <input v-model="srForm.client_name" type="text" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">Name <span class="text-danger-600">*</span></label>
+              <input v-model="srForm.client_name" type="text" required class="app-input" />
             </div>
             <div class="grid grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Age</label>
-                <input v-model.number="srForm.client_age" type="number" min="1" max="99" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="app-label">Age</label>
+                <input v-model.number="srForm.client_age" type="number" min="1" max="99" class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Sex</label>
-                <select v-model="srForm.client_sex" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <label class="app-label">Sex</label>
+                <select v-model="srForm.client_sex" class="app-input">
                   <option value="">—</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Batch</label>
-                <input v-model="srForm.batch" type="text" placeholder="e.g. 2028" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="app-label">Batch</label>
+                <input v-model="srForm.batch" type="text" placeholder="e.g. 2028" class="app-input" />
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Grade &amp; Section</label>
-              <input v-model="srForm.grade_section" type="text" placeholder="e.g. Grade 11 — Einstein" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">Grade &amp; Section</label>
+              <input v-model="srForm.grade_section" type="text" placeholder="e.g. Grade 11 — Einstein" class="app-input" />
             </div>
           </fieldset>
 
@@ -369,16 +369,16 @@
           </fieldset>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Concern</label>
-            <input v-model="srForm.concern" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="app-label">Concern</label>
+            <input v-model="srForm.concern" type="text" class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Difficulties Presented</label>
-            <textarea v-model="srForm.difficulties_presented" rows="3" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+            <label class="app-label">Difficulties Presented</label>
+            <textarea v-model="srForm.difficulties_presented" rows="3" class="app-input resize-none"></textarea>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Counselor's Notes</label>
-            <textarea v-model="srForm.counselor_notes" rows="4" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+            <label class="app-label">Counselor's Notes</label>
+            <textarea v-model="srForm.counselor_notes" rows="4" class="app-input resize-none"></textarea>
           </div>
 
           <p v-if="srError" class="text-sm text-danger-600">{{ srError }}</p>

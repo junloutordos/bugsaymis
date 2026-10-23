@@ -265,7 +265,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
 <template>
   <Head :title="`Application #${application.id} — Recruitment`" />
   <AdminLayout :title="`Application #${application.id}`">
-    <div class="max-w-5xl mx-auto space-y-4">
+    <div class="max-w-5xl mx-auto space-y-6">
 
       <!-- Flash -->
       <div v-if="page.props.flash?.success" class="px-4 py-3 rounded-lg bg-success-50 border border-success-100 text-success-700 text-sm">
@@ -285,7 +285,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
       <AppCard>
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="space-y-1">
-            <h1 class="text-xl font-semibold text-slate-800">
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
               {{ application.applicant?.last_name }}, {{ application.applicant?.first_name }}
             </h1>
             <p class="text-sm text-slate-500">{{ application.applicant?.email }}</p>
@@ -330,7 +330,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
         <AppCard v-if="activeTab === 'overview'">
           <div class="space-y-6">
             <div>
-              <h3 class="text-sm font-semibold text-slate-700 mb-3">Applicant Profile</h3>
+              <h3 class="font-heading text-sm font-semibold text-slate-900 mb-3">Applicant Profile</h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
                 <div>
                   <span class="text-slate-400 text-xs block">CSC Eligibility</span>
@@ -352,7 +352,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
             </div>
 
             <div>
-              <h3 class="text-sm font-semibold text-slate-700 mb-3">Submitted Documents</h3>
+              <h3 class="font-heading text-sm font-semibold text-slate-900 mb-3">Submitted Documents</h3>
               <div v-if="application.applicant?.documents?.length" class="space-y-1">
                 <div v-for="doc in application.applicant.documents" :key="doc.id"
                      class="flex items-center justify-between text-sm py-1.5 border-b border-slate-100">
@@ -374,7 +374,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
         <!-- ── Evaluation Tab ────────────────────────────────────────────────── -->
         <AppCard v-if="activeTab === 'evaluation'">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-semibold text-slate-700">Evaluation Scores</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Evaluation Scores</h3>
             <div class="text-sm text-slate-500">
               Computed Total: <span class="font-bold text-indigo-600 text-base">{{ computedTotal }}</span>
             </div>
@@ -412,7 +412,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
         <!-- ── Interview Tab ──────────────────────────────────────────────────── -->
         <AppCard v-if="activeTab === 'interview'">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-semibold text-slate-700">Interviews</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Interviews</h3>
             <AppButton v-if="type.has_interview && !isTerminal" size="sm" @click="showInterviewModal = true">
               + Schedule Interview
             </AppButton>
@@ -450,7 +450,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
         <AppCard v-if="activeTab === 'ranking'">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-slate-700">Ranking Summary</h3>
+              <h3 class="font-heading text-sm font-semibold text-slate-900">Ranking Summary</h3>
               <AppButton :loading="rankLoading" :disabled="rankLoading" @click="computeRank">
                 {{ rankLoading ? 'Computing…' : 'Compute / Refresh Rank' }}
               </AppButton>
@@ -492,7 +492,7 @@ const type = computed(() => props.application.recruitment_type ?? {})
         <!-- ── Selection Tab ─────────────────────────────────────────────────── -->
         <AppCard v-if="activeTab === 'selection'">
           <div class="space-y-4">
-            <h3 class="text-sm font-semibold text-slate-700">Selection &amp; Placement</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Selection &amp; Placement</h3>
 
             <div v-if="application.selection">
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">

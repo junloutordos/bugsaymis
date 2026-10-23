@@ -26,10 +26,10 @@ function submit(nomination) {
 <template>
   <Head title="PRAISE Evaluations" />
   <AdminLayout title="PRAISE Evaluation Panel">
-    <div class="max-w-4xl mx-auto py-6 px-4 space-y-4">
-      <h1 class="text-xl font-semibold text-slate-800 mb-2">Evaluation Panel</h1>
+    <div class="max-w-4xl mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-2 tracking-tight">Evaluation Panel</h1>
 
-      <div v-for="n in nominations" :key="n.id" class="bg-white rounded-lg border border-slate-200 p-5">
+      <div v-for="n in nominations" :key="n.id" class="bg-white rounded-xl ring-1 ring-slate-200/70 p-5 shadow-sm">
         <div class="flex items-center justify-between mb-3">
           <div>
             <div class="font-medium text-slate-800">{{ n.nominee?.name || 'Team nomination' }} — {{ n.award_type.name }}</div>

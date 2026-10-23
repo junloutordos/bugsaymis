@@ -64,9 +64,9 @@ function pushToClassRecord() {
 <template>
   <Head :title="`Quiz Grading — ${quiz.title}`" />
   <AdminLayout :title="quiz.title">
-    <div class="max-w-4xl mx-auto py-6 px-4 space-y-4">
+    <div class="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 class="text-lg font-semibold text-slate-800">{{ quiz.title }}</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ quiz.title }}</h1>
         <p class="text-sm text-slate-500">{{ quiz.max_score }} pts total</p>
       </div>
 

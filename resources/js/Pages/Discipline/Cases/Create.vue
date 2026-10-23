@@ -88,13 +88,13 @@ async function submit() {
 <template>
   <Head title="File Anecdotal Report" />
   <AdminLayout title="File Anecdotal Report">
-    <div class="max-w-3xl mx-auto space-y-5">
+    <div class="max-w-3xl mx-auto space-y-6">
       <Link :href="route('discipline.cases.index')" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700">
         <ArrowLeftIcon class="w-4 h-4" /> Back to cases
       </Link>
 
       <div>
-        <h1 class="text-xl font-semibold text-slate-800">Anecdotal Report</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Anecdotal Report</h1>
         <p class="text-sm text-slate-500">File a report against a student. The Discipline Office will receive and process it.</p>
       </div>
 
@@ -109,9 +109,9 @@ async function submit() {
 
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Offense (from catalog)</label>
+              <label class="app-label">Offense (from catalog)</label>
               <select v-model="form.offense_id" @change="onOffenseChange"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                      class="app-input">
                 <option value="">— Select offense —</option>
                 <optgroup v-for="lvl in [1,2,3]" :key="lvl" :label="`Level ${lvl}`">
                   <option v-for="o in offensesByLevel[lvl]" :key="o.id" :value="o.id">{{ o.title }}</option>
@@ -172,7 +172,7 @@ async function submit() {
                 </div>
                 <input v-model="x.caption" type="text" maxlength="255" required
                        placeholder="What does this show? (required) e.g. Broken window, photographed 10:40 AM"
-                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                       class="app-input" />
               </li>
             </ul>
             <p v-if="fileError || form.errors.files" class="text-xs text-rose-600 mt-1">{{ fileError || form.errors.files }}</p>

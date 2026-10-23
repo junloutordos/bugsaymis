@@ -83,7 +83,7 @@ function dueLabel(iso) {
 <template>
     <Head title="Research Requirements" />
     <AdminLayout title="Research Requirements">
-        <div class="space-y-5">
+        <div class="space-y-6">
 
             <AppPageHeader title="Research Requirements" subtitle="Set submission deadlines and required files for research groups.">
                 <template #actions>
@@ -106,12 +106,12 @@ function dueLabel(iso) {
             <AppTable :is-empty="requirements.length === 0" :skeleton-cols="6">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Title</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Due</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Scope</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Compliance</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Title</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Due</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Scope</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Compliance</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
                     </tr>
                 </template>
                 <template v-for="r in requirements" :key="r.id">
@@ -159,16 +159,16 @@ function dueLabel(iso) {
             <div class="space-y-4">
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Term <span class="text-red-500">*</span></label>
-                        <select v-model="form.academic_term_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                        <label class="app-label">Term <span class="text-red-500">*</span></label>
+                        <select v-model="form.academic_term_id" required class="app-input">
                             <option value="">Select term…</option>
                             <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.label }}</option>
                         </select>
                         <p v-if="form.errors.academic_term_id" class="mt-1 text-xs text-danger-500">{{ form.errors.academic_term_id }}</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Due Date/Time <span class="text-red-500">*</span></label>
-                        <input v-model="form.due_at" type="datetime-local" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                        <label class="app-label">Due Date/Time <span class="text-red-500">*</span></label>
+                        <input v-model="form.due_at" type="datetime-local" required class="app-input" />
                         <p v-if="form.errors.due_at" class="mt-1 text-xs text-danger-500">{{ form.errors.due_at }}</p>
                     </div>
                 </div>
@@ -176,20 +176,20 @@ function dueLabel(iso) {
                 <AppInput v-model="form.title" label="Title" required maxlength="255" placeholder="e.g. Chapter 1 Draft" :error="form.errors.title" />
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Description / Instructions</label>
-                    <textarea v-model="form.description" rows="3" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+                    <label class="app-label">Description / Instructions</label>
+                    <textarea v-model="form.description" rows="3" class="app-input" />
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Research Type</label>
-                        <select v-model="form.research_type" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                        <label class="app-label">Research Type</label>
+                        <select v-model="form.research_type" class="app-input">
                             <option v-for="t in RESEARCH_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option>
                         </select>
                         <p class="mt-1 text-[11px] text-slate-400">Leave as "All Types" to target every research type.</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Grade Levels</label>
+                        <label class="app-label">Grade Levels</label>
                         <div class="flex flex-wrap gap-2">
                             <button v-for="g in GRADE_LEVELS" :key="g" type="button" @click="toggleGrade(g)"
                                 class="px-2.5 py-1 rounded-full text-xs font-medium border"

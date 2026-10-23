@@ -75,7 +75,7 @@ async function updateStatus(id, status) {
 <template>
   <Head title="Work Orders" />
   <AdminLayout title="Work Orders">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Work Orders" subtitle="Track repair and maintenance work orders for property items.">
         <template #actions>
@@ -104,14 +104,14 @@ async function updateStatus(id, status) {
       <AppTable :is-empty="!displayed.length" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">WO No.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Property</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Priority</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Assigned To</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Target Date</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">WO No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Property</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Priority</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Assigned To</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Target Date</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </template>
 
@@ -179,44 +179,44 @@ async function updateStatus(id, status) {
       <div class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Description *</label>
-          <textarea v-model="form.description" required rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <textarea v-model="form.description" required rows="2" class="app-input"></textarea>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div class="col-span-2">
             <label class="block text-sm font-medium text-slate-700 mb-1">Property Item</label>
-            <select v-model="form.property_item_id" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select v-model="form.property_item_id" class="app-input">
               <option value="">— Not linked —</option>
               <option v-for="p in propertyItems" :key="p.id" :value="p.id">{{ p.property_number }} — {{ p.description }}</option>
             </select>
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Priority</label>
-            <select v-model="form.priority" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select v-model="form.priority" class="app-input">
               <option v-for="p in PRIORITIES" :key="p" :value="p">{{ p }}</option>
             </select>
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Assigned To</label>
-            <select v-model="form.assigned_to_id" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select v-model="form.assigned_to_id" class="app-input">
               <option value="">— Unassigned —</option>
               <option v-for="u in officers" :key="u.id" :value="u.id">{{ u.name }}</option>
             </select>
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Requested Date *</label>
-            <input v-model="form.requested_date" type="date" required class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="form.requested_date" type="date" required class="app-input" />
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Target Completion</label>
-            <input v-model="form.target_completion_date" type="date" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="form.target_completion_date" type="date" class="app-input" />
           </div>
           <div class="col-span-2">
             <label class="block text-sm font-medium text-slate-700 mb-1">Estimated Cost (₱)</label>
-            <input v-model="form.estimated_cost" type="number" step="0.01" min="0" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input v-model="form.estimated_cost" type="number" step="0.01" min="0" class="app-input" />
           </div>
           <div class="col-span-2">
             <label class="block text-sm font-medium text-slate-700 mb-1">Remarks</label>
-            <textarea v-model="form.remarks" rows="1" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            <textarea v-model="form.remarks" rows="1" class="app-input"></textarea>
           </div>
         </div>
         <p v-if="Object.keys(errors).length" class="text-xs text-danger-600">{{ Object.values(errors).flat().join('; ') }}</p>

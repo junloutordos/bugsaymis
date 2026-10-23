@@ -73,29 +73,29 @@ function submitAdjust() { adjustForm.post(route('science-lab.inventory.adjust', 
     <!-- Item modal -->
     <AppModal :show="showModal" :title="editing ? 'Edit Item' : 'Add Item'" size="2xl" @close="showModal = false">
       <div class="grid grid-cols-2 gap-4">
-        <label class="col-span-2 text-sm">Name *<input v-model="form.name" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /><span v-if="form.errors.name" class="text-xs text-rose-600">{{ form.errors.name }}</span></label>
-        <label class="col-span-2 text-sm">Description / Specifications<textarea v-model="form.description" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
-        <label class="text-sm">Type<select v-model="form.type" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 capitalize"><option v-for="t in types" :key="t" :value="t">{{ t }}</option></select></label>
-        <label class="text-sm">Unit of Measure<input v-model="form.unit_of_measure" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Location (Lab)<select v-model="form.room_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <label class="text-sm">Storage<input v-model="form.storage" placeholder="Shelf, cabinet, or storage area" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">End User<select v-model="form.end_user_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">—</option><option v-for="user in endUsers" :key="user.id" :value="user.id">{{ user.name }}</option></select></label>
-        <label class="text-sm">Owning Unit<input v-model="form.unit" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="col-span-2 text-sm">Name *<input v-model="form.name" class="app-input mt-1" /><span v-if="form.errors.name" class="text-xs text-rose-600">{{ form.errors.name }}</span></label>
+        <label class="col-span-2 text-sm">Description / Specifications<textarea v-model="form.description" rows="2" class="app-input mt-1"></textarea></label>
+        <label class="text-sm">Type<select v-model="form.type" class="app-input mt-1 capitalize"><option v-for="t in types" :key="t" :value="t">{{ t }}</option></select></label>
+        <label class="text-sm">Unit of Measure<input v-model="form.unit_of_measure" class="app-input mt-1" /></label>
+        <label class="text-sm">Location (Lab)<select v-model="form.room_id" class="app-input mt-1"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <label class="text-sm">Storage<input v-model="form.storage" placeholder="Shelf, cabinet, or storage area" class="app-input mt-1" /></label>
+        <label class="text-sm">End User<select v-model="form.end_user_id" class="app-input mt-1"><option value="">—</option><option v-for="user in endUsers" :key="user.id" :value="user.id">{{ user.name }}</option></select></label>
+        <label class="text-sm">Owning Unit<input v-model="form.unit" class="app-input mt-1" /></label>
         <template v-if="form.type === 'reagent' || form.type === 'chemical'">
-          <label class="text-sm">Cabinet<input v-model="form.cabinet" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-          <label class="text-sm">Storage Code<input v-model="form.storage_code" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-          <label class="col-span-2 text-sm">Code Description<input v-model="form.code_description" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-          <label class="text-sm">Brand<input v-model="form.brand" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-          <label class="text-sm">CAS Number<input v-model="form.cas_number" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-          <label class="text-sm">Container Size<input v-model="form.container_size" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-          <label class="text-sm">Hazards<input v-model="form.hazards" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+          <label class="text-sm">Cabinet<input v-model="form.cabinet" class="app-input mt-1" /></label>
+          <label class="text-sm">Storage Code<input v-model="form.storage_code" class="app-input mt-1" /></label>
+          <label class="col-span-2 text-sm">Code Description<input v-model="form.code_description" class="app-input mt-1" /></label>
+          <label class="text-sm">Brand<input v-model="form.brand" class="app-input mt-1" /></label>
+          <label class="text-sm">CAS Number<input v-model="form.cas_number" class="app-input mt-1" /></label>
+          <label class="text-sm">Container Size<input v-model="form.container_size" class="app-input mt-1" /></label>
+          <label class="text-sm">Hazards<input v-model="form.hazards" class="app-input mt-1" /></label>
         </template>
-        <label class="text-sm">Reorder Level<input type="number" step="0.001" v-model="form.reorder_level" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Status<select v-model="form.status" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+        <label class="text-sm">Reorder Level<input type="number" step="0.001" v-model="form.reorder_level" class="app-input mt-1" /></label>
+        <label class="text-sm">Status<select v-model="form.status" class="app-input mt-1"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.tracks_expiry" /> Track expiry (FEFO)</label>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="form.is_chemical" /> Chemical (needs SDS)</label>
         <label class="col-span-2 text-sm">Safety Data Sheet (PDF)<input type="file" accept="application/pdf,image/*" @change="onSds" class="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-600" /></label>
-        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
       <template #footer>
         <button @click="showModal = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
@@ -106,13 +106,13 @@ function submitAdjust() { adjustForm.post(route('science-lab.inventory.adjust', 
     <!-- Receive modal -->
     <AppModal :show="!!receiveFor" :title="`Receive stock — ${receiveFor?.name}`" size="md" @close="receiveFor = null">
       <div class="grid grid-cols-2 gap-4">
-        <label class="text-sm">Quantity *<input type="number" step="0.001" v-model="receiveForm.quantity" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /><span v-if="receiveForm.errors.quantity" class="text-xs text-rose-600">{{ receiveForm.errors.quantity }}</span></label>
-        <label class="text-sm">Lot No<input v-model="receiveForm.lot_no" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Received Date<input type="date" v-model="receiveForm.received_date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Manufactured Date<input type="date" v-model="receiveForm.manufactured_date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Expiry Date<input type="date" v-model="receiveForm.expiry_date" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Unit Cost<input type="number" step="0.0001" v-model="receiveForm.unit_cost" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Reference No<input v-model="receiveForm.reference_number" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+        <label class="text-sm">Quantity *<input type="number" step="0.001" v-model="receiveForm.quantity" class="app-input mt-1" /><span v-if="receiveForm.errors.quantity" class="text-xs text-rose-600">{{ receiveForm.errors.quantity }}</span></label>
+        <label class="text-sm">Lot No<input v-model="receiveForm.lot_no" class="app-input mt-1" /></label>
+        <label class="text-sm">Received Date<input type="date" v-model="receiveForm.received_date" class="app-input mt-1" /></label>
+        <label class="text-sm">Manufactured Date<input type="date" v-model="receiveForm.manufactured_date" class="app-input mt-1" /></label>
+        <label class="text-sm">Expiry Date<input type="date" v-model="receiveForm.expiry_date" class="app-input mt-1" /></label>
+        <label class="text-sm">Unit Cost<input type="number" step="0.0001" v-model="receiveForm.unit_cost" class="app-input mt-1" /></label>
+        <label class="text-sm">Reference No<input v-model="receiveForm.reference_number" class="app-input mt-1" /></label>
       </div>
       <template #footer>
         <button @click="receiveFor = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
@@ -122,8 +122,8 @@ function submitAdjust() { adjustForm.post(route('science-lab.inventory.adjust', 
 
     <!-- Adjust modal -->
     <AppModal :show="!!adjustFor" :title="`Adjust — ${adjustFor?.name}`" size="sm" @close="adjustFor = null">
-      <label class="text-sm">Delta (+/-) *<input type="number" step="0.001" v-model="adjustForm.delta" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /><span v-if="adjustForm.errors.delta" class="text-xs text-rose-600">{{ adjustForm.errors.delta }}</span></label>
-      <label class="mt-3 block text-sm">Reason *<input v-model="adjustForm.reason" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+      <label class="text-sm">Delta (+/-) *<input type="number" step="0.001" v-model="adjustForm.delta" class="app-input mt-1" /><span v-if="adjustForm.errors.delta" class="text-xs text-rose-600">{{ adjustForm.errors.delta }}</span></label>
+      <label class="mt-3 block text-sm">Reason *<input v-model="adjustForm.reason" class="app-input mt-1" /></label>
       <template #footer>
         <button @click="adjustFor = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
         <button @click="submitAdjust" :disabled="adjustForm.processing" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700">Adjust</button>

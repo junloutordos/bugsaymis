@@ -1,7 +1,7 @@
 <template>
   <Head title="Purchase Orders" />
   <AdminLayout title="Purchase Orders">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Purchase Orders" subtitle="Manage POs issued to suppliers">
         <template #actions>
@@ -39,12 +39,12 @@
       <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PO Number</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Supplier</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PR Ref</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Amount</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PO Number</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Supplier</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PR Ref</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Amount</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -104,53 +104,53 @@
     <AppModal :show="showModal" title="New Purchase Order" size="xl" @close="showModal = false">
       <div class="grid grid-cols-2 gap-3">
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Link to Approved PR (optional)</label>
+          <label class="app-label">Link to Approved PR (optional)</label>
           <select v-model="form.procurement_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+            class="app-input">
             <option :value="null">— No PR (standalone PO) —</option>
             <option v-for="pr in prs" :key="pr.id" :value="pr.id">{{ pr.label }}</option>
           </select>
         </div>
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Supplier Name *</label>
+          <label class="app-label">Supplier Name *</label>
           <input v-model="form.supplier_name" type="text"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
           <p v-if="form.errors.supplier_name" class="text-xs text-danger-600 mt-0.5">{{ form.errors.supplier_name }}</p>
         </div>
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Supplier Address</label>
+          <label class="app-label">Supplier Address</label>
           <input v-model="form.supplier_address" type="text"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">TIN</label>
+          <label class="app-label">TIN</label>
           <input v-model="form.supplier_tin" type="text"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Delivery Place</label>
+          <label class="app-label">Delivery Place</label>
           <input v-model="form.delivery_place" type="text"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Delivery Date</label>
+          <label class="app-label">Delivery Date</label>
           <input v-model="form.delivery_date" type="date"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Payment Terms</label>
+          <label class="app-label">Payment Terms</label>
           <input v-model="form.payment_terms" type="text"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Delivery Terms</label>
+          <label class="app-label">Delivery Terms</label>
           <input v-model="form.delivery_terms" type="text"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div class="col-span-2">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
+          <label class="app-label">Remarks</label>
           <textarea v-model="form.remarks" rows="2"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 resize-none" />
+            class="app-input resize-none" />
         </div>
       </div>
 

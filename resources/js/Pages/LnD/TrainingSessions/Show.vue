@@ -154,7 +154,7 @@ const stats = computed(() => {
 <template>
   <Head :title="`Training Session · ${fmt(session.session_date)}`" />
   <AdminLayout :title="`Session — ${fmt(session.session_date)}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader :title="fmt(session.session_date)" :breadcrumb="breadcrumb">
         <template #actions>
@@ -232,13 +232,13 @@ const stats = computed(() => {
       <AppTable :card="false" :is-empty="!session.participants?.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Nomination</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Attendance</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Completion</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Certificate</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Evaluation</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Nomination</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Attendance</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Completion</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Certificate</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Evaluation</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -291,7 +291,7 @@ const stats = computed(() => {
     <AppModal :show="showNominateModal" title="Nominate Participants" @close="showNominateModal = false">
       <p class="text-sm text-slate-500 mb-4">Enter employee IDs to nominate (comma-separated):</p>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Employee IDs</label>
+        <label class="app-label">Employee IDs</label>
         <input
           type="text"
           placeholder="e.g. 5, 12, 47"

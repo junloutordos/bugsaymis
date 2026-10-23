@@ -1,7 +1,7 @@
 <template>
   <Head title="Overload Computations" />
   <AdminLayout title="Overload Computations">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Overload Computations" subtitle="PHTR = (Annual Rate ÷ 1,600) × 1.25 · Pay = PHTR × hrs/wk × weeks">
         <template #actions>
@@ -132,9 +132,9 @@
       <div class="space-y-3">
         <!-- Faculty load selector -->
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Faculty (overloaded only)</label>
+          <label class="app-label">Faculty (overloaded only)</label>
           <select v-model="form.faculty_load_id" @change="onLoadChange"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option :value="null">Select faculty load...</option>
             <option v-for="l in pendingLoads" :key="l.id" :value="l.id">
               {{ l.faculty?.name }} — +{{ l.overload_units }} OL units
@@ -147,9 +147,9 @@
         <div class="grid grid-cols-3 gap-3">
           <AppInput v-model.number="salaryGrade" type="number" min="1" max="33" label="Salary Grade" @change="fillRate" />
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Step</label>
+            <label class="app-label">Step</label>
             <select v-model.number="salaryStep" @change="fillRate"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              class="app-input focus:border-transparent">
               <option v-for="s in 8" :key="s" :value="s">Step {{ s }}</option>
             </select>
           </div>
@@ -196,9 +196,9 @@
           <AppInput v-model.number="bulkForm.overload_hours" type="number" step="0.5" min="0.5" label="Overload Hrs/week" required />
           <AppInput v-model.number="bulkForm.term_weeks" type="number" min="1" max="26" label="Term Weeks" />
           <div class="col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Salary Step</label>
+            <label class="app-label">Salary Step</label>
             <select v-model.number="bulkForm.step"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              class="app-input focus:border-transparent">
               <option v-for="s in 8" :key="s" :value="s">Step {{ s }}</option>
             </select>
           </div>

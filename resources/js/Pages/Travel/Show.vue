@@ -198,7 +198,7 @@ const deleteAttachment = (attachment) => router.delete(route('travel.attachments
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div class="flex flex-wrap items-center gap-3">
-              <h1 class="text-xl font-semibold text-slate-900">{{ travel.control_no }}</h1>
+              <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ travel.control_no }}</h1>
               <AppBadge :color="statusBadgeColor(travel.status)">{{ travel.status_label }}</AppBadge>
             </div>
             <p class="mt-1 text-sm text-slate-500">{{ travel.traveler?.name }} · {{ travel.destination }} · {{ fmtDate(travel.start_date) }} to {{ fmtDate(travel.end_date) }}</p>
@@ -254,7 +254,7 @@ const deleteAttachment = (attachment) => router.delete(route('travel.attachments
           <AppInput v-model="detailsForm.destination" label="Destination" :disabled="!canEdit" />
           <div>
             <label class="mb-1 block text-xs font-medium text-slate-600">Division Chief</label>
-            <select v-model="detailsForm.division_chief_id" :disabled="!canEdit" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100">
+            <select v-model="detailsForm.division_chief_id" :disabled="!canEdit" class="app-input disabled:bg-slate-100">
               <option value="">Select approver</option>
               <option v-for="chief in lookups.divisionChiefs" :key="chief.id" :value="chief.id">{{ chief.name }}</option>
             </select>
@@ -274,11 +274,11 @@ const deleteAttachment = (attachment) => router.delete(route('travel.attachments
 
       <AppCard v-if="TRAVEL_APPROVED_STATUSES.includes(travel.status)" title="Assign Substitute">
         <div class="space-y-3">
-          <select v-model="substituteForm.substitute_user_id" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+          <select v-model="substituteForm.substitute_user_id" class="app-input">
             <option value="" disabled>Select a substitute…</option>
             <option v-for="u in eligibleSubstitutes" :key="u.id" :value="u.id">{{ u.name }}</option>
           </select>
-          <textarea v-model="substituteForm.notes" placeholder="Handoff notes (optional)" rows="2" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+          <textarea v-model="substituteForm.notes" placeholder="Handoff notes (optional)" rows="2" class="app-input" />
           <button
             @click="submitSubstitute"
             :disabled="!substituteForm.substitute_user_id || substituteForm.processing"
@@ -353,21 +353,21 @@ const deleteAttachment = (attachment) => router.delete(route('travel.attachments
           <div class="grid gap-4 md:grid-cols-2">
             <div>
               <label class="mb-1 block text-xs font-medium text-slate-600">Travel Order Issuance</label>
-              <select v-model="linksForm.travel_order_issuance_id" :disabled="!canEdit" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100">
+              <select v-model="linksForm.travel_order_issuance_id" :disabled="!canEdit" class="app-input disabled:bg-slate-100">
                 <option value="">None</option>
                 <option v-for="item in lookups.travelOrders" :key="item.id" :value="item.id">{{ item.control_number }} - {{ item.title }}</option>
               </select>
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-slate-600">Special Order Issuance</label>
-              <select v-model="linksForm.special_order_issuance_id" :disabled="!canEdit" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100">
+              <select v-model="linksForm.special_order_issuance_id" :disabled="!canEdit" class="app-input disabled:bg-slate-100">
                 <option value="">None</option>
                 <option v-for="item in lookups.specialOrders" :key="item.id" :value="item.id">{{ item.control_number }} - {{ item.title }}</option>
               </select>
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-slate-600">Vehicle Request</label>
-              <select v-model="linksForm.vehicle_request_id" :disabled="!canEdit" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100">
+              <select v-model="linksForm.vehicle_request_id" :disabled="!canEdit" class="app-input disabled:bg-slate-100">
                 <option value="">None</option>
                 <option v-for="item in lookups.vehicleRequests" :key="item.id" :value="item.id">#{{ item.id }} - {{ item.destination }} ({{ item.status }})</option>
               </select>
@@ -375,14 +375,14 @@ const deleteAttachment = (attachment) => router.delete(route('travel.attachments
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-slate-600">ORS</label>
-              <select v-model="linksForm.ors_id" :disabled="!canEdit" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100">
+              <select v-model="linksForm.ors_id" :disabled="!canEdit" class="app-input disabled:bg-slate-100">
                 <option value="">None</option>
                 <option v-for="item in lookups.orsRecords" :key="item.id" :value="item.id">{{ item.ors_number || `ORS #${item.id}` }} - {{ item.activity_title }}</option>
               </select>
             </div>
             <div>
               <label class="mb-1 block text-xs font-medium text-slate-600">DV</label>
-              <select v-model="linksForm.dv_id" :disabled="!canEdit" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100">
+              <select v-model="linksForm.dv_id" :disabled="!canEdit" class="app-input disabled:bg-slate-100">
                 <option value="">None</option>
                 <option v-for="item in lookups.dvRecords" :key="item.id" :value="item.id">{{ item.dv_number || `DV #${item.id}` }} - {{ item.activity_title }}</option>
               </select>

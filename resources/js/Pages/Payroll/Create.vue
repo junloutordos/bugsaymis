@@ -1,7 +1,7 @@
 <template>
   <Head title="New Payroll Run" />
   <AdminLayout title="New Payroll Run">
-    <div class="max-w-lg mx-auto space-y-5">
+    <div class="max-w-lg mx-auto space-y-6">
 
       <!-- Back -->
       <Link :href="route('payroll.index')" class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-800">

@@ -177,7 +177,7 @@ const honorsChartData = computed(() => {
 <template>
   <Head title="Registrar Analytics" />
   <AdminLayout title="Registrar Analytics">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Registrar Analytics">
         <template #actions>
@@ -220,7 +220,7 @@ const honorsChartData = computed(() => {
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <AppCard>
           <template #header>
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               <UsersIcon class="w-4 h-4 text-indigo-600" />
               Enrollment by Grade & Status
             </h2>
@@ -288,7 +288,7 @@ const honorsChartData = computed(() => {
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <AppCard>
           <template #header>
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               <TrophyIcon class="w-4 h-4 text-amber-500" />
               Honors Awardees
             </h2>
@@ -301,7 +301,7 @@ const honorsChartData = computed(() => {
 
         <AppCard class="lg:col-span-2">
           <template #header>
-            <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-2">
               <ExclamationTriangleIcon class="w-4 h-4 text-red-500" />
               At-Risk (Failed Subjects)
             </h2>

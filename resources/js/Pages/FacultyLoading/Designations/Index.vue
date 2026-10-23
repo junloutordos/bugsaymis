@@ -1,7 +1,7 @@
 <template>
   <Head title="Designations" />
   <AdminLayout title="Designations">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Designations" subtitle="Manage designations and assign faculty holders per term">
         <template #actions>
@@ -39,7 +39,7 @@
           <!-- ── Teaching Load panel ─────────────────────────────────────────── -->
           <div v-show="activeTabId === 'teaching-load'" class="p-5 space-y-3 max-w-xl">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Work Distribution Plans (IPCR)</label>
+              <label class="app-label">Work Distribution Plans (IPCR)</label>
               <p class="text-xs text-slate-400 mb-1">
                 Tag the plan(s) every teaching load contributes to. Every faculty member with any teaching load
                 inherits these automatically on their IPCR — one shared row personalized with every subject they
@@ -88,12 +88,12 @@
               <AppTable :card="false" :is-empty="cat.designations.length === 0" :skeleton-cols="7">
                 <template #head>
                   <tr>
-                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Code</th>
-                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Name</th>
-                    <th class="px-5 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Units</th>
-                    <th class="px-5 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Max</th>
-                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Current Holders</th>
-                    <th class="px-5 py-2 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Code</th>
+                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                    <th class="px-5 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Units</th>
+                    <th class="px-5 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Max</th>
+                    <th class="px-5 py-2 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Current Holders</th>
+                    <th class="px-5 py-2 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
                     <th class="px-5 py-2"></th>
                   </tr>
                 </template>
@@ -103,7 +103,7 @@
                   <td class="px-5 py-3">
                     <div class="font-medium text-slate-800">{{ d.name }}</div>
                     <div v-if="d.description" class="text-xs text-slate-400 mt-0.5">{{ d.description }}</div>
-                    <div v-if="d.requires_unit" class="text-[10px] text-amber-600 font-medium mt-0.5">Unit-scoped</div>
+                    <div v-if="d.requires_unit" class="text-[11px] text-amber-600 font-medium mt-0.5">Unit-scoped</div>
                   </td>
                   <td class="px-5 py-3 text-center">
                     <span class="font-semibold text-slate-700 block">
@@ -128,9 +128,9 @@
                       </span>
                     </div>
                     <span v-else class="text-xs text-slate-400 italic">Unassigned</span>
-                    <p v-if="isAuhDesignation(d)" class="text-[10px] text-amber-600 mt-1">Managed via Academic Units</p>
-                    <p v-else-if="isSectionDesignation(d)" class="text-[10px] text-amber-600 mt-1">Managed via Sections</p>
-                    <p v-else-if="isResearchDesignation(d)" class="text-[10px] text-amber-600 mt-1">Managed via Research Advisories</p>
+                    <p v-if="isAuhDesignation(d)" class="text-[11px] text-amber-600 mt-1">Managed via Academic Units</p>
+                    <p v-else-if="isSectionDesignation(d)" class="text-[11px] text-amber-600 mt-1">Managed via Sections</p>
+                    <p v-else-if="isResearchDesignation(d)" class="text-[11px] text-amber-600 mt-1">Managed via Research Advisories</p>
                   </td>
 
                   <!-- Status -->
@@ -179,7 +179,7 @@
                         <p class="font-medium text-slate-800">{{ d.name }}</p>
                         <p class="font-mono text-xs text-slate-500">{{ d.code }}</p>
                         <p v-if="d.description" class="text-xs text-slate-400 mt-0.5">{{ d.description }}</p>
-                        <p v-if="d.requires_unit" class="text-[10px] text-amber-600 font-medium mt-0.5">Unit-scoped</p>
+                        <p v-if="d.requires_unit" class="text-[11px] text-amber-600 font-medium mt-0.5">Unit-scoped</p>
                       </div>
                       <AppBadge :color="d.is_active ? 'green' : 'slate'">{{ d.is_active ? 'Active' : 'Inactive' }}</AppBadge>
                     </div>
@@ -202,9 +202,9 @@
                       </span>
                     </div>
                     <span v-else class="text-xs text-slate-400 italic">Unassigned</span>
-                    <p v-if="isAuhDesignation(d)" class="text-[10px] text-amber-600">Managed via Academic Units</p>
-                    <p v-else-if="isSectionDesignation(d)" class="text-[10px] text-amber-600">Managed via Sections</p>
-                    <p v-else-if="isResearchDesignation(d)" class="text-[10px] text-amber-600">Managed via Research Advisories</p>
+                    <p v-if="isAuhDesignation(d)" class="text-[11px] text-amber-600">Managed via Academic Units</p>
+                    <p v-else-if="isSectionDesignation(d)" class="text-[11px] text-amber-600">Managed via Sections</p>
+                    <p v-else-if="isResearchDesignation(d)" class="text-[11px] text-amber-600">Managed via Research Advisories</p>
                     <div class="flex items-center justify-end gap-1 pt-1">
                       <a v-if="isAuhDesignation(d)" :href="route('faculty-loading.academic-units.index')" class="p-1.5 rounded text-slate-400 hover:text-amber-600" title="Manage in Academic Units"><ArrowTopRightOnSquareIcon class="h-4 w-4" /></a>
                       <a v-else-if="isSectionDesignation(d)" :href="route('faculty-loading.sections.index')" class="p-1.5 rounded text-slate-400 hover:text-amber-600" title="Manage in Sections"><ArrowTopRightOnSquareIcon class="h-4 w-4" /></a>
@@ -242,7 +242,7 @@
 
         <!-- Work Distribution Plans (edit only — needs a persisted category id) -->
         <div v-if="catForm.id" class="border-t border-slate-100 pt-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Work Distribution Plans (IPCR)</label>
+          <label class="app-label">Work Distribution Plans (IPCR)</label>
           <p class="text-xs text-slate-400 mb-1">
             Tag the plans this category contributes to. Every designation under this category — and every current
             and future faculty member holding any of them — inherits these same plans on their IPCR automatically,
@@ -274,9 +274,9 @@
     <AppModal :show="desigModal" :title="`${desigForm.id ? 'Edit' : 'New'} Designation`" @close="desigModal = false">
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Category <span class="text-red-500">*</span></label>
+          <label class="app-label">Category <span class="text-red-500">*</span></label>
           <select v-model="desigForm.designation_category_id"
-            class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+            class="app-input focus:border-transparent">
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </div>
@@ -317,7 +317,7 @@
 
         <!-- Work Distribution Plans (edit only — needs a persisted designation id) -->
         <div v-if="desigForm.id" class="border-t border-slate-100 pt-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Work Distribution Plans (IPCR) — this designation only</label>
+          <label class="app-label">Work Distribution Plans (IPCR) — this designation only</label>
           <p class="text-xs text-slate-400 mb-1">
             Additional to whatever the category above already tags. Use this when this specific designation needs
             its own plan(s) on top of the category's shared default.
@@ -349,7 +349,7 @@
       <div class="space-y-4">
         <!-- Current holders from any module -->
         <div v-if="selectedDesig?.holders.length" class="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2.5 space-y-1.5">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Currently Assigned</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Currently Assigned</p>
           <div class="flex flex-wrap gap-1.5">
             <span v-for="h in selectedDesig.holders" :key="h.assignment_id"
               class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
@@ -371,9 +371,9 @@
 
         <template v-else>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Academic Term <span class="text-red-500">*</span></label>
+            <label class="app-label">Academic Term <span class="text-red-500">*</span></label>
             <select v-model="assignForm.academic_term_id"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              class="app-input focus:border-transparent">
               <option :value="null">Select term...</option>
               <option v-for="t in terms" :key="t.id" :value="t.id">
                 {{ t.label }}{{ t.is_current ? ' (current)' : '' }}
@@ -382,22 +382,22 @@
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Faculty <span class="text-red-500">*</span></label>
+            <label class="app-label">Faculty <span class="text-red-500">*</span></label>
             <select v-model="assignForm.user_id"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              class="app-input focus:border-transparent">
               <option :value="null">Select faculty...</option>
               <option v-for="f in faculty" :key="f.id" :value="f.id">{{ f.name }}</option>
             </select>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Load Units
               <span class="text-slate-400 font-normal ml-1">(default: {{ selectedDesig?.load_units }})</span>
             </label>
             <input v-model.number="assignForm.override_units" type="number" step="0.5" min="0"
               :placeholder="`${selectedDesig?.load_units}`"
-              class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+              class="app-input focus:border-transparent" />
             <p class="text-xs text-slate-400 mt-1">Leave blank to use the designation's default units.</p>
           </div>
         </template>

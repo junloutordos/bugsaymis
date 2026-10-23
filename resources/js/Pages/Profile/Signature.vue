@@ -172,7 +172,7 @@ async function savePin() {
 <template>
     <Head title="Digital Signature" />
     <AdminLayout title="Digital Signature">
-        <div class="max-w-2xl mx-auto space-y-5">
+        <div class="max-w-2xl mx-auto space-y-6">
 
             <!-- Status Banner -->
             <div class="flex gap-4">
@@ -192,7 +192,7 @@ async function savePin() {
 
             <!-- Current Signature Preview -->
             <AppCard v-if="props.signatureUri">
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Current Signature</p>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Current Signature</p>
                 <div class="bg-slate-50 rounded-lg border border-slate-200 p-4 flex items-center justify-center min-h-[80px]">
                     <img :src="props.signatureUri" alt="Your signature" class="max-h-20 max-w-xs object-contain" />
                 </div>
@@ -206,7 +206,7 @@ async function savePin() {
 
             <!-- Signature Setup Card -->
             <AppCard>
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-4">
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">
                     {{ props.hasSignature ? 'Update Signature' : 'Set Up Signature' }}
                 </p>
 
@@ -268,7 +268,7 @@ async function savePin() {
             <AppCard>
                 <div class="flex items-center gap-2 mb-4">
                     <KeyIcon class="w-4 h-4 text-slate-500" />
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                         {{ props.hasPin ? 'Change Signature PIN' : 'Set Signature PIN' }}
                     </p>
                 </div>

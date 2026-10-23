@@ -126,18 +126,18 @@ defineExpose({ reload: load })
 
         <div class="overflow-x-auto rounded-xl border border-slate-100">
           <table class="min-w-full text-xs border-collapse">
-            <thead class="bg-slate-50">
+            <thead class="bg-slate-50/80">
               <tr>
                 <th rowspan="2" class="sticky left-0 z-10 bg-slate-50 px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide min-w-[230px] border-r border-slate-200">Subject · Teacher</th>
                 <th v-for="g in monthGroups" :key="g.label" :colspan="g.span"
-                  class="px-1 py-1 text-center text-[10px] font-semibold text-slate-400 uppercase border-r border-slate-200">{{ g.label }}</th>
+                  class="px-1 py-1 text-center text-[11px] font-semibold text-slate-400 uppercase border-r border-slate-200">{{ g.label }}</th>
                 <th rowspan="2" class="px-3 py-2 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide w-24">Logged</th>
               </tr>
               <tr>
                 <th v-for="d in dates" :key="d" class="px-0 py-1 text-center text-[10px] font-medium text-slate-500 border-r border-slate-100 min-w-[26px]" :title="longDate(d)"
                   :class="matrix.noneLoggedDays.includes(d) ? 'bg-red-50 text-red-600' : ''">
                   <div>{{ dayNum(d) }}</div>
-                  <div class="text-[8px] text-slate-400">{{ weekdayInitial(d) }}</div>
+                  <div class="text-[11px] text-slate-400">{{ weekdayInitial(d) }}</div>
                 </th>
               </tr>
             </thead>
@@ -148,7 +148,7 @@ defineExpose({ reload: load })
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5">
                         <span class="font-medium text-slate-700 truncate">{{ row.subject_name }}</span>
-                        <span v-if="row.shared" class="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700"
+                        <span v-if="row.shared" class="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700"
                           :title="`${row.class_label} classes run under their own section and mix students from several homerooms. Judged on this homeroom's students only.`">
                           {{ row.class_label }}
                         </span>
@@ -161,7 +161,7 @@ defineExpose({ reload: load })
                       <AppButton size="sm" variant="secondary" :disabled="reminding === row.teacher_id || reminderLabel(row)?.sameDay" @click="remind(row)">
                         <BellAlertIcon class="h-3.5 w-3.5" /> Remind
                       </AppButton>
-                      <div v-if="reminderLabel(row)" class="mt-0.5 text-[9px] text-slate-400">{{ reminderLabel(row).text }}</div>
+                      <div v-if="reminderLabel(row)" class="mt-0.5 text-[11px] text-slate-400">{{ reminderLabel(row).text }}</div>
                     </div>
                   </div>
                 </td>

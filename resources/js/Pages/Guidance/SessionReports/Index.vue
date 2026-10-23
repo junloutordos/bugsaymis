@@ -16,7 +16,7 @@
 
         <!-- Filter + New button -->
         <AppFilterBar>
-          <input v-model="search" type="text" placeholder="Search by client name or CS No..." class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64" />
+          <input v-model="search" type="text" placeholder="Search by client name or CS No..." class="app-input sm:w-64" />
           <select v-model="filterSY" class="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All School Years</option>
             <option v-for="sy in schoolYears" :key="sy" :value="sy">SY {{ sy }}</option>
@@ -114,12 +114,12 @@
           <!-- Row 1: Date Filed / School Year -->
           <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Date Filed <span class="text-danger-600">*</span></label>
-              <input v-model="form.date_filed" type="date" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">Date Filed <span class="text-danger-600">*</span></label>
+              <input v-model="form.date_filed" type="date" required class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">School Year <span class="text-danger-600">*</span></label>
-              <input v-model="form.school_year" type="text" placeholder="e.g. 2025-2026" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">School Year <span class="text-danger-600">*</span></label>
+              <input v-model="form.school_year" type="text" placeholder="e.g. 2025-2026" required class="app-input" />
             </div>
           </div>
 
@@ -128,32 +128,32 @@
             <legend class="text-xs font-semibold text-slate-600 px-1">I. Client Profile</legend>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Name <span class="text-danger-600">*</span></label>
-              <input v-model="form.client_name" type="text" required placeholder="Full name" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">Name <span class="text-danger-600">*</span></label>
+              <input v-model="form.client_name" type="text" required placeholder="Full name" class="app-input" />
             </div>
 
             <div class="grid grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Age</label>
-                <input v-model.number="form.client_age" type="number" min="1" max="99" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="app-label">Age</label>
+                <input v-model.number="form.client_age" type="number" min="1" max="99" class="app-input" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Sex</label>
-                <select v-model="form.client_sex" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <label class="app-label">Sex</label>
+                <select v-model="form.client_sex" class="app-input">
                   <option value="">—</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Batch</label>
-                <input v-model="form.batch" type="text" placeholder="e.g. 2028" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="app-label">Batch</label>
+                <input v-model="form.batch" type="text" placeholder="e.g. 2028" class="app-input" />
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Grade &amp; Section <span class="text-danger-600">*</span></label>
-              <input v-model="form.grade_section" type="text" required placeholder="e.g. Grade 11 — Einstein" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="app-label">Grade &amp; Section <span class="text-danger-600">*</span></label>
+              <input v-model="form.grade_section" type="text" required placeholder="e.g. Grade 11 — Einstein" class="app-input" />
             </div>
           </fieldset>
 
@@ -171,25 +171,25 @@
 
           <!-- Concern -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Concern</label>
-            <input v-model="form.concern" type="text" placeholder="e.g. Academic, Personal/Social" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="app-label">Concern</label>
+            <input v-model="form.concern" type="text" placeholder="e.g. Academic, Personal/Social" class="app-input" />
           </div>
 
           <!-- Difficulties Presented -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Difficulties Presented</label>
-            <textarea v-model="form.difficulties_presented" rows="3" placeholder="Describe the difficulties presented..." class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+            <label class="app-label">Difficulties Presented</label>
+            <textarea v-model="form.difficulties_presented" rows="3" placeholder="Describe the difficulties presented..." class="app-input resize-none"></textarea>
           </div>
 
           <!-- Counselor's Notes -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Counselor's Notes</label>
-            <textarea v-model="form.counselor_notes" rows="4" placeholder="Counselor's notes and observations..." class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+            <label class="app-label">Counselor's Notes</label>
+            <textarea v-model="form.counselor_notes" rows="4" placeholder="Counselor's notes and observations..." class="app-input resize-none"></textarea>
           </div>
 
           <!-- Accomplished By -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Accomplished By <span class="text-danger-600">*</span></label>
+            <label class="app-label">Accomplished By <span class="text-danger-600">*</span></label>
             <input v-model="form.accomplished_by_name" type="text" readonly class="w-full rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-sm text-slate-600 cursor-not-allowed" />
             <input type="hidden" v-model="form.accomplished_by" />
           </div>

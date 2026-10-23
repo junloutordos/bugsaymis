@@ -68,7 +68,7 @@ function confirm() {
       leave-active-class="transition duration-150 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
       <div v-if="show" class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 backdrop-blur-sm sm:items-center"
         @keydown.esc="emit('cancel')">
-        <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10" role="dialog" aria-modal="true" :aria-label="title">
+        <div class="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-slate-900/10" role="dialog" aria-modal="true" :aria-label="title">
 
           <!-- Header -->
           <div :class="['relative px-6 pb-5 pt-5 text-white', t.head]">
@@ -103,7 +103,7 @@ function confirm() {
             <!-- Signature preview -->
             <div v-if="signatureUri" class="relative flex min-h-[72px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3">
               <img :src="signatureUri" alt="Your signature" class="max-h-14 max-w-[220px] object-contain" />
-              <span class="absolute bottom-1.5 right-2.5 text-[10px] font-medium uppercase tracking-wider text-slate-300">Your signature</span>
+              <span class="absolute bottom-1.5 right-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-300">Your signature</span>
             </div>
             <div v-else class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
               <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />

@@ -9,12 +9,12 @@ const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-PH', { mini
 <template>
   <Head title="My Evaluations" />
   <AdminLayout title="My Evaluations">
-    <div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+    <div class="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 class="text-xl font-semibold text-slate-900">My Teaching Performance Evaluations</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">My Teaching Performance Evaluations</h1>
         <p class="mt-1 text-sm text-slate-500">Results released by the CID from student evaluations. Student responses are anonymous.</p>
       </div>
-      <div class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div class="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
         <Link v-for="p in periods" :key="p.id" :href="route('my-evaluations.show', p.id)" class="flex items-center gap-4 p-4 hover:bg-slate-50">
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium text-slate-900">{{ p.name }}</p>

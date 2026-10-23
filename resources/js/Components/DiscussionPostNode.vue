@@ -50,7 +50,7 @@ function submitEdit() {
       <p v-if="post.is_deleted" class="text-sm text-slate-400 italic mt-1">[deleted]</p>
       <MathContent v-else-if="!editing" :html="sanitizeHtml(post.body)" class="prose prose-sm max-w-none mt-1" />
       <div v-else class="mt-1 space-y-2">
-        <textarea v-model="editBody" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" rows="2" />
+        <textarea v-model="editBody" class="app-input" rows="2" />
         <div class="flex gap-2">
           <button @click="submitEdit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Save</button>
           <button @click="editing = false" class="text-xs text-slate-500 underline">Cancel</button>
@@ -64,7 +64,7 @@ function submitEdit() {
       </div>
 
       <div v-if="replying" class="mt-2 space-y-2">
-        <textarea v-model="replyBody" placeholder="Write a reply" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" rows="2" />
+        <textarea v-model="replyBody" placeholder="Write a reply" class="app-input" rows="2" />
         <div class="flex gap-2">
           <button @click="submitReply" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">Post reply</button>
           <button @click="replying = false" class="text-xs text-slate-500 underline">Cancel</button>

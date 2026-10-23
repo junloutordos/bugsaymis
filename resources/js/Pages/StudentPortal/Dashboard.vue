@@ -68,7 +68,7 @@ function clearanceLabel(status) {
             <TeacherEvaluationCard :card="teacher_evaluation" />
 
             <!-- Student banner -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-wrap gap-4 items-center">
+            <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm p-5 flex flex-wrap gap-4 items-center">
                 <div class="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
                     <span class="text-indigo-700 font-bold text-lg">{{ student?.firstname?.[0] ?? '?' }}</span>
                 </div>
@@ -99,7 +99,7 @@ function clearanceLabel(status) {
 
             <!-- Year-End Clearance -->
             <a v-if="clearanceStatus" :href="route('student-portal.clearance')"
-               class="block bg-white rounded-2xl border border-slate-200 shadow-sm p-5 hover:border-indigo-300 hover:shadow-md transition-all">
+               class="block bg-white rounded-xl border border-slate-200 shadow-sm p-5 hover:border-indigo-300 hover:shadow-md transition-all">
                 <div class="flex flex-wrap items-start gap-4">
                     <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
                          :class="clearanceStatus.status === 'cleared' ? 'bg-emerald-100' : clearanceStatus.holds > 0 ? 'bg-amber-100' : 'bg-indigo-100'">

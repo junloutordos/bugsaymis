@@ -192,7 +192,7 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
 <template>
     <Head title="Research Advisories" />
     <AdminLayout title="Research Advisories">
-        <div class="space-y-5">
+        <div class="space-y-6">
 
             <AppPageHeader title="Research Advisories" subtitle="Manage research advisory groups per faculty per term.">
                 <template #actions>
@@ -225,15 +225,15 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
             <AppTable :is-empty="displayed.length === 0" :skeleton-cols="9">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Faculty</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Research Title</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Grade</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Role</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Type</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Units</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Members</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Faculty</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Research Title</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Grade</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Role</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Units</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Members</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
                     </tr>
                 </template>
 
@@ -344,16 +344,16 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
                 <template v-if="!editTarget">
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Faculty <span class="text-red-500">*</span></label>
-                            <select v-model="form.user_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                            <label class="app-label">Faculty <span class="text-red-500">*</span></label>
+                            <select v-model="form.user_id" required class="app-input">
                                 <option value="">Select faculty…</option>
                                 <option v-for="f in faculty" :key="f.id" :value="f.id">{{ f.name }}</option>
                             </select>
                             <p v-if="form.errors.user_id" class="mt-1 text-xs text-danger-500">{{ form.errors.user_id }}</p>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Term <span class="text-red-500">*</span></label>
-                            <select v-model="form.academic_term_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                            <label class="app-label">Term <span class="text-red-500">*</span></label>
+                            <select v-model="form.academic_term_id" required class="app-input">
                                 <option value="">Select term…</option>
                                 <option v-for="t in terms" :key="t.id" :value="t.id">{{ t.label }}</option>
                             </select>
@@ -368,23 +368,23 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
                 <!-- Grade / Role / Type / Units -->
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Grade Level <span class="text-red-500">*</span></label>
-                        <select v-model="form.grade_level" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                        <label class="app-label">Grade Level <span class="text-red-500">*</span></label>
+                        <select v-model="form.grade_level" required class="app-input">
                             <option value="">Select grade…</option>
                             <option v-for="g in [7,8,9,10,11,12]" :key="g" :value="g">Grade {{ g }}</option>
                         </select>
                         <p v-if="form.errors.grade_level" class="mt-1 text-xs text-danger-500">{{ form.errors.grade_level }}</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Advisory Role <span class="text-red-500">*</span></label>
-                        <select v-model="form.advisory_role" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                        <label class="app-label">Advisory Role <span class="text-red-500">*</span></label>
+                        <select v-model="form.advisory_role" required class="app-input">
                             <option value="lead">Lead Adviser</option>
                             <option value="co_adviser">Co-Adviser</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Research Type</label>
-                        <select v-model="form.research_type" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                        <label class="app-label">Research Type</label>
+                        <select v-model="form.research_type" class="app-input">
                             <option value="">— None —</option>
                             <option value="thesis">Thesis</option>
                             <option value="investigatory">Investigatory</option>
@@ -399,8 +399,8 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
                 <!-- Status + Remarks -->
                 <div class="grid gap-4" :class="editTarget ? 'grid-cols-2' : 'grid-cols-1'">
                     <div v-if="editTarget">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
-                        <select v-model="form.status" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full">
+                        <label class="app-label">Status</label>
+                        <select v-model="form.status" class="app-input">
                             <option value="active">Active</option>
                             <option value="completed">Completed</option>
                             <option value="dropped">Dropped</option>
@@ -411,7 +411,7 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
 
                 <!-- Member Picker -->
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Group Members</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Group Members</p>
 
                     <!-- Selected chips -->
                     <div v-if="form.members.length > 0" class="mb-3 flex flex-wrap gap-2">

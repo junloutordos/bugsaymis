@@ -107,7 +107,7 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
         <div class="rounded-xl border border-slate-200 bg-white">
           <div class="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
             <div>
-              <h1 class="text-xl font-semibold tracking-tight text-slate-900">Grade {{ meta.level }} – {{ meta.section }}</h1>
+              <h1 class="font-heading text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">Grade {{ meta.level }} – {{ meta.section }}</h1>
               <p class="mt-0.5 text-sm text-slate-500">{{ meta.quarter_label }} · S.Y. {{ meta.school_year }} · Adviser: {{ meta.adviser || '—' }}</p>
             </div>
             <StatusStepper :status="packet.status" />
@@ -152,9 +152,9 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-PH', { year: 'numeric', 
             <button :class="primary" @click="submitPacket(true); missing = []">Submit anyway</button>
           </div>
         </div>
-        <div v-if="reasonFor" class="rounded-xl border border-slate-200 bg-white p-4">
+        <div v-if="reasonFor" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <label class="text-sm font-medium text-slate-700">Reason ({{ reasonFor === 'return' ? 'sent to the adviser' : 'recorded in the audit log' }})</label>
-          <textarea v-model="reason" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <textarea v-model="reason" rows="2" maxlength="500" class="app-input mt-1" />
           <p v-if="reasonError" class="mt-1 text-sm text-red-600">{{ reasonError }}</p>
           <div class="mt-2 flex gap-2"><button :class="ghost" @click="reasonFor = null">Cancel</button><button :class="primary" :disabled="!reason.trim()" @click="sendReason">Confirm</button></div>
         </div>

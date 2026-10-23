@@ -64,7 +64,7 @@ defineExpose({ clear })
 
 <template>
   <div>
-    <label class="block text-xs font-medium text-slate-600 mb-1">
+    <label class="app-label">
       {{ label }} <span v-if="required" class="text-red-500">*</span>
     </label>
     <div class="relative">
@@ -73,7 +73,7 @@ defineExpose({ clear })
         type="text"
         placeholder="Type student name or ID…"
         autocomplete="off"
-        class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+        class="app-input"
         :class="{ 'border-red-400': error }"
       />
       <span v-if="searching" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">Searching…</span>

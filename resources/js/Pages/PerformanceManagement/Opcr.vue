@@ -68,7 +68,7 @@ const ratingPayload = (indicator, overrideField, overrideValue) => {
 <template>
   <Head title="OPCR" />
   <AdminLayout title="Office Performance Commitment and Review (OPCR)">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <AppPageHeader
         title="OPCR"
         :subtitle="isSpecificYear ? `FY ${selectedFiscalYear}` : 'All fiscal years'"
@@ -120,7 +120,7 @@ const ratingPayload = (indicator, overrideField, overrideValue) => {
           <tr v-for="indicator in rows" :key="indicator.id" class="hover:bg-indigo-50/40">
             <td class="px-3 py-2 text-sm text-slate-700 align-top">
               {{ indicator.description }}
-              <span v-if="!isSpecificYear" class="block text-[10px] text-slate-400">FY {{ indicator.fiscal_year }}</span>
+              <span v-if="!isSpecificYear" class="block text-[11px] text-slate-400">FY {{ indicator.fiscal_year }}</span>
             </td>
             <td class="px-3 py-2 text-sm text-slate-700 align-top">{{ indicator.target ?? '—' }}</td>
             <td class="px-3 py-2 text-sm text-slate-700 align-top">
@@ -201,7 +201,7 @@ const ratingPayload = (indicator, overrideField, overrideValue) => {
           <AppInput v-model="indicatorForm.budget" label="Budget" type="number" min="0" step="0.01" :disabled="isPropagatedIndicator" />
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Division(s) Accountable</label>
+            <label class="app-label">Division(s) Accountable</label>
             <Multiselect
               v-model="indicatorForm.divisions"
               :options="divisions"

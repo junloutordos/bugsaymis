@@ -306,7 +306,7 @@ function onWinnerRevealed() {
           <template v-if="showingExplanation && explanation">
             <p class="text-center text-white/60 text-sm uppercase tracking-widest mb-2">💡 Did you know?</p>
             <h2 v-if="currentQuestion" class="text-lg font-heading font-semibold text-center text-white/80 mb-6">{{ currentQuestion.question_text }}</h2>
-            <div class="bg-white/10 rounded-2xl p-6 mb-8 quiz-pop">
+            <div class="bg-white/10 rounded-xl p-6 mb-8 quiz-pop">
               <img
                 v-if="explanation.image"
                 :src="explanation.image"

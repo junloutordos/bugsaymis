@@ -15,7 +15,7 @@ const emit = defineEmits(['clear', 'approve'])
   <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="translate-y-3 opacity-0" enter-to-class="translate-y-0 opacity-100"
     leave-active-class="transition duration-150 ease-in" leave-from-class="translate-y-0 opacity-100" leave-to-class="translate-y-3 opacity-0">
     <div v-if="count" role="region" aria-label="Bulk approval"
-      class="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-[min(94vw,38rem)] items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl ring-1 ring-slate-900/5">
+      class="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-[min(94vw,38rem)] items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xl ring-1 ring-slate-900/5">
       <span class="flex h-8 min-w-8 items-center justify-center rounded-full bg-indigo-600 px-2 text-sm font-bold text-white">{{ count }}</span>
       <p class="flex-1 whitespace-nowrap text-sm text-slate-800">
         <span class="font-semibold">{{ noun }}{{ count === 1 ? '' : 's' }} selected</span>

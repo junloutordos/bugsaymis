@@ -93,7 +93,7 @@ function finalizeClearance() {
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">{{ clearance.period.title }}</p>
-            <h1 class="mt-1 text-2xl font-semibold text-slate-900">{{ clearance.student_name }}</h1>
+            <h1 class="mt-1 font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ clearance.student_name }}</h1>
             <p class="mt-1 text-sm text-slate-500">
               {{ clearance.pisays_id }} / Grade {{ clearance.grade_level }} {{ clearance.section_name }}
             </p>

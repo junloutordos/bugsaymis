@@ -22,8 +22,8 @@ function difficultyClass(difficulty) {
 <template>
   <Head :title="`Item Analysis — ${quiz.title}`" />
   <AdminLayout :title="quiz.title">
-    <div class="max-w-4xl mx-auto py-6 px-4 space-y-4">
-      <h1 class="text-lg font-semibold text-slate-800">Item Analysis — {{ quiz.title }}</h1>
+    <div class="max-w-4xl mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Item Analysis — {{ quiz.title }}</h1>
 
       <div class="border border-slate-200 rounded-lg p-4">
         <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Score distribution</p>

@@ -227,7 +227,7 @@ const submitProof = () => {
 <template>
   <Head title="Messengerial" />
   <AdminLayout title="Messengerial">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Messengerial Requests" subtitle="Track and manage document delivery requests">
         <template #actions>
@@ -242,7 +242,7 @@ const submitProof = () => {
           type="text"
           placeholder="Search requests…"
           @keydown.enter.prevent="applyFilters"
-          class="w-full sm:w-72 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+          class="app-input sm:w-72 placeholder-slate-400"
         />
         <select v-model="filterStatus"
                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -258,18 +258,18 @@ const submitProof = () => {
       <AppTable :is-empty="filteredRequests.length === 0" :skeleton-cols="12">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Requestor</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Unit</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Purpose</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Destination</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Reference No.</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Consignee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Contact</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Package Type(s)</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Delivery</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Unit</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Purpose</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Destination</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Reference No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Consignee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Contact</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Package Type(s)</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Delivery</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -366,30 +366,30 @@ const submitProof = () => {
       <AppModal :show="showModal" title="New Messengerial Request" size="md" @close="closeModal">
         <form @submit.prevent="submit" class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Reference No.</label>
-            <input v-model="form.reference_no" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" disabled readonly :placeholder="form.reference_no || 'Will be generated upon submission'" />
+            <label class="app-label">Reference No.</label>
+            <input v-model="form.reference_no" type="text" class="app-input placeholder-slate-400" disabled readonly :placeholder="form.reference_no || 'Will be generated upon submission'" />
             <p v-if="form.errors.reference_no" class="text-danger-600 text-xs mt-1">{{ form.errors.reference_no }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Consignee Name</label>
-            <input v-model="form.consignee_name" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            <label class="app-label">Consignee Name</label>
+            <input v-model="form.consignee_name" type="text" class="app-input placeholder-slate-400" />
             <p v-if="form.errors.consignee_name" class="text-danger-600 text-xs mt-1">{{ form.errors.consignee_name }}</p>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Destination</label>
-              <input v-model="form.destination" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              <label class="app-label">Destination</label>
+              <input v-model="form.destination" type="text" class="app-input placeholder-slate-400" />
               <p v-if="form.errors.destination" class="text-danger-600 text-xs mt-1">{{ form.errors.destination }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Consignee Contact No.</label>
-              <input v-model="form.consignee_contact" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              <label class="app-label">Consignee Contact No.</label>
+              <input v-model="form.consignee_contact" type="text" class="app-input placeholder-slate-400" />
               <p v-if="form.errors.consignee_contact" class="text-danger-600 text-xs mt-1">{{ form.errors.consignee_contact }}</p>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Package Type(s)</label>
-            <select v-model="form.messengerial_kinds" multiple class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+            <label class="app-label">Package Type(s)</label>
+            <select v-model="form.messengerial_kinds" multiple class="app-input">
               <option value="Letter Envelope">Letter Envelope</option>
               <option value="Folder or Brown Envelope">Folder or Brown Envelope</option>
               <option value="Box Small">Box Small</option>
@@ -399,16 +399,16 @@ const submitProof = () => {
             <p v-if="form.errors.messengerial_kinds" class="text-danger-600 text-xs mt-1">{{ form.errors.messengerial_kinds }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Delivery Method(s)</label>
-            <select v-model="form.delivery_methods" multiple class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+            <label class="app-label">Delivery Method(s)</label>
+            <select v-model="form.delivery_methods" multiple class="app-input">
               <option value="Hand-Carry">Hand-Carry</option>
               <option value="Courier Services">Courier Services</option>
             </select>
             <p v-if="form.errors.delivery_methods" class="text-danger-600 text-xs mt-1">{{ form.errors.delivery_methods }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Purpose</label>
-            <input v-model="form.purpose" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            <label class="app-label">Purpose</label>
+            <input v-model="form.purpose" type="text" class="app-input placeholder-slate-400" />
             <p v-if="form.errors.purpose" class="text-danger-600 text-xs mt-1">{{ form.errors.purpose }}</p>
           </div>
         </form>
@@ -425,7 +425,7 @@ const submitProof = () => {
         <form @submit.prevent="submitProof" class="space-y-4">
           <p class="text-xs text-slate-500">Request ID: {{ selectedRequest?.id }}</p>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Proof (PDF/JPG/PNG, max 5 MB)</label>
+            <label class="app-label">Proof (PDF/JPG/PNG, max 5 MB)</label>
             <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="onProofSelected"
               class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-indigo-700 file:text-sm hover:file:bg-indigo-100" />
             <p v-if="proofPreviewName" class="text-xs text-slate-500 mt-1">Selected: {{ proofPreviewName }}</p>
@@ -433,29 +433,29 @@ const submitProof = () => {
           </div>
           <div v-if="selectedRequest?.delivery_methods && selectedRequest.delivery_methods.includes('Courier Services')">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Courier Service Provider</label>
-              <input v-model="proofForm.courier_service_provider" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              <label class="app-label">Courier Service Provider</label>
+              <input v-model="proofForm.courier_service_provider" type="text" class="app-input" />
               <p v-if="proofForm.errors.courier_service_provider" class="text-danger-600 text-xs mt-1">{{ proofForm.errors.courier_service_provider }}</p>
             </div>
             <div class="mt-3">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Cost</label>
-              <input v-model="proofForm.courier_cost" type="number" step="0.01" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+              <label class="app-label">Cost</label>
+              <input v-model="proofForm.courier_cost" type="number" step="0.01" class="app-input" />
               <p v-if="proofForm.errors.courier_cost" class="text-danger-600 text-xs mt-1">{{ proofForm.errors.courier_cost }}</p>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Date Received by Courier</label>
-            <input v-model="proofForm.date_received_by_courier" type="datetime-local" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            <label class="app-label">Date Received by Courier</label>
+            <input v-model="proofForm.date_received_by_courier" type="datetime-local" class="app-input" />
             <p v-if="proofForm.errors.date_received_by_courier" class="text-danger-600 text-xs mt-1">{{ proofForm.errors.date_received_by_courier }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Date Delivered to Addressee</label>
-            <input v-model="proofForm.date_delivered" type="datetime-local" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            <label class="app-label">Date Delivered to Addressee</label>
+            <input v-model="proofForm.date_delivered" type="datetime-local" class="app-input" />
             <p v-if="proofForm.errors.date_delivered" class="text-danger-600 text-xs mt-1">{{ proofForm.errors.date_delivered }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Remarks</label>
-            <textarea v-model="proofForm.proof_remarks" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" rows="3"></textarea>
+            <label class="app-label">Remarks</label>
+            <textarea v-model="proofForm.proof_remarks" class="app-input placeholder-slate-400" rows="3"></textarea>
             <p v-if="proofForm.errors.proof_remarks" class="text-danger-600 text-xs mt-1">{{ proofForm.errors.proof_remarks }}</p>
           </div>
         </form>

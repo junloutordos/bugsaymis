@@ -38,8 +38,8 @@ function actAs(substitution) {
 <template>
   <Head title="Substitutions" />
   <AdminLayout title="Substitutions">
-    <div class="max-w-5xl mx-auto p-6 space-y-6">
-      <h1 class="text-xl font-semibold text-slate-800">Substitutions</h1>
+    <div class="max-w-5xl mx-auto space-y-6">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Substitutions</h1>
 
       <div class="flex gap-2 border-b border-slate-200">
         <button
@@ -61,7 +61,7 @@ function actAs(substitution) {
 
       <div v-if="tab === 'mine'" class="space-y-3">
         <div v-if="!myNominations.length" class="text-sm text-slate-400 py-8 text-center">No nominations filed yet.</div>
-        <div v-for="s in myNominations" :key="s.id" class="rounded-lg border border-slate-200 bg-white p-4 flex items-center justify-between">
+        <div v-for="s in myNominations" :key="s.id" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 flex items-center justify-between shadow-sm">
           <div>
             <p class="text-sm font-medium text-slate-800">{{ s.substitute?.name }}</p>
             <p class="text-xs text-slate-500">{{ fmtDate(s.start_date) }} – {{ fmtDate(s.end_date) }} · Status: {{ s.status.replace('_', ' ') }}</p>
@@ -71,7 +71,7 @@ function actAs(substitution) {
 
       <div v-else-if="tab === 'approval'" class="space-y-3">
         <div v-if="!forMyApproval.length" class="text-sm text-slate-400 py-8 text-center">Nothing pending your approval.</div>
-        <div v-for="s in forMyApproval" :key="s.id" class="rounded-lg border border-slate-200 bg-white p-4 flex items-center justify-between gap-4">
+        <div v-for="s in forMyApproval" :key="s.id" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 flex items-center justify-between gap-4 shadow-sm">
           <div>
             <p class="text-sm font-medium text-slate-800">{{ s.original_user?.name }} → {{ s.substitute?.name }}</p>
             <p class="text-xs text-slate-500">{{ fmtDate(s.start_date) }} – {{ fmtDate(s.end_date) }}</p>
@@ -85,7 +85,7 @@ function actAs(substitution) {
 
       <div v-else class="space-y-3">
         <div v-if="!mySubstitutions.length" class="text-sm text-slate-400 py-8 text-center">You are not covering for anyone.</div>
-        <div v-for="s in mySubstitutions" :key="s.id" class="rounded-lg border border-slate-200 bg-white p-4 flex items-center justify-between gap-4">
+        <div v-for="s in mySubstitutions" :key="s.id" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 flex items-center justify-between gap-4 shadow-sm">
           <div>
             <p class="text-sm font-medium text-slate-800">{{ s.original_user?.name }}</p>
             <p class="text-xs text-slate-500">{{ fmtDate(s.start_date) }} – {{ fmtDate(s.end_date) }} · Status: {{ s.status }}</p>

@@ -127,7 +127,7 @@ function submitNew() {
 <template>
   <Head title="RH Applications" />
   <AdminLayout title="Residence Hall">
-    <div class="space-y-5">
+    <div class="space-y-6">
       <!-- Flash -->
       <div v-if="flash.success" class="flex items-center gap-2 bg-success-50 border border-success-100 rounded-xl px-4 py-3 text-sm text-success-700">
         {{ flash.success }}
@@ -148,16 +148,16 @@ function submitNew() {
       <!-- Filters -->
       <AppFilterBar>
         <div class="flex-1 min-w-[180px]">
-          <label class="block text-xs font-medium text-slate-600 mb-1">School Year</label>
+          <label class="app-label">School Year</label>
           <select v-model="syId" @change="applyFilters"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  class="app-input">
             <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">
               SY {{ sy.name }}{{ sy.is_current ? ' (Current)' : '' }}
             </option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+          <label class="app-label">Status</label>
           <select v-model="status" @change="applyFilters"
                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
@@ -169,7 +169,7 @@ function submitNew() {
           </select>
         </div>
         <div class="flex-1 min-w-[200px]">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Search</label>
+          <label class="app-label">Search</label>
           <div class="relative">
             <MagnifyingGlassIcon class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input v-model="search" @input="currentPage = 1" type="text" placeholder="Student name…"
@@ -182,12 +182,12 @@ function submitNew() {
       <AppTable :is-empty="!displayed.length" :skeleton-cols="7">
         <template #head>
           <tr>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Student</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Grade</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Hall</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Province</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Filed</th>
-            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Grade</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hall</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Province</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Filed</th>
+            <th class="text-left px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>
@@ -248,9 +248,9 @@ function submitNew() {
     <AppModal :show="showNew" title="New Application" size="lg" @close="showNew = false">
         <!-- Student search -->
         <div class="relative">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Student <span class="text-danger-500">*</span></label>
+          <label class="app-label">Student <span class="text-danger-500">*</span></label>
           <input v-model="studentQuery" type="text" placeholder="Search by name or PISAY ID…"
-                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                 class="app-input" />
           <ul v-if="studentResults.length" class="absolute z-10 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto text-sm">
             <li v-for="s in studentResults" :key="s.id"
                 @click="selectStudent(s)"
@@ -264,9 +264,9 @@ function submitNew() {
         <div class="grid grid-cols-2 gap-3">
           <!-- School Year -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">School Year <span class="text-danger-500">*</span></label>
+            <label class="app-label">School Year <span class="text-danger-500">*</span></label>
             <select v-model="newForm.school_year_id"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    class="app-input">
               <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">
                 SY {{ sy.name }}{{ sy.is_current ? ' (Current)' : '' }}
               </option>
@@ -275,16 +275,16 @@ function submitNew() {
 
           <!-- Grade Level -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Grade Level</label>
+            <label class="app-label">Grade Level</label>
             <input v-model="newForm.grade_level" type="text" placeholder="e.g. Grade 7"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
 
           <!-- Preferred Hall -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Preferred Hall <span class="text-danger-500">*</span></label>
+            <label class="app-label">Preferred Hall <span class="text-danger-500">*</span></label>
             <select v-model="newForm.preferred_hall"
-                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    class="app-input">
               <option value="BRH">BRH — Boys</option>
               <option value="GRH">GRH — Girls</option>
             </select>
@@ -292,23 +292,23 @@ function submitNew() {
 
           <!-- Home Province -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Home Province</label>
+            <label class="app-label">Home Province</label>
             <input v-model="newForm.home_province" type="text" placeholder="e.g. Agusan del Norte"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
 
           <!-- Distance -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Distance (km)</label>
+            <label class="app-label">Distance (km)</label>
             <input v-model.number="newForm.estimated_distance_km" type="number" min="0" placeholder="e.g. 120"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
 
           <!-- Scholarship Category -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Scholarship Category</label>
+            <label class="app-label">Scholarship Category</label>
             <input v-model="newForm.scholarship_category" type="text" placeholder="e.g. Full Merit"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
         </div>
 
@@ -316,20 +316,20 @@ function submitNew() {
         <div class="border border-slate-100 rounded-xl p-4 space-y-3 bg-slate-50">
           <p class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Foster Parent Information</p>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Full Name</label>
+            <label class="app-label">Full Name</label>
             <input v-model="newForm.foster_parent_name" type="text" placeholder="Last Name, First Name"
-                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                   class="app-input" />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Contact Number</label>
+              <label class="app-label">Contact Number</label>
               <input v-model="newForm.foster_parent_contact" type="text" placeholder="09XXXXXXXXX"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Address</label>
+              <label class="app-label">Address</label>
               <input v-model="newForm.foster_parent_address" type="text" placeholder="Complete address"
-                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                     class="app-input" />
             </div>
           </div>
         </div>

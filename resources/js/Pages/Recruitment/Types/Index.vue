@@ -131,7 +131,7 @@ function statusColor(isActive) {
 <template>
   <Head title="Recruitment Type Configuration" />
   <AdminLayout title="Recruitment Types">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Recruitment Type Configuration" subtitle="Configure recruitment types, criteria, and onboarding requirements" />
 
@@ -150,7 +150,7 @@ function statusColor(isActive) {
                :class="selectedType?.id === type.id ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-100 hover:border-slate-200'">
             <div class="flex items-start justify-between">
               <div>
-                <h3 class="font-semibold text-slate-800 text-sm">{{ type.name }}</h3>
+                <h3 class="font-heading font-semibold text-slate-900 text-sm">{{ type.name }}</h3>
                 <p v-if="type.description" class="text-xs text-slate-400 mt-0.5 line-clamp-2">{{ type.description }}</p>
               </div>
               <AppBadge :color="statusColor(type.is_active)">{{ type.is_active ? 'Active' : 'Inactive' }}</AppBadge>
@@ -186,20 +186,20 @@ function statusColor(isActive) {
 
         <!-- ── Right: Detail Panel ────────────────────────────────────────── -->
         <div class="lg:col-span-2">
-          <div v-if="!selectedType" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-12 text-center text-slate-400 text-sm">
+          <div v-if="!selectedType" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-12 text-center text-slate-400 text-sm">
             Select a recruitment type on the left to configure it.
           </div>
 
           <!-- Settings Panel -->
-          <div v-else-if="activePanel === 'flags'" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+          <div v-else-if="activePanel === 'flags'" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
             <div class="px-5 py-4 border-b border-slate-100">
-              <h2 class="text-sm font-semibold text-slate-800">{{ selectedType.name }} — Settings</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">{{ selectedType.name }} — Settings</h2>
             </div>
             <div class="p-5 space-y-4">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+                <label class="app-label">Description</label>
                 <textarea v-model="flagForm.description" rows="2"
-                  class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"></textarea>
+                  class="app-input placeholder-slate-400"></textarea>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -221,9 +221,9 @@ function statusColor(isActive) {
           </div>
 
           <!-- Criteria Panel -->
-          <div v-else-if="activePanel === 'criteria'" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+          <div v-else-if="activePanel === 'criteria'" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h2 class="text-sm font-semibold text-slate-800">{{ selectedType.name }} — Evaluation Criteria</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">{{ selectedType.name }} — Evaluation Criteria</h2>
               <span class="text-sm font-semibold" :class="weightColor">
                 Total: {{ totalWeight.toFixed(2) }}%
                 <span v-if="totalWeight > 100.01" class="text-xs"> (exceeds 100!)</span>
@@ -249,22 +249,22 @@ function statusColor(isActive) {
                 <h3 class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide">Add Criterion</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Name *</label>
+                    <label class="app-label">Name *</label>
                     <input v-model="criteriaForm.name" type="text" placeholder="e.g. Education"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                      class="app-input placeholder-slate-400" />
                     <p v-if="criteriaErrors.name" class="text-danger-500 text-xs mt-1">{{ criteriaErrors.name }}</p>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Weight % *</label>
+                    <label class="app-label">Weight % *</label>
                     <input v-model="criteriaForm.weight_percentage" type="number" min="0.01" max="100" step="0.01"
                       :placeholder="`Remaining: ${(100 - totalWeight).toFixed(2)}%`"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                      class="app-input placeholder-slate-400" />
                     <p v-if="criteriaErrors.weight_percentage" class="text-danger-500 text-xs mt-1">{{ criteriaErrors.weight_percentage }}</p>
                   </div>
                   <div class="sm:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Scoring Guide</label>
+                    <label class="app-label">Scoring Guide</label>
                     <input v-model="criteriaForm.scoring_guide" type="text" placeholder="Brief rubric or description"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                      class="app-input placeholder-slate-400" />
                   </div>
                 </div>
                 <div class="flex justify-end mt-3">
@@ -275,9 +275,9 @@ function statusColor(isActive) {
           </div>
 
           <!-- Onboarding Panel -->
-          <div v-else-if="activePanel === 'onboarding'" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+          <div v-else-if="activePanel === 'onboarding'" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
             <div class="px-5 py-4 border-b border-slate-100">
-              <h2 class="text-sm font-semibold text-slate-800">{{ selectedType.name }} — Onboarding Requirements</h2>
+              <h2 class="font-heading text-sm font-semibold text-slate-900">{{ selectedType.name }} — Onboarding Requirements</h2>
             </div>
             <div class="p-5 space-y-4">
               <!-- Existing -->
@@ -301,20 +301,20 @@ function statusColor(isActive) {
                 <h3 class="text-xs font-semibold text-slate-600 mb-3 uppercase tracking-wide">Add Requirement</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div class="sm:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Requirement Name *</label>
+                    <label class="app-label">Requirement Name *</label>
                     <input v-model="reqForm.requirement_name" type="text" placeholder="e.g. NBI Clearance"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                      class="app-input placeholder-slate-400" />
                     <p v-if="reqErrors.requirement_name" class="text-danger-500 text-xs mt-1">{{ reqErrors.requirement_name }}</p>
                   </div>
                   <div class="sm:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+                    <label class="app-label">Description</label>
                     <input v-model="reqForm.description" type="text" placeholder="Optional additional notes"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                      class="app-input placeholder-slate-400" />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Sort Order</label>
+                    <label class="app-label">Sort Order</label>
                     <input v-model="reqForm.sort_order" type="number" min="0"
-                      class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+                      class="app-input" />
                   </div>
                   <div class="flex items-center gap-2 mt-4">
                     <input type="checkbox" v-model="reqForm.is_required" id="is_required"

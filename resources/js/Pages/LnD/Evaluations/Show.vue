@@ -266,9 +266,9 @@ const setScore = (formObj, field, val) => { formObj[field] = val }
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Feedback / Comments</label>
+            <label class="app-label">Feedback / Comments</label>
             <textarea v-model="l1Form.reaction_feedback" rows="3"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+              class="app-input placeholder-slate-400 resize-none" />
           </div>
           <div class="flex justify-end">
             <AppButton :loading="l1Saving" @click="saveL1">Save Level 1</AppButton>
@@ -310,9 +310,9 @@ const setScore = (formObj, field, val) => { formObj[field] = val }
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Feedback / Comments</label>
+            <label class="app-label">Feedback / Comments</label>
             <textarea v-model="l2Form.learning_feedback" rows="3"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+              class="app-input placeholder-slate-400 resize-none" />
           </div>
           <div class="flex justify-end">
             <AppButton :loading="l2Saving" @click="saveL2">Save Level 2</AppButton>
@@ -355,18 +355,18 @@ const setScore = (formObj, field, val) => { formObj[field] = val }
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Assessment Date <span class="text-danger-600">*</span></label>
+              <label class="app-label">Assessment Date <span class="text-danger-600">*</span></label>
               <input v-model="l3Form.behavior_assessed_date" type="date"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
               <div v-if="evaluation.behavior_assessed_by" class="mt-1 text-xs text-slate-400">
                 Assessed by: {{ evaluation.behavior_assessor?.name }}
               </div>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Feedback / Comments</label>
+            <label class="app-label">Feedback / Comments</label>
             <textarea v-model="l3Form.behavior_feedback" rows="3"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+              class="app-input placeholder-slate-400 resize-none" />
           </div>
           <div class="flex justify-end">
             <AppButton :loading="l3Saving" @click="saveL3">Save Level 3</AppButton>
@@ -409,18 +409,18 @@ const setScore = (formObj, field, val) => { formObj[field] = val }
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Assessment Date <span class="text-danger-600">*</span></label>
+              <label class="app-label">Assessment Date <span class="text-danger-600">*</span></label>
               <input v-model="l4Form.results_assessed_date" type="date"
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="app-input" />
               <div v-if="evaluation.results_assessed_by" class="mt-1 text-xs text-slate-400">
                 Assessed by: {{ evaluation.results_assessor?.name }}
               </div>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Feedback / Comments</label>
+            <label class="app-label">Feedback / Comments</label>
             <textarea v-model="l4Form.results_feedback" rows="3"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+              class="app-input placeholder-slate-400 resize-none" />
           </div>
           <div class="flex justify-end">
             <AppButton :loading="l4Saving" @click="saveL4">Save Level 4</AppButton>
@@ -432,14 +432,14 @@ const setScore = (formObj, field, val) => { formObj[field] = val }
       <AppCard title="General Feedback & Recommendations">
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Overall Feedback</label>
+            <label class="app-label">Overall Feedback</label>
             <textarea v-model="fbForm.feedback" rows="3"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+              class="app-input placeholder-slate-400 resize-none" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Recommendations</label>
+            <label class="app-label">Recommendations</label>
             <textarea v-model="fbForm.recommendations" rows="3"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+              class="app-input placeholder-slate-400 resize-none" />
           </div>
           <div class="flex justify-end">
             <AppButton :loading="fbSaving" @click="saveFeedback">Save Feedback</AppButton>

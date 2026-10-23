@@ -23,7 +23,7 @@ function initialsFor(course) {
 <template>
   <Head title="Learn — My Courses" />
   <AdminLayout title="Learn">
-    <div class="max-w-5xl mx-auto py-6 px-4">
+    <div class="max-w-5xl mx-auto">
       <AppPageHeader title="My Courses" subtitle="Courses appear automatically once you have a teaching load for the current school year." />
 
       <EmptyState v-if="courses.length === 0" :icon="BookOpenIcon" title="No courses yet" subtitle="Courses appear automatically once you have a teaching load for the current school year." />

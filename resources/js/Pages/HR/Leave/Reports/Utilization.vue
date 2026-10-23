@@ -73,27 +73,27 @@ const balanceColor = (bal) => {
 <template>
   <Head title="Leave Utilization Report" />
   <AdminLayout title="Leave Utilization Report">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Leave Utilization Report" :subtitle="`Per-employee leave balance and usage rate for ${year}.`" />
 
       <!-- Filters -->
       <AppFilterBar>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Year</label>
+          <label class="app-label">Year</label>
           <select v-model="f.year" class="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Category</label>
+          <label class="app-label">Category</label>
           <select v-model="f.emp_category" class="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
             <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Leave Type</label>
+          <label class="app-label">Leave Type</label>
           <select v-model="f.leave_type_id" class="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="">All</option>
             <option v-for="lt in leaveTypes" :key="lt.id" :value="lt.id">{{ lt.code }} — {{ lt.name }}</option>
@@ -107,7 +107,7 @@ const balanceColor = (bal) => {
       <!-- Aggregate summary cards -->
       <div v-if="aggregates.length" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AppCard v-for="agg in aggregates" :key="agg.leave_type_id">
-          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{{ agg.leave_type?.code }} — {{ agg.leave_type?.name }}</p>
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{{ agg.leave_type?.code }} — {{ agg.leave_type?.name }}</p>
           <p class="text-xs text-slate-400 mt-0.5">{{ agg.employee_count }} employee(s)</p>
           <div class="mt-3 space-y-1.5 text-xs">
             <div class="flex justify-between">
@@ -148,14 +148,14 @@ const balanceColor = (bal) => {
         <AppTable :is-empty="!creditData.length" :skeleton-cols="9" :card="false">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Leave Type</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Earned</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Carried Over</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Used</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Balance</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider w-32">Utilization</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Leave Type</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Earned</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Carried Over</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Used</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Balance</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-32">Utilization</th>
               <th class="px-4 py-3"></th>
             </tr>
           </template>

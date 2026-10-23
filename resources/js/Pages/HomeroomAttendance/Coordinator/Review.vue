@@ -58,7 +58,7 @@ const statusColor = { submitted: 'amber', approved: 'green' }
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
       <table class="min-w-full text-sm">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Section</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Month</th>
@@ -90,11 +90,11 @@ const statusColor = { submitted: 'amber', approved: 'green' }
 
     <AppModal :show="showModal" @close="showModal = false" :title="mode === 'approve' ? 'Approve Report' : 'Return Report to Adviser'">
       <div class="space-y-3">
-        <label class="block text-xs font-medium text-slate-600 mb-1">
+        <label class="app-label">
           Remarks {{ mode === 'return' ? '(required)' : '(optional)' }}
         </label>
         <textarea v-model="remarks" rows="3"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          class="app-input"></textarea>
       </div>
       <template #footer>
         <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>

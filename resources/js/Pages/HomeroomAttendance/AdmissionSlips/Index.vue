@@ -322,9 +322,9 @@ function formatDate(d) {
             <span :class="record.infraction_type === 'cutting_suspected' ? 'text-slate-400' : ''">
               {{ record.infraction_type_label }}
             </span>
-            <span v-if="record.infraction_type === 'cut_class'" class="ml-1 text-[10px] text-orange-500 normal-case">(marked by subject teacher)</span>
-            <span v-else-if="record.infraction_type === 'cutting_suspected'" class="ml-1 text-[10px] text-slate-400 normal-case">(detected — subject absent, homeroom present)</span>
-            <span v-else-if="record.type === 'subject_only'" class="ml-1 text-[10px] text-slate-400 normal-case">(marked by subject teacher, no homeroom record)</span>
+            <span v-if="record.infraction_type === 'cut_class'" class="ml-1 text-[11px] text-orange-500 normal-case">(marked by subject teacher)</span>
+            <span v-else-if="record.infraction_type === 'cutting_suspected'" class="ml-1 text-[11px] text-slate-400 normal-case">(detected — subject absent, homeroom present)</span>
+            <span v-else-if="record.type === 'subject_only'" class="ml-1 text-[11px] text-slate-400 normal-case">(marked by subject teacher, no homeroom record)</span>
           </td>
           <td class="px-4 py-2 text-slate-500 text-xs">{{ record.subjects?.length ? record.subjects.join(', ') : '—' }}</td>
           <td class="px-4 py-2 text-right">
@@ -384,14 +384,14 @@ function formatDate(d) {
           <span class="font-medium">{{ active.student_name }}</span> — {{ formatDate(active.date) }} ({{ active.infraction_type_label }})
         </p>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Determination</label>
+          <label class="app-label">Determination</label>
           <div class="flex gap-4 text-sm">
             <label class="flex items-center gap-1.5"><input type="radio" value="excused" v-model="excusedStatus" /> Excused</label>
             <label class="flex items-center gap-1.5"><input type="radio" value="unexcused" v-model="excusedStatus" /> Unexcused</label>
           </div>
         <div v-if="excusedStatus === 'unexcused'">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Reason for Unexcused <span class="text-red-500">*</span></label>
-          <select v-model="unexcusedReason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <label class="app-label">Reason for Unexcused <span class="text-red-500">*</span></label>
+          <select v-model="unexcusedReason" class="app-input">
             <option value="" disabled>Select a reason</option>
             <option value="late_filing">Late Filing</option>
             <option value="no_attachment">No Attachment</option>
@@ -399,18 +399,18 @@ function formatDate(d) {
             <option value="others">Others</option>
           </select>
           <input v-if="unexcusedReason === 'others'" type="text" v-model="unexcusedReasonOther" maxlength="255" placeholder="Specify the reason"
-            class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input mt-2" />
         </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Number of {{ active.offense_unit_label }}</label>
+            <label class="app-label">Number of {{ active.offense_unit_label }}</label>
             <input type="number" min="1" v-model="offenseCount"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Attachment</label>
-            <select v-model="attachmentType" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <label class="app-label">Attachment</label>
+            <select v-model="attachmentType" class="app-input">
               <option value="">None</option>
               <option value="medical_certificate">Medical Certificate</option>
               <option value="parent_letter">Letter from parent/guardian</option>
@@ -419,23 +419,23 @@ function formatDate(d) {
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Inclusive Start Date</label>
+            <label class="app-label">Inclusive Start Date</label>
             <input type="date" v-model="inclusiveStart"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Inclusive End Date</label>
+            <label class="app-label">Inclusive End Date</label>
             <input type="date" v-model="inclusiveEnd"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Reason</label>
+          <label class="app-label">Reason</label>
           <input type="text" v-model="reason" placeholder="e.g. EA - DSPC Training & Competition"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Supporting Document (optional)</label>
+          <label class="app-label">Supporting Document (optional)</label>
           <input type="file" accept="image/*,application/pdf" @change="onFileChange"
             class="text-sm text-slate-600" />
           <p v-if="documentName" class="text-xs text-slate-400 mt-1">{{ documentName }}</p>
@@ -477,7 +477,7 @@ function formatDate(d) {
                 </div>
               </div>
               <div v-if="!u.resolved && u.status === 'unexcused'" class="mt-2">
-                <select v-model="u.reason" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <select v-model="u.reason" class="app-input">
                   <option value="" disabled>Reason for Unexcused (required)</option>
                   <option value="late_filing">Late Filing</option>
                   <option value="no_attachment">No Attachment</option>
@@ -485,11 +485,11 @@ function formatDate(d) {
                   <option value="others">Others</option>
                 </select>
                 <input v-if="u.reason === 'others'" type="text" v-model="u.other" maxlength="255" placeholder="Specify the reason"
-                  class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  class="app-input mt-2" />
               </div>
               <div v-else-if="!u.resolved && u.status === 'rejected'" class="mt-2">
                 <input type="text" v-model="u.note" maxlength="255" placeholder="Why this date is not approved (shown to the student)"
-                  class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  class="app-input" />
               </div>
             </div>
           </div>
@@ -497,23 +497,23 @@ function formatDate(d) {
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Attachment type</label>
-            <select v-model="reviewAttachment" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <label class="app-label">Attachment type</label>
+            <select v-model="reviewAttachment" class="app-input">
               <option value="">None</option>
               <option value="medical_certificate">Medical Certificate</option>
               <option value="parent_letter">Letter from parent/guardian</option>
             </select>
           </div>
           <div v-if="openUnits.length === 1 && openUnits[0].days === 1">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Count (optional, e.g. minutes late)</label>
+            <label class="app-label">Count (optional, e.g. minutes late)</label>
             <input type="number" min="1" v-model="reviewOffense"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              class="app-input" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Note to student (required to reject the whole request)</label>
+          <label class="app-label">Note to student (required to reject the whole request)</label>
           <input type="text" v-model="reviewNote" maxlength="255"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            class="app-input" />
         </div>
       </div>
       <template #footer>

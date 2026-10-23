@@ -45,7 +45,7 @@ defineExpose({ append })
     <label v-for="f in fields" :key="f.key" class="block text-sm">
       <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ f.label }}</span>
       <textarea v-model="values[f.key]" :rows="f.rows || 2" maxlength="4000" :disabled="!editable"
-        class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-600"
+        class="app-input mt-1 disabled:bg-slate-50 disabled:text-slate-600"
         @input="changed" />
     </label>
     <div v-if="editable" class="flex items-center justify-between text-xs">

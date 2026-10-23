@@ -367,7 +367,7 @@ async function saveSettings() {
           <span class="text-xs text-slate-400">Maturity:</span>
           <div v-for="level in [1, 2, 3, 4, 5]" :key="level" class="flex flex-col items-center">
             <span class="text-sm font-semibold text-slate-700">{{ summary.maturity?.[level] ?? 0 }}</span>
-            <span class="text-[10px] text-slate-400">L{{ level }}</span>
+            <span class="text-[11px] text-slate-400">L{{ level }}</span>
           </div>
         </div>
       </div>
@@ -379,7 +379,7 @@ async function saveSettings() {
       <template #header>
         <div class="flex items-center gap-2">
           <LinkIcon class="h-4 w-4 text-slate-500" />
-          <h2 class="text-sm font-semibold text-slate-700">External Integrations</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">External Integrations</h2>
         </div>
       </template>
 
@@ -470,14 +470,14 @@ async function saveSettings() {
           <span class="ml-1.5 text-xs text-slate-500">
             {{ maturityLabels[mod.maturity]?.label ?? ('L' + mod.maturity) }}
           </span>
-          <span v-if="mod.maturity_overall !== null" class="ml-auto rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600">
+          <span v-if="mod.maturity_overall !== null" class="ml-auto rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">
             {{ mod.maturity_overall }}% scored
           </span>
         </div>
 
         <!-- Ping sparkline (last 7 health checks) -->
         <div v-if="mod.recent_pings?.length" class="mb-3 flex items-center gap-1">
-          <span class="text-[10px] text-slate-400 mr-0.5">7d:</span>
+          <span class="text-[11px] text-slate-400 mr-0.5">7d:</span>
           <span
             v-for="(ping, i) in mod.recent_pings"
             :key="i"
@@ -512,7 +512,7 @@ async function saveSettings() {
           <span
             v-for="dep in mod.dependencies"
             :key="dep"
-            class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500"
+            class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500"
           >{{ dep }}</span>
         </div>
 
@@ -596,14 +596,14 @@ async function saveSettings() {
                       class="h-2 w-2 flex-shrink-0 rounded-full"
                       :class="statusDotClass(metric.status)"
                     />
-                    <span v-else class="text-[10px] text-slate-300 font-medium">STUB</span>
+                    <span v-else class="text-[11px] text-slate-300 font-medium">STUB</span>
                   </div>
                   <template v-if="metric.real">
                     <p class="text-sm font-bold text-slate-800">
                       {{ metric.value !== null && metric.value !== undefined ? metric.value : '—' }}
                       <span v-if="metric.unit" class="text-xs font-normal text-slate-400"> {{ metric.unit }}</span>
                     </p>
-                    <p v-if="metric.note" class="mt-0.5 text-[10px] text-slate-400">{{ metric.note }}</p>
+                    <p v-if="metric.note" class="mt-0.5 text-[11px] text-slate-400">{{ metric.note }}</p>
                   </template>
                   <p v-else class="text-xs text-slate-400 italic leading-snug">{{ metric.stub_message }}</p>
                 </div>
@@ -647,26 +647,26 @@ async function saveSettings() {
               <div class="rounded-lg bg-indigo-50 p-3 text-center">
                 <p class="text-xs text-indigo-500">DAU</p>
                 <p class="text-xl font-bold text-indigo-700">{{ formatNumber(metricData.metrics.usage.dau.value) }}</p>
-                <p class="text-[10px] text-indigo-400">today</p>
+                <p class="text-[11px] text-indigo-400">today</p>
               </div>
               <div class="rounded-lg bg-indigo-50 p-3 text-center">
                 <p class="text-xs text-indigo-500">WAU</p>
                 <p class="text-xl font-bold text-indigo-700">{{ formatNumber(metricData.metrics.usage.wau.value) }}</p>
-                <p class="text-[10px] text-indigo-400">7 days</p>
+                <p class="text-[11px] text-indigo-400">7 days</p>
               </div>
               <div class="rounded-lg bg-indigo-50 p-3 text-center">
                 <p class="text-xs text-indigo-500">MAU</p>
                 <p class="text-xl font-bold text-indigo-700">{{ formatNumber(metricData.metrics.usage.mau.value) }}</p>
-                <p class="text-[10px] text-indigo-400">30 days</p>
+                <p class="text-[11px] text-indigo-400">30 days</p>
               </div>
               <div class="rounded-lg bg-slate-50 p-3 text-center">
                 <p class="text-xs text-slate-500">Records (7d)</p>
                 <p class="text-xl font-bold text-slate-700">{{ formatNumber(metricData.metrics.usage.transactions_7d.value) }}</p>
-                <p class="text-[10px] text-slate-400">module table</p>
+                <p class="text-[11px] text-slate-400">module table</p>
               </div>
             </div>
 
-            <p class="mb-3 text-[10px] text-slate-400">
+            <p class="mb-3 text-[11px] text-slate-400">
               Active Users (DAU/WAU/MAU) are system-wide across all modules — module-specific attribution requires activity middleware.
             </p>
 
@@ -676,7 +676,7 @@ async function saveSettings() {
               <div class="h-20 w-full rounded-lg bg-slate-50 p-2">
                 <Bar :data="peakChartData" :options="peakChartOptions" />
               </div>
-              <div class="mt-1 flex justify-between text-[10px] text-slate-400">
+              <div class="mt-1 flex justify-between text-[11px] text-slate-400">
                 <span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span>
               </div>
             </div>
@@ -712,13 +712,13 @@ async function saveSettings() {
                     :key="cfg.label"
                     class="flex items-center justify-between gap-1"
                   >
-                    <p class="text-[10px] text-slate-400 truncate">{{ cfg.label }}</p>
+                    <p class="text-[11px] text-slate-400 truncate">{{ cfg.label }}</p>
                     <a
                       v-if="cfg.route_name && safeRoute(cfg.route_name)"
                       :href="safeRoute(cfg.route_name)"
                       target="_blank"
                       @click.stop
-                      class="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-medium text-indigo-500 hover:text-indigo-700"
+                      class="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-indigo-500 hover:text-indigo-700"
                     >
                       View <ArrowRightIcon class="h-2.5 w-2.5" />
                     </a>
@@ -732,13 +732,13 @@ async function saveSettings() {
                   class="text-2xl font-bold"
                   :class="metricData.metrics.operational.queue_backlog.value > 0 ? 'text-warning-600' : 'text-slate-800'"
                 >{{ formatNumber(metricData.metrics.operational.queue_backlog.value) }}</p>
-                <p class="text-[10px] text-slate-400">jobs pending</p>
+                <p class="text-[11px] text-slate-400">jobs pending</p>
               </div>
 
               <div class="rounded-lg bg-slate-50 p-3">
                 <p class="mb-1 text-xs font-medium text-slate-500">Notifs Sent (7d)</p>
                 <p class="text-2xl font-bold text-slate-800">{{ formatNumber(metricData.metrics.operational.notifications_sent_7d.value) }}</p>
-                <p class="text-[10px] text-slate-400">system-wide</p>
+                <p class="text-[11px] text-slate-400">system-wide</p>
               </div>
 
               <div class="rounded-lg bg-slate-50 p-3">
@@ -747,14 +747,14 @@ async function saveSettings() {
                   class="text-2xl font-bold"
                   :class="metricData.metrics.operational.notifications_unread.value > 0 ? 'text-warning-600' : 'text-slate-800'"
                 >{{ formatNumber(metricData.metrics.operational.notifications_unread.value) }}</p>
-                <p class="text-[10px] text-slate-400">system-wide</p>
+                <p class="text-[11px] text-slate-400">system-wide</p>
               </div>
             </div>
 
             <!-- SLA Compliance (real when sla_hours configured) -->
             <div
               v-if="metricData.metrics.operational.sla_compliance.real"
-              class="mb-4 rounded-lg border border-slate-200 bg-white p-3"
+              class="mb-4 rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm"
             >
               <div class="flex items-center justify-between gap-2">
                 <p class="text-xs font-medium text-slate-600">SLA Compliance</p>
@@ -774,8 +774,8 @@ async function saveSettings() {
                   >{{ metricData.metrics.operational.sla_compliance.value !== null ? metricData.metrics.operational.sla_compliance.value + '%' : '—' }}</span>
                 </div>
               </div>
-              <p class="text-[10px] text-slate-400">{{ metricData.metrics.operational.sla_compliance.unit }}</p>
-              <p v-if="metricData.metrics.operational.sla_compliance.note" class="mt-0.5 text-[10px] text-slate-500">
+              <p class="text-[11px] text-slate-400">{{ metricData.metrics.operational.sla_compliance.unit }}</p>
+              <p v-if="metricData.metrics.operational.sla_compliance.note" class="mt-0.5 text-[11px] text-slate-500">
                 {{ metricData.metrics.operational.sla_compliance.note }}
               </p>
             </div>
@@ -803,7 +803,7 @@ async function saveSettings() {
                     v-model="settingsForm.version"
                     type="text"
                     placeholder="1.0.0"
-                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    class="app-input"
                   />
                 </div>
                 <div>
@@ -814,14 +814,14 @@ async function saveSettings() {
                     min="1"
                     max="8760"
                     placeholder="e.g. 24"
-                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    class="app-input"
                   />
                 </div>
                 <div>
                   <label class="mb-1 block text-xs font-medium text-slate-600">Owner</label>
                   <select
                     v-model="settingsForm.owner_id"
-                    class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    class="app-input"
                   >
                     <option :value="null">Not assigned</option>
                     <option
@@ -838,7 +838,7 @@ async function saveSettings() {
                   v-model="settingsForm.notes"
                   rows="2"
                   placeholder="Admin notes about this module…"
-                  class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                  class="app-input resize-none"
                 />
               </div>
               <div class="mt-3 flex justify-end">
@@ -932,7 +932,7 @@ async function saveSettings() {
                       class="mt-2.5 w-full rounded border border-slate-200 px-2.5 py-1.5 text-xs resize-none focus:outline-none focus:ring-1 focus:ring-indigo-400"
                     />
                     <div class="mt-2 flex items-center justify-between">
-                      <p v-if="dimensionScoredAt(dimKey)" class="text-[10px] text-slate-400">
+                      <p v-if="dimensionScoredAt(dimKey)" class="text-[11px] text-slate-400">
                         Last scored {{ dimensionScoredAt(dimKey) }}
                         <template v-if="dimensionScoredBy(dimKey)">by {{ dimensionScoredBy(dimKey) }}</template>
                       </p>

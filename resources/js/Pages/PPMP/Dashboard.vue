@@ -48,7 +48,7 @@ const { values: kpiValues } = useCountUp(() => [totalPpmps.value, approvedCount.
 <template>
     <Head title="PPMP Dashboard" />
     <AdminLayout title="PPMP Dashboard">
-        <div class="space-y-5">
+        <div class="space-y-6">
             <AppPageHeader hero class="dash-section" style="--stagger: 0" title="Procurement Planning Overview">
                 <template #actions>
                     <select v-model="selectedYear" @change="changeYear"
@@ -61,20 +61,20 @@ const { values: kpiValues } = useCountUp(() => [totalPpmps.value, approvedCount.
             <!-- Summary cards -->
             <div class="dash-section grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" style="--stagger: 1">
                 <AppCard>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total PPMPs</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total PPMPs</p>
                     <p class="text-2xl font-bold text-slate-800 mt-1 tabular-nums">{{ kpiValues[0] ?? totalPpmps }}</p>
                 </AppCard>
                 <AppCard>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Budget (Approved)</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Budget (Approved)</p>
                     <p class="text-2xl font-bold text-indigo-700 mt-1">₱{{ formatPeso(metrics.budget_by_category?.grand_total) }}</p>
                 </AppCard>
                 <AppCard>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Submission Rate</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Submission Rate</p>
                     <p class="text-2xl font-bold text-slate-800 mt-1">{{ metrics.submission_rate?.rate_percent || 0 }}%</p>
                     <p class="text-xs text-slate-500">{{ metrics.submission_rate?.submitted_units || 0 }} / {{ metrics.submission_rate?.total_units || 0 }} units</p>
                 </AppCard>
                 <AppCard>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Approved</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Approved</p>
                     <p class="text-2xl font-bold text-success-700 mt-1 tabular-nums">{{ kpiValues[1] ?? approvedCount }}</p>
                 </AppCard>
             </div>
@@ -105,14 +105,14 @@ const { values: kpiValues } = useCountUp(() => [totalPpmps.value, approvedCount.
 
             <!-- Unit compliance table -->
             <div class="dash-section" style="--stagger: 3">
-            <h3 class="text-sm font-semibold text-slate-700 mb-3">Unit Compliance</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900 mb-3">Unit Compliance</h3>
             <AppTable :is-empty="!metrics.unit_compliance?.length">
                 <template #head>
                     <tr>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Division / Office</th>
-                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">PPMP Status</th>
-                        <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Budget</th>
-                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Submitted</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Division / Office</th>
+                        <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">PPMP Status</th>
+                        <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Budget</th>
+                        <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Submitted</th>
                     </tr>
                 </template>
 

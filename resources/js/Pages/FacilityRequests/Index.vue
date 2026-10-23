@@ -505,7 +505,7 @@ const bookingsForDate = (dt) => {
 <template>
   <Head title="Facility Requests" />
   <AdminLayout title="Facility Requests">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Facility Requests" subtitle="Manage facility and venue booking requests">
         <template #actions>
@@ -526,7 +526,7 @@ const bookingsForDate = (dt) => {
             type="text"
             placeholder="Search facility requests…"
             @keydown.enter.prevent="applyFilters"
-            class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
+            class="app-input placeholder-slate-400"
           />
           <span v-if="isLoading" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">Searching…</span>
         </div>
@@ -540,15 +540,15 @@ const bookingsForDate = (dt) => {
       <AppTable :is-empty="filteredRequests.length === 0" :skeleton-cols="emptyColspan">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Requestor</th>
-            <th v-if="!hasAnyRole('Staff','Faculty','GSU Head','Administrator','DivisionChief')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Unit</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Activity</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date(s)</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Time(s)</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Venue</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
+            <th v-if="!hasAnyRole('Staff','Faculty','GSU Head','Administrator','DivisionChief')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Unit</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Activity</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date(s)</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Time(s)</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Venue</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 
@@ -681,7 +681,7 @@ const bookingsForDate = (dt) => {
             <div class="border border-slate-100 rounded-lg p-1.5 min-h-[72px] bg-white">
               <div class="text-xs text-slate-500 mb-1">{{ d ? d.getDate() : '' }}</div>
               <div class="space-y-0.5 text-xs">
-                <div v-if="d" v-for="b in bookingsForDate(d)" :key="b.id" class="bg-indigo-50 text-indigo-700 p-1 rounded text-[10px]">
+                <div v-if="d" v-for="b in bookingsForDate(d)" :key="b.id" class="bg-indigo-50 text-indigo-700 p-1 rounded text-[11px]">
                   <div class="font-medium truncate">{{ b.facility_name ?? '—' }}</div>
                   <div class="text-indigo-500">{{ b.start_time ?? '—' }} — {{ b.end_time ?? '—' }}</div>
                 </div>
@@ -704,12 +704,12 @@ const bookingsForDate = (dt) => {
       >
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Activity</label>
+            <label class="app-label">Activity</label>
             <input v-model="form.activity" @input="validateField('activity')" type="text" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.activity ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" />
             <p v-if="fieldErrors.activity" class="mt-1 text-xs text-red-600">{{ fieldErrors.activity }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Purpose</label>
+            <label class="app-label">Purpose</label>
             <input v-model="form.purpose" @input="validateField('purpose')" type="text" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.purpose ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" />
             <p v-if="fieldErrors.purpose" class="mt-1 text-xs text-red-600">{{ fieldErrors.purpose }}</p>
           </div>
@@ -725,8 +725,8 @@ const bookingsForDate = (dt) => {
         </div>
 
         <div v-if="form.requires_it_assistance" class="mt-3">
-          <label class="block text-xs font-medium text-slate-600 mb-1">Assign IT Personnel</label>
-          <select v-model="form.assigned_mis_user" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+          <label class="app-label">Assign IT Personnel</label>
+          <select v-model="form.assigned_mis_user" class="app-input">
             <option :value="null">-- Assign Personnel--</option>
             <option v-for="u in usersList" :key="u.id" :value="u.id">{{ u.name }} - {{ u.position ?? '' }}</option>
           </select>
@@ -734,7 +734,7 @@ const bookingsForDate = (dt) => {
 
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Nature of Activity</label>
+            <label class="app-label">Nature of Activity</label>
             <select v-model="form.nature" @change="validateField('nature')" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.nature ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']">
               <option value="">-- Select Nature --</option>
               <option value="Curricular">Curricular</option>
@@ -745,13 +745,13 @@ const bookingsForDate = (dt) => {
           </div>
 
           <div v-if="form.nature === 'Others'">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Please specify</label>
+            <label class="app-label">Please specify</label>
             <input v-model="form.nature_other" @input="validateField('nature_other')" type="text" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.nature_other ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" />
             <p v-if="fieldErrors.nature_other" class="mt-1 text-xs text-red-600">{{ fieldErrors.nature_other }}</p>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Participants (description)</label>
+            <label class="app-label">Participants (description)</label>
             <input v-model="form.participants" @input="validateField('participants')" type="text" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.participants ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" placeholder="e.g. Students, Faculty" />
             <p v-if="fieldErrors.participants" class="mt-1 text-xs text-red-600">{{ fieldErrors.participants }}</p>
           </div>
@@ -759,23 +759,23 @@ const bookingsForDate = (dt) => {
 
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Number of Male Participants</label>
-            <input v-model.number="form.male" type="number" min="0" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            <label class="app-label">Number of Male Participants</label>
+            <input v-model.number="form.male" type="number" min="0" class="app-input" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Number of Female Participants</label>
-            <input v-model.number="form.female" type="number" min="0" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
+            <label class="app-label">Number of Female Participants</label>
+            <input v-model.number="form.female" type="number" min="0" class="app-input" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Start Date</label>
+            <label class="app-label">Start Date</label>
             <input v-model="form.date_start" @change="validateField('date_start')" type="date" :min="minEventDate" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.date_start ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" />
             <p v-if="fieldErrors.date_start" class="mt-1 text-xs text-red-600">{{ fieldErrors.date_start }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">End Date</label>
+            <label class="app-label">End Date</label>
             <input v-model="form.date_end" @change="validateField('date_end')" type="date" :min="form.date_start || minEventDate" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.date_end ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" />
             <p v-if="fieldErrors.date_end" class="mt-1 text-xs text-red-600">{{ fieldErrors.date_end }}</p>
           </div>
@@ -783,12 +783,12 @@ const bookingsForDate = (dt) => {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Start Time</label>
+            <label class="app-label">Start Time</label>
             <input v-model="form.time_start" @change="validateField('time_start')" type="time" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.time_start ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" />
             <p v-if="fieldErrors.time_start" class="mt-1 text-xs text-red-600">{{ fieldErrors.time_start }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">End Time</label>
+            <label class="app-label">End Time</label>
             <input v-model="form.time_end" @change="validateField('time_end')" type="time" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.time_end ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']" />
             <p v-if="fieldErrors.time_end" class="mt-1 text-xs text-red-600">{{ fieldErrors.time_end }}</p>
           </div>
@@ -796,15 +796,15 @@ const bookingsForDate = (dt) => {
 
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Venue</label>
+            <label class="app-label">Venue</label>
             <select v-model="form.venue" multiple @change="validateField('venue')" :class="['w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500', fieldErrors.venue ? 'border-red-400' : 'border-slate-200 focus:border-indigo-400']">
               <option v-for="f in props.facilities" :key="f.id" :value="f.id">{{ f.name }}</option>
             </select>
             <p v-if="fieldErrors.venue" class="mt-1 text-xs text-red-600">{{ fieldErrors.venue }}</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Equipment Needed</label>
-            <select v-model="form.equipment" multiple @change="validateField('equipment_quantities')" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+            <label class="app-label">Equipment Needed</label>
+            <select v-model="form.equipment" multiple @change="validateField('equipment_quantities')" class="app-input">
               <option value="Chairs">Chairs</option>
               <option value="Tables">Tables</option>
               <option value="Microphone">Microphone</option>
@@ -829,8 +829,8 @@ const bookingsForDate = (dt) => {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Other Equipment (describe)</label>
-          <input v-model="form.others" type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" placeholder="e.g. podium, stage lights" />
+          <label class="app-label">Other Equipment (describe)</label>
+          <input v-model="form.others" type="text" class="app-input placeholder-slate-400" placeholder="e.g. podium, stage lights" />
         </div>
 
         <template #footer>

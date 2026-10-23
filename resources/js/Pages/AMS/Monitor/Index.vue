@@ -92,7 +92,7 @@ const maxTrendCount = computed(() => Math.max(1, ...props.trend.map(t => t.count
 <template>
   <Head title="Activity Monitoring" />
   <AdminLayout title="Activity Monitoring">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Activity Monitoring" subtitle="All activities across the system and their evaluation analytics.">
         <template #actions>
@@ -167,7 +167,7 @@ const maxTrendCount = computed(() => Math.max(1, ...props.trend.map(t => t.count
             <span class="text-xs text-slate-500 font-medium">{{ t.count }}</span>
             <div class="w-full bg-indigo-500 rounded-t"
                  :style="{ height: Math.max(4, (t.count / maxTrendCount) * 100) + '%' }" />
-            <span class="text-[10px] text-slate-400">{{ formatTrendMonth(t.month) }}</span>
+            <span class="text-[11px] text-slate-400">{{ formatTrendMonth(t.month) }}</span>
           </div>
         </div>
       </AppCard>
@@ -196,12 +196,12 @@ const maxTrendCount = computed(() => Math.max(1, ...props.trend.map(t => t.count
       <AppTable :is-empty="!filtered.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Title</th>
-            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Type</th>
-            <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Dates</th>
-            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Participants</th>
-            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Evaluation Completion</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-3 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Dates</th>
+            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Participants</th>
+            <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Evaluation Completion</th>
           </tr>
         </template>
 

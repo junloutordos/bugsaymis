@@ -108,7 +108,7 @@ watch(() => props.show, async (visible) => {
       <div v-if="show" class="fixed inset-0 z-[60] flex items-center justify-center p-4">
         <div class="absolute inset-0 bg-slate-900/70 backdrop-blur-sm" @click="close" />
 
-        <div class="relative z-10 w-full max-w-md rounded-2xl bg-slate-900 shadow-2xl ring-1 ring-white/10 overflow-hidden">
+        <div class="relative z-10 w-full max-w-md rounded-xl bg-slate-900 shadow-2xl ring-1 ring-white/10 overflow-hidden">
           <div class="flex items-center justify-between px-5 py-4">
             <div class="flex items-center gap-2 text-white">
               <CameraIcon class="w-5 h-5 text-indigo-400" />

@@ -48,7 +48,7 @@ const reopenText = computed(() => [props.quarter, ...props.alsoReopens].map(q =>
         <label class="mb-1 block text-xs font-semibold text-slate-500">Reason</label>
         <textarea v-model="reason" rows="3" maxlength="1000"
           placeholder="What needs to change, and why it cannot wait?"
-          class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          class="app-input" />
         <p class="mt-1 text-xs text-slate-400">At least 10 characters.</p>
       </div>
 

@@ -537,7 +537,7 @@ const utilizationRate = computed(() => {
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="space-y-1">
                     <div class="flex items-center gap-3 flex-wrap">
-                        <h2 class="text-lg font-semibold text-slate-800">{{ ppmp.title }}</h2>
+                        <h2 class="font-heading text-lg font-semibold text-slate-900">{{ ppmp.title }}</h2>
                         <AppBadge :color="statusBadgeColor(ppmp.status)">{{ statusLabel(ppmp.status) }}</AppBadge>
                         <AppBadge v-if="ppmp.ppmp_type === 'division'" color="blue">Division PPMP</AppBadge>
                         <AppBadge v-if="ppmp.ppmp_type === 'property'" color="purple">Property PPMP</AppBadge>
@@ -661,7 +661,7 @@ const utilizationRate = computed(() => {
             <!-- Category summary cards -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
                 <div v-for="s in summary" :key="s.category" class="bg-slate-50 rounded-lg p-3">
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{{ s.label }}</p>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{{ s.label }}</p>
                     <p class="text-lg font-bold text-slate-800">₱{{ formatPeso(s.subtotal) }}</p>
                     <p class="text-xs text-slate-500">{{ s.item_count }} item(s)</p>
                 </div>
@@ -674,7 +674,7 @@ const utilizationRate = computed(() => {
 
             <!-- Fund-source breakdown -->
             <div v-if="Object.keys(fundSourceTotals).length" class="mt-3 flex flex-wrap gap-2">
-                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider self-center">By Fund Source:</span>
+                <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider self-center">By Fund Source:</span>
                 <span v-for="(amt, fs) in fundSourceTotals" :key="fs"
                       class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
                     {{ fs.toUpperCase() }}: ₱{{ formatPeso(amt) }}
@@ -720,8 +720,8 @@ const utilizationRate = computed(() => {
         </AppCard>
 
         <!-- ══ WORKFLOW TRACKING TIMELINE ══════════════════════════════════════ -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-4">
-            <h3 class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-4">Approval Workflow</h3>
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5 mb-4">
+            <h3 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">Approval Workflow</h3>
             <div class="flex flex-col gap-0">
 
                 <!-- Stage 1: Unit Submission (all types) -->
@@ -856,7 +856,7 @@ const utilizationRate = computed(() => {
         </div>
 
         <!-- ══ SOURCE UNIT PPMPs (Division PPMP only) ═══════════════════════════ -->
-        <div v-if="ppmp.ppmp_type === 'division' && unitPpmps?.length" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-4">
+        <div v-if="ppmp.ppmp_type === 'division' && unitPpmps?.length" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden mb-4">
             <div class="px-4 py-3 border-b border-slate-100 bg-blue-50">
                 <h3 class="text-sm font-semibold text-blue-800">Consolidated Unit PPMPs</h3>
                 <p class="text-xs text-blue-600 mt-0.5">Unit PPMPs whose items were merged into this Division PPMP.</p>
@@ -881,7 +881,7 @@ const utilizationRate = computed(() => {
         </div>
 
         <!-- ══ SOURCE DIVISION PPMPs (Property PPMP only) ══════════════════════ -->
-        <div v-if="ppmp.ppmp_type === 'property' && divisionPpmps?.length" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-4">
+        <div v-if="ppmp.ppmp_type === 'property' && divisionPpmps?.length" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden mb-4">
             <div class="px-4 py-3 border-b border-slate-100 bg-purple-50">
                 <h3 class="text-sm font-semibold text-purple-800">Consolidated Division PPMPs</h3>
                 <p class="text-xs text-purple-600 mt-0.5">Division PPMPs whose items were merged into this Property PPMP.</p>
@@ -908,7 +908,7 @@ const utilizationRate = computed(() => {
         </div>
 
         <!-- ══ PART I TABLE ════════════════════════════════════════════════════ -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-4">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden mb-4">
             <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-blue-50">
                 <div>
                     <h3 class="text-sm font-semibold text-blue-800">Part I — Items from PS-DBM (Agency-to-Agency)</h3>
@@ -948,7 +948,7 @@ const utilizationRate = computed(() => {
                             <td class="px-2 py-1.5 text-right text-xs text-slate-700">₱{{ formatPeso(item.unit_cost) }}</td>
                             <td class="px-2 py-1.5 text-right font-medium text-xs text-slate-800">₱{{ formatPeso(item.total_cost) }}</td>
                             <td class="px-2 py-1.5 text-center text-xs">
-                                <span class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 uppercase">{{ item.fund_source ?? 'mooe' }}</span>
+                                <span class="inline-flex px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 uppercase">{{ item.fund_source ?? 'mooe' }}</span>
                             </td>
                             <td class="px-2 py-1.5 text-center text-xs text-slate-600">{{ item.procurement_quarter ? 'Q' + item.procurement_quarter : '—' }}</td>
                             <td v-if="canEdit" class="px-2 py-1.5 text-center">
@@ -974,7 +974,7 @@ const utilizationRate = computed(() => {
         </div>
 
         <!-- ══ PART II TABLE ═══════════════════════════════════════════════════ -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-4">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden mb-4">
             <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-emerald-50">
                 <div>
                     <h3 class="text-sm font-semibold text-emerald-800">Part II — Other Procurement Items</h3>
@@ -1026,12 +1026,12 @@ const utilizationRate = computed(() => {
                                 <td class="px-2 py-1.5 text-center font-medium text-slate-700">{{ item.total_quantity }}</td>
                                 <td class="px-2 py-1.5 text-right text-xs text-slate-700">
                                     ₱{{ formatPeso(effectiveUnitCost(item)) }}
-                                    <span v-if="item.catalogue_part === 2" class="block text-[9px] text-emerald-600 font-medium">office price</span>
+                                    <span v-if="item.catalogue_part === 2" class="block text-[11px] text-emerald-600 font-medium">office price</span>
                                 </td>
                                 <td class="px-2 py-1.5 text-right font-medium text-xs text-slate-800">₱{{ formatPeso(item.total_cost) }}</td>
                                 <td class="px-2 py-1.5 text-xs text-slate-600">{{ methods[item.procurement_method] || item.procurement_method }}</td>
                                 <td class="px-2 py-1.5 text-center text-xs">
-                                    <span v-if="item.fund_source" class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 uppercase">{{ item.fund_source }}</span>
+                                    <span v-if="item.fund_source" class="inline-flex px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 uppercase">{{ item.fund_source }}</span>
                                 </td>
                                 <td class="px-2 py-1.5 text-center text-xs text-slate-600">{{ item.procurement_quarter ? 'Q' + item.procurement_quarter : '—' }}</td>
                                 <td v-if="canEdit" class="px-2 py-1.5 text-center">
@@ -1058,76 +1058,76 @@ const utilizationRate = computed(() => {
         </div>
 
         <!-- Part II Add Form -->
-        <div v-if="showAddForm && canEdit" class="mt-2 mb-4 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-            <h3 class="text-sm font-semibold text-slate-700 mb-3">Add Part II Item</h3>
+        <div v-if="showAddForm && canEdit" class="mt-2 mb-4 bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5">
+            <h3 class="font-heading text-sm font-semibold text-slate-900 mb-3">Add Part II Item</h3>
             <form @submit.prevent="saveItem" class="space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Code</label>
-                        <input v-model="itemForm.code" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <label class="app-label">Code</label>
+                        <input v-model="itemForm.code" class="app-input" />
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Description *</label>
-                        <input v-model="itemForm.description" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <label class="app-label">Description *</label>
+                        <input v-model="itemForm.description" class="app-input" />
                         <p v-if="itemForm.errors.description" class="mt-1 text-xs text-red-600">{{ itemForm.errors.description }}</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Unit *</label>
-                        <input v-model="itemForm.unit" placeholder="e.g., ream, unit, lot" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <label class="app-label">Unit *</label>
+                        <input v-model="itemForm.unit" placeholder="e.g., ream, unit, lot" class="app-input" />
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Category *</label>
-                        <select v-model="itemForm.category" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="app-label">Category *</label>
+                        <select v-model="itemForm.category" class="app-input">
                             <option v-for="(label, key) in categories" :key="key" :value="key">{{ label }}</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Unit Cost (₱) *</label>
-                        <input v-model="itemForm.unit_cost" type="number" step="0.01" min="0.01" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <label class="app-label">Unit Cost (₱) *</label>
+                        <input v-model="itemForm.unit_cost" type="number" step="0.01" min="0.01" class="app-input" />
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Mode of Procurement *</label>
-                        <select v-model="itemForm.procurement_method" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="app-label">Mode of Procurement *</label>
+                        <select v-model="itemForm.procurement_method" class="app-input">
                             <option v-for="(label, key) in methods" :key="key" :value="key">{{ label }}</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Fund Source *</label>
-                        <select v-model="itemForm.fund_source" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="app-label">Fund Source *</label>
+                        <select v-model="itemForm.fund_source" class="app-input">
                             <option v-for="(label, key) in fundSources" :key="key" :value="key">{{ label }}</option>
                         </select>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Procurement Quarter</label>
-                        <select v-model="itemForm.procurement_quarter" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="app-label">Procurement Quarter</label>
+                        <select v-model="itemForm.procurement_quarter" class="app-input">
                             <option :value="null">— Any —</option>
                             <option v-for="(label, value) in quarters" :key="value" :value="Number(value)">{{ label }}</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Delivery Quarter</label>
-                        <select v-model="itemForm.delivery_quarter" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="app-label">Delivery Quarter</label>
+                        <select v-model="itemForm.delivery_quarter" class="app-input">
                             <option :value="null">— Any —</option>
                             <option v-for="(label, value) in quarters" :key="value" :value="Number(value)">{{ label }}</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Price Source</label>
-                        <input v-model="itemForm.price_source" placeholder="PhilGEPS, Canvass, etc." class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <label class="app-label">Price Source</label>
+                        <input v-model="itemForm.price_source" placeholder="PhilGEPS, Canvass, etc." class="app-input" />
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Price Validity Date</label>
-                        <input v-model="itemForm.price_validity_date" type="date" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <label class="app-label">Price Validity Date</label>
+                        <input v-model="itemForm.price_validity_date" type="date" class="app-input" />
                     </div>
                 </div>
                 <!-- Quick-fill -->
                 <div class="flex items-end gap-2 bg-slate-50 rounded-lg p-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Quick fill: Total Qty</label>
+                        <label class="app-label">Quick fill: Total Qty</label>
                         <input v-model.number="addDist.total.value" type="number" min="0" class="w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
                     <select v-model="addDist.mode.value" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -1139,7 +1139,7 @@ const utilizationRate = computed(() => {
                 </div>
                 <!-- Monthly quantities -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Monthly Quantities</label>
+                    <label class="app-label">Monthly Quantities</label>
                     <div class="grid grid-cols-6 sm:grid-cols-12 gap-2">
                         <div v-for="(ml, mi) in monthLabels" :key="mi" class="text-center">
                             <span class="block text-xs text-slate-500 mb-0.5">{{ ml }}</span>
@@ -1153,8 +1153,8 @@ const utilizationRate = computed(() => {
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Remarks / Justification</label>
-                    <textarea v-model="itemForm.remarks" rows="2" placeholder="Required for Direct Contracting, Emergency, etc." class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    <label class="app-label">Remarks / Justification</label>
+                    <textarea v-model="itemForm.remarks" rows="2" placeholder="Required for Direct Contracting, Emergency, etc." class="app-input"></textarea>
                 </div>
                 <div class="flex justify-end gap-2">
                     <AppButton type="button" variant="secondary" @click="resetItemForm">Cancel</AppButton>
@@ -1165,7 +1165,7 @@ const utilizationRate = computed(() => {
 
         <!-- Status History -->
         <AppCard v-if="ppmp.status_history?.length">
-            <h3 class="text-sm font-semibold text-slate-700 mb-3">Status History</h3>
+            <h3 class="font-heading text-sm font-semibold text-slate-900 mb-3">Status History</h3>
             <div class="space-y-2">
                 <div v-for="h in ppmp.status_history" :key="h.id" class="flex items-start gap-3 text-sm">
                     <AppBadge :color="statusBadgeColor(h.to_status)" class="capitalize">{{ h.to_status?.replace('_', ' ') }}</AppBadge>
@@ -1183,7 +1183,7 @@ const utilizationRate = computed(() => {
             <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-800">Add from PS-DBM Catalogue — Part I</h3>
+                        <h3 class="font-heading text-base font-semibold text-slate-900">Add from PS-DBM Catalogue — Part I</h3>
                         <p class="text-xs text-slate-500 mt-0.5">FY {{ ppmp.fiscal_year }} · Agency-to-Agency · Prices from PS-DBM price list</p>
                     </div>
                     <AppIconButton label="Close" @click="showCatModal = false; showScheduleEntry = false"><XMarkIcon class="w-5 h-5" /></AppIconButton>
@@ -1304,7 +1304,7 @@ const utilizationRate = computed(() => {
             <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-800">Add from PS-DBM List — Part II</h3>
+                        <h3 class="font-heading text-base font-semibold text-slate-900">Add from PS-DBM List — Part II</h3>
                         <p class="text-xs text-slate-500 mt-0.5">FY {{ ppmp.fiscal_year }} · Items not available at PS-DBM · Enter your canvassed price per item</p>
                     </div>
                     <AppIconButton label="Close" @click="showCat2Modal = false; showSchedule2Entry = false"><XMarkIcon class="w-5 h-5" /></AppIconButton>
@@ -1441,7 +1441,7 @@ const utilizationRate = computed(() => {
             <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-800">
+                        <h3 class="font-heading text-base font-semibold text-slate-900">
                             {{ editingItem?.catalogue_part === 1 ? 'Edit PS-DBM Item Schedule' : editingItem?.catalogue_part === 2 ? 'Edit Part II Catalogue Item' : 'Edit Item' }}
                         </h3>
                         <p v-if="editingItem?.catalogue_id" class="text-xs text-slate-500 mt-0.5">Description and unit are from the catalogue and cannot be changed.</p>
@@ -1463,20 +1463,20 @@ const utilizationRate = computed(() => {
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Office Unit Cost (₱) *</label>
+                                <label class="app-label">Office Unit Cost (₱) *</label>
                                 <input v-model="editForm.office_unit_cost" type="number" step="0.01" min="0.01"
-                                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                       class="app-input" />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Mode of Procurement *</label>
-                                <select v-model="editForm.procurement_method" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <label class="app-label">Mode of Procurement *</label>
+                                <select v-model="editForm.procurement_method" class="app-input">
                                     <option v-for="(label, key) in methods" :key="key" :value="key">{{ label }}</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Price Source</label>
+                                <label class="app-label">Price Source</label>
                                 <input v-model="editForm.price_source" placeholder="PhilGEPS, Canvass, etc."
-                                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                       class="app-input" />
                             </div>
                         </div>
                     </template>
@@ -1485,38 +1485,38 @@ const utilizationRate = computed(() => {
                     <template v-if="!editingItem?.catalogue_id">
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Code</label>
-                                <input v-model="editForm.code" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <label class="app-label">Code</label>
+                                <input v-model="editForm.code" class="app-input" />
                             </div>
                             <div class="sm:col-span-2">
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Description *</label>
-                                <input v-model="editForm.description" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <label class="app-label">Description *</label>
+                                <input v-model="editForm.description" class="app-input" />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Unit *</label>
-                                <input v-model="editForm.unit" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <label class="app-label">Unit *</label>
+                                <input v-model="editForm.unit" class="app-input" />
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Category *</label>
-                                <select v-model="editForm.category" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <label class="app-label">Category *</label>
+                                <select v-model="editForm.category" class="app-input">
                                     <option v-for="(label, key) in categories" :key="key" :value="key">{{ label }}</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Unit Cost (₱) *</label>
-                                <input v-model="editForm.unit_cost" type="number" step="0.01" min="0.01" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <label class="app-label">Unit Cost (₱) *</label>
+                                <input v-model="editForm.unit_cost" type="number" step="0.01" min="0.01" class="app-input" />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Mode of Procurement *</label>
-                                <select v-model="editForm.procurement_method" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <label class="app-label">Mode of Procurement *</label>
+                                <select v-model="editForm.procurement_method" class="app-input">
                                     <option v-for="(label, key) in methods" :key="key" :value="key">{{ label }}</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Price Source</label>
-                                <input v-model="editForm.price_source" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <label class="app-label">Price Source</label>
+                                <input v-model="editForm.price_source" class="app-input" />
                             </div>
                         </div>
                     </template>
@@ -1524,39 +1524,39 @@ const utilizationRate = computed(() => {
                     <!-- Shared: fund source + quarters -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Fund Source *</label>
-                            <select v-model="editForm.fund_source" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label class="app-label">Fund Source *</label>
+                            <select v-model="editForm.fund_source" class="app-input">
                                 <option v-for="(label, key) in fundSources" :key="key" :value="key">{{ label }}</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Procurement Quarter</label>
-                            <select v-model="editForm.procurement_quarter" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label class="app-label">Procurement Quarter</label>
+                            <select v-model="editForm.procurement_quarter" class="app-input">
                                 <option :value="null">— Any —</option>
                                 <option v-for="(label, value) in quarters" :key="value" :value="Number(value)">{{ label }}</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Delivery Quarter</label>
-                            <select v-model="editForm.delivery_quarter" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label class="app-label">Delivery Quarter</label>
+                            <select v-model="editForm.delivery_quarter" class="app-input">
                                 <option :value="null">— Any —</option>
                                 <option v-for="(label, value) in quarters" :key="value" :value="Number(value)">{{ label }}</option>
                             </select>
                         </div>
                         <div v-if="!editingItem?.catalogue_id">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Price Validity Date</label>
-                            <input v-model="editForm.price_validity_date" type="date" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <label class="app-label">Price Validity Date</label>
+                            <input v-model="editForm.price_validity_date" type="date" class="app-input" />
                         </div>
                         <div v-if="editingItem?.catalogue_part === 2">
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Price Validity Date</label>
-                            <input v-model="editForm.price_validity_date" type="date" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <label class="app-label">Price Validity Date</label>
+                            <input v-model="editForm.price_validity_date" type="date" class="app-input" />
                         </div>
                     </div>
 
                     <!-- Quick-fill distribute -->
                     <div class="flex items-end gap-2 bg-slate-50 rounded-lg p-3">
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Quick fill: Total Qty</label>
+                            <label class="app-label">Quick fill: Total Qty</label>
                             <input v-model.number="editDist.total.value" type="number" min="0" class="w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                         </div>
                         <select v-model="editDist.mode.value" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -1569,7 +1569,7 @@ const utilizationRate = computed(() => {
 
                     <!-- Monthly quantities -->
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Monthly Quantities</label>
+                        <label class="app-label">Monthly Quantities</label>
                         <div class="grid grid-cols-6 sm:grid-cols-12 gap-2">
                             <div v-for="(ml, mi) in monthLabels" :key="mi" class="text-center">
                                 <span class="block text-xs text-slate-500 mb-0.5">{{ ml }}</span>
@@ -1581,8 +1581,8 @@ const utilizationRate = computed(() => {
                     </div>
 
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Remarks / Justification</label>
-                        <textarea v-model="editForm.remarks" rows="2" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                        <label class="app-label">Remarks / Justification</label>
+                        <textarea v-model="editForm.remarks" rows="2" class="app-input"></textarea>
                     </div>
                 </div>
                 <div class="flex justify-end gap-2 px-5 py-4 border-t border-slate-100">

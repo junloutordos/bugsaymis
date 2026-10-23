@@ -162,7 +162,7 @@ const fmtDate = (d) => d
 
                         <!-- Preferred Hall -->
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Preferred Residence Hall <span class="text-rose-500">*</span></label>
+                            <label class="app-label">Preferred Residence Hall <span class="text-rose-500">*</span></label>
                             <div class="flex gap-3">
                                 <label :class="['flex-1 flex items-center gap-3 rounded-xl border-2 p-3 cursor-pointer transition-colors',
                                     form.preferred_hall === 'BRH' ? 'border-indigo-400 bg-indigo-50' : 'border-slate-200 hover:border-slate-300']">
@@ -182,22 +182,22 @@ const fmtDate = (d) => d
                         <!-- Province + Distance -->
                         <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Home Province <span class="text-rose-500">*</span></label>
+                                <label class="app-label">Home Province <span class="text-rose-500">*</span></label>
                                 <input v-model="form.home_province" type="text" placeholder="e.g. Agusan del Norte"
-                                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                       class="app-input" />
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Estimated Distance from Campus (km) <span class="text-rose-500">*</span></label>
+                                <label class="app-label">Estimated Distance from Campus (km) <span class="text-rose-500">*</span></label>
                                 <input v-model.number="form.estimated_distance_km" type="number" min="0" placeholder="e.g. 120"
-                                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                       class="app-input" />
                             </div>
                         </div>
 
                         <!-- Scholarship Category -->
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Scholarship Category</label>
+                            <label class="app-label">Scholarship Category</label>
                             <input v-model="form.scholarship_category" type="text" placeholder="e.g. Full Merit, Regional"
-                                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                   class="app-input" />
                         </div>
 
                         <!-- Foster Parent -->
@@ -205,20 +205,20 @@ const fmtDate = (d) => d
                             <p class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Foster Parent Information <span class="text-rose-500">*</span></p>
                             <p class="text-xs text-slate-500 -mt-1">Required per SSM. A foster parent is a trusted adult in Butuan City who can be contacted in emergencies.</p>
                             <div>
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Full Name</label>
+                                <label class="app-label">Full Name</label>
                                 <input v-model="form.foster_parent_name" type="text" placeholder="Last Name, First Name"
-                                       class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                       class="app-input" />
                             </div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-600 mb-1">Contact Number</label>
+                                    <label class="app-label">Contact Number</label>
                                     <input v-model="form.foster_parent_contact" type="text" placeholder="09XXXXXXXXX"
-                                           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                           class="app-input" />
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-600 mb-1">Address</label>
+                                    <label class="app-label">Address</label>
                                     <input v-model="form.foster_parent_address" type="text" placeholder="Complete address"
-                                           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                           class="app-input" />
                                 </div>
                             </div>
                         </div>

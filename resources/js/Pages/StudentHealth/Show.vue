@@ -36,7 +36,7 @@ function fmtDate(d) {
 <template>
     <Head :title="`${studentName} — Medical Records`" />
     <AdminLayout :title="`${studentName} — Medical Records`">
-        <div class="space-y-5">
+        <div class="space-y-6">
             <!-- Back -->
             <button @click="router.visit(route('students.health.index'))" class="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700">
                 <ArrowLeftIcon class="w-4 h-4" /> Back to list
@@ -127,7 +127,7 @@ function fmtDate(d) {
                         <div v-if="!health.immunizations.length" class="text-sm text-slate-400">No immunization records.</div>
                         <table v-else class="min-w-full text-sm">
                             <thead>
-                                <tr class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                                <tr class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                     <th class="text-left pb-2">Vaccine</th>
                                     <th class="text-left pb-2">Date Administered</th>
                                 </tr>
@@ -167,7 +167,7 @@ function fmtDate(d) {
                         <div v-if="!health.vitamins.length" class="text-sm text-slate-400">No vitamins/supplements recorded.</div>
                         <table v-else class="min-w-full text-sm">
                             <thead>
-                                <tr class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                                <tr class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                     <th class="text-left pb-2">Supplement</th>
                                     <th class="text-left pb-2">Date Taken</th>
                                 </tr>

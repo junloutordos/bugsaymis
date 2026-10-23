@@ -49,7 +49,7 @@ const fmtDate = (date) => date ? new Date(date).toLocaleDateString('en-PH', { mo
       </AppPageHeader>
 
       <div class="dash-section grid gap-4 sm:grid-cols-2 xl:grid-cols-4" style="--stagger: 1">
-        <div v-for="(card, i) in cards" :key="card.label" class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <div v-for="(card, i) in cards" :key="card.label" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
           <div class="flex items-center justify-between">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ card.label }}</p>

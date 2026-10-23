@@ -1,7 +1,7 @@
 <template>
   <Head :title="`201 File — ${employee.name}`" />
   <AdminLayout :title="`201 File — ${employee.name}`">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- Page Header -->
       <AppPageHeader
@@ -28,7 +28,7 @@
       </div>
 
       <!-- Completeness Summary -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-4">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4">
         <div class="flex flex-col sm:flex-row sm:items-center gap-4">
           <!-- Overall Progress -->
           <div class="shrink-0 text-center sm:text-left">
@@ -66,7 +66,7 @@
       <!-- Upload Panel -->
       <div v-if="uploadPanelOpen && canManage" class="bg-white rounded-xl border border-indigo-100 shadow-sm">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-700">Upload New Document</h2>
+          <h2 class="font-heading text-sm font-semibold text-slate-900">Upload New Document</h2>
           <button @click="uploadPanelOpen = false" class="text-slate-400 hover:text-slate-600">
             <XMarkIcon class="h-4 w-4" />
           </button>
@@ -74,10 +74,10 @@
         <form @submit.prevent="submitUpload" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <!-- Folder / Category -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Folder / Category <span class="text-red-500">*</span></label>
+            <label class="app-label">Folder / Category <span class="text-red-500">*</span></label>
             <select
               v-model="form.category"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-red-400': form.errors.category }"
             >
               <option value="">Select folder…</option>
@@ -93,23 +93,23 @@
 
           <!-- Document Date -->
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Document Date</label>
+            <label class="app-label">Document Date</label>
             <input
               v-model="form.document_date"
               type="date"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
             />
           </div>
 
           <!-- Title -->
           <div class="sm:col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Document Title <span class="text-red-500">*</span></label>
+            <label class="app-label">Document Title <span class="text-red-500">*</span></label>
             <input
               v-model="form.title"
               type="text"
               maxlength="255"
               placeholder="e.g. Appointment Order No. 2025-001"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              class="app-input"
               :class="{ 'border-red-400': form.errors.title }"
             />
             <p v-if="form.errors.title" class="text-xs text-red-500 mt-1">{{ form.errors.title }}</p>
@@ -117,19 +117,19 @@
 
           <!-- Description -->
           <div class="sm:col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Remarks / Description</label>
+            <label class="app-label">Remarks / Description</label>
             <textarea
               v-model="form.description"
               rows="2"
               maxlength="1000"
               placeholder="Optional notes…"
-              class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+              class="app-input resize-none"
             />
           </div>
 
           <!-- File -->
           <div class="sm:col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">
+            <label class="app-label">
               Attach File <span class="text-slate-400 font-normal">(PDF, JPG, PNG, DOC, DOCX — max 10 MB)</span>
             </label>
             <input
@@ -155,7 +155,7 @@
       </div>
 
       <!-- Folder Tabs -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <div class="px-4 pt-4 pb-0 border-b border-slate-100 overflow-x-auto">
           <nav class="flex gap-0.5 min-w-max">
             <button @click="activeTab = 'all'"
@@ -198,7 +198,7 @@
               <p class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
                 {{ activeCategory.label }}
                 <span v-if="activeCategory.required"
-                  class="inline-flex items-center rounded-full bg-indigo-100 px-1.5 py-0 text-[9px] font-bold text-indigo-600 uppercase tracking-wide">
+                  class="inline-flex items-center rounded-full bg-indigo-100 px-1.5 py-0 text-[11px] font-bold text-indigo-600 uppercase tracking-wide">
                   Required
                 </span>
               </p>
@@ -270,13 +270,13 @@
     <!-- Delete Confirmation -->
     <Teleport to="body">
       <div v-if="deleteTarget" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" @click.self="deleteTarget = null">
-        <div class="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm mx-4">
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm mx-4">
           <div class="flex items-start gap-3 mb-4">
             <div class="shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-red-50">
               <ExclamationTriangleIcon class="h-5 w-5 text-red-500" />
             </div>
             <div>
-              <h3 class="text-base font-semibold text-slate-800">Delete Document?</h3>
+              <h3 class="font-heading text-base font-semibold text-slate-900">Delete Document?</h3>
               <p class="text-sm text-slate-500 mt-0.5">
                 "<span class="font-medium">{{ deleteTarget?.title }}</span>" will be permanently removed.
               </p>

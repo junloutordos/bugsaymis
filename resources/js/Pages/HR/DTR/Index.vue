@@ -1,7 +1,7 @@
 <template>
   <Head title="DTR Records" />
   <AdminLayout title="DTR Records">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- ── Page Header ────────────────────────────────────────────── -->
       <AppPageHeader title="Daily Time Records" subtitle="Monthly attendance summary per employee.">
@@ -38,10 +38,10 @@
       </div>
 
       <!-- ── Penned Submissions tab panel ───────────────────────────── -->
-      <div v-if="activeView === 'penned'" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+      <div v-if="activeView === 'penned'" class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm p-4">
         <div class="flex items-center gap-2 mb-3">
           <InboxArrowDownIcon class="h-4 w-4 text-amber-600" />
-          <h3 class="text-sm font-semibold text-slate-800">Penned Entries Awaiting Review</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Penned Entries Awaiting Review</h3>
           <span class="text-xs text-slate-400 ml-1">— all months, not just the one selected below</span>
           <AppBadge v-if="pennedSubmissions.length" color="amber" class="ml-auto">{{ pennedSubmissions.length }}</AppBadge>
         </div>
@@ -67,7 +67,7 @@
       <template v-if="activeView === 'summary'">
       <AppFilterBar :result-label="`${filteredSummaries.length} result(s) — ${monthLabel}`">
         <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Month</label>
+          <label class="app-label">Month</label>
           <input
             v-model="filterMonth"
             type="month"
@@ -76,7 +76,7 @@
           />
         </div>
         <div class="flex-1 sm:max-w-xs">
-          <label class="block text-xs font-medium text-slate-500 mb-1">Search employee</label>
+          <label class="app-label">Search employee</label>
           <div class="relative">
             <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
@@ -90,7 +90,7 @@
       </AppFilterBar>
 
       <!-- ── Category Tabs + Table ──────────────────────────────────── -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm overflow-hidden">
 
         <!-- Tab bar -->
         <div class="flex overflow-x-auto border-b border-slate-200 bg-slate-50 scrollbar-none">
@@ -119,14 +119,14 @@
         <AppTable :card="false" :is-empty="!filteredSummaries.length" :skeleton-cols="12">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Employee</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Employee</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-emerald-600 uppercase tracking-wide whitespace-nowrap">Present</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-red-500 uppercase tracking-wide whitespace-nowrap">Absent</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-amber-600 uppercase tracking-wide whitespace-nowrap">Half Day</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-blue-600 uppercase tracking-wide whitespace-nowrap">Leave</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-purple-600 uppercase tracking-wide whitespace-nowrap">Holiday</th>
-              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Hrs Worked</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Hrs Worked</th>
               <th class="px-4 py-3 text-right text-xs font-semibold text-amber-600 uppercase tracking-wide whitespace-nowrap">Late</th>
               <th class="px-4 py-3 text-right text-xs font-semibold text-orange-600 uppercase tracking-wide whitespace-nowrap">Undertime</th>
               <th class="px-4 py-3 text-right text-xs font-semibold text-emerald-600 uppercase tracking-wide whitespace-nowrap">Overtime</th>
@@ -258,9 +258,9 @@
           <div class="space-y-4">
             <!-- Category -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Category <span class="font-normal text-slate-400">(leave blank for all)</span></label>
+              <label class="app-label">Category <span class="font-normal text-slate-400">(leave blank for all)</span></label>
               <select v-model="batchForm.category" @change="onBatchCategoryChange"
-                      class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                      class="app-input">
                 <option value="">All active employees</option>
                 <option value="Plantilla Teaching">Plantilla Teaching</option>
                 <option value="Plantilla Non-Teaching">Plantilla Non-Teaching</option>
@@ -271,23 +271,23 @@
 
             <!-- Plantilla / All: month picker -->
             <div v-if="!isBatchNonPlantilla">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Month</label>
+              <label class="app-label">Month</label>
               <input v-model="batchForm.month" type="month"
-                     class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                     class="app-input" />
             </div>
 
             <!-- Non-Plantilla: date range -->
             <template v-else>
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Date From</label>
+                  <label class="app-label">Date From</label>
                   <input v-model="batchForm.date_from" type="date"
-                         class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                         class="app-input" />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Date To</label>
+                  <label class="app-label">Date To</label>
                   <input v-model="batchForm.date_to" type="date"
-                         class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                         class="app-input" />
                 </div>
               </div>
               <p class="text-xs text-slate-400">Date range can span across months (e.g. Dec 25 – Jan 10).</p>
@@ -295,8 +295,8 @@
 
             <!-- Optional: single employee override -->
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Employee <span class="font-normal text-slate-400">(optional — overrides category)</span></label>
-              <select v-model="batchForm.user_id" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              <label class="app-label">Employee <span class="font-normal text-slate-400">(optional — overrides category)</span></label>
+              <select v-model="batchForm.user_id" class="app-input">
                 <option value="">— All in selected category —</option>
                 <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
               </select>
@@ -334,8 +334,8 @@
 
             <!-- Single: employee picker -->
             <div v-if="genCategory === 'single'">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Employee</label>
-              <select v-model="genForm.user_id" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              <label class="app-label">Employee</label>
+              <select v-model="genForm.user_id" class="app-input">
                 <option value="">— Select employee —</option>
                 <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
               </select>
@@ -344,9 +344,9 @@
             <!-- All / Plantilla: full-month -->
             <template v-if="genCategory === 'all' || genCategory === 'plantilla'">
               <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Month</label>
+                <label class="app-label">Month</label>
                 <input v-model="genMonth" type="month" @change="syncGenDates"
-                       class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                       class="app-input" />
               </div>
               <div class="flex items-center gap-2 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2 text-xs text-indigo-700">
                 <CalendarDaysIcon class="h-3.5 w-3.5 shrink-0" />
@@ -358,14 +358,14 @@
             <template v-else-if="genCategory === 'non_plantilla' || genCategory === 'single'">
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Date From</label>
+                  <label class="app-label">Date From</label>
                   <input v-model="genForm.date_from" type="date"
-                         class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                         class="app-input" />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Date To</label>
+                  <label class="app-label">Date To</label>
                   <input v-model="genForm.date_to" type="date"
-                         class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                         class="app-input" />
                   <button type="button" @click="genForm.date_to = tomorrowStr"
                     class="mt-1.5 text-[11px] text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded px-2 py-0.5 font-medium transition-colors whitespace-nowrap">
                     → Use tomorrow (cut-off)

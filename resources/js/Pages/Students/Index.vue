@@ -569,9 +569,9 @@ const confirmCrop = async () => {
       <AppTable :is-empty="filteredStudents.length === 0" :skeleton-cols="visibleFields.length + 2">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th v-for="vf in visibleFields" :key="vf.label" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">{{ vf.label }}</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
+            <th v-for="vf in visibleFields" :key="vf.label" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">{{ vf.label }}</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -690,7 +690,7 @@ const confirmCrop = async () => {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div v-for="col in columns" :key="'view-'+col.Field">
-            <label class="block text-xs font-medium text-slate-600 mb-1">{{ col.Field }}</label>
+            <label class="app-label">{{ col.Field }}</label>
             <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
               {{ viewStudent ? (viewStudent[col.Field] ?? '—') : '—' }}
             </div>

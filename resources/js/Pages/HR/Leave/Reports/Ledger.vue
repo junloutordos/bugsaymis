@@ -193,10 +193,10 @@ const totalTx = computed(() => props.transactions?.total ?? 0)
 <template>
   <Head title="Leave Credit Ledger" />
   <AdminLayout title="Leave Credit Ledger">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <!-- ── Hero: title, KPIs, filters ─────────────────────────────────────── -->
-      <section class="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <section class="relative overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-100" aria-hidden="true"></div>
 
         <div class="flex flex-col gap-3 px-4 pt-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -290,12 +290,12 @@ const totalTx = computed(() => props.transactions?.total ?? 0)
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600" for="ledger-from">From</label>
                 <input id="ledger-from" v-model="f.date_from" type="date"
-                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
+                       class="app-input" />
               </div>
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600" for="ledger-to">To</label>
                 <input id="ledger-to" v-model="f.date_to" type="date"
-                       class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
+                       class="app-input" />
               </div>
             </template>
           </div>

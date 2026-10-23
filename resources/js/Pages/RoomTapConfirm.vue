@@ -70,7 +70,7 @@ onMounted(locateAndConfirm)
       />
 
       <!-- Locating / confirming -->
-      <div v-else-if="stage === 'locating' || stage === 'confirming'" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 text-center">
+      <div v-else-if="stage === 'locating' || stage === 'confirming'" class="bg-white rounded-xl shadow-sm border border-slate-100 p-6 text-center">
         <div class="mx-auto w-20 h-20 rounded-full flex items-center justify-center bg-slate-100 mb-4">
           <span class="animate-pulse text-2xl">📍</span>
         </div>
@@ -83,7 +83,7 @@ onMounted(locateAndConfirm)
       </div>
 
       <!-- Location permission denied -->
-      <div v-else-if="stage === 'location_denied'" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 text-center">
+      <div v-else-if="stage === 'location_denied'" class="bg-white rounded-xl shadow-sm border border-slate-100 p-6 text-center">
         <div class="mx-auto w-20 h-20 rounded-full flex items-center justify-center bg-amber-100 mb-4">
           <span class="text-3xl text-amber-600">!</span>
         </div>
@@ -102,7 +102,7 @@ onMounted(locateAndConfirm)
       </div>
 
       <!-- Gate rejected (outside campus / too coarse) -->
-      <div v-else-if="stage === 'gate_failed'" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 text-center">
+      <div v-else-if="stage === 'gate_failed'" class="bg-white rounded-xl shadow-sm border border-slate-100 p-6 text-center">
         <div class="mx-auto w-20 h-20 rounded-full flex items-center justify-center bg-red-100 mb-4">
           <span class="text-3xl text-red-600">!</span>
         </div>

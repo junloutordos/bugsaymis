@@ -103,17 +103,17 @@ const SESSION = {
 
         <div v-else class="overflow-x-auto rounded-xl border border-slate-100">
           <table class="min-w-full text-xs border-collapse">
-            <thead class="bg-slate-50">
+            <thead class="bg-slate-50/80">
               <tr>
                 <th rowspan="2" class="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide w-8 border-r border-slate-100">#</th>
                 <th rowspan="2" class="sticky left-8 z-10 bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide min-w-[180px] border-r border-slate-200">Student</th>
                 <th v-for="a in activities" :key="a.id" colspan="2"
                   class="px-2 py-2 text-center text-xs font-semibold text-slate-600 border-r border-slate-200 min-w-[88px]">
                   <div class="truncate max-w-[130px] mx-auto" :title="a.title">{{ a.title }}</div>
-                  <div class="text-[9px] font-normal text-slate-400">
+                  <div class="text-[11px] font-normal text-slate-400">
                     {{ shortDate(a.date) }}<template v-if="a.session !== 'whole'"> · {{ a.session.toUpperCase() }} only</template><template v-if="a.is_off_campus"> · off-campus</template>
                   </div>
-                  <Link :href="route('homeroom-attendance.activities.edit', a.id)" class="inline-flex items-center gap-0.5 mt-0.5 text-[10px] font-medium text-indigo-600 hover:text-indigo-800">
+                  <Link :href="route('homeroom-attendance.activities.edit', a.id)" class="inline-flex items-center gap-0.5 mt-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-800">
                     <PencilSquareIcon class="h-3 w-3" /> Edit
                   </Link>
                 </th>
@@ -122,8 +122,8 @@ const SESSION = {
               </tr>
               <tr>
                 <template v-for="a in activities" :key="`s${a.id}`">
-                  <th class="px-1 py-1 text-center text-[10px] font-semibold text-slate-400 border-r border-slate-100">AM</th>
-                  <th class="px-1 py-1 text-center text-[10px] font-semibold text-slate-400 border-r border-slate-200">PM</th>
+                  <th class="px-1 py-1 text-center text-[11px] font-semibold text-slate-400 border-r border-slate-100">AM</th>
+                  <th class="px-1 py-1 text-center text-[11px] font-semibold text-slate-400 border-r border-slate-200">PM</th>
                 </template>
               </tr>
             </thead>

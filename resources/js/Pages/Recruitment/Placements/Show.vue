@@ -117,7 +117,7 @@ const position  = computed(() => props.placement.application?.job_vacancy?.job_i
 <template>
   <Head :title="`Placement #${placement.id} — Onboarding`" />
   <AdminLayout :title="`Onboarding: ${applicant?.last_name}, ${applicant?.first_name}`">
-    <div class="max-w-4xl mx-auto space-y-4">
+    <div class="max-w-4xl mx-auto space-y-6">
 
       <!-- Flash -->
       <div v-if="page.props.flash?.success" class="px-4 py-3 rounded-lg bg-success-50 border border-success-100 text-success-700 text-sm">
@@ -134,7 +134,7 @@ const position  = computed(() => props.placement.application?.job_vacancy?.job_i
       <AppCard>
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 class="text-xl font-semibold text-slate-800">
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
               {{ applicant?.last_name }}, {{ applicant?.first_name }}
             </h1>
             <p class="text-sm text-slate-500 mt-0.5">{{ applicant?.email }}</p>
@@ -158,7 +158,7 @@ const position  = computed(() => props.placement.application?.job_vacancy?.job_i
       <!-- Progress Card -->
       <AppCard>
         <div class="flex items-center justify-between mb-2">
-          <h3 class="text-sm font-semibold text-slate-700">Onboarding Progress</h3>
+          <h3 class="font-heading text-sm font-semibold text-slate-900">Onboarding Progress</h3>
           <span class="text-sm font-bold text-slate-700">{{ completedTasks }} / {{ totalTasks }} tasks</span>
         </div>
         <div class="w-full bg-slate-100 rounded-full h-2.5">

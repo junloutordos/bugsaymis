@@ -272,7 +272,7 @@ const hasPendingChanges = computed(() => pendingChanges.size > 0)
     <!-- Grid -->
     <div v-else class="overflow-x-auto rounded-xl border border-slate-100">
       <table class="min-w-full text-xs border-collapse">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide w-8 border-r border-slate-100">#</th>
             <th class="sticky left-8 z-10 bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide min-w-[160px] border-r border-slate-200">Member</th>
@@ -322,7 +322,7 @@ const hasPendingChanges = computed(() => pendingChanges.size > 0)
               </button>
               <button v-if="isExceptionStatus(member.membership_id, d.id)"
                 type="button"
-                class="mx-auto mt-0.5 block text-[8px] font-semibold transition-colors"
+                class="mx-auto mt-0.5 block text-[11px] font-semibold transition-colors"
                 :class="attendanceRemark(member.membership_id, d.id) ? 'text-indigo-600' : 'text-slate-400 hover:text-indigo-600'"
                 :title="attendanceRemark(member.membership_id, d.id) || 'Add an optional remark'"
                 @click.stop="openRemarks(member, d)">
@@ -399,7 +399,7 @@ const hasPendingChanges = computed(() => pendingChanges.size > 0)
       maxlength="1000"
       :readonly="!canEdit"
       placeholder="Add relevant context for this absence, tardiness, or excuse…"
-      class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 read-only:bg-slate-50" />
+      class="app-input mt-2 read-only:bg-slate-50" />
     <div class="mt-1 flex items-center justify-between text-xs text-slate-400">
       <span>Visible in this ALP's attendance records.</span>
       <span>{{ remarkDraft.length }}/1000</span>

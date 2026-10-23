@@ -77,7 +77,7 @@ const remove = async (act) => {
 <template>
   <Head title="Activity Planner" />
   <AdminLayout title="Activity Planner">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Activity Planner" subtitle="Manage and track planned activities">
         <template #actions>
@@ -92,11 +92,11 @@ const remove = async (act) => {
       <AppTable :is-empty="activities.length === 0" :skeleton-cols="5">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Name</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Venue</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Working Committee</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Venue</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Working Committee</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
@@ -135,38 +135,38 @@ const remove = async (act) => {
       <AppModal :show="showModal" :title="editing ? 'Edit Activity' : 'New Activity'" size="2xl" @close="closeModal">
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Activity Name</label>
-            <input v-model="form.name" type="text" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+            <label class="app-label">Activity Name</label>
+            <input v-model="form.name" type="text" class="app-input placeholder-slate-400" />
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Date</label>
+            <label class="app-label">Date</label>
             <input v-model="form.date" type="date" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400" />
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Venue</label>
-            <input v-model="form.venue" type="text" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" />
+            <label class="app-label">Venue</label>
+            <input v-model="form.venue" type="text" class="app-input placeholder-slate-400" />
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Participants</label>
-            <textarea v-model="form.participants" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" rows="3"></textarea>
+            <label class="app-label">Participants</label>
+            <textarea v-model="form.participants" class="app-input placeholder-slate-400" rows="3"></textarea>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Materials & Equipment Needed (No Cost)</label>
-            <textarea v-model="form.materials_no_cost" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" rows="3"></textarea>
+            <label class="app-label">Materials & Equipment Needed (No Cost)</label>
+            <textarea v-model="form.materials_no_cost" class="app-input placeholder-slate-400" rows="3"></textarea>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Materials & Equipment (with cost)</label>
-            <textarea v-model="form.materials_with_cost" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" rows="3"></textarea>
+            <label class="app-label">Materials & Equipment (with cost)</label>
+            <textarea v-model="form.materials_with_cost" class="app-input placeholder-slate-400" rows="3"></textarea>
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Working Committee</label>
-            <textarea v-model="form.working_committee" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-full" rows="2"></textarea>
+            <label class="app-label">Working Committee</label>
+            <textarea v-model="form.working_committee" class="app-input placeholder-slate-400" rows="2"></textarea>
           </div>
         </div>
 

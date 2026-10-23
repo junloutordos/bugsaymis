@@ -74,18 +74,18 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
     <!-- Create -->
     <AppModal :show="showCreate" title="File Laboratory Reservation" size="2xl" @close="showCreate = false">
       <div class="grid grid-cols-2 gap-4">
-        <label class="text-sm">Grade Level & Section<input v-model="form.grade_level_section" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">No. of Students<input type="number" v-model="form.number_of_students" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Subject<input v-model="form.subject" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Teacher In-Charge<input v-model="form.teacher_in_charge" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Preferred Lab<select v-model="form.room_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <label class="text-sm">Requester Type<select v-model="form.requester_type" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"><option value="teacher">Teacher</option><option value="student">Student</option></select></label>
-        <label class="text-sm">Date Start *<input type="date" v-model="form.date_start" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /><span v-if="form.errors.date_start" class="text-xs text-rose-600">{{ form.errors.date_start }}</span></label>
-        <label class="text-sm">Date End<input type="date" v-model="form.date_end" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Time Start<input type="time" v-model="form.time_start" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="text-sm">Time End<input type="time" v-model="form.time_end" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
-        <label class="col-span-2 text-sm">Student group (one name per line)<textarea v-model="groupText" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
-        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+        <label class="text-sm">Grade Level & Section<input v-model="form.grade_level_section" class="app-input mt-1" /></label>
+        <label class="text-sm">No. of Students<input type="number" v-model="form.number_of_students" class="app-input mt-1" /></label>
+        <label class="text-sm">Subject<input v-model="form.subject" class="app-input mt-1" /></label>
+        <label class="text-sm">Teacher In-Charge<input v-model="form.teacher_in_charge" class="app-input mt-1" /></label>
+        <label class="text-sm">Preferred Lab<select v-model="form.room_id" class="app-input mt-1"><option value="">—</option><option v-for="r in labRooms" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <label class="text-sm">Requester Type<select v-model="form.requester_type" class="app-input mt-1"><option value="teacher">Teacher</option><option value="student">Student</option></select></label>
+        <label class="text-sm">Date Start *<input type="date" v-model="form.date_start" class="app-input mt-1" /><span v-if="form.errors.date_start" class="text-xs text-rose-600">{{ form.errors.date_start }}</span></label>
+        <label class="text-sm">Date End<input type="date" v-model="form.date_end" class="app-input mt-1" /></label>
+        <label class="text-sm">Time Start<input type="time" v-model="form.time_start" class="app-input mt-1" /></label>
+        <label class="text-sm">Time End<input type="time" v-model="form.time_end" class="app-input mt-1" /></label>
+        <label class="col-span-2 text-sm">Student group (one name per line)<textarea v-model="groupText" rows="3" class="app-input mt-1"></textarea></label>
+        <label class="col-span-2 text-sm">Remarks<textarea v-model="form.remarks" rows="2" class="app-input mt-1"></textarea></label>
       </div>
       <template #footer>
         <button @click="showCreate = false" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
@@ -98,7 +98,7 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
       <p v-if="!hasPin" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-700">You have not set a signing PIN. Set it in your profile first.</p>
       <template v-else>
         <p class="mb-3 text-sm text-slate-500">Enter your signing PIN to digitally sign {{ signFor?.r.control_no }}.</p>
-        <input v-model="signForm.pin" type="password" inputmode="numeric" placeholder="Signing PIN" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-center tracking-widest" />
+        <input v-model="signForm.pin" type="password" inputmode="numeric" placeholder="Signing PIN" class="app-input text-center tracking-widest" />
         <p v-if="signForm.errors.pin" class="mt-1 text-xs text-rose-600">{{ signForm.errors.pin }}</p>
       </template>
       <template #footer>
@@ -109,7 +109,7 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
 
     <!-- Decline -->
     <AppModal :show="!!declineFor" title="Decline Reservation" size="sm" @close="declineFor = null">
-      <label class="text-sm">Reason *<textarea v-model="declineForm.decline_reason" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"></textarea></label>
+      <label class="text-sm">Reason *<textarea v-model="declineForm.decline_reason" rows="3" class="app-input mt-1"></textarea></label>
       <template #footer>
         <button @click="declineFor = null" class="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
         <button @click="submitDecline" class="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"><XCircleIcon class="h-4 w-4" /> Decline</button>

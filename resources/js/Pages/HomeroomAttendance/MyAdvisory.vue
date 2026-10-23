@@ -44,7 +44,7 @@ function viewStudent(student) {
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
       <table class="min-w-full text-sm">
-        <thead class="bg-slate-50">
+        <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Student</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">LRN</th>

@@ -1,7 +1,7 @@
 <template>
   <Head :title="`${employee.name} — SALN History`" />
   <AdminLayout :title="`${employee.name} — SALN History`">
-    <div class="max-w-4xl mx-auto space-y-5">
+    <div class="max-w-4xl mx-auto space-y-6">
 
       <!-- Back -->
       <Link :href="route('saln.hr.index')"
@@ -13,7 +13,7 @@
       <AppCard>
         <div class="flex items-center gap-4">
           <div class="flex-1">
-            <h1 class="text-lg font-semibold text-slate-800">{{ employee.name }}</h1>
+            <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ employee.name }}</h1>
             <p class="text-sm text-slate-500 mt-0.5">
               {{ employee.employee_id ?? employee.email }}
               <span v-if="employee.position"> · {{ employee.position }}</span>
@@ -33,7 +33,7 @@
       </div>
 
       <!-- Empty -->
-      <div v-if="records.length === 0" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div v-if="records.length === 0" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <EmptyState
           title="No SALN records found"
           subtitle="This employee has not filed any SALN yet."
@@ -43,7 +43,7 @@
       <!-- Timeline -->
       <div v-else class="space-y-3">
         <div v-for="rec in records" :key="rec.id"
-          class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+          class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
 
           <!-- Year + status -->
           <div class="shrink-0 text-center sm:text-left sm:w-20">
@@ -54,15 +54,15 @@
           <!-- Financials -->
           <div class="flex-1 grid grid-cols-3 gap-3 text-center">
             <div>
-              <p class="text-[10px] text-slate-400 uppercase tracking-wide">Assets</p>
+              <p class="text-[11px] text-slate-400 uppercase tracking-wide">Assets</p>
               <p class="text-sm font-semibold text-slate-700 mt-0.5">{{ fmtMoney(rec.total_assets) }}</p>
             </div>
             <div>
-              <p class="text-[10px] text-slate-400 uppercase tracking-wide">Liabilities</p>
+              <p class="text-[11px] text-slate-400 uppercase tracking-wide">Liabilities</p>
               <p class="text-sm font-semibold text-danger-600 mt-0.5">{{ fmtMoney(rec.total_liabilities) }}</p>
             </div>
             <div>
-              <p class="text-[10px] text-slate-400 uppercase tracking-wide">Net Worth</p>
+              <p class="text-[11px] text-slate-400 uppercase tracking-wide">Net Worth</p>
               <p class="text-sm font-bold mt-0.5" :class="rec.net_worth >= 0 ? 'text-success-700' : 'text-danger-600'">
                 {{ fmtMoney(rec.net_worth) }}
               </p>

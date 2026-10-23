@@ -57,7 +57,7 @@ function submit() {
     body-class="p-0"
   >
     <!-- Gradient banner (replaces the default plain title bar entirely) -->
-    <div class="rounded-t-2xl px-6 py-5 text-white"
+    <div class="rounded-t-xl px-6 py-5 text-white"
       style="background: linear-gradient(135deg, #060e50 0%, #1447c0 65%, #0093b8 100%)">
       <div class="flex items-center gap-3">
         <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur">

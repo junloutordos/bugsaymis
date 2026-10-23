@@ -34,14 +34,14 @@ function handleDelete(postId) {
 <template>
   <Head :title="discussion.title" />
   <AdminLayout :title="discussion.title">
-    <div class="max-w-3xl mx-auto py-6 px-4 space-y-4">
+    <div class="max-w-3xl mx-auto space-y-6">
       <div>
-        <h1 class="text-lg font-semibold text-slate-800">{{ discussion.title }}</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ discussion.title }}</h1>
         <div class="prose prose-sm max-w-none mt-2" v-html="sanitizeHtml(discussion.prompt)" />
       </div>
 
       <div class="border border-slate-200 rounded-lg p-4 space-y-2">
-        <textarea v-model="newTopLevelBody" placeholder="Post a reply to the discussion" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full" rows="3" />
+        <textarea v-model="newTopLevelBody" placeholder="Post a reply to the discussion" class="app-input" rows="3" />
         <button @click="postTopLevel" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Post</button>
       </div>
 

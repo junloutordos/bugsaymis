@@ -363,7 +363,7 @@ function fmtDateTime(d) {
           <component :is="card.icon" class="h-5 w-5 opacity-70" />
           <div class="text-2xl font-bold leading-none tabular-nums">{{ kpiValues[i] ?? card.value ?? '—' }}</div>
           <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-          <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+          <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
         </div>
       </div>
 
@@ -410,9 +410,9 @@ function fmtDateTime(d) {
         <AppTable :is-empty="!personnelWorkload.length" :card="false" :skeleton-cols="4">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Staff</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Handled</th>
-              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pending Confirmation</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Staff</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Handled</th>
+              <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pending Confirmation</th>
               <th class="px-4 py-3 text-center text-xs font-semibold text-amber-500 uppercase tracking-wide">Avg Rating</th>
             </tr>
           </template>
@@ -442,12 +442,12 @@ function fmtDateTime(d) {
         <AppTable :is-empty="!recentRequests.length" :card="false" :skeleton-cols="6">
           <template #head>
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">ITJR #</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Title</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Submitted By</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date Filed</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">ITJR #</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Submitted By</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date Filed</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             </tr>
           </template>
           <tr v-for="r in recentRequests" :key="r.id" class="hover:bg-indigo-50/40">
@@ -469,7 +469,7 @@ function fmtDateTime(d) {
       <!-- Fleet & Infrastructure Health -->
       <div v-if="canViewFleet && fleet" class="dash-section space-y-4 pt-2 border-t border-slate-100" style="--stagger: 6">
         <div>
-          <h1 class="text-lg font-bold text-slate-800">Fleet &amp; Infrastructure Health</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Fleet &amp; Infrastructure Health</h1>
           <p class="text-sm text-slate-500 mt-0.5">Live Atlas Sentinel fleet snapshot — not scoped to the month above</p>
         </div>
 
@@ -480,7 +480,7 @@ function fmtDateTime(d) {
             <component :is="card.icon" class="h-5 w-5 opacity-70" />
             <div class="text-2xl font-bold leading-none tabular-nums">{{ fleetKpiValues[i] ?? card.value ?? '—' }}</div>
             <div class="text-xs font-semibold leading-tight">{{ card.label }}</div>
-            <div class="text-[10px] opacity-70 leading-tight">{{ card.sub }}</div>
+            <div class="text-[11px] opacity-70 leading-tight">{{ card.sub }}</div>
           </div>
         </div>
 
@@ -533,11 +533,11 @@ function fmtDateTime(d) {
           <AppTable :is-empty="!fleet.top_at_risk_devices.length" :card="false" :skeleton-cols="5">
             <template #head>
               <tr>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Device</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Room</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Risk</th>
-                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Open Alerts</th>
-                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Last Check-in</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Device</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Room</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Risk</th>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Open Alerts</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Last Check-in</th>
               </tr>
             </template>
             <tr v-for="d in fleet.top_at_risk_devices" :key="d.id" class="hover:bg-indigo-50/40">

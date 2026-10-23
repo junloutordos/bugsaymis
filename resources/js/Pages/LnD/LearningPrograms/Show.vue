@@ -31,7 +31,7 @@ const modeLabel = { face_to_face: 'Face-to-Face', online: 'Online', blended: 'Bl
 <template>
   <Head :title="program.title" />
   <AdminLayout :title="program.title">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         :title="program.title"
@@ -45,7 +45,7 @@ const modeLabel = { face_to_face: 'Face-to-Face', online: 'Online', blended: 'Bl
           <AppCard :padded="false">
             <template #header>
               <div class="flex items-start justify-between gap-3 w-full">
-                <h1 class="text-xl font-semibold text-slate-800">{{ program.title }}</h1>
+                <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ program.title }}</h1>
                 <div class="flex gap-2 shrink-0">
                   <AppBadge :color="typeBadgeColor(program.type)">{{ program.type }}</AppBadge>
                   <AppBadge :color="statusBadgeColor(program.status)">{{ program.status }}</AppBadge>
@@ -99,20 +99,20 @@ const modeLabel = { face_to_face: 'Face-to-Face', online: 'Online', blended: 'Bl
       </div>
 
       <!-- Sessions Table Card -->
-      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-800">Training Sessions</h2>
+          <h2 class="font-heading text-base font-semibold text-slate-900">Training Sessions</h2>
           <Link :href="route('lnd.sessions.index', { program_id: program.id })" class="text-sm text-indigo-600 hover:underline">View all</Link>
         </div>
         <AppTable :card="false" :is-empty="!program.sessions?.length" :skeleton-cols="6">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Venue</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Mode</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Participants</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Action</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Venue</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Mode</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Participants</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
           </tr>
         </template>
 

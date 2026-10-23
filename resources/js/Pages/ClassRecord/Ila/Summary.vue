@@ -49,10 +49,10 @@ function confirmSign({ pin }) {
 <template>
   <Head title="Summary of ILA Compliance" />
   <AdminLayout title="Summary of ILA Compliance">
-    <div class="space-y-4">
+    <div class="space-y-6">
       <div class="flex flex-wrap items-end gap-3">
         <div>
-          <h1 class="text-lg font-semibold text-slate-800">Summary of ILA Compliance</h1>
+          <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">Summary of ILA Compliance</h1>
           <p class="text-sm text-slate-500">SY {{ schoolYear }}</p>
         </div>
         <div class="ml-auto flex flex-wrap items-center gap-2">

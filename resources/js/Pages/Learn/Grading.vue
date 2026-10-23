@@ -91,7 +91,7 @@ function pushToClassRecord() {
     <div class="mb-3 flex justify-end"><StudentSortToggle default-mode="alpha" /></div>
     <div class="max-w-4xl mx-auto py-6 px-4 space-y-4">
       <div>
-        <h1 class="text-lg font-semibold text-slate-800">{{ assignment.title }}</h1>
+        <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ assignment.title }}</h1>
         <p class="text-sm text-slate-500">{{ assignment.submission_type }} submission — {{ assignment.max_score }} pts</p>
       </div>
 
@@ -158,7 +158,7 @@ function pushToClassRecord() {
           <div v-if="!row.is_graded">
             <div v-if="!assignment.rubric">
               <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Score</label>
-              <input v-model="gradeForms[row.student_id].score" type="number" min="0" :max="assignment.max_score" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
+              <input v-model="gradeForms[row.student_id].score" type="number" min="0" :max="assignment.max_score" class="app-input mt-1" />
             </div>
             <div v-else class="space-y-2">
               <div v-for="criterion in assignment.rubric.criteria" :key="criterion.id" class="flex items-center gap-2">
@@ -167,7 +167,7 @@ function pushToClassRecord() {
                 <span class="text-xs text-slate-400">/ {{ criterion.max_points }}</span>
               </div>
             </div>
-            <textarea v-model="gradeForms[row.student_id].feedback_comment" placeholder="Feedback (optional)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-2" rows="2" />
+            <textarea v-model="gradeForms[row.student_id].feedback_comment" placeholder="Feedback (optional)" class="app-input mt-2" rows="2" />
             <button @click="submitGrade(row)" class="mt-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save grade</button>
           </div>
           <div v-else>

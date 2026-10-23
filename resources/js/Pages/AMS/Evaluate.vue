@@ -99,7 +99,7 @@ function submit() {
     <div class="max-w-2xl mx-auto space-y-6">
 
       <!-- Header card -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
         <div class="bg-gradient-to-r from-indigo-600 to-indigo-500 px-6 py-5 text-white">
           <div class="flex items-center gap-3 mb-1">
             <ClipboardDocumentListIcon class="w-6 h-6 opacity-80" />
@@ -123,7 +123,7 @@ function submit() {
 
       <!-- Already evaluated -->
       <div v-if="alreadyEvaluated || flashSuccess"
-           class="bg-white rounded-2xl shadow-sm border border-success-100 p-8 text-center">
+           class="bg-white rounded-xl shadow-sm border border-success-100 p-8 text-center">
         <div class="flex justify-center mb-4">
           <div class="w-16 h-16 rounded-full bg-success-100 flex items-center justify-center">
             <CheckBadgeIcon class="w-9 h-9 text-success-600" />
@@ -137,7 +137,7 @@ function submit() {
 
       <!-- Evaluation period closed -->
       <div v-else-if="evaluationClosed"
-           class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center">
+           class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-8 text-center">
         <h2 class="text-lg font-semibold text-slate-800 mb-1">Evaluation Period Closed</h2>
         <p class="text-sm text-slate-500">
           The evaluation period for this activity has closed. Evaluations are no longer being accepted.
@@ -148,7 +148,7 @@ function submit() {
       <form v-else @submit.prevent="submit" class="space-y-6">
 
         <!-- Evaluator name (optional) -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-6 py-5">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-6 py-5">
           <AppInput v-model="form.evaluator_name"
                     type="text"
                     label="Name of Evaluator (Optional)"
@@ -156,7 +156,7 @@ function submit() {
         </div>
 
         <!-- Sex at Birth (walk-in only — registered participants resolve this from their profile) -->
-        <div v-if="walkin" class="bg-white rounded-2xl shadow-sm border border-slate-200 px-6 py-5">
+        <div v-if="walkin" class="bg-white rounded-xl shadow-sm border border-slate-200 px-6 py-5">
           <p class="text-sm font-medium text-slate-700 mb-3">Sex at Birth</p>
           <div class="flex flex-wrap gap-2">
             <label v-for="opt in [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]"
@@ -173,7 +173,7 @@ function submit() {
         </div>
 
         <!-- Section A -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
           <div class="bg-indigo-50 border-b border-indigo-100 px-6 py-3">
             <h2 class="text-sm font-semibold text-indigo-700 uppercase tracking-wide">Section A — Objectives</h2>
           </div>
@@ -198,7 +198,7 @@ function submit() {
         </div>
 
         <!-- Section B -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
           <div class="bg-indigo-50 border-b border-indigo-100 px-6 py-3">
             <h2 class="text-sm font-semibold text-indigo-700 uppercase tracking-wide">Section B — Management</h2>
           </div>
@@ -223,7 +223,7 @@ function submit() {
         </div>
 
         <!-- Section C -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
           <div class="bg-indigo-50 border-b border-indigo-100 px-6 py-3">
             <h2 class="text-sm font-semibold text-indigo-700 uppercase tracking-wide">Section C — Physical Arrangements</h2>
           </div>
@@ -248,7 +248,7 @@ function submit() {
         </div>
 
         <!-- Open-ended -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 px-6 py-5 space-y-4">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-6 py-5 space-y-4">
           <AppTextarea v-model="form.suggestions" :rows="3" label="Suggestions for Improvement" placeholder="Your suggestions…" />
           <AppTextarea v-model="form.other_comments" :rows="3" label="Other Comments" placeholder="Any other comments…" />
         </div>

@@ -70,13 +70,13 @@ function submit() {
 <template>
   <Head title="New PRAISE Nomination" />
   <AdminLayout title="New PRAISE Nomination">
-    <div class="max-w-3xl mx-auto py-6 px-4">
-      <h1 class="text-xl font-semibold text-slate-800 mb-6">Program on Awards and Incentives for Service Excellence (PRAISE)</h1>
+    <div class="max-w-3xl mx-auto">
+      <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 mb-6 tracking-tight">Program on Awards and Incentives for Service Excellence (PRAISE)</h1>
 
       <form @submit.prevent="submit" class="space-y-5 bg-white rounded-lg border border-slate-200 p-6">
         <div>
           <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Award</label>
-          <select v-model="form.award_type_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1">
+          <select v-model="form.award_type_id" required class="app-input mt-1">
             <option value="" disabled>Select an award</option>
             <option v-for="t in awardTypes" :key="t.id" :value="t.id">{{ t.name }}<template v-if="t.official_form_no"> ({{ t.official_form_no }})</template></option>
           </select>
@@ -85,7 +85,7 @@ function submit() {
         <template v-if="selectedType">
           <div v-if="!isTeamAward">
             <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Nominee</label>
-            <select v-model="form.nominee_id" required class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1">
+            <select v-model="form.nominee_id" required class="app-input mt-1">
               <option value="" disabled>Select employee</option>
               <option v-for="e in employees" :key="e.id" :value="e.id">{{ e.name }}</option>
             </select>
@@ -106,7 +106,7 @@ function submit() {
 
           <div>
             <label class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Period</label>
-            <input v-model="form.period" placeholder="e.g. CY 2026" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full mt-1" />
+            <input v-model="form.period" placeholder="e.g. CY 2026" class="app-input mt-1" />
           </div>
 
           <component :is="extraFieldsComponent" v-if="extraFieldsComponent" v-model="form.extra_fields" />
@@ -115,7 +115,7 @@ function submit() {
             <div v-for="c in selectedType.criteria" :key="c.id">
               <label class="text-sm font-medium text-slate-700">{{ c.weight }}% — {{ c.label }}</label>
               <p v-if="c.description" class="text-xs text-slate-500 mb-1">{{ c.description }}</p>
-              <textarea v-model="form.narrative_fields[c.id]" rows="4" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm w-full"></textarea>
+              <textarea v-model="form.narrative_fields[c.id]" rows="4" class="app-input"></textarea>
             </div>
           </div>
 

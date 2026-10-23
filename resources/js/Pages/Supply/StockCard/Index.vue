@@ -53,24 +53,24 @@ const typeLabel = { consumable: 'Consumable', semi_expendable: 'Semi-Expendable'
 <template>
   <Head title="Stock Card / Inventory" />
   <AdminLayout title="Stock Card / Inventory Dashboard">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader title="Stock Card / Inventory Dashboard" subtitle="Track supply item balances and inventory value." />
 
       <!-- Summary cards -->
       <div class="grid grid-cols-3 gap-4">
         <AppCard>
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Active Items</div>
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Active Items</div>
           <div class="text-2xl font-bold text-slate-800 mt-1">{{ summary.total_items }}</div>
         </AppCard>
         <AppCard>
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Low Stock Alerts</div>
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Low Stock Alerts</div>
           <div class="text-2xl font-bold mt-1" :class="summary.low_stock_count > 0 ? 'text-danger-600' : 'text-slate-800'">
             {{ summary.low_stock_count }}
           </div>
         </AppCard>
         <AppCard>
-          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Inventory Value</div>
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Inventory Value</div>
           <div class="text-2xl font-bold text-success-700 mt-1">
             ₱{{ summary.total_value.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
           </div>
@@ -82,7 +82,7 @@ const typeLabel = { consumable: 'Consumable', semi_expendable: 'Semi-Expendable'
         <div class="relative flex-1 min-w-48">
           <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input v-model="search" @input="currentPage=1" type="text" placeholder="Search item code, description, category…"
-            class="pl-9 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full" />
+            class="app-input pl-9" />
         </div>
         <select v-model="filterType" @change="currentPage=1"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -101,14 +101,14 @@ const typeLabel = { consumable: 'Consumable', semi_expendable: 'Semi-Expendable'
       <AppTable :is-empty="displayed.length === 0" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Item Code</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unit</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Balance</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Avg Cost</th>
-            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Value</th>
-            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Ledger</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Item Code</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Description</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Unit</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Balance</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Avg Cost</th>
+            <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Value</th>
+            <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Ledger</th>
           </tr>
         </template>
 

@@ -83,7 +83,7 @@ function fmtDt(d) {
 <template>
   <Head title="WAT Review" />
   <AdminLayout title="WAT Review — All Sections">
-    <div class="max-w-5xl mx-auto space-y-4">
+    <div class="max-w-5xl mx-auto space-y-6">
 
       <AppPageHeader title="WAT Review — All Sections"
         subtitle="Weekly assessment compliance and review-chain status for every section (Coordinator → ACIDAA → CID Chief).">
@@ -193,7 +193,7 @@ function fmtDt(d) {
 
                   <div v-else class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="min-w-full text-xs">
-                      <thead class="bg-slate-50">
+                      <thead class="bg-slate-50/80">
                         <tr>
                           <th class="px-3 py-2 text-left font-semibold text-slate-500 uppercase tracking-wide">Teacher</th>
                           <th class="px-3 py-2 text-left font-semibold text-slate-500 uppercase tracking-wide">Subject(s)</th>

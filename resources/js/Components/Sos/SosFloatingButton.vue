@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
   <div class="fixed right-0 top-1/2 z-40 -translate-y-1/2">
     <button
       type="button"
-      class="sos-clip group relative flex w-10 flex-col items-center justify-center gap-2 rounded-l-2xl bg-gradient-to-b from-red-500 via-red-600 to-red-700 py-5 text-white shadow-lg shadow-red-900/30 ring-1 ring-white/10 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:w-16 hover:py-7 hover:shadow-xl hover:shadow-red-900/40 focus:outline-none focus-visible:w-16 focus-visible:py-7 focus-visible:ring-2 focus-visible:ring-red-300 motion-reduce:transition-none"
+      class="sos-clip group relative flex w-10 flex-col items-center justify-center gap-2 rounded-l-xl bg-gradient-to-b from-red-500 via-red-600 to-red-700 py-5 text-white shadow-lg shadow-red-900/30 ring-1 ring-white/10 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:w-16 hover:py-7 hover:shadow-xl hover:shadow-red-900/40 focus:outline-none focus-visible:w-16 focus-visible:py-7 focus-visible:ring-2 focus-visible:ring-red-300 motion-reduce:transition-none"
       aria-label="SOS Emergency"
       @click="openPicker"
       @pointerdown="startSilentPress"
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
   </div>
 
   <div v-if="pickerOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+    <div class="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl">
       <div class="mb-4 flex items-center justify-between">
         <h2 class="text-lg font-semibold text-slate-900">Emergency SOS</h2>
         <button type="button" class="text-slate-400 hover:text-slate-600" @click="closePicker">

@@ -1,7 +1,7 @@
 <template>
   <Head title="Knowledge Management" />
   <AdminLayout title="Knowledge Management">
-    <div class="space-y-5">
+    <div class="space-y-6">
 
       <AppPageHeader
         title="Knowledge Management"
@@ -48,12 +48,12 @@
       <AppTable :is-empty="displayed.length === 0" :skeleton-cols="canManage ? 7 : 5">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Category</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Title</th>
-            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Reference No.</th>
-            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Issued</th>
-            <th v-if="canManage" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status</th>
-            <th v-if="canManage" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Read</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Category</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Reference No.</th>
+            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Issued</th>
+            <th v-if="canManage" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th v-if="canManage" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Read</th>
             <th class="px-3 py-3"></th>
           </tr>
         </template>
@@ -143,7 +143,7 @@
                   <p v-if="cat.description" class="text-xs text-slate-400 truncate">{{ cat.description }}</p>
                 </div>
                 <span v-if="!cat.is_active"
-                  class="text-[10px] font-semibold uppercase tracking-wide text-slate-400 border border-slate-200 rounded px-1.5 py-0.5 shrink-0">
+                  class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 border border-slate-200 rounded px-1.5 py-0.5 shrink-0">
                   Inactive
                 </span>
                 <button @click="startEdit(cat)" class="text-slate-400 hover:text-indigo-600 shrink-0">
@@ -175,7 +175,7 @@
 
           <!-- Add new category -->
           <div class="border-t border-slate-200 px-5 py-4">
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Add New Category</p>
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">Add New Category</p>
             <div class="flex gap-2 mb-2">
               <input v-model="addForm.code" type="text" placeholder="Code (e.g. MC2)"
                 maxlength="10"
