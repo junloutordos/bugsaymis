@@ -79,7 +79,7 @@
   <table class="sig" style="margin-top:2mm;">
     <tr>
       <td width="12%" style="vertical-align:bottom; white-space:nowrap;">Unit Head:</td>
-      <td width="38%" style="border-bottom:0.5pt solid #000; height:6mm; vertical-align:bottom; text-align:center;">{{ $unitHead }}</td>
+      <td width="38%" style="border-bottom:0.5pt solid #000; height:6mm; vertical-align:bottom; text-align:center;">{{ $f['unit_head'] }}</td>
       <td width="5%"></td>
       <td width="12%" style="vertical-align:bottom; white-space:nowrap; padding-left:3mm;">CID Chief:</td>
       <td style="border-bottom:0.5pt solid #000; vertical-align:bottom; text-align:center;">{{ $cidChief }}</td>
