@@ -99,9 +99,13 @@ class ScmDocumentTablesTest extends TestCase
         $t = ScmDocumentTables::forViewModel($this->viewModel())['character_rating'][0];
 
         $this->assertTrue($t['dense']);
-        $this->assertCount(2 + 7 * 8 + 4, $t['columns']);                            // no, name, 7 × (7 indicators + mode), E/VG/NI/overall
+        $this->assertCount(2 + 7 * 7 + 7, $t['columns']);                            // no, name, 7 × 7 rater cells, then 7 trait-mode columns A–G
         $this->assertSame('A1', $t['columns'][2]['label']);
-        $this->assertSame('A', $t['columns'][9]['label']);                           // trait A's mode column
+        $this->assertSame('G7', $t['columns'][50]['label']);                         // last rater cell of the last trait
+        $this->assertSame(['A mode', 'B mode', 'C mode', 'D mode', 'E mode', 'F mode', 'G mode'], array_column(array_slice($t['columns'], 51), 'label'));
+        $labels = array_column($t['columns'], 'label');
+        $this->assertNotContains('Overall', $labels);                               // no E/VG/NI counts or overall column any more
+        $this->assertNotContains('NI', $labels);
     }
 
     public function test_low_grade_report_yields_one_table_per_entry(): void
