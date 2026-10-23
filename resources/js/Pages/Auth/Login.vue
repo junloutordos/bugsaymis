@@ -62,12 +62,14 @@ const googleLogin = () => {
     </a>
 
     <div class="app-link-wrap">
-      <button type="button" class="app-link" @click="showMobileAppMenu = !showMobileAppMenu">
+      <button type="button" class="app-link" aria-label="Get the AtlasGo mobile app" :aria-expanded="showMobileAppMenu" @click="showMobileAppMenu = !showMobileAppMenu">
         <DevicePhoneMobileIcon class="app-link-icon" />
-        Get the App
+        <span class="app-link-text">Get AtlasGo</span>
       </button>
+      <div v-if="showMobileAppMenu" class="app-menu-backdrop" @click="showMobileAppMenu = false" />
       <Transition name="app-menu">
         <div v-if="showMobileAppMenu" class="app-menu">
+          <p class="app-menu-title">AtlasGo mobile app</p>
           <a href="/downloads/atlasgo" class="app-menu-option">
             <span class="app-menu-option-label">Android</span>
             <span class="app-menu-option-sub">Direct download · v{{ atlasGoVersion }}</span>
@@ -268,6 +270,7 @@ const googleLogin = () => {
   background: #fff; border: 1px solid var(--border); border-radius: 14px;
   padding: 10px; box-shadow: 0 14px 36px rgba(10,42,94,.16);
 }
+.app-menu-title { font-size: .7rem; font-weight: 600; color: var(--muted); padding: 4px 10px 6px; }
 .app-menu-option {
   display: flex; flex-direction: column; gap: 1px;
   padding: 9px 10px; border-radius: 9px;
@@ -280,6 +283,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
   font-size: .62rem; color: #94a3b8; line-height: 1.5;
   padding: 8px 10px 2px; border-top: 1px solid var(--border); margin-top: 6px;
 }
+.app-menu-backdrop { position: fixed; inset: 0; z-index: -1; }
 .app-menu-enter-active { transition: opacity .15s ease, transform .15s ease; }
 .app-menu-leave-active { transition: opacity .12s ease, transform .12s ease; }
 .app-menu-enter-from,
@@ -391,12 +395,14 @@ a.app-menu-option:hover { background: var(--bg-tint); }
   box-shadow: 0 2px 10px rgba(10,42,94,.06);
   transition: transform .2s, box-shadow .2s, border-color .2s;
 }
-.gbtn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  border-color: var(--cyan-lt);
-  box-shadow: 0 10px 30px rgba(0,104,214,.18);
+@media (hover: hover) {
+  .gbtn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--cyan-lt);
+    box-shadow: 0 10px 30px rgba(0,104,214,.18);
+  }
 }
-.gbtn:active:not(:disabled) { transform: translateY(0); }
+.gbtn:active:not(:disabled) { transform: translateY(0); background: var(--bg-tint); border-color: var(--cyan-lt); }
 .gbtn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .gbtn:disabled { opacity: .6; cursor: not-allowed; }
 .g-icon-wrap {
@@ -441,25 +447,56 @@ a.app-menu-option:hover { background: var(--bg-tint); }
   .panel-form { padding: 56px 40px; }
 }
 
+/* ── Phones and small tablets: a compact brand band with the sign-in sheet rising into it,
+      so the one action on this page is on the first screen. Desktop is untouched. ── */
 @media (max-width: 860px) {
-  .split { flex-direction: column; min-height: auto; }
+  .split { flex-direction: column; min-height: 100vh; min-height: 100dvh; }
   .panel-brand, .panel-form { flex: none; }
-  .panel-brand { padding: 96px 32px 56px; }
-  .panel-form  { padding: 48px 32px 64px; }
-  .system-illustration { width: 300px; }
+
+  .brand-mark { top: calc(20px + env(safe-area-inset-top)); left: 24px; }
+  .brand-logo { height: 40px; }
+  .app-link-wrap { top: calc(18px + env(safe-area-inset-top)); right: 24px; }
+  .app-link { height: 44px; padding: 0 14px; gap: 8px; font-size: .85rem; border-radius: 12px; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.22); color: #fff; box-shadow: none; }
+  .app-link:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.4); color: #fff; box-shadow: none; }
+  .app-link-icon { width: 20px; height: 20px; }
+  .app-menu { position: fixed; top: calc(72px + env(safe-area-inset-top)); left: 16px; right: 16px; width: auto; }
+  .app-menu-option { padding: 13px 12px; }
+  .app-menu-option-label { font-size: .9rem; }
+  .app-menu-option-sub { font-size: .75rem; }
+  .app-menu-note { font-size: .7rem; }
+
+  /* Brand band: logo row, headline, and the constellation as a faint texture behind it. */
+  .panel-brand { padding: calc(88px + env(safe-area-inset-top)) 24px 64px; min-height: 40vh; min-height: 40dvh; align-items: flex-end; }
+  .panel-brand-glow, .panel-form-glow, .kicker, .lede { display: none; }
+  .panel-brand-inner { max-width: none; margin: 0; }
+  .system-illustration {
+    position: absolute; bottom: calc(100% - 6px); right: -44px; width: 250px; margin: 0;
+    opacity: .34; pointer-events: none;
+  }
+  .tagline { position: relative; font-size: 1.6rem; line-height: 1.22; margin: 0; max-width: 15em; }
+  .tagline-accent { color: inherit; }
+
+  /* Sign-in sheet */
+  .panel-form {
+    flex: 1 1 auto; align-items: stretch; justify-content: flex-start;
+    margin-top: -28px; border-radius: 24px 24px 0 0; z-index: 2;
+    padding: 32px 24px calc(24px + env(safe-area-inset-bottom));
+  }
+  .form-inner { display: flex; flex-direction: column; flex: 1; max-width: 480px; margin: 0 auto; }
+  .lc-icon-wrap { display: none; }
+  .form-title { font-size: 1.5rem; margin-bottom: 20px; }
+  .gbtn { min-height: 56px; padding: 10px 16px; font-size: 1rem; line-height: 1.3; }
+  .lc-notice { font-size: .8rem; }
+  .form-foot { margin-top: auto; padding-top: 32px; font-size: .75rem; column-gap: 16px; }
+  .form-foot-sep { display: none; }
 }
 
-@media (max-width: 480px) {
-  .brand-mark { top: 22px; left: 24px; }
-  .app-link-wrap { top: 18px; right: 24px; }
-  .app-link span:not(.app-link-icon) { display: none; }
-  .app-link { padding: 9px; }
-  .panel-brand { padding: 88px 20px 44px; }
-  .panel-form  { padding: 40px 20px 48px; }
-  .system-illustration { width: 230px; margin-bottom: 20px; }
-  .tagline { font-size: 1.55rem; }
-  .lede { font-size: .87rem; }
-  .form-foot { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .form-foot-sep { display: none; }
+@media (max-width: 380px) {
+  .panel-brand { padding-left: 20px; padding-right: 20px; }
+  .brand-mark { left: 20px; }
+  .app-link-wrap { right: 20px; }
+  .panel-form { padding-left: 20px; padding-right: 20px; }
+  .tagline { font-size: 1.45rem; }
+  .g-icon-wrap { width: 32px; height: 32px; }
 }
 </style>
