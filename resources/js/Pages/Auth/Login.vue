@@ -166,7 +166,7 @@ const googleLogin = () => {
             </circle>
           </svg>
 
-          <h1 class="tagline font-heading">Charting the way forward to <span class="tagline-accent">digital transformation.</span></h1>
+          <h1 class="tagline font-brand">Charting the way forward to <span class="tagline-accent">digital transformation.</span></h1>
 
           <p class="lede">
             Atlas is the centralized, cloud-native campus management system of PSHS-CRC —
@@ -244,7 +244,7 @@ const googleLogin = () => {
   min-height: 100dvh;
   position: relative;
   background: var(--bg);
-  font-family: 'Inter', 'Figtree', system-ui, Arial, sans-serif;
+  font-family: 'Inter', system-ui, Arial, sans-serif;
   color: var(--body);
 }
 

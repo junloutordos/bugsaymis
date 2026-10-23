@@ -57,11 +57,11 @@ const badgeLabel = computed(() => badgeCount.value > 0 ? String(badgeCount.value
       <span class="truncate">{{ label }}</span>
       <span
         v-if="tag"
-        class="ml-2 inline-flex shrink-0 items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wider text-amber-800 ring-1 ring-inset ring-amber-300"
+        class="ml-2 inline-flex shrink-0 items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase leading-none tracking-wide text-amber-800 ring-1 ring-inset ring-amber-300"
       >{{ tag }}</span>
       <span
         v-if="badgeCount > 0"
-        class="ml-auto inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none"
+        class="ml-auto inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums"
         :class="active ? 'bg-indigo-600 text-white' : 'bg-amber-400 text-slate-900'"
       >{{ badgeLabel }}<span class="sr-only"> pending</span></span>
     </span>

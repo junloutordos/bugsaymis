@@ -28,7 +28,7 @@ const submit = () => {
       <!-- Logo -->
       <div class="text-center">
         <img src="/images/atlas-logo-full.png?v=2" alt="Atlas Logo" class="h-16 mx-auto mb-4" />
-        <h1 class="font-heading text-2xl font-bold text-gray-800 mb-6">
+        <h1 class="font-brand text-2xl font-bold text-gray-800 mb-6">
           Create Your <span class="text-blue-600">Atlas</span> Account
         </h1>
       </div>

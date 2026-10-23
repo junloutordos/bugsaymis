@@ -186,7 +186,7 @@ defineExpose({ rememberScroll })
         v-if="item.type === 'section' && !collapsed"
         class="flex items-center gap-2 px-3 pb-1.5 pt-5"
       >
-        <span class="shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{{ item.label }}</span>
+        <span class="shrink-0 text-xs font-semibold text-slate-500">{{ item.label }}</span>
         <span class="h-px flex-1 bg-slate-100"></span>
       </div>
       <div v-else-if="item.type === 'section' && collapsed" :class="sectionClass" role="separator" />
@@ -232,7 +232,7 @@ defineExpose({ rememberScroll })
           <span v-else class="sr-only">{{ item.label }}</span>
           <span
             v-if="!collapsed && !isGroupOpen(item) && getGroupBadge(item) > 0"
-            class="ml-1 inline-flex shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-slate-900"
+            class="ml-1 inline-flex shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums text-slate-900"
           >{{ getGroupBadge(item) }}<span class="sr-only"> pending</span></span>
           <span
             v-else-if="collapsed && getGroupBadge(item) > 0"
