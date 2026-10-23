@@ -66,6 +66,10 @@ class ScmPacketService
 
         $teacherRatings = $this->characterSource->forSection($packet->section_id, $packet->school_year_id, $packet->quarter, array_map('intval', $rosterIds));
 
+        $signatories = $this->signatories->resolve($packet->section_id, $packet->school_year_id);
+        $acidaa = collect($signatories)->firstWhere('role_key', 'acid_aa');
+        $fallbackHead = $acidaa && $acidaa['name'] !== '' ? ['name' => $acidaa['name'], 'title' => $acidaa['title']] : null;
+
         $documents = [
             'class_profile' => $this->attendance->classProfile($data, $rules),
             'attendance_graph' => $this->attendance->attendanceGraph($data),
@@ -80,7 +84,7 @@ class ScmPacketService
             'anecdotal_report' => $this->behavior->anecdotalReport($data, $rules, $narratives),
             'academic_behavior_summary' => $this->behavior->academicBehaviorSummary($data),
             // Not in ScmDocuments::ORDER: it has its own PDF layout (the CID form) and is reached through the forms route.
-            'academic_performance_form' => $this->academic->academicPerformanceForms($data, $rules, $narratives, $interventions),
+            'academic_performance_form' => $this->academic->academicPerformanceForms($data, $rules, $narratives, $interventions, $fallbackHead),
             'character_rating' => $this->behavior->characterRating($data, $ratings, $teacherRatings, (int) $rules->get('character_min_raters')),
         ];
 
@@ -97,7 +101,7 @@ class ScmPacketService
             'meta' => $data['meta'] + ['rules' => $rules->all()],
             'roster' => array_map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'sex' => $s['sex'], 'scholar' => $s['scholar']], $data['students']),
             'documents' => $documents,
-            'signatories' => $this->signatories->resolve($packet->section_id, $packet->school_year_id),
+            'signatories' => $signatories,
             'narratives' => $narratives,
             'ratings' => $ratings,
             'adjustments' => $adjustments,

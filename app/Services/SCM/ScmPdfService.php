@@ -75,7 +75,6 @@ class ScmPdfService
         $html = view('scm.forms.academic-performance', [
             'forms' => array_map(fn ($f) => $this->formView($f, $vm['meta']), $forms),
             'campus' => 'Caraga Region',
-            'unitHead' => $by['academic_unit_head']['name'] ?? '',
             'cidChief' => $by['cid_chief']['name'] ?? '',
         ])->render();
 
@@ -127,7 +126,7 @@ class ScmPdfService
             'tentative' => $f['tentative'] === null ? '' : number_format(floor(round($f['tentative'] * 1000, 6)) / 1000, 3, '.', ''),
             'previous' => $f['previous'] === null ? '—' : $g($f['previous']),
             'final' => $g($f['final']),
-            'interventions' => $interventions, 'anecdotal' => $lines, 'teacher' => $f['teacher'] ?? '',
+            'interventions' => $interventions, 'anecdotal' => $lines, 'teacher' => $f['teacher'] ?? '', 'unit_head' => $f['unit_head'] ?? '',
         ];
     }
 

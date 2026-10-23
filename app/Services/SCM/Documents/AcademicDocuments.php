@@ -142,8 +142,9 @@ class AcademicDocuments
      * assembled from the Low Grade Report narrative so it is written once.
      *
      * @param  array<string, list<array{date:?string,intervention:string,remarks:string}>>  $interventions  "student|subject" => rows
+     * @param  array{name:string,title:string}|null  $fallbackHead  signs instead when the subject teacher heads their own unit (the Assistant CID Chief for Academic Affairs)
      */
-    public function academicPerformanceForms(array $data, ScmRules $rules, array $narratives, array $interventions): array
+    public function academicPerformanceForms(array $data, ScmRules $rules, array $narratives, array $interventions, ?array $fallbackHead = null): array
     {
         $forms = [];
         foreach ($data['students'] as $s) {
@@ -156,6 +157,7 @@ class AcademicDocuments
                     $this->tagged('Attendance', $n['observable_attendance'] ?? ''),
                     $this->tagged('Reasons given by the student', $n['reasons'] ?? ''),
                 ]);
+                $selfHead = (bool) ($d['teacher_is_unit_head'] ?? false);
                 $components = array_map(fn ($b) => [
                     'label' => $b['label'], 'raw' => $b['score'], 'percent' => round($b['weighted'] * 100, 2),
                 ], $d['breakdown'] ?? []);
@@ -168,6 +170,8 @@ class AcademicDocuments
                     'previous' => $d['previous'] ?? null,
                     'final' => $d['final'] ?? $g['grade'],
                     'teacher' => $d['teacher'] ?? null,
+                    'unit_head' => $selfHead ? ($fallbackHead['name'] ?? null) : ($d['unit_head'] ?? null),
+                    'unit_head_role' => $selfHead && $fallbackHead ? $fallbackHead['title'] : 'Academic Unit Head',
                     'interventions' => $interventions["{$s['id']}|{$label}"] ?? [],
                     'anecdotal' => implode("\n", $observations),
                 ];

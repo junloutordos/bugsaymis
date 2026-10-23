@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\SCM;
 
+use App\Models\FacultyLoading\AcademicUnit;
 use App\Models\SCM\ScmFormIntervention;
 use App\Models\SCM\ScmNarrative;
 use App\Models\SCM\ScmPacket;
 use App\Models\SCM\ScmSignatory;
 use App\Models\User;
+use App\Services\PersonNameFormatter;
 use App\Services\SCM\ScmDocuments;
 use App\Services\SCM\ScmGradeSource;
 use App\Services\SCM\ScmPacketService;
@@ -149,7 +151,6 @@ class ScmAcademicPerformanceFormTest extends TestCase
 
     public function test_forms_pdf_renders_all_one_and_404s_when_nothing_matches(): void
     {
-        ScmSignatory::where('role_key', 'academic_unit_head')->update(['display_name' => 'UNIT HEAD NAME']);
         $this->save([['date' => '2026-09-01', 'intervention' => 'Remedial quiz']])->assertOk();
 
         $all = $this->actingAs($this->adviser)->get(route('scm.packets.forms.pdf', $this->packet));
@@ -164,10 +165,66 @@ class ScmAcademicPerformanceFormTest extends TestCase
         $this->actingAs($this->adviser)->get(route('scm.packets.forms.pdf', ['packet' => $this->packet, 'student_id' => 999999]))->assertNotFound();
     }
 
-    public function test_academic_unit_head_signatory_exists_after_migration(): void
+    private function unitOf(User $head): AcademicUnit
     {
-        $this->assertSame('Academic Unit Head', ScmSignatory::where('role_key', 'academic_unit_head')->value('title'));
-        $roles = array_column(app(ScmPacketService::class)->viewModel($this->packet->fresh())['signatories'], 'role_key');
-        $this->assertContains('academic_unit_head', $roles);
+        return AcademicUnit::create([
+            'school_year_id' => $this->sy->id, 'code' => 'MATH-'.uniqid(), 'name' => 'Mathematics Unit',
+            'unit_type' => 'department', 'head_user_id' => $head->id, 'is_active' => true,
+        ]);
+    }
+
+    public function test_unit_head_comes_from_the_teachers_academic_unit(): void
+    {
+        $head = User::factory()->create();
+        User::whereKey($this->record->teacher_id)->update(['academic_unit_id' => $this->unitOf($head)->id]);
+
+        $f = $this->forms()['forms'][0];
+
+        $this->assertSame(app(PersonNameFormatter::class)->formal($head), $f['unit_head']);
+        $this->assertSame('Academic Unit Head', $f['unit_head_role']);
+    }
+
+    public function test_no_unit_head_prints_blank_when_the_teachers_unit_has_none(): void
+    {
+        $f = $this->forms()['forms'][0];
+
+        $this->assertNull($f['unit_head']);
+        $this->actingAs($this->adviser)->get(route('scm.packets.forms.pdf', $this->packet))->assertOk();
+    }
+
+    public function test_a_teacher_who_heads_their_unit_is_noted_by_the_assistant_cid_chief_for_academic_affairs(): void
+    {
+        ScmSignatory::create(['role_key' => 'acid_aa', 'display_name' => 'GRETCHEN E.', 'title' => 'Assistant CID Chief for Academic Affairs', 'sort' => 1]);
+        $teacher = User::find($this->record->teacher_id);
+        User::whereKey($teacher->id)->update(['academic_unit_id' => $this->unitOf($teacher)->id]);
+
+        $f = $this->forms()['forms'][0];
+
+        $this->assertSame('GRETCHEN E.', $f['unit_head']);
+        $this->assertSame('Assistant CID Chief for Academic Affairs', $f['unit_head_role']);
+    }
+
+    public function test_a_unit_head_teacher_without_an_explicit_unit_assignment_is_still_treated_as_the_head(): void
+    {
+        ScmSignatory::create(['role_key' => 'acid_aa', 'display_name' => 'GRETCHEN E.', 'title' => 'Assistant CID Chief for Academic Affairs', 'sort' => 1]);
+        $this->unitOf(User::find($this->record->teacher_id));              // heads a unit; users.academic_unit_id never set
+
+        $this->assertSame('GRETCHEN E.', $this->forms()['forms'][0]['unit_head']);
+    }
+
+    public function test_unit_head_is_frozen_with_the_submit_snapshot(): void
+    {
+        $head = User::factory()->create();
+        $unit = $this->unitOf($head);
+        User::whereKey($this->record->teacher_id)->update(['academic_unit_id' => $unit->id]);
+        app(ScmPacketService::class)->submit($this->packet->fresh(), $this->adviser->id);
+        AcademicUnit::whereKey($unit->id)->update(['head_user_id' => User::factory()->create()->id]);
+
+        $this->assertSame(app(PersonNameFormatter::class)->formal($head), $this->forms()['forms'][0]['unit_head']);
+    }
+
+    public function test_the_typed_name_signatory_is_gone(): void
+    {
+        $this->assertNull(ScmSignatory::where('role_key', 'academic_unit_head')->first());
     }
 }

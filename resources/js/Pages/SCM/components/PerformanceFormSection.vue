@@ -68,6 +68,10 @@ const pdf = (f) => route('scm.packets.forms.pdf', { packet: props.packetId, stud
         <div>
           <h3 class="font-medium text-slate-900">{{ f.name }} — {{ f.subject }}</h3>
           <p class="mt-0.5 text-xs text-slate-500">Teacher: {{ f.teacher || '—' }}</p>
+          <p class="text-xs text-slate-500">
+            <template v-if="f.unit_head">Noted by: {{ f.unit_head }} <span class="text-slate-400">· {{ f.unit_head_role }}</span></template>
+            <template v-else>No unit head is set up for this teacher's unit (Faculty Loading → Academic Units).</template>
+          </p>
         </div>
         <a :href="pdf(f)" target="_blank" class="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 hover:underline">
           <PrinterIcon class="h-4 w-4" /> Print form
