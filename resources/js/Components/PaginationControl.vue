@@ -104,7 +104,7 @@ watch(normalizedCurrentPage, (page) => {
 <template>
   <!-- ── SERVER-SIDE mode ──────────────────────────────────────────────────── -->
   <div v-if="links"
-    class="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500 flex-wrap gap-2">
+    class="flex items-center justify-between px-4 py-3.5 border-t border-slate-100 text-xs text-slate-500 flex-wrap gap-2">
 
     <span v-if="total !== null">{{ total.toLocaleString('en-PH') }} records</span>
     <span v-else />
@@ -145,7 +145,7 @@ watch(normalizedCurrentPage, (page) => {
 
   <!-- ── LOCAL mode ────────────────────────────────────────────────────────── -->
   <div v-else-if="totalPages > 1"
-    class="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
+    class="flex items-center justify-between px-4 py-3.5 border-t border-slate-100 text-xs text-slate-500">
     <span>
       Page {{ normalizedCurrentPage }} of {{ normalizedTotalPages }}
       <span v-if="total !== null"> · {{ total.toLocaleString('en-PH') }} records</span>

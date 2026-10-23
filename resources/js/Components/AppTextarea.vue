@@ -17,7 +17,7 @@ const errorId = `${textareaId}-error`
 
 <template>
   <div>
-    <label v-if="label" :for="textareaId" class="block text-xs font-medium text-slate-600 mb-1">
+    <label v-if="label" :for="textareaId" class="block text-xs font-medium text-slate-600 mb-1.5">
       {{ label }} <span v-if="required" class="text-red-500">*</span>
     </label>
     <textarea

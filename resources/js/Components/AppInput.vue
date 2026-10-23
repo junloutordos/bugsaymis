@@ -17,7 +17,7 @@ const errorId = `${inputId}-error`
 
 <template>
   <div>
-    <label v-if="label" :for="inputId" class="block text-xs font-medium text-slate-600 mb-1">
+    <label v-if="label" :for="inputId" class="block text-xs font-medium text-slate-600 mb-1.5">
       {{ label }} <span v-if="required" class="text-red-500">*</span>
     </label>
     <input
@@ -37,6 +37,6 @@ const errorId = `${inputId}-error`
         disabled ? 'bg-slate-50 cursor-not-allowed text-slate-400' : '',
       ]"
     />
-    <p v-if="error" :id="errorId" class="mt-1 text-xs text-red-500">{{ error }}</p>
+    <p v-if="error" :id="errorId" class="mt-1.5 text-xs text-red-500">{{ error }}</p>
   </div>
 </template>
