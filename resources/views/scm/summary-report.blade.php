@@ -19,7 +19,7 @@
     table.sig { width: 100%; margin-top: 7mm; page-break-inside: avoid; }
     table.sig td { vertical-align: top; width: 50%; padding: 0 3mm 3mm 0; }
     .siglbl { font-size: 7.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.3pt; }
-    .signame { font-weight: bold; text-transform: uppercase; font-size: 8pt; color: #0b2545; }
+    .signame { font-weight: bold; font-size: 8pt; color: #0b2545; }
     .sigrole { font-size: 7.5pt; color: #52657a; }
   </style>
 </head>

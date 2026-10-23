@@ -242,7 +242,7 @@ class ClassRecordFooterBuilder
         return [
             'key' => $key,
             'label' => $label,
-            'name' => $person ? mb_strtoupper($this->names->formal($person)) : '',
+            'name' => $person ? $this->names->formal($person) : '',          // base name already uppercase; titles keep the user's case
             'position' => $position,
             'signed' => $sig !== null,
             'pending' => false,

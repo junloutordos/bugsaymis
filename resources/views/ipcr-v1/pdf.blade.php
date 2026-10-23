@@ -21,7 +21,7 @@
     {{-- Intro block — mirrors AdminIPCRShow.vue's "Intro block" + rating legend grid --}}
     <p class="title">Individual Performance Commitment and Review (IPCR)<br>FY {{ $ratingYear }}</p>
     <p>
-        I, <strong class="uppercase">{{ $employeeName }}</strong>, <strong class="uppercase">{{ $employee->position ?? '' }}</strong>
+        I, <strong>{{ $employeeName }}</strong>, <strong class="uppercase">{{ $employee->position ?? '' }}</strong>
         of Philippine Science High School - Caraga Region Campus, commit to deliver
         and agree to be rated on the attainment of the following targets in accordance with
         the indicated measures for the period <strong class="uppercase">{{ $ipcr->rating_period }}</strong>.
@@ -31,7 +31,7 @@
         <tr style="border: none;">
             <td style="border: none; width: 40%;"></td>
             <td class="center" style="border: none; width: 40%;">
-                <strong class="uppercase">{{ $employeeName }}</strong><br>
+                <strong>{{ $employeeName }}</strong><br>
                 <small>{{ $employee->position ?? '' }}</small><br>
                 <small>Date: {{ optional($ipcr->submitted_for_review_at)->format('F j, Y') ?? '—' }}</small>
             </td>
@@ -55,12 +55,12 @@
         </tr>
         <tr>
             <td colspan="4" class="center sig-block">
-                <strong class="uppercase">{{ $supervisorName ?? '—' }}</strong><br>
+                <strong>{{ $supervisorName ?? '—' }}</strong><br>
                 <small>{{ $supervisor->position ?? '' }}</small>
             </td>
             <td colspan="2" class="center sig-block">{{ optional($ipcr->target_approved_at)->format('F j, Y') ?? '—' }}</td>
             <td colspan="4" class="center sig-block">
-                <strong class="uppercase">{{ $ocdUserName ?? '—' }}</strong><br>
+                <strong>{{ $ocdUserName ?? '—' }}</strong><br>
                 <small>{{ $ocdUser->position ?? '' }}</small>
             </td>
             <td colspan="2" class="center sig-block">{{ optional($ipcr->target_approved_at)->format('F j, Y') ?? '—' }}</td>
@@ -227,17 +227,17 @@
         </tr>
         <tr>
             <td colspan="2" class="center sig-block">
-                <strong class="uppercase">{{ $employeeName }}</strong><br>
+                <strong>{{ $employeeName }}</strong><br>
                 <small>{{ $employee->position ?? '' }}</small>
             </td>
             <td class="center sig-block">{{ optional($ipcr->submitted_for_review_at)->format('M j, Y') ?? '—' }}</td>
             <td colspan="3" class="center sig-block">
-                <strong class="uppercase">{{ $supervisorName ?? '—' }}</strong><br>
+                <strong>{{ $supervisorName ?? '—' }}</strong><br>
                 <small>{{ $supervisor->position ?? '' }}</small>
             </td>
             <td class="center sig-block">{{ optional($ipcr->submitted_rating_at)->format('M j, Y') ?? '—' }}</td>
             <td colspan="3" class="center sig-block">
-                <strong class="uppercase">{{ $ocdUserName ?? '—' }}</strong><br>
+                <strong>{{ $ocdUserName ?? '—' }}</strong><br>
                 <small>{{ $ocdUser->position ?? '' }}</small>
             </td>
             <td colspan="2" class="center sig-block">____________________</td>
@@ -288,7 +288,7 @@
                     </tr>
                     <tr>
                         <td colspan="2" class="center sig-block">
-                            <strong class="uppercase">{{ $session->conducted_by_name }}</strong><br>
+                            <strong>{{ $session->conducted_by_name }}</strong><br>
                             <small>Conducted by &mdash; {{ optional($session->conducted_at)->format('F j, Y') ?? '—' }}</small>
                         </td>
                         <td colspan="2" class="center sig-block">

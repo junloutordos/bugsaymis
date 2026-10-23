@@ -27,8 +27,8 @@ class WorkSubstitutionPlanPdfService
 
         $html = view('work-substitution.plan-pdf', [
             'plan' => $plan,
-            'teacherName' => mb_strtoupper($this->names->formal($plan->teacher)),
-            'approverName' => $plan->approver ? mb_strtoupper($this->names->formal($plan->approver)) : '',
+            'teacherName' => $this->names->formal($plan->teacher),
+            'approverName' => $plan->approver ? $this->names->formal($plan->approver) : '',
             'substituteNames' => $plan->periods->pluck('substitute')->unique('id')->mapWithKeys(fn ($u) => [$u->id => mb_convert_case($this->names->formal($u), MB_CASE_TITLE)]),
             'sigs' => $sigs,
             'footer' => $footer,

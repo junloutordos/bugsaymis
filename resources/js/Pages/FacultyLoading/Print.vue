@@ -29,7 +29,7 @@
             <!-- Faculty info block -->
             <table class="fl-info-table">
               <tr>
-                <td><strong>Name of Faculty:</strong>&nbsp;{{ load.faculty?.name?.toUpperCase() }}</td>
+                <td><strong>Name of Faculty:</strong>&nbsp;{{ load.faculty?.name }}</td>
                 <td class="fl-pos">{{ load.faculty?.position }}</td>
               </tr>
               <tr>
@@ -81,7 +81,7 @@
             <div class="fl-sig-section">
               <p class="fl-sig-top">Prepared &amp; submitted by:</p>
               <div class="fl-sig-single">
-                <div class="fl-sig-name">{{ load.signatories?.auh?.name?.toUpperCase() ?? '' }}</div>
+                <div class="fl-sig-name">{{ load.signatories?.auh?.name ?? '' }}</div>
                 <div class="fl-sig-sub">{{ load.signatories?.auh?.position ?? 'Academic Unit Head' }}</div>
               </div>
             </div>
@@ -89,7 +89,7 @@
             <div class="fl-sig-section">
               <p class="fl-sig-top">Reviewed &amp; recommended by:</p>
               <div class="fl-sig-single">
-                <div class="fl-sig-name">{{ load.signatories?.cid_chief?.name?.toUpperCase() ?? '' }}</div>
+                <div class="fl-sig-name">{{ load.signatories?.cid_chief?.name ?? '' }}</div>
                 <div class="fl-sig-sub">{{ load.signatories?.cid_chief?.position ?? 'CID Chief' }}</div>
               </div>
             </div>
@@ -97,7 +97,7 @@
             <div class="fl-sig-section">
               <p class="fl-sig-top">Approved by:</p>
               <div class="fl-sig-single">
-                <div class="fl-sig-name">{{ load.signatories?.director?.name?.toUpperCase() ?? '' }}</div>
+                <div class="fl-sig-name">{{ load.signatories?.director?.name ?? '' }}</div>
                 <div class="fl-sig-sub">{{ load.signatories?.director?.position ?? 'Director III' }}</div>
               </div>
             </div>
@@ -105,7 +105,7 @@
             <div class="fl-sig-section">
               <p class="fl-sig-top">Concurred by:</p>
               <div class="fl-sig-single">
-                <div class="fl-sig-name">{{ load.faculty?.name?.toUpperCase() ?? '' }}</div>
+                <div class="fl-sig-name">{{ load.faculty?.name ?? '' }}</div>
                 <div class="fl-sig-sub">{{ load.faculty?.position ?? '' }}</div>
               </div>
             </div>
