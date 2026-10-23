@@ -5,15 +5,15 @@
     <style>@include('alp.forms._styles')</style>
 </head>
 <body>
-<div class="cover-block">
-    <p>PSHS-CRC in Butuan City</p>
-    <p>Alternative Learning Program</p>
-    <p>S.Y. {{ $cycle->schoolYear->name }}</p>
-    <div class="cover-rule"></div>
+<div class="cover-logo"><img src="{{ public_path('images/alp-logo.png') }}" style="width:147mm;" alt="Alternative Learning Program"></div>
+<div class="cover-title">
     <p class="cover-house">{{ strtoupper($cycle->program->name) }}</p>
-    <p>Accreditation Documents</p>
+    <p class="cover-sub">Accreditation Documents</p>
+</div>
+<div class="cover-verify">
     @include('partials.signature.verify-footer', ['footer' => $sigFooter ?? null, 'reference' => 'ALP Accreditation Documents'])
 </div>
+<div class="cover-sy">SY {{ str_replace('-', '–', $cycle->schoolYear->name) }}</div>
 @foreach($sections as $section)
     <pagebreak orientation="{{ $section['landscape'] ? 'L' : 'P' }}" margin-top="{{ !empty($section['compactMargins']) ? 12 : 25.4 }}mm" margin-bottom="{{ !empty($section['compactMargins']) ? 15 : 25.4 }}mm" />
     <htmlpagefooter name="footer{{ $loop->index }}">

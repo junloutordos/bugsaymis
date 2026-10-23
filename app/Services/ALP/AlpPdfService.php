@@ -18,6 +18,8 @@ use App\Models\User;
 use App\Services\ALP\AlpNameFormatter;
 use App\Services\DigitalSignatureService;
 use Carbon\Carbon;
+use Mpdf\Config\ConfigVariables;
+use Mpdf\Config\FontVariables;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
 
@@ -245,6 +247,12 @@ class AlpPdfService
             'format' => 'A4'.($landscape ? '-L' : ''),
             'margin_left' => 25.4, 'margin_right' => 25.4, 'margin_top' => $topMargin, 'margin_bottom' => $bottomMargin,
             'tempDir' => sys_get_temp_dir(),
+            // Montserrat (stands in for Century Gothic on the package cover) is added to mPDF's own font
+            // tables — replacing them would change the font of every other page.
+            'fontDir' => array_merge((new ConfigVariables)->getDefaults()['fontDir'], [storage_path('fonts')]),
+            'fontdata' => (new FontVariables)->getDefaults()['fontdata'] + [
+                'montserrat' => ['R' => 'Montserrat-Regular.ttf', 'B' => 'Montserrat-Bold.ttf', 'I' => 'Montserrat-Italic.ttf'],
+            ],
         ]);
         // Disabled: mPDF's default table auto-shrink silently shrank the whole
         // signature table's font whenever a long role label (e.g. "Assistant

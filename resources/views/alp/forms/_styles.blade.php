@@ -57,8 +57,12 @@ p.body-justify { margin: 0; line-height: 1.25; text-align: justify; }
 ul { margin: 3px 0 3px 16px; }
 strong.inline-label { font-weight: bold; }
 
-.cover-block { position: absolute; top: 920px; left: 25.4mm; text-align: left; font-size: 14pt; color: #000000; line-height: 1.9; }
-.cover-block p { margin: 0; }
-.cover-block .cover-rule { width: 90px; height: 2px; background: #000000; margin: 14px 0; }
-.cover-block .cover-house { font-weight: bold; font-size: 17pt; letter-spacing: 0.5px; margin-top: 14px; }
+/* Cover page: centered ALP lockup, program name mid-page, SY at the foot. Positions are from the page edge (A4). */
+.cover-logo { position: absolute; top: 22mm; left: 0; width: 210mm; text-align: center; }
+.cover-title { position: absolute; top: 160mm; left: 0; width: 210mm; text-align: center; color: #000000; }
+.cover-title p { margin: 0; }
+.cover-house { font-family: montserrat, sans-serif; font-size: 27pt; letter-spacing: 1px; line-height: 1.2; }
+.cover-sub { font-family: Arial, Helvetica, sans-serif; font-size: 12.5pt; margin-top: 4mm !important; }
+.cover-verify { position: absolute; top: 232mm; left: 45mm; width: 120mm; }
+.cover-sy { position: absolute; top: 262mm; left: 0; width: 210mm; text-align: center; font-family: montserrat, sans-serif; font-size: 8.5pt; letter-spacing: 1px; color: #000000; }
 .cover-footer { border-top: 0.6px solid #000000; padding-top: 3px; font-size: 7pt; color: #000000; text-align: left; }
