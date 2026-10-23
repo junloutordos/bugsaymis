@@ -100,31 +100,78 @@ class SubjectAttendanceSyncService
         return $openQuarters->min();
     }
 
-    private function syncSubjectForDay($classRecord, $quarter, $classRecordStudent, int $subjectId, string $dayOfWeek, string $date, string $status): void
+    /**
+     * Only this record's own, live, regular meetings count: the same section+subject can carry other teachers'
+     * slots, other school years', cancelled/tentative rows and ILP sub-slots, none of which are a class meeting
+     * for this teacher.
+     */
+    private function slotQuery($classRecord, int $subjectId)
     {
-        // Only this record's own, live, regular meetings count: the same
-        // section+subject can carry other teachers' slots, other school
-        // years', cancelled/tentative rows and ILP sub-slots, none of which
-        // are a class meeting for this teacher.
         $teacherIds = $classRecord->coTeachers->isNotEmpty()
             ? $classRecord->coTeachers->where('subject_id', $subjectId)->pluck('user_id')->filter()->unique()->values()
             : collect([$classRecord->teacher_id])->filter();
 
-        $meetsToday = ClassSchedule::classes()
+        return ClassSchedule::classes()
             ->active()
             ->where('session_type', 'regular')
             ->where('section_id', $classRecord->section_id)
             ->where('subject_id', $subjectId)
             ->when($classRecord->school_year_id, fn ($q, $sy) => $q->where('school_year_id', $sy))
-            ->when($teacherIds->isNotEmpty(), fn ($q) => $q->whereIn('user_id', $teacherIds->all()))
-            ->onDay($dayOfWeek)
-            ->exists();
+            ->when($teacherIds->isNotEmpty(), fn ($q) => $q->whereIn('user_id', $teacherIds->all()));
+    }
 
-        if (! $meetsToday) {
+    /**
+     * Dates on which every meeting of this class falls inside a time-bounded suspension (so it was not held).
+     * Informational: teachers may still record the date.
+     *
+     * @param  array<int, string>  $dates  attendance_date id => Y-m-d
+     * @return array<int, array{title:string, start:string, end:string}>  attendance_date id => the covering window
+     */
+    public function suspensionsFor($classRecord, ?int $subjectId, array $dates): array
+    {
+        $subjectId ??= $classRecord->subject_id;
+        if ($dates === [] || ! $subjectId) {
+            return [];
+        }
+
+        $windows = $this->calendar->windowsFor(array_values($dates), $classRecord->section?->levelid);
+        if ($windows === []) {
+            return [];
+        }
+
+        $slotsByDay = $this->slotQuery($classRecord, (int) $subjectId)->get(['day_of_week', 'start_time', 'end_time'])->groupBy('day_of_week');
+        $out = [];
+        foreach ($dates as $id => $date) {
+            $dayWindows = $windows[$date] ?? [];
+            $slots = ($slotsByDay[Carbon::parse($date)->format('l')] ?? collect())->map(fn ($s) => [$s->start_time, $s->end_time])->all();
+            if (SchoolCalendarService::allSlotsSuspended($slots, $dayWindows)) {
+                $out[$id] = $dayWindows[0];
+            }
+        }
+
+        return $out;
+    }
+
+    private function syncSubjectForDay($classRecord, $quarter, $classRecordStudent, int $subjectId, string $dayOfWeek, string $date, string $status): void
+    {
+        $slots = $this->slotQuery($classRecord, $subjectId)
+            ->onDay($dayOfWeek)
+            ->get(['start_time', 'end_time'])
+            ->map(fn ($s) => [$s->start_time, $s->end_time])
+            ->all();
+
+        if ($slots === []) {
             return;
         }
 
-        if (! $this->calendar->isSchoolDay($date, $classRecord->section?->levelid)) {
+        $grade = $classRecord->section?->levelid;
+        if (! $this->calendar->isSchoolDay($date, $grade)) {
+            return;
+        }
+
+        // A time-bounded suspension only cancels the classes inside its window; the day's other classes still
+        // get their attendance.
+        if (SchoolCalendarService::allSlotsSuspended($slots, $this->calendar->windowsFor([$date], $grade)[$date] ?? [])) {
             return;
         }
 

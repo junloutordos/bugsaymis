@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import Swal from 'sweetalert2'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -26,16 +26,29 @@ const form = useForm({
   date: '',
   event_type: 'holiday',
   grade_level: '',
+  start_time: '',
+  end_time: '',
   title: '',
 })
 
+// A suspension can cover just part of the day; only classes inside the hours are suspended.
+const partialDay = ref(false)
+const isPartial = computed(() => form.event_type === 'suspension' && partialDay.value)
+
 function submit() {
-  form.transform(data => ({ ...data, grade_level: data.grade_level || null }))
+  form.transform(data => ({
+    ...data,
+    grade_level: data.grade_level || null,
+    start_time: isPartial.value ? data.start_time : null,
+    end_time: isPartial.value ? data.end_time : null,
+  }))
     .post(route('academic-calendar.store'), {
       preserveScroll: true,
-      onSuccess: () => form.reset('date', 'title', 'grade_level'),
+      onSuccess: () => { form.reset('date', 'title', 'grade_level', 'start_time', 'end_time'); partialDay.value = false },
     })
 }
+
+const hours = e => (e.start_time ? `${e.start_time.slice(0, 5)}–${e.end_time.slice(0, 5)}` : 'Whole day')
 
 const exemptForm = useForm({ date: '', grade_level: '', reason: '' })
 
@@ -74,7 +87,7 @@ function formatDate(d) {
         <AppInput v-model="form.date" type="date" label="Date" required :error="form.errors.date" />
         <AppSelect v-model="form.event_type" label="Type" :show-blank="false">
           <option value="holiday">Holiday</option>
-          <option value="suspension">Class Suspension</option>
+          <option value="suspension">Class Suspension / Cancellation</option>
         </AppSelect>
         <AppSelect v-model="form.grade_level" label="Scope">
           <option value="">Campus-wide</option>
@@ -82,6 +95,17 @@ function formatDate(d) {
         </AppSelect>
         <AppInput v-model="form.title" label="Title / Reason" required :error="form.errors.title" placeholder="e.g. Typhoon Auring" />
         <AppButton :loading="form.processing" @click="submit">Add</AppButton>
+      </div>
+      <div v-if="form.event_type === 'suspension'" class="mt-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+        <AppSelect :model-value="partialDay ? 'hours' : 'whole'" label="Coverage" :show-blank="false" @update:model-value="partialDay = $event === 'hours'">
+          <option value="whole">Whole day</option>
+          <option value="hours">Specific hours</option>
+        </AppSelect>
+        <template v-if="partialDay">
+          <AppInput v-model="form.start_time" type="time" label="From" required :error="form.errors.start_time" />
+          <AppInput v-model="form.end_time" type="time" label="Until" required :error="form.errors.end_time" />
+          <p class="sm:col-span-2 text-xs text-slate-500">Only classes that overlap these hours are suspended. Classes outside them still need attendance.</p>
+        </template>
       </div>
     </div>
 
@@ -98,18 +122,20 @@ function formatDate(d) {
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Scope</th>
+            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Hours</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Title</th>
             <th class="px-4 py-2.5"></th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="!events.length">
-            <td colspan="5" class="px-4 py-8 text-center text-slate-400 text-sm">No holidays or suspensions flagged for {{ year }}.</td>
+            <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">No holidays or suspensions flagged for {{ year }}.</td>
           </tr>
           <tr v-for="event in events" :key="event.id">
             <td class="px-4 py-2 text-slate-700">{{ formatDate(event.date) }}</td>
             <td class="px-4 py-2 capitalize">{{ event.event_type }}</td>
             <td class="px-4 py-2 text-slate-500">{{ event.grade_level ? `Grade ${event.grade_level}` : 'Campus-wide' }}</td>
+            <td class="px-4 py-2 text-slate-500">{{ hours(event) }}</td>
             <td class="px-4 py-2 text-slate-500">{{ event.title }}</td>
             <td class="px-4 py-2 text-right">
               <button @click="remove(event)" class="text-slate-300 hover:text-red-500">

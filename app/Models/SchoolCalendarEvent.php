@@ -13,6 +13,8 @@ class SchoolCalendarEvent extends Model
         'date',
         'event_type',
         'grade_level',
+        'start_time',
+        'end_time',
         'title',
         'created_by',
     ];

@@ -76,6 +76,10 @@ class DailyGridService
             )
             ->sortBy('date')->values();
 
+        // Time-bounded suspensions leave the day open; the column just says which hours were suspended.
+        $windows = $this->calendar->windowsFor($columns->pluck('date')->all(), $section->levelid);
+        $columns = $columns->map(fn ($c) => isset($windows[$c['date']]) ? $c + ['windows' => $windows[$c['date']]] : $c);   // key only on affected days
+
         $columnDates = $columns->pluck('date')->all();
         $suggestions = $this->suggestions($section, $sy, $columns->where('saved', false)->pluck('date')->all());
         $cutClass = $this->cutClassMarks($section, $columnDates);
