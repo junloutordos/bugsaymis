@@ -48,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'attendance.photo' => \App\Http\Middleware\EnsureStudentAttendancePhotoAccess::class,
             'attendance.scanner' => \App\Http\Middleware\EnsureStudentAttendanceScannerAccess::class,
             'ensure.student.active' => \App\Http\Middleware\EnsureStudentIsActive::class,
+            'student.only' => \App\Http\Middleware\EnsureStudentPrincipal::class,
         ]);
     })
 

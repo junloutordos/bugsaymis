@@ -43,7 +43,7 @@ const deadline = computed(() => {
   const at = new Date(d.at)
   const label = fmtDeadline(d.at)
   if (wf.value.locked && !awaitingAcidaa) return { tone: 'emerald', text: wf.value.status === 'approved' ? 'Approved' : 'Signed by the coordinator', icon: CheckBadgeIcon }
-  if (d.overdue) return { tone: 'rose', text: `Overdue — ${who} was due ${label}`, icon: ExclamationTriangleIcon }
+  if (d.overdue) return { tone: 'rose', text: `Past due — ${who} was due ${label}; you can still submit`, icon: ExclamationTriangleIcon }
   const hours = (at.getTime() - Date.now()) / 3600000
   if (hours <= 24) return { tone: 'amber', text: `Due in ${Math.max(1, Math.round(hours))}h — ${label}`, icon: ClockIcon }
   return { tone: 'indigo', text: `${who} due ${label}`, icon: ClockIcon }
@@ -151,10 +151,6 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
       <div v-else-if="wf.revision_window" class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
         <SparklesIcon class="mt-0.5 h-4 w-4 shrink-0" />
         <span><strong>Revisions requested.</strong> Teachers can change dates and update entries for this week — even past the Wednesday cutoff — until the coordinator marks it reviewed.</span>
-      </div>
-      <div v-if="wf.stage === 'coordinator' && !wf.locked && wf.deadline.overdue && !wf.can_sign" class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
-        <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" />
-        <span><strong>Coordinator deadline passed.</strong> Reviews and comments closed on {{ fmtDeadline(wf.deadline.at) }}. Contact an Administrator to sign this week.</span>
       </div>
       <div v-if="showReturned" class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
         <ArrowUturnLeftIcon class="mt-0.5 h-4 w-4 shrink-0" />

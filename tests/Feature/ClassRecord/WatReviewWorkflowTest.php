@@ -529,18 +529,16 @@ class WatReviewWorkflowTest extends TestCase
         $this->assertCount(1, $this->acidaa->fresh()->notifications);
     }
 
-    // ── Deadline enforcement ──────────────────────────────────────────────────
+    // ── Late submission (deadlines are informational) ──────────────────────────────────────────────────
 
-    public function test_coordinator_cannot_sign_or_comment_after_thursday_5pm_but_an_administrator_can(): void
+    public function test_coordinator_can_comment_and_sign_after_thursday_5pm(): void
     {
         $this->plotQuizInW();
         Carbon::setTestNow('2025-09-11 17:01:00');
 
-        $this->coordinatorSigns()->assertStatus(422);
-        $this->actingAs($this->coordinator)->post('/class-records/wat/comment', ['section_id' => $this->section->id, 'week_start' => self::W, 'body' => 'Late.'])->assertStatus(422);
-        $this->assertNotSame(WatReview::STATUS_COORDINATOR_REVIEWED, WatReview::first()?->status);
-
-        $this->actingAs($this->superAdmin())->post('/class-records/wat/coordinator-review', ['section_id' => $this->section->id, 'week_start' => self::W])->assertRedirect();
+        $this->actingAs($this->coordinator)->post('/class-records/wat/comment', ['section_id' => $this->section->id, 'week_start' => self::W, 'body' => 'Late.'])->assertRedirect();
+        $this->coordinatorSigns()->assertRedirect();
+        $this->assertSame(WatReview::STATUS_COORDINATOR_REVIEWED, $this->review()->status);
     }
 
     public function test_coordinator_can_still_sign_right_before_thursday_5pm(): void
@@ -552,15 +550,15 @@ class WatReviewWorkflowTest extends TestCase
         $this->assertSame(WatReview::STATUS_COORDINATOR_REVIEWED, $this->review()->status);
     }
 
-    public function test_acidaa_cannot_sign_after_friday_noon(): void
+    public function test_acidaa_can_sign_after_friday_noon(): void
     {
         $this->plotQuizInW();
         $this->coordinatorSigns();
         $review = $this->review();
 
         Carbon::setTestNow('2025-09-12 12:01:00');
-        $this->actingAs($this->acidaa)->post("/inbox/wat_reviews/{$review->id}/approve", [])->assertStatus(422);
-        $this->assertSame(WatReview::STATUS_COORDINATOR_REVIEWED, $review->fresh()->status);
+        $this->actingAs($this->acidaa)->post("/inbox/wat_reviews/{$review->id}/approve", [])->assertRedirect();
+        $this->assertSame(WatReview::STATUS_ACIDAA_REVIEWED, $review->fresh()->status);
     }
 
     public function test_deadlines_are_thursday_5pm_and_friday_noon_before_the_week(): void
