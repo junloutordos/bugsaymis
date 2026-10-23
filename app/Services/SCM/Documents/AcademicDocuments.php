@@ -136,6 +136,54 @@ class AcademicDocuments
         return ['entries' => $entries, 'none' => $entries === []];
     }
 
+    /**
+     * PSHS-00-F-CID-12 Academic Performance Form: one entry per student and subject at the low-grade threshold. The grade
+     * lines come from the class record; interventions are the dated rows the adviser keeps; the anecdotal text is
+     * assembled from the Low Grade Report narrative so it is written once.
+     *
+     * @param  array<string, list<array{date:?string,intervention:string,remarks:string}>>  $interventions  "student|subject" => rows
+     */
+    public function academicPerformanceForms(array $data, ScmRules $rules, array $narratives, array $interventions): array
+    {
+        $forms = [];
+        foreach ($data['students'] as $s) {
+            foreach ($this->lowGrades($s, $rules) as $label => $g) {
+                $d = $s['low_details'][$label] ?? [];
+                $n = $narratives["{$s['id']}|low_grade|{$label}"] ?? [];
+                $observations = array_filter([
+                    $this->tagged('Academic', $n['observable_academic'] ?? ''),
+                    $this->tagged('Behavioral', $n['observable_behavioral'] ?? ''),
+                    $this->tagged('Attendance', $n['observable_attendance'] ?? ''),
+                    $this->tagged('Reasons given by the student', $n['reasons'] ?? ''),
+                ]);
+                $components = array_map(fn ($b) => [
+                    'label' => $b['label'], 'raw' => $b['score'], 'percent' => round($b['weighted'] * 100, 2),
+                ], $d['breakdown'] ?? []);
+
+                $forms[] = [
+                    'student_id' => $s['id'], 'subject_key' => $label, 'name' => $s['name'], 'subject' => $g['subject'] ?? $label,
+                    'components' => $components,
+                    'total' => $components === [] ? null : round(array_sum(array_column($components, 'percent')), 2),
+                    'tentative' => $d['tentative'] ?? null,
+                    'previous' => $d['previous'] ?? null,
+                    'final' => $d['final'] ?? $g['grade'],
+                    'teacher' => $d['teacher'] ?? null,
+                    'interventions' => $interventions["{$s['id']}|{$label}"] ?? [],
+                    'anecdotal' => implode("\n", $observations),
+                ];
+            }
+        }
+
+        return ['forms' => $forms, 'none' => $forms === []];
+    }
+
+    private function tagged(string $tag, string $text): string
+    {
+        $text = trim($text);
+
+        return $text === '' ? '' : "{$tag}: {$text}";
+    }
+
     /** @return array<string,array> label => grade entry, for numeric (non-compliance) subjects at or worse than the low-grade threshold (2.75) */
     private function lowGrades(array $student, ScmRules $rules): array
     {

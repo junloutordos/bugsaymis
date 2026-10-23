@@ -77,7 +77,7 @@ class PacketController extends Controller
             'blocked' => $blocked,
             'abilities' => $abilities,
             'adjustmentsPanel' => ($viewModel && $abilities['override']) ? $this->overrides->panel($packet) : null,
-            'docOrder' => $viewModel ? array_values(array_filter(ScmDocuments::ORDER, fn ($k) => isset($viewModel['documents'][$k]))) : [],
+            'docOrder' => $viewModel ? array_values(array_filter([...ScmDocuments::ORDER, ScmDocuments::FORM], fn ($k) => isset($viewModel['documents'][$k]))) : [],
             'docTitles' => ScmDocuments::TITLES,
             'tables' => $viewModel ? ScmDocumentTables::forViewModel($viewModel) : [],
         ]);

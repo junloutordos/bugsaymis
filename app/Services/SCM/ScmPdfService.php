@@ -59,6 +59,78 @@ class ScmPdfService
         return $mpdf->Output('', 'S');
     }
 
+    /**
+     * The CID Academic Performance Form (PSHS-00-F-CID-12), one Letter page per low-grade student and subject. The form
+     * carries its own title block, so it has no letterhead. @return string PDF bytes
+     */
+    public function renderForms(array $vm, int|string|null $studentId = null, ?string $subjectKey = null): string
+    {
+        $forms = array_values(array_filter(
+            $vm['documents'][ScmDocuments::FORM]['forms'] ?? [],
+            fn ($f) => ($studentId === null || (int) $f['student_id'] === (int) $studentId) && ($subjectKey === null || $f['subject_key'] === $subjectKey),
+        ));
+        abort_if($forms === [], 404, 'No Academic Performance Form for this selection.');
+
+        $by = collect($vm['signatories'] ?? [])->keyBy('role_key');
+        $html = view('scm.forms.academic-performance', [
+            'forms' => array_map(fn ($f) => $this->formView($f, $vm['meta']), $forms),
+            'campus' => 'Caraga Region',
+            'unitHead' => $by['academic_unit_head']['name'] ?? '',
+            'cidChief' => $by['cid_chief']['name'] ?? '',
+        ])->render();
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8', 'format' => 'Letter',
+            'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 12, 'margin_bottom' => 14,
+            'tempDir' => sys_get_temp_dir(),
+        ]);
+        $mpdf->SetTitle('Academic Performance Form — Grade '.$vm['meta']['level'].' '.$vm['meta']['section'].' — '.$vm['meta']['quarter_label']);
+        $mpdf->SetHTMLFooter('<div style="font-size:7.5pt; font-family:freeserif;">PSHS-00-F-CID-12-Ver02-Rev0-02/01/20</div>');
+        $mpdf->WriteHTML($html);
+
+        return $mpdf->Output('', 'S');
+    }
+
+    /** Pads the form's tables to the blank rows of the printed template and formats numbers (grades truncated, never rounded). */
+    private function formView(array $f, array $meta): array
+    {
+        $g = fn ($v) => ScmDocumentTables::gradeText($v);
+        $pct = fn ($v) => $v === null ? '' : number_format($v, 2, '.', '').'%';
+        $rows = array_map(fn ($c) => ['label' => $c['label'], 'raw' => $c['raw'], 'percent' => $pct($c['percent'])], $f['components']);
+        while (count($rows) < 5) {
+            $rows[] = ['label' => '', 'raw' => '', 'percent' => ''];
+        }
+        $interventions = array_map(fn ($i) => [
+            'date' => $i['date'] ? \Carbon\Carbon::parse($i['date'])->format('M j, Y') : '', 'intervention' => $i['intervention'], 'remarks' => $i['remarks'],
+        ], $f['interventions']);
+        while (count($interventions) < 6) {
+            $interventions[] = ['date' => '', 'intervention' => '', 'remarks' => ''];
+        }
+        // Section C is ruled lines: wrap the text onto them and keep at least the template's eight.
+        $lines = [];
+        foreach (explode("
+", (string) $f['anecdotal']) as $para) {
+            foreach (explode("
+", wordwrap($para, 105, "
+", true)) as $l) {
+                $lines[] = $l;
+            }
+        }
+        while (count($lines) < 8) {
+            $lines[] = '';
+        }
+
+        return [
+            'name' => $f['name'], 'subject' => $f['subject'], 'section' => 'Grade '.$meta['level'].' - '.$meta['section'], 'quarter' => $meta['quarter_label'],
+            'rows' => $rows, 'total' => $pct($f['total']),
+            // The tentative average keeps a third decimal (truncated) so it can differ from the final 2-decimal grade.
+            'tentative' => $f['tentative'] === null ? '' : number_format(floor(round($f['tentative'] * 1000, 6)) / 1000, 3, '.', ''),
+            'previous' => $f['previous'] === null ? '—' : $g($f['previous']),
+            'final' => $g($f['final']),
+            'interventions' => $interventions, 'anecdotal' => $lines, 'teacher' => $f['teacher'] ?? '',
+        ];
+    }
+
     /** The campus-wide Summary Report for the Scholarship Committee Meeting (landscape, letterhead like the packets). @return string PDF bytes */
     public function renderSummary(array $report): string
     {

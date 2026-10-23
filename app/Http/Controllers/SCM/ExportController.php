@@ -28,6 +28,20 @@ class ExportController extends Controller
         ]);
     }
 
+    /** The Academic Performance Forms: every low-grade student/subject, or one when student_id + subject_key are given. */
+    public function forms(Request $request, ScmPacket $packet, ScmPdfService $pdf)
+    {
+        $vm = $this->viewModel($request, $packet);
+        $only = $request->validate(['student_id' => ['nullable', 'integer'], 'subject_key' => ['nullable', 'string', 'max:80']]);
+        $bytes = $pdf->renderForms($vm, $only['student_id'] ?? null, $only['subject_key'] ?? null);
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$this->filename($vm, 'academic-performance-forms').'.pdf"',
+            'Content-Length' => strlen($bytes),
+        ]);
+    }
+
     public function xlsx(Request $request, ScmPacket $packet, \App\Services\SCM\ScmExcelService $excel)
     {
         $vm = $this->viewModel($request, $packet);

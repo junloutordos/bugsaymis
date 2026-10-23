@@ -8,6 +8,7 @@ use App\Models\ClassRecord\GradingOption;
 use App\Models\ClassRecord\StanineLookup;
 use App\Models\SCM\ScmSubjectGroupItem;
 use App\Services\ClassRecord\GradeComputationService;
+use App\Services\PersonNameFormatter;
 
 class ScmGradeSource
 {
@@ -28,7 +29,7 @@ class ScmGradeSource
     public function forSection(int $sectionId, int $schoolYearId, int $quarter, iterable $items, ?array $studentIds = null): array
     {
         $items = collect($items);
-        $records = ClassRecord::with(['gradingOption.categories', 'schoolYear'])->withCount('coTeachers')
+        $records = ClassRecord::with(['gradingOption.categories', 'schoolYear', 'teacher'])->withCount('coTeachers')
             ->where('school_year_id', $schoolYearId)->whereNull('archived_at')
             ->where(function ($q) use ($sectionId, $studentIds) {
                 $q->where('section_id', $sectionId);
@@ -70,9 +71,11 @@ class ScmGradeSource
     }
 
     /**
-     * Previous-quarter running grade and the current quarter's category breakdown, for the Low Grade Report.
+     * Previous-quarter running grade and the current quarter's category breakdown, for the Low Grade Report and the
+     * Academic Performance Form. `tentative` is the cumulative average before the final grade is truncated or
+     * transmuted; `final` is the running grade the packet prints.
      *
-     * @return array{previous:?float, breakdown:list<array{label:string,score:string,weighted:float}>}
+     * @return array{previous:?float, tentative:?float, final:?float, teacher:?string, breakdown:list<array{label:string,score:string,weighted:float}>}
      */
     public function lowGradeDetails(int $classRecordId, int $studentId, int $quarter): array
     {
@@ -102,7 +105,32 @@ class ScmGradeSource
             }
         }
 
-        return ['previous' => $previous, 'breakdown' => $breakdown];
+        return [
+            'previous' => $previous,
+            'tentative' => $qModel ? $this->tentativeGrade($record, $qModel, $row, $running, $quarter) : null,
+            'final' => $running[$quarter] ?? null,
+            'teacher' => $record->teacher ? app(PersonNameFormatter::class)->formal($record->teacher) : null,
+            'breakdown' => $breakdown,
+        ];
+    }
+
+    /** This quarter's grade blended with the previous one, before the truncation/transmutation that makes it final. */
+    private function tentativeGrade(ClassRecord $record, ClassRecordQuarter $quarter, $studentRow, array $running, int $q): ?float
+    {
+        if (! $studentRow || ! $studentRow->is_active) {
+            return null;
+        }
+        $ge = $this->quarterGE($record, $quarter, $studentRow, $this->stanine());
+        if ($ge === null) {
+            return null;
+        }
+        $prev = $q > 1 ? ($running[$q - 1] ?? null) : null;
+
+        if ($record->gradingScheme() === GradeComputationService::SCHEME_V2) {
+            return $q === 1 ? $ge : $this->grader->computeCumulativeGrade($ge, $prev, $q)['average'];
+        }
+
+        return ($q === 1 || $prev === null) ? $ge : ($ge * 2 / 3) + ($prev / 3);
     }
 
     /** @return array<int, array<int, ?float>> students.id => quarter => running grade, as the packet computes it */
@@ -157,7 +185,7 @@ class ScmGradeSource
 
     private function record(int $id): ClassRecord
     {
-        return $this->records[$id] ??= ClassRecord::with('gradingOption.categories')->findOrFail($id);
+        return $this->records[$id] ??= ClassRecord::with(['gradingOption.categories', 'teacher'])->findOrFail($id);
     }
 
     private function running(ClassRecord $record, int $upTo): array
