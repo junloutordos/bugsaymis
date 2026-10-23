@@ -400,7 +400,7 @@ const sidebarSearchResultCount = computed(() =>
           title="Atlas — Centralized Management Information System"
         >
           <img v-if="railCollapsed" src="/images/atlas-mark.png?v=2" alt="Atlas" class="mx-auto h-8 w-8 shrink-0 object-contain" />
-          <img v-else src="/images/atlas-logo-compact.png?v=2" alt="Atlas" class="h-8 w-auto min-w-0 object-contain" />
+          <img v-else src="/images/atlas-logo-compact.png?v=2" alt="Atlas" class="mx-auto h-8 w-auto min-w-0 object-contain" />
           <!-- Close button (mobile only) -->
           <button
             ref="closeDrawerButton"
