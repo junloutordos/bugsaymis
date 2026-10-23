@@ -6,6 +6,7 @@ import axios from 'axios'
 import Swal from 'sweetalert2'
 import WatSignModal from '@/Pages/ClassRecord/Wat/components/WatSignModal.vue'
 import ApprovalBulkBar from './ApprovalBulkBar.vue'
+import { skippedListNode } from './skippedList.js'
 import {
   CheckBadgeIcon, DocumentTextIcon, ClockIcon, ExclamationTriangleIcon, Square3Stack3DIcon, ArrowRightIcon,
 } from '@heroicons/vue/24/outline'
@@ -79,7 +80,7 @@ async function confirmBulk({ pin }) {
       await Swal.fire({
         icon: data.approved.length ? 'warning' : 'error',
         title: `${data.approved.length} signed, ${data.skipped.length} skipped`,
-        html: `<ul style="text-align:left;font-size:13px">${data.skipped.map(s => `<li>#${s.id}: ${s.reason}</li>`).join('')}</ul>`,
+        html: skippedListNode(data.skipped),
       })
     } else {
       Swal.fire({ icon: 'success', title: 'Signed', text: `${data.approved.length} Weekly Assessment Tracker(s) signed.`, timer: 2200, showConfirmButton: false })

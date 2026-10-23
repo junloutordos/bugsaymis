@@ -334,6 +334,7 @@ import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import ApprovalTimeline from '@/Pages/ClassRecord/components/ApprovalTimeline.vue'
 import WatInboxPanel from './WatInboxPanel.vue'
 import ApprovalBulkBar from './ApprovalBulkBar.vue'
+import { skippedListNode } from './skippedList.js'
 import WatStepper from '@/Pages/ClassRecord/Wat/components/WatStepper.vue'
 
 const props = defineProps({
@@ -538,7 +539,7 @@ async function submitBulk(pin) {
       await Swal.fire({
         icon: data.approved.length ? 'warning' : 'error',
         title: `${data.approved.length} approved, ${data.skipped.length} skipped`,
-        html: `<ul style="text-align:left;font-size:13px">${data.skipped.map(s => `<li>#${s.id}: ${s.reason}</li>`).join('')}</ul>`,
+        html: skippedListNode(data.skipped),
       })
     } else {
       Swal.fire({ icon: 'success', title: 'Approved', text: `${data.approved.length} request${data.approved.length === 1 ? '' : 's'} approved.`, timer: 2200, showConfirmButton: false })
