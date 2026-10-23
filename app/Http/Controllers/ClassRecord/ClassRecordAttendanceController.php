@@ -109,6 +109,7 @@ class ClassRecordAttendanceController extends Controller
             ->get(['id', 'date', 'sort_order', 'subject_id']);
 
         $conflicts = $this->homeroomConflicts($classRecord, $dates, $quarter, $subjectId);
+        $this->flagSuspensions($classRecord, $dates, $subjectId);
 
         $records = ClassRecordAttendanceRecord::whereHas('attendanceDate', fn ($sq) => $sq->where('class_record_quarter_id', $quarter->id)->where('subject_id', $subjectId)
         )
@@ -254,7 +255,18 @@ class ClassRecordAttendanceController extends Controller
             }
         }
 
+        // Warn (never block) when this class's meetings that day fall inside a time-bounded suspension.
+        $this->flagSuspensions($classRecord, collect([$date]), $subjectId);
+
         return response()->json($date);
+    }
+
+    /** Sets `suspension` (the covering window, or null) on each date so the grid can mark classes that were not held. */
+    private function flagSuspensions(ClassRecord $classRecord, $dates, ?int $subjectId): void
+    {
+        $map = $dates->mapWithKeys(fn ($d) => [$d->id => $d->date->toDateString()])->all();
+        $found = $this->subjectSync->suspensionsFor($classRecord, $subjectId, $map);
+        $dates->each(fn ($d) => $d->setAttribute('suspension', $found[$d->id] ?? null));
     }
 
     // ── DELETE /class-records/{cr}/quarters/{q}/attendance/dates/{date} ───────

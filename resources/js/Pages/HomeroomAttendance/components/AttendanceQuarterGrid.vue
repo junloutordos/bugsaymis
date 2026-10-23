@@ -129,6 +129,8 @@ const cell = (studentId, date) => cells.value[studentId]?.[date] ?? { status: 'p
 const isResolved = (studentId, date) => cell(studentId, date).excused && cell(studentId, date).excused !== 'n_a'
 const isException = (studentId, date) => cell(studentId, date).status !== 'present'
 const colFor = date => columns.value.find(c => c.date === date)
+// Time-bounded suspensions keep the day open; this says which hours were suspended.
+const windowText = ws => (ws ?? []).map(w => `Suspended ${w.start.slice(0, 5)}–${w.end.slice(0, 5)} (${w.title})`).join('; ')
 const isUnconfirmed = col => !col.saved && !confirmedDates.has(col.date)
 const counted = col => col.saved || confirmedDates.has(col.date)
 
@@ -440,6 +442,7 @@ const rangeLabel = tab => {
                 </button>
               </div>
               <div class="text-[9px] font-normal text-slate-400">{{ weekday(col.date) }}</div>
+              <div v-if="col.windows?.length" class="text-[9px] font-semibold text-amber-600" :title="windowText(col.windows)">Part-day</div>
               <button v-if="isDaily && complianceFor(col.date)" type="button"
                 class="mt-0.5 text-[9px] font-semibold underline-offset-2 hover:underline" :class="complianceTone(complianceFor(col.date))"
                 :title="complianceTitle(complianceFor(col.date))" @click="dayPanelDate = col.date">

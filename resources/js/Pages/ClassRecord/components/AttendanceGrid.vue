@@ -354,6 +354,9 @@ async function saveAttendance() {
   }
 }
 
+// The class's meetings that day fell inside a time-bounded suspension (Academic Calendar). Informational only.
+const suspensionText = s => `Suspended ${s.start.slice(0, 5)}–${s.end.slice(0, 5)} (${s.title})`
+
 async function addDate() {
   if (!newDateInput.value) return
   addingDate.value = true
@@ -367,6 +370,9 @@ async function addDate() {
     dates.value.sort((a, b) => a.date.localeCompare(b.date))
     newDateInput.value = ''
     showAddDate.value  = false
+    if (data.suspension) {
+      Swal.fire({ icon: 'info', title: 'This class was suspended', text: `${suspensionText(data.suspension)}. The date was added, but check that attendance was actually taken.` })
+    }
   } catch (err) {
     showError(err, { fallback: 'Failed to add date.' })
   } finally {
@@ -506,6 +512,7 @@ function presentCountForDate(dateId) {
                   <XMarkIcon class="h-3 w-3" />
                 </button>
               </div>
+              <div v-if="d.suspension" class="mt-0.5 text-[9px] font-semibold text-amber-600" :title="suspensionText(d.suspension)">Suspended</div>
             </th>
             <th class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide w-14 border-r border-slate-100">Classes</th>
             <th class="px-3 py-2.5 text-center text-xs font-semibold text-red-400 uppercase tracking-wide w-14 border-r border-slate-100">Absences</th>

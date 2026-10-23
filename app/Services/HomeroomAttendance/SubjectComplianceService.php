@@ -63,6 +63,7 @@ class SubjectComplianceService
         }
 
         $waivers = $this->waiverIndex($section->id, $dates);
+        $windows = $this->calendar->windowsFor($dates, $section->levelid);   // partial-day suspensions
 
         $subjects = $this->expectedSubjects($section, $sy);
         $shared = $this->sharedClasses($section, $sy, $subjects);
@@ -80,7 +81,13 @@ class SubjectComplianceService
             $row = $subject + ['expected' => 0, 'logged' => 0, 'missing' => 0, 'pending' => 0, 'waived' => 0];
 
             foreach ($dates as $date) {
-                if (! in_array(CarbonImmutable::parse($date)->format('l'), $subject['weekdays'], true)) {
+                $weekday = CarbonImmutable::parse($date)->format('l');
+                if (! in_array($weekday, $subject['weekdays'], true)) {
+                    continue;
+                }
+
+                // Every slot this subject has that day falls inside a suspension window: nothing was held.
+                if (isset($windows[$date]) && SchoolCalendarService::allSlotsSuspended($subject['slots'][$weekday] ?? [], $windows[$date])) {
                     continue;
                 }
 
@@ -288,10 +295,12 @@ class SubjectComplianceService
                 'teacher_id'   => (int) $s->user_id,
                 'teacher_name' => $s->faculty?->name ?? 'Unassigned',
                 'weekdays'     => [],
+                'slots'        => [],
             ];
             if (! in_array($s->day_of_week, $out[$key]['weekdays'], true)) {
                 $out[$key]['weekdays'][] = $s->day_of_week;
             }
+            $out[$key]['slots'][$s->day_of_week][] = [$s->start_time, $s->end_time];
         }
 
         uasort($out, fn ($a, $b) => strcmp($a['subject_name'], $b['subject_name']));
@@ -385,6 +394,7 @@ class SubjectComplianceService
                     'teacher_id'   => (int) $userId,
                     'teacher_name' => $teacherRows->first()->faculty?->name ?? 'Unassigned',
                     'weekdays'     => $teacherRows->pluck('day_of_week')->unique()->values()->all(),
+                    'slots'        => $teacherRows->groupBy('day_of_week')->map(fn ($rows) => $rows->map(fn ($s) => [$s->start_time, $s->end_time])->values()->all())->all(),
                     'shared'       => $label === 'Science Core' ? 'science_core' : 'elective',
                     'class_label'  => $label,
                     'members'      => (int) $r->members,
