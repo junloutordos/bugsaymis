@@ -2,14 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\AMS\Activity;
 use App\Models\AMS\ActivityParticipant;
 use App\Models\AMS\ActivityEvaluation;
+use App\Models\ComputerLabBooking;
 use App\Models\DocumentRouting;
 use App\Models\FacilityRequest;
 use App\Models\HR\LeaveApplication;
 use App\Models\Issuance;
 use App\Models\ITJobRequest;
 use App\Models\OedIssuance;
+use App\Models\SchoolCalendarEvent;
 use App\Models\ServiceRequest;
 use App\Models\TravelRequest;
 use App\Models\User;
@@ -33,7 +36,8 @@ class PersonalDashboardService
         $activityEvaluations = $this->activityEvaluations($user);
         $requests = $this->myRequests($user);
         $notifications = $this->notifications($user);
-        $calendarEvents = $this->calendarEvents($user);
+        [$calendarStart, $calendarEnd] = $this->defaultCalendarRange();
+        $calendarEvents = $this->calendarEvents($user, $calendarStart, $calendarEnd);
 
         $approvalCount = collect($approvalTabs)->sum('count');
         $documentActionCount = count($documents);
@@ -52,7 +56,7 @@ class PersonalDashboardService
                 'unread_notifications' => (int) $user->unreadNotifications()->count(),
                 'active_requests' => count($requests),
                 'upcoming_events' => collect($calendarEvents)
-                    ->filter(fn ($event) => Carbon::parse($event['start'])->gte(now()->startOfDay()))
+                    ->filter(fn ($event) => ! $event['muted'] && Carbon::parse($event['start'])->gte(now()->startOfDay()))
                     ->count(),
             ],
             'approvalTabs' => $approvalTabs,
@@ -62,6 +66,7 @@ class PersonalDashboardService
             'myRequests' => $requests,
             'notifications' => $notifications,
             'calendarEvents' => $calendarEvents,
+            'calendarRange' => ['start' => $calendarStart->toDateString(), 'end' => $calendarEnd->toDateString()],
             'quickLinks' => $this->rescue('quick links', fn () => $this->quickLinks($user, $approvalCount), []),
             'announcements' => $this->rescue('announcements', fn () => $this->announcements($user), []),
             'canOnlinePunch' => $user->hasPermission('hr.online-punch.record'),
@@ -415,45 +420,82 @@ class PersonalDashboardService
             ->all();
     }
 
-    private function calendarEvents(User $user): array
+    /**
+     * Default window for the initial page load: from a week before the current
+     * month starts (so the whole visible month grid is covered) to ~75 days out.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public function defaultCalendarRange(): array
     {
+        return [
+            now()->startOfMonth()->subWeek()->startOfDay(),
+            now()->addDays(75)->endOfDay(),
+        ];
+    }
+
+    /**
+     * Personal calendar events overlapping [$start, $end]. Cancelled/declined
+     * items are included but flagged `muted` so the UI can grey them out.
+     */
+    public function calendarEvents(User $user, ?Carbon $start = null, ?Carbon $end = null): array
+    {
+        [$defaultStart, $defaultEnd] = $this->defaultCalendarRange();
+        $start = ($start ?? $defaultStart)->copy()->startOfDay();
+        $end = ($end ?? $defaultEnd)->copy()->endOfDay();
+
+        $sources = [
+            'leave' => fn () => $this->leaveEvents($user, $start, $end),
+            'travel' => fn () => $this->travelEvents($user, $start, $end),
+            'activity' => fn () => $this->activityEvents($user, $start, $end),
+            'facility' => fn () => $this->facilityEvents($user, $start, $end),
+            'vehicle' => fn () => $this->vehicleEvents($user, $start, $end),
+            'service' => fn () => $this->serviceEvents($user, $start, $end),
+            'document due' => fn () => $this->documentDueEvents($user, $start, $end),
+            'IT job request' => fn () => $this->itJobRequestEvents($user, $start, $end),
+            'school calendar' => fn () => $this->schoolCalendarEvents($start, $end),
+            'computer lab' => fn () => $this->computerLabEvents($user, $start, $end),
+        ];
+
         $events = collect();
-        $start = now()->subDays(7)->startOfDay();
-        $end = now()->addDays(75)->endOfDay();
+        foreach ($sources as $label => $source) {
+            try {
+                $this->append($events, $source());
+            } catch (\Throwable $e) {
+                // One broken source must not blank the whole calendar, but it must be loud.
+                logger()->error("Personal dashboard calendar source [{$label}] failed", [
+                    'user_id' => $user->id,
+                    'range' => [$start->toDateString(), $end->toDateString()],
+                    'exception' => $e,
+                ]);
+            }
+        }
 
-        $this->append($events, $this->leaveEvents($user, $start, $end));
-        $this->append($events, $this->travelEvents($user, $start, $end));
-        $this->append($events, $this->activityEvents($user, $start, $end));
-        $this->append($events, $this->facilityEvents($user, $start, $end));
-        $this->append($events, $this->vehicleEvents($user, $start, $end));
-        $this->append($events, $this->serviceEvents($user, $start, $end));
-        $this->append($events, $this->documentDueEvents($user, $start, $end));
-
-        return $events
-            ->sortBy('start')
-            ->take(80)
-            ->values()
-            ->all();
+        return $events->sortBy('start')->values()->all();
     }
 
     private function leaveEvents(User $user, Carbon $start, Carbon $end): array
     {
-        return $this->rescue('dashboard leave events', fn () => LeaveApplication::with('leaveType:id,name')
+        return LeaveApplication::with('leaveType:id,name')
             ->where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'hr_verified', 'forwarded', 'approved'])
             ->whereDate('date_to', '>=', $start->toDateString())
             ->whereDate('date_from', '<=', $end->toDateString())
             ->get()
-            ->flatMap(fn (LeaveApplication $leave) => collect($this->leaveRuns($leave->leaveDates()))
-                ->map(fn (array $run, int $i) => $this->event(
-                    'leave-'.$leave->id.($i ? '-'.$i : ''),
-                    $leave->leaveType?->name ?? 'Leave',
-                    $run[0],
-                    Carbon::parse($run[1])->addDay(),
-                    'leave',
-                    route('hr.leave.show', $leave->id)
-                )))
-            ->all(), []);
+            ->flatMap(function (LeaveApplication $leave) {
+                $muted = in_array($leave->status, ['rejected', 'cancelled'], true);
+
+                return collect($this->leaveRuns($leave->leaveDates()))
+                    ->map(fn (array $run, int $i) => $this->event(
+                        'leave-'.$leave->id.($i ? '-'.$i : ''),
+                        $leave->leaveType?->name ?? 'Leave',
+                        $run[0],
+                        Carbon::parse($run[1])->addDay(),
+                        'leave',
+                        route('hr.leave.show', $leave->id),
+                        $muted ? ucfirst($leave->status) : null
+                    ));
+            })
+            ->all();
     }
 
     /**
@@ -488,12 +530,32 @@ class PersonalDashboardService
         return $runs;
     }
 
+    /**
+     * Collapse sorted dates into runs of strictly consecutive days.
+     *
+     * @param  string[]  $dates
+     * @return array<int, array{0: string, 1: string}>
+     */
+    private function consecutiveRuns(array $dates): array
+    {
+        $runs = [];
+        foreach ($dates as $date) {
+            $last = $runs ? end($runs)[1] : null;
+            if ($last !== null && Carbon::parse($last)->addDay()->toDateString() === $date) {
+                $runs[array_key_last($runs)][1] = $date;
+            } else {
+                $runs[] = [$date, $date];
+            }
+        }
+
+        return $runs;
+    }
+
     private function travelEvents(User $user, Carbon $start, Carbon $end): array
     {
-        return $this->rescue('dashboard travel events', fn () => TravelRequest::where(function ($query) use ($user) {
+        return TravelRequest::where(function ($query) use ($user) {
                 $query->where('traveler_id', $user->id)->orWhere('created_by', $user->id);
             })
-            ->whereNotIn('status', ['cancelled', 'returned'])
             ->whereDate('end_date', '>=', $start->toDateString())
             ->whereDate('start_date', '<=', $end->toDateString())
             ->get()
@@ -503,37 +565,55 @@ class PersonalDashboardService
                 $travel->start_date,
                 $travel->end_date?->copy()->addDay(),
                 'travel',
-                route('travel.show', $travel->id)
+                route('travel.show', $travel->id),
+                in_array($travel->status, ['cancelled', 'returned', 'rejected'], true) ? ucfirst($travel->status) : null
             ))
-            ->all(), []);
+            ->all();
     }
 
+    /** Activities the user created, co-proponents, or attends as an employee participant. */
     private function activityEvents(User $user, Carbon $start, Carbon $end): array
     {
-        return $this->rescue('dashboard activity events', fn () => ActivityParticipant::with('activity:id,title,start_date,end_date')
+        $activities = Activity::query()
+            ->whereNotNull('start_date')
+            ->whereDate('start_date', '<=', $end->toDateString())
+            ->whereRaw('COALESCE(end_date, start_date) >= ?', [$start->toDateString()])
+            ->where(function ($query) use ($user) {
+                $query->where('user_id', $user->id)
+                    ->orWhereHas('coProponents', fn ($q) => $q->where('employee_id', $user->id))
+                    ->orWhereHas('participants', fn ($q) => $q
+                        ->where('participant_type', 'employee')
+                        ->where('participant_id', $user->id));
+            })
+            ->get(['id', 'user_id', 'title', 'start_date', 'end_date', 'status']);
+
+        $attending = ActivityParticipant::where('participant_type', 'employee')
             ->where('participant_id', $user->id)
-            ->where('participant_type', 'employee')
-            ->whereHas('activity', fn ($query) => $query->whereNotNull('start_date'))
-            ->get()
-            ->filter(fn (ActivityParticipant $participant) => $participant->activity
-                && Carbon::parse($participant->activity->end_date ?? $participant->activity->start_date)->gte($start)
-                && Carbon::parse($participant->activity->start_date)->lte($end))
-            ->map(fn (ActivityParticipant $participant) => $this->event(
-                'activity-'.$participant->activity->id,
-                $participant->activity->title,
-                $participant->activity->start_date,
-                $participant->activity->end_date?->copy()->addDay(),
+            ->whereIn('activity_id', $activities->pluck('id'))
+            ->pluck('activity_id')
+            ->flip();
+        $canManage = $user->hasAnyPermission(['activities.manage', 'activities.view_all', 'activities.monitor', 'activities.evaluation_committee']);
+
+        return $activities
+            ->map(fn (Activity $activity) => $this->event(
+                'activity-'.$activity->id,
+                $activity->title,
+                $activity->start_date,
+                $activity->end_date?->copy()->addDay(),
                 'activity',
-                route('ams.my-activities.show', $participant->activity->id)
+                $attending->has($activity->id)
+                    ? route('ams.my-activities.show', $activity->id)
+                    : ($canManage ? route('ams.activities.show', $activity->id) : null),
+                $activity->status === Activity::STATUS_CANCELLED ? 'Cancelled' : null
             ))
-            ->all(), []);
+            ->all();
     }
 
     private function facilityEvents(User $user, Carbon $start, Carbon $end): array
     {
-        return $this->rescue('dashboard facility events', fn () => FacilityRequest::where('requestor_id', $user->id)
-            ->whereDate('date_end', '>=', $start->toDateString())
+        return FacilityRequest::where('requestor_id', $user->id)
             ->whereDate('date_start', '<=', $end->toDateString())
+            ->whereRaw('COALESCE(date_end, date_start) >= ?', [$start->toDateString()])
             ->get()
             ->map(fn (FacilityRequest $request) => $this->event(
                 'facility-'.$request->id,
@@ -541,33 +621,51 @@ class PersonalDashboardService
                 $request->date_start,
                 Carbon::parse($request->date_end ?? $request->date_start)->addDay(),
                 'facility',
-                route('facility-requests.index')
+                route('facility-requests.index'),
+                $this->closedLabel($request->status, $request->declined_at, $request->cancelled_at)
             ))
-            ->all(), []);
+            ->all();
     }
 
     private function vehicleEvents(User $user, Carbon $start, Carbon $end): array
     {
-        return $this->rescue('dashboard vehicle events', function () use ($user, $start, $end) {
-            return VehicleRequest::where('requestor_id', $user->id)
-                ->whereDate('date_needed', '>=', $start->toDateString())
-                ->whereDate('date_needed', '<=', $end->toDateString())
-                ->get()
-                ->map(fn (VehicleRequest $request) => $this->event(
-                    'vehicle-'.$request->id,
-                    $request->destination ?? 'Vehicle request',
-                    $request->date_needed,
-                    null,
-                    'vehicle',
-                    route('vehicle-requests.index')
-                ))
-                ->all();
-        }, []);
+        $from = $start->toDateString();
+        $to = $end->toDateString();
+
+        return VehicleRequest::where('requestor_id', $user->id)
+            ->where(function ($query) use ($from, $to) {
+                $query->whereBetween('date_needed', [$from, $to])
+                    ->orWhere(fn ($multi) => $multi->whereNotNull('date_needed_multiple')
+                        ->whereDate('date_needed', '<=', $to));
+            })
+            ->get()
+            ->flatMap(function (VehicleRequest $request) use ($from, $to) {
+                $dates = collect((array) ($request->date_needed_multiple ?: []))
+                    ->push($request->date_needed)
+                    ->filter()
+                    ->map(fn ($d) => Carbon::parse($d)->toDateString())
+                    ->unique()->sort()->values()
+                    ->filter(fn (string $d) => $d >= $from && $d <= $to)
+                    ->all();
+                $muted = $this->closedLabel($request->status, $request->declined_at, $request->cancelled_at);
+
+                return collect($this->consecutiveRuns($dates))
+                    ->map(fn (array $run, int $i) => $this->event(
+                        'vehicle-'.$request->id.($i ? '-'.$i : ''),
+                        $request->destination ?? 'Vehicle request',
+                        $run[0],
+                        $run[1] !== $run[0] ? Carbon::parse($run[1])->addDay() : null,
+                        'vehicle',
+                        route('vehicle-requests.index'),
+                        $muted
+                    ));
+            })
+            ->all();
     }
 
     private function serviceEvents(User $user, Carbon $start, Carbon $end): array
     {
-        return $this->rescue('dashboard service events', fn () => ServiceRequest::where('requestor_id', $user->id)
+        return ServiceRequest::where('requestor_id', $user->id)
             ->whereDate('date_needed', '>=', $start->toDateString())
             ->whereDate('date_needed', '<=', $end->toDateString())
             ->get()
@@ -577,14 +675,15 @@ class PersonalDashboardService
                 $request->date_needed,
                 null,
                 'service',
-                route('service-requests.index')
+                route('service-requests.index'),
+                $this->closedLabel($request->status, $request->declined_at, null)
             ))
-            ->all(), []);
+            ->all();
     }
 
     private function documentDueEvents(User $user, Carbon $start, Carbon $end): array
     {
-        return $this->rescue('dashboard document due events', fn () => DocumentRouting::with('document:id,tracking_no,subject')
+        return DocumentRouting::with('document:id,tracking_no,subject')
             ->where('receiver_id', $user->id)
             ->whereIn('status', ['Pending', 'Received'])
             ->whereBetween('due_at', [$start, $end])
@@ -597,19 +696,92 @@ class PersonalDashboardService
                 $routing->is_overdue ? 'overdue' : 'document',
                 route('document-tracking.show', $routing->document_id)
             ))
-            ->all(), []);
+            ->all();
     }
 
-    private function event(string $id, string $title, mixed $start, mixed $end, string $type, string $url): array
+    /** IT job requests tied to an event date (e.g. Technical Assistance on Events). */
+    private function itJobRequestEvents(User $user, Carbon $start, Carbon $end): array
     {
+        return ITJobRequest::where('user_id', $user->id)
+            ->whereNotNull('event_date')
+            ->whereBetween('event_date', [$start->toDateString(), $end->toDateString()])
+            ->get()
+            ->map(function (ITJobRequest $request) {
+                $closed = str_starts_with((string) $request->status, 'Rejected') || $request->status === 'Cancelled';
+
+                return $this->event(
+                    'itjr-'.$request->id,
+                    'IT: '.($request->title ?: $request->category ?: 'Job request'),
+                    $request->event_date,
+                    null,
+                    'itjr',
+                    route('jobrequests.index'),
+                    $closed ? (str_starts_with($request->status, 'Rejected') ? 'Rejected' : 'Cancelled') : null
+                );
+            })
+            ->all();
+    }
+
+    /** Campus-wide holidays / class suspensions. */
+    private function schoolCalendarEvents(Carbon $start, Carbon $end): array
+    {
+        return SchoolCalendarEvent::whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->get()
+            ->map(fn (SchoolCalendarEvent $event) => $this->event(
+                'school-'.$event->id,
+                ($event->grade_level ? "Grade {$event->grade_level}: " : '').$event->title,
+                $event->date,
+                null,
+                'holiday',
+                null
+            ))
+            ->all();
+    }
+
+    private function computerLabEvents(User $user, Carbon $start, Carbon $end): array
+    {
+        return ComputerLabBooking::where('requested_by', $user->id)
+            ->where('booking_type', 'other')
+            ->whereBetween('booking_date', [$start->toDateString(), $end->toDateString()])
+            ->get()
+            ->map(fn (ComputerLabBooking $booking) => $this->event(
+                'lab-'.$booking->id,
+                'Lab: '.($booking->title ?: $booking->purpose ?: 'Computer laboratory'),
+                $booking->booking_date,
+                null,
+                'lab',
+                route('computer-labs.index'),
+                in_array($booking->status, ['rejected', 'cancelled'], true) ? ucfirst($booking->status) : null
+            ))
+            ->all();
+    }
+
+    /** Label for a declined/cancelled request, or null if it is still live. */
+    private function closedLabel(?string $status, mixed $declinedAt, mixed $cancelledAt): ?string
+    {
+        if ($cancelledAt || strcasecmp((string) $status, 'Cancelled') === 0) {
+            return 'Cancelled';
+        }
+        if ($declinedAt || strcasecmp((string) $status, 'Declined') === 0) {
+            return 'Declined';
+        }
+
+        return null;
+    }
+
+    private function event(string $id, string $title, mixed $start, mixed $end, string $type, ?string $url, ?string $mutedLabel = null): array
+    {
+        $muted = $mutedLabel !== null;
+
         return [
             'id' => $id,
-            'title' => $title,
+            'title' => $muted ? "{$title} ({$mutedLabel})" : $title,
             'start' => $start instanceof Carbon ? $start->toDateString() : Carbon::parse($start)->toDateString(),
             'end' => $end ? ($end instanceof Carbon ? $end->toDateString() : Carbon::parse($end)->toDateString()) : null,
             'type' => $type,
             'url' => $url,
-            'className' => 'dash-calendar-'.$type,
+            'muted' => $muted,
+            'className' => $muted ? ['dash-calendar-'.$type, 'dash-calendar-muted'] : ['dash-calendar-'.$type],
         ];
     }
 
