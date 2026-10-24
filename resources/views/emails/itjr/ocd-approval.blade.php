@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('header-title','IT Job Request — OCD Approval Required')
-@section('header-subtitle','Atlas IT Services')
+@section('header-subtitle','IT Services')
+@section('preheader', 'An IT job request is waiting for your approval.')
 
 @section('content')
 @php
@@ -49,7 +50,7 @@
 
 @if($isEventRelated)
 <div class="callout callout-amber">
-    <div class="callout-title">⚠ Event-Related Request</div>
+    <div class="callout-title">Event-Related Request</div>
     This is a Technical Assistance for Events request. Timely approval is needed to allow the MIS team sufficient preparation time.
 </div>
 @endif
@@ -62,10 +63,10 @@
 
 @section('actions')
 @if(!empty($approveUrl))
-<a class="btn btn-green" href="{{ $approveUrl }}">Approve</a>
+<x-email.button href="{{ $approveUrl }}">Approve</x-email.button>
 @endif
 @if(!empty($declineUrl))
-<a class="btn btn-red" href="{{ $declineUrl }}">Decline</a>
+<x-email.button href="{{ $declineUrl }}" variant="danger">Decline</x-email.button>
 @endif
 @endsection
 

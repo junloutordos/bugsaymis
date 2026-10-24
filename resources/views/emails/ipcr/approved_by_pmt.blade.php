@@ -1,6 +1,6 @@
 @extends('emails.layouts.base')
 
-@section('header-title','IPCR Approved by PMT ✓')
+@section('header-title','IPCR Approved by PMT')
 @section('header-subtitle','Individual Performance Commitment and Review')
 
 @section('content')
@@ -42,5 +42,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-green" href="{{ route('employee-ipcr.show', $ipcr->id) }}">View My IPCR →</a>
+<x-email.button href="{{ route('employee-ipcr.show', $ipcr->id) }}">View My IPCR</x-email.button>
 @endsection

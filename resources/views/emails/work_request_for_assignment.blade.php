@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Work Request — Staff Assignment Needed')
-@section('header-subtitle','Atlas — GSU Work Requests')
+@section('header-subtitle','GSU Work Requests')
 
 @section('content')
 <p class="greeting">Hello GSU Head,</p>
@@ -23,7 +23,7 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ route('work-requests.index') }}">Open Work Requests →</a>
+<x-email.button href="{{ route('work-requests.index') }}">Open Work Requests</x-email.button>
 @endsection
 
 @section('footer-note')If you do not have permission to assign this request, you may ignore this email.@endsection

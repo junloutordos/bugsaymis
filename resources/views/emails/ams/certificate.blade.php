@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Certificate of Participation')
-@section('header-subtitle','Atlas — Activity Management System')
+@section('header-subtitle','Activity Management System')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $recipientName }}</strong>,</p>

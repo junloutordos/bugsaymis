@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Software Request')
-@section('header-subtitle','Atlas MIS — Software Requests')
+@section('header-subtitle','Software Requests')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $manager->name }}</strong>,</p>

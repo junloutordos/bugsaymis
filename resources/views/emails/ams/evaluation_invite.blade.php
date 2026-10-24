@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Activity Evaluation Invitation')
-@section('header-subtitle','Atlas — Activity Management System')
+@section('header-subtitle','Activity Management System')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $recipientName }}</strong>,</p>
@@ -27,5 +27,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ $evaluationUrl }}">Evaluate This Activity →</a>
+<x-email.button href="{{ $evaluationUrl }}">Evaluate This Activity</x-email.button>
 @endsection

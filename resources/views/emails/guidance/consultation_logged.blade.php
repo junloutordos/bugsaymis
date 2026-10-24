@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Guidance Consultation — New Entry')
-@section('header-subtitle','Atlas — Guidance Office')
+@section('header-subtitle','Guidance Office')
 
 @section('content')
 <p class="greeting">Hello,</p>
@@ -17,7 +17,7 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ route('guidance.consultations.index') }}">View Consultations →</a>
+<x-email.button href="{{ route('guidance.consultations.index') }}">View Consultations</x-email.button>
 @endsection
 
 @section('footer-note')If you do not handle guidance consultations, you may ignore this email.@endsection

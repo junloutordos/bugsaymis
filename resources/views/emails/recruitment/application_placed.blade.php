@@ -1,14 +1,12 @@
 @extends('emails.layouts.base')
 
-@section('header-title','Placement Confirmation — Congratulations!')
-@section('header-subtitle','Atlas — Recruitment & Selection')
+@section('header-title','Your placement is confirmed')
+@section('header-subtitle','Recruitment & Selection')
+@section('preheader', 'Congratulations — your selection was approved. Report to the HR Office on or before your start date.')
 
 @section('content')
-<div style="text-align:center;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:20px;margin-bottom:20px;">
-    <div style="font-size:36px;">🎉</div>
-    <h2 style="font-size:18px;color:#065f46;margin:8px 0 4px;">Congratulations, {{ $applicant?->first_name ?? 'Applicant' }}!</h2>
-    <p style="font-size:14px;color:#047857;margin:0;">Your selection has been approved and your placement has been confirmed.</p>
-</div>
+<p class="greeting">Congratulations, <strong>{{ $applicant?->first_name ?? 'Applicant' }}</strong>.</p>
+<p class="lead">Your selection has been approved and your placement has been confirmed. The details are below.</p>
 
 <table class="details" role="presentation">
     <tr><td class="lbl">Name</td><td class="val"><strong>{{ $applicant?->full_name ?? '—' }}</strong></td></tr>

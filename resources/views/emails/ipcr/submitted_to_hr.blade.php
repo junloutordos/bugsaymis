@@ -36,5 +36,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-cyan" href="{{ route('hr-ipcr.show', $ipcr->id) }}">Process IPCR →</a>
+<x-email.button href="{{ route('hr-ipcr.show', $ipcr->id) }}">Process IPCR</x-email.button>
 @endsection

@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('header-title','IT Job Request — DC Approval Required')
-@section('header-subtitle','Atlas IT Services')
+@section('header-subtitle','IT Services')
+@section('preheader', 'An IT job request is waiting for your approval.')
 
 @section('content')
 @php
@@ -41,7 +42,7 @@
 
 @if($isEventRelated)
 <div class="callout callout-amber">
-    <div class="callout-title">⚠ 3-Day Filing Rule</div>
+    <div class="callout-title">3-Day Filing Rule</div>
     This request is related to a Technical Assistance for Events and must be filed <strong>at least 3 working days before the event</strong>. Please approve promptly to ensure MIS can prepare in time.
 </div>
 @endif
@@ -54,10 +55,10 @@
 
 @section('actions')
 @if(!empty($approveUrl))
-<a class="btn btn-green" href="{{ $approveUrl }}">Approve</a>
+<x-email.button href="{{ $approveUrl }}">Approve</x-email.button>
 @endif
 @if(!empty($declineUrl))
-<a class="btn btn-red" href="{{ $declineUrl }}">Decline</a>
+<x-email.button href="{{ $declineUrl }}" variant="danger">Decline</x-email.button>
 @endif
 @endsection
 

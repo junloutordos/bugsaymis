@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Enrollment Application Received')
-@section('header-subtitle','PSHS-CRC — SY {{ $application->schoolYear->name ?? "" }}')
+@section('header-subtitle', 'Enrollment · S.Y. ' . ($application->schoolYear->name ?? ''))
 
 @section('content')
 <p class="greeting">Hello, {{ $application->firstname }}!</p>
@@ -19,7 +19,7 @@
 </table>
 
 <div class="callout callout-blue">
-    <div class="callout-title">📋 What happens next?</div>
+    <div class="callout-title">What happens next?</div>
     The Registrar's Office will review your application and verify your submitted information.
     You will receive another email once a decision has been made.
     Please keep your reference number for follow-up inquiries.

@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Facility Request — Approval Needed')
-@section('header-subtitle','Atlas — Facility Management')
+@section('header-subtitle','Facility Management')
+@section('preheader', 'A facility request is waiting for your approval.')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $request->unit ?? 'Division Chief' }}</strong>,</p>
@@ -28,10 +29,10 @@
 
 @section('actions')
 @if(!empty($approveUrl))
-<a class="btn btn-green" href="{{ $approveUrl }}">Approve</a>
+<x-email.button href="{{ $approveUrl }}">Approve</x-email.button>
 @endif
 @if(!empty($declineUrl))
-<a class="btn btn-red" href="{{ $declineUrl }}">Decline</a>
+<x-email.button href="{{ $declineUrl }}" variant="danger">Decline</x-email.button>
 @endif
 @endsection
 

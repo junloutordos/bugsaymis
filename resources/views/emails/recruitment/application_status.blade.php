@@ -10,7 +10,7 @@
 @endphp
 
 @section('header-title'){{ $subject }}@endsection
-@section('header-subtitle','Atlas — Recruitment & Selection')
+@section('header-subtitle','Recruitment & Selection')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $applicant?->full_name ?? 'Applicant' }}</strong>,</p>

@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Guidance Consultation — Adviser Notification')
-@section('header-subtitle','Atlas — Guidance Office')
+@section('header-subtitle','Guidance Office')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $adviserName }}</strong>,</p>
@@ -15,4 +15,5 @@
 </table>
 @endsection
 
-@section('footer-note')Regards — PSHS-CRC Guidance Office@endsection
+@section('footer-note')Regards — PSHS-CRC Guidance Office
+@endsection

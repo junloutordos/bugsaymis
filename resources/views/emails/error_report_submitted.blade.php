@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','New Error Report Submitted')
-@section('header-subtitle','Atlas MIS — Error Reporting')
+@section('header-subtitle','Error Reporting')
 
 @section('content')
 <p class="greeting">Hello <strong>MIS Team</strong>,</p>
@@ -36,5 +36,5 @@
 @endsection
 
 @section('actions')
-<a href="{{ route('error-reports.index') }}" class="btn btn-primary">View All Error Reports</a>
+<x-email.button href="{{ route('error-reports.index') }}">View All Error Reports</x-email.button>
 @endsection

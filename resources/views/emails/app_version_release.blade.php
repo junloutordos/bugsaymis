@@ -45,7 +45,7 @@
 @endsection
 
 @section('actions')
-<a href="{{ route('changelog.index') }}#version-{{ $version->version }}" class="btn btn-primary">See Full Changelog</a>
+<x-email.button href="{{ route('changelog.index') }}#version-{{ $version->version }}">See Full Changelog</x-email.button>
 @endsection
 
 @section('footer-note', "You're receiving this because you have an active Atlas account.")

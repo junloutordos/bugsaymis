@@ -164,6 +164,10 @@ class AppServiceProvider extends ServiceProvider
         // ── Student Attendance: notify parents on each gate scan ───────────────
         Event::listen(AttendanceScanEvent::class, NotifyParentsOnScan::class);
 
+        // ── Mail: inline <style> rules so Gmail/Outlook render the Atlas layout ─
+        Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Mail\Support\EmbedAtlasLogo::class);
+        Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Mail\Support\InlineEmailCss::class);
+
         Vite::prefetch(concurrency: 3);
 
         // Cloudflare Rocket Loader rewrites script types and only restores them via an injected loader.

@@ -22,5 +22,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ route('employee-ipcr.show', $ipcr->id) }}">Update Accomplishments →</a>
+<x-email.button href="{{ route('employee-ipcr.show', $ipcr->id) }}">Update Accomplishments</x-email.button>
 @endsection

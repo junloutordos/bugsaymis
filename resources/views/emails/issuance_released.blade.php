@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('header-title')Official {{ $issuance->isSupplement() ? $issuance->document_kind_label : 'Issuance — '.$issuance->type_label }}@endsection
-@section('header-subtitle','Philippine Science High School – Caraga Region Campus')
+@section('header-subtitle', 'Official Issuances')
+@section('preheader', 'A new official issuance has been released to you. Please view and acknowledge it.')
 
 @section('content')
 @php
@@ -51,6 +52,6 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-blue" href="{{ $viewUrl }}">View &amp; Acknowledge →</a>
-<a class="btn btn-cyan" href="{{ $verifyUrl }}">Verify Authenticity</a>
+<x-email.button href="{{ $viewUrl }}">View &amp; Acknowledge</x-email.button>
+<x-email.button href="{{ $verifyUrl }}" variant="secondary">Verify Authenticity</x-email.button>
 @endsection

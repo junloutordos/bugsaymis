@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
-@section('header-title')Certificate of Appearance@endsection
-@section('header-subtitle','Philippine Science High School – Caraga Region Campus')
+@section('header-title')Certificate of Appearance
+@endsection
+@section('header-subtitle', 'Certificate of Appearance')
 
 @section('content')
 @php
@@ -31,5 +32,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-blue" href="{{ $verifyUrl }}">Verify Certificate →</a>
+<x-email.button href="{{ $verifyUrl }}">Verify Certificate</x-email.button>
 @endsection

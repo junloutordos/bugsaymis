@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Student Attendance Alert')
-@section('header-subtitle','Philippine Science High School – Caraga Region Campus')
+@section('header-subtitle', 'Gate Attendance')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $parentName }}</strong>,</p>

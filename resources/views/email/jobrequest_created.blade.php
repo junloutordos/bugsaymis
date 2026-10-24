@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','New IT Job Request Submitted')
-@section('header-subtitle','Atlas IT Services')
+@section('header-subtitle','IT Services')
 
 @section('content')
 @php

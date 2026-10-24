@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Work Request — Approval Needed')
-@section('header-subtitle','Atlas — GSU Work Requests')
+@section('header-subtitle','GSU Work Requests')
+@section('preheader', 'A work request is waiting for your approval.')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $request->gsu_head?->name ?? 'GSU Head' }}</strong>,</p>
@@ -18,12 +19,12 @@
 </table>
 
 @if(!empty($approveWithAssign))
-<div style="margin:16px 0 4px;">
-    <p style="font-weight:600;color:#64748b;font-size:13px;margin-bottom:8px;">Quick Assign &amp; Approve</p>
+<p class="section-label">Quick assign &amp; approve</p>
+<div style="margin:0 0 8px;">
     @foreach($skilledUsers as $u)
         @php $link = $approveWithAssign[$u->id] ?? null; @endphp
         @if($link)
-        <a href="{{ $link }}" style="display:inline-block;margin:4px 4px 4px 0;padding:8px 12px;background:#ede9fe;border-radius:8px;color:#1e293b;text-decoration:none;font-size:13px;font-weight:500;">Assign to {{ $u->name }}</a>
+        <x-email.button href="{{ $link }}" variant="secondary">Assign to {{ $u->name }}</x-email.button>
         @endif
     @endforeach
 </div>
@@ -31,7 +32,7 @@
 @endsection
 
 @section('actions')
-@if(!empty($declineUrl))<a class="btn btn-red" href="{{ $declineUrl }}">Decline</a>@endif
+@if(!empty($declineUrl))<x-email.button href="{{ $declineUrl }}" variant="danger">Decline</x-email.button>@endif
 @endsection
 
 @section('footer-note')If you do not have permission to approve this request, you may ignore this email.@endsection

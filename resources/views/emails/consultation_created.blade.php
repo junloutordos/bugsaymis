@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','New Consultation Request')
-@section('header-subtitle','Atlas — School Clinic')
+@section('header-subtitle','School Clinic')
 
 @section('content')
 <p class="greeting">Hello Nurse,</p>

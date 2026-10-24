@@ -27,5 +27,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-cyan" href="{{ route('division-employee-ipcr.show', $ipcr->id) }}">Rate IPCR →</a>
+<x-email.button href="{{ route('division-employee-ipcr.show', $ipcr->id) }}">Rate IPCR</x-email.button>
 @endsection
