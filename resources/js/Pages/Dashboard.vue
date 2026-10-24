@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { Head, Link, usePage } from '@inertiajs/vue3'
+import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { storageUrl } from '@/Composables/useStorage.js'
@@ -34,6 +35,7 @@ const props = defineProps({
   myRequests: { type: Array, default: () => [] },
   notifications: { type: Array, default: () => [] },
   calendarEvents: { type: Array, default: () => [] },
+  calendarRange: { type: Object, default: null },
   quickLinks: { type: Array, default: () => [] },
   announcements: { type: Array, default: () => [] },
   faculty: { type: Object, default: null },
@@ -136,10 +138,28 @@ const flattenedActions = computed(() => {
 
 const nextEvents = computed(() =>
   (props.calendarEvents || [])
-    .filter(event => new Date(event.start) >= startOfToday())
+    .filter(event => !event.muted && new Date(event.start) >= startOfToday())
     .sort((a, b) => new Date(a.start) - new Date(b.start))
     .slice(0, 5)
 )
+
+// Events load per visible range. The page's initial payload already covers the
+// default window, so only navigating outside it hits the server.
+async function fetchCalendarEvents(info, success, failure) {
+  const range = props.calendarRange
+  if (range && info.start >= new Date(`${range.start}T00:00:00`) && info.end <= new Date(`${range.end}T23:59:59`)) {
+    success(props.calendarEvents || [])
+    return
+  }
+  try {
+    const { data } = await axios.get(route('dashboard.calendar-events'), {
+      params: { start: info.startStr, end: info.endStr },
+    })
+    success(data)
+  } catch (error) {
+    failure(error)
+  }
+}
 
 const calendarOptions = computed(() => ({
   plugins: [dayGridPlugin],
@@ -149,7 +169,7 @@ const calendarOptions = computed(() => ({
   headerToolbar: { left: 'prev,next', center: 'title', right: '' },
   dayMaxEventRows: 3,
   eventDisplay: 'block',
-  events: props.calendarEvents || [],
+  events: fetchCalendarEvents,
   eventClick(info) {
     if (info.event.url) {
       info.jsEvent.preventDefault()
@@ -469,18 +489,19 @@ function statusClass(status) {
 
             <div class="mt-4 space-y-2">
               <p class="text-sm font-semibold text-indigo-900">Next up</p>
-              <Link
+              <component
+                :is="event.url ? Link : 'div'"
                 v-for="event in nextEvents"
                 :key="event.id"
-                :href="event.url"
+                v-bind="event.url ? { href: event.url } : {}"
                 class="flex items-center gap-3 rounded-lg border border-slate-100 px-3 py-2 transition hover:bg-slate-50"
               >
-                <span class="h-2.5 w-2.5 shrink-0 rounded-full" :class="toneClass(event.type === 'overdue' ? 'danger' : event.type === 'document' ? 'warning' : event.type === 'activity' ? 'success' : 'indigo', 'dot')" />
+                <span class="h-2.5 w-2.5 shrink-0 rounded-full" :class="toneClass(event.type === 'overdue' ? 'danger' : event.type === 'document' || event.type === 'holiday' ? 'warning' : event.type === 'activity' ? 'success' : 'indigo', 'dot')" />
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-sm font-medium text-indigo-900">{{ event.title }}</p>
                   <p class="text-xs text-slate-500">{{ formatDate(event.start) }}</p>
                 </div>
-              </Link>
+              </component>
               <p v-if="!nextEvents.length" class="rounded-lg border border-slate-100 px-3 py-4 text-center text-sm text-slate-500">
                 No upcoming calendar items.
               </p>
@@ -669,6 +690,18 @@ function statusClass(status) {
 .dashboard-calendar :deep(.dash-calendar-facility),
 .dashboard-calendar :deep(.dash-calendar-vehicle),
 .dashboard-calendar :deep(.dash-calendar-service),
-.dashboard-calendar :deep(.dash-calendar-document) { background: #0068D6; }
+.dashboard-calendar :deep(.dash-calendar-document),
+.dashboard-calendar :deep(.dash-calendar-itjr),
+.dashboard-calendar :deep(.dash-calendar-lab) { background: #0068D6; }
 .dashboard-calendar :deep(.dash-calendar-overdue) { background: #DC2626; }
+.dashboard-calendar :deep(.dash-calendar-holiday) { background: #D97706; }
+/* Cancelled / declined / rejected — keep visible but clearly inactive. Must stay last. */
+.dashboard-calendar :deep(.dash-calendar-muted) {
+  background: #E2E8F0;
+  color: #64748b;
+  text-decoration: line-through;
+  opacity: .8;
+}
+.dashboard-calendar :deep(.dash-calendar-muted .fc-event-title),
+.dashboard-calendar :deep(.dash-calendar-muted .fc-event-main) { color: #64748b; }
 </style>

@@ -335,6 +335,9 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])
         ->middleware(['verified'])
         ->name('dashboard');
+    Route::get('/dashboard/calendar-events', [\App\Http\Controllers\DashboardController::class, 'calendarEvents'])
+        ->middleware(['verified'])
+        ->name('dashboard.calendar-events');
 
     // Executive Dashboard — cross-system analytics for top management
     Route::middleware('permission:executive.dashboard.view')->group(function () {
