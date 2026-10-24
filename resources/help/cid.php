@@ -8,7 +8,7 @@ return [
         'group'    => 'cid',
         'icon'     => 'ClipboardDocumentListIcon',
         'summary'  => 'Record assessments and grades by quarter, submit each quarter for approval, request an unlock when a locked quarter needs a correction, and print the class record.',
-        'keywords' => ['class record', 'grades', 'assessment', 'quarter', 'grading option', 'compliance', 'ila', 'attendance', 'sign-off', 'submit for approval', 'approve quarter', 'unlock request', 'locked quarter', 'approvals inbox', 'academic unit head', 'acidaa', 'cid chief', 'lock quarter', 'final grades', 'co-teacher', 'print', 'school year', 'delete assessment'],
+        'keywords' => ['class record', 'grades', 'assessment', 'quarter', 'grading option', 'compliance', 'ila', 'attendance', 'sign-off', 'submit for approval', 'approve quarter', 'unlock request', 'locked quarter', 'approvals inbox', 'academic unit head', 'acidaa', 'cid chief', 'lock quarter', 'character rating', 'co-teacher', 'print', 'export csv', 'pagination', 'filters', 'school year', 'delete assessment'],
         'access'   => ['roles' => ['Faculty', 'CID Chief', 'OCD']],
         'route'    => 'class-records.page.index',
         'audience' => ['Faculty', 'Academic unit heads', 'CID Chief'],
@@ -41,6 +41,16 @@ return [
                     'Use Add Co-teacher to share the record. Use Copy structure from another section to reuse a setup.',
                 ],
                 'tip' => 'The Weekly Assessment Tracker limits how many graded and major assessments a section can have per day and per week, so plot your assessments there too.',
+            ],
+            [
+                'id'    => 'character-rating',
+                'title' => 'Enter the character rating',
+                'who'   => 'Faculty',
+                'steps' => [
+                    'Open the record and pick the quarter, then the Character Rating tab. Rate each student on the behaviour traits for that quarter.',
+                    'Use Fill to apply one rating down a column, then adjust individuals. The board consolidates with SCM so the section’s overall rating is the mode of at least five teachers.',
+                    'Choose Complete to submit your ratings. A quarter cannot be submitted for approval until its character rating is complete; use Reopen to make a change before you submit the quarter.',
+                ],
             ],
             [
                 'id'    => 'submit-signoff',
@@ -84,6 +94,7 @@ return [
                 'steps' => [
                     'Choose Print on the record’s quarter. The printout uses the campus letterhead, a title with the subject, section, school year and quarter, the grade table, the signatories with their dates, certifications and the legend.',
                     'Export All downloads every quarter. The digital signatures show with a QR code so the printout can be verified.',
+                    'Once a quarter is approved, Export CSV downloads that quarter’s grades (student number, name, grade and the remarks columns) ready to upload to the PSHS system.',
                 ],
             ],
             [
@@ -103,6 +114,7 @@ return [
                     'Name it and choose which quarters it applies to, the grading mode (Numeric, or Compliance with a pass threshold), the school-year rule (every quarter must pass, or average of all four quarters), and the pass and fail labels.',
                     'Add the categories and sub-categories with their weights.',
                 ],
+                'tip' => 'The editor shows the exact weight total and warns when it is not exactly 100%. A total that only rounds to 100% means a perfect score can never reach 100%, so adjust a weight until it reads exactly 100%.',
             ],
             [
                 'id'    => 'monitor-class-records',
@@ -121,7 +133,27 @@ return [
             ['q' => 'A quarter is stuck with nobody to approve it.', 'a' => 'The Monitor marks it No approver available. An administrator can reassign the step from the quarter’s approval panel.'],
         ],
         'related' => ['weekly-assessment-tracker', 'scm-documents', 'faculty-loading'],
-        'updated' => '2026-10-08',
+        'routes' => ['class-records.page.*', 'class-records.monitor.*', 'class-records.character-rating.*', 'class-records.ila-summary.*'],
+        'page_tasks' => [
+            'class-records.page.show' => 'record-grades',
+            'class-records.monitor.*' => 'monitor-class-records',
+        ],
+        'tours' => [
+            [
+                'id'      => 'class-records',
+                'title'   => 'Tour: Class records',
+                'summary' => 'Find your way around the class records list.',
+                'routes'  => ['class-records.page.index'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'Class records', 'body' => 'This lists every class record you can open, one per subject and section, with its grading option, overall status and the four quarter dots.'],
+                    ['target' => 'new-class-record', 'title' => 'Create a record', 'body' => 'New Class Record pulls your current teaching assignments and creates a record for each once you pick a grading option.'],
+                    ['target' => 'cr-search', 'title' => 'Search', 'body' => 'Search by subject, section, teacher or school year. The search covers every page, not just the one shown.'],
+                    ['target' => 'cr-status', 'title' => 'Filter the list', 'body' => 'Narrow to drafts, records in review, returned, approved or archived records. Grade level, section and academic unit filters sit beside it.'],
+                    ['target' => 'cr-quarters', 'title' => 'Quarter progress', 'body' => 'Each Q1–Q4 dot shows that quarter’s state: draft, in review, approved and locked, returned, unlock requested or reopened.'],
+                ],
+            ],
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'weekly-assessment-tracker',
@@ -135,7 +167,9 @@ return [
         'audience' => ['Faculty', 'CID Chief', 'Assistant CID chief for academic affairs'],
         'overview' => [
             'The Weekly Assessment Tracker shows each section’s assessments by week so teachers and CID can keep assessment load fair across subjects. Each section has a limit on graded and major assessments per day and per week, and the tracker shows how many slots are left. Activities plotted in your class records appear here automatically.',
+            'Each week is reviewed and signed in turn: the Homeroom Coordinator reviews and signs the week, then the Assistant CID Chief for Academic Affairs, and last the CID Chief. A coordinator comment opens a revision window in which teachers can change dates even after the usual Wednesday 12 NN cutoff, until the week is signed. Once a week is signed it locks on the class record date pickers, and only title and maximum-score corrections stay possible.',
         ],
+        'flow' => ['Teachers plot the week', 'Homeroom Coordinator reviews and signs', 'Assistant CID Chief for Academic Affairs signs', 'CID Chief signs'],
         'tasks' => [
             [
                 'id'    => 'plot-assessments',
@@ -146,24 +180,30 @@ return [
                     'Check the graded and major slots left before the section reaches its cap.',
                     'Open My WAT Tracker to see only your own plotted items across your sections, and the room left per section, which is shared with co-teachers.',
                 ],
+                'tip' => 'While the coordinator has asked for changes, you can still move dates and edit entries past the Wednesday cutoff. Once the week is signed it locks, and only title and maximum-score corrections remain.',
             ],
             [
                 'id'    => 'review-wat',
-                'title' => 'Review and print',
-                'who'   => 'CID Chief, Assistant CID chief for academic affairs',
+                'title' => 'Review, sign and print',
+                'who'   => 'Homeroom coordinator, Assistant CID chief for academic affairs, CID Chief',
                 'steps' => [
-                    'Choose Review All Sections to see every section’s week with its limit flags (Daily limit exceeded, Weekly limit exceeded, Within limits) and review status.',
-                    'Open a section, add remarks, and choose Save review to mark it Reviewed.',
-                    'Use Print WAT Form for the printable form, which carries the campus letterhead and the signatories.',
-                    'Quarter Dates & Exam Windows sets the dates the tracker uses.',
+                    'Choose Review All Sections to see every section’s week with its limit flags (Daily limit exceeded, Weekly limit exceeded, Within limits) and where it stands in the review chain.',
+                    'Open a section, add remarks or a comment to ask the teachers for changes, then sign the week with your signature PIN. Approvers also work from the Approvals inbox, where weeks are grouped and several can be signed with one PIN.',
+                    'The Assistant CID Chief or CID Chief can Return a week to the coordinator with a reason so teachers can revise again.',
+                    'Use Print WAT Form for the printable form, which carries the campus letterhead, the signatures and a verification QR. Quarter Dates & Exam Windows sets the dates the tracker uses.',
                 ],
+                'tip' => 'The review deadlines (Coordinator Thursday 5 PM, ACIDAA Friday 12 NN) are shown as reminders and no longer block signing after they pass.',
             ],
         ],
         'problems' => [
-            ['q' => 'I can’t add an assessment on a date.', 'a' => 'Either the date is not one of the days your class meets, or the section has already reached its daily or weekly limit. Pick another date.'],
+            ['q' => 'I can’t add an assessment on a date.', 'a' => 'Either the date is not one of the days your class meets, the week is already signed and locked, or the section has already reached its daily or weekly limit. Pick another date, or ask the Homeroom Coordinator to open a revision window.'],
         ],
         'related' => ['class-records'],
-        'updated' => '2026-10-05',
+        'routes' => ['class-records.wat.*'],
+        'page_tasks' => [
+            'class-records.wat.review' => 'review-wat',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'faculty-loading',
@@ -245,6 +285,7 @@ return [
                 'who'   => 'CID Chief, Academic unit heads',
                 'steps' => [
                     'Load Balancing and AI Dashboard show where load is uneven. Schedule Analytics shows load-balance analytics for approval decisions.',
+                    'Reports holds the load reports. The Teachers by Grade Level report lists the teachers handling each grade level and downloads as PDF or Excel.',
                 ],
             ],
         ],
@@ -252,7 +293,15 @@ return [
             ['q' => 'The generator left classes unplaced.', 'a' => 'Open the unplaced list; it names the faculty and subject. Usually a room, a bell period or a faculty availability limit blocks it. Fix that and run again, or place those classes by hand.'],
         ],
         'related' => ['class-records', 'teacher-attendance', 'computer-labs'],
-        'updated' => '2026-10-05',
+        'routes' => ['faculty-loading.*'],
+        'page_tasks' => [
+            'faculty-loading.my-load' => 'my-load',
+            'faculty-loading.assignments.*' => 'assign-load',
+            'faculty-loading.schedules.index' => 'build-schedule',
+            'faculty-loading.auto-schedule.*' => 'build-schedule',
+            'faculty-loading.overload-computations.*' => 'overload-pay',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'homeroom-advisory',
@@ -260,12 +309,13 @@ return [
         'group'    => 'cid',
         'icon'     => 'UsersIcon',
         'summary'  => 'Take daily advisory attendance, run the monthly record on attendance and punctuality, and issue class admission slips.',
-        'keywords' => ['homeroom', 'advisory', 'attendance', 'adviser', 'tardy', 'uniform', 'cutting', 'flag ceremony', 'retreat', 'record on attendance and punctuality', 'coordinator', 'admission slip', 'academic calendar', 'excused'],
+        'keywords' => ['homeroom', 'advisory', 'attendance', 'adviser', 'tardy', 'uniform', 'cutting', 'flag ceremony', 'retreat', 'record on attendance and punctuality', 'coordinator', 'admission slip', 'for signatures', 'academic calendar', 'excused', 'unexcused', 'subject attendance monitor', 'suspected cut', 'activity-day exemption', 'compliance report'],
         'access'   => ['permissions' => ['homeroom-attendance.log', 'homeroom-attendance.coordinator-review', 'homeroom-attendance.admission-slip.issue', 'homeroom-attendance.settings.manage', 'academic-calendar.manage']],
         'route'    => 'homeroom-attendance.my-advisory',
         'audience' => ['Advisers', 'Homeroom coordinators', 'Registrar'],
         'overview' => [
-            'Advisers record whole-day attendance for their advisory section. The month’s records roll up into the Record on Attendance and Punctuality, which the Homeroom Unit Coordinator reviews. Subject teachers can mark a student as having cut class, and that shows in the adviser’s daily page. Dates in the academic calendar, such as holidays and suspensions, are respected.',
+            'Advisers record whole-day attendance for their advisory section. The month’s records roll up into the Record on Attendance and Punctuality, which the Homeroom Unit Coordinator reviews. Subject teachers can mark a student as having cut class, and that shows in the adviser’s daily page. Dates in the academic calendar, such as holidays, suspensions and activity days, are respected, and activity-day exemptions suppress suspected cuts for those meetings.',
+            'The Subject Attendance Monitor shows which subject teachers have not logged class record attendance, so advisers can follow up and excuse a meeting when there is a reason. Admission slips are signed digitally by the registrar, health, guidance, adviser and subject teachers, and the For Signatures page lists the slips waiting on you.',
         ],
         'tasks' => [
             [
@@ -292,7 +342,7 @@ return [
                 'steps' => [
                     'Open Record on Attendance & Punctuality and pick the section and month.',
                     'Choose Generate from Logged Attendance. It lists each student’s days present, excused and unexcused absences, cutting, tardiness and incomplete uniform. Regenerate if you changed attendance afterwards.',
-                    'Choose Submit to Coordinator. Print gives the form.',
+                    'Choose Submit to Coordinator. Print gives the form. You can cancel a submitted report to correct it before the coordinator reviews it.',
                 ],
             ],
             [
@@ -304,6 +354,17 @@ return [
                 ],
             ],
             [
+                'id'    => 'subject-attendance-monitor',
+                'title' => 'Follow up on missing subject attendance',
+                'who'   => 'Advisers, Homeroom coordinators',
+                'steps' => [
+                    'Open Subject Attendance Monitor to see which subject teachers have not logged class record attendance for a day, by section.',
+                    'A reminder goes to those teachers each school day at 5:00 PM by app, push and email. Excuse a meeting with a reason when the teacher had a valid cause, so it stops counting against them.',
+                    'Download the compliance report as PDF or Excel for review.',
+                ],
+                'tip' => 'You cannot excuse your own class attendance, and the teacher and subject must have been scheduled. Ask the Homeroom Coordinator if it is your own meeting.',
+            ],
+            [
                 'id'    => 'admission-slips',
                 'title' => 'Issue a class admission slip',
                 'who'   => 'Registrar',
@@ -311,6 +372,7 @@ return [
                     'Open Class Admission Slips. Students who need a slip are listed under Awaiting Admission Slip, with the infraction and subjects.',
                     'Choose Issue Slip. Set the determination, Excused or Unexcused, then the basis such as a medical certificate or a letter from the parent or guardian, the inclusive dates and the reason. Attach a supporting document if you have one.',
                     'Print the slip. Students can also request slips in AtlasGo, and they then appear here for the Registrar.',
+                    'The slip is signed digitally by the registrar, health, guidance, adviser and subject teachers; open For Signatures to see and sign the slips waiting on you. My Advisory also lists an adviser’s own slips under Admission Slips.',
                 ],
             ],
             [
@@ -319,12 +381,22 @@ return [
                 'who'   => 'CID',
                 'steps' => [
                     'Open Academic Calendar and add the date range and type (holiday, suspension or activity). Attendance and schedule features pick it up automatically.',
+                    'For an activity day, mark the activity-day exemption so the meetings it covers do not raise suspected cuts in the class record.',
                 ],
             ],
         ],
         'problems' => [],
         'related' => ['registrar', 'class-records', 'student-clearance'],
-        'updated' => '2026-10-05',
+        'routes' => ['homeroom-attendance.*', 'academic-calendar.*'],
+        'page_tasks' => [
+            'homeroom-attendance.index' => 'daily-attendance',
+            'homeroom-attendance.monthly-report.*' => 'monthly-report',
+            'homeroom-attendance.coordinator.*' => 'coordinator-review',
+            'homeroom-attendance.monitor' => 'subject-attendance-monitor',
+            'homeroom-attendance.admission-slips.*' => 'admission-slips',
+            'academic-calendar.*' => 'academic-calendar',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'scm-documents',
@@ -332,13 +404,13 @@ return [
         'group'    => 'cid',
         'icon'     => 'DocumentCheckIcon',
         'summary'  => 'Quarterly document packets per section: attendance, grading, director’s list, low grades and standing.',
-        'keywords' => ['scm', 'packet', 'director list', 'low grades', 'grading sheet', 'attendance summary', 'standing', 'smct', 'gwa', 'class profile', 'anecdotal', 'lock packet', 'mark as checked'],
+        'keywords' => ['scm', 'packet', 'director list', 'low grades', 'grading sheet', 'attendance summary', 'standing', 'smct', 'gwa', 'class profile', 'anecdotal', 'lock packet', 'mark as checked', 'release grades', 'summary report', 'scholarship committee', 'character rating'],
         'access'   => ['permissions' => ['scm.packet.view', 'scm.packet.view-all', 'scm.config.manage']],
         'route'    => 'scm.index',
         'audience' => ['Advisers', 'Grade coordinators', 'SSD chief', 'CID Chief', 'Registrar'],
         'overview' => [
-            'An SCM packet is the set of documents for one section for one quarter, built from class records and attendance: class profile, attendance summaries, grading sheet, director’s list, low grades and report, GWA summary, anecdotal records, academic and behavior documents, and character rating. While a packet is a draft it shows live data. Submitting it freezes the numbers; the PDF and Excel then read only the frozen copy.',
-            'Who can do what depends on your office or designation, not on a role. An adviser works on their own section. A grade coordinator views and checks their grade range but not a section they advise. Heads of the academic and student divisions can view everything. The SSD chief locks packets. Only an Administrator can unlock.',
+            'An SCM packet is the set of documents for one section for one quarter, built from class records and attendance: class profile, attendance summaries, grading sheet, director’s list, low grades and report, GWA summary, anecdotal records, academic and behavior documents, and character rating. While a packet is a draft it shows live data. Submitting it freezes the numbers; the PDF and Excel then read only the frozen copy. The packet names the section adviser, and grades follow each quarter’s own grading option and graded assessments.',
+            'Who can do what depends on your office or designation, not on a role. An adviser works on their own section. A grade coordinator views and checks their grade range but not a section they advise. Heads of the academic and student divisions can view everything. The SSD chief locks packets. Only an Administrator can unlock. After a packet is locked, the Registrar or CID Chief releases its grades so students see them in AtlasGo and the student portal.',
         ],
         'flow' => ['Adviser builds and submits', 'Coordinator marks as checked', 'SSD chief locks'],
         'tasks' => [
@@ -355,11 +427,21 @@ return [
             ],
             [
                 'id'    => 'check-lock',
-                'title' => 'Check, return and lock',
-                'who'   => 'Coordinators, SSD chief',
+                'title' => 'Check, lock and release',
+                'who'   => 'Coordinators, SSD chief, Registrar, CID Chief',
                 'steps' => [
                     'Review the submitted packet and choose Mark as checked, or Return to adviser with a reason.',
                     'The SSD chief chooses Lock packet when it is final. An Administrator can Unlock.',
+                    'After a packet is locked, the Registrar or CID Chief chooses Release so students and parents see the grades in AtlasGo and the student portal; use the bulk release to release a whole quarter or grade level at once.',
+                ],
+            ],
+            [
+                'id'    => 'summary-report',
+                'title' => 'Review the campus Summary Report',
+                'who'   => 'Scholarship Committee reviewers, CID Chief',
+                'steps' => [
+                    'Open Summary Report to see every section’s counts for the quarter: students, director’s list, good standing, substandard GWA, substandard SMCT and low grades.',
+                    'The report is available while packets are still tentative, so the Scholarship Committee can review before everything is locked. Download it as PDF or Excel.',
                 ],
             ],
             [
@@ -373,10 +455,16 @@ return [
             ],
         ],
         'problems' => [
-            ['q' => 'Director’s list and low grades look off.', 'a' => 'The director’s list takes a GWA of 1.50 or better with at most 7 unexcused points. A low grade is above 2.75. Check the section’s class records and attendance first; the packet reads from them.'],
+            ['q' => 'Director’s list and low grades look off.', 'a' => 'The director’s list takes a GWA of 1.50 or better with at most 7 unexcused points. A low grade is 2.75 or below on the report, and 2.75 now counts as a low grade. Check the section’s class records and attendance first; the packet reads from them.'],
         ],
         'related' => ['class-records', 'homeroom-advisory'],
-        'updated' => '2026-10-05',
+        'routes' => ['scm.*'],
+        'page_tasks' => [
+            'scm.index' => 'build-packet',
+            'scm.summary-report.*' => 'summary-report',
+            'scm.settings.*' => 'scm-settings',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'teacher-attendance',
@@ -389,7 +477,7 @@ return [
         'route'    => 'teacher-attendance.index',
         'audience' => ['Faculty', 'Academic unit heads', 'CID Chief'],
         'overview' => [
-            'Teachers tap their ID on the NFC card at the classroom door when class begins. If NFC is not available they can use the QR fallback while on the approved campus network. Atlas compares the tap with the scheduled class, including days with an adjusted schedule, and marks it on time, late or no tap.',
+            'Teachers tap their ID on the NFC card at the classroom door when class begins. If NFC is not available they can use the QR fallback while on the approved campus network. Atlas compares the tap with the scheduled class, including days with an adjusted schedule, and marks it on time, late or no tap. A class with no room assigned yet can still be tapped. When a Work Substitution Plan is approved, the absent teacher is excused for those classes and the substitute’s tap counts for them.',
         ],
         'tasks' => [
             [
@@ -412,10 +500,11 @@ return [
             ],
         ],
         'problems' => [
-            ['q' => 'I tapped but I am marked absent.', 'a' => 'The tap may have been for a different room or outside the class window. Tell your Academic Unit Head so the record can be corrected.'],
+            ['q' => 'I tapped but I am marked absent.', 'a' => 'The tap may have been outside the class window, or on the wrong room — the confirmation names the room where the class is scheduled. Tell your Academic Unit Head so the record can be corrected.'],
         ],
-        'related' => ['faculty-loading'],
-        'updated' => '2026-10-05',
+        'related' => ['faculty-loading', 'work-substitution-plans'],
+        'routes' => ['teacher-attendance.*'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'learn',
@@ -462,7 +551,9 @@ return [
         ],
         'problems' => [],
         'related' => ['quiz', 'class-records'],
-        'updated' => '2026-10-05',
+        'routes' => ['learn.*'],
+        'page_tasks' => ['learn.index' => 'build-course'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'quiz',
@@ -513,15 +604,17 @@ return [
             ['q' => 'A student cannot join.', 'a' => 'Check the PIN, and whether the quiz requires a class roster. A student not on the roster cannot join a roster-only session.'],
         ],
         'related' => ['learn'],
-        'updated' => '2026-10-05',
+        'routes' => ['quiz.*'],
+        'page_tasks' => ['quiz.join' => 'join-quiz'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'science-laboratory',
-        'title'    => 'Science laboratory',
+        'title'    => 'Laboratory management',
         'group'    => 'cid',
         'icon'     => 'BeakerIcon',
         'summary'  => 'Request laboratory reservations, equipment and reagents, and manage laboratories, inventory, maintenance and safety.',
-        'keywords' => ['science lab', 'laboratory', 'reservation', 'lrf', 'cid-19', 'cid-20', 'reagent', 'equipment', 'inventory', 'calibration', 'maintenance', 'safety', 'waste', 'sds', 'endorse'],
+        'keywords' => ['science lab', 'laboratory management', 'laboratory', 'reservation', 'lrf', 'cid-19', 'cid-20', 'reagent', 'equipment', 'inventory', 'calibration', 'maintenance', 'safety', 'waste', 'sds', 'safety documents', 'srs', 'sra', 'endorse'],
         'access'   => ['permissions' => ['lab.view', 'lab.request', 'lab.manage']],
         'route'    => 'science-lab.dashboard',
         'audience' => ['Faculty', 'Science research assistants', 'CID'],
@@ -556,7 +649,7 @@ return [
                 'title' => 'Manage the laboratory',
                 'who'   => 'Lab staff',
                 'steps' => [
-                    'Laboratories, Equipment Registry, Inventory, Maintenance, Calibration, Safety and Waste Management each keep their own records.',
+                    'Laboratories, Equipment Registry, Inventory, Maintenance, Calibration, Safety and Waste Management each keep their own records. The Laboratories table shows each laboratory’s Building and Floor from its room, can be filtered by the SRS or SRA in-charge, and keeps a single Safety Documents PDF that opens securely in the browser.',
                     'The Lab Dashboard shows request counts by status, the reservation calendar and client satisfaction.',
                 ],
             ],
@@ -565,7 +658,11 @@ return [
             ['q' => 'It asks me to set a signing PIN.', 'a' => 'Signing the request needs your PIN. Set it in your profile under Digital Signature, then return to the request.'],
         ],
         'related' => ['computer-labs', 'csm-feedback'],
-        'updated' => '2026-10-05',
+        'routes' => ['science-lab.*'],
+        'page_tasks' => [
+            'science-lab.requests.index' => 'request-lab',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'alternative-learning-program',
@@ -604,7 +701,9 @@ return [
         ],
         'problems' => [],
         'related' => ['registrar', 'competitions-and-cid-dashboard'],
-        'updated' => '2026-10-05',
+        'routes' => ['alp.*'],
+        'page_tasks' => ['alp.index' => 'run-cycle'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'competitions-and-cid-dashboard',
@@ -643,6 +742,146 @@ return [
         ],
         'problems' => [],
         'related' => ['it-job-requests', 'class-records'],
-        'updated' => '2026-10-05',
+        'routes' => ['cid.dashboard.*', 'cid.competitions.*'],
+        'page_tasks' => [
+            'cid.dashboard.index' => 'cid-dashboard',
+            'cid.competitions.index' => 'log-competition',
+        ],
+        'updated' => '2026-10-24',
+    ],
+    [
+        'slug'     => 'teacher-evaluations',
+        'title'    => 'Teaching evaluations',
+        'group'    => 'cid',
+        'icon'     => 'StarIcon',
+        'summary'  => 'Run student evaluations of teaching performance, monitor completion, release results to teachers, and follow up with conferences and development plans.',
+        'keywords' => ['teaching evaluation', 'teacher evaluation', 'cid-17', 'student evaluation', 'evaluation period', 'evaluation form', 'completion', 'release results', 'my evaluations', 'unit evaluation', 'followup', 'conference', 'development plan', 'filed records'],
+        'access'   => ['permissions' => ['cid.teacher-eval.manage', 'cid.teacher-eval.view-own', 'cid.teacher-eval.view-unit', 'cid.teacher-eval.view-filing', 'cid.teacher-eval.plan']],
+        'route'    => 'cid.teacher-evaluations.index',
+        'audience' => ['CID', 'Faculty', 'Academic unit heads'],
+        'overview' => [
+            'The Student Evaluation of Teaching Performance (CID-17) lets students rate their teachers each term. CID schedules an evaluation period against an evaluation form, students answer anonymously in AtlasGo, and CID monitors completion before releasing the results to teachers. A teacher sees their own released results under My Evaluations; an academic unit head sees the released results of their unit under Unit Evaluation Results. After results are out, CID can run a follow-up conference and a development plan with the teacher.',
+        ],
+        'flow' => ['CID opens a period', 'Students evaluate anonymously', 'CID finalizes and releases', 'Teacher reads results', 'Follow-up conference and development plan'],
+        'tasks' => [
+            [
+                'id'    => 'run-period',
+                'title' => 'Open and run an evaluation period',
+                'who'   => 'CID',
+                'steps' => [
+                    'Open Teacher Evaluations and choose New period. Name it, pick the term and the evaluation form, and set the scheduled start and end.',
+                    'Open the period and Sync to build each student’s evaluation tasks from enrolment. Follow the completion bar as students answer.',
+                    'Excuse a student or a teacher’s task when it should not count. When evaluation closes, choose Finalize.',
+                    'Choose Release to publish the results to the teachers; released results show in My Evaluations.',
+                ],
+                'tip' => 'Student responses are anonymous, so names never appear with the answers.',
+            ],
+            [
+                'id'    => 'build-forms',
+                'title' => 'Maintain evaluation forms',
+                'who'   => 'CID',
+                'steps' => [
+                    'Open Forms (Evaluation Forms). Clone a form to start a new version from an existing one.',
+                    'Edit the sections and items, then Publish the form so it can be used by a period.',
+                ],
+            ],
+            [
+                'id'    => 'my-evaluations',
+                'title' => 'See your evaluation results',
+                'who'   => 'Faculty, Academic unit heads',
+                'steps' => [
+                    'Open My Evaluations to see each released period with its overall mean and the subjects covered.',
+                    'Open a period for the breakdown and the anonymous student comments. Print PDF for the document.',
+                    'If CID scheduled a conference, acknowledge it; if a development plan was sent, agree to it or return it with your note.',
+                ],
+            ],
+            [
+                'id'    => 'unit-results',
+                'title' => 'Review your unit’s results',
+                'who'   => 'Academic unit heads',
+                'steps' => [
+                    'Open Unit Evaluation Results to see the released results of the teachers in your unit.',
+                    'Open a teacher for their result, and use the consolidated PDF for the whole unit.',
+                ],
+            ],
+            [
+                'id'    => 'followup',
+                'title' => 'Follow up after evaluation',
+                'who'   => 'CID',
+                'steps' => [
+                    'From a period, open the follow-up board to schedule and record a post-evaluation conference with a teacher.',
+                    'Approve or return the teacher’s development plan. Filed Records holds the scanned, signed CID-17 forms once filed.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'A teacher cannot see their results.', 'a' => 'Results appear in My Evaluations only after CID finalizes the period and chooses Release. Until then nothing shows.'],
+        ],
+        'related' => ['competitions-and-cid-dashboard', 'ipcr'],
+        'routes' => ['cid.teacher-evaluations.*', 'cid.teacher-evaluation-forms.*', 'my-evaluations.*', 'unit-evaluations.*'],
+        'page_tasks' => [
+            'cid.teacher-evaluations.index' => 'run-period',
+            'cid.teacher-evaluation-forms.index' => 'build-forms',
+            'my-evaluations.index' => 'my-evaluations',
+            'unit-evaluations.index' => 'unit-results',
+        ],
+        'updated' => '2026-10-24',
+    ],
+    [
+        'slug'     => 'work-substitution-plans',
+        'title'    => 'Work substitution plans',
+        'group'    => 'cid',
+        'icon'     => 'ClipboardDocumentCheckIcon',
+        'summary'  => 'File the HRU-34 plan online when you will miss classes, arrange who covers each one, and have your supervisor approve it.',
+        'keywords' => ['work substitution plan', 'hru-34', 'substitute', 'cover', 'absence', 'miss classes', 'accomplished', 'remarks', 'supervisor approval', 'teacher attendance'],
+        'access'   => ['permissions' => ['wsp.file', 'wsp.view_all']],
+        'route'    => 'work-substitution-plans.index',
+        'audience' => ['Teachers', 'Supervisors', 'Substitute teachers'],
+        'overview' => [
+            'A Work Substitution Plan (PSHS-00-F-HRU-34) is how a teacher who will miss classes arranges cover while attending meetings or other official functions. The teacher files the plan, picks a substitute and what the students will do for each class, and signs it with a PIN. The supervisor approves and signs it. Once approved the absent teacher is excused for those classes and the substitute’s attendance tap counts for them, and the substitute records what was accomplished after class.',
+        ],
+        'flow' => ['Teacher files and signs', 'Supervisor approves and signs', 'Substitute taps in and records the accomplishment'],
+        'tasks' => [
+            [
+                'id'    => 'file-plan',
+                'title' => 'File a substitution plan',
+                'who'   => 'Teachers',
+                'steps' => [
+                    'Open Work Substitution Plans and choose New Plan. Enter the reason for the absence.',
+                    'Set the date and the away window and choose Load my classes to pull your scheduled classes, or Add class manually. Adjusted Day times are included.',
+                    'Pick the substitute for each class, or set the same substitute for every class, and write the activities and expected output.',
+                    'Choose Sign & submit and confirm with your signature PIN. It goes to your supervisor to approve.',
+                ],
+                'tip' => 'Classes added by hand are not linked to a schedule, so they do not affect teacher attendance.',
+            ],
+            [
+                'id'    => 'approve-plan',
+                'title' => 'Approve a plan',
+                'who'   => 'Supervisors',
+                'steps' => [
+                    'Open the To Approve tab, or find the plan in the Approvals inbox.',
+                    'Choose Approve & sign and confirm with your PIN, or Return with a note so the teacher can revise it.',
+                ],
+            ],
+            [
+                'id'    => 'cover-class',
+                'title' => 'Cover a class and record it',
+                'who'   => 'Substitute teachers',
+                'steps' => [
+                    'Open the Covering for Others tab to see the classes assigned to you.',
+                    'Tap in for the class as usual; your tap counts for the absent teacher. After class, tick Accomplished and add Remarks on the plan.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'I can’t start a new plan.', 'a' => 'Filing needs the work-substitution filing grant. If New Plan is not there, ask your administrator. You also need a signing PIN set in your profile to sign and submit.'],
+        ],
+        'related' => ['teacher-attendance', 'faculty-loading'],
+        'routes' => ['work-substitution-plans.*'],
+        'page_tasks' => [
+            'work-substitution-plans.create' => 'file-plan',
+            'work-substitution-plans.edit' => 'file-plan',
+        ],
+        'updated' => '2026-10-24',
     ],
 ];

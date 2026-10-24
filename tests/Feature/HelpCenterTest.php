@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\HelpCenterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class HelpCenterTest extends TestCase
@@ -190,6 +191,246 @@ class HelpCenterTest extends TestCase
         $this->assertContains('payroll', array_column($all, 'slug'));
 
         $this->assertSame([], $this->actingAs($user)->getJson(route('docs.search', ['q' => 'a']))->json('results'));
+    }
+
+    // ── In-page guide: route mapping ─────────────────────────────────────────
+
+    public function test_route_patterns_page_tasks_and_tours_follow_the_schema(): void
+    {
+        $svc = app(HelpCenterService::class);
+        $names = $this->routeNames();
+
+        foreach ($svc->all() as $slug => $m) {
+            foreach ($m['routes'] ?? [] as $pattern) {
+                $this->assertTrue($this->anyMatch($pattern, $names), "{$slug}: routes pattern {$pattern} matches no route");
+            }
+
+            $taskIds = array_column($m['tasks'], 'id');
+            foreach ($m['page_tasks'] ?? [] as $pattern => $taskId) {
+                $this->assertContains($taskId, $taskIds, "{$slug}: page_tasks {$pattern} points to unknown task {$taskId}");
+                $this->assertTrue($this->anyMatch($pattern, $names), "{$slug}: page_tasks pattern {$pattern} matches no route");
+            }
+
+            $tourIds = [];
+            foreach ($m['tours'] ?? [] as $tour) {
+                $this->assertMatchesRegularExpression('/^[a-z0-9-]+$/', $tour['id'] ?? '', "{$slug}: bad tour id");
+                $this->assertNotContains($tour['id'], $tourIds, "{$slug}: duplicate tour id");
+                $tourIds[] = $tour['id'];
+                $this->assertNotEmpty($tour['title'] ?? null, "{$slug}/{$tour['id']}: tour title");
+                $this->assertNotEmpty($tour['routes'] ?? null, "{$slug}/{$tour['id']}: tour needs routes");
+                foreach ($tour['routes'] as $pattern) {
+                    $this->assertTrue($this->anyMatch($pattern, $names), "{$slug}/{$tour['id']}: tour route {$pattern} matches no route");
+                }
+                $this->assertGreaterThanOrEqual(3, count($tour['steps'] ?? []), "{$slug}/{$tour['id']}: too few steps");
+                foreach ($tour['steps'] as $i => $step) {
+                    $this->assertNotEmpty($step['title'] ?? null, "{$slug}/{$tour['id']} step {$i}: title");
+                    $this->assertNotEmpty($step['body'] ?? null, "{$slug}/{$tour['id']} step {$i}: body");
+                    if (($step['target'] ?? null) !== null) {
+                        $this->assertMatchesRegularExpression('/^[a-z0-9-]+$/', $step['target']);
+                    }
+                }
+            }
+        }
+    }
+
+    public function test_every_tour_anchor_exists_in_its_page_source(): void
+    {
+        // A tour step whose data-help anchor was removed from the page would silently vanish.
+        $source = '';
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('js/Pages')));
+        foreach ($it as $file) {
+            if ($file->isFile() && $file->getExtension() === 'vue') {
+                $source .= file_get_contents($file->getPathname());
+            }
+        }
+
+        foreach (app(HelpCenterService::class)->all() as $slug => $m) {
+            foreach ($m['tours'] ?? [] as $tour) {
+                foreach ($tour['steps'] as $step) {
+                    if (! empty($step['target'])) {
+                        $this->assertStringContainsString(
+                            'data-help="'.$step['target'].'"',
+                            $source,
+                            "{$slug}/{$tour['id']}: no page has data-help=\"{$step['target']}\"",
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    public function test_public_articles_only_reveal_public_content(): void
+    {
+        $svc = app(HelpCenterService::class);
+        $public = array_filter($svc->all(), fn ($m) => ! empty($m['public']));
+        $this->assertNotEmpty($public, 'expected at least one public article');
+
+        foreach ($public as $slug => $m) {
+            $this->assertSame([], array_merge($m['access']['permissions'] ?? [], $m['access']['roles'] ?? []), "{$slug}: public articles must be open to everyone");
+            foreach ($m['related'] ?? [] as $rel) {
+                $this->assertNotEmpty($svc->find($rel)['public'] ?? null, "{$slug}: public article relates to non-public {$rel}");
+            }
+            $payload = $svc->article(null, $m);
+            $this->assertNull($payload['url'], "{$slug}: public payload must not link into the app");
+            $this->assertFalse($payload['restricted']);
+        }
+    }
+
+    public function test_every_sidebar_page_has_a_guide(): void
+    {
+        preg_match_all('/routeName:\s*["\']([^"\']+)["\']/', file_get_contents(resource_path('js/Layouts/navigation.js')), $m);
+        $svc = app(HelpCenterService::class);
+
+        $missing = [];
+        foreach (array_unique($m[1]) as $name) {
+            if (! $svc->forRoute($name)) {
+                $missing[] = $name;
+            }
+        }
+
+        $this->assertSame([], $missing, 'Sidebar pages without a Help Center article: '.implode(', ', $missing));
+    }
+
+    public function test_most_specific_route_pattern_wins(): void
+    {
+        $svc = app(HelpCenterService::class);
+
+        $this->assertSame('leave-applications', $svc->forRoute('hr.leave.index')['slug']);
+        $this->assertSame('lates-and-undertime', $svc->forRoute('hr.leave-credits.tardiness')['slug']);
+        $this->assertSame('leave-credits', $svc->forRoute('hr.leave-credits.my')['slug']);
+        $this->assertNull($svc->forRoute('no.such.route'));
+        $this->assertNull($svc->forRoute(null));
+    }
+
+    public function test_page_task_is_resolved_for_the_page(): void
+    {
+        $hit = app(HelpCenterService::class)->forRoute('hr.leave.create');
+
+        $this->assertSame('leave-applications', $hit['slug']);
+        $this->assertSame('file-leave', $hit['task']);
+    }
+
+    public function test_context_for_hides_staff_guides_from_guests(): void
+    {
+        $svc = app(HelpCenterService::class);
+
+        $this->assertNull($svc->contextFor('hr.leave.index', null));
+        $this->assertSame('leave-applications', $svc->contextFor('hr.leave.index', User::factory()->create())['slug']);
+
+        $guest = $svc->contextFor('student-portal.dashboard', null);
+        $this->assertSame('student-portal', $guest['slug']);
+        $this->assertSame(route('help.public', 'student-portal'), $guest['panelUrl']);
+        $this->assertNull($guest['fullUrl']);
+    }
+
+    public function test_pages_share_the_help_context(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn ($p) => $p->where('help.slug', 'personal-dashboard')
+                ->where('help.panelUrl', route('docs.panel', 'personal-dashboard')));
+    }
+
+    // ── In-page guide: panel endpoints ───────────────────────────────────────
+
+    public function test_panel_returns_the_article_with_tours_for_the_page(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->getJson(route('docs.panel', ['slug' => 'leave-applications', 'page' => 'hr.leave.index']))
+            ->assertOk()
+            ->assertJsonPath('slug', 'leave-applications')
+            ->assertJsonStructure(['tasks', 'overview', 'problems', 'flow', 'tours', 'task', 'updated'])
+            ->assertJson(fn ($json) => $json->has('tours', 1)->etc());
+
+        // The tour belongs to hr.leave.index only.
+        $this->actingAs($user)->getJson(route('docs.panel', ['slug' => 'leave-applications', 'page' => 'hr.leave.create']))
+            ->assertOk()
+            ->assertJsonPath('task', 'file-leave')
+            ->assertJsonCount(0, 'tours');
+    }
+
+    public function test_panel_requires_sign_in_and_404s_unknown_slugs(): void
+    {
+        $this->getJson(route('docs.panel', 'leave-applications'))->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->getJson('/docs/does-not-exist/panel')->assertNotFound();
+    }
+
+    public function test_public_panel_serves_only_public_articles(): void
+    {
+        $this->getJson(route('help.public', 'student-portal'))
+            ->assertOk()
+            ->assertJsonPath('slug', 'student-portal')
+            ->assertJsonPath('url', null);
+
+        // A staff-only guide must not leak to signed-out visitors.
+        $this->getJson(route('help.public', 'payroll'))->assertNotFound();
+        $this->getJson(route('help.public', 'leave-applications'))->assertNotFound();
+        $this->getJson('/help/public/does-not-exist')->assertNotFound();
+    }
+
+    public function test_page_hint_is_sanitised(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('docs.panel', ['slug' => 'leave-applications', 'page' => '../../etc/passwd']))
+            ->assertOk()
+            ->assertJsonPath('task', null)
+            ->assertJsonCount(0, 'tours');
+    }
+
+    // ── In-page guide: feedback ──────────────────────────────────────────────
+
+    public function test_signed_in_user_can_leave_feedback(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(route('help.feedback'), [
+            'slug' => 'leave-applications', 'rating' => 'not_helpful',
+            'comment' => '  Missing the cancel step  ', 'route_name' => 'hr.leave.index',
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertDatabaseHas('help_feedback', [
+            'article_slug' => 'leave-applications', 'rating' => 'not_helpful',
+            'comment' => 'Missing the cancel step', 'user_id' => $user->id, 'context' => 'staff',
+        ]);
+    }
+
+    public function test_guest_can_rate_public_guides_only(): void
+    {
+        $this->postJson(route('help.feedback'), ['slug' => 'student-portal', 'rating' => 'helpful'])->assertOk();
+        $this->assertDatabaseHas('help_feedback', ['article_slug' => 'student-portal', 'user_id' => null, 'context' => 'public']);
+
+        $this->postJson(route('help.feedback'), ['slug' => 'payroll', 'rating' => 'helpful'])->assertNotFound();
+        $this->assertDatabaseMissing('help_feedback', ['article_slug' => 'payroll']);
+    }
+
+    public function test_feedback_is_validated(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(route('help.feedback'), ['slug' => 'leave-applications', 'rating' => 'meh'])->assertStatus(422);
+        $this->actingAs($user)->postJson(route('help.feedback'), ['slug' => 'nope', 'rating' => 'helpful'])->assertStatus(422);
+        $this->actingAs($user)->postJson(route('help.feedback'), [
+            'slug' => 'leave-applications', 'rating' => 'not_helpful', 'comment' => str_repeat('x', 501),
+        ])->assertStatus(422);
+    }
+
+    private function routeNames(): array
+    {
+        return collect(Route::getRoutes()->getRoutes())->map(fn ($r) => $r->getName())->filter()->values()->all();
+    }
+
+    private function anyMatch(string $pattern, array $names): bool
+    {
+        foreach ($names as $name) {
+            if (Str::is($pattern, $name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function iconNames(): array

@@ -149,7 +149,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="fixed right-0 top-1/2 z-40 -translate-y-1/2">
+  <div class="sos-float fixed right-0 top-1/2 z-40 -translate-y-1/2">
     <button
       type="button"
       class="sos-clip group relative flex w-10 flex-col items-center justify-center gap-2 rounded-l-xl bg-gradient-to-b from-red-500 via-red-600 to-red-700 py-5 text-white shadow-lg shadow-red-900/30 ring-1 ring-white/10 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:w-16 hover:py-7 hover:shadow-xl hover:shadow-red-900/40 focus:outline-none focus-visible:w-16 focus-visible:py-7 focus-visible:ring-2 focus-visible:ring-red-300 motion-reduce:transition-none"

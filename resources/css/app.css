@@ -242,3 +242,84 @@
     animation: none;
   }
 }
+
+/* ============================= */
+/* In-page guide ("i" panel)     */
+/* ============================= */
+/* On wide screens the panel docks beside the page, so shift the whole page left by its width. */
+body {
+  transition: padding-right 200ms ease;
+}
+/* Overlay mode (narrow screens): the pinned SOS / recorder tabs would sit on top of the panel. */
+@media (max-width: 1279.98px) {
+  body.help-open .sos-float,
+  body.help-open .rec-float,
+  body.help-open .rec-pop {
+    z-index: 30;
+  }
+}
+@media (min-width: 1280px) {
+  body.help-docked {
+    padding-right: 28rem;
+  }
+  /* the SOS tab is pinned to the viewport edge; keep it clear of the panel */
+  body.help-docked .sos-float,
+  body.help-docked .rec-float {
+    right: 28rem;
+  }
+  body.help-docked .rec-pop {
+    right: 32.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
+}
+@media print {
+  body.help-docked {
+    padding-right: 0;
+  }
+}
+
+/* Spotlight tour popover (driver.js), matched to the Atlas look */
+.driver-popover.atlas-tour {
+  border-radius: 0.875rem;
+  padding: 1rem 1.125rem;
+  max-width: 22rem;
+  box-shadow: 0 20px 40px -12px rgb(15 23 42 / 0.35);
+  border: 1px solid rgb(226 232 240);
+  font-family: inherit;
+}
+.driver-popover.atlas-tour .driver-popover-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: rgb(15 23 42);
+}
+.driver-popover.atlas-tour .driver-popover-description {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: rgb(71 85 105);
+}
+.driver-popover.atlas-tour .driver-popover-progress-text {
+  font-size: 0.6875rem;
+  color: rgb(100 116 139);
+}
+.driver-popover.atlas-tour .driver-popover-footer button {
+  border-radius: 0.5rem;
+  border: 1px solid rgb(226 232 240);
+  background: #fff;
+  color: rgb(51 65 85);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.375rem 0.75rem;
+  text-shadow: none;
+}
+.driver-popover.atlas-tour .driver-popover-footer .driver-popover-next-btn {
+  background: rgb(79 70 229);
+  border-color: rgb(79 70 229);
+  color: #fff;
+}
+.driver-popover.atlas-tour .driver-popover-footer .driver-popover-next-btn:hover {
+  background: rgb(67 56 202);
+}

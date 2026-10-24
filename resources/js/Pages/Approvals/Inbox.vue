@@ -5,7 +5,7 @@
 
       <AppPageHeader title="Approvals Inbox" :subtitle="subtitle">
         <template #actions>
-          <details v-if="visibleTabs.length" ref="printMenu" class="relative">
+          <details v-if="visibleTabs.length" data-help="approvals-print" ref="printMenu" class="relative">
             <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
               <PrinterIcon class="h-4 w-4" /> Print <ChevronDownIcon class="h-3.5 w-3.5 text-slate-400" />
             </summary>
@@ -26,11 +26,11 @@
       />
 
       <template v-else>
-        <InboxTabs :tabs="visibleTabs" :active="activeTab" @select="switchTab" />
+        <InboxTabs data-help="approvals-tabs" :tabs="visibleTabs" :active="activeTab" @select="switchTab" />
 
         <!-- Search bar -->
         <AppFilterBar>
-          <div class="relative w-full sm:w-96">
+          <div data-help="approvals-search" class="relative w-full sm:w-96">
             <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
               v-model="search"
@@ -57,7 +57,7 @@
           @open="openModal" @done="onWatBulkDone" />
 
         <!-- Table -->
-        <AppTable v-else :is-empty="filteredItems.length === 0" :skeleton-cols="7">
+        <AppTable v-else data-help="approvals-table" :is-empty="filteredItems.length === 0" :skeleton-cols="7">
           <template #head>
             <tr>
               <th class="w-10 px-4 py-3">

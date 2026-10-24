@@ -269,14 +269,14 @@ function handleSigCancel() {
             <QueueListIcon class="w-4 h-4 text-indigo-500" />
             Queue
           </AppButton>
-          <AppButton @click="handleNewRequest">
+          <AppButton data-help="new-request" @click="handleNewRequest">
             + New Request
           </AppButton>
         </template>
       </AppPageHeader>
 
       <!-- Filter bar -->
-      <AppFilterBar>
+      <AppFilterBar data-help="filters">
         <div class="relative min-w-[220px] flex-1 sm:flex-none">
           <AppInput
             v-model="search"
@@ -312,14 +312,14 @@ function handleSigCancel() {
         </AppSelect>
 
         <template #actions>
-            <AppIconButton label="Generate PDF report" variant="success" @click="openExportModal">
+            <AppIconButton data-help="export-report" label="Generate PDF report" variant="success" @click="openExportModal">
               <DocumentChartBarIcon class="w-4 h-4" />
             </AppIconButton>
         </template>
       </AppFilterBar>
 
       <!-- Main card -->
-      <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
+      <div data-help="request-table" class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70">
         <!-- Loading overlay -->
         <div v-if="isLoading" class="relative">
           <div class="absolute inset-0 bg-white/70 flex items-center justify-center z-10 rounded-xl">

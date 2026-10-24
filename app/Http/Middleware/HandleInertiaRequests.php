@@ -92,6 +92,9 @@ class HandleInertiaRequests extends Middleware
                     ]
                     : null,
             ],
+            // In-page "i" guide: which Help Center article explains this page (null = none).
+            'help' => fn () => app(\App\Services\HelpCenterService::class)
+                ->contextFor($request->route()?->getName(), $authUser),
             'flash' => [
                 'error' => fn () => $request->session()->get('error'),
                 'success' => fn () => $request->session()->get('success'),
