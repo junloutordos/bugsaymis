@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3'
 import NotificationBell from '@/Components/NotificationBell.vue'
 import HelpMenu from '@/Components/Layout/HelpMenu.vue'
+import HelpInfoButton from '@/Components/Help/HelpInfoButton.vue'
 import UserMenu from '@/Components/Layout/UserMenu.vue'
 import { Bars3Icon, ChatBubbleLeftRightIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 
@@ -51,6 +52,7 @@ const iconButton = 'relative inline-flex h-9 w-9 items-center justify-center rou
       </div>
 
       <div class="flex min-w-0 items-center gap-0.5 sm:gap-1">
+        <HelpInfoButton variant="topbar" />
         <HelpMenu @report-error="emit('report-error')" />
 
         <span class="mx-1 hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true"></span>

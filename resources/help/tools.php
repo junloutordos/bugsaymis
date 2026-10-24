@@ -29,7 +29,9 @@ return [
         ],
         'problems' => [],
         'related' => ['users-and-roles', 'gate-attendance'],
-        'updated' => '2026-10-05',
+        'routes'  => ['reports.index', 'reports.audit_logs', 'reports.show'],
+        'page_tasks' => ['reports.audit_logs' => 'search-audit'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'chat',
@@ -67,7 +69,8 @@ return [
             ['q' => 'It says Connecting for a long time.', 'a' => 'Messages may not arrive live until the connection is back. Reload the page. If it keeps failing, send an error report.'],
         ],
         'related' => ['notifications', 'reporting-a-problem'],
-        'updated' => '2026-10-05',
+        'routes'  => ['chat.index'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'meetings',
@@ -125,7 +128,9 @@ return [
             ['q' => 'The transcript is still waiting.', 'a' => 'A meeting over 60 minutes needs confirmation. Open it and choose Transcribe now. Confirmation expires, so do it within about two weeks.'],
         ],
         'related' => ['reporting-a-problem', 'users-and-roles'],
-        'updated' => '2026-10-05',
+        'routes'  => ['meetings.index', 'meetings.usage', 'meetings.show'],
+        'page_tasks' => ['meetings.usage' => 'meeting-usage'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'changelog',
@@ -152,6 +157,7 @@ return [
         ],
         'problems' => [],
         'related' => ['reporting-a-problem'],
-        'updated' => '2026-10-05',
+        'routes'  => ['changelog.index'],
+        'updated' => '2026-10-24',
     ],
 ];

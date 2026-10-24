@@ -51,8 +51,25 @@ return [
         'problems' => [
             ['q' => 'I cannot act on a document.', 'a' => 'You must be the current holder, and you must acknowledge receipt first. Check Current Holder on the document.'],
         ],
+        'routes' => ['document-tracking.*'],
+        'page_tasks' => ['document-tracking.show' => 'process-document'],
+        'tours' => [
+            [
+                'id'      => 'document-tracking',
+                'title'   => 'Tour: Document Tracking',
+                'summary' => 'Log, find and route documents from the index.',
+                'routes'  => ['document-tracking.index'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'Document Tracking', 'body' => 'Every document gets a tracking number and a routing timeline. This page lists documents across all offices.'],
+                    ['target' => 'new-document', 'title' => 'Log a document', 'body' => 'Use Internal to create a document that starts on campus, or Log External to record one received from an outside office.'],
+                    ['target' => 'tabs', 'title' => 'Find your work', 'body' => 'Switch tabs to see All documents, those For My Action, External Incoming, Internal, or Completed. The badge counts documents waiting on you.'],
+                    ['target' => 'filters', 'title' => 'Search and filter', 'body' => 'Search by tracking number, subject, source office or sender, and narrow the list by type or priority.'],
+                    ['target' => 'document-list', 'title' => 'Open a document', 'body' => 'Click any row to open the document, acknowledge receipt, then forward, return or file it.'],
+                ],
+            ],
+        ],
         'related' => ['issuances', 'messengerial'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'messengerial',
@@ -99,8 +116,10 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['messengerial.*'],
+        'page_tasks' => ['messengerial.index' => 'file-messengerial'],
         'related' => ['document-tracking', 'csm-feedback'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'travel',
@@ -151,8 +170,10 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['travel.*'],
+        'page_tasks' => ['travel.index' => 'file-travel'],
         'related' => ['substitutions', 'vehicle-requests'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'vehicle-requests',
@@ -200,8 +221,10 @@ return [
         'problems' => [
             ['q' => 'The vehicle I want is not offered.', 'a' => 'Check the booking calendar. If it is booked for those dates, choose another vehicle type or other dates.'],
         ],
+        'routes' => ['vehicle-requests.*'],
+        'page_tasks' => ['vehicle-requests.index' => 'file-vehicle'],
         'related' => ['travel', 'facility-requests', 'general-services-dashboard'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'facility-requests',
@@ -242,8 +265,10 @@ return [
         'problems' => [
             ['q' => 'My request says Approved but I cannot use the venue yet.', 'a' => 'Approved can mean one stage has approved. Open the request and look at the stages; the final approval is the Campus Director’s.'],
         ],
+        'routes' => ['facility-requests.*'],
+        'page_tasks' => ['facility-requests.index' => 'file-facility'],
         'related' => ['it-job-requests', 'vehicle-requests'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'service-requests',
@@ -278,8 +303,10 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['service-requests.*'],
+        'page_tasks' => ['service-requests.index' => 'file-service'],
         'related' => ['work-requests', 'facility-requests'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'work-requests',
@@ -318,8 +345,10 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['work-requests.*'],
+        'page_tasks' => ['work-requests.index' => 'file-work'],
         'related' => ['service-requests', 'general-services-dashboard'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'general-services-dashboard',
@@ -345,8 +374,9 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['general-services.*'],
         'related' => ['vehicle-requests', 'work-requests'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'lost-and-found',
@@ -382,8 +412,10 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['lost-found.*'],
+        'page_tasks' => ['lost-found.index' => 'report-item'],
         'related' => ['general-services-dashboard'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'ppmp',
@@ -420,8 +452,10 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['ppmp.*'],
+        'page_tasks' => ['ppmp.create' => 'create-ppmp'],
         'related' => ['procurement', 'supply-and-property'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'procurement',
@@ -473,8 +507,10 @@ return [
         'problems' => [
             ['q' => 'My PR is stuck.', 'a' => 'Open it and look at its status; it names the stage. Follow up with that office, or check the Approvals inbox if it is waiting on the Campus Director.'],
         ],
+        'routes' => ['procurements.*', 'rfq.*', 'po.*', 'ors.*', 'dv.*'],
+        'page_tasks' => ['procurements.index' => 'file-pr'],
         'related' => ['ppmp', 'supply-and-property'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'supply-and-property',
@@ -523,8 +559,10 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['supply.*', 'property.*'],
+        'page_tasks' => ['supply.items.index' => 'supply-catalog', 'property.items.index' => 'issue-property'],
         'related' => ['procurement', 'ppmp'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'activity-management',
@@ -537,7 +575,7 @@ return [
         'route'    => 'ams.my-activities.index',
         'audience' => ['Faculty', 'Staff', 'HR', 'Participants'],
         'overview' => [
-            'An activity is either an in-house campus event or a training, workshop or seminar. The type decides the evaluation form: participants of a training, workshop or seminar also evaluate each speaker. You set the dates, venue, speakers, meal plan and attachments, add participants, record attendance, and generate certificates. Participants evaluate it afterwards.',
+            'An activity is either an in-house campus event or a training, workshop or seminar. A training, workshop or seminar always has speakers; an in-house activity can tick This activity has invited speakers to add them. When an activity has speakers, participants also evaluate each speaker after the activity evaluation. You set the dates, venue, speakers, meal plan and attachments, add participants, record attendance, and generate certificates. Participants evaluate it afterwards.',
         ],
         'tasks' => [
             [
@@ -547,7 +585,7 @@ return [
                 'steps' => [
                     'Open Activities and choose New Activity.',
                     'Pick the activity type, then enter the title, dates and times, total hours and venue.',
-                    'For a training, workshop or seminar add each speaker with designation and topic. Add what participants should bring.',
+                    'For a training, workshop or seminar add each speaker with designation and topic. For an in-house activity, tick This activity has invited speakers to add them the same way. Add what participants should bring.',
                     'Tick Free Meals & Snacks Provided to build a day-by-day meal schedule (AM snacks, lunch, PM snacks, dinner), and attach the banner, the special order or other documentation. Save.',
                 ],
             ],
@@ -567,7 +605,7 @@ return [
                 'title' => 'Evaluate an activity you attended',
                 'who'   => 'Participants',
                 'steps' => [
-                    'Open My Activities, choose the activity and complete the evaluation. For a training, workshop or seminar, the same page also covers each speaker.',
+                    'Open My Activities, choose the activity and complete the evaluation. When the activity has speakers, the same page also covers each speaker.',
                 ],
             ],
             [
@@ -580,7 +618,9 @@ return [
             ],
         ],
         'problems' => [],
+        'routes' => ['ams.*'],
+        'page_tasks' => ['ams.activities.create' => 'create-activity', 'ams.my-activities.index' => 'evaluate-activity', 'ams.monitor.index' => 'monitor-activities'],
         'related' => ['facility-requests', 'learning-and-development'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
 ];

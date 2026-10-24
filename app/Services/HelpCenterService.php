@@ -17,6 +17,12 @@ use Illuminate\Support\Str;
  * "Open" button), audience[], overview[], tasks[{id,title,who?,steps[],tip?}],
  * flow[]?, problems[{q,a}], related[] (slugs) and updated (Y-m-d).
  * HelpCenterTest enforces this shape and that every route name exists.
+ *
+ * In-page guide fields (all optional): routes[] (route-name patterns matched with
+ * Str::is — the "i" button on those pages opens this article), page_tasks{pattern=>
+ * task id} (task opened first on that page), public (true = safe to show signed-out
+ * visitors, student-portal users and kiosks) and tours[{id,title,summary?,routes?[],
+ * steps[{target,title,body}]}] where target is a data-help="…" anchor on the page.
  */
 class HelpCenterService
 {
@@ -25,6 +31,9 @@ class HelpCenterService
 
     /** @var array<int,array>|null */
     private static ?array $groups = null;
+
+    /** @var array<int,array{0:string,1:string,2:int}>|null [pattern, slug, specificity] */
+    private static ?array $routeIndex = null;
 
     public function groups(): array
     {
@@ -113,16 +122,17 @@ class HelpCenterService
     }
 
     /** Full article payload for the page, with the module URL only when the user can open it. */
-    public function article(User $user, array $module): array
+    public function article(?User $user, array $module): array
     {
-        $allowed = $this->canAccess($user, $module);
-        $url = ($allowed && ! empty($module['route']) && Route::has($module['route']))
+        $allowed = $user ? $this->canAccess($user, $module) : ! empty($module['public']);
+        $url = ($user && $allowed && ! empty($module['route']) && Route::has($module['route']))
             ? route($module['route'])
             : null;
 
         $related = [];
         foreach ($module['related'] ?? [] as $slug) {
-            if ($r = $this->find($slug)) {
+            $r = $this->find($slug);
+            if ($r && ($user || ! empty($r['public']))) {
                 $related[] = ['slug' => $r['slug'], 'title' => $r['title'], 'summary' => $r['summary']];
             }
         }
@@ -143,6 +153,124 @@ class HelpCenterService
             'url'        => $url,
             'restricted' => ! $allowed,
         ];
+    }
+
+    // ── In-page guide (the "i" button) ───────────────────────────────────────
+
+    /**
+     * The article that explains a page, found from its route name. When several
+     * patterns match, the most specific one (longest literal prefix) wins.
+     *
+     * @return array{slug:string,task:?string}|null
+     */
+    public function forRoute(?string $routeName): ?array
+    {
+        if (! $routeName) {
+            return null;
+        }
+
+        $best = null;
+        foreach ($this->routeIndex() as [$pattern, $slug, $weight]) {
+            if (Str::is($pattern, $routeName) && ($best === null || $weight > $best[2])) {
+                $best = [$pattern, $slug, $weight];
+            }
+        }
+        if (! $best) {
+            return null;
+        }
+
+        $task = null;
+        $taskWeight = -1;
+        foreach ($this->all()[$best[1]]['page_tasks'] ?? [] as $pattern => $taskId) {
+            $w = $this->specificity($pattern);
+            if (Str::is($pattern, $routeName) && $w > $taskWeight) {
+                $task = $taskId;
+                $taskWeight = $w;
+            }
+        }
+
+        return ['slug' => $best[1], 'task' => $task];
+    }
+
+    /** Light descriptor shared with every page so the "i" button knows what to open. */
+    public function contextFor(?string $routeName, ?User $user): ?array
+    {
+        $hit = $this->forRoute($routeName);
+        if (! $hit) {
+            return null;
+        }
+        $module = $this->find($hit['slug']);
+        if (! $user && empty($module['public'])) {
+            return null;
+        }
+
+        return [
+            'slug'        => $hit['slug'],
+            'route'       => $routeName,
+            'title'       => $module['title'],
+            'task'        => $hit['task'],
+            'updated'     => $module['updated'] ?? null,
+            'tours'       => count($this->toursFor($module, $routeName)),
+            'panelUrl'    => $user ? route('docs.panel', $hit['slug']) : route('help.public', $hit['slug']),
+            'feedbackUrl' => route('help.feedback'),
+            'fullUrl'     => $user ? route('docs.show', $hit['slug']) : null,
+        ];
+    }
+
+    /** Full payload for the slide-over panel. */
+    public function panel(?User $user, array $module, ?string $routeName): array
+    {
+        $hit = $this->forRoute($routeName);
+        $task = ($hit && $hit['slug'] === $module['slug']) ? $hit['task'] : null;
+
+        return $this->article($user, $module) + [
+            'task'  => $task,
+            'tours' => $this->toursFor($module, $routeName),
+        ];
+    }
+
+    /** Tours that apply on the given page (a tour with no routes applies wherever the article does). */
+    public function toursFor(array $module, ?string $routeName): array
+    {
+        $out = [];
+        foreach ($module['tours'] ?? [] as $tour) {
+            $routes = $tour['routes'] ?? [];
+            if ($routes && ! ($routeName && Str::is($routes, $routeName))) {
+                continue;
+            }
+            $out[] = [
+                'id'      => $tour['id'],
+                'title'   => $tour['title'],
+                'summary' => $tour['summary'] ?? null,
+                'steps'   => $tour['steps'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /** @return array<int,array{0:string,1:string,2:int}> */
+    private function routeIndex(): array
+    {
+        if (self::$routeIndex !== null) {
+            return self::$routeIndex;
+        }
+        $index = [];
+        foreach ($this->all() as $m) {
+            foreach ($m['routes'] ?? [] as $pattern) {
+                $index[] = [$pattern, $m['slug'], $this->specificity($pattern)];
+            }
+        }
+
+        return self::$routeIndex = $index;
+    }
+
+    /** Longer literal prefix = more specific; an exact name beats any wildcard. */
+    private function specificity(string $pattern): int
+    {
+        $star = strpos($pattern, '*');
+
+        return $star === false ? 1000 + strlen($pattern) : $star;
     }
 
     /**

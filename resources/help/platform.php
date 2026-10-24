@@ -45,6 +45,7 @@ return [
                 'steps' => [
                     'Open User Roles and choose New Role to create one, or edit an existing role’s name.',
                     'Open Roles & Permissions to choose which permissions each role holds. Permissions are named in the form module.area.action, for example hr.leave.approve.',
+                    'Use Permissions to maintain the master list of permission names, grouped by module, when a new one is needed.',
                 ],
                 'tip' => 'Change a role’s permissions with care: the change applies to everyone holding that role.',
             ],
@@ -54,7 +55,13 @@ return [
             ['q' => 'Why is an account inactive instead of deleted?', 'a' => 'Their leave, payroll, requests and approvals reference the account. Inactive keeps that history while stopping sign-in.'],
         ],
         'related' => ['org-structure', 'employee-records'],
-        'updated' => '2026-10-05',
+        'routes'  => ['users.index', 'users.inactive', 'roles.index', 'admin.roles', 'admin.permissions', 'admin.assign-roles'],
+        'page_tasks' => [
+            'admin.assign-roles' => 'assign-roles',
+            'admin.roles'        => 'manage-roles',
+            'roles.index'        => 'manage-roles',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'org-structure',
@@ -105,7 +112,18 @@ return [
             ['q' => 'A request went to the wrong approver.', 'a' => 'Check the requester’s division, that division’s chief, and the division’s status. Approvals follow those records.'],
         ],
         'related' => ['users-and-roles', 'vehicle-requests'],
-        'updated' => '2026-10-05',
+        'routes'  => ['roles.divisions', 'offices.*', 'hr.org.index', 'buildings.*', 'campuses.*', 'rooms.*', 'vehicles.*', 'facilities.*'],
+        'page_tasks' => [
+            'roles.divisions'  => 'divisions',
+            'offices.index'    => 'offices',
+            'hr.org.index'     => 'offices',
+            'buildings.index'  => 'places',
+            'campuses.index'   => 'places',
+            'rooms.index'      => 'places',
+            'vehicles.index'   => 'places',
+            'facilities.index' => 'places',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'announcements',
@@ -145,7 +163,8 @@ return [
             ['q' => 'I published by mistake.', 'a' => 'Contact an administrator right away. Recipients may already have been notified, so follow up with a correction announcement.'],
         ],
         'related' => ['notifications', 'sos-emergency'],
-        'updated' => '2026-10-05',
+        'routes'  => ['announcements.*'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'issuances',
@@ -205,7 +224,12 @@ return [
             ['q' => 'A recipient did not get the email.', 'a' => 'Open the issuance and look at the delivery status per recipient. Use Resend email after fixing the address.'],
         ],
         'related' => ['printing-and-verification', 'document-tracking'],
-        'updated' => '2026-10-05',
+        'routes'  => ['issuances.*', 'km.*'],
+        'page_tasks' => [
+            'issuances.create' => 'create-issuance',
+            'km.index'         => 'oed-repository',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'certificate-of-appearance',
@@ -271,7 +295,12 @@ return [
             ['q' => 'How does someone check a certificate is real?', 'a' => 'They scan the QR code on it, which opens a public page that confirms the details. Altered certificates fail the check.'],
         ],
         'related' => ['approvals-inbox', 'printing-and-verification'],
-        'updated' => '2026-10-05',
+        'routes'  => ['coa.*'],
+        'page_tasks' => [
+            'coa.requests.index' => 'request-coa',
+            'coa.index'          => 'issue-coa',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'executive-dashboard',
@@ -299,7 +328,8 @@ return [
         ],
         'problems' => [],
         'related' => ['approvals-inbox'],
-        'updated' => '2026-10-05',
+        'routes'  => ['executive.dashboard'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'sos-emergency',
@@ -352,6 +382,10 @@ return [
             ['q' => 'I pressed SOS by accident.', 'a' => 'Cancel during the countdown. If the alert already went out, tell the responders directly so they stand down.'],
         ],
         'related' => ['announcements', 'notifications'],
-        'updated' => '2026-10-05',
+        'routes'  => ['sos.*'],
+        'page_tasks' => [
+            'sos.settings.index' => 'sos-settings',
+        ],
+        'updated' => '2026-10-24',
     ],
 ];

@@ -23,7 +23,7 @@ const fmt = (n) => Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 
 
       <EmptyState v-if="!payslips.data?.length" title="No payslips yet" />
 
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div v-else data-help="payslip-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div v-for="p in payslips.data" :key="p.id"
              class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-5 flex flex-col gap-3">
           <div>
@@ -61,6 +61,7 @@ const fmt = (n) => Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 
 
       <PaginationControl
         v-if="payslips.data?.length"
+        data-help="payslip-pages"
         :links="payslips.links"
         :current-page="payslips.current_page"
         :total-pages="payslips.last_page"

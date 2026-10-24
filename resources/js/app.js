@@ -22,6 +22,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { sessionExpired } from './Composables/useSession';
 import { useErrorHandler } from './Composables/useErrorHandler';
 import ErrorPanel from './Components/Errors/ErrorPanel.vue';
+import HelpHost from './Components/Help/HelpHost.vue';
 
 const { showError } = useErrorHandler();
 
@@ -69,7 +70,7 @@ createInertiaApp({
         ),
     setup({ el, App, props, plugin }) {
         startedAsGuest = !props.initialPage.props.auth?.user;
-        const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel)]) });
+        const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel), h(HelpHost)]) });
 
         vueApp.component('PaginationControl', PaginationControl);
 

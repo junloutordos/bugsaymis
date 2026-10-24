@@ -62,7 +62,27 @@ return [
             ['q' => 'The Confirm & Rate button is missing.', 'a' => 'It appears only after MIS has acted on the request. Until then the request is still in progress.'],
         ],
         'related' => ['mis-dashboard', 'approvals-inbox', 'csm-feedback'],
-        'updated' => '2026-10-05',
+        'routes'  => ['jobrequests.*'],
+        'page_tasks' => [
+            'jobrequests.create' => 'file-itjr',
+            'jobrequests.queue'  => 'itjr-mis-queue',
+        ],
+        'tours' => [
+            [
+                'id'      => 'it-job-requests',
+                'title'   => 'Tour: IT job requests',
+                'summary' => 'The main controls on the IT Job Requests list.',
+                'routes'  => ['jobrequests.index'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'IT job requests', 'body' => 'File ICT support requests here and follow each one from approval to completion. This tour points out the main controls.'],
+                    ['target' => 'new-request', 'title' => 'File a new request', 'body' => 'Choose + New Request to open the form, pick the request type and urgency, and submit it for your Division Chief’s approval.'],
+                    ['target' => 'filters', 'title' => 'Find a request', 'body' => 'Search by text, filter by category or status, or tick Show All to list every request at once.'],
+                    ['target' => 'export-report', 'title' => 'Export a report', 'body' => 'Generate a PDF report of requests for a date range and category.'],
+                    ['target' => 'request-table', 'title' => 'Track and act', 'body' => 'Each row shows the status and, once work starts, the priority. Open a request for its progress, and use Confirm & Rate after MIS has acted.'],
+                ],
+            ],
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'mis-dashboard',
@@ -89,7 +109,8 @@ return [
         ],
         'problems' => [],
         'related' => ['it-job-requests', 'atlas-sentinel'],
-        'updated' => '2026-10-05',
+        'routes'  => ['mis.dashboard'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'error-reports',
@@ -126,7 +147,12 @@ return [
         ],
         'problems' => [],
         'related' => ['reporting-a-problem', 'it-job-requests'],
-        'updated' => '2026-10-05',
+        'routes'  => ['error-reports.*'],
+        'page_tasks' => [
+            'error-reports.index' => 'triage-report',
+            'error-reports.my'    => 'my-reports',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'software-requests',
@@ -139,7 +165,7 @@ return [
         'route'    => 'software-requests.index',
         'audience' => ['Everyone', 'Administrators (queue)'],
         'overview' => [
-            'Use Software Requests when you need something built or changed in the MIS. Each request gets a reference number in the form SWR-2026-0001. The MIS team reviews an analysis of your request, may ask you a question, and tells you when it is approved, deferred or declined. You can follow progress until it is released.',
+            'Use Software Requests when you need something built or changed in the MIS. Each request gets a reference number in the form SWR-2026-0001. The MIS team reviews an analysis of your request, may ask you a question, and tells you when it is approved, deferred or declined. You are notified again when it moves to In development, and you can follow progress until it is released.',
         ],
         'tasks' => [
             [
@@ -172,6 +198,7 @@ return [
                     'Edit the implementation plan if needed, then choose Approve, Ask for clarification, Defer or Decline. Declining or asking for clarification needs a note for the requester.',
                     'Approved requests are queued for Claude Code to pick up. Nothing is built or deployed until you start it.',
                 ],
+                'tip' => 'Managers get an email and an in-app notification for each new request, and the sidebar shows a badge while requests are waiting for review.',
             ],
         ],
         'problems' => [
@@ -179,7 +206,12 @@ return [
             ['q' => 'The request says In review for a long time.', 'a' => 'The MIS administrator decides each request personally. You are notified by email and in the app as soon as there is a decision or a question.'],
         ],
         'related' => ['error-reports', 'it-job-requests'],
-        'updated' => '2026-10-08',
+        'routes'  => ['software-requests.*'],
+        'page_tasks' => [
+            'software-requests.create'       => 'file-request',
+            'software-requests.manage.queue' => 'review-queue',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'csm-feedback',
@@ -227,7 +259,11 @@ return [
         ],
         'problems' => [],
         'related' => ['it-job-requests'],
-        'updated' => '2026-10-05',
+        'routes'  => ['csm.dashboard', 'csm.list', 'csm.show', 'csm.offices.index'],
+        'page_tasks' => [
+            'csm.offices.index' => 'office-qr',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'equipment-inventory',
@@ -263,7 +299,8 @@ return [
         ],
         'problems' => [],
         'related' => ['atlas-sentinel', 'ict-pms'],
-        'updated' => '2026-10-05',
+        'routes'  => ['ict-equipments.*'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'computer-labs',
@@ -304,7 +341,8 @@ return [
             ['q' => 'A laboratory is missing from the list.', 'a' => 'Set the room’s type to computer laboratory in Data Management, Rooms.'],
         ],
         'related' => ['faculty-loading', 'org-structure'],
-        'updated' => '2026-10-05',
+        'routes'  => ['computer-labs.*'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'atlas-sentinel',
@@ -351,7 +389,13 @@ return [
         ],
         'problems' => [],
         'related' => ['equipment-inventory', 'ict-pms'],
-        'updated' => '2026-10-05',
+        'routes'  => ['atlas-sentinel.*'],
+        'page_tasks' => [
+            'atlas-sentinel.health-dashboard' => 'review-health',
+            'atlas-sentinel.remote-help.index' => 'remote-help',
+            'atlas-sentinel.backups.index'     => 'device-backups',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'ict-pms',
@@ -387,7 +431,8 @@ return [
         ],
         'problems' => [],
         'related' => ['equipment-inventory', 'atlas-sentinel'],
-        'updated' => '2026-10-05',
+        'routes'  => ['ict-pms.*'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'atlas-monitoring',
@@ -432,6 +477,12 @@ return [
         ],
         'problems' => [],
         'related' => ['atlas-sentinel', 'mis-dashboard'],
-        'updated' => '2026-10-05',
+        'routes'  => ['atlas.modules.*', 'atlas.watchtower.*', 'atlas.workspace-sync.*'],
+        'page_tasks' => [
+            'atlas.modules.index'        => 'module-monitor',
+            'atlas.watchtower.index'     => 'watchtower',
+            'atlas.workspace-sync.index' => 'workspace-sync',
+        ],
+        'updated' => '2026-10-24',
     ],
 ];

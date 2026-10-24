@@ -5,7 +5,7 @@
 
       <AppPageHeader title="Leave Applications" :subtitle="canApprove ? 'All employee leave requests' : 'Your leave applications'">
         <template #actions>
-          <AppButton v-if="canFile" as="link" :href="route('hr.leave.create')">+ File Leave</AppButton>
+          <AppButton v-if="canFile" as="link" data-help="file-leave" :href="route('hr.leave.create')">+ File Leave</AppButton>
         </template>
       </AppPageHeader>
 
@@ -22,7 +22,7 @@
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="relative w-full sm:w-96">
+        <div class="relative w-full sm:w-96" data-help="leave-search">
           <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
             v-model="search"
@@ -33,7 +33,7 @@
           />
         </div>
 
-        <select v-model="activeStatus"
+        <select v-model="activeStatus" data-help="status-filter"
                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option v-for="s in statusOptions" :key="s.value" :value="s.value">{{ s.label }}</option>
         </select>
@@ -45,7 +45,7 @@
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="!applications.data?.length" :skeleton-cols="canApprove ? 8 : 7">
+      <AppTable :is-empty="!applications.data?.length" data-help="leave-table" :skeleton-cols="canApprove ? 8 : 7">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Control No.</th>

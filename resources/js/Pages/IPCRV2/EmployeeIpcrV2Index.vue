@@ -97,7 +97,7 @@ function destroyRecord(record) {
       <AppPageHeader title="My IPCR V2" subtitle="Strategic / Core / Support Functions">
         <template #actions>
           <template v-if="openPeriods.length">
-            <AppSelect v-model="selectedPeriod" :show-blank="false" class="w-56">
+            <AppSelect v-model="selectedPeriod" :show-blank="false" class="w-56" data-help="ipcr-period">
               <option v-for="p in openPeriods" :key="p.id" :value="p.id">{{ p.label }}</option>
             </AppSelect>
             <AppButton v-if="existingRecordForSelectedPeriod" variant="secondary" @click="viewRecord(existingRecordForSelectedPeriod)">
@@ -111,15 +111,15 @@ function destroyRecord(record) {
       </AppPageHeader>
 
       <AppFilterBar>
-        <AppInput v-model="searchQuery" placeholder="Search by period or status..." class="min-w-[180px] flex-1 sm:flex-none sm:w-64" />
+        <AppInput v-model="searchQuery" data-help="ipcr-search" placeholder="Search by period or status..." class="min-w-[180px] flex-1 sm:flex-none sm:w-64" />
       </AppFilterBar>
 
       <AppTable :is-empty="!displayedRecords.length" :skeleton-cols="4">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Period</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Final Rating</th>
+            <th data-help="ipcr-status" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+            <th data-help="ipcr-rating" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Final Rating</th>
             <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>

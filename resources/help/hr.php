@@ -77,8 +77,25 @@ return [
             ['q' => 'My leave is approved but my DTR still shows absent.', 'a' => 'DTR is rebuilt from approved leave when the application is finally approved. If a day still looks wrong after that, tell HR which date it is so they can recompute it.'],
             ['q' => 'I cannot find Print CS Form 6.', 'a' => 'The button only shows on approved applications. If the status is anything else, the Campus Director has not yet approved it.'],
         ],
+        'routes'   => ['hr.leave.*'],
+        'page_tasks' => ['hr.leave.create' => 'file-leave'],
+        'tours' => [
+            [
+                'id'      => 'file-and-track-leave',
+                'title'   => 'Tour: File and track a leave',
+                'summary' => 'The main controls on the Leave Applications page.',
+                'routes'  => ['hr.leave.index'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'Leave Applications', 'body' => 'This page lists your CSC leave requests and tracks each one through approval. This quick tour points out the main controls.'],
+                    ['target' => 'file-leave', 'title' => 'File a leave', 'body' => 'Select + File Leave to start a new application. You pick the leave type, the exact days you will be away, and submit.'],
+                    ['target' => 'leave-search', 'title' => 'Search', 'body' => 'Search by control number, employee, leave type, status or date, then select Search.'],
+                    ['target' => 'status-filter', 'title' => 'Filter by stage', 'body' => 'Narrow the list to Pending, For Division Chief, For Campus Director, Approved, Rejected or Cancelled.'],
+                    ['target' => 'leave-table', 'title' => 'The list', 'body' => 'Each row shows the control number, dates, days and status. Select View to open an application, read remarks, request cancellation, or print CS Form 6 once it is approved.'],
+                ],
+            ],
+        ],
         'related' => ['leave-credits', 'daily-time-record', 'approvals-inbox'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
 
     [
@@ -138,7 +155,8 @@ return [
             ['q' => 'My substitution ended before the last date.', 'a' => 'Someone revoked it, or the leave it was attached to was cancelled. Cancelling a leave ends its substitution automatically.'],
         ],
         'related' => ['leave-applications', 'travel'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.substitutions.*'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'leave-credits',
@@ -232,7 +250,14 @@ return [
             ['q' => 'I see no credit records for this year.', 'a' => 'Credits are initialized by HR. Ask HR to set your opening balance for the year.'],
         ],
         'related' => ['leave-applications', 'lates-and-undertime'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.leave-credits.*', 'hr.reports.leave-credits.*'],
+        'page_tasks' => [
+            'hr.leave-credits.initialize'      => 'initialize-credits',
+            'hr.leave-credits.adjust'          => 'adjust-credits',
+            'hr.leave-credits.service-credits' => 'approve-service-credits',
+            'hr.reports.leave-credits.ledger'  => 'ledger',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'lates-and-undertime',
@@ -283,7 +308,8 @@ return [
             ['q' => 'A day shows lates although the employee was on leave.', 'a' => 'Leave and gate passes feed the DTR. Check the DTR for that date; if it is right there, use Exclude on the draft for that day.'],
         ],
         'related' => ['daily-time-record', 'leave-credits'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.leave-credits.tardiness*'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'daily-time-record',
@@ -388,7 +414,30 @@ return [
             ['q' => 'How is lateness computed?', 'a' => 'A late is counted when your time in is past your scheduled time in plus the grace period set on your schedule. The grace and late-threshold minutes are on your schedule preset.'],
         ],
         'related' => ['work-schedules', 'work-from-home', 'online-time-punch', 'gate-pass'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.my-dtr.*', 'hr.dtr.*', 'hr.holidays.*', 'hr.reports.dtr', 'hr.date-parameters.*'],
+        'page_tasks' => [
+            'hr.my-dtr.index'   => 'view-dtr',
+            'hr.dtr.index'      => 'hr-generate',
+            'hr.holidays.index' => 'holidays',
+        ],
+        'tours' => [
+            [
+                'id'      => 'read-your-dtr',
+                'title'   => 'Tour: Read your DTR',
+                'summary' => 'Where the month summary, calendar and penned entries live on My DTR.',
+                'routes'  => ['hr.my-dtr.index'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'My DTR', 'body' => 'Your DTR is built from biometric punches, Online Time Punch, work-from-home logs, approved leave and gate passes, measured against your work schedule.'],
+                    ['target' => 'dtr-schedule', 'title' => 'Your schedule', 'body' => 'This shows the work schedule your times are measured against. Without an assigned schedule, late and undertime cannot be computed.'],
+                    ['target' => 'dtr-month', 'title' => 'Change the month', 'body' => 'Use the month picker or the arrows beside it to move between months.'],
+                    ['target' => 'dtr-summary', 'title' => 'Month summary', 'body' => 'These cards count Present, Absent, Half Day, On Leave, Holiday and WFH days, plus total hours, late, undertime and overtime.'],
+                    ['target' => 'dtr-calendar', 'title' => 'Calendar view', 'body' => 'Each day shows its punches, scheduled times and status at a glance.'],
+                    ['target' => 'dtr-detail', 'title' => 'Detail records', 'body' => 'Each row lists scheduled and actual times. Click the pencil icon on a day with a missing time to submit a penned entry, then Submit & Lock when the period is done.'],
+                    ['target' => 'dtr-print', 'title' => 'Print', 'body' => 'Set the checklist dates if you need them and select Print Checklist for a printable copy.'],
+                ],
+            ],
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'biometric-and-attendance-monitoring',
@@ -438,7 +487,12 @@ return [
             ['q' => 'Many logs are Unresolved.', 'a' => 'The device IDs are not linked to employees yet. Resolve one log per person, or ask MIS to import the badge ID mapping.'],
         ],
         'related' => ['daily-time-record'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.biometric.*', 'hr.attendance-monitoring.*', 'hr.attendance.*'],
+        'page_tasks' => [
+            'hr.biometric.index'             => 'upload-logs',
+            'hr.attendance-monitoring.index' => 'monitor-attendance',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'work-from-home',
@@ -498,7 +552,12 @@ return [
             ['q' => 'I forgot to time out.', 'a' => 'The day shows as incomplete. Tell HR so the time-out can be corrected in your DTR.'],
         ],
         'related' => ['daily-time-record', 'online-time-punch'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.wfh.*'],
+        'page_tasks' => [
+            'hr.wfh.index'        => 'wfh-time-in',
+            'hr.wfh.monitor.page' => 'wfh-monitor',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'online-time-punch',
@@ -560,7 +619,14 @@ return [
             ['q' => 'It says I can’t punch from here.', 'a' => 'You are outside an allowed zone or on a network that is not trusted. Move to the campus network and choose Check again, or tell HR if you are on campus.'],
         ],
         'related' => ['daily-time-record', 'work-from-home'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.online-punch.*', 'hr.face-enrollment.*'],
+        'page_tasks' => [
+            'hr.face-enrollment.self'      => 'enroll-face',
+            'hr.face-enrollment.index'     => 'review-enrollments',
+            'hr.online-punch.index'        => 'punch',
+            'hr.online-punch.monitor.page' => 'zones-and-networks',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'work-schedules',
@@ -619,7 +685,12 @@ return [
             ['q' => 'My lunch break is counted as work time.', 'a' => 'Check the lunch start and end on your schedule. Atlas tolerates incomplete lunch data by not charging when it cannot verify it, so correct the schedule rather than the DTR.'],
         ],
         'related' => ['daily-time-record'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.schedules.*'],
+        'page_tasks' => [
+            'hr.schedules.my'    => 'submit-schedule',
+            'hr.schedules.index' => 'review-submissions',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'gate-pass',
@@ -682,7 +753,9 @@ return [
             ['q' => 'I can’t delete a gate pass.', 'a' => 'Only a pending pass can be removed, and only by an administrator. Everything else goes through cancellation so there is a record.'],
         ],
         'related' => ['daily-time-record', 'approvals-inbox'],
-        'updated' => '2026-10-05',
+        'routes'  => ['gatepass.*'],
+        'page_tasks' => ['gatepass.index' => 'file-gate-pass'],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'hr-document-requests',
@@ -749,7 +822,12 @@ return [
             ['q' => 'Where is my certificate?', 'a' => 'Open the request. Once the status is Issued, a secure download is available there. It is not sent as an attachment.'],
         ],
         'related' => ['service-records', 'approvals-inbox'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.document-requests.*'],
+        'page_tasks' => [
+            'hr.document-requests.index'  => 'request-document',
+            'hr.document-requests.manage' => 'process-request',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'service-records',
@@ -789,7 +867,12 @@ return [
             ['q' => 'An entry in my record is wrong.', 'a' => 'Tell HR with the entry and the correct details. They add a superseding entry; the original stays in the history.'],
         ],
         'related' => ['hr-document-requests', 'employee-records'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.service-records.*'],
+        'page_tasks' => [
+            'hr.service-records.my'    => 'view-own',
+            'hr.service-records.index' => 'registry',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'employee-records',
@@ -830,7 +913,12 @@ return [
             ['q' => 'An employee cannot sign in.', 'a' => 'Check that the email on their record is their @crc.pshs.edu.ph address and that the account is active.'],
         ],
         'related' => ['pds', 'service-records', 'users-and-roles'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.employees.*', 'hr.twoohone.*'],
+        'page_tasks' => [
+            'hr.twoohone.index'  => 'check-201',
+            'hr.employees.index' => 'manage-employees',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'pds',
@@ -871,7 +959,12 @@ return [
             ['q' => 'My PDS says it needs an annual update.', 'a' => 'The PDS is reviewed every year. Open it, confirm or correct each tab, and save so it is marked current.'],
         ],
         'related' => ['employee-records', 'saln'],
-        'updated' => '2026-10-05',
+        'routes'  => ['pds.*'],
+        'page_tasks' => [
+            'pds.my'    => 'update-pds',
+            'pds.index' => 'monitor-pds',
+        ],
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'hr-dashboard',
@@ -900,6 +993,7 @@ return [
         ],
         'problems' => [],
         'related' => ['leave-applications', 'recruitment'],
-        'updated' => '2026-10-05',
+        'routes'  => ['hr.dashboard'],
+        'updated' => '2026-10-24',
     ],
 ];

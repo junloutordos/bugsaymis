@@ -34,7 +34,7 @@
               </div>
             </div>
           </div>
-          <AppButton @click="openCreate">
+          <AppButton data-help="new-class-record" @click="openCreate">
             <PlusIcon class="h-4 w-4" /> New Class Record
           </AppButton>
         </template>
@@ -48,7 +48,7 @@
 
       <!-- Search -->
       <AppFilterBar>
-        <input v-model="searchQuery" type="text" placeholder="Search by subject, section, teacher, or school year…" @input="onSearchInput"
+        <input v-model="searchQuery" type="text" data-help="cr-search" placeholder="Search by subject, section, teacher, or school year…" @input="onSearchInput"
           class="app-input sm:w-80 placeholder-slate-400" />
         <select v-model="gradeFilter" @change="onGradeChange" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">All grade levels</option>
@@ -62,7 +62,7 @@
           <option value="">All academic units</option>
           <option v-for="u in filterOptions.units" :key="u.id" :value="String(u.id)">{{ u.name }}</option>
         </select>
-        <select v-model="statusFilter" @change="applyFilters()"
+        <select v-model="statusFilter" @change="applyFilters()" data-help="cr-status"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">Active (all)</option>
           <option value="draft">Draft (nothing submitted)</option>
@@ -87,7 +87,7 @@
             <th v-if="isAdmin" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Grading Option</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Quarters</th>
+            <th data-help="cr-quarters" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Quarters</th>
             <th class="px-4 py-3"></th>
           </tr>
         </template>

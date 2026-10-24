@@ -10,7 +10,7 @@
             <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-sm shrink-0">
               {{ initials(employee.name) }}
             </div>
-            <div>
+            <div data-help="dtr-schedule">
               <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ employee.name }}</h1>
               <p class="text-sm text-slate-500">
                 {{ employee.position || 'No position' }}
@@ -30,6 +30,7 @@
             <input
               v-model="currentMonth"
               type="month"
+              data-help="dtr-month"
               @change="goMonth"
               class="border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
             />
@@ -55,7 +56,7 @@
                   title="Checklist date to" />
               </div>
             </div>
-            <AppButton class="ml-1" @click="printChecklist">
+            <AppButton class="ml-1" data-help="dtr-print" @click="printChecklist">
               <PrinterIcon class="h-4 w-4" />Print Checklist
             </AppButton>
           </div>
@@ -114,7 +115,7 @@
       </div>
 
       <!-- Summary Stats -->
-      <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+      <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2" data-help="dtr-summary">
         <div class="bg-emerald-50 rounded-xl border border-emerald-100 p-3 text-center">
           <p class="text-[11px] text-emerald-600 font-semibold uppercase tracking-wide">Present</p>
           <p class="text-xl font-bold text-emerald-700 mt-0.5">{{ summary.present }}</p>
@@ -158,7 +159,7 @@
       </div>
 
       <!-- Calendar Grid -->
-      <AppCard :padded="false">
+      <AppCard :padded="false" data-help="dtr-calendar">
        <div class="p-4">
         <h2 class="font-heading text-sm font-semibold text-slate-900 mb-3">{{ monthLabel }}</h2>
         <div class="grid grid-cols-7 mb-1">
@@ -252,7 +253,7 @@
       </AppCard>
 
       <!-- Detail Table -->
-      <AppCard :padded="false">
+      <AppCard :padded="false" data-help="dtr-detail">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 class="font-heading text-sm font-semibold text-slate-900">Detail Records</h2>
           <p class="text-xs text-slate-400">Click the pencil icon on any row to submit a penned entry for missing time slots.</p>

@@ -300,7 +300,7 @@ function statusClass(status) {
 
   <AdminLayout title="Dashboard">
     <div class="space-y-6">
-      <section class="relative overflow-hidden rounded-xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6">
+      <section data-help="dashboard-hero" class="relative overflow-hidden rounded-xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex min-w-0 items-center gap-4">
             <img
@@ -380,7 +380,7 @@ function statusClass(status) {
 
       <section class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.65fr)]">
         <div class="space-y-5">
-          <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-needs-action" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -424,7 +424,7 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-requests" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -472,7 +472,7 @@ function statusClass(status) {
         </div>
 
         <aside class="space-y-5">
-          <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-calendar" class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <div class="mb-3 flex items-center justify-between">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
@@ -508,7 +508,7 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-notifications" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">

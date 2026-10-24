@@ -261,6 +261,13 @@ Route::prefix('it-job-requests')->group(function () {
 
 });
 
+// ── In-page guide for signed-out pages (kiosks, student portal, public forms) ──
+// Only articles flagged `public` in resources/help are served here.
+Route::get('/help/public/{slug}', [\App\Http\Controllers\HelpPanelController::class, 'showPublic'])
+    ->where('slug', '[a-z0-9-]+')->middleware('throttle:60,1')->name('help.public');
+Route::post('/help/feedback', [\App\Http\Controllers\HelpPanelController::class, 'feedback'])
+    ->middleware('throttle:10,1')->name('help.feedback');
+
 // ── Web Push subscriptions ────────────────────────────────────────────────────
 Route::get('/api/push-subscriptions/vapid-public-key', [\App\Http\Controllers\PushSubscriptionController::class, 'vapidPublicKey'])->name('push.vapid-key');
 Route::middleware(['auth'])->group(function () {
@@ -376,6 +383,9 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::get('/docs/search', [\App\Http\Controllers\HelpCenterController::class, 'search'])->name('docs.search');
     Route::get('/docs/{slug}', [\App\Http\Controllers\HelpCenterController::class, 'show'])
         ->where('slug', '[a-z0-9-]+')->name('docs.show');
+    // In-page "i" guide panel (JSON)
+    Route::get('/docs/{slug}/panel', [\App\Http\Controllers\HelpPanelController::class, 'show'])
+        ->where('slug', '[a-z0-9-]+')->name('docs.panel');
 
     // ── Notices (Announcements + Emergency Alerts, unified read-tracking) ─────
     Route::get('/notices/pending', [\App\Http\Controllers\NoticeController::class, 'pending'])->name('notices.pending');

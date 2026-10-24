@@ -63,7 +63,7 @@ return [
                 'who'   => 'Cashier',
                 'steps' => [
                     'Open Payroll Upload and choose Upload Payroll.',
-                    'Select the disbursement type or types that apply, download the CSV template, and fill it in.',
+                    'Select the disbursement type or types that apply, then download the CSV template. It already lists every Plantilla employee with their Employee No.; rows are matched by that number, so keep it unchanged and fill in the amounts.',
                     'Enter the period and ATM credit dates. The 2nd half credit date can be left blank and set later from the Preview page.',
                     'Upload the CSV, check the Preview, then confirm. For an accumulated release, use Add Another Month to add a separate batch.',
                 ],
@@ -72,8 +72,29 @@ return [
         'problems' => [
             ['q' => 'My payslip shows deductions for lates I think are wrong.', 'a' => 'Payroll uses your DTR. Check the DTR for those dates, ask HR to correct it, and Payroll will recompute on the next run.'],
         ],
+        'routes' => ['payroll.*'],
+        'page_tasks' => [
+            'payroll.my-payslips.index' => 'my-payslips',
+            'payroll.create'            => 'create-run',
+            'payroll.allowances.index'  => 'allowance-types',
+            'payroll.cashier.index'     => 'cashier-upload',
+        ],
+        'tours' => [
+            [
+                'id'      => 'payroll',
+                'title'   => 'Tour: My Payslips',
+                'summary' => 'Read, open and download your payslips.',
+                'routes'  => ['payroll.my-payslips.index'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'My Payslips', 'body' => 'This is your payslip history from PSHS-CRC. A payslip appears here once its payroll run is released.'],
+                    ['target' => 'payslip-list', 'title' => 'Each pay period', 'body' => 'Every card is one half-month. It shows your Basic Salary and Net Pay, with a Bonus/SALA included badge when a bonus or SALA was added.'],
+                    ['target' => null, 'title' => 'View or download', 'body' => 'On a card, choose View to read the full breakdown of earnings, deductions and net pay, or PDF to download the payslip.'],
+                    ['target' => 'payslip-pages', 'title' => 'Older payslips', 'body' => 'Use the pager to move through earlier pay periods.'],
+                ],
+            ],
+        ],
         'related' => ['daily-time-record', 'lates-and-undertime'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'saln',
@@ -126,8 +147,14 @@ return [
         'problems' => [
             ['q' => 'I cannot edit my submitted SALN.', 'a' => 'Submitted SALNs are locked while under review. If the committee returns it, it becomes editable again.'],
         ],
+        'routes' => ['saln.*'],
+        'page_tasks' => [
+            'saln.index'        => 'file-saln',
+            'saln.review.index' => 'review-saln',
+            'saln.hr.index'     => 'hr-saln',
+        ],
         'related' => ['pds', 'hr-dashboard'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
     [
         'slug'     => 'recruitment',
@@ -187,7 +214,17 @@ return [
         'problems' => [
             ['q' => 'A vacancy does not show on the jobs portal.', 'a' => 'Only Published job items are public. Check its status in Job Items, and that it has not been closed.'],
         ],
+        'routes' => [
+            'recruitment.job-items.*', 'recruitment.applicants.*', 'recruitment.applications.*',
+            'recruitment.placements.*', 'recruitment.types.*', 'recruitment.hrmpsb.*',
+            'recruitment.reports.*', 'salary-grades.*',
+        ],
+        'page_tasks' => [
+            'recruitment.job-items.index'    => 'publish-vacancy',
+            'recruitment.applications.index' => 'evaluate-applications',
+            'recruitment.placements.index'   => 'onboard-placement',
+        ],
         'related' => ['hr-dashboard', 'employee-records'],
-        'updated' => '2026-10-05',
+        'updated' => '2026-10-24',
     ],
 ];

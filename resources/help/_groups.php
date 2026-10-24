@@ -11,5 +11,6 @@ return [
     ['id' => 'ops',      'label' => 'Records, travel & services',    'blurb' => 'Document tracking, travel, general services, procurement and property.'],
     ['id' => 'cid',      'label' => 'Curriculum & instruction',      'blurb' => 'Class records, faculty loading, laboratories, advisory and learning tools.'],
     ['id' => 'student',  'label' => 'Student services',              'blurb' => 'Registrar, attendance, health, guidance, discipline, residence hall and library.'],
+    ['id' => 'public',   'label' => 'Public pages & kiosks',         'blurb' => 'Pages that need no staff sign-in: student portal, lobby kiosks, public forms and QR verification.'],
     ['id' => 'tools',    'label' => 'Reports & tools',               'blurb' => 'Reports, chat, meetings and release notes.'],
 ];

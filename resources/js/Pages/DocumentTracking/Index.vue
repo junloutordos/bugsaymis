@@ -175,7 +175,7 @@ const needsManualReceiver = computed(() =>
             <Cog6ToothIcon class="h-4 w-4" />
             Document Types
           </AppButton>
-          <AppButton @click="openModal('internal')">
+          <AppButton data-help="new-document" @click="openModal('internal')">
             <PlusIcon class="h-4 w-4" />
             Internal
           </AppButton>
@@ -195,7 +195,7 @@ const needsManualReceiver = computed(() =>
       </div>
 
       <!-- Tabs -->
-      <div class="flex gap-0 border-b border-slate-200 overflow-x-auto">
+      <div data-help="tabs" class="flex gap-0 border-b border-slate-200 overflow-x-auto">
         <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key"
           class="px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2"
           :class="activeTab === tab.key ? 'text-indigo-600 border-indigo-600' : 'text-slate-500 border-transparent hover:text-slate-700'">
@@ -208,7 +208,7 @@ const needsManualReceiver = computed(() =>
       </div>
 
       <!-- Filters -->
-      <AppFilterBar>
+      <AppFilterBar data-help="filters">
         <div class="relative min-w-[220px] flex-1">
           <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <AppInput
@@ -226,7 +226,7 @@ const needsManualReceiver = computed(() =>
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="displayed.length === 0" :skeleton-cols="8">
+      <AppTable data-help="document-list" :is-empty="displayed.length === 0" :skeleton-cols="8">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tracking No.</th>
