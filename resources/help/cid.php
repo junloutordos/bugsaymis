@@ -133,7 +133,7 @@ return [
             ['q' => 'A quarter is stuck with nobody to approve it.', 'a' => 'The Monitor marks it No approver available. An administrator can reassign the step from the quarter’s approval panel.'],
         ],
         'related' => ['weekly-assessment-tracker', 'scm-documents', 'faculty-loading'],
-        'routes' => ['class-records.page.*', 'class-records.monitor.*', 'class-records.character-rating.*'],
+        'routes' => ['class-records.page.*', 'class-records.monitor.*', 'class-records.character-rating.*', 'class-records.ila-summary.*'],
         'page_tasks' => [
             'class-records.page.show' => 'record-grades',
             'class-records.monitor.*' => 'monitor-class-records',
