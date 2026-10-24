@@ -5,7 +5,7 @@
 @endphp
 
 @section('header-title', $approved ? 'Enrollment Approved' : 'Enrollment Not Approved')
-@section('header-subtitle','PSHS-CRC — SY {{ $application->schoolYear->name ?? "" }}')
+@section('header-subtitle', 'Enrollment · S.Y. ' . ($application->schoolYear->name ?? ''))
 
 @section('content')
 <p class="greeting">Hello, {{ $application->firstname }}!</p>
@@ -13,7 +13,7 @@
 @if($approved)
 <p class="lead">
     Congratulations! Your enrollment application for <strong>Grade {{ $application->grade_level }}</strong>
-    has been <strong style="color:#15803d;">approved</strong>. You are now officially enrolled.
+    has been <strong style="color:#047857;">approved</strong>. You are now officially enrolled.
 </p>
 
 <table class="details" role="presentation">
@@ -25,7 +25,7 @@
 </table>
 
 <div class="callout callout-blue">
-    <div class="callout-title">📌 Next Steps</div>
+    <div class="callout-title">Next Steps</div>
     Please present this email or your reference number when reporting to school.
     Your section assignment will be communicated separately.
 </div>
@@ -43,7 +43,7 @@
 
 @if($application->remarks)
 <div class="callout callout-blue">
-    <div class="callout-title">📝 Reason</div>
+    <div class="callout-title">Reason</div>
     {{ $application->remarks }}
 </div>
 @endif

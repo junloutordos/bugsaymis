@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title', $headerTitle)
-@section('header-subtitle', 'Atlas — Homeroom Advisory')
+@section('header-subtitle', 'Homeroom Advisory')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $recipientName }}</strong>,</p>
@@ -16,6 +16,6 @@
 @endif
 
 @if($actionUrl)
-<p><a href="{{ $actionUrl }}" class="btn btn-primary">{{ $actionLabel ?? 'Open Class Record' }}</a></p>
+<p><x-email.button href="{{ $actionUrl }}">{{ $actionLabel ?? 'Open Class Record' }}</x-email.button></p>
 @endif
 @endsection

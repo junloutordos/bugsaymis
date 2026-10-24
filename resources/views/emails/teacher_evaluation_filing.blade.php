@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title')Records Filing — {{ $filing->file_code }}@endsection
-@section('header-subtitle','Philippine Science High School – Caraga Region Campus')
+@section('header-subtitle', 'Teacher Evaluation')
 
 @section('content')
 <p class="greeting">Dear Human Resource Management Unit,</p>

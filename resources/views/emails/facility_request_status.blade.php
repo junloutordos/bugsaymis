@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title')Facility Request — {{ $status }}@endsection
-@section('header-subtitle','Atlas — Facility Management')
+@section('header-subtitle','Facility Management')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $request->requestor ?? 'Requestor' }}</strong>,</p>

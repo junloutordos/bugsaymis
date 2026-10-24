@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Gate Pass — Approval Needed')
-@section('header-subtitle','Atlas — Gate Pass System')
+@section('header-subtitle','Gate Pass System')
+@section('preheader', 'A gate pass is waiting for your approval. Please act within 24 hours.')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $gatepass->divisionChief?->name ?? 'Division Chief' }}</strong>,</p>
@@ -21,8 +22,8 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-green" href="{{ $approveUrl }}">Approve Gate Pass</a>
-@if(!empty($declineUrl))<a class="btn btn-red" href="{{ $declineUrl }}">Decline</a>@endif
+<x-email.button href="{{ $approveUrl }}">Approve Gate Pass</x-email.button>
+@if(!empty($declineUrl))<x-email.button href="{{ $declineUrl }}" variant="danger">Decline</x-email.button>@endif
 @endsection
 
 @section('fallback-links')

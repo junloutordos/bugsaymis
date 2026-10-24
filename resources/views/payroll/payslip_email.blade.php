@@ -1,19 +1,11 @@
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"><title>Payslip</title></head>
-<body style="font-family:Arial,sans-serif;font-size:10pt;background:#f4f4f4;padding:20px;">
-<div style="max-width:760px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.1);">
+@extends('emails.layouts.base')
 
-  <div style="background:#1e3a5f;color:#fff;padding:16px 24px;">
-    <div style="font-size:8pt;opacity:.8;">Republic of the Philippines · Department of Science and Technology</div>
-    <div style="font-size:13pt;font-weight:bold;margin-top:2px;">Philippine Science High School — Caraga Region Campus</div>
-    <div style="font-size:8pt;opacity:.8;">Brgy. Ampayon, Butuan City</div>
-  </div>
-
-  <div style="padding:20px 24px 8px;">
-    <p>Dear <strong>{{ $firstName }}</strong>,</p>
-
-    @php
+{{--
+    Payslip notification. Body is rendered by SendPayslipJob outside a Mailable,
+    so the base layout falls back to the public logo URL. Amount logic below is
+    unchanged from the original template; only presentation was harmonized.
+--}}
+@php
       // $notificationItem = per-batch item (drives the banner credit amount for this disbursement)
       // $item             = combined item (drives the inline payslip showing all disbursements)
       $n         = $notificationItem ?? $item; // fallback for safety
@@ -51,21 +43,8 @@
         $period = \Carbon\Carbon::parse($batch->period_start)->format('F j') . ' – ' .
                   \Carbon\Carbon::parse($batch->period_end)->format('F j, Y');
       }
-    @endphp
-
-    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:14px 18px;margin:12px 0;line-height:1.7;">
-      @if ($purpose)
-        Your <strong>{{ $disbLabel }}</strong> for <strong>{{ $purpose }}</strong>
-        amounting to <strong style="font-size:12pt;">₱ {{ number_format((float)$creditAmt, 2) }}</strong>
-        has been released{!! $creditDate ? ' on <strong>' . $creditDate . '</strong>' : '' !!}.
-      @else
-        Your <strong>{{ $disbLabel }}</strong> for the period <strong>{{ $period }}</strong>
-        amounting to <strong style="font-size:12pt;">₱ {{ number_format((float)$creditAmt, 2) }}</strong>
-        has been credited to your ATM account{!! $creditDate ? ' on <strong>' . $creditDate . '</strong>' : '' !!}.
-      @endif
-    </div>
-
-    @php
+@endphp
+@php
       $fmt2 = fn($v) => '&#8369;&nbsp;' . number_format((float)$v, 2);
 
       // Release group: define columns for the per-month breakdown table
@@ -172,68 +151,79 @@
           'Net Amount' => '<strong>' . $fmt2($n->net_pay) . '</strong>',
         ],
       } : [];
-    @endphp
+@endphp
 
-    @if ($releaseColumns)
-      {{-- Release group: per-month breakdown table --}}
-      <p style="margin-top:8px;font-size:9pt;color:#555;">Monthly Breakdown:</p>
-      <table style="width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:12px;">
+@section('email-title', 'Payslip')
+@section('header-subtitle', 'Payroll · Cashier\'s Office')
+@section('header-title'){{ $disbLabel }}@endsection
+@section('preheader')₱ {{ number_format((float) $creditAmt, 2) }} {{ $purpose ? 'released' : 'credited to your ATM account' }}{{ $creditDate ? ' on ' . $creditDate : '' }}.@endsection
+
+@section('content')
+<p class="greeting">Dear <strong>{{ $firstName }}</strong>,</p>
+
+<div class="amount-box">
+    <p class="amount-label">{{ $purpose ? 'Amount released' : 'Amount credited' }}</p>
+    <p class="amount-value">&#8369;&nbsp;{{ number_format((float) $creditAmt, 2) }}</p>
+    <p class="amount-note">
+    @if ($purpose)
+        Your <strong>{{ $disbLabel }}</strong> for <strong>{{ $purpose }}</strong>
+        has been released{!! $creditDate ? ' on <strong>' . $creditDate . '</strong>' : '' !!}.
+    @else
+        Your <strong>{{ $disbLabel }}</strong> for the period <strong>{{ $period }}</strong>
+        has been credited to your ATM account{!! $creditDate ? ' on <strong>' . $creditDate . '</strong>' : '' !!}.
+    @endif
+    </p>
+</div>
+
+@if ($releaseColumns)
+    {{-- Release group: per-month breakdown table --}}
+    <p class="section-label">Monthly breakdown</p>
+    <table class="data-table" role="presentation" cellpadding="0" cellspacing="0" border="0">
         <thead>
-          <tr style="background:#f1f5f9;">
-            <th style="padding:5px 8px;text-align:left;color:#555;font-weight:600;border-bottom:1px solid #e2e8f0;">Period</th>
-            @foreach($releaseColumns as $col)
-            <th style="padding:5px 8px;text-align:right;color:#555;font-weight:600;border-bottom:1px solid #e2e8f0;">{{ $col['label'] }}</th>
-            @endforeach
-          </tr>
+            <tr>
+                <th>Period</th>
+                @foreach($releaseColumns as $col)
+                <th style="text-align:right;">{{ $col['label'] }}</th>
+                @endforeach
+            </tr>
         </thead>
         <tbody>
-          @foreach($releaseItems as $ri)
-          @php $rowPeriod = \Carbon\Carbon::createFromDate($ri->year, $ri->month, 1)->format('F Y'); @endphp
-          <tr style="border-bottom:1px solid #f0f0f0;">
-            <td style="padding:5px 8px;color:#555;">{{ $rowPeriod }}</td>
-            @foreach($releaseColumns as $col)
-            <td style="padding:5px 8px;text-align:right;font-family:monospace;">
-              {!! ($col['bold'] ?? false) ? '<strong>' . $fmt2($ri->{$col['field']}) . '</strong>' : $fmt2($ri->{$col['field']}) !!}
-            </td>
+            @foreach($releaseItems as $ri)
+            @php $rowPeriod = \Carbon\Carbon::createFromDate($ri->year, $ri->month, 1)->format('F Y'); @endphp
+            <tr>
+                <td>{{ $rowPeriod }}</td>
+                @foreach($releaseColumns as $col)
+                <td class="num">
+                    {!! ($col['bold'] ?? false) ? '<strong>' . $fmt2($ri->{$col['field']}) . '</strong>' : $fmt2($ri->{$col['field']}) !!}
+                </td>
+                @endforeach
+            </tr>
             @endforeach
-          </tr>
-          @endforeach
-          {{-- Total row --}}
-          <tr style="border-top:2px solid #cbd5e1;font-weight:600;background:#f8fafc;">
-            <td style="padding:5px 8px;color:#334155;">TOTAL</td>
-            @foreach($releaseColumns as $col)
-            <td style="padding:5px 8px;text-align:right;font-family:monospace;">
-              {!! '<strong>' . $fmt2($n->{$col['field']}) . '</strong>' !!}
-            </td>
-            @endforeach
-          </tr>
+            <tr class="total-row">
+                <td>Total</td>
+                @foreach($releaseColumns as $col)
+                <td class="num">{!! '<strong>' . $fmt2($n->{$col['field']}) . '</strong>' !!}</td>
+                @endforeach
+            </tr>
         </tbody>
-      </table>
-    @else
-      {{-- Single month: existing breakdown rows --}}
-      <p style="margin-top:8px;font-size:9pt;color:#555;">Breakdown:</p>
-      <table style="width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:12px;">
+    </table>
+@else
+    {{-- Single month: breakdown rows --}}
+    <p class="section-label">Breakdown</p>
+    <table class="data-table" role="presentation" cellpadding="0" cellspacing="0" border="0">
         @foreach($rows as $rowLabel => $val)
-        <tr style="border-bottom:1px solid #f0f0f0;">
-          <td style="padding:5px 8px;color:#555;">{{ $rowLabel }}</td>
-          <td style="padding:5px 8px;text-align:right;font-family:monospace;">{!! $val !!}</td>
+        <tr>
+            <td>{{ $rowLabel }}</td>
+            <td class="num">{!! $val !!}</td>
         </tr>
         @endforeach
-      </table>
-    @endif
+    </table>
+@endif
 
-    @if ($hasPdf ?? true)
-    <p style="font-size:9pt;color:#555;">
-      Please see the attached payslip for the complete breakdown of your earnings and deductions.
-    </p>
-    @endif
-  </div>
+@if ($hasPdf ?? true)
+<p class="muted">The attached payslip has the complete breakdown of your earnings and deductions.</p>
+@endif
+@endsection
 
-  <div style="padding:12px 24px;background:#f9f9f9;border-top:1px solid #eee;font-size:8pt;color:#666;">
-    This is a system-generated message. If you spot a discrepancy, reply to this email or contact the Cashier's Office.<br>
-    PSHS-CRC Management Information System &mdash; <em>Do not reply directly to this email.</em>
-  </div>
-
-</div>
-</body>
-</html>
+@section('footer-note')If you spot a discrepancy, please contact the Cashier's Office.<br>Republic of the Philippines · Department of Science and Technology
+@endsection

@@ -32,7 +32,7 @@
 </table>
 
 @if($ratedPlans->count())
-<p style="font-weight:600;color:#334155;margin:18px 0 6px;font-size:14px;">Supervisor Ratings by Plan</p>
+<p class="section-label">Supervisor ratings by plan</p>
 <table class="rating-grid" role="presentation">
     <thead>
         <tr>
@@ -64,8 +64,8 @@
 </table>
 
 @if($adjectival)
-<p style="text-align:center;font-size:15px;margin:8px 0 0;">
-    Adjectival Rating: <strong style="color:#4f46e5;">{{ $adjectival }}</strong>
+<p style="font-size:15px;margin:8px 0 0;">
+    Adjectival rating: <strong style="color:#0A2A5E;">{{ $adjectival }}</strong>
 </p>
 @endif
 @endif
@@ -77,5 +77,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ route('employee-ipcr.show', $ipcr->id) }}">View My IPCR →</a>
+<x-email.button href="{{ route('employee-ipcr.show', $ipcr->id) }}">View My IPCR</x-email.button>
 @endsection

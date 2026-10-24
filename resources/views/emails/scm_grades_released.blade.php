@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title', 'Grades Now Available')
-@section('header-subtitle', 'PSHS-CRC — S.Y. ' . $schoolYear)
+@section('header-subtitle', 'Student Grades · S.Y. ' . $schoolYear)
 
 @section('content')
 <p class="greeting">Hello, {{ $greetingName }}!</p>

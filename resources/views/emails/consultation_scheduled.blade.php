@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Consultation Appointment Scheduled')
-@section('header-subtitle','Atlas — School Clinic')
+@section('header-subtitle','School Clinic')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $consult->requestor ?? ($requestor->name ?? 'Requestor') }}</strong>,</p>

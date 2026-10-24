@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
-@section('header-title')Request Declined@endsection
-@section('header-subtitle','Certificate of Appearance — PSHS-CRC')
+@section('header-title')Request Declined
+@endsection
+@section('header-subtitle', 'Certificate of Appearance')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $visit->requester?->name }}</strong>,</p>

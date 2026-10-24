@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Parent Link Request')
-@section('header-subtitle','AtlasGo — PSHS Caraga Region Campus')
+@section('header-subtitle', 'AtlasGo')
 
 @section('content')
 <p class="greeting">Hello,</p>
@@ -15,14 +15,14 @@
     <tr><td class="lbl">Expires</td><td class="val">{{ $expiresAt }}</td></tr>
 </table>
 
-<p style="font-size:14px;color:#475569;margin:16px 0 8px;"><strong>If you approve</strong>, this person will be able to see your gate scan times and receive notifications when you enter or leave campus.</p>
+<p class="lead"><strong>If you approve</strong>, this person will be able to see your gate scan times and receive notifications when you enter or leave campus.</p>
 
-<div style="text-align:center;margin:24px 0;">
-    <a href="{{ $reviewUrl }}" class="btn btn-primary">Review Request</a>
+<div style="margin:8px 0 24px;">
+    <x-email.button href="{{ $reviewUrl }}">Review Request</x-email.button>
 </div>
 
 <div class="callout callout-blue">
-    <div class="callout-title">🔒 Your Privacy</div>
+    <div class="callout-title">Your Privacy</div>
     If you do not recognize this person or did not expect this request, click <strong>Deny</strong>. The requestor will not be notified of your decision.
 </div>
 

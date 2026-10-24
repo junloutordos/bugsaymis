@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title')Vehicle Request — {{ $status }}@endsection
-@section('header-subtitle','Atlas — GSU Transport')
+@section('header-subtitle','GSU Transport')
 
 @section('content')
 @php

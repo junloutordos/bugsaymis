@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
 @section('header-title', $actionType === 'new' ? 'New Document Routed to You' : 'Document Forwarded to You')
-@section('header-subtitle','Atlas — Document Tracking System')
+@section('header-subtitle','Document Tracking System')
+@section('preheader', 'A document has been routed to you for action.')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $routing->receiver->name }}</strong>,</p>
@@ -31,7 +32,7 @@
 
 @if($routing->due_at)
 <div class="callout callout-amber">
-    <div class="callout-title">⏰ Action Required By</div>
+    <div class="callout-title">Action Required By</div>
     <strong>{{ $routing->due_at->format('F j, Y g:i A') }}</strong>
     @if($routing->document->documentType->lead_time_hours ?? null)
     ({{ $routing->document->documentType->lead_time_hours }}-hour lead time per ARTA guidelines)
@@ -43,5 +44,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ $viewUrl }}">View Document in System →</a>
+<x-email.button href="{{ $viewUrl }}">View Document in System</x-email.button>
 @endsection

@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title')Emergency Alert — {{ $alert->title }}@endsection
-@section('header-subtitle','Atlas — Campus-Wide Broadcast')
+@section('header-subtitle','Campus-Wide Broadcast')
 
 @section('content')
 <p class="greeting">Hello{{ $recipient ? ' ' . $recipient->name : '' }},</p>

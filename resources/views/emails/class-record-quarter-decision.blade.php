@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title'){{ $headline }}@endsection
-@section('header-subtitle','Atlas — Class Record')
+@section('header-subtitle','Class Record')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $recipientName }}</strong>,</p>
@@ -15,5 +15,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ $viewUrl }}" style="background:{{ $headerColor ?? '#6366f1' }}">{{ $btnLabel ?? 'View Class Record' }} →</a>
+<x-email.button href="{{ $viewUrl }}">{{ $btnLabel ?? 'View Class Record' }}</x-email.button>
 @endsection

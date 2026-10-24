@@ -1,27 +1,26 @@
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Request Approved</title>
-  <style>
-    body{background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial;color:#0f172a;margin:0;padding:24px}
-    .center{max-width:640px;margin:48px auto;text-align:center}
-    .card{background:#fff;padding:28px;border-radius:12px;box-shadow:0 6px 24px rgba(15,23,42,0.08)}
-    h1{margin:0 0 8px;font-size:20px;color:#065f46}
-    p{color:#334155;margin:8px 0 16px}
-    .meta{color:#475569;font-size:14px}
-    .btn{display:inline-block;margin-top:12px;padding:10px 16px;background:#3b82f6;color:white;border-radius:8px;text-decoration:none}
-  </style>
-</head>
-<body>
-  <div class="center">
-    <div class="card">
-      <h1>Service Request Approved</h1>
-      <p class="meta">The request has been approved.</p>
-      <p class="meta">Request ID: {{ $serviceRequest->id }}</p>
-      <p><a class="btn" href="{{ url('/') }}">Return to Application</a></p>
-    </div>
-  </div>
+@extends('layouts.action-result')
+
+@section('page-title')Service Request Approved
+@endsection
+@section('status', 'success')
+@section('eyebrow', 'Service Request')
+@section('title')Service Request Approved
+@endsection
+
+@section('content')
+<p class="lead">The request has been approved.</p>
+<dl class="details">
+    <div><dt>Request ID</dt><dd class="mono">{{ $serviceRequest->id }}</dd></div>
+</dl>
+@endsection
+
+@section('actions')
+<a class="btn btn-primary" href="{{ url('/') }}">Return to Atlas</a>
+@endsection
+
+@section('note', 'This window will close automatically. If it stays open, you can close it or return to Atlas.')
+
+@push('scripts')
   <script>
     (function(){
       const id = {{ $serviceRequest->id }};
@@ -34,5 +33,4 @@
       setTimeout(() => { tryClose(); setTimeout(() => { window.location.href = '{{ url('/') }}'; }, 1200); }, 2200);
     })();
   </script>
-</body>
-</html>
+@endpush

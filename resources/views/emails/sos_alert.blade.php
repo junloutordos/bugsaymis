@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title')SOS Alert — {{ ucfirst(str_replace('_',' ', $alert->alert_type)) }}@endsection
-@section('header-subtitle','Atlas — Emergency Response')
+@section('header-subtitle','Emergency Response')
 
 @section('content')
 <p class="greeting">Hello{{ $recipient ? ' ' . $recipient->name : '' }},</p>

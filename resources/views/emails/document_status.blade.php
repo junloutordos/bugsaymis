@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title'){{ $headline }}@endsection
-@section('header-subtitle','Atlas — Document Tracking System')
+@section('header-subtitle','Document Tracking System')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $recipientName }}</strong>,</p>
@@ -31,5 +31,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ $viewUrl }}" style="background:{{ $headerColor ?? '#6366f1' }}">{{ $btnLabel ?? 'View Document' }} →</a>
+<x-email.button href="{{ $viewUrl }}">{{ $btnLabel ?? 'View Document' }}</x-email.button>
 @endsection

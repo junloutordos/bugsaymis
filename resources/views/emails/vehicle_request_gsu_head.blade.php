@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Vehicle Request — GSU Head Action Required')
-@section('header-subtitle','Atlas — GSU Transport')
+@section('header-subtitle','GSU Transport')
 
 @section('content')
 @php
@@ -28,7 +28,7 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ url('/vehicle-requests/'.$request->id) }}">View Request in System →</a>
+<x-email.button href="{{ url('/vehicle-requests/'.$request->id) }}">View Request in System</x-email.button>
 @endsection
 
 @section('footer-note')If you do not have permission to act on this request, you may ignore this email.@endsection

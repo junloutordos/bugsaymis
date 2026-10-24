@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Work Request Assigned to You')
-@section('header-subtitle','Atlas — GSU Work Requests')
+@section('header-subtitle','GSU Work Requests')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $request->assignedUser?->name ?? 'Staff' }}</strong>,</p>
@@ -24,5 +24,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ route('work-requests.index') }}">Open Work Requests →</a>
+<x-email.button href="{{ route('work-requests.index') }}">Open Work Requests</x-email.button>
 @endsection

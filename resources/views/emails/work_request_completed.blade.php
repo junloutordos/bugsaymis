@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
-@section('header-title','Work Request Completed ✓')
-@section('header-subtitle','Atlas — GSU Work Requests')
+@section('header-title','Work Request Completed')
+@section('header-subtitle','GSU Work Requests')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $request->requester?->name ?? 'Requester' }}</strong>,</p>

@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Gate Pass Declined')
-@section('header-subtitle','Atlas — Gate Pass System')
+@section('header-subtitle','Gate Pass System')
 
 @section('content')
 <p class="greeting">Hello <strong>{{ $gatepass->name ?? ($gatepass->employee_name ?? 'Requester') }}</strong>,</p>

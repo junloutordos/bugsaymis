@@ -1,7 +1,8 @@
 @extends('emails.layouts.base')
 
-@section('header-title')Evaluation Conference@endsection
-@section('header-subtitle','Philippine Science High School – Caraga Region Campus')
+@section('header-title')Evaluation Conference
+@endsection
+@section('header-subtitle', 'Teacher Evaluation')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $recipient->name }}</strong>,</p>

@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Your Student Has Been Referred to Guidance')
-@section('header-subtitle','Atlas — Guidance Office')
+@section('header-subtitle','Guidance Office')
 
 @section('content')
 <p class="greeting">Dear <strong>{{ $teacherName ?? 'Teacher' }}</strong>,</p>

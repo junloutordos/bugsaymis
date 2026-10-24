@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Messengerial Request — Records Action Required')
-@section('header-subtitle','Atlas — Records & Messengerial Services')
+@section('header-subtitle','Records & Messengerial Services')
 
 @section('content')
 <p class="greeting">Hello Records Team,</p>
@@ -23,5 +23,5 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ $processUrl ?? url('/messengerial') }}">Process Request →</a>
+<x-email.button href="{{ $processUrl ?? url('/messengerial') }}">Process Request</x-email.button>
 @endsection

@@ -1,7 +1,7 @@
 @extends('emails.layouts.base')
 
 @section('header-title','Clinic Consultation — New Entry')
-@section('header-subtitle','Atlas — School Clinic')
+@section('header-subtitle','School Clinic')
 
 @section('content')
 <p class="greeting">Hello Nurse,</p>
@@ -23,7 +23,7 @@
 @endsection
 
 @section('actions')
-<a class="btn btn-primary" href="{{ route('consultations.index') }}">View Consultations →</a>
+<x-email.button href="{{ route('consultations.index') }}">View Consultations</x-email.button>
 @endsection
 
 @section('footer-note')If you do not handle clinic consultations, you may ignore this email.@endsection
