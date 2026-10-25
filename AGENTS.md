@@ -313,6 +313,12 @@ const displayed = computed(() => {
 - **Gotcha:** `divisions` table uses `division_name` column, NOT `name`
 - **Gotcha:** `Storage::disk('s3')->temporaryUrl()` fails in production — use `storageUrl()` composable (serves via `/media/` proxy)
 
+### Weekly Assessment Tracker (WAT) Review Chain
+- Per section per week (`wat_reviews`): Homeroom Coordinator (the resolved "Consolidated by" person) comments → signs *reviewed* (locks teachers) → ACIDAA signs (Approvals Inbox, type `wat_reviews`) → CID Chief signs *approved*. ACIDAA/CID can return it (new cycle, teachers unlocked). Services: `WatReviewService`, `WatLockService`, `WatNotifier`; reminders `wat:send-review-reminders`.
+- **Any new code path that creates, moves, edits or deletes a dated assessment / ILA date must call `WatLockService`** (`lockedMessageForRecord` for the lock, `plottingDeadlineViolated` instead of `WatRuleService::violatesPlottingDeadline`) — a coordinator comment opens a revision window that waives the Wednesday 12 NN cutoff for that week.
+- Stage authority is by identity (coordinator / ACIDAA designation / `CID Chief` role) + `Administrator`; `class-records.admin` alone must never sign a stage or edit a locked week.
+- Run the full ClassRecord suite as `php -d memory_limit=2G vendor/bin/phpunit tests/Feature/ClassRecord`; 16 date-hardcoded/legacy failures are pre-existing. Never `ini_set('memory_limit', …)` down — use `App\Support\MemoryLimit::atLeast()`.
+
 ### Mail
 - Provider: Gmail SMTP (`smtp.gmail.com:587`, TLS)
 - From: `portal@crc.pshs.edu.ph` / `PSHS-CRC MIS`
