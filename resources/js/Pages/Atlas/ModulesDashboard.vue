@@ -70,6 +70,17 @@ const activeTab       = ref('health')
 
 const metricsLoading = ref(false)
 const metricData     = ref(null)
+const metricsError   = ref(null)
+
+// Only the newest request may touch the modal. Without this, a slow answer for module A (first load of a
+// module can take a while) clobbers module B's state after the user has moved on: A's `finally` switched the
+// loading flag off while B was still loading, so B showed "Failed to load" / empty content, and A's data and
+// settings could overwrite B's — risking a score or setting being saved against the wrong module.
+let detailRequestId = 0
+let detailAbort     = null
+const METRICS_TIMEOUT_MS = 120000
+const metricsCache = new Map() // key -> { at, data } — instant re-open within a minute
+const METRICS_CACHE_MS = 60000
 
 const filterCategory = ref('all')
 const filterHealth   = ref('all')
@@ -239,6 +250,7 @@ async function refreshHealth() {
     summary.value      = res.data.summary
     integrations.value = res.data.integrations
     cachedAt.value     = res.data.cachedAt
+    metricsCache.clear()
   } finally {
     refreshing.value = false
   }
@@ -248,28 +260,60 @@ async function openDetail(mod) {
   selectedModule.value   = mod
   showDetailModal.value  = true
   activeTab.value        = 'health'
-  metricData.value       = null
   scoringDimension.value = null
-  metricsLoading.value   = true
+  await loadMetrics(mod)
+}
 
-  try {
-    const res = await window.axios.get(route('atlas.modules.metrics', { key: mod.key }))
-    metricData.value = res.data
-    const s = res.data.settings ?? {}
-    settingsForm.value = {
-      version:   s.version   ?? '1.0.0',
-      sla_hours: s.sla_hours ?? null,
-      notes:     s.notes     ?? '',
-      owner_id:  s.owner_id  ?? null,
-    }
-  } catch {
-    // silently leave metricData null — tabs will show an error state
-  } finally {
+function applyMetrics(data) {
+  metricData.value = data
+  const s = data.settings ?? {}
+  settingsForm.value = {
+    version:   s.version   ?? '1.0.0',
+    sla_hours: s.sla_hours ?? null,
+    notes:     s.notes     ?? '',
+    owner_id:  s.owner_id  ?? null,
+  }
+}
+
+async function loadMetrics(mod, { force = false } = {}) {
+  const requestId = ++detailRequestId
+  detailAbort?.abort()
+  detailAbort = new AbortController()
+
+  metricData.value     = null
+  metricsError.value   = null
+
+  const cached = metricsCache.get(mod.key)
+  if (!force && cached && Date.now() - cached.at < METRICS_CACHE_MS) {
+    applyMetrics(cached.data)
     metricsLoading.value = false
+    return
+  }
+
+  metricsLoading.value = true
+  try {
+    const res = await window.axios.get(route('atlas.modules.metrics', { key: mod.key }), {
+      signal:  detailAbort.signal,
+      timeout: METRICS_TIMEOUT_MS,
+    })
+    if (requestId !== detailRequestId) return
+    metricsCache.set(mod.key, { at: Date.now(), data: res.data })
+    applyMetrics(res.data)
+  } catch (e) {
+    if (requestId !== detailRequestId || window.axios.isCancel?.(e)) return
+    metricsError.value = e?.code === 'ECONNABORTED'
+      ? 'The server took too long to answer.'
+      : (e?.response?.status ? `The server answered with an error (${e.response.status}).` : 'The server could not be reached.')
+  } finally {
+    if (requestId === detailRequestId) metricsLoading.value = false
   }
 }
 
 function closeDetail() {
+  detailRequestId++            // anything still in flight is now stale
+  detailAbort?.abort()
+  metricsLoading.value   = false
+  metricsError.value     = null
   showDetailModal.value  = false
   selectedModule.value   = null
   metricData.value       = null
@@ -298,6 +342,7 @@ async function saveDimension(dimKey) {
       route('atlas.modules.maturity.save', { key: selectedModule.value.key }),
       { dimension: dimKey, criteria_checks: dimensionForm.value.criteria_checks, notes: dimensionForm.value.notes }
     )
+    metricsCache.delete(selectedModule.value.key)
     if (metricData.value) {
       metricData.value.maturity.radar   = res.data.radar
       metricData.value.maturity.overall = res.data.overall
@@ -318,6 +363,7 @@ async function saveSettings() {
       route('atlas.modules.settings.save', { key: selectedModule.value.key }),
       settingsForm.value
     )
+    metricsCache.delete(selectedModule.value.key)
     if (metricData.value) metricData.value.settings = res.data.settings
   } finally {
     savingSettings.value = false
@@ -373,6 +419,21 @@ async function saveSettings() {
       </div>
     </AppCard>
 
+
+    <!-- Failed jobs that belong to no module (add the class to a module's job_classes in config/atlas-modules.php) -->
+    <div
+      v-if="summary.unattributed_failed_jobs?.count > 0"
+      class="dash-section mb-6 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800"
+      role="status"
+    >
+      <ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+      <p>
+        <span class="font-semibold">{{ summary.unattributed_failed_jobs.count }} failed job{{ summary.unattributed_failed_jobs.count === 1 ? '' : 's' }}</span>
+        {{ summary.unattributed_failed_jobs.count === 1 ? 'is' : 'are' }} not tied to any module:
+        <span class="font-mono">{{ Object.keys(summary.unattributed_failed_jobs.classes ?? {}).slice(0, 3).join(', ') }}</span>.
+        Add the class to a module's <span class="font-mono">job_classes</span> so its health reflects it.
+      </p>
+    </div>
 
     <!-- ── External Integrations Panel ──────────────────────────────────── -->
     <AppCard :padded="true" class="dash-section mb-6" style="--stagger: 2">
@@ -572,14 +633,39 @@ async function saveSettings() {
           </nav>
         </div>
 
-        <!-- Loading skeleton -->
-        <div v-if="metricsLoading" class="space-y-3 py-4">
-          <div v-for="i in 5" :key="i" class="h-14 animate-pulse rounded-lg bg-slate-100" />
+        <!-- Loading: the module's own details are already known, so show them while live metrics load -->
+        <div v-if="metricsLoading" class="py-2">
+          <div class="mb-4 flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700" role="status">
+            <ArrowPathIcon class="h-4 w-4 shrink-0 animate-spin" />
+            Loading live metrics… the first load after a refresh can take a little while.
+          </div>
+          <div class="space-y-3">
+            <div v-for="i in 3" :key="i" class="h-14 animate-pulse rounded-lg bg-slate-100" />
+          </div>
+          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div v-if="selectedModule.dependencies?.length">
+              <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Dependencies</p>
+              <div class="flex flex-wrap gap-1.5">
+                <span v-for="dep in selectedModule.dependencies" :key="dep" class="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{{ dep }}</span>
+              </div>
+            </div>
+            <div v-if="selectedModule.integrations?.length">
+              <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Integrations</p>
+              <div class="flex flex-wrap gap-1.5">
+                <AppBadge v-for="intg in selectedModule.integrations" :key="intg" color="blue">{{ integrationLabel(intg) }}</AppBadge>
+              </div>
+            </div>
+          </div>
+          <div v-if="selectedModule.notes" class="mt-4 rounded-lg bg-warning-50 p-3">
+            <p class="text-xs leading-relaxed text-warning-700"><span class="font-semibold">Note: </span>{{ selectedModule.notes }}</p>
+          </div>
         </div>
 
         <!-- Metrics load error -->
-        <div v-else-if="!metricData" class="rounded-lg bg-danger-50 p-4 text-sm text-danger-600">
-          Failed to load module metrics. Try closing and reopening the module detail.
+        <div v-else-if="!metricData" class="rounded-lg bg-danger-50 p-4 text-sm text-danger-600" role="alert">
+          <p class="font-medium">Couldn't load this module's live metrics.</p>
+          <p v-if="metricsError" class="mt-1 text-xs">{{ metricsError }}</p>
+          <AppButton class="mt-3" size="sm" variant="secondary" @click="loadMetrics(selectedModule, { force: true })">Try again</AppButton>
         </div>
 
         <template v-else>
