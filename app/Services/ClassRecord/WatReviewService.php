@@ -2,6 +2,7 @@
 
 namespace App\Services\ClassRecord;
 
+use App\Jobs\NotifyWatApprovedStudentsJob;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\WatReview;
 use App\Models\ClassRecord\WatReviewComment;
@@ -321,11 +322,26 @@ class WatReviewService
                 ->concat(array_filter([User::find($r->coordinator_by_id)]))
                 ->unique('id');
             $this->notifier->approved($r, $recipients);
+            $this->queueStudentSchedules($r);
         } else {
             $this->notifier->handoff($r);
         }
 
         return $r;
+    }
+
+    /**
+     * Students get their week's schedule by email once the CID Chief has approved (see
+     * NotifyWatApprovedStudentsJob for the Monday cutoff and once-per-cycle rule). A queue hiccup must
+     * never undo or fail the signature that has already been recorded.
+     */
+    private function queueStudentSchedules(WatReview $r): void
+    {
+        try {
+            NotifyWatApprovedStudentsJob::dispatch((int) $r->id, (int) $r->cycle);
+        } catch (\Throwable $e) {
+            logger()->error('WAT student email dispatch failed', ['wat_review_id' => $r->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**
