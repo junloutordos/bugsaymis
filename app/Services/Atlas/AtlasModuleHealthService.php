@@ -10,6 +10,8 @@ class AtlasModuleHealthService
     private const CACHE_KEY = 'atlas.modules.health';
     private const CACHE_TTL = 300; // 5 minutes
 
+    public function __construct(private readonly AtlasFailedJobService $failedJobs) {}
+
     public function getAllModuleHealth(): array
     {
         $cached = Cache::get(self::CACHE_KEY);
@@ -17,8 +19,12 @@ class AtlasModuleHealthService
             return $cached;
         }
 
-        $modules = collect(config('atlas-modules.modules', []))
-            ->map(fn ($m) => $this->checkModule($m))
+        $registry = config('atlas-modules.modules', []);
+        // One failed_jobs pass for every module, attributed by job class (see AtlasFailedJobService).
+        $failed = $this->failedJobs->summarize($registry)['by_module'];
+
+        $modules = collect($registry)
+            ->map(fn ($m) => $this->checkModule($m, (int) ($failed[$m['key']] ?? 0)))
             ->values()
             ->all();
 
@@ -33,6 +39,15 @@ class AtlasModuleHealthService
     public function clearCache(): void
     {
         Cache::forget(self::CACHE_KEY);
+        $this->failedJobs->clearCache();
+    }
+
+    /** Failed jobs whose class belongs to no module — a sign the registry needs a new job_classes entry. */
+    public function getUnattributedFailedJobs(): array
+    {
+        $summary = $this->failedJobs->summarize(config('atlas-modules.modules', []));
+
+        return ['count' => $summary['unattributed'], 'classes' => $summary['unattributed_classes']];
     }
 
     public function getSummary(array $modules): array
@@ -53,10 +68,12 @@ class AtlasModuleHealthService
 
     public function getIntegrationStatus(): array
     {
+        // Read through config(), never env(): production runs `config:cache`, after which env() is not guaranteed
+        // to see the variables (see the note above 'integrations' in config/atlas-modules.php).
         return collect(config('atlas-modules.integrations', []))
             ->map(fn ($integration, $key) => array_merge($integration, [
                 'key'        => $key,
-                'configured' => ! empty(env($integration['env_key'])),
+                'configured' => ! empty(config($integration['config_key'] ?? '')),
             ]))
             ->values()
             ->all();
@@ -107,7 +124,7 @@ class AtlasModuleHealthService
         }
     }
 
-    private function checkModule(array $module): array
+    private function checkModule(array $module, int $failedJobs): array
     {
         $table = $module['primary_table'] ?? null;
         // Use array_key_exists so that an explicit null activity_col is preserved
@@ -117,16 +134,14 @@ class AtlasModuleHealthService
         // Modules with no trackable table (read-only/computed dashboards)
         if ($table === null) {
             return array_merge($module, [
-                'health_status'      => 'info',
-                'failed_jobs_count'  => 0,
+                'health_status'      => $failedJobs > 0 ? 'degraded' : 'info',
+                'failed_jobs_count'  => $failedJobs,
                 'activity_count_30d' => null,
                 'activity_count_7d'  => null,
                 'last_activity_at'   => null,
                 'health_checked_at'  => now()->toISOString(),
             ]);
         }
-
-        $failedJobs = $this->countFailedJobs($module['queue_names'] ?? []);
 
         try {
             if ($col === null) {
@@ -166,18 +181,5 @@ class AtlasModuleHealthService
             'last_activity_at'   => $lastActivity ?? null,
             'health_checked_at'  => now()->toISOString(),
         ]);
-    }
-
-    private function countFailedJobs(array $queueNames): int
-    {
-        if (empty($queueNames)) {
-            return 0;
-        }
-
-        try {
-            return DB::table('failed_jobs')->whereIn('queue', $queueNames)->count();
-        } catch (\Throwable) {
-            return 0;
-        }
     }
 }

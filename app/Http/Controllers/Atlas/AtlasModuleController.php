@@ -37,7 +37,7 @@ class AtlasModuleController extends Controller
 
         return Inertia::render('Atlas/ModulesDashboard', [
             'modules'            => $modulesWithMaturity,
-            'summary'            => $this->health->getSummary($modules),
+            'summary'            => $this->summaryWithFailedJobs($modules),
             'integrations'       => $this->health->getIntegrationStatus(),
             'categoryLabels'     => config('atlas-modules.category_labels'),
             'maturityLabels'     => config('atlas-modules.maturity_labels'),
@@ -64,10 +64,15 @@ class AtlasModuleController extends Controller
 
         return response()->json([
             'modules'      => $modulesWithMaturity,
-            'summary'      => $this->health->getSummary($modules),
+            'summary'      => $this->summaryWithFailedJobs($modules),
             'integrations' => $this->health->getIntegrationStatus(),
             'cachedAt'     => now('Asia/Manila')->toISOString(),
         ]);
+    }
+
+    private function summaryWithFailedJobs(array $modules): array
+    {
+        return $this->health->getSummary($modules) + ['unattributed_failed_jobs' => $this->health->getUnattributedFailedJobs()];
     }
 
     public function moduleMetrics(string $key)

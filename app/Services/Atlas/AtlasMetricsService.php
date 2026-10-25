@@ -10,7 +10,18 @@ use Illuminate\Support\Facades\Redis;
 
 class AtlasMetricsService
 {
-    private const CACHE_TTL = 300; // 5 minutes
+    private const CACHE_TTL = 300; // 5 minutes (per-module part)
+
+    /**
+     * System-wide figures (failed logins, notification counts, session duration, request stats, DAU/WAU/MAU,
+     * retention) are identical for every module, so they are computed ONCE and shared. Several of them scan
+     * audit_logs / notifications, which have no index on created_at / action / read_at — in production that
+     * cost 26–43 s per module on a cold cache, and it was being paid again for every module opened.
+     */
+    private const GLOBAL_CACHE_KEY = 'atlas.metrics.global';
+    private const GLOBAL_TTL = 900;        // 15 min; atlas:modules:warm-metrics refreshes it every 10
+    private const RETENTION_CACHE_KEY = 'atlas.metrics.retention';
+    private const RETENTION_TTL = 21600;   // 6 h — a 30-day cohort statistic does not move faster than that
 
     public function getModuleMetrics(array $module): array
     {
@@ -34,15 +45,90 @@ class AtlasMetricsService
         Cache::forget("atlas.metrics.{$key}");
     }
 
+    /** Recompute the shared system-wide snapshot now (used by the scheduled warm-up). */
+    public function warmGlobals(): array
+    {
+        Cache::forget(self::GLOBAL_CACHE_KEY);
+
+        return $this->globals();
+    }
+
+    /**
+     * Shared system-wide snapshot. A lock makes concurrent cold requests (several admins, or the scheduler and a
+     * click at once) wait for one computation instead of each running the heavy scans.
+     *
+     * @return array{active_sessions:int,failed_logins:int,backup_ok:bool,request_stats:array,session_duration:array,retention:array,dau:int,wau:int,mau:int,notifs_sent:int,notifs_unread:int}
+     */
+    private function globals(): array
+    {
+        $cached = Cache::get(self::GLOBAL_CACHE_KEY);
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $compute = function () {
+            $cached = Cache::get(self::GLOBAL_CACHE_KEY);
+            if ($cached !== null) {
+                return $cached;
+            }
+
+            [$dau, $wau, $mau] = $this->countActiveUsersByPeriod(
+                today('Asia/Manila')->startOfDay()->timestamp,
+                now()->subDays(7)->timestamp,
+                now()->subDays(30)->timestamp
+            );
+            [$sent, $unread] = $this->countNotifications();
+
+            $snapshot = [
+                'active_sessions'  => $this->countActiveSessions(),
+                'failed_logins'    => $this->countFailedLogins(),
+                'backup_ok'        => ! empty(config('services.google_drive.folder_id')),
+                'request_stats'    => $this->computeRequestStats(),
+                'session_duration' => $this->computeSessionDuration(),
+                'retention'        => Cache::remember(self::RETENTION_CACHE_KEY, self::RETENTION_TTL, fn () => $this->computeUserRetention()),
+                'dau'              => $dau,
+                'wau'              => $wau,
+                'mau'              => $mau,
+                'notifs_sent'      => $sent,
+                'notifs_unread'    => $unread,
+            ];
+
+            Cache::put(self::GLOBAL_CACHE_KEY, $snapshot, self::GLOBAL_TTL);
+
+            return $snapshot;
+        };
+
+        try {
+            return Cache::lock('atlas.metrics.global.lock', 120)->block(100, $compute);
+        } catch (\Throwable) {
+            // Lock unsupported or wait timed out: compute directly rather than fail the request.
+            return $compute();
+        }
+    }
+
+    /** @return array{0:int,1:int} [sent in the last 7 days, unread] */
+    private function countNotifications(): array
+    {
+        try {
+            return [
+                DB::table('notifications')->where('created_at', '>=', now()->subDays(7))->count(),
+                DB::table('notifications')->whereNull('read_at')->count(),
+            ];
+        } catch (\Throwable) {
+            return [0, 0];
+        }
+    }
+
     private function technical(array $module): array
     {
+        $g              = $this->globals();
         $queueBacklog   = $this->countQueueBacklog($module['queue_names'] ?? []);
         $failedJobs     = $module['failed_jobs_count'] ?? 0;
-        $activeSessions = $this->countActiveSessions();
-        $failedLogins   = $this->countFailedLogins();
-        $backupOk       = ! empty(env('GOOGLE_DRIVE_FOLDER_ID'));
+        $activeSessions = $g['active_sessions'];
+        $failedLogins   = $g['failed_logins'];
+        $backupOk       = $g['backup_ok'];
         $uptime         = $this->computeUptime($module['key']);
-        $requestStats   = $this->computeRequestStats();
+        $requestStats   = $g['request_stats'];
 
         return [
             'queue_backlog' => [
@@ -107,11 +193,8 @@ class AtlasMetricsService
         $table = $module['primary_table'] ?? null;
         $col   = array_key_exists('activity_col', $module) ? $module['activity_col'] : 'created_at';
 
-        $todayStart    = today('Asia/Manila')->startOfDay()->timestamp;
-        $sevenDaysAgo  = now()->subDays(7)->timestamp;
-        $thirtyDaysAgo = now()->subDays(30)->timestamp;
-
-        [$dau, $wau, $mau] = $this->countActiveUsersByPeriod($todayStart, $sevenDaysAgo, $thirtyDaysAgo);
+        $g = $this->globals();
+        [$dau, $wau, $mau] = [$g['dau'], $g['wau'], $g['mau']];
 
         $peakHours = null;
         if ($table !== null && $col !== null) {
@@ -172,9 +255,9 @@ class AtlasMetricsService
                 'value' => $module['activity_count_30d'] ?? null,
                 'real'  => true,
             ],
-            'session_duration'  => $this->computeSessionDuration(),
-            'feature_adoption'  => $this->computeFeatureAdoption($module),
-            'user_retention'    => $this->computeUserRetention(),
+            'session_duration'  => $g['session_duration'],
+            'feature_adoption'  => $this->computeFeatureAdoption($module, $mau),
+            'user_retention'    => $g['retention'],
         ];
     }
 
@@ -184,13 +267,9 @@ class AtlasMetricsService
         $queueBacklog     = $this->countQueueBacklog($module['queue_names'] ?? []);
         $failedWorkflows  = $module['failed_jobs_count'] ?? 0;
 
-        $notifsSent   = 0;
-        $notifsUnread = 0;
-        try {
-            $notifsSent   = DB::table('notifications')->where('created_at', '>=', now()->subDays(7))->count();
-            $notifsUnread = DB::table('notifications')->whereNull('read_at')->count();
-        } catch (\Throwable) {
-        }
+        $g            = $this->globals();
+        $notifsSent   = $g['notifs_sent'];
+        $notifsUnread = $g['notifs_unread'];
 
         return [
             'pending_approvals' => [
@@ -373,7 +452,7 @@ class AtlasMetricsService
         }
     }
 
-    private function computeFeatureAdoption(array $module): array
+    private function computeFeatureAdoption(array $module, int $totalActiveUsers): array
     {
         $table   = $module['primary_table'] ?? null;
         $userCol = $module['user_col'] ?? null;
@@ -398,12 +477,6 @@ class AtlasMetricsService
                 ->where($actCol, '>=', now()->subDays(30))
                 ->distinct($safeCol)
                 ->count($safeCol);
-
-            [, , $totalActiveUsers] = $this->countActiveUsersByPeriod(
-                today('Asia/Manila')->startOfDay()->timestamp,
-                now()->subDays(7)->timestamp,
-                now()->subDays(30)->timestamp
-            );
 
             if ($totalActiveUsers === 0) {
                 return [
@@ -438,15 +511,16 @@ class AtlasMetricsService
     private function computeUserRetention(): array
     {
         try {
-            // Cohort: users active 60–30 days ago
-            $cohortIds = DB::table('audit_logs')
-                ->where('created_at', '>=', now()->subDays(60))
-                ->where('created_at', '<', now()->subDays(30))
+            // Cohort: users active 60–30 days ago. Both counts stay in SQL (a sub-select), instead of pulling every
+            // cohort user id into PHP and sending it back as one huge IN (...) list.
+            $cohortWindow = fn () => DB::table('audit_logs')
                 ->whereNotNull('user_id')
-                ->distinct('user_id')
-                ->pluck('user_id');
+                ->where('created_at', '>=', now()->subDays(60))
+                ->where('created_at', '<', now()->subDays(30));
 
-            if ($cohortIds->isEmpty()) {
+            $cohortSize = (int) $cohortWindow()->distinct()->count('user_id');
+
+            if ($cohortSize === 0) {
                 return [
                     'label'  => 'User Retention',
                     'value'  => null,
@@ -457,14 +531,12 @@ class AtlasMetricsService
                 ];
             }
 
-            $retained = DB::table('audit_logs')
+            $retained = (int) DB::table('audit_logs')
                 ->where('created_at', '>=', now()->subDays(30))
-                ->whereIn('user_id', $cohortIds)
-                ->distinct('user_id')
-                ->count('user_id');
+                ->whereIn('user_id', $cohortWindow()->select('user_id')->distinct())
+                ->distinct()->count('user_id');
 
-            $cohortSize = $cohortIds->count();
-            $pct        = round(($retained / $cohortSize) * 100, 1);
+            $pct = round(($retained / $cohortSize) * 100, 1);
 
             return [
                 'label'  => 'User Retention',

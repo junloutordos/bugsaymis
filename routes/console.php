@@ -60,6 +60,10 @@ Schedule::command('research:send-requirement-reminders')->dailyAt('07:30')->with
 //    schedule changes made through bulk imports/restores that bypass model events.
 Schedule::command('computer-labs:sync')->everyThirtyMinutes()->withoutOverlapping();
 
+// ── Module Monitor: warm the shared system-wide metrics snapshot (audit_logs / notifications scans took
+//    26–43 s per module on a cold cache in production; the snapshot lives 15 min, so refresh every 10) ──
+Schedule::command('atlas:modules:warm-metrics')->everyTenMinutes()->withoutOverlapping(15);
+
 // ── Atlas Sentinel: expire manual "Fix Now" requests stuck 'delivered' with
 //    no result reported (device went offline/crashed mid-flight) ─────────
 Schedule::command('atlas-sentinel:expire-stale-remediations')->everyFifteenMinutes()->withoutOverlapping();
