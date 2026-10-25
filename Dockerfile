@@ -1,3 +1,52 @@
+# ---------------------------------------------------------------------------
+# Stage 1 — Ziggy JS source. resources/js/app.js imports ../../vendor/tightenco/ziggy,
+# so the Vite build needs that one package from vendor/. Fetched here (cached on
+# composer.lock) so the frontend build works from a clean checkout.
+# ---------------------------------------------------------------------------
+FROM composer:2 AS ziggy-src
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN COMPOSER_AUTH='{}' composer install --no-dev --no-scripts --no-autoloader \
+    --ignore-platform-reqs --no-interaction --no-progress
+
+# ---------------------------------------------------------------------------
+# Stage 2 — Frontend build (Node lives ONLY in this stage; it never ships in the
+# runtime image). Pinned to an exact patch release like the PHP base below;
+# 24.22.1 (2026-10-21) carries the Oct 2026 security fixes (CVE-2026-111497 etc.).
+# Bump deliberately; build with --pull.
+# ---------------------------------------------------------------------------
+FROM node:24.22.1-bookworm-slim AS frontend
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --prefer-offline 2>/dev/null || npm install
+
+COPY . .
+COPY --from=ziggy-src /app/vendor/tightenco/ziggy ./vendor/tightenco/ziggy
+
+# Production VITE env vars injected as build args.
+# All ARG values have safe defaults for local builds; CI passes production values.
+ARG VITE_STORAGE_BASE_URL=https://mis.crc.pshs.edu.ph/media
+ARG VITE_PUSHER_HOST=localhost
+ARG VITE_PUSHER_PORT=9601
+ARG VITE_PUSHER_SCHEME=http
+ARG VITE_PUSHER_APP_KEY=bugsaymis-app-key
+ARG VITE_PUSHER_APP_CLUSTER=mt1
+ARG VITE_VAPID_PUBLIC_KEY=
+
+ENV VITE_STORAGE_BASE_URL=${VITE_STORAGE_BASE_URL}
+ENV VITE_PUSHER_HOST=${VITE_PUSHER_HOST}
+ENV VITE_PUSHER_PORT=${VITE_PUSHER_PORT}
+ENV VITE_PUSHER_SCHEME=${VITE_PUSHER_SCHEME}
+ENV VITE_PUSHER_APP_KEY=${VITE_PUSHER_APP_KEY}
+ENV VITE_PUSHER_APP_CLUSTER=${VITE_PUSHER_APP_CLUSTER}
+ENV VITE_VAPID_PUBLIC_KEY=${VITE_VAPID_PUBLIC_KEY}
+
+RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+
+# ---------------------------------------------------------------------------
+# Stage 3 — Runtime image (PHP-FPM + nginx). No Node.js.
+# ---------------------------------------------------------------------------
 # Pinned to the exact patch release (not the floating 8.4-fpm tag) so we always know what runs in prod.
 # 8.4.27 fixes PHP2Shell (CVE-2026-109618/109619). Bump deliberately; --pull the base on every build.
 FROM php:8.4.27-fpm
@@ -14,11 +63,6 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
 # step only — it is not kept in the image — and installs + enables the extension. unzip comes from the apt list above.
 RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
     pie install --no-cache phpredis/phpredis:6.3.0
-
-# Install Node.js 20 for Vite frontend build
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
-    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
@@ -38,28 +82,8 @@ ENV OTEL_SDK_DISABLED=true
 
 RUN COMPOSER_AUTH='{}' composer install --no-dev --optimize-autoloader
 
-# Build frontend assets with production VITE env vars injected as build args.
-# All ARG values have safe defaults for local builds; CI passes production values.
-ARG VITE_STORAGE_BASE_URL=https://mis.crc.pshs.edu.ph/media
-ARG VITE_PUSHER_HOST=localhost
-ARG VITE_PUSHER_PORT=9601
-ARG VITE_PUSHER_SCHEME=http
-ARG VITE_PUSHER_APP_KEY=bugsaymis-app-key
-ARG VITE_PUSHER_APP_CLUSTER=mt1
-ARG VITE_VAPID_PUBLIC_KEY=
-
-ENV VITE_STORAGE_BASE_URL=${VITE_STORAGE_BASE_URL}
-ENV VITE_PUSHER_HOST=${VITE_PUSHER_HOST}
-ENV VITE_PUSHER_PORT=${VITE_PUSHER_PORT}
-ENV VITE_PUSHER_SCHEME=${VITE_PUSHER_SCHEME}
-ENV VITE_PUSHER_APP_KEY=${VITE_PUSHER_APP_KEY}
-ENV VITE_PUSHER_APP_CLUSTER=${VITE_PUSHER_APP_CLUSTER}
-ENV VITE_VAPID_PUBLIC_KEY=${VITE_VAPID_PUBLIC_KEY}
-
-RUN npm ci --prefer-offline 2>/dev/null || npm install \
-    && NODE_OPTIONS=--max-old-space-size=4096 npm run build \
-    && rm -f /var/www/public/hot \
-    && rm -rf /var/www/node_modules
+# Vite output from the frontend stage (public/build is excluded by .dockerignore).
+COPY --from=frontend /app/public/build /var/www/public/build
 
 # Ensure all storage/bootstrap directories exist and are writable at runtime
 RUN mkdir -p \
