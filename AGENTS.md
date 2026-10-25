@@ -8,7 +8,7 @@ BugSayMis (also referred to as CRCMIS) is a comprehensive MIS for the Philippine
 |---|---|
 | Backend | Laravel 12, PHP 8.4 (container) |
 | Frontend | Vue 3 (`<script setup>`), Inertia.js 2, Tailwind CSS 3 |
-| Build | Vite 7 |
+| Build | Vite 7 on Node 24 LTS (`.nvmrc`). Dockerfile is multi-stage: Node exists only in the `frontend` stage (pinned `node:24.22.1-bookworm-slim`, bump on each Node security release, build with `--pull`); the runtime image has **no Node** and just copies `public/build`. Vite imports `vendor/tightenco/ziggy`, supplied by the `ziggy-src` stage |
 | Database | MySQL 8.0 (AWS RDS — encrypted at rest) |
 | Real-time | Laravel Echo + Pusher + Soketi |
 | PDF | mPDF 8 — always use `sys_get_temp_dir()` for tempDir, never `storage_path()` |
