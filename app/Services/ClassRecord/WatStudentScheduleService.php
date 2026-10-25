@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Services\ClassRecord;
+
+use App\Models\ClassRecord\ClassRecordAssessment;
+use App\Models\ClassRecord\ClassRecordIlaDate;
+use App\Models\ClassRecord\ClassRecordStudent;
+use App\Models\ClassRecord\WatReview;
+use App\Models\FacultyLoading\Section;
+use App\Models\Registrar\StudentEnrollment;
+use App\Models\Student;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * Builds what each student of a section sees in the "your assessments this week" email.
+ *
+ * The week comes from WatRuleService::weekData() — the very dataset the Homeroom Coordinator, ACIDAA
+ * and CID Chief reviewed and signed — so the email can never disagree with the approved tracker.
+ * Each plotted item is then matched to the students who actually sit in that class record's roster,
+ * which is what keeps a Science Core / Elective session (pooled into every homeroom of the grade)
+ * from reaching students who are not enrolled in it.
+ *
+ * Only schedule facts are exposed (date, time, subject, title, type, graded/major, teacher) —
+ * never scores, compliance figures or review internals.
+ */
+class WatStudentScheduleService
+{
+    /**
+     * Students are mailed only when the CID Chief approves on or before the Monday of the week
+     * (inclusive). An approval after that is too late for a "here is your week" notice.
+     */
+    public static function withinSendWindow(WatReview $review): bool
+    {
+        if (! $review->cid_at) {
+            return false;
+        }
+
+        return $review->cid_at->toDateString() <= Carbon::parse($review->week_start)->toDateString();
+    }
+
+    /** "Grade 9 – Newton" */
+    public function sectionLabel(int $sectionId): string
+    {
+        $section = Section::find($sectionId, ['levelid', 'sectionname']);
+
+        return $section ? "Grade {$section->levelid} – {$section->sectionname}" : "Section #{$sectionId}";
+    }
+
+    /** "Oct 26 – 30, 2026" / "Oct 28 – Nov 1, 2026" / "Dec 29, 2026 – Jan 2, 2027" */
+    public static function weekRangeLabel(string|Carbon $monday): string
+    {
+        $start = Carbon::parse($monday)->startOfWeek(Carbon::MONDAY);
+        $end = $start->copy()->addDays(4);
+
+        if ($start->year !== $end->year) {
+            return $start->format('M j, Y').' – '.$end->format('M j, Y');
+        }
+
+        return $start->month === $end->month
+            ? $start->format('M j').' – '.$end->format('j, Y')
+            : $start->format('M j').' – '.$end->format('M j, Y');
+    }
+
+    /**
+     * Per-student weekly schedule for an approved review.
+     *
+     * @return Collection<int, array{student: Student, days: array<int, array{date: string, label: string, items: array<int, array>}>, counts: array{total: int, graded: int, major: int}}>
+     *                    only students who have at least one assessment this week, keyed by students.id
+     */
+    public function forReview(WatReview $review): Collection
+    {
+        $monday = Carbon::parse($review->week_start)->startOfWeek(Carbon::MONDAY);
+        $week = WatRuleService::weekData((int) $review->section_id, (int) $review->school_year_id, $monday->toDateString());
+
+        $items = collect($week['days'])->flatMap(fn ($day) => collect($day['items']))->values();
+        if ($items->isEmpty()) {
+            return collect();
+        }
+
+        $rosterByQuarter = $this->rosterByQuarter($items);
+
+        $enrolled = StudentEnrollment::where('section_id', $review->section_id)
+            ->where('school_year_id', $review->school_year_id)
+            ->where('status', 'enrolled')
+            ->pluck('student_id')->map(fn ($id) => (int) $id)->unique()->values();
+        if ($enrolled->isEmpty()) {
+            return collect();
+        }
+
+        $quarterOf = $this->quarterIdByItem($items);
+        $result = collect();
+
+        foreach (Student::whereIn('id', $enrolled)->get() as $student) {
+            $mine = $items->filter(function (array $item) use ($quarterOf, $rosterByQuarter, $student) {
+                $quarterId = $quarterOf[$item['id']] ?? null;
+
+                return $quarterId !== null && isset($rosterByQuarter[$quarterId][(int) $student->id]);
+            });
+            if ($mine->isEmpty()) {
+                continue;
+            }
+
+            $result->put((int) $student->id, [
+                'student' => $student,
+                'days' => $this->groupByDay($mine, $monday),
+                'counts' => [
+                    'total' => $mine->count(),
+                    'graded' => $mine->where('is_graded', true)->count(),
+                    'major' => $mine->where('is_major', true)->count(),
+                ],
+            ]);
+        }
+
+        return $result;
+    }
+
+    /** Active roster membership: [class_record_quarter_id => [students.id => true]] */
+    private function rosterByQuarter(Collection $items): array
+    {
+        $quarterIds = $this->quarterIdByItem($items)->filter()->unique()->values();
+        if ($quarterIds->isEmpty()) {
+            return [];
+        }
+
+        $map = [];
+        ClassRecordStudent::whereIn('class_record_quarter_id', $quarterIds)
+            ->where('is_active', true)->whereNotNull('student_id')
+            ->get(['class_record_quarter_id', 'student_id'])
+            ->each(function ($row) use (&$map) {
+                $map[(int) $row->class_record_quarter_id][(int) $row->student_id] = true;
+            });
+
+        return $map;
+    }
+
+    /** item id (as used in weekData) => class_record_quarter_id */
+    private function quarterIdByItem(Collection $items): Collection
+    {
+        $assessmentIds = $items->whereNotNull('assessment_id')->pluck('assessment_id')->unique()->values();
+        $ilaIds = $items->whereNotNull('ila_date_id')->pluck('ila_date_id')->unique()->values();
+
+        $byAssessment = $assessmentIds->isEmpty() ? collect()
+            : ClassRecordAssessment::whereIn('id', $assessmentIds)->pluck('class_record_quarter_id', 'id');
+        $byIla = $ilaIds->isEmpty() ? collect()
+            : ClassRecordIlaDate::whereIn('id', $ilaIds)->pluck('class_record_quarter_id', 'id');
+
+        return $items->mapWithKeys(function (array $item) use ($byAssessment, $byIla) {
+            $quarterId = isset($item['ila_date_id'])
+                ? $byIla[$item['ila_date_id']] ?? null
+                : $byAssessment[$item['assessment_id'] ?? 0] ?? null;
+
+            return [$item['id'] => $quarterId !== null ? (int) $quarterId : null];
+        });
+    }
+
+    /** Monday–Friday buckets (empty days kept so the email always reads as a full week). */
+    private function groupByDay(Collection $items, Carbon $monday): array
+    {
+        $days = [];
+        for ($i = 0; $i < 5; $i++) {
+            $date = $monday->copy()->addDays($i);
+            $dayItems = $items->where('date', $date->toDateString())
+                ->sortBy(fn (array $item) => ($item['time_label'] ?? '99:99').'|'.$item['subject_name'].'|'.$item['title'])
+                ->map(fn (array $item) => [
+                    'time' => self::timeLabel($item['time_label'] ?? null),
+                    'subject' => (string) $item['subject_name'],
+                    'title' => (string) $item['title'],
+                    'type' => $item['type_label'] ?? null,
+                    'is_graded' => (bool) $item['is_graded'],
+                    'is_major' => (bool) $item['is_major'],
+                    'teacher' => $item['teacher_name'] ?? null,
+                ])->values()->all();
+
+            $days[] = [
+                'date' => $date->toDateString(),
+                'label' => $date->format('l, F j'),
+                'items' => $dayItems,
+            ];
+        }
+
+        return $days;
+    }
+
+    /** "07:30:00–08:30:00" → "7:30 – 8:30 AM" (null when the period isn't scheduled). */
+    public static function timeLabel(?string $label): ?string
+    {
+        if (! $label || ! str_contains($label, '–')) {
+            return null;
+        }
+
+        try {
+            [$from, $to] = array_map(fn ($t) => Carbon::parse(trim($t)), explode('–', $label, 2));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $from->format('A') === $to->format('A')
+            ? $from->format('g:i').' – '.$to->format('g:i A')
+            : $from->format('g:i A').' – '.$to->format('g:i A');
+    }
+}
