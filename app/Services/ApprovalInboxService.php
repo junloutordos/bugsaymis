@@ -1142,7 +1142,7 @@ class ApprovalInboxService
             'filed_at' => $r->created_at?->toISOString(),
             'status' => $r->status,
             'summary' => "{$r->title} — ".($classRecord?->subject_name ?? '—'),
-            'view_url' => $classRecord ? route('class-records.show', $classRecord->id) : null,
+            'view_url' => $classRecord ? route('class-records.page.show', $classRecord->id) : null,
             'sections' => [
                 [
                     'title' => 'Assessment',

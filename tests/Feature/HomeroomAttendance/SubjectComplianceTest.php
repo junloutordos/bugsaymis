@@ -410,7 +410,8 @@ class SubjectComplianceTest extends TestCase
         ])->assertOk()->assertJson(['sent_sections' => 1]);
 
         Notification::assertSentTo($this->mathTeacher, RequestStatusNotification::class, function ($n) {
-            return $n->requestType === 'Class Attendance Reminder' && str_contains((string) $n->remarks, 'Math');
+            return $n->requestType === 'Class Attendance Reminder' && str_contains((string) $n->remarks, 'Math')
+                && $n->url === route('class-records.page.index');
         });
         $reminder = AttendanceReminder::first();
         $this->assertSame($this->adviser->id, $reminder->sent_by);
@@ -682,7 +683,8 @@ class SubjectComplianceTest extends TestCase
 
         $this->assertCount(1, $result['teachers']);
         Notification::assertSentToTimes($this->mathTeacher, RequestStatusNotification::class, 1);
-        Mail::assertSent(SubjectAttendanceReminderMail::class, fn ($m) => $m->hasTo($this->mathTeacher->email));
+        Notification::assertSentTo($this->mathTeacher, RequestStatusNotification::class, fn ($n) => $n->url === route('class-records.page.index'));
+        Mail::assertSent(SubjectAttendanceReminderMail::class, fn ($m) => $m->hasTo($this->mathTeacher->email) && $m->actionUrl === route('class-records.page.index'));
         $row = AttendanceReminder::where('teacher_id', $this->mathTeacher->id)->where('source', 'auto')->first();
         $this->assertNotNull($row);
         $this->assertNull($row->sent_by);

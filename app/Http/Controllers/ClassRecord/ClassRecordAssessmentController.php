@@ -1432,7 +1432,7 @@ class ClassRecordAssessmentController extends Controller
                 'Assessment Deletion Request',
                 "#{$deletionRequest->id}",
                 'Approved',
-                $classRecord ? route('class-records.show', $classRecord->id) : route('class-records.index'),
+                $classRecord ? route('class-records.page.show', $classRecord->id) : route('class-records.page.index'),
                 $deletionRequest->class_record_assessment_date_id
                     ? "\"{$deletionRequest->title}\" was removed from {$deletionRequest->activity_date->format('M d, Y')}."
                     : "\"{$deletionRequest->title}\" has been deleted."
@@ -1469,7 +1469,7 @@ class ClassRecordAssessmentController extends Controller
                 'Assessment Deletion Request',
                 "#{$deletionRequest->id}",
                 'Declined',
-                $classRecord ? route('class-records.show', $classRecord->id) : route('class-records.index'),
+                $classRecord ? route('class-records.page.show', $classRecord->id) : route('class-records.page.index'),
                 $request->input('reason')
             );
         }

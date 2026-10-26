@@ -658,7 +658,7 @@ class SubjectComplianceService
             'Not yet logged — '.$sender->name,
             "{$sender->name} noticed class attendance that has not been logged yet. Please update it in your Class Record.",
             $lines,
-            route('class-records.index'),
+            route('class-records.page.index'),
             'Open Class Record',
         );
 

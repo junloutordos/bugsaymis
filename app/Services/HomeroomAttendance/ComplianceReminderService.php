@@ -135,7 +135,7 @@ class ComplianceReminderService
                 'Not yet logged — daily reminder',
                 'This is your daily reminder: some class attendance is still not logged in your Class Record. Please update it so the Homeroom Adviser’s records stay complete.',
                 $lines,
-                route('class-records.index'),
+                route('class-records.page.index'),
                 'Open Class Record',
             );
             foreach ($b['toLog'] as $sectionId => $subjects) {
