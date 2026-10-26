@@ -43,7 +43,7 @@ const statusOptions = [
 function statusColor(status) {
   const s = (status ?? '').toString().toLowerCase()
   if (s.includes('declined') || s.includes('rejected')) return 'red'
-  if (s.includes('completed') || s.includes('approved')) return 'green'
+  if (s.includes('completed') || s.includes('approved') || s.includes('rated')) return 'green'
   if (s.includes('pending')) return 'amber'
   return 'slate'
 }
@@ -295,19 +295,19 @@ const submitProof = () => {
               <a v-if="r.proof_of_delivery && !r.proof_missing && (
                   userRole === 'Administrator' ||
                   userRole === 'Records' ||
-                  ((r.status ?? '').toString().toLowerCase().includes('completed') && (
+                  (['completed', 'rated'].includes((r.status ?? '').toString().toLowerCase()) && (
                     [r.email, r.requestor_email, r.requester_email, r.user_email].includes(userEmail) ||
                     ((r.requestor || '') && (r.requestor.toString().toLowerCase() === (page.props.auth?.user?.name ?? '').toString().toLowerCase()))
                   ))
                 )" :href="route('messengerial.proof', r.id)" target="_blank" aria-label="View proof of delivery" title="View proof of delivery" class="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors"><EyeIcon class="w-4 h-4"/></a>
               <a v-if="(
-                  (r.status ?? '').toString().toLowerCase().includes('approved') && (
+                  /approved|completed|rated/.test((r.status ?? '').toString().toLowerCase()) && (
                     userRole === 'Administrator' ||
                     userRole === 'Records' ||
                     [r.email, r.requestor_email, r.requester_email, r.user_email].includes(userEmail) ||
                     ((r.requestor || '') && (r.requestor.toString().toLowerCase() === (page.props.auth?.user?.name ?? '').toString().toLowerCase()))
                   )
-                )" :href="route('messengerial.print', r.id)" target="_blank" aria-label="Print request" title="Print request" class="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-success-50 text-slate-500 hover:text-success-700 transition-colors"><PrinterIcon class="w-4 h-4"/></a>
+                )" :href="route('messengerial.print', r.id)" target="_blank" aria-label="Print request and transmittal slip" title="Print request and transmittal slip" class="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-success-50 text-slate-500 hover:text-success-700 transition-colors"><PrinterIcon class="w-4 h-4"/></a>
               <AppButton
                 v-if="r.status === 'Completed' && r.email === userEmail"
                 variant="success"
@@ -344,7 +344,7 @@ const submitProof = () => {
               <AppButton v-if="canModify(r)" size="sm" variant="danger" @click.prevent="destroy(r)"><TrashIcon class="w-3.5 h-3.5"/></AppButton>
               <AppButton v-if="(userRole === 'Administrator' || userRole === 'Records') && ((r.status ?? '').toString().toLowerCase().includes('approved') && !r.proof_of_delivery || r.proof_missing)" size="sm" variant="secondary" @click.prevent="openUpload(r)"><ArrowUpTrayIcon class="w-3.5 h-3.5"/></AppButton>
               <a v-if="r.proof_of_delivery && !r.proof_missing" :href="route('messengerial.proof', r.id)" target="_blank" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"><EyeIcon class="w-3.5 h-3.5"/></a>
-              <a v-if="(r.status ?? '').toString().toLowerCase().includes('approved')" :href="route('messengerial.print', r.id)" target="_blank" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"><PrinterIcon class="w-3.5 h-3.5"/></a>
+              <a v-if="/approved|completed|rated/.test((r.status ?? '').toString().toLowerCase())" :href="route('messengerial.print', r.id)" target="_blank" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"><PrinterIcon class="w-3.5 h-3.5"/></a>
               <AppButton v-if="r.status === 'Completed' && r.email === userEmail" size="sm" variant="success" @click.prevent="openCsmModal(r)">Confirm &amp; Rate</AppButton>
             </div>
           </div>
