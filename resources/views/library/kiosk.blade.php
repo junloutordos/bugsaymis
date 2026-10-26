@@ -23,7 +23,8 @@
         <img src="/images/pshs.png" alt="PSHS Logo" style="height:400px;margin-bottom:12px">
       </div>
       <div class="title">Library Attendance Kiosk</div>
-      <div class="sub">Please scan your school ID</div>
+      <div class="sub">Please scan your school or employee ID</div>
+      <div id="net-badge" style="display:none;margin:8px 0;padding:6px 12px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:14px"></div>
       <div id="message" class="message">Ready to scan</div>
       <input id="scanner" class="scanner" autofocus autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
       <div id="student-info" style="margin-top:16px;min-height:48px;font-size:18px;color:#a7f3d0;display:none;">
@@ -50,11 +51,74 @@
 
       let processing = false;
 
+      // ── Offline queue ────────────────────────────────────────────────────────
+      // If the internet is down the scan is kept in this browser and replayed to
+      // /library/kiosk/sync once the connection returns (idempotent on uuid).
+      const QUEUE_KEY = 'libKioskQueue';
+      const badge = document.getElementById('net-badge');
+      function readQueue(){ try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch(e){ return []; } }
+      function writeQueue(q){ try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch(e){} paintBadge(); }
+      function uuid(){
+        return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+      }
+      function paintBadge(){
+        const n = readQueue().length;
+        if (!navigator.onLine || n > 0) {
+          badge.style.display = 'block';
+          badge.textContent = (navigator.onLine ? 'Syncing' : 'Offline') + ' — ' + n + ' scan' + (n === 1 ? '' : 's') + ' saved on this device';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+      let syncing = false;
+      async function flushQueue(){
+        if (syncing) return;
+        const q = readQueue();
+        if (!q.length) { paintBadge(); return; }
+        syncing = true;
+        try {
+          const res = await fetch('/library/kiosk/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: JSON.stringify({ scans: q.slice(0, 100) })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const done = new Set(data.synced || []);
+            writeQueue(readQueue().filter(s => !done.has(s.uuid)));
+          }
+        } catch(e) { /* still offline — try again later */ }
+        syncing = false;
+        paintBadge();
+      }
+      window.addEventListener('online', flushQueue);
+      window.addEventListener('offline', paintBadge);
+      setInterval(flushQueue, 30000);
+      paintBadge();
+      flushQueue();
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/library/kiosk-sw.js', { scope: '/library/' }).catch(()=>{});
+      }
+
+      function queueOffline(val, id, at){
+        const q = readQueue();
+        q.push({ uuid: id, value: val, scanned_at: at });
+        writeQueue(q);
+        message.textContent = 'ID recorded — saved offline';
+        studentIdEl.textContent = `ID: ${val}`;
+        studentNameEl.textContent = 'Will sync when the connection is back';
+        studentInfo.style.display = 'block';
+      }
+
       async function submitValue(val){
         if (!val) return reset();
         if (processing) return;
         processing = true;
+        const id = uuid();
+        const at = new Date().toISOString();
         try{
+          if (!navigator.onLine) throw new Error('offline');
           const res = await fetch("/library/kiosk/scan", {
             method: 'POST',
             headers: {
@@ -62,28 +126,30 @@
               'X-CSRF-TOKEN': csrf,
               'X-Requested-With': 'XMLHttpRequest'
             },
-            body: JSON.stringify({ pisay: val })
+            body: JSON.stringify({ pisay: val, uuid: id })
           });
-          const data = await res.json();
-          if (res.ok && data.student_name) {
-            message.textContent = `Welcome!`;
-            studentIdEl.textContent = `PISAY ID: ${val}`;
-            studentNameEl.textContent = data.student_name.toUpperCase();
-            studentInfo.style.display = 'block';
-          } else if (res.ok) {
-            message.textContent = `Scan recorded`;
-            studentIdEl.textContent = `PISAY ID: ${val}`;
-            studentNameEl.textContent = 'Unknown Student';
-            studentInfo.style.display = 'block';
-          } else if (data && data.error) {
-            message.textContent = data.error;
+          if (res.status === 422) {
+            const data = await res.json();
+            message.textContent = data.error || 'Invalid scan';
             studentInfo.style.display = 'none';
+          } else if (!res.ok) {
+            throw new Error('server ' + res.status);
           } else {
-            message.textContent = 'Error recording scan';
-            studentInfo.style.display = 'none';
+            const data = await res.json();
+            if (data.student_name) {
+              message.textContent = `Welcome!`;
+              studentIdEl.textContent = `ID: ${val}`;
+              studentNameEl.textContent = data.student_name.toUpperCase();
+            } else {
+              message.textContent = `Scan recorded`;
+              studentIdEl.textContent = `ID: ${val}`;
+              studentNameEl.textContent = 'ID not matched to a student or employee';
+            }
+            studentInfo.style.display = 'block';
+            flushQueue();
           }
         }catch(e){
-          message.textContent = 'Network error';
+          queueOffline(val, id, at);
         }
         // briefly show message then reset
         setTimeout(()=>{ reset(); processing = false; }, 1800);

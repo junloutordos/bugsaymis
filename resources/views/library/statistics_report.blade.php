@@ -92,6 +92,45 @@
         </div>
     </div>
 
+    <h3>Employee Statistics</h3>
+    @php
+        $emp = $employeeStats ?? ['faculty' => ['Male'=>0,'Female'=>0,'Unspecified'=>0], 'staff' => ['Male'=>0,'Female'=>0,'Unspecified'=>0]];
+        $empRows = ['Faculty' => $emp['faculty'], 'Staff' => $emp['staff']];
+        $showUnspec = ($emp['faculty']['Unspecified'] + $emp['staff']['Unspecified']) > 0;
+        $empGrandM = $emp['faculty']['Male'] + $emp['staff']['Male'];
+        $empGrandF = $emp['faculty']['Female'] + $emp['staff']['Female'];
+        $empGrandU = $emp['faculty']['Unspecified'] + $emp['staff']['Unspecified'];
+    @endphp
+    <table style="width:520px; border-collapse: collapse; margin-bottom:16px;">
+        <thead>
+            <tr>
+                <th style="border:1px solid #000; padding:6px; text-align:left;">Category</th>
+                <th style="border:1px solid #000; padding:6px; text-align:right;">Male</th>
+                <th style="border:1px solid #000; padding:6px; text-align:right;">Female</th>
+                @if($showUnspec)<th style="border:1px solid #000; padding:6px; text-align:right;">Sex not recorded</th>@endif
+                <th style="border:1px solid #000; padding:6px; text-align:right;">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($empRows as $label => $r)
+                <tr>
+                    <td style="border:1px solid #000; padding:6px;">{{ $label }}</td>
+                    <td style="border:1px solid #000; padding:6px; text-align:right;">{{ $r['Male'] }}</td>
+                    <td style="border:1px solid #000; padding:6px; text-align:right;">{{ $r['Female'] }}</td>
+                    @if($showUnspec)<td style="border:1px solid #000; padding:6px; text-align:right;">{{ $r['Unspecified'] }}</td>@endif
+                    <td style="border:1px solid #000; padding:6px; text-align:right;">{{ $r['Male'] + $r['Female'] + $r['Unspecified'] }}</td>
+                </tr>
+            @endforeach
+            <tr>
+                <td style="border:1px solid #000; padding:6px; font-weight:bold;">Total</td>
+                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold;">{{ $empGrandM }}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold;">{{ $empGrandF }}</td>
+                @if($showUnspec)<td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold;">{{ $empGrandU }}</td>@endif
+                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold;">{{ $empGrandM + $empGrandF + $empGrandU }}</td>
+            </tr>
+        </tbody>
+    </table>
+
     <h3>Library Traffic (Grade 7 - 12, by Sex)</h3>
     <div style="width:100%;max-width:900px;margin-bottom:16px; height: 320px;">
         <canvas id="trafficChart"></canvas>

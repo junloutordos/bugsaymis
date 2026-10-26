@@ -187,6 +187,11 @@ Route::get('/library/kiosk', [LibraryKioskController::class, 'index'])->name('li
 Route::post('/library/kiosk/scan', [LibraryKioskController::class, 'scan'])
     ->middleware('throttle:30,1')
     ->name('library.kiosk.scan');
+Route::post('/library/kiosk/sync', [LibraryKioskController::class, 'sync'])
+    ->middleware('throttle:30,1')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->name('library.kiosk.sync');
+Route::get('/library/kiosk-sw.js', [LibraryKioskController::class, 'serviceWorker'])->name('library.kiosk.sw');
 
 // Public library collections kiosk (search collections without login)
 Route::get('/library/collections/kiosk', [App\Http\Controllers\LibraryCollectionsController::class, 'kiosk'])->name('library.collections.kiosk');
@@ -1686,6 +1691,31 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
         ->middleware('permission:library.manage');
     Route::post('/library/collections', [\App\Http\Controllers\LibraryCollectionsController::class, 'store'])
         ->name('library.collections.store')
+        ->middleware('permission:library.manage');
+    // Library dashboard, reports and records management
+    Route::get('/library/dashboard', [\App\Http\Controllers\LibraryDashboardController::class, 'index'])
+        ->name('library.dashboard')
+        ->middleware('permission:library.view|library.manage');
+    Route::get('/library/reports', [\App\Http\Controllers\LibraryReportsController::class, 'index'])
+        ->name('library.reports.index')
+        ->middleware('permission:library.manage');
+    Route::get('/library/reports/export', [\App\Http\Controllers\LibraryReportsController::class, 'export'])
+        ->name('library.reports.export')
+        ->middleware('permission:library.manage');
+    Route::get('/library/records', [\App\Http\Controllers\LibraryRecordsController::class, 'index'])
+        ->name('library.records.index')
+        ->middleware('permission:library.manage');
+    Route::get('/library/records/export', [\App\Http\Controllers\LibraryRecordsController::class, 'export'])
+        ->name('library.records.export')
+        ->middleware('permission:library.manage');
+    Route::post('/library/records/archive', [\App\Http\Controllers\LibraryRecordsController::class, 'archive'])
+        ->name('library.records.archive')
+        ->middleware('permission:library.manage');
+    Route::post('/library/records/restore', [\App\Http\Controllers\LibraryRecordsController::class, 'restore'])
+        ->name('library.records.restore')
+        ->middleware('permission:library.manage');
+    Route::post('/library/collections/import-status', [\App\Http\Controllers\LibraryCollectionsController::class, 'importStatus'])
+        ->name('library.collections.import-status')
         ->middleware('permission:library.manage');
     Route::put('/library/collections/{id}', [\App\Http\Controllers\LibraryCollectionsController::class, 'update'])
         ->name('library.collections.update')

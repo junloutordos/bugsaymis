@@ -17,6 +17,7 @@
     .muted{color:#94a3b8;font-size:13px}
     .status-available{color:#10b981;font-weight:600}
     .status-borrowed{color:#ef4444;font-weight:600}
+    .status-unavailable{color:#b45309;font-weight:600}
   </style>
 </head>
 <body>
@@ -28,7 +29,7 @@
       <div class="title">Online Public Access Catalog (OPAC)</div>
       <div class="sub">Search books and view availability</div>
       <div style="display:flex;gap:12px;align-items:center">
-        <input id="q" class="search" placeholder="Search collections..." autocomplete="off" style="flex:1" />
+        <input id="q" class="search" placeholder="Search by accession no., title, author, call no...." autocomplete="off" style="flex:1" />
         <select id="type" style="min-width:160px;padding:10px;border-radius:8px;background:#071233;color:#e6eef8;border:1px solid rgba(255,255,255,0.06)">
           <option value="">All Types</option>
         </select>
@@ -44,7 +45,7 @@
               <tr>
                 <th style="text-align:left;padding:12px;border-bottom:1px solid #e6e9ef;width:60px">Accession Number</th>
                 <th style="text-align:left;padding:12px;border-bottom:1px solid #e6e9ef">Title</th>
-                <th style="text-align:left;padding:12px;border-bottom:1px solid #e6e9ef;width:180px">Author / Publisher</th>
+                <th style="text-align:left;padding:12px;border-bottom:1px solid #e6e9ef;width:180px">Author</th>
                 <th style="text-align:left;padding:12px;border-bottom:1px solid #e6e9ef;width:120px">Call #</th>
                 <th style="text-align:left;padding:12px;border-bottom:1px solid #e6e9ef;width:140px">Category</th>
                 <th style="text-align:left;padding:12px;border-bottom:1px solid #e6e9ef;width:120px">Status</th>
@@ -77,6 +78,14 @@
 
       function escapeHtml(s){ if (!s) return ''; return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]; }); }
 
+      function statusHtml(it){
+        if (it.is_borrowed) return '<span class="status-borrowed">Borrowed</span>';
+        const st = it.status && it.status !== 'Borrowed' ? it.status : 'Available';
+        return st === 'Available'
+          ? '<span class="status-available">Available</span>'
+          : '<span class="status-unavailable">' + escapeHtml(st) + '</span>';
+      }
+
       function renderTable(items){
         resultsBody.innerHTML = '';
         if (!items || items.length === 0) {
@@ -91,7 +100,7 @@
             <td style="padding:12px;border-top:1px solid rgba(255,255,255,0.03)">${escapeHtml(it.author_publisher || '')}</td>
             <td style="padding:12px;border-top:1px solid rgba(255,255,255,0.03)">${escapeHtml(it.call_number || '')}</td>
             <td style="padding:12px;border-top:1px solid rgba(255,255,255,0.03)">${escapeHtml(it.category || it.collection_type || '')}</td>
-            <td style="padding:12px;border-top:1px solid rgba(255,255,255,0.03)">${it.is_borrowed ? '<span class="status-borrowed">Borrowed</span>' : '<span class="status-available">Available</span>'}</td>
+            <td style="padding:12px;border-top:1px solid rgba(255,255,255,0.03)">${statusHtml(it)}</td>
           `;
           resultsBody.appendChild(tr);
         }
@@ -102,7 +111,7 @@
         const cats = new Set();
         items.forEach(i => { if (i.collection_type) types.add(i.collection_type); if (i.category) cats.add(i.category); });
         // preferred type order / labels
-        const preferred = ['Instructional Materials','Book','Periodical','Non-Print','Thesis'];
+        const preferred = ['Research Papers','Book','Periodical','Non-Print','Thesis'];
         // clear
         typeSel.innerHTML = '<option value="">All Types</option>';
         // add preferred options first (even if not present in results)

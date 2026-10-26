@@ -28,14 +28,15 @@ class LibraryBorrowingsController extends Controller
 
         $q = $request->input('q');
 
-        $query = Borrowing::with(['collection', 'processedBy'])->orderBy('created_at', 'desc');
+        $query = Borrowing::with(['collection', 'processedBy'])->whereNull('archived_at')->orderBy('created_at', 'desc');
 
         if ($q) {
             $query->where(function ($qb) use ($q) {
                 $qb->where('borrower_id', 'like', "%{$q}%")
                    ->orWhereHas('collection', function ($c) use ($q) {
                        $c->where('title', 'like', "%{$q}%")
-                         ->orWhere('call_number', 'like', "%{$q}%");
+                         ->orWhere('call_number', 'like', "%{$q}%")
+                         ->when(ctype_digit(trim($q)), fn ($c2) => $c2->orWhere('id', (int) trim($q)));
                    })
                    ->orWhere('borrow_date', 'like', "%{$q}%")
                    ->orWhere('due_date', 'like', "%{$q}%")
@@ -150,8 +151,20 @@ class LibraryBorrowingsController extends Controller
 
             // Present borrower name in ALL CAPS for consistency in the table
             try { $b->borrower_name = strtoupper($b->borrower_name); } catch (\Throwable $e) { }
+
+            // Regional / City Scholar tag for student borrowers
+            $b->residency = null;
+            try {
+                if (isset($type) && $type === 'student') {
+                    $b->residency = \App\Services\Library\LibraryVisitorResolver::residency(
+                        DB::table('students')->where('id', $b->borrower_id)->value('dormer')
+                    );
+                }
+            } catch (\Throwable $e) { }
             return $b;
         });
+
+        app(\App\Services\Library\LibraryOverdueService::class)->annotate($borrowings->getCollection());
 
         // Prepare employees list for dropdown (id + display name)
         $employees = [];
@@ -257,6 +270,13 @@ class LibraryBorrowingsController extends Controller
         // Ensure collection is available (explicitly disallow if currently Borrowed)
         $collection = LibraryCollection::findOrFail($data['collection_id']);
         $status = $collection->status ?? 'Available';
+        if (in_array($status, ['Missing', 'Damaged', 'Under Repair', 'Lost', 'Donated to Other Agency'], true)) {
+            $msg = "This copy is {$status} and can't be borrowed.";
+            if ($request->wantsJson() || $request->header('X-Inertia')) {
+                return Redirect::back()->withErrors(['collection_id' => [$msg]])->withInput();
+            }
+            return Redirect::route('library.borrowings.index')->with('error', $msg);
+        }
         if (strcasecmp($status, 'Borrowed') === 0) {
             Log::warning('Collection currently borrowed', ['collection_id' => $collection->id, 'status' => $collection->status]);
             if ($request->wantsJson() || $request->header('X-Inertia')) {

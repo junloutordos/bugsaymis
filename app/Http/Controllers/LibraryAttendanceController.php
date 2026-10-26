@@ -180,7 +180,26 @@ class LibraryAttendanceController extends Controller
                 logger()->warning('Library sex totals error: ' . $e->getMessage());
             }
 
+        // Employee traffic (Faculty / Staff × Sex) from the scan-time snapshot
+        $employeeStats = [
+            'faculty' => ['Male' => 0, 'Female' => 0, 'Unspecified' => 0],
+            'staff'   => ['Male' => 0, 'Female' => 0, 'Unspecified' => 0],
+        ];
+        DB::table('library_attendances')
+            ->where('borrower_type', 'employee')
+            ->whereDate('scanned_at', '>=', $start)
+            ->whereDate('scanned_at', '<=', $end)
+            ->selectRaw("COALESCE(employee_group, 'staff') grp, COALESCE(sex, 'Unspecified') sex, COUNT(*) c")
+            ->groupBy('grp', 'sex')
+            ->get()
+            ->each(function ($r) use (&$employeeStats) {
+                $grp = $r->grp === 'faculty' ? 'faculty' : 'staff';
+                $sex = in_array($r->sex, ['Male', 'Female'], true) ? $r->sex : 'Unspecified';
+                $employeeStats[$grp][$sex] += (int) $r->c;
+            });
+
         return view('library.statistics_report', [
+            'employeeStats' => $employeeStats,
             'rows' => $rows,
             'start' => $start,
             'end' => $end,
