@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\ErrorReportResolvedDigestMail;
 use App\Mail\ErrorReportStatusMail;
 use App\Mail\ErrorReportSubmittedMail;
 use App\Models\ErrorReport;
@@ -288,6 +289,33 @@ class ErrorReportService
         } catch (\Throwable $e) {
             logger()->error('Failed to email error report reporter', ['report' => $report->report_no, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * One bell + one email for ALL of a reporter's resolved reports that were never announced (the catch-up command).
+     * Returns false, sending nothing, when the reporter cannot be reached.
+     *
+     * @param  \Illuminate\Support\Collection<int,ErrorReport>  $reports
+     */
+    public function notifyResolvedDigest(User $reporter, \Illuminate\Support\Collection $reports): bool
+    {
+        if ($reports->isEmpty() || $reporter->status === 'inactive' || blank($reporter->email)) {
+            return false;
+        }
+
+        $n = $reports->count();
+        try {
+            NotificationService::notifyUser(
+                $reporter, 'Error Report', $n === 1 ? $reports->first()->report_no : "{$n} reports",
+                'Resolved', route('error-reports.my'),
+                $n === 1 ? null : $reports->pluck('report_no')->take(5)->implode(', ').($n > 5 ? ', …' : ''),
+            );
+        } catch (\Throwable $e) {
+            logger()->error('Failed to notify error report digest', ['user_id' => $reporter->id, 'error' => $e->getMessage()]);
+        }
+        Mail::to($reporter->email)->queue(new ErrorReportResolvedDigestMail($reporter, $reports->values()));
+
+        return true;
     }
 
     /**
