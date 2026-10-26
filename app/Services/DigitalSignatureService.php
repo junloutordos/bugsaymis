@@ -6,6 +6,7 @@ use App\Models\DigitalSignature;
 use App\Models\User;
 use Aws\Kms\KmsClient;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -136,7 +137,9 @@ class DigitalSignatureService
                 $data = Storage::disk('s3')->get($path);
                 return 'data:image/png;base64,' . base64_encode($data);
             }
-        } catch (\Exception) {}
+        } catch (\Exception $e) {
+            Log::warning('Signature image could not be read from S3', ['path' => $path, 'error' => $e->getMessage()]);
+        }
 
         // Fall back to disk('public') for legacy uploads
         try {
@@ -144,7 +147,12 @@ class DigitalSignatureService
                 $data = Storage::disk('public')->get($path);
                 return 'data:image/png;base64,' . base64_encode($data);
             }
-        } catch (\Exception) {}
+        } catch (\Exception $e) {
+            Log::warning('Signature image could not be read from the public disk', ['path' => $path, 'error' => $e->getMessage()]);
+        }
+
+        // A signed document would print without its signature picture — leave a trace instead of failing silently.
+        Log::warning('Signature image not found on any disk', ['path' => $path]);
 
         return null;
     }

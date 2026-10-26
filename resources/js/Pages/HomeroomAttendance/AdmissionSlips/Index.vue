@@ -29,7 +29,21 @@ const props = defineProps({
   pending: { type: Array, default: () => [] },
   issued: { type: Array, default: () => [] },
   requests: { type: Array, default: () => [] },
+  registrarSigner: { type: Object, default: () => ({ name: null, isMe: false, hasPin: false, hasSignatureImage: false }) },
 })
+
+// ── Registrar signature (sign as the slip is issued) ────────────────────────
+const canSignNow = computed(() => props.registrarSigner.isMe && props.registrarSigner.hasSignatureImage)
+const signNow = ref(false)
+const signPin = ref('')
+
+function resetSign() {
+  signNow.value = canSignNow.value
+  signPin.value = ''
+}
+
+// The PIN is only needed when the Registrar has set one.
+const signMissingPin = computed(() => signNow.value && props.registrarSigner.hasPin && !signPin.value.trim())
 
 const sectionModel = ref(props.sectionId ? String(props.sectionId) : '')
 
@@ -95,6 +109,7 @@ function openSlipModal(record) {
   attachmentType.value = ''
   documentBase64.value = null
   documentName.value = ''
+  resetSign()
   showModal.value = true
 }
 
@@ -124,10 +139,12 @@ async function issueSlip() {
       inclusive_end_date: inclusiveEnd.value || null,
       attachment_type: attachmentType.value || null,
       document_base64: documentBase64.value,
+      sign_now: signNow.value,
+      pin: signNow.value ? signPin.value || null : null,
     })
     showModal.value = false
     router.reload()
-    await Swal.fire({ icon: 'success', title: 'Admission slip issued', timer: 1000, showConfirmButton: false })
+    await Swal.fire({ icon: 'success', title: signNow.value ? 'Slip issued and signed' : 'Admission slip issued', timer: 1000, showConfirmButton: false })
   } catch (err) {
     showError(err, { fallback: 'Failed to issue slip.' })
   } finally {
@@ -137,6 +154,37 @@ async function issueSlip() {
 
 function printSlip(slip) {
   window.open(slip.print_url, '_blank')
+}
+
+const SIGNATURE_BADGE = {
+  signed: { color: 'green', label: 'Registrar signed' },
+  awaiting: { color: 'amber', label: 'Awaiting signature' },
+  legacy: { color: 'slate', label: 'Not set up for signing' },
+}
+
+// Sign an already-issued slip as the Registrar (same endpoint as the For Signatures page).
+async function signSlip(slip) {
+  let pin = null
+  if (props.registrarSigner.hasPin) {
+    const { value, isConfirmed } = await Swal.fire({
+      title: 'Sign this slip',
+      input: 'password',
+      inputLabel: 'Signature PIN',
+      inputAttributes: { maxlength: 12, autocomplete: 'off' },
+      showCancelButton: true,
+      confirmButtonText: 'Sign',
+      inputValidator: (v) => (!v ? 'Enter your PIN' : null),
+    })
+    if (!isConfirmed) return
+    pin = value
+  }
+  try {
+    await axios.post(route('homeroom-attendance.signatures.sign'), { slip_ids: [slip.id], pin })
+    router.reload()
+    await Swal.fire({ icon: 'success', title: 'Slip signed', timer: 1000, showConfirmButton: false })
+  } catch (err) {
+    showError(err, { fallback: 'Failed to sign the slip.' })
+  }
 }
 
 function viewDocument(slip) {
@@ -151,6 +199,7 @@ const reviewAttachment = ref('')
 const reviewNote = ref('')
 const reviewOffense = ref('')
 const reviewSubmitting = ref(false)
+const reviewError = ref('')
 // One unit per run of consecutive school days (or per single date once split); each carries its own determination.
 const reviewUnits = ref([])
 
@@ -168,6 +217,8 @@ function openReview(req) {
   reviewAttachment.value = req.attachment_type ?? ''
   reviewNote.value = ''
   reviewOffense.value = ''
+  reviewError.value = ''
+  resetSign()
   showReviewModal.value = true
 }
 
@@ -208,9 +259,12 @@ function approveRequest() {
     attachment_type: reviewAttachment.value || null,
     offense_count: openUnits.value.length === 1 && openUnits.value[0].days === 1 ? reviewOffense.value || null : null,
     note: reviewNote.value || null,
+    sign_now: signNow.value && openUnits.value.length > 0,
+    pin: signNow.value ? signPin.value || null : null,
   }, {
     preserveScroll: true,
     onSuccess: () => { showReviewModal.value = false },
+    onError: (errors) => { reviewError.value = Object.values(errors)[0] ?? 'Could not approve the request.' },
     onFinish: () => { reviewSubmitting.value = false },
   })
 }
@@ -357,10 +411,14 @@ function formatDate(d) {
           <td class="px-4 py-3">
             <AppBadge :color="slip.excused_status === 'excused' ? 'green' : 'red'">{{ slip.excused_status }}</AppBadge>
             <div v-if="slip.unexcused_reason_label" class="text-xs text-slate-400 mt-0.5">{{ slip.unexcused_reason_label }}</div>
+            <div class="mt-1">
+              <AppBadge :color="SIGNATURE_BADGE[slip.registrar_signature].color">{{ SIGNATURE_BADGE[slip.registrar_signature].label }}</AppBadge>
+            </div>
           </td>
           <td class="px-4 py-3 text-slate-500 text-xs">{{ slip.attachment_type_label ?? '—' }}</td>
           <td class="px-4 py-3 text-right">
             <div class="flex items-center justify-end gap-1.5">
+              <AppButton v-if="slip.can_sign" @click="signSlip(slip)">Sign</AppButton>
               <AppIconButton label="Print" @click="printSlip(slip)">
                 <PrinterIcon class="h-4 w-4" />
               </AppIconButton>
@@ -440,10 +498,23 @@ function formatDate(d) {
             class="text-sm text-slate-600" />
           <p v-if="documentName" class="text-xs text-slate-400 mt-1">{{ documentName }}</p>
         </div>
+        <div class="rounded-lg border border-slate-200 p-3">
+          <label class="app-label">Registrar signature</label>
+          <div class="flex items-center gap-2 text-sm">
+            <input id="issue-sign-now" type="checkbox" v-model="signNow" :disabled="!canSignNow" />
+            <label for="issue-sign-now" class="text-slate-700">Sign now as Registrar</label>
+          </div>
+          <input v-if="signNow && registrarSigner.hasPin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" v-model="signPin"
+            placeholder="Signature PIN" class="app-input mt-2 sm:w-56" />
+          <p v-if="!registrarSigner.isMe" class="mt-1 text-xs text-slate-500">
+            Only the Registrar Unit head<template v-if="registrarSigner.name"> ({{ registrarSigner.name }})</template> can sign — the slip will wait in their "For Signatures" queue.
+          </p>
+          <p v-else-if="!registrarSigner.hasSignatureImage" class="mt-1 text-xs text-amber-600">Set your signature image first (Profile → Signature) to sign now.</p>
+        </div>
       </div>
       <template #footer>
         <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>
-        <AppButton :loading="submitting" @click="issueSlip">Issue Slip</AppButton>
+        <AppButton :loading="submitting" :disabled="signMissingPin" @click="issueSlip">{{ signNow ? 'Issue & Sign' : 'Issue Slip' }}</AppButton>
       </template>
     </AppModal>
     <AppModal :show="showReviewModal" @close="showReviewModal = false" title="Review Slip Request" size="lg">
@@ -515,11 +586,25 @@ function formatDate(d) {
           <input type="text" v-model="reviewNote" maxlength="255"
             class="app-input" />
         </div>
+        <div v-if="reviewError" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ reviewError }}</div>
+        <div v-if="openUnits.length" class="rounded-lg border border-slate-200 p-3">
+          <label class="app-label">Registrar signature</label>
+          <div class="flex items-center gap-2 text-sm">
+            <input id="review-sign-now" type="checkbox" v-model="signNow" :disabled="!canSignNow" />
+            <label for="review-sign-now" class="text-slate-700">Sign now as Registrar</label>
+          </div>
+          <input v-if="signNow && registrarSigner.hasPin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" v-model="signPin"
+            placeholder="Signature PIN" class="app-input mt-2 sm:w-56" />
+          <p v-if="!registrarSigner.isMe" class="mt-1 text-xs text-slate-500">
+            Only the Registrar Unit head<template v-if="registrarSigner.name"> ({{ registrarSigner.name }})</template> can sign — the slip will wait in their "For Signatures" queue.
+          </p>
+          <p v-else-if="!registrarSigner.hasSignatureImage" class="mt-1 text-xs text-amber-600">Set your signature image first (Profile → Signature) to sign now.</p>
+        </div>
       </div>
       <template #footer>
         <AppButton variant="secondary" @click="showReviewModal = false">Cancel</AppButton>
         <AppButton variant="secondary" :loading="reviewSubmitting" :disabled="!reviewNote.trim()" @click="rejectRequest">Reject</AppButton>
-        <AppButton :loading="reviewSubmitting" :disabled="reviewInvalid" @click="approveRequest">Approve &amp; Issue</AppButton>
+        <AppButton :loading="reviewSubmitting" :disabled="reviewInvalid || signMissingPin" @click="approveRequest">{{ signNow ? 'Approve, Issue & Sign' : 'Approve &amp; Issue' }}</AppButton>
       </template>
     </AppModal>
   </AdminLayout>
