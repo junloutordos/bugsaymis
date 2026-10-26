@@ -1,9 +1,9 @@
 <template>
-  <Head title="Borrowings" />
-  <AdminLayout title="Borrowings">
+  <Head title="Circulation Services" />
+  <AdminLayout title="Circulation Services">
     <div class="space-y-6">
 
-      <AppPageHeader title="Borrowings" subtitle="Track collection borrow and return activity.">
+      <AppPageHeader title="Circulation Services" subtitle="Track collection borrow and return activity.">
         <template #actions>
           <AppButton @click="openCreate">
             <PlusIcon class="h-4 w-4" />
@@ -19,7 +19,7 @@
           <input
             v-model="q"
             type="text"
-            placeholder="Search borrowings..."
+            placeholder="Search by accession #, title, call #, borrower..."
             class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
           />
           <AppIconButton
@@ -54,9 +54,11 @@
           <td class="px-4 py-3 text-slate-700">{{ b.id }}</td>
           <td class="px-4 py-3 text-slate-700">
             <button @click="openCollectionHistory(b.collection?.id)" class="text-indigo-600 hover:text-indigo-800 font-medium hover:underline">{{ b.collection?.title || '—' }}</button>
+            <p class="text-[11px] text-slate-400">Accession #{{ b.collection?.id }}</p>
           </td>
           <td class="px-4 py-3 text-slate-700">
             <button @click="openBorrowerHistory(b.borrower_type, b.borrower_id)" class="text-indigo-600 hover:text-indigo-800 font-medium hover:underline">{{ b.borrower_name || (b.borrower_type + ' #' + b.borrower_id) }}</button>
+            <AppBadge v-if="b.residency" :color="b.residency === 'Regional Scholar' ? 'indigo' : 'blue'" class="ml-2">{{ b.residency }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-slate-700">{{ b.section_name || '—' }}</td>
           <td class="px-4 py-3 text-slate-700">{{ b.borrow_date }}</td>
@@ -65,7 +67,7 @@
           <td class="px-4 py-3">
             <div class="flex items-center gap-2">
               <AppBadge :color="statusColor(b.status)">{{ b.status }}</AppBadge>
-              <AppBadge v-if="isOverdue(b)" color="red">Overdue</AppBadge>
+              <AppBadge v-if="b.overdue_days > 0" color="red">{{ overdueLabel(b) }}</AppBadge>
             </div>
           </td>
           <td class="px-4 py-3">
@@ -92,7 +94,8 @@
                 <p class="text-xs text-slate-500">Return: {{ b.return_date || '—' }}</p>
                 <div class="flex items-center gap-2 mt-1">
                   <AppBadge :color="statusColor(b.status)">{{ b.status }}</AppBadge>
-                  <AppBadge v-if="isOverdue(b)" color="red">Overdue</AppBadge>
+                  <AppBadge v-if="b.overdue_days > 0" color="red">{{ overdueLabel(b) }}</AppBadge>
+                  <AppBadge v-if="b.residency" :color="b.residency === 'Regional Scholar' ? 'indigo' : 'blue'">{{ b.residency }}</AppBadge>
                 </div>
               </div>
               <div class="flex flex-col items-end gap-1">
@@ -334,6 +337,13 @@ const validateAll = () => {
   ['collection_id','borrower_type','borrower_id'].forEach(f => validateField(f));
   return !Object.values(fieldErrors).some(v => typeof v === 'string' ? v && v.length > 0 : false);
 };
+
+// School days late (weekends, holidays and suspensions excluded) — computed server-side
+const overdueLabel = (b) => {
+  const n = b.overdue_days
+  const days = `${n} school day${n === 1 ? '' : 's'}`
+  return b.return_date ? `Returned ${days} late` : `Overdue · ${days}`
+}
 
 // Return true when borrowing is overdue: has a due_date, not yet returned, and due_date is before today
 const isOverdue = (b) => {

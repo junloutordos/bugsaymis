@@ -1,10 +1,15 @@
 <template>
-  <Head title="Collections" />
-  <AdminLayout title="Collections">
+  <Head title="Library Collections" />
+  <AdminLayout title="Library Collections">
     <div class="space-y-6">
 
-      <AppPageHeader title="Collections" subtitle="Manage the library's collection catalog.">
+      <AppPageHeader title="Library Collections" subtitle="Manage the library's collection catalog.">
         <template #actions>
+          <AppButton variant="secondary" :loading="importing" @click="statusFile.click()">
+            <ArrowUpTrayIcon class="h-4 w-4" />
+            Update Statuses (CSV)
+          </AppButton>
+          <input ref="statusFile" type="file" accept=".csv,text/csv" class="hidden" @change="importStatusCsv" />
           <AppButton @click="openCreate">
             <PlusIcon class="h-4 w-4" />
             New Collection
@@ -19,7 +24,7 @@
           <input
             v-model="q"
             type="text"
-            placeholder="Search collections..."
+            placeholder="Search by accession #, title, author, call #..."
             @keydown.enter="search"
             class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
           />
@@ -28,7 +33,7 @@
         <select v-model="filterType" @change="applyFilters"
                 class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">All Types</option>
-          <option>Instructional Materials</option>
+          <option>Research Papers</option>
           <option>Book</option>
           <option>Periodical</option>
           <option>Non-Print</option>
@@ -41,55 +46,55 @@
           <option v-for="cat in (page.props.categories || [])" :key="cat.id" :value="cat.name">{{ cat.name }}</option>
         </select>
 
+        <select v-model="filterStatus" @change="applyFilters"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+          <option value="">All Statuses</option>
+          <option v-for="st in (page.props.statuses || [])" :key="st" :value="st">{{ st }}</option>
+        </select>
+
         <template #actions>
           <AppButton size="sm" @click="search">Search</AppButton>
-          <AppButton v-if="q || filterType || filterCategory" size="sm" variant="secondary" @click="clearFilters">Clear</AppButton>
+          <AppButton v-if="q || filterType || filterCategory || filterStatus" size="sm" variant="secondary" @click="clearFilters">Clear</AppButton>
         </template>
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="!(collections.data || []).length" :skeleton-cols="12">
+      <AppTable :is-empty="!(collections.data || []).length" :skeleton-cols="8">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Accession #</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
-              <button @click.prevent="sortBy('call_number')" class="flex items-center gap-1">Call # <span v-if="sort==='call_number'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
+              <button @click.prevent="sortBy('id')" class="flex items-center gap-1">Accession No. <span v-if="sort==='id'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Author</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+              <button @click.prevent="sortBy('call_number')" class="flex items-center gap-1">Call No. <span v-if="sort==='call_number'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
+            </th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('title')" class="flex items-center gap-1">Title <span v-if="sort==='title'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
-              <button @click.prevent="sortBy('collection_type')" class="flex items-center gap-1">Collection Type <span v-if="sort==='collection_type'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
-            </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
-              <button @click.prevent="sortBy('edition')" class="flex items-center gap-1">Edition <span v-if="sort==='edition'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
+              <button @click.prevent="sortBy('author_publisher')" class="flex items-center gap-1">Author <span v-if="sort==='author_publisher'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
               <button @click.prevent="sortBy('publisher')" class="flex items-center gap-1">Publisher <span v-if="sort==='publisher'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
-              <button @click.prevent="sortBy('year')" class="flex items-center gap-1">Year <span v-if="sort==='year'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
+              <button @click.prevent="sortBy('category')" class="flex items-center gap-1">Category <span v-if="sort==='category'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
             </th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">ISBN</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Subject</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Category</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+              <button @click.prevent="sortBy('status')" class="flex items-center gap-1">Status <span v-if="sort==='status'">{{ direction==='asc' ? '▲' : '▼' }}</span></button>
+            </th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
         <tr v-for="c in collections.data" :key="c.id" class="hover:bg-indigo-50/40">
-          <td class="px-4 py-3 text-slate-700">{{ c.id }}</td>
+          <td class="px-4 py-3 text-slate-700 tabular-nums">{{ c.id }}</td>
           <td class="px-4 py-3 text-slate-700">{{ c.call_number || '—' }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ c.author_publisher || '—' }}</td>
           <td class="px-4 py-3 text-slate-700">{{ c.title }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ c.collection_type || c.volume }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ c.edition || '—' }}</td>
+          <td class="px-4 py-3 text-slate-700">{{ c.author_publisher || '—' }}</td>
           <td class="px-4 py-3 text-slate-700">{{ c.publisher || '—' }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ c.year || '—' }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ c.isbn || '—' }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ c.subject || '—' }}</td>
           <td class="px-4 py-3 text-slate-700">{{ c.category || '—' }}</td>
+          <td class="px-4 py-3"><AppBadge :color="statusColor(c.status)">{{ c.status || 'Available' }}</AppBadge></td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-1">
               <AppIconButton label="Edit collection" @click="openEdit(c)">
@@ -106,11 +111,12 @@
           <div v-for="c in collections.data" :key="c.id" class="p-4 space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <p class="text-xs text-slate-500">#{{ c.id }}</p>
+                <p class="text-xs text-slate-500">Accession No. {{ c.id }}</p>
                 <p class="font-medium text-slate-800">{{ c.title || '—' }}</p>
                 <p class="text-xs text-slate-500">{{ c.author_publisher || '—' }}</p>
                 <p class="text-xs text-slate-500">{{ c.call_number || '—' }} &bull; {{ c.collection_type || c.volume || '—' }}</p>
-                <p class="text-xs text-slate-500">{{ c.category || '—' }} &bull; {{ c.year || '—' }}</p>
+                <p class="text-xs text-slate-500">{{ c.publisher || '—' }} &bull; {{ c.category || '—' }}</p>
+                <AppBadge :color="statusColor(c.status)" class="mt-1">{{ c.status || 'Available' }}</AppBadge>
               </div>
               <div class="flex items-center gap-1">
                 <AppIconButton label="Edit collection" @click="openEdit(c)">
@@ -146,7 +152,7 @@
         <div>
           <label class="app-label">Collection Type</label>
           <select v-model="form.collection_type" @change="validateField('collection_type')" :class="['w-full rounded-lg border px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400', fieldErrors.collection_type ? 'border-red-500' : 'border-slate-200']">
-            <option>Instructional Materials</option>
+            <option>Research Papers</option>
             <option>Book</option>
             <option>Periodical</option>
             <option>Non-Print</option>
@@ -199,6 +205,13 @@
           <div v-else-if="errors.category" class="text-red-600 text-xs mt-1">{{ errors.category[0] }}</div>
         </div>
         <div>
+          <label class="app-label">Status</label>
+          <select v-model="form.status" class="app-input">
+            <option v-for="st in (page.props.statuses || [])" :key="st" :value="st">{{ st }}</option>
+          </select>
+          <div v-if="errors.status" class="text-red-600 text-xs mt-1">{{ errors.status[0] }}</div>
+        </div>
+        <div>
           <label class="app-label">Publisher</label>
           <input name="publisher" v-model="form.publisher" class="app-input placeholder-slate-400" />
           <div v-if="errors.publisher" class="text-red-600 text-xs mt-1">{{ errors.publisher[0] }}</div>
@@ -228,7 +241,9 @@ import AppTable from '@/Components/AppTable.vue';
 import AppModal from '@/Components/AppModal.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import PaginationControl from '@/Components/PaginationControl.vue';
-import { PencilSquareIcon, TrashIcon, PlusIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
+import AppBadge from '@/Components/AppBadge.vue';
+import axios from 'axios';
+import { PencilSquareIcon, TrashIcon, PlusIcon, MagnifyingGlassIcon, ArrowUpTrayIcon } from '@heroicons/vue/24/outline';
 import { useSubmit } from '@/Composables/useSubmit';
 import { confirmDelete as confirmDeleteDialog } from '@/Composables/useConfirm.js';
 
@@ -241,10 +256,11 @@ const sort = ref(page.props.sort || 'title');
 const direction = ref(page.props.direction || 'asc');
 const filterType = ref(page.props.filters?.collection_type || '');
 const filterCategory = ref(page.props.filters?.category || '');
+const filterStatus = ref(page.props.filters?.status || '');
 
 const showModal = ref(false);
 const editing = ref(null);
-const form = ref({ collection_type: 'Book', title: '', author_publisher: '', call_number: '', edition: '', year: '', isbn: '', subject: '', category: '', publisher: '' });
+const form = ref({ collection_type: 'Book', title: '', author_publisher: '', call_number: '', edition: '', year: '', isbn: '', subject: '', category: '', publisher: '', status: 'Available' });
 const errors = ref(page.props.errors || {});
 
 // Client-side inline validation state
@@ -256,7 +272,52 @@ const fieldErrors = reactive({
 });
 const deleting = ref(null);
 
-function openCreate() { editing.value = null; form.value = { collection_type: 'Book', title: '', author_publisher: '', call_number: '', edition: '', year: '', isbn: '', subject: '', category: '', publisher: '' }; errors.value = {}; Object.keys(fieldErrors).forEach(k => fieldErrors[k] = ''); showModal.value = true }
+const statusColor = (st) => ({
+  Available: 'green', Borrowed: 'blue', 'Under Repair': 'amber', Damaged: 'orange',
+  Missing: 'red', Lost: 'red',
+}[st] || 'slate');
+
+// ── Inventory status update: CSV "accession,status" parsed here and sent as JSON ──
+const statusFile = ref(null);
+const importing = ref(false);
+async function importStatusCsv(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const valid = page.props.statuses || [];
+  const rows = [];
+  const bad = [];
+  (await file.text()).split(/\r?\n/).forEach((line, i) => {
+    const [acc, ...rest] = line.split(',');
+    const status = rest.join(',').replace(/^"|"$/g, '').trim();
+    if (!acc?.trim() || (i === 0 && isNaN(Number(acc)))) return; // blank or header
+    const match = valid.find((v) => v.toLowerCase() === status.toLowerCase());
+    if (!/^\d+$/.test(acc.trim()) || !match) { bad.push(i + 1); return; }
+    rows.push({ accession: Number(acc.trim()), status: match });
+  });
+  if (!rows.length) {
+    Swal.fire({ icon: 'error', title: 'Nothing to import', text: 'Use two columns: Accession No., Status (Available, Missing, Damaged, Under Repair, Lost, ...).' });
+    return;
+  }
+  const ok = await Swal.fire({
+    icon: 'question', title: `Update ${rows.length} copies?`,
+    text: bad.length ? `${bad.length} line(s) will be skipped (first: line ${bad[0]}).` : 'Statuses will be overwritten.',
+    showCancelButton: true, confirmButtonText: 'Update',
+  });
+  if (!ok.isConfirmed) return;
+  importing.value = true;
+  try {
+    const { data } = await axios.post(route('library.collections.import-status'), { rows });
+    await Swal.fire({ icon: 'success', title: `${data.updated} updated`, text: data.not_found_count ? `${data.not_found_count} accession number(s) not found.` : '' });
+    router.reload();
+  } catch (err) {
+    Swal.fire({ icon: 'error', title: 'Import failed', text: err.response?.data?.message || 'Please check the file and try again.' });
+  } finally {
+    importing.value = false;
+  }
+}
+
+function openCreate() { editing.value = null; form.value = { collection_type: 'Book', title: '', author_publisher: '', call_number: '', edition: '', year: '', isbn: '', subject: '', category: '', publisher: '', status: 'Available' }; errors.value = {}; Object.keys(fieldErrors).forEach(k => fieldErrors[k] = ''); showModal.value = true }
 async function openEdit(c) {
   editing.value = c.id;
   errors.value = {};
@@ -274,11 +335,12 @@ async function openEdit(c) {
       isbn: data.isbn ?? '',
       subject: data.subject ?? '',
       category: data.category ?? '',
-      publisher: data.publisher ?? ''
+      publisher: data.publisher ?? '',
+      status: data.status ?? 'Available'
     };
   } catch (e) {
     // fallback to passed record if fetch fails
-    form.value = { collection_type: c.collection_type ?? c.volume, title: c.title, author_publisher: c.author_publisher, call_number: c.call_number ?? '', edition: c.edition ?? '', year: c.year ?? '', isbn: c.isbn ?? '', subject: c.subject ?? '', category: c.category ?? '', publisher: c.publisher ?? '' };
+    form.value = { collection_type: c.collection_type ?? c.volume, title: c.title, author_publisher: c.author_publisher, call_number: c.call_number ?? '', edition: c.edition ?? '', year: c.year ?? '', isbn: c.isbn ?? '', subject: c.subject ?? '', category: c.category ?? '', publisher: c.publisher ?? '', status: c.status ?? 'Available' };
     console.error('Failed to load latest collection data:', e);
   }
   Object.keys(fieldErrors).forEach(k => fieldErrors[k] = '');
@@ -320,7 +382,7 @@ async function confirmDelete(c){
     preserveState: true,
     onSuccess: () => {
       Swal.fire({ icon: 'success', title: 'Collection deleted', timer: 1000, showConfirmButton: false }).then(() => {
-        router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, sort: sort.value, direction: direction.value }, { replace: true })
+        router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true })
       })
     },
     onError: (e) => {
@@ -332,7 +394,7 @@ async function confirmDelete(c){
 }
 
 function applyFilters(){
-  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, sort: sort.value, direction: direction.value }, { replace: true })
+  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true })
 }
 
 function search(){ applyFilters() }
@@ -340,7 +402,8 @@ function clearFilters(){
   q.value = ''
   filterType.value = ''
   filterCategory.value = ''
-  router.get(route('library.collections.index'), { q: '', collection_type: '', category: '', sort: sort.value, direction: direction.value }, { replace: true })
+  filterStatus.value = ''
+  router.get(route('library.collections.index'), { q: '', collection_type: '', category: '', status: '', sort: sort.value, direction: direction.value }, { replace: true })
 }
 function goTo(url){ if(!url) return; window.location.href = url }
 
@@ -350,7 +413,7 @@ function sortBy(col){
   } else {
     sort.value = col; direction.value = 'asc'
   }
-  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, sort: sort.value, direction: direction.value }, { replace: true })
+  router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true })
 }
 
 async function submitForm(){
@@ -366,13 +429,13 @@ async function submitForm(){
   if (editing.value) {
     submit.put(route('library.collections.update', editing.value), payload, {
       preserveState: true,
-      onSuccess: () => { showModal.value = false; Swal.fire({ icon: 'success', title: 'Collection updated', timer: 1200, showConfirmButton: false }).then(() => { router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, sort: sort.value, direction: direction.value }, { replace: true }) }) },
+      onSuccess: () => { showModal.value = false; Swal.fire({ icon: 'success', title: 'Collection updated', timer: 1200, showConfirmButton: false }).then(() => { router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true }) }) },
       onError: (e) => { errors.value = e }
     })
   } else {
     submit.post(route('library.collections.store'), payload, {
       preserveState: true,
-      onSuccess: () => { showModal.value = false; Swal.fire({ icon: 'success', title: 'Collection added', timer: 1200, showConfirmButton: false }).then(() => { router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, sort: sort.value, direction: direction.value }, { replace: true }) }) },
+      onSuccess: () => { showModal.value = false; Swal.fire({ icon: 'success', title: 'Collection added', timer: 1200, showConfirmButton: false }).then(() => { router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true }) }) },
       onError: (e) => { errors.value = e }
     })
   }
@@ -389,7 +452,7 @@ function deleteCollection(){
   submit.delete(route('library.collections.destroy', id), {
     preserveState: true,
     onSuccess: () => {
-      Swal.fire({ icon: 'success', title: 'Collection deleted', timer: 1000, showConfirmButton: false }).then(() => { router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, sort: sort.value, direction: direction.value }, { replace: true }) })
+      Swal.fire({ icon: 'success', title: 'Collection deleted', timer: 1000, showConfirmButton: false }).then(() => { router.get(route('library.collections.index'), { q: q.value, collection_type: filterType.value, category: filterCategory.value, status: filterStatus.value, sort: sort.value, direction: direction.value }, { replace: true }) })
     },
     onError: (e) => {
       console.error(e)

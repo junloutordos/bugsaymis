@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Auth;
 
 class LibraryCollectionsController extends Controller
 {
+    public const STATUSES = ['Available', 'Borrowed', 'Missing', 'Damaged', 'Under Repair', 'Lost', 'Donated to Other Agency'];
+
     public function index(Request $request)
     {
         $perPage = 10;
@@ -30,23 +32,30 @@ class LibraryCollectionsController extends Controller
         if ($filterCategory) {
             $query->where('category', $filterCategory);
         }
+        if ($filterStatus) {
+            $query->where('status', $filterStatus);
+        }
 
         // apply search
         if ($q) {
             $query->where(function($qr) use ($q) {
                      $qr->where('title', 'like', "%$q%")
                          ->orWhere('author_publisher', 'like', "%$q%")
-                         ->orWhere('edition', 'like', "%$q%");
+                         ->orWhere('publisher', 'like', "%$q%")
+                         ->orWhere('call_number', 'like', "%$q%")
+                         ->orWhere('edition', 'like', "%$q%")
+                         // Accession No. is the collection id
+                         ->when(ctype_digit(trim($q)), fn ($w) => $w->orWhere('id', (int) trim($q)));
             });
         }
 
         // apply sorting if allowed
-        $allowedSorts = ['id','title','collection_type','edition','category','publisher','created_at'];
+        $allowedSorts = ['id','title','collection_type','edition','category','publisher','author_publisher','call_number','status','created_at'];
         if (in_array($sort, $allowedSorts)) {
             $query->orderBy($sort, $direction);
         }
 
-        $collections = $query->paginate($perPage)->appends($request->only('q','sort','direction','collection_type','category'));
+        $collections = $query->paginate($perPage)->appends($request->only('q','sort','direction','collection_type','category','status'));
 
         // Prefer real `volume` column if present, otherwise alias `collection_type` for frontend
         $collections->getCollection()->transform(function ($c) {
@@ -66,8 +75,10 @@ class LibraryCollectionsController extends Controller
             'filters' => [
                 'collection_type' => $filterType,
                 'category' => $filterCategory,
+                'status' => $filterStatus,
             ],
             'categories' => $categories,
+            'statuses' => self::STATUSES,
         ]);
     }
 
@@ -84,7 +95,7 @@ class LibraryCollectionsController extends Controller
             'subject' => 'nullable|string|max:255',
             'category' => 'nullable|string|max:255',
             'publisher' => 'nullable|string|max:255',
-            'status' => 'nullable|string|max:50',
+            'status' => ['nullable', \Illuminate\Validation\Rule::in(self::STATUSES)],
         ]);
 
         // accept `collection_type` primarily, but fall back to legacy `volume` if present
@@ -121,7 +132,7 @@ class LibraryCollectionsController extends Controller
                 'subject' => 'nullable|string|max:255',
                 'category' => 'nullable|string|max:255',
                 'publisher' => 'nullable|string|max:255',
-                'status' => 'nullable|string|max:50',
+                'status' => ['nullable', \Illuminate\Validation\Rule::in(self::STATUSES)],
             ]);
 
         // accept `collection_type` primarily, but fall back to legacy `volume` if present
@@ -162,6 +173,28 @@ class LibraryCollectionsController extends Controller
     }
 
     /**
+     * Bulk status update from the librarian's inventory sheet.
+     * Rows are parsed from CSV in the browser and sent as JSON (multipart uploads are blocked by Cloudflare).
+     */
+    public function importStatus(Request $request)
+    {
+        $data = $request->validate([
+            'rows'             => 'required|array|max:5000',
+            'rows.*.accession' => 'required|integer',
+            'rows.*.status'    => ['required', \Illuminate\Validation\Rule::in(self::STATUSES)],
+        ]);
+
+        $updated = 0;
+        $missing = [];
+        foreach ($data['rows'] as $row) {
+            $n = LibraryCollection::where('id', $row['accession'])->update(['status' => $row['status']]);
+            $n ? $updated++ : $missing[] = $row['accession'];
+        }
+
+        return response()->json(['ok' => true, 'updated' => $updated, 'not_found' => array_slice($missing, 0, 50), 'not_found_count' => count($missing)]);
+    }
+
+    /**
      * Return a single collection as JSON (used by the edit modal to fetch fresh data).
      */
     public function show($id)
@@ -192,8 +225,11 @@ class LibraryCollectionsController extends Controller
             $query->where(function($qr) use ($q) {
                 $qr->where('title', 'like', "%{$q}%")
                    ->orWhere('author_publisher', 'like', "%{$q}%")
+                   ->orWhere('publisher', 'like', "%{$q}%")
                    ->orWhere('call_number', 'like', "%{$q}%")
-                   ->orWhere('isbn', 'like', "%{$q}%");
+                   ->orWhere('isbn', 'like', "%{$q}%")
+                   // Accession No. is the collection id
+                   ->when(ctype_digit(trim($q)), fn ($w) => $w->orWhere('id', (int) trim($q)));
             });
         }
 

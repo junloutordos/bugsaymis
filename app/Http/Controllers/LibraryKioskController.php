@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Library\LibraryVisitorResolver;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\LibraryAttendance;
-use Carbon\Carbon;
 
 class LibraryKioskController extends Controller
 {
@@ -14,57 +14,93 @@ class LibraryKioskController extends Controller
         return view('library.kiosk');
     }
 
-    public function scan(Request $request)
+    public function scan(Request $request, LibraryVisitorResolver $resolver)
     {
-        $pisay = $request->input('pisay');
-        if (!$pisay) {
+        $pisay = trim((string) $request->input('pisay'));
+        if ($pisay === '') {
             return response()->json(['error' => 'Missing pisay_systemid'], 422);
         }
 
-        // Determine students table pisay column name variations
-        $cols = collect(DB::select("SHOW COLUMNS FROM students"))->map(fn($c) => $c->Field)->all();
-        $pisayCandidates = ['pisaysystemid','pisaysystemID','pisaysystem_id','pisay_system_id','pisay_id','pisayid'];
-        $pisayCol = null;
-        foreach ($pisayCandidates as $c) {
-            if (in_array($c, $cols)) { $pisayCol = $c; break; }
+        $row = $this->record($resolver, $pisay, Carbon::now('Asia/Manila'), $request->input('uuid'));
+
+        return response()->json([
+            'ok'            => true,
+            'student_name'  => $row['student_name'],
+            'borrower_type' => $row['borrower_type'],
+            'attendance_id' => $row['id'],
+        ]);
+    }
+
+    /**
+     * Replay scans the kiosk queued while the connection was down. Idempotent on `uuid`,
+     * so a retried batch never double-counts. CSRF-exempt (route) because the cached kiosk
+     * page's token may have expired during a long outage.
+     */
+    public function sync(Request $request, LibraryVisitorResolver $resolver)
+    {
+        // CSRF is off for this route, so close the cross-site paths instead: a browser can only
+        // send application/json cross-origin after a CORS preflight (which this app never grants),
+        // and any Origin header it does send must be this site.
+        if (! $request->isJson()) {
+            abort(415, 'JSON required');
+        }
+        $origin = $request->headers->get('Origin');
+        if ($origin !== null && rtrim($origin, '/') !== $request->getSchemeAndHttpHost()) {
+            abort(403, 'Cross-origin sync refused');
         }
 
-        $student = null;
-        if ($pisayCol) {
-            $student = DB::table('students')->where($pisayCol, $pisay)->first();
-        } else {
-            $student = DB::table('students')->whereRaw('LOWER(CONCAT_WS(" ", '.implode(', ', array_map(fn($c)=>"`$c`", $cols)).')) LIKE ?', ["%$pisay%"])->first();
+        $data = $request->validate([
+            'scans'              => 'required|array|max:100',
+            'scans.*.uuid'       => 'required|string|max:40',
+            'scans.*.value'      => 'required|string|max:100',
+            'scans.*.scanned_at' => 'required|date',
+        ]);
+
+        $now = Carbon::now('Asia/Manila');
+        $floor = $now->copy()->subDays(7);
+        $done = [];
+
+        foreach ($data['scans'] as $scan) {
+            $at = Carbon::parse($scan['scanned_at'])->setTimezone('Asia/Manila');
+            // A wrong kiosk clock must not poison the reports.
+            if ($at->gt($now) || $at->lt($floor)) {
+                $at = $now->copy();
+            }
+            $this->record($resolver, trim($scan['value']), $at, $scan['uuid']);
+            $done[] = $scan['uuid'];
         }
 
-        $studentId = $student?->id ?? null;
-        $studentName = null;
-        if ($student) {
-            // try to get first and last name
-            $names = [];
-            foreach (['first_name','firstname','fname','given_name'] as $f) if (isset($student->$f)) { $names[] = $student->$f; break; }
-            foreach (['last_name','lastname','lname','surname'] as $f) if (isset($student->$f)) { array_unshift($names, $student->$f); break; }
-            if (empty($names)) {
-                // fallback: take first non-empty field
-                foreach ((array) $student as $val) { if ($val) { $studentName = $val; break; } }
-            } else {
-                $studentName = trim(implode(' ', $names));
+        return response()->json(['ok' => true, 'synced' => $done]);
+    }
+
+    /** Service worker lives under /library/ so its scope covers the kiosk page. */
+    public function serviceWorker()
+    {
+        return response()->file(public_path('library-kiosk-sw.js'), [
+            'Content-Type'           => 'application/javascript',
+            'Service-Worker-Allowed' => '/library/',
+            'Cache-Control'          => 'no-cache',
+        ]);
+    }
+
+    private function record(LibraryVisitorResolver $resolver, string $value, Carbon $at, ?string $uuid): array
+    {
+        if ($uuid) {
+            $existing = DB::table('library_attendances')->where('client_uuid', $uuid)->first();
+            if ($existing) {
+                return ['id' => $existing->id, 'student_name' => $existing->student_name, 'borrower_type' => $existing->borrower_type];
             }
         }
 
-        $now = Carbon::now('Asia/Manila')->toDateTimeString();
-        $attendanceId = DB::table('library_attendances')->insertGetId([
-            'pisay_systemid' => $pisay,
-            'student_id'     => $studentId,
-            'student_name'   => \App\Support\NameCase::upper($studentName),
-            'scanned_at'     => $now,
-            'created_at'     => $now,
-            'updated_at'     => $now,
+        $snapshot = $resolver->resolve($value);
+        $stamp = $at->toDateTimeString();
+        $id = DB::table('library_attendances')->insertGetId($snapshot + [
+            'client_uuid' => $uuid,
+            'scanned_at'  => $stamp,
+            'created_at'  => Carbon::now('Asia/Manila')->toDateTimeString(),
+            'updated_at'  => Carbon::now('Asia/Manila')->toDateTimeString(),
         ]);
 
-        return response()->json([
-            'ok'           => true,
-            'student_name' => $studentName,
-            'attendance_id' => $attendanceId,
-        ]);
+        return ['id' => $id, 'student_name' => $snapshot['student_name'], 'borrower_type' => $snapshot['borrower_type']];
     }
 }

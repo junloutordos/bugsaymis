@@ -2356,6 +2356,13 @@ export const menuItems = [
     roles: ["Administrator", "Librarian"],
     children: [
       {
+        label: "Dashboard",
+        routeName: "library.dashboard",
+        href: route('library.dashboard'),
+        icon: ChartBarIcon,
+        permissions: ["library.view", "library.manage"],
+      },
+      {
         label: "Library Attendance",
         routeName: "library.attendance.index",
         href: route('library.attendance.index'),
@@ -2363,7 +2370,7 @@ export const menuItems = [
         permissions: ["library.manage"],
       },
       {
-        label: "Collections",
+        label: "Library Collections",
         routeName: "library.collections.index",
         href: route('library.collections.index'),
         icon: ArchiveBoxIcon,
@@ -2377,7 +2384,7 @@ export const menuItems = [
         permissions: ["library.manage"],
       },
       {
-        label: "Borrowing",
+        label: "Circulation Services",
         routeName: "library.borrowings.index",
         href: route('library.borrowings.index'),
         icon: BookOpenIcon,
@@ -2388,6 +2395,20 @@ export const menuItems = [
         routeName: "library.statistics.report",
         href: '#',
         icon: ChartBarIcon,
+        permissions: ["library.manage"],
+      },
+      {
+        label: "Library Reports",
+        routeName: "library.reports.index",
+        href: route('library.reports.index'),
+        icon: ClipboardDocumentListIcon,
+        permissions: ["library.manage"],
+      },
+      {
+        label: "Records Management",
+        routeName: "library.records.index",
+        href: route('library.records.index'),
+        icon: ArchiveBoxIcon,
         permissions: ["library.manage"],
       },
     ],
