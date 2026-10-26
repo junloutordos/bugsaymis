@@ -427,6 +427,9 @@ class ApprovalInboxService
             $this->mergeOrAddTab($tabs, 'leave_applications', 'Leave Applications', $laHR);
         }
 
+        // ── Cancellation requests (leave / gate pass) ─────────────────────────
+        $this->addCancellationTabs($tabs, $user);
+
         // Return only tabs with items, re-indexed
         return array_values(array_filter($tabs, fn ($t) => $t['count'] > 0));
     }
@@ -482,7 +485,131 @@ class ApprovalInboxService
         $this->addTab($tabs, $type, $label, $items);
     }
 
+    /**
+     * Leave / gate pass cancellation requests waiting for a decision. A Division Chief sees their own
+     * division's requests (never their own); an Administrator sees all and can approve or decline; HR holding
+     * the module's force-cancel permission sees all but can only "Cancel now" — declining stays with the chief.
+     */
+    private function addCancellationTabs(array &$tabs, User $user): void
+    {
+        $chiefDivisionIds = Division::where('division_chief_id', $user->id)->pluck('id')->all();
+        $isSuperAdmin = $user->isSuperAdmin();
+
+        $forceLeave = $user->hasPermission('hr.leave.cancel.force');
+        if ($forceLeave || $chiefDivisionIds) {
+            $query = LeaveApplication::with(['user:id,name,division_id', 'leaveType:id,name,code'])
+                ->where('cancellation_status', 'pending')
+                ->whereIn('status', ['pending', 'hr_verified', 'auh_verified', 'forwarded', 'approved'])
+                ->where('user_id', '<>', $user->id);
+            if (! $forceLeave) {
+                $query->whereHas('user', fn ($q) => $q->whereIn('division_id', $chiefDivisionIds));
+            }
+
+            $items = $query->oldest('cancellation_requested_at')->get()
+                ->map(fn ($r) => $this->normaliseLeaveCancellation(
+                    $r,
+                    $isSuperAdmin || in_array($r->user?->division_id, $chiefDivisionIds, true),
+                ))->values()->all();
+            $this->addTab($tabs, 'leave_cancellations', 'Leave Cancellations', $items);
+        }
+
+        $forceGate = $user->hasPermission('hr.gatepass.cancel.force');
+        if ($forceGate || $chiefDivisionIds) {
+            $query = DB::table('gatepass')
+                ->join('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
+                ->select('gatepass.*', 'users.name as requester_name', 'users.position as requester_position', 'users.division_id')
+                ->where('gatepass.cancellation_status', 'pending')
+                ->whereNotIn('gatepass.status', ['Division Declined', 'OCD Declined', 'Cancelled'])
+                ->where('users.id', '<>', $user->id);
+            if (! $forceGate) {
+                $query->whereIn('users.division_id', $chiefDivisionIds);
+            }
+
+            $items = $query->oldest('gatepass.cancellation_requested_at')->get()
+                ->map(fn ($r) => $this->normaliseGatePassCancellation(
+                    $r,
+                    $isSuperAdmin || in_array($r->division_id, $chiefDivisionIds),
+                ))->values()->all();
+            $this->addTab($tabs, 'gate_pass_cancellations', 'Gate Pass Cancellations', $items);
+        }
+    }
+
     // ── Normalisers ───────────────────────────────────────────────────────────
+
+    private function normaliseLeaveCancellation(LeaveApplication $r, bool $canDecide): array
+    {
+        $requestedAt = $r->cancellation_requested_at ? Carbon::parse($r->cancellation_requested_at)->toISOString() : null;
+        $leaveName = $r->leaveType?->name ?? 'Leave';
+
+        return [
+            'id' => $r->id,
+            'type' => 'leave_cancellations',
+            'reference_no' => $r->control_no ?? "#{$r->id}",
+            'requester_name' => $r->user?->name ?? '—',
+            'filed_at' => $requestedAt,
+            'status' => 'Cancellation requested',
+            'summary' => $leaveName.' — '.($r->days_applied ?? '?').' day(s)'.($r->cancellation_reason ? ' · '.$r->cancellation_reason : ''),
+            'approve_label' => $canDecide ? 'Approve cancellation' : 'Cancel now',
+            'can_decline' => $canDecide,
+            'view_url' => route('hr.leave.show', $r->id),
+            'sections' => [
+                [
+                    'title' => 'Cancellation Request',
+                    'fields' => [
+                        ['label' => 'Reason', 'value' => $r->cancellation_reason ?: '—', 'full' => true],
+                        ['label' => 'Requested At', 'value' => $r->cancellation_requested_at ? Carbon::parse($r->cancellation_requested_at)->format('M d, Y h:i A') : '—'],
+                        ['label' => 'Leave Status', 'value' => $r->status],
+                    ],
+                ],
+                [
+                    'title' => 'Leave Details',
+                    'fields' => [
+                        ['label' => 'Control No.', 'value' => $r->control_no ?? '—'],
+                        ['label' => 'Leave Type', 'value' => $leaveName],
+                        ['label' => 'Date From', 'value' => $r->date_from?->format('M d, Y') ?? '—'],
+                        ['label' => 'Date To', 'value' => $r->date_to?->format('M d, Y') ?? '—'],
+                        ['label' => 'Days Applied', 'value' => $r->days_applied ?? '—'],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    private function normaliseGatePassCancellation(object $r, bool $canDecide): array
+    {
+        $requestedAt = $r->cancellation_requested_at ?? null;
+
+        return [
+            'id' => $r->id,
+            'type' => 'gate_pass_cancellations',
+            'reference_no' => $r->controlno ?? "#{$r->id}",
+            'requester_name' => $r->requester_name ?? '—',
+            'filed_at' => $requestedAt ? Carbon::parse($requestedAt)->toISOString() : null,
+            'status' => 'Cancellation requested',
+            'summary' => ($r->purpose ?? 'Gate pass').(($r->cancellation_reason ?? null) ? ' · '.$r->cancellation_reason : ''),
+            'approve_label' => $canDecide ? 'Approve cancellation' : 'Cancel now',
+            'can_decline' => $canDecide,
+            'sections' => [
+                [
+                    'title' => 'Cancellation Request',
+                    'fields' => [
+                        ['label' => 'Reason', 'value' => ($r->cancellation_reason ?? null) ?: '—', 'full' => true],
+                        ['label' => 'Requested At', 'value' => $requestedAt ? Carbon::parse($requestedAt)->format('M d, Y h:i A') : '—'],
+                        ['label' => 'Gate Pass Status', 'value' => $r->status],
+                    ],
+                ],
+                [
+                    'title' => 'Gate Pass Details',
+                    'fields' => [
+                        ['label' => 'Control No.', 'value' => $r->controlno ?? '—'],
+                        ['label' => 'Purpose', 'value' => $r->purpose ?? '—', 'full' => true],
+                        ['label' => 'Destination', 'value' => $r->destination ?? '—', 'full' => true],
+                        ['label' => 'Gate Pass Date', 'value' => $r->gatepass_date ?? '—'],
+                    ],
+                ],
+            ],
+        ];
+    }
 
     private function normaliseITJobRequest(ITJobRequest $r): array
     {
@@ -615,6 +742,7 @@ class ApprovalInboxService
             'filed_at' => $r->created_at?->toISOString(),
             'status' => $r->status,
             'summary' => $r->purpose ?? '—',
+            'cancellation_requested' => ($r->cancellation_status ?? null) === 'pending',
             'sections' => [
                 [
                     'title' => 'Trip Details',
@@ -1052,6 +1180,7 @@ class ApprovalInboxService
             'filed_at' => $r->created_at?->toISOString(),
             'status' => $r->status,
             'summary' => ($r->leaveType?->name ?? 'Leave').' — '.($r->days_applied ?? '?').' day(s)',
+            'cancellation_requested' => $r->cancellation_status === 'pending',
             'sections' => [
                 [
                     'title' => 'Leave Details',

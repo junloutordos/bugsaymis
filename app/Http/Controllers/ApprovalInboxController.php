@@ -63,6 +63,13 @@ class ApprovalInboxController extends Controller
     ];
 
     /**
+     * Cancellation requests are decided through the leave / gate pass modules' own cancellation logic (credit
+     * restore, substitution revoke, DTR recompute), so they sit outside VALID_TYPES — which also keeps them
+     * out of bulk approve.
+     */
+    private const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations'];
+
+    /**
      * GET /approvals
      */
     public function index(Request $request)
@@ -133,6 +140,10 @@ class ApprovalInboxController extends Controller
      */
     public function approve(Request $request, string $type, int $id)
     {
+        if (in_array($type, self::CANCELLATION_TYPES, true)) {
+            return $this->decideCancellationRequest($request, $type, $id, 'approve');
+        }
+
         if (! in_array($type, self::VALID_TYPES, true)) {
             abort(404, 'Invalid request type.');
         }
@@ -169,6 +180,10 @@ class ApprovalInboxController extends Controller
      */
     public function decline(Request $request, string $type, int $id)
     {
+        if (in_array($type, self::CANCELLATION_TYPES, true)) {
+            return $this->decideCancellationRequest($request, $type, $id, 'reject');
+        }
+
         if (! in_array($type, self::VALID_TYPES, true)) {
             abort(404, 'Invalid request type.');
         }
@@ -376,11 +391,75 @@ class ApprovalInboxController extends Controller
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /**
+     * Approve / decline a leave or gate pass cancellation request from the inbox. The Division Chief of the
+     * requester's division (or an Administrator) can approve or decline; HR holding the module's force-cancel
+     * permission can only cancel it outright.
+     */
+    private function decideCancellationRequest(Request $request, string $type, int $id, string $decision)
+    {
+        $user = $request->user();
+
+        if ($decision === 'reject') {
+            $request->validate(['reason' => 'required|string|min:1|max:1000']);
+        }
+
+        if ($type === 'leave_cancellations') {
+            $record = LeaveApplication::with('user:id,division_id')->find($id);
+            abort_unless($record, 404);
+
+            $requesterId = $record->user_id;
+            $requesterDivisionId = $record->user?->division_id;
+            $canForce = $user->hasPermission('hr.leave.cancel.force');
+        } else {
+            $record = \App\Models\GatePass::find($id);
+            abort_unless($record, 404);
+
+            $requester = DB::table('users')->whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $record->badgeNumber])->first();
+            $requesterId = $requester?->id;
+            $requesterDivisionId = $requester?->division_id;
+            $canForce = $user->hasPermission('hr.gatepass.cancel.force');
+        }
+
+        abort_unless($record->cancellation_status === 'pending', 409, 'This cancellation request has already been decided.');
+
+        $isOwn = $requesterId !== null && (int) $requesterId === (int) $user->id;
+        $canDecide = ! $isOwn && ($user->isSuperAdmin()
+            || ($requesterDivisionId && Division::where('id', $requesterDivisionId)->where('division_chief_id', $user->id)->exists()));
+
+        $leave = $type === 'leave_cancellations' ? app(LeaveApplicationController::class) : null;
+        $gate = $type === 'gate_pass_cancellations' ? app(GatePassController::class) : null;
+
+        if ($decision === 'reject') {
+            abort_unless($canDecide, 403, 'Only the Division Chief or an Administrator can decline a cancellation request.');
+            $request->merge(['action' => 'reject', 'remarks' => $request->input('reason')]);
+            $leave ? $leave->decideCancellation($request, $record) : $gate->decideCancellationInApp($request, $record->id);
+
+            return back()->with('success', 'Cancellation request declined.');
+        }
+
+        if ($canDecide) {
+            $request->merge(['action' => 'approve']);
+            $leave ? $leave->decideCancellation($request, $record) : $gate->decideCancellationInApp($request, $record->id);
+
+            return back()->with('success', 'Cancellation approved.');
+        }
+
+        abort_unless($canForce && ! $isOwn, 403, 'You cannot decide this cancellation request.');
+        $request->merge(['reason' => $record->cancellation_reason]);
+        $leave ? $leave->requestCancellation($request, $record) : $gate->requestCancellation($request, $record->id);
+
+        return back()->with('success', 'Cancelled.');
+    }
+
     private function isApprover($user): bool
     {
         return $user->hasAnyRole(['Administrator', 'DivisionChief', 'GSU Head', 'OCD', 'FAD Chief'])
             || str_contains($user->position ?? '', 'FAD')
             || $user->hasPermission('hr.leave.approve')
+            || $user->hasPermission('hr.leave.cancel.force')
+            || $user->hasPermission('hr.gatepass.cancel.force')
+            || Division::where('division_chief_id', $user->id)->exists()
             || $this->holdsAcidaaDesignation($user)
             || $this->holdsAcademicUnitHeadship($user)
             || $this->holdsClassRecordApproval($user)
