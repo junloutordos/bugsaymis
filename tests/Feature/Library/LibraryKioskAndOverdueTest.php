@@ -59,6 +59,29 @@ class LibraryKioskAndOverdueTest extends TestCase
         $this->assertSame(0, DB::table('library_attendances')->where('client_uuid', 'x-1')->count());
     }
 
+    public function test_public_scan_masks_the_employee_name(): void
+    {
+        User::factory()->create(['employee_idno_new' => 'E13-MASK-001', 'name' => 'Juan Dela Cruz', 'emp_category' => 'COS Teaching']);
+
+        $this->postJson(route('library.kiosk.scan'), ['pisay' => 'E13-MASK-001'])
+            ->assertOk()
+            ->assertJson(['student_name' => 'J*** D*** C***'])
+            ->assertJsonMissing(['student_name' => 'JUAN DELA CRUZ']);
+    }
+
+    public function test_sync_caps_scans_per_hour_per_ip(): void
+    {
+        $scans = fn (int $n, string $p) => ['scans' => array_map(
+            fn ($i) => ['uuid' => "$p-$i", 'value' => 'NOPE', 'scanned_at' => now()->toIso8601String()],
+            range(1, $n),
+        )];
+
+        foreach (range(1, 6) as $batch) {
+            $this->postJson(route('library.kiosk.sync'), $scans(100, "b$batch"))->assertOk();
+        }
+        $this->postJson(route('library.kiosk.sync'), $scans(1, 'over'))->assertStatus(429);
+    }
+
     public function test_overdue_counts_only_school_days(): void
     {
         $admin = User::factory()->create();

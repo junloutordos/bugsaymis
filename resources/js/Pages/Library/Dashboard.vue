@@ -357,7 +357,7 @@ const residencyTone = { 'Regional Scholar': MALE, 'City Scholar': '#0D9488', Unc
             <li v-for="o in data.borrowings.overdue_list" :key="o.id" class="flex items-center justify-between gap-3 py-2.5">
               <div class="min-w-0">
                 <p class="truncate text-sm font-medium text-slate-800" :title="o.title">{{ o.title }}</p>
-                <p class="truncate text-xs text-slate-500">{{ o.borrower }} · due {{ shortDate(o.due_date) }}</p>
+                <p class="truncate text-xs text-slate-500">{{ o.borrower ? o.borrower + ' · ' : '' }}due {{ shortDate(o.due_date) }}</p>
               </div>
               <span class="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{{ o.days }} day{{ o.days === 1 ? '' : 's' }}</span>
             </li>

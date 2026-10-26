@@ -6,6 +6,7 @@ use App\Services\Library\LibraryVisitorResolver;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 
 class LibraryKioskController extends Controller
 {
@@ -23,9 +24,13 @@ class LibraryKioskController extends Controller
 
         $row = $this->record($resolver, $pisay, Carbon::now('Asia/Manila'), $request->input('uuid'));
 
+        // The kiosk page is public and employee ids/badges are short, so never echo an employee's
+        // full name back to whoever typed the id; students keep the existing greeting.
+        $name = $row['borrower_type'] === 'employee' ? $this->maskName($row['student_name']) : $row['student_name'];
+
         return response()->json([
             'ok'            => true,
-            'student_name'  => $row['student_name'],
+            'student_name'  => $name,
             'borrower_type' => $row['borrower_type'],
             'attendance_id' => $row['id'],
         ]);
@@ -56,6 +61,19 @@ class LibraryKioskController extends Controller
             'scans.*.scanned_at' => 'required|date',
         ]);
 
+        // The route throttle counts requests; this counts scans so a flood can't ride a few big batches.
+        $key = 'library-kiosk-sync-scans:'.$request->ip();
+        $count = count($data['scans']);
+        if (RateLimiter::attempts($key) + $count > 600) {
+            abort(429, 'Too many scans');
+        }
+        RateLimiter::hit($key, 3600);
+        if ($count > 1) {
+            for ($i = 1; $i < $count; $i++) {
+                RateLimiter::hit($key, 3600);
+            }
+        }
+
         $now = Carbon::now('Asia/Manila');
         $floor = $now->copy()->subDays(7);
         $done = [];
@@ -71,6 +89,18 @@ class LibraryKioskController extends Controller
         }
 
         return response()->json(['ok' => true, 'synced' => $done]);
+    }
+
+    /** "JUAN DELA CRUZ" -> "J*** D*** C***" */
+    private function maskName(?string $name): ?string
+    {
+        if (! $name) {
+            return null;
+        }
+
+        return collect(preg_split('/\s+/', trim($name)))
+            ->map(fn ($w) => mb_substr($w, 0, 1).'***')
+            ->implode(' ');
     }
 
     /** Service worker lives under /library/ so its scope covers the kiosk page. */

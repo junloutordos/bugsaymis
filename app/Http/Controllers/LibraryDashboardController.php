@@ -30,6 +30,15 @@ class LibraryDashboardController extends Controller
         // Short cache: the kiosk writes constantly, but a minute-old chart is fine.
         $data = Cache::remember("library.dashboard.{$range}.{$today->toDateString()}", 60, fn () => $service->build($from, $to));
 
+        // library.view can see the totals; named people are for staff who manage the library.
+        if (! $request->user()->hasPermission('library.manage')) {
+            $data['borrowings']['overdue_list'] = array_map(
+                fn ($row) => ['borrower' => null] + $row,
+                $data['borrowings']['overdue_list'],
+            );
+            $data['people']['top_visitors'] = [];
+        }
+
         return Inertia::render('Library/Dashboard', [
             'range' => $range,
             'data'  => $data,
