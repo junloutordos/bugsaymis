@@ -3096,6 +3096,12 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
         Route::get('/leave-passes',  [\App\Http\Controllers\StudentPortal\RhLeavePassController::class, 'index'])->name('rh-leave-passes.index');
         Route::post('/leave-passes', [\App\Http\Controllers\StudentPortal\RhLeavePassController::class, 'store'])->name('rh-leave-passes.store');
 
+        Route::get('/admission-slips',                         [\App\Http\Controllers\StudentPortal\AdmissionSlipController::class, 'index'])->name('admission-slips.index');
+        Route::post('/admission-slips/requests',               [\App\Http\Controllers\StudentPortal\AdmissionSlipController::class, 'store'])->name('admission-slips.store');
+        Route::delete('/admission-slips/requests/{id}',        [\App\Http\Controllers\StudentPortal\AdmissionSlipController::class, 'destroy'])->name('admission-slips.destroy')->whereNumber('id');
+        Route::get('/admission-slips/requests/{id}/document', [\App\Http\Controllers\StudentPortal\AdmissionSlipController::class, 'requestDocument'])->name('admission-slips.document')->whereNumber('id');
+        Route::get('/admission-slips/{slip}/pdf',              [\App\Http\Controllers\StudentPortal\AdmissionSlipController::class, 'slipPdf'])->name('admission-slips.pdf')->whereNumber('slip');
+
         Route::get('/lost-found',               [\App\Http\Controllers\StudentPortal\LostFoundController::class, 'show'])->name('lost-found');
         Route::post('/lost-found',              [\App\Http\Controllers\StudentPortal\LostFoundController::class, 'store'])->name('lost-found.store');
         Route::get('/lost-found/photo/{item}',  [\App\Http\Controllers\StudentPortal\LostFoundController::class, 'photo'])->name('lost-found.photo')->whereNumber('item');

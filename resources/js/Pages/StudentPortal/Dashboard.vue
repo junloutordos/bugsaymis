@@ -14,6 +14,7 @@ import {
 const props = defineProps({
     student:         Object,
     teacher_evaluation: Object,
+    admission_slips_pending: { type: Number, default: 0 },
     grade_level:     Number,
     school_year:     String,
     completion:      Array,
@@ -176,6 +177,14 @@ const tileIcon = 'flex h-10 w-10 items-center justify-center rounded-lg bg-indig
                         <span :class="tileIcon"><DocumentTextIcon class="h-5 w-5" /></span>
                         <span class="mt-3 text-sm font-semibold text-slate-800">Leave Passes</span>
                         <span class="mt-0.5 text-xs text-slate-500">File and track requests</span>
+                    </Link>
+
+                    <Link :href="route('student-portal.admission-slips.index')" :class="tile">
+                        <span :class="tileIcon"><DocumentTextIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Admission Slips</span>
+                        <span class="mt-0.5 text-xs" :class="admission_slips_pending ? 'text-amber-600' : 'text-slate-500'">
+                            {{ admission_slips_pending ? `${admission_slips_pending} need${admission_slips_pending === 1 ? 's' : ''} a slip` : 'Request and track slips' }}
+                        </span>
                     </Link>
 
                     <Link :href="route('student-portal.praise-surveys.index')" :class="tile">

@@ -26,6 +26,10 @@ class DashboardController extends Controller
 
         return Inertia::render('StudentPortal/Dashboard', $overview + [
             'teacher_evaluation' => $card,
+            'admission_slips_pending' => $studentId
+                ? app(\App\Services\HomeroomAttendance\AdmissionSlipService::class)
+                    ->pendingForStudent((int) $studentId)->whereNull('request_status')->count()
+                : 0,
         ]);
     }
 }

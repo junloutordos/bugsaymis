@@ -5,7 +5,7 @@ import {
     HomeIcon, AcademicCapIcon, BookOpenIcon, ClipboardDocumentListIcon,
     UserCircleIcon, HeartIcon, ClipboardDocumentCheckIcon, HomeModernIcon,
     MagnifyingGlassIcon, ChatBubbleBottomCenterTextIcon, EllipsisHorizontalIcon,
-    ChevronDownIcon, ArrowRightStartOnRectangleIcon, XMarkIcon,
+    ChevronDownIcon, ArrowRightStartOnRectangleIcon, XMarkIcon, DocumentTextIcon,
 } from '@heroicons/vue/24/outline'
 import SosFloatingButton from '@/Components/Sos/SosFloatingButton.vue'
 import HelpInfoButton from '@/Components/Help/HelpInfoButton.vue'
@@ -46,6 +46,7 @@ const secondary = computed(() => [
         : []),
     { name: 'student-portal.praise-surveys.index', label: 'PRAISE Surveys', icon: ChatBubbleBottomCenterTextIcon },
     { name: 'student-portal.rh-application.show', label: 'Residence Hall', icon: HomeModernIcon },
+    { name: 'student-portal.admission-slips.index', label: 'Admission Slips', icon: DocumentTextIcon },
     { name: 'student-portal.lost-found', label: 'Lost & Found', icon: MagnifyingGlassIcon },
 ])
 const secondaryActive = computed(() => secondary.value.some((l) => isActive(l.name)))
