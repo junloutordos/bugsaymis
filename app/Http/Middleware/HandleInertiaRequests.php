@@ -474,6 +474,30 @@ class HandleInertiaRequests extends Middleware
                 'holdConfirmSeconds' => config('sos.hold_confirm_seconds'),
                 'countdownSeconds'   => config('sos.countdown_seconds'),
             ] : null,
+            // Student Portal chrome (name + open teacher-evaluation badge); null for staff sessions.
+            'studentPortal' => function () use ($request) {
+                $pisaysId = $request->session()->get('student_pisaysystemID');
+                if (! $pisaysId) {
+                    return null;
+                }
+
+                $name = (string) $request->session()->get('student_name', '');
+                $evaluation = null;
+                try {
+                    $studentId = \App\Models\Student::where('pisaysystemID', $pisaysId)->value('id');
+                    $evaluation = $studentId
+                        ? app(\App\Services\TeacherEvaluation\StudentEvaluationService::class)->dashboardCard((int) $studentId)
+                        : null;
+                } catch (\Throwable $e) {
+                    $evaluation = null;
+                }
+
+                return [
+                    'name' => $name,
+                    'first_name' => trim(\Illuminate\Support\Str::afterLast($name, ',')),
+                    'evaluation' => $evaluation,
+                ];
+            },
             'actingAs' => function () use ($request) {
                 try {
                     $substitution = app(ActingAsService::class)->currentSubstitution($request);

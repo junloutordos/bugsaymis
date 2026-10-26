@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 import { CheckCircleIcon, ClockIcon, XCircleIcon, HomeModernIcon, ArrowLeftIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -44,22 +45,7 @@ const fmtDate = (d) => d
     <StudentPortalLayout>
         <div class="max-w-2xl mx-auto space-y-5">
 
-            <!-- Back -->
-            <a href="/student-portal/dashboard"
-               class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600 transition-colors">
-                <ArrowLeftIcon class="w-4 h-4" /> Back to Dashboard
-            </a>
-
-            <!-- Title -->
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center shrink-0">
-                    <HomeModernIcon class="w-5 h-5 text-indigo-600" />
-                </div>
-                <div>
-                    <h1 class="text-xl font-semibold text-slate-800">Residence Hall Application</h1>
-                    <p class="text-sm text-slate-500">S.Y. {{ school_year }} — SSM 5.1 Accommodation Request</p>
-                </div>
-            </div>
+            <StudentPageHeader title="Residence Hall Application" :subtitle="`S.Y. ${school_year} — SSM 5.1 Accommodation Request`" :back-href="route('student-portal.dashboard')" />
 
             <!-- Flash -->
             <div v-if="flash.success" class="flex items-start gap-3 bg-emerald-50 border border-emerald-200 rounded-xl p-4">

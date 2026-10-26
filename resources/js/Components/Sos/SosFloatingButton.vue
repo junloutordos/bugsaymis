@@ -152,15 +152,15 @@ onBeforeUnmount(() => {
   <div class="sos-float fixed right-0 top-1/2 z-40 -translate-y-1/2">
     <button
       type="button"
-      class="sos-clip group relative flex w-10 flex-col items-center justify-center gap-2 rounded-l-xl bg-gradient-to-b from-red-500 via-red-600 to-red-700 py-5 text-white shadow-lg shadow-red-900/30 ring-1 ring-white/10 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:w-16 hover:py-7 hover:shadow-xl hover:shadow-red-900/40 focus:outline-none focus-visible:w-16 focus-visible:py-7 focus-visible:ring-2 focus-visible:ring-red-300 motion-reduce:transition-none"
+      class="group relative flex w-5 flex-col items-center justify-center gap-1.5 rounded-l-md bg-red-600 py-3 text-white transition-all duration-200 ease-out hover:w-8 hover:bg-red-700 focus:outline-none focus-visible:w-8 focus-visible:ring-2 focus-visible:ring-red-300 motion-reduce:transition-none"
       aria-label="SOS Emergency"
       @click="openPicker"
       @pointerdown="startSilentPress"
       @pointerup="cancelSilentPress"
       @pointerleave="cancelSilentPress"
     >
-      <ExclamationTriangleIcon class="h-4 w-4 shrink-0 transition-all duration-300 group-hover:h-5 group-hover:w-5" aria-hidden="true" />
-      <span class="sos-vertical-text text-[11px] font-bold tracking-widest transition-all duration-300 group-hover:text-sm">SOS</span>
+      <ExclamationTriangleIcon class="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span class="sos-vertical-text text-[9px] font-semibold tracking-wider">SOS</span>
     </button>
   </div>
 
@@ -216,27 +216,5 @@ onBeforeUnmount(() => {
 <style scoped>
 .sos-vertical-text {
   writing-mode: vertical-rl;
-}
-
-.sos-clip::before {
-  content: '';
-  position: absolute;
-  inset: -8px;
-  z-index: -1;
-  border-radius: inherit;
-  background: rgba(220, 38, 38, 0.45);
-  filter: blur(10px);
-  animation: sos-pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes sos-pulse {
-  0%, 100% { opacity: 0.35; transform: scale(0.96); }
-  50% { opacity: 0.75; transform: scale(1.06); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sos-clip::before {
-    animation: none;
-  }
 }
 </style>

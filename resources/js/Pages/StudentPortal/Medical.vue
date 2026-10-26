@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 import { CheckCircleIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -72,10 +73,7 @@ function removeRow(list, i) { if (list.value.length > 1) list.value.splice(i, 1)
     <Head title="Student Portal — Medical Records" />
     <StudentPortalLayout>
         <div class="space-y-5">
-            <div>
-                <h1 class="text-lg font-semibold text-slate-800">Medical Records</h1>
-                <p class="text-sm text-slate-500">S.Y. {{ school_year }} · All records are confidential and handled by the school nurse.</p>
-            </div>
+            <StudentPageHeader title="Medical Records" :subtitle="`S.Y. ${school_year} · All records are confidential and handled by the school nurse.`" />
 
             <!-- Flash -->
             <div v-if="flash.success" class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-lg px-4 py-3">

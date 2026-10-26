@@ -293,7 +293,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 .split { display: flex; min-height: 100vh; min-height: 100dvh; }
 .panel { display: flex; align-items: center; position: relative; }
 
-/* ── Brand panel — the bold move: a real navy panel, not a tint ── */
+/* ── Brand panel — the bold move: a real Atlas-blue panel, not a tint ── */
 .panel-brand {
   flex: 0 0 56%;
   padding: 64px;
@@ -303,13 +303,13 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 .panel-brand-base {
   position: absolute; inset: 0; z-index: -3;
   background:
-    radial-gradient(ellipse 70% 55% at 100% 100%, rgba(0,136,240,.55) 0%, transparent 70%),
-    linear-gradient(160deg, var(--navy-dark) 0%, var(--navy) 46%, #0A3D87 82%, #0A57B8 120%);
+    radial-gradient(ellipse 70% 55% at 100% 100%, rgba(111,208,255,.40) 0%, transparent 70%),
+    linear-gradient(160deg, #0058C4 0%, var(--blue) 50%, #0079E6 100%);
 }
 .panel-brand-glow {
   position: absolute; z-index: -2; pointer-events: none;
   width: 760px; height: 760px; left: -260px; top: -300px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,136,240,.20) 0%, transparent 62%);
+  background: radial-gradient(circle, rgba(146,203,252,.22) 0%, transparent 62%);
 }
 .panel-brand-dotgrid {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -347,7 +347,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
 /* ── Brand panel content ─────────── */
 .kicker {
   display: inline-flex; align-items: center; gap: 8px;
-  font-size: .8rem; font-weight: 600; color: var(--cyan-lt);
+  font-size: .8rem; font-weight: 600; color: #fff;
   margin-bottom: 20px;
 }
 .kicker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px rgba(111,208,255,.18), 0 0 10px rgba(111,208,255,.8); flex-shrink: 0; }
@@ -371,7 +371,7 @@ a.app-menu-option:hover { background: var(--bg-tint); }
   line-height: 1.25; letter-spacing: -.02em; margin-bottom: 16px;
 }
 
-.tagline-accent { color: var(--cyan-lt); }
+.tagline-accent { color: #fff; }
 .lede { font-size: .89rem; color: var(--cyan-pale); line-height: 1.75; max-width: 420px; }
 
 /* ── Sign-in content ─────────── */

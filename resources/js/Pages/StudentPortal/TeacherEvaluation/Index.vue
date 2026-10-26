@@ -26,7 +26,7 @@ const CHIP = {
       <template v-if="period">
         <header>
           <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Teacher Evaluation</p>
-          <h1 class="mt-1 text-2xl font-semibold text-slate-900">{{ period.name }}</h1>
+          <h1 class="mt-1 font-heading text-2xl font-semibold text-indigo-900">{{ period.name }}</h1>
           <p v-if="period.opens_on" class="mt-1 text-sm text-slate-500">
             Scheduled {{ fmt(period.opens_on) }}<span v-if="period.closes_on"> – {{ fmt(period.closes_on) }}</span>
           </p>

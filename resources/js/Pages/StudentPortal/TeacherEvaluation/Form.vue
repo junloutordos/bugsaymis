@@ -128,7 +128,7 @@ async function submit() {
 
       <div>
         <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">{{ period.name }}</p>
-        <h1 class="mt-1 text-2xl font-semibold text-slate-900">{{ task.teacher }}</h1>
+        <h1 class="mt-1 font-heading text-2xl font-semibold text-indigo-900">{{ task.teacher }}</h1>
         <p class="text-sm text-slate-500">{{ task.subject }}</p>
       </div>
 
