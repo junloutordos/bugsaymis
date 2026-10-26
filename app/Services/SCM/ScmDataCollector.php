@@ -184,6 +184,7 @@ class ScmDataCollector
             'reasons' => $reasons,
             'adjustments' => $adjustments,
             'character_overrides' => $characterOverrides,
+            'character_trait_overrides' => $this->overrides->characterTraitOverrides($schoolYear->id, $packet->quarter, array_column($students, 'id')),
         ];
     }
 

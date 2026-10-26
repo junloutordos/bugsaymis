@@ -361,7 +361,8 @@ class ScmDocumentTables
                     $adjusted = ! empty($r['traits'][$t['code']]['cells'][$i]['override']);
                     $row[$t['code'].($i + 1)] = $rating.($adjusted && $rating !== null ? '*' : '');
                 }
-                $row["{$t['code']}_mode"] = $r['traits'][$t['code']]['mode'];
+                $mode = $r['traits'][$t['code']]['mode'];
+                $row["{$t['code']}_mode"] = $mode.(! empty($r['traits'][$t['code']]['override']) && $mode !== null ? '*' : '');
             }
 
             return $row;
@@ -373,6 +374,12 @@ class ScmDocumentTables
             foreach ($r['cell_adjustments'] ?? [] as $a) {
                 $was = $a['teacher'] === null ? 'no rating from the teacher' : "the teacher rated {$a['teacher']}";
                 $notes[] = "* {$r['name']}, trait {$a['trait']} — {$a['by']}: {$was}; set by the adviser to {$a['rating']}: {$a['reason']}";
+            }
+        }
+        foreach (array_merge($doc['males'], $doc['females']) as $r) {
+            foreach ($r['trait_adjustments'] ?? [] as $a) {
+                $was = $a['computed'] === null ? 'no computed mode' : "computed mode {$a['computed']}";
+                $notes[] = "* {$r['name']}, trait {$a['trait']} mode — {$was}; set by the adviser to {$a['rating']}: {$a['reason']}";
             }
         }
         $notes[] = "Each trait's mode is the most frequent rating of at least {$min} subject teachers (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";

@@ -91,9 +91,13 @@ class ScmPacketService
         // Cell-level Character Rating overrides (teacher cells the adviser changed or filled) join the Adjustments list.
         $adjustments = $data['adjustments'];
         $adjustments['character_cells'] = [];
+        $adjustments['character_traits'] = [];
         foreach (array_merge($documents['character_rating']['males'], $documents['character_rating']['females']) as $row) {
             foreach ($row['cell_adjustments'] as $a) {
                 $adjustments['character_cells'][] = $a + ['student_id' => $row['student_id'], 'name' => $row['name']];
+            }
+            foreach ($row['trait_adjustments'] as $a) {
+                $adjustments['character_traits'][] = $a + ['student_id' => $row['student_id'], 'name' => $row['name']];
             }
         }
 

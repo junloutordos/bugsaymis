@@ -6,6 +6,7 @@ use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\HomeroomAttendance\AttendanceSetting;
 use App\Models\SCM\ScmAttendanceOverride;
 use App\Models\SCM\ScmCharacterCellOverride;
+use App\Models\SCM\ScmCharacterTraitOverride;
 use App\Models\SCM\ScmCharacterOverride;
 use App\Models\SCM\ScmManualCase;
 use App\Models\SCM\ScmPacket;
@@ -266,6 +267,52 @@ class ScmOverrideService
         }
 
         return $out;
+    }
+
+    /** @param list<int> $studentIds @return array<int,array<string,array{rating:string,reason:string}>> student → trait → the adviser's Mode */
+    public function characterTraitOverrides(int $schoolYearId, int $quarter, array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach (ScmCharacterTraitOverride::where('school_year_id', $schoolYearId)->where('quarter', $quarter)
+            ->whereIn('student_id', $studentIds)->get() as $o) {
+            $out[(int) $o->student_id][$o->trait] = ['rating' => $o->rating, 'reason' => $o->reason];
+        }
+
+        return $out;
+    }
+
+    /** The adviser sets (or removes, with a null rating) the Mode of ONE trait for a scholar. Reason required. */
+    public function saveCharacterTrait(ScmPacket $p, int $studentId, string $trait, ?string $rating, ?string $reason, int $userId): void
+    {
+        if (! in_array($studentId, $this->rosterIds($p), true)) {
+            throw ValidationException::withMessages(['student_id' => 'That student is not on this section\'s roster.']);
+        }
+        if (! in_array($trait, array_column(BehaviorDocuments::TRAITS, 'code'), true)) {
+            throw ValidationException::withMessages(['trait' => 'Unknown trait.']);
+        }
+        if ($rating !== null && ! in_array($rating, self::CHARACTER_RATINGS, true)) {
+            throw ValidationException::withMessages(['rating' => 'The mode must be E, VG or NI.']);
+        }
+        $reason = trim((string) $reason);
+        if ($rating !== null && $reason === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason for the change is required.']);
+        }
+
+        DB::transaction(function () use ($p, $studentId, $trait, $rating, $reason, $userId) {
+            $key = ['school_year_id' => $p->school_year_id, 'quarter' => $p->quarter, 'student_id' => $studentId, 'trait' => $trait];
+            $rating === null
+                ? ScmCharacterTraitOverride::where($key)->delete()
+                : ScmCharacterTraitOverride::updateOrCreate($key, ['rating' => $rating, 'reason' => $reason, 'updated_by' => $userId]);
+            AuditLogger::log([
+                'user_id' => $userId, 'action' => 'scm.adjustments.character_trait',
+                'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
+                'new_values' => ['student_id' => $studentId, 'trait' => $trait, 'rating' => $rating, 'reason' => $reason],
+            ]);
+        });
     }
 
     /** @param ?string $rating null resets the student to the computed overall rating */

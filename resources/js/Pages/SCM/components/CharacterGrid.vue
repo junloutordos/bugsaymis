@@ -42,6 +42,7 @@ async function remindTeachers() {
 }
 const isTeacher = (sid, code) => sources[sid]?.[code] === 'teachers'
 const summaries = reactive({})    // student -> { traits: { A: mode, … } } — the mode of each trait's ratings
+const traitMeta = reactive({})    // student -> trait -> { override, computed } — the adviser's own Mode, if any
 const state = reactive({})
 const timers = {}
 const error = reactive({ message: '' })
@@ -54,6 +55,7 @@ function load() {
     byLabel[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].by ?? []]))
     cellMeta[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].cells ?? []]))
     summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])) }
+    traitMeta[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, { override: r.traits[t.code].override ?? null, computed: r.traits[t.code].computed_mode ?? null }]))
   }
 }
 load()
@@ -79,6 +81,7 @@ async function save(sid) {
       ratings: Object.fromEntries(Object.entries(grid[sid]).filter(([code]) => !isTeacher(sid, code))),
     })
     summaries[sid] = { traits: Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, v.mode])) }
+    traitMeta[sid] = Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, { override: v.override ?? null, computed: v.computed_mode ?? null }]))
     state[sid] = 'saved'
     error.message = ''
   } catch (e) {
@@ -141,6 +144,37 @@ async function saveCell(remove = false) {
   } finally {
     cd.busy = false
   }
+}
+// ---- Mode override: the adviser sets the Mode (E / VG / NI) of one trait directly ----------------
+const md = reactive({ open: false, sid: null, name: '', code: '', traitName: '', computed: null, had: false, rating: 'VG', reason: '', busy: false, error: '' })
+function openMode(p, t) {
+  if (!props.overridable) return
+  const m = traitMeta[p.student_id]?.[t.code]
+  Object.assign(md, {
+    open: true, sid: p.student_id, name: p.name, code: t.code, traitName: t.name, computed: m?.computed ?? null,
+    had: !!m?.override, rating: m?.override?.rating ?? m?.computed ?? 'VG', reason: m?.override?.reason ?? '', busy: false, error: '',
+  })
+}
+async function saveMode(remove = false) {
+  md.busy = true
+  md.error = ''
+  try {
+    await axios.put(route('scm.packets.ratings.trait', props.packetId), {
+      student_id: md.sid, trait: md.code, rating: remove ? null : md.rating, reason: remove ? null : md.reason,
+    })
+    md.open = false
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    const errs = e.response?.data?.errors
+    md.error = errs ? Object.values(errs).flat()[0] : e.response?.data?.message || 'Could not save the change.'
+  } finally {
+    md.busy = false
+  }
+}
+const modeTitle = (sid, code) => {
+  const o = traitMeta[sid]?.[code]
+  if (o?.override) return `Computed mode: ${o.computed ?? 'none'}; adviser set ${o.override.rating}: ${o.override.reason}`
+  return props.overridable ? 'Click to set the mode yourself' : ''
 }
 const cellTitle = (sid, code, i) => {
   const m = cellMeta[sid]?.[code]?.[i]
@@ -217,8 +251,15 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
                     @click="isTeacher(p.student_id, t.code) ? openCell(p, t, i - 1) : cycle(p.student_id, t.code, i - 1)">{{ grid[p.student_id][t.code][i - 1] || '·' }}<span v-if="cellMeta[p.student_id][t.code][i - 1]?.override" class="text-amber-600">*</span></button>
                 </td>
               </template>
-              <td v-for="(t, k) in doc.traits" :key="t.code" class="px-2 text-center font-semibold text-slate-700" :class="k === 0 ? 'border-l border-slate-200' : ''">
-                {{ summaries[p.student_id].traits[t.code] || '' }}
+              <td v-for="(t, k) in doc.traits" :key="t.code" class="px-1 text-center font-semibold text-slate-700" :class="k === 0 ? 'border-l border-slate-200' : ''">
+                <button
+                  class="min-w-[2rem] rounded px-1.5 py-0.5"
+                  :class="[cellClass[summaries[p.student_id].traits[t.code]] || 'text-slate-300',
+                    traitMeta[p.student_id][t.code].override ? 'ring-2 ring-amber-400' : (overridable ? 'ring-1 ring-slate-200 hover:ring-indigo-400' : ''),
+                    overridable ? 'cursor-pointer' : 'cursor-default']"
+                  :title="modeTitle(p.student_id, t.code)"
+                  :disabled="!overridable"
+                  @click="openMode(p, t)">{{ summaries[p.student_id].traits[t.code] || '—' }}<span v-if="traitMeta[p.student_id][t.code].override" class="text-amber-600">*</span></button>
                 <span v-if="extras[p.student_id][t.code]" class="block text-[11px] font-normal text-slate-400" :title="`${extras[p.student_id][t.code]} more teacher(s) counted in the mode`">+{{ extras[p.student_id][t.code] }}</span>
               </td>
               <td class="px-2 text-right">
@@ -231,7 +272,35 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
       </table>
     </div>
     <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. Each trait's mode is its most frequent rating (ties resolve E, then VG, then NI).
-      Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who). The adviser can change one, or fill a blank on a teacher's behalf, with a reason; the teacher's own rating is never altered and a changed cell is outlined in amber with an asterisk. Manual cells are only used for traits no teacher has rated.</p>
+      Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who). The adviser can change one, or fill a blank on a teacher's behalf, with a reason; the teacher's own rating is never altered and a changed cell is outlined in amber with an asterisk. Manual cells are only used for traits no teacher has rated.
+      Each Mode cell holds one value; the adviser can click it to set the mode directly, with a reason (amber ring and asterisk). The Overall follows the modes shown.</p>
+
+    <div v-if="md.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="md.open = false">
+      <div class="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">
+        <h3 class="text-sm font-semibold text-slate-800">Set the mode — {{ md.name }}</h3>
+        <p class="text-xs text-slate-500">Trait {{ md.code }} · {{ md.traitName }}. Computed mode: <strong>{{ md.computed ?? 'none' }}</strong>. Your value replaces it in this packet and in the Overall; the teachers' cells are not changed. It is marked with an asterisk and listed under Adjustments.</p>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-600">Mode</label>
+          <div class="flex gap-4 text-sm">
+            <label v-for="r in ['E', 'VG', 'NI']" :key="r" class="flex items-center gap-1.5"><input v-model="md.rating" type="radio" :value="r" /> {{ r }}</label>
+          </div>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-medium text-slate-600">Reason <span class="text-red-500">*</span></label>
+          <textarea v-model="md.reason" rows="3" maxlength="500" class="app-input"></textarea>
+        </div>
+        <p v-if="md.error" class="text-xs text-red-600">{{ md.error }}</p>
+        <div class="flex items-center justify-between pt-1">
+          <button v-if="md.had" type="button" class="text-sm text-red-600 hover:underline" :disabled="md.busy" @click="saveMode(true)">Remove change</button>
+          <span v-else></span>
+          <div class="flex gap-2">
+            <button type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" @click="md.open = false">Cancel</button>
+            <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              :disabled="md.busy || !md.reason.trim()" @click="saveMode(false)">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div v-if="cd.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="cd.open = false">
       <div class="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">

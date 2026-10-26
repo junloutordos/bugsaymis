@@ -95,6 +95,7 @@ class BehaviorDocuments
             $complete = true;
             $sourced = false;
             $cellAdjustments = [];
+            $traitAdjustments = [];
             foreach (self::TRAITS as $t) {
                 $code = $t['code'];
                 $fromTeachers = array_values($teacher['ratings'][$s['id']][$code] ?? []);
@@ -113,14 +114,24 @@ class BehaviorDocuments
                                 'rating' => $cell['override']['rating'], 'reason' => $cell['override']['reason']];
                         }
                     }
-                    $complete = $complete && count($fromTeachers) >= $minRaters;
+                    $traitComplete = count($fromTeachers) >= $minRaters;
                 } else {
                     $cells = array_pad(array_slice($ratings[$s['id']][$code] ?? [], 0, 7), 7, null);
                     $summary = $this->c->characterTraitSummary(array_values(array_filter($cells)));
                     $byTrait[$code] = ['ratings' => $cells, 'source' => 'manual', 'raters' => count(array_filter($cells)), 'extra' => 0, 'by' => []] + $summary;
-                    $complete = $complete && count(array_filter($cells)) === 7;
+                    $traitComplete = count(array_filter($cells)) === 7;
                 }
-                $modes[] = $summary['mode'];
+                // The adviser's own Mode for this trait wins over the computed one. It also settles completeness:
+                // the adviser has taken responsibility for the trait, so it no longer waits for more raters.
+                $byTrait[$code]['computed_mode'] = $summary['mode'];
+                $traitOverride = $data['character_trait_overrides'][$s['id']][$code] ?? null;
+                $byTrait[$code]['override'] = $traitOverride ? ['rating' => $traitOverride['rating'], 'reason' => $traitOverride['reason']] : null;
+                if ($traitOverride) {
+                    $byTrait[$code]['mode'] = $traitOverride['rating'];
+                    $traitAdjustments[] = ['trait' => $code, 'computed' => $summary['mode'], 'rating' => $traitOverride['rating'], 'reason' => $traitOverride['reason']];
+                }
+                $complete = $complete && ($traitComplete || $traitOverride !== null);
+                $modes[] = $byTrait[$code]['mode'];
             }
             // The adviser's overall rating (e.g. per a DO memo) replaces the computed mode; the E/VG/NI counts stay as computed.
             $override = $data['character_overrides'][$s['id']] ?? null;
@@ -133,6 +144,7 @@ class BehaviorDocuments
                 'traits' => $byTrait, 'summary' => $overall, 'complete' => $complete,
                 'override' => $override ? ['rating' => $override['rating'], 'memo_ref' => $override['memo_ref'], 'reason' => $override['reason']] : null,
                 'cell_adjustments' => $cellAdjustments,
+                'trait_adjustments' => $traitAdjustments,
                 'source' => $sourced ? 'teachers' : 'manual',
                 'raters' => (int) ($teacher['raters'][$s['id']] ?? 0),
             ];

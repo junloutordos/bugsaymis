@@ -65,6 +65,7 @@ class CharacterRatingController extends Controller
         $row = $this->behavior->characterRating([
             'students' => [['id' => $data['student_id'], 'sex' => 'M', 'name' => '']],
             'character_overrides' => $this->overrides->characterOverrides($packet->school_year_id, $packet->quarter, [(int) $data['student_id']]),
+            'character_trait_overrides' => $this->overrides->characterTraitOverrides($packet->school_year_id, $packet->quarter, [(int) $data['student_id']]),
         ], $map, $teacher)['males'][0];
 
         return response()->json(['ok' => true, 'traits' => $row['traits'], 'summary' => $row['summary'], 'complete' => $row['complete']]);
@@ -107,6 +108,26 @@ class CharacterRatingController extends Controller
         ]);
 
         $this->overrides->saveCharacterCell($packet, (int) $data['student_id'], $data['trait'], $data['slot'], $data['rating'], $data['reason'] ?? null, $request->user()->id);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * The adviser sets (or, with a null rating, removes) the Mode of one trait A–G for a scholar. The teachers' cells
+     * stay as they are; the Overall and its counts follow the effective trait modes. A reason is required.
+     */
+    public function trait(Request $request, ScmPacket $packet)
+    {
+        abort_unless($this->access->canOverrideSection($request->user(), $packet->section_id, $packet->school_year_id), 403);
+        abort_if($packet->isFrozen(), 422, 'This packet is frozen and can no longer be adjusted.');
+        $data = $request->validate([
+            'student_id' => ['required', 'integer'],
+            'trait' => ['required', 'string', 'size:1'],
+            'rating' => ['present', 'nullable', Rule::in(ScmOverrideService::CHARACTER_RATINGS)],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->overrides->saveCharacterTrait($packet, (int) $data['student_id'], $data['trait'], $data['rating'], $data['reason'] ?? null, $request->user()->id);
 
         return response()->json(['ok' => true]);
     }
