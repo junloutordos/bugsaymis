@@ -49,7 +49,8 @@ S3 bucket:     crcmis-mis-storage (ap-southeast-1, Block Public Access ON)
 - Two separate `queue:work redis` processes managed by `supervisord-worker.conf`, each `numprocs=1`:
   - `queue-worker-default` — fast, single-unit jobs (`--queue=default`, 120s timeout)
   - `queue-worker-bulk` — jobs that loop over many recipients/records (`--queue=bulk`, 700s timeout)
-- **Tag any new job that loops over many recipients/records with `->onQueue('bulk')` in its constructor** (call `$this->onQueue('bulk')`), or it lands on `default` and can head-of-line-block fast jobs (bell notifications, etc.) behind it. Existing bulk jobs: `ProcessIssuanceRelease`, `NotifyAddedIssuanceRecipients`, `ResendIssuanceEmails`, `ProcessCoaIssue`, `NotifyAnnouncementJob`, `NotifyOedIssuanceUpload`, `ProcessBiometricImport`, `GenerateActivityCertificates`, `SendActivityEvaluationLinks`.
+- **Tag any new job that loops over many recipients/records with `->onQueue('bulk')` in its constructor** (call `$this->onQueue('bulk')`), or it lands on `default` and can head-of-line-block fast jobs (bell notifications, etc.) behind it. Existing bulk jobs: `ProcessIssuanceRelease`, `NotifyAddedIssuanceRecipients`, `ResendIssuanceEmails`, `ProcessCoaIssue`, `NotifyAnnouncementJob`, `NotifyOedIssuanceUpload`, `ProcessBiometricImport`, `GenerateActivityCertificates`, `SendActivityEvaluationLinks`, `NotifyWatApprovedStudentsJob`, `NotifyScmGradesReleasedJob`.
+- **Every queued job/mailable must be claimed by a module in `config/atlas-modules.php` (`job_classes`: trailing `\` = namespace, `*` = wildcard, else exact class)** — the Module Monitor attributes `failed_jobs` by job class, not by queue (prod only has `default` + `bulk`). `AtlasModuleRegistryTest` fails if a class in `app/Jobs` belongs to no module, or if a registry route/table/column/dependency goes stale (routes must be linkable with no parameters). In the registry check integrations with `config_key`/`config()`, never `env()` — prod runs `config:cache`.
 - **Any endpoint that loops over many participants/recipients doing PDF/S3/SMTP work per iteration must dispatch a queued job, not run synchronously** — it will exceed the 120s `fastcgi_read_timeout`/`max_execution_time` and Gateway Timeout with no flash message, even though the work finishes server-side. Follow the `ProcessIssuanceRelease`/`GenerateActivityCertificates` pattern: primitive IDs (not models), single `tries`, timeout under `REDIS_QUEUE_RETRY_AFTER` (900s), `failed()` handler, notify the requester via `NotificationService::notifyUser()` on completion.
 - **ECS exec is NOT enabled on the worker task** (`enableExecuteCommand: false`) — can't shell into it directly. Debug indirectly via Redis (`Redis::llen('queues:default')` / `'queues:bulk'`) or DB (`failed_jobs`, `notifications`) from the web container instead.
 - **CloudWatch `/ecs/crcmis` log streams (`app/nginx/<task-id>`) are nginx access logs only** — no PHP/Laravel exceptions or `\Log::`/`logger()` calls surface there. For real app-level errors, reproduce directly via `artisan tinker` inside an ECS-exec session on the web container.
@@ -65,11 +66,15 @@ Google Drive credentials are in **AWS Secrets Manager** (`crcmis/google-drive-cr
 Push to `main` → GitHub Actions builds Docker image → pushes to ECR → ECS rolls out new tasks automatically. Migration runs automatically on container start via `docker-entrypoint.sh`.
 
 ```bash
-# Typical deploy flow
-git add <files>
+# Typical deploy flow (dev branch is currently `devoct2026`; `main` is checked out in the worktree /private/tmp/release-main-4,
+# so merge THERE — `git checkout main` fails in the primary checkout)
+git add <files>                      # by name; never -A / .
 git commit -m "feat/fix: description"
-git checkout main && git merge junlou && git push origin main && git checkout junlou
+git -C /private/tmp/release-main-4 fetch origin && git -C /private/tmp/release-main-4 merge --no-ff --no-edit devoct2026
+# release commit on main: composer.json version + database/migrations/<ts>_seed_app_version_X_Y_Z.php (+ AppVersionsCurrentEntryTest)
+git -C /private/tmp/release-main-4 push origin main    # = production deploy (~20 min); CI computes the tag from composer.json
 ```
+Version scheme: `2.xx.yyy` — xx = previous xx + number of new features; yyy = previous yyy + fixes + improvements. The `main` post-commit hook prints a harmless `version.json` error (no stray commit). Docker: Node exists only in the build stage; the runtime image has no Node.
 
 ### Running Artisan in Dev
 ```bash
@@ -159,6 +164,12 @@ $user->hasAnyRole(['Administrator', 'AUH', 'CID Chief'])
 $user->isSuperAdmin()   // Administrator role bypasses all permission checks
 ```
 Permission string pattern: `module.submodule.action`
+
+### RBAC conventions (multi-role) — Oct 2026
+- **Never** gate UI/logic on role names or negative role checks (`role !== 'Staff'`): users hold several roles at once. Use permissions / the server-computed `can` prop (`App\Support\Rbac\RequestAccess`) and `usePermissions()` in Vue.
+- Active employees get the self-service baseline (`config/rbac.php` `self_service`) regardless of roles; approver roles are additive and must never remove the ability to file/see own requests. Nobody approves their own request (`no-self-approval` middleware); a chief's own DC stage escalates to OCD.
+- Change a user's roles **only** through `App\Services\Rbac\RoleAssignmentService` (guards, audit, legacy `role_id` mirror). Read roles from the `role_user` pivot (`havingRole`/`havingRoleId`), never `FIND_IN_SET(role_id)`.
+- Role/permission admin lives at `/admin/access` (People, Roles, Roles × Permissions matrix, Simulator, Audit). Don't re-add separate Roles/Assign pages.
 
 ### Eloquent Patterns
 ```php
