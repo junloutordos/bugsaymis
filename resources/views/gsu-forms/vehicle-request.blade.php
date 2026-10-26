@@ -93,5 +93,9 @@
 
 @include('gsu-forms._footer', ['footer' => $footer, 'reference' => 'Vehicle Permit No. ' . $no, 'mt' => 0])
 
+{{-- Page 2: the driver's trip ticket (the verification footer above already covers this document) --}}
+<pagebreak />
+@include('gsu-forms._trip-ticket')
+
 </body>
 </html>
