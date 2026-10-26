@@ -5,12 +5,13 @@
 
       <AppPageHeader title="Request for Services" subtitle="Manage reproduction, security, and janitorial service requests">
         <template #actions>
-          <AppButton @click="handleNewRequest">+ New Request</AppButton>
+          <AppButton v-if="can.file" @click="handleNewRequest">+ New Request</AppButton>
         </template>
       </AppPageHeader>
 
       <!-- Filters -->
       <AppFilterBar>
+        <RequestScopeToggle :model-value="scope" :can-view-all="!!can.viewAll" @update:model-value="changeScope" />
         <input v-model="searchQuery" type="text" placeholder="Search requests…"
                @keydown.enter.prevent="applyFilters"
                class="app-input sm:w-72 placeholder-slate-400" />
@@ -22,12 +23,12 @@
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="filteredRequests.length === 0" :skeleton-cols="hasAnyRole('Administrator', 'GSU Head', 'DivisionChief') ? 8 : 7">
+      <AppTable :is-empty="filteredRequests.length === 0" :skeleton-cols="showRequester ? 8 : 7">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Service</th>
-            <th v-if="hasAnyRole('Administrator', 'GSU Head', 'DivisionChief')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
+            <th v-if="showRequester" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date Needed</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Time Needed</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Purpose(s)</th>
@@ -42,7 +43,7 @@
             {{ r.service_type }}
             <div v-if="r.service_type==='Reproduction'" class="text-xs text-slate-500">{{ r.copies }} copies × {{ r.sheets_per_set }} sheets</div>
           </td>
-          <td v-if="hasAnyRole('Administrator', 'GSU Head', 'DivisionChief')" class="px-4 py-3 text-sm text-slate-700">{{ r.requester?.name ?? '—' }}</td>
+          <td v-if="showRequester" class="px-4 py-3 text-sm text-slate-700">{{ r.requester?.name ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ r.date_needed }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ r.time_needed || '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ r.purposes || '—' }}</td>
@@ -51,16 +52,16 @@
           </td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-1.5">
-              <AppIconButton v-if="r.status === 'Pending' && roleNames.some(rn => rn !== 'Staff')" label="Edit request" size="sm" @click.prevent="openEdit(r)">
+              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Edit request" size="sm" @click.prevent="openEdit(r)">
                 <PencilSquareIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton v-if="r.status === 'Pending' && roleNames.some(rn => rn !== 'Staff')" label="Delete request" variant="danger" size="sm" @click.prevent="remove(r.id)">
+              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Delete request" variant="danger" size="sm" @click.prevent="remove(r.id)">
                 <TrashIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton v-if="r.status === 'Pending' && hasRole('DivisionChief')" label="Approve request" variant="success" size="sm" @click.prevent="approveRequest(r)">
+              <AppIconButton v-if="r.status === 'Pending' && can.approveDc && !isOwn(r)" label="Approve request" variant="success" size="sm" @click.prevent="approveRequest(r)">
                 <CheckIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton v-if="r.status === 'Pending' && hasRole('DivisionChief')" label="Decline request" variant="danger" size="sm" @click.prevent="declineRequest(r)">
+              <AppIconButton v-if="r.status === 'Pending' && can.approveDc && !isOwn(r)" label="Decline request" variant="danger" size="sm" @click.prevent="declineRequest(r)">
                 <XMarkIcon class="w-4 h-4" />
               </AppIconButton>
               <AppButton v-if="r.status === 'Approved' && r.requestor_id === page.props.auth.user.id" size="sm" variant="success" @click.prevent="openCsmModal(r)">Confirm &amp; Rate</AppButton>
@@ -77,7 +78,7 @@
               <div class="min-w-0">
                 <p class="text-xs text-slate-500">Request #{{ r.id }}</p>
                 <p class="text-sm font-semibold text-slate-800 mt-0.5">{{ r.service_type ?? '—' }}</p>
-                <p v-if="hasAnyRole('Administrator', 'GSU Head', 'DivisionChief')" class="text-xs text-slate-600 mt-1">Requestor: {{ r.requester?.name ?? '—' }}</p>
+                <p v-if="showRequester" class="text-xs text-slate-600 mt-1">Requestor: {{ r.requester?.name ?? '—' }}</p>
               </div>
               <div class="shrink-0 text-right text-xs text-slate-600">
                 <div>{{ r.date_needed ?? '—' }}</div>
@@ -91,10 +92,10 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <AppIconButton v-if="r.status === 'Pending' && roleNames.some(rn => rn !== 'Staff')" label="Edit request" size="sm" @click.prevent="openEdit(r)">
+              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Edit request" size="sm" @click.prevent="openEdit(r)">
                 <PencilSquareIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton v-if="r.status === 'Pending' && roleNames.some(rn => rn !== 'Staff')" label="Delete request" variant="danger" size="sm" @click.prevent="remove(r.id)">
+              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Delete request" variant="danger" size="sm" @click.prevent="remove(r.id)">
                 <TrashIcon class="w-4 h-4" />
               </AppIconButton>
               <AppButton v-if="canPrint(r)" as="a" :href="route('service-requests.print', r.id)" target="_blank" variant="secondary" size="sm" title="Print">
@@ -221,12 +222,14 @@ import { useSubmit } from "@/Composables/useSubmit";
 import CsmForm from '@/Components/CsmForm.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import RequestScopeToggle from '@/Components/Requests/RequestScopeToggle.vue'
 
 const props = defineProps({
   requests:        Object,
   filters:         { type: Object, default: () => ({}) },
   isDivisionChief: { type: Boolean, default: false },
   canViewAll:      { type: Boolean, default: false },
+  can:             { type: Object,  default: () => ({}) },
   hasPin:          { type: Boolean, default: false },
   signatureUri:    { type: String,  default: null },
 });
@@ -259,6 +262,7 @@ const searchQuery = ref(props.filters?.search ?? '')
 const isLoading = ref(false)
 
 const buildParams = (pageNum = undefined) => ({
+  scope: props.can?.viewAll ? scope.value : undefined,
   search: searchQuery.value || undefined,
   per_page: props.filters?.per_page || undefined,
   page: pageNum || undefined,
@@ -277,7 +281,7 @@ function applyFilters() {
 function clearFilters() {
   searchQuery.value = ''
   isLoading.value = true
-  router.get(route('service-requests.index'), {}, {
+  router.get(route('service-requests.index'), { scope: props.can?.viewAll ? scope.value : undefined }, {
     preserveState: true,
     replace: true,
     only: ['requests', 'filters'],
@@ -300,10 +304,16 @@ const filteredRequests = computed(() => props.requests?.data ?? [])
 const currentPage = computed(() => props.requests?.current_page ?? 1)
 const totalPages = computed(() => props.requests?.last_page ?? 1)
 
-const roleName = computed(() => page.props.auth?.user?.role?.name ?? '');
-const roleNames = computed(() => page.props.auth?.user?.roleNames ?? (roleName.value ? [roleName.value] : []));
-const hasRole = (role) => roleNames.value.includes(role);
-const hasAnyRole = (...roles) => roles.some(r => roleNames.value.includes(r));
+
+// Approver roles are additive: "My Requests" is always available. Approvers can
+// also switch to "All Requests". The server decides what each scope returns.
+const scope = ref(props.filters?.scope ?? 'mine')
+const showRequester = computed(() => !!props.can?.viewAll && scope.value === 'all')
+const isOwn = (r, key = 'requestor_id') => r?.[key] === page.props.auth?.user?.id
+function changeScope(next) {
+  scope.value = next
+  applyFilters()
+}
 
 const showModal = ref(false);
 const editingId = ref(null);

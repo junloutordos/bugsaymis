@@ -33,7 +33,11 @@ class WorkRequestController extends Controller
     public function __construct(
         private SnapshotService         $snapshots,
         private DigitalSignatureService $sigService,
-    ) {}
+    )
+    {
+        // Segregation of duties: nobody acts as approver on their own request.
+        $this->middleware('no-self-approval')->only(['approveByDivisionChief', 'approveInApp', 'declineInApp', 'approveByGSUHead', 'showGSUDeclineForm', 'submitGSUDecline', 'approveInAppGSU', 'declineInAppGSU', 'approveByFADChief', 'showFADDeclineForm', 'submitFADDecline', 'showDeclineForm', 'submitDecline', 'fadAction']);
+    }
     public function index(Request $request)
     {
         $divisions = Building::select('id', 'name')->get();
@@ -60,10 +64,10 @@ class WorkRequestController extends Controller
             'trackingLogs.user:id,name',
         ])->orderByDesc('created_at');
 
-        $canViewAll = $user->hasAnyRole(['Administrator', 'GSU Head', 'DivisionChief'])
-            || str_contains($user->position ?? '', 'FAD');
+        $canViewAll = \App\Support\Rbac\RequestAccess::canViewAll($user, 'work');
+        $scope      = $canViewAll && $request->input('scope') !== 'mine' ? 'all' : 'mine';
 
-        if (! $canViewAll) {
+        if ($scope === 'mine') {
             $query->where('requester_id', $user->id);
         }
 
@@ -96,7 +100,8 @@ class WorkRequestController extends Controller
             'users'           => $users,
             'skilledUsers'    => $skilledUsers,
             'workRequests'    => $workRequests,
-            'filters'         => ['search' => $search, 'per_page' => $perPage],
+            'filters'         => ['search' => $search, 'per_page' => $perPage, 'scope' => $scope],
+            'can'             => \App\Support\Rbac\RequestAccess::payload($user, 'work'),
             'isDivisionChief' => $isDivisionChief,
             'hasPendingCsm'   => $hasPendingCsm,
             'hasPin'          => ! empty($user->signature_pin),
@@ -138,6 +143,9 @@ class WorkRequestController extends Controller
         $dcId = $requester?->division_id
             ? Division::where('id', $requester->division_id)->value('division_chief_id')
             : null;
+        if ($dcId && $requester) {
+            $dcId = \App\Support\Rbac\RequestAccess::effectiveDivisionChiefId($requester, (int) $dcId) ?? $dcId;
+        }
         if ($dcId) {
             $data['division_chief_id'] = $dcId;
         }
@@ -201,7 +209,7 @@ class WorkRequestController extends Controller
         try {
             $gsuHeadRole2 = \App\Models\Role::where('name', 'GSU Head')->first();
             $gsuHeads = $gsuHeadRole2
-                ? User::whereRaw('FIND_IN_SET(?, role_id)', [$gsuHeadRole2->id])->get()
+                ? User::havingRoleId($gsuHeadRole2->id)->get()
                 : collect();
             foreach ($gsuHeads as $gsu) {
                 if ($gsu->email) {
@@ -246,7 +254,7 @@ class WorkRequestController extends Controller
         try {
             $gsuHeadRole3 = \App\Models\Role::where('name', 'GSU Head')->first();
             $gsuHeads = $gsuHeadRole3
-                ? User::whereRaw('FIND_IN_SET(?, role_id)', [$gsuHeadRole3->id])->get()
+                ? User::havingRoleId($gsuHeadRole3->id)->get()
                 : collect();
             foreach ($gsuHeads as $gsu) {
                 if ($gsu->email) {

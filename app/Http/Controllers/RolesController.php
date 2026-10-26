@@ -12,18 +12,6 @@ use Inertia\Inertia;
 class RolesController extends Controller
 {
     /**
-     * List all roles
-     */
-    public function index()
-    {
-        $roles = Role::select('id', 'name', 'created_at')->get();
-
-        return Inertia::render('Roles/Index', [
-            'roles' => $roles,
-        ]);
-    }
-
-    /**
      * Show a specific role
      */
     public function show($id)

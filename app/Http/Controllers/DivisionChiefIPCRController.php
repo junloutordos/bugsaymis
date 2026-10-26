@@ -125,7 +125,7 @@ class DivisionChiefIPCRController extends Controller
                 $divisionChiefRoleId = Role::where('name', 'DivisionChief')->value('id');
                 $dcIpcrs = EmployeeIPCR::with(['user.division', 'period'])
                     ->addSelect(['overall_average' => $avgSubquery])
-                    ->whereHas('user', fn($q) => $q->whereRaw('FIND_IN_SET(?, role_id)', [$divisionChiefRoleId])
+                    ->whereHas('user', fn($q) => $q->havingRoleId($divisionChiefRoleId)
                                                     ->where('id', '!=', $user->id))
                     ->orderBy('created_at', 'desc')
                     ->get();

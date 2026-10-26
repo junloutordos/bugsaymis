@@ -25,7 +25,11 @@ class ServiceRequestController extends Controller
     public function __construct(
         private SnapshotService         $snapshots,
         private DigitalSignatureService $sigService,
-    ) {}
+    )
+    {
+        // Segregation of duties: nobody acts as approver on their own request.
+        $this->middleware('no-self-approval')->only(['approveByDivisionChief', 'approveInApp', 'declineInApp', 'showDeclineForm', 'submitDecline', 'approveByFAD', 'showFadDeclineForm', 'submitFadDecline', 'approveByGSU', 'fadAction']);
+    }
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -34,10 +38,12 @@ class ServiceRequestController extends Controller
         // eager-load requester so frontend can display requester name
         $query = ServiceRequest::with('requester')->latest();
 
-        $canViewAll = $user->hasAnyRole(['Administrator', 'GSU Head', 'DivisionChief'])
-            || str_contains($user->position ?? '', 'FAD');
+        $canViewAll = \App\Support\Rbac\RequestAccess::canViewAll($user, 'service');
+        $scope      = $canViewAll && $request->input('scope') !== 'mine' ? 'all' : 'mine';
 
-        if (! $canViewAll) {
+        // Approver roles are additive: "mine" is always available and is the
+        // only scope for plain employees.
+        if ($scope === 'mine') {
             $query->where('requestor_id', $user->id);
         }
 
@@ -59,7 +65,8 @@ class ServiceRequestController extends Controller
             'requests'        => $requests,
             'isDivisionChief' => $isDivisionChief,
             'canViewAll'      => $canViewAll,
-            'filters'         => ['search' => $search, 'per_page' => $perPage],
+            'filters'         => ['search' => $search, 'per_page' => $perPage, 'scope' => $scope],
+            'can'             => \App\Support\Rbac\RequestAccess::payload($user, 'service'),
             'hasPin'          => ! empty($user->signature_pin),
             'signatureUri'    => $this->sigService->getSignatureDataUri($user),
         ]);
@@ -99,7 +106,7 @@ class ServiceRequestController extends Controller
         $chiefEmail = null;
         $chiefUser = null;
         if ($user && method_exists($user, 'division') && $user->division) {
-            $dc = $user->division->divisionchief;
+            $dc = \App\Support\Rbac\RequestAccess::escalateIfSelf($user, $user->division->divisionchief);
             if ($dc && $dc->email) {
                 $chiefEmail = $dc->email;
                 $chiefUser = $dc;
@@ -138,6 +145,8 @@ class ServiceRequestController extends Controller
 
     public function update(Request $request, ServiceRequest $serviceRequest)
     {
+        $this->authorizeOwnPending($request, $serviceRequest);
+
         $data = $request->validate([
             'service_type' => 'required|string',
             'copies' => 'nullable|integer|min:1',
@@ -159,8 +168,10 @@ class ServiceRequestController extends Controller
         return redirect()->route('service-requests.index')->with('success', 'Service request updated.');
     }
 
-    public function destroy(ServiceRequest $serviceRequest)
+    public function destroy(Request $request, ServiceRequest $serviceRequest)
     {
+        $this->authorizeOwnPending($request, $serviceRequest);
+
         $serviceRequest->delete();
         return redirect()->route('service-requests.index')->with('success', 'Service request deleted.');
     }
@@ -549,7 +560,7 @@ class ServiceRequestController extends Controller
 
         $requests = ServiceRequest::with('requester:id,name,division_id')
             ->where('status', 'Pending')
-            ->whereHas('requester', fn ($q) => $q->whereIn('division_id', $divisionIds))
+            ->tap(fn ($q) => \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($q, $user, $divisionIds))
             ->when($search, fn ($q) => $q->where(function ($inner) use ($search) {
                 $inner->where('service_type', 'like', "%{$search}%")
                       ->orWhere('purposes',   'like', "%{$search}%")
@@ -683,6 +694,21 @@ class ServiceRequestController extends Controller
         ], 'Request for Services ' . $no, 'RequestForServices_' . $no . '.pdf', 'A4');
     }
 
+    /**
+     * A requester may edit/delete their OWN request while it is still Pending.
+     * Administrators may do so for any request. (Previously unguarded server-side.)
+     */
+    protected function authorizeOwnPending(Request $request, ServiceRequest $serviceRequest): void
+    {
+        $user = $request->user();
+        if ($user->isSuperAdmin()) {
+            return;
+        }
+
+        abort_unless(\App\Support\Rbac\RequestAccess::isRequester($user, $serviceRequest), 403);
+        abort_unless($serviceRequest->status === 'Pending', 403, 'Only pending requests can be changed.');
+    }
+
     protected function resolveDivisionChiefId(ServiceRequest $serviceRequest)
     {
         $assigned = $serviceRequest->requester?->division?->division_chief_id ?? null;
@@ -690,6 +716,8 @@ class ServiceRequestController extends Controller
             $div = Division::where('division_name', $serviceRequest->unit)->first();
             if ($div && $div->division_chief_id) $assigned = $div->division_chief_id;
         }
-        return $assigned;
+        $requester = $serviceRequest->requester;
+
+        return $requester ? \App\Support\Rbac\RequestAccess::effectiveDivisionChiefId($requester, $assigned ? (int) $assigned : null) : $assigned;
     }
 }

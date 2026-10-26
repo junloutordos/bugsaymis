@@ -10,6 +10,7 @@ import AdminLayout from "@/Layouts/AdminLayout.vue";
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
+import RequestScopeToggle from '@/Components/Requests/RequestScopeToggle.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
@@ -22,14 +23,22 @@ const props = defineProps({
   facilities:   Array,
   misUsers:     Array,
   filters:      { type: Object, default: () => ({}) },
+  can:          { type: Object,  default: () => ({}) },
   hasPin:       { type: Boolean, default: false },
   signatureUri: { type: String,  default: null },
 });
 const page = usePage();
-const roleName = computed(() => page.props.auth?.user?.role?.name ?? '');
-const roleNames = computed(() => page.props.auth?.user?.roleNames ?? (roleName.value ? [roleName.value] : []));
-const hasRole = (role) => roleNames.value.includes(role);
-const hasAnyRole = (...roles) => roles.some(r => roleNames.value.includes(r));
+
+// Approver roles are additive: "My Requests" is always available. Approvers can
+// also switch to "All Requests". The server decides what each scope returns.
+const scope = ref(props.filters?.scope ?? 'mine')
+const scopeParam = () => (props.can?.viewAll ? scope.value : undefined)
+const isOwn = (r, key = 'requestor_id') => r?.[key] === page.props.auth?.user?.id
+function changeScope(next) {
+  scope.value = next
+  applyFilters()
+}
+const showRequester = computed(() => !!props.can?.viewAll && scope.value === 'all')
 
 const usersList = ref(props.misUsers || [])
 
@@ -37,6 +46,7 @@ const searchQuery = ref(props.filters?.search ?? '')
 const isLoading = ref(false)
 
 const buildParams = (pageNum = undefined) => ({
+  scope: scopeParam(),
   search: searchQuery.value || undefined,
   per_page: props.filters?.per_page || undefined,
   page: pageNum || undefined,
@@ -55,7 +65,7 @@ function applyFilters() {
 function clearFilters() {
   searchQuery.value = ''
   isLoading.value = true
-  router.get(route('facility-requests.index'), {}, {
+  router.get(route('facility-requests.index'), { scope: scopeParam() }, {
     preserveState: true,
     replace: true,
     only: ['requests', 'filters'],
@@ -78,7 +88,7 @@ const currentPage = computed(() => props.requests?.current_page ?? 1)
 const totalPages = computed(() => props.requests?.last_page ?? 1)
 
 // Column count varies with role — mirrors which columns are actually rendered below.
-const emptyColspan = computed(() => hasAnyRole('Staff','Faculty','GSU Head','Administrator','DivisionChief') ? 8 : 9)
+const emptyColspan = computed(() => showRequester ? 9 : 7)
 
 // ── Status badge color mapping (AppBadge color keywords) ─────────────────────
 function statusColor(status) {
@@ -509,7 +519,7 @@ const bookingsForDate = (dt) => {
 
       <AppPageHeader title="Facility Requests" subtitle="Manage facility and venue booking requests">
         <template #actions>
-          <AppButton v-if="!hasRole('GSU Head')" @click.prevent="handleNewRequest()">
+          <AppButton v-if="can.file" @click.prevent="handleNewRequest()">
             + New Request
           </AppButton>
           <AppButton variant="secondary" @click.prevent="openCalendar()">
@@ -520,6 +530,7 @@ const bookingsForDate = (dt) => {
 
       <!-- Search -->
       <AppFilterBar>
+        <RequestScopeToggle :model-value="scope" :can-view-all="!!can.viewAll" @update:model-value="changeScope" />
         <div class="relative flex-1 min-w-[180px] sm:w-72 sm:flex-none">
           <input
             v-model="searchQuery"
@@ -541,8 +552,8 @@ const bookingsForDate = (dt) => {
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
-            <th v-if="!hasAnyRole('Staff','Faculty','GSU Head','Administrator','DivisionChief')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Unit</th>
+            <th v-if="showRequester" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
+            <th v-if="showRequester" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Unit</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Activity</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date(s)</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Time(s)</th>
@@ -554,8 +565,8 @@ const bookingsForDate = (dt) => {
 
         <tr v-for="req in filteredRequests" :key="req.id" class="hover:bg-indigo-50/40">
           <td class="px-4 py-3 text-sm text-slate-700">{{ req.id }}</td>
-          <td v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-sm text-slate-700">{{ req.requester?.name ?? req.requestor ?? '—' }}</td>
-          <td v-if="!hasAnyRole('Staff','Faculty','GSU Head','Administrator','DivisionChief')" class="px-4 py-3 text-sm text-slate-700">{{ req.requester?.division?.division_name ?? req.unit ?? '—' }}</td>
+          <td v-if="showRequester" class="px-4 py-3 text-sm text-slate-700">{{ req.requester?.name ?? req.requestor ?? '—' }}</td>
+          <td v-if="showRequester" class="px-4 py-3 text-sm text-slate-700">{{ req.requester?.division?.division_name ?? req.unit ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ req.activity ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700 whitespace-nowrap">
             {{ req.date_start ? new Date(req.date_start).toLocaleDateString() : '—' }}
@@ -572,20 +583,20 @@ const bookingsForDate = (dt) => {
           </td>
           <td class="px-4 py-3 text-center">
             <div class="flex items-center gap-1.5 justify-center">
-              <AppIconButton v-if="hasRole('Administrator')" label="Edit facility request" @click.prevent="openModal(req)">
+              <AppIconButton v-if="can.administer" label="Edit facility request" @click.prevent="openModal(req)">
                 <PencilSquareIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton v-if="hasRole('Administrator')" label="Delete facility request" variant="danger" @click.prevent="destroy(req)">
+              <AppIconButton v-if="can.administer" label="Delete facility request" variant="danger" @click.prevent="destroy(req)">
                 <TrashIcon class="w-4 h-4" />
               </AppIconButton>
               <AppIconButton
-                v-if="(hasRole('Administrator') && (req.status === 'OCD Approved' || req.status === 'FAD Approved')) || (hasRole('GSU Head') && (req.status === 'OCD Approved' || req.status === 'FAD Approved'))"
+                v-if="(can.administer && (req.status === 'OCD Approved' || req.status === 'FAD Approved')) || (can.approveGsu && (req.status === 'OCD Approved' || req.status === 'FAD Approved'))"
                 label="Print facility request"
                 @click.prevent="openPrint(req)">
                 <PrinterIcon class="w-4 h-4" />
               </AppIconButton>
               <AppIconButton
-                v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)"
+                v-if="(isOwn(req) || can.approveGsu) && !['Declined','Cancelled'].includes(req.status)"
                 label="Cancel facility request"
                 variant="danger"
                 @click.prevent="cancelRequest(req)">
@@ -609,8 +620,8 @@ const bookingsForDate = (dt) => {
                 <p class="text-xs text-slate-500">Request #{{ req.id }}</p>
                 <p class="text-sm font-semibold text-slate-800 mt-0.5 truncate">{{ req.activity ?? '—' }}</p>
                 <p class="text-xs text-slate-600 mt-1">
-                  <span v-if="!hasAnyRole('Staff','Faculty')">{{ req.requester?.name ?? req.requestor ?? '—' }}</span>
-                  <span v-if="!hasAnyRole('Staff','Faculty','GSU Head','Administrator','DivisionChief')"> — {{ req.requester?.division?.division_name ?? req.unit ?? '—' }}</span>
+                  <span v-if="showRequester">{{ req.requester?.name ?? req.requestor ?? '—' }}</span>
+                  <span v-if="showRequester"> — {{ req.requester?.division?.division_name ?? req.unit ?? '—' }}</span>
                 </p>
               </div>
               <div class="shrink-0 text-right text-xs text-slate-600">
@@ -626,20 +637,20 @@ const bookingsForDate = (dt) => {
               </div>
             </div>
             <div class="mt-3 flex flex-wrap items-center gap-2">
-              <AppButton v-if="hasRole('Administrator')" size="sm" @click.prevent="openModal(req)">
+              <AppButton v-if="can.administer" size="sm" @click.prevent="openModal(req)">
                 <PencilSquareIcon class="w-3.5 h-3.5" /> Edit
               </AppButton>
-              <AppButton v-if="hasRole('Administrator')" size="sm" variant="danger" @click.prevent="destroy(req)">
+              <AppButton v-if="can.administer" size="sm" variant="danger" @click.prevent="destroy(req)">
                 <TrashIcon class="w-3.5 h-3.5" />
               </AppButton>
               <AppButton
-                v-if="(hasRole('Administrator') && (req.status === 'OCD Approved' || req.status === 'FAD Approved')) || (hasRole('GSU Head') && (req.status === 'OCD Approved' || req.status === 'FAD Approved'))"
+                v-if="(can.administer && (req.status === 'OCD Approved' || req.status === 'FAD Approved')) || (can.approveGsu && (req.status === 'OCD Approved' || req.status === 'FAD Approved'))"
                 size="sm" variant="secondary"
                 @click.prevent="openPrint(req)">
                 <PrinterIcon class="w-3.5 h-3.5" /> Print
               </AppButton>
               <AppButton
-                v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)"
+                v-if="(isOwn(req) || can.approveGsu) && !['Declined','Cancelled'].includes(req.status)"
                 size="sm" variant="danger"
                 @click.prevent="cancelRequest(req)">
                 <XCircleIcon class="w-3.5 h-3.5" /> Cancel

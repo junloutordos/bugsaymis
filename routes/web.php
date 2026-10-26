@@ -1292,7 +1292,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     // Roles & Divisions — was nested inside the users.view group above (wrong
     // permission inherited); split out so it's gated on its own permission.
     Route::middleware('permission:roles.assign')->group(function () {
-        Route::get('/users-roles', [RolesController::class, 'index'])->name('roles.index');
+        Route::redirect('/users-roles', '/admin/access?tab=roles')->name('roles.index');
         Route::post('users-roles', [RolesController::class, 'store'])->name('roles.store');
         Route::put('users-roles/{id}', [RolesController::class, 'update'])->name('roles.update');
         Route::delete('users-roles/{id}', [RolesController::class, 'destroy'])->name('roles.destroy');
@@ -1450,9 +1450,12 @@ Route::middleware(['auth', 'permission:roles.assign'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/roles',       fn () => Inertia::render('Admin/Roles/Index'))->name('roles');
+        // Access Control hub — replaces the separate Roles / Assign Roles / User Roles screens.
+        Route::get('/access', [\App\Http\Controllers\Admin\AccessControlController::class, 'index'])->name('access');
+        Route::redirect('/roles',        '/admin/access?tab=roles')->name('roles');
+        Route::redirect('/assign-roles', '/admin/access?tab=users')->name('assign-roles');
+        // Permission catalog (define/rename permission strings) stays a standalone developer-facing screen.
         Route::get('/permissions', fn () => Inertia::render('Admin/Roles/Permissions'))->name('permissions');
-        Route::get('/assign-roles',fn () => Inertia::render('Admin/Users/AssignRoles'))->name('assign-roles');
     });
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1481,6 +1484,12 @@ Route::middleware(['auth', 'permission:roles.assign'])
         Route::get('/users/{user}',                            [\App\Http\Controllers\Admin\UserRoleController::class, 'show'])->name('users.show');
         Route::put('/users/{user}/roles',                      [\App\Http\Controllers\Admin\UserRoleController::class, 'sync'])->name('users.roles.sync');
         Route::get('/roles-list',                              [\App\Http\Controllers\Admin\UserRoleController::class, 'rolesList'])->name('roles.list');
+        // Access Control hub data
+        Route::get('/matrix',                                  [\App\Http\Controllers\Admin\AccessControlController::class, 'matrix'])->name('matrix');
+        Route::put('/matrix',                                  [\App\Http\Controllers\Admin\AccessControlController::class, 'saveMatrix'])->name('matrix.save');
+        Route::post('/simulate',                               [\App\Http\Controllers\Admin\AccessControlController::class, 'simulate'])->name('simulate');
+        Route::get('/audit',                                   [\App\Http\Controllers\Admin\AccessControlController::class, 'audit'])->name('audit');
+        Route::post('/roles-preview',                          [\App\Http\Controllers\Admin\UserRoleController::class, 'preview'])->name('roles.preview');
     });
 // ─────────────────────────────────────────────────────────────────────────────
 

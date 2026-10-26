@@ -26,19 +26,23 @@ class FacilityRequestController extends Controller
     public function __construct(
         private SnapshotService         $snapshots,
         private DigitalSignatureService $sigService,
-    ) {}
+    )
+    {
+        // Segregation of duties: nobody acts as approver on their own request.
+        $this->middleware('no-self-approval')->only(['approveByDivisionChief', 'approveInApp', 'declineInApp', 'showDeclineForm', 'submitDecline', 'approveByGSU', 'showGsuDeclineForm', 'submitGsuDecline', 'approveByFAD', 'showFadDeclineForm', 'submitFadDecline', 'fadAction', 'ocdAction']);
+    }
 
     public function index(Request $request)
     {
         $user = $request->user();
-        $canViewAll = $user->hasAnyRole(['Administrator', 'GSU Head', 'DivisionChief', 'OCD'])
-            || str_contains($user->position ?? '', 'FAD');
+        $canViewAll = \App\Support\Rbac\RequestAccess::canViewAll($user, 'facility');
+        $scope      = $canViewAll && $request->input('scope') !== 'mine' ? 'all' : 'mine';
         $search = trim($request->input('search', ''));
         $perPage = min(max((int) $request->input('per_page', 15), 10), 100);
 
         $requestsQuery = FacilityRequest::latest();
 
-        if (! $canViewAll) {
+        if ($scope === 'mine') {
             $requestsQuery->where('requestor_id', $user->id);
         }
 
@@ -85,7 +89,8 @@ class FacilityRequestController extends Controller
             'requests'     => $requests,
             'facilities'   => $facilities,
             'misUsers'     => $misUsers,
-            'filters'      => ['search' => $search, 'per_page' => $perPage],
+            'filters'      => ['search' => $search, 'per_page' => $perPage, 'scope' => $scope],
+            'can'          => \App\Support\Rbac\RequestAccess::payload($user, 'facility'),
             'isDivisionChief' => $isDivisionChief,
             'hasPin'       => ! empty($user->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($user),
@@ -314,7 +319,7 @@ class FacilityRequestController extends Controller
         $chiefEmail = null;
         $chiefUser = null;
         if ($user && method_exists($user, 'division') && $user->division) {
-            $dc = $user->division->divisionchief;
+            $dc = \App\Support\Rbac\RequestAccess::escalateIfSelf($user, $user->division->divisionchief);
             if ($dc && $dc->email) {
                 $chiefEmail = $dc->email;
                 $chiefUser = $dc;
@@ -389,7 +394,7 @@ class FacilityRequestController extends Controller
      */
     public function approveByDivisionChief(Request $request, FacilityRequest $facilityRequest, $chief)
     {
-        $assignedChiefId = $facilityRequest->requester?->division?->division_chief_id ?? null;
+        $assignedChiefId = $this->assignedChiefId($facilityRequest);
         if ($assignedChiefId && (int) $assignedChiefId !== (int) $chief) {
             abort(403);
         }
@@ -449,7 +454,7 @@ class FacilityRequestController extends Controller
             abort(403);
         }
 
-        $assignedChiefId = $facilityRequest->requester?->division?->division_chief_id ?? null;
+        $assignedChiefId = $this->assignedChiefId($facilityRequest);
         if ($assignedChiefId && (int) $assignedChiefId !== (int) $user->id) {
             // allow if user is division chief for the unit of the request (by division name or by membership)
             $myDivisionNames = Division::where('division_chief_id', $user->id)->pluck('division_name')->map(fn($n) => (string)$n)->toArray();
@@ -517,7 +522,7 @@ class FacilityRequestController extends Controller
             logger()->warning('Blocked facility decline in-app: role mismatch', ['user_id' => $user?->id, 'role' => $user?->getRoleName(), 'facility_request_id' => $facilityRequest->id]);
             abort(403);
         }
-        $assignedChiefId = $facilityRequest->requester?->division?->division_chief_id ?? null;
+        $assignedChiefId = $this->assignedChiefId($facilityRequest);
         if ($assignedChiefId && (int) $assignedChiefId !== (int) $user->id) {
             $myDivisionNames = Division::where('division_chief_id', $user->id)->pluck('division_name')->map(fn($n) => (string)$n)->toArray();
             $myDivisionIds = Division::where('division_chief_id', $user->id)->pluck('id')->toArray();
@@ -565,7 +570,7 @@ class FacilityRequestController extends Controller
 
     public function showDeclineForm(Request $request, FacilityRequest $facilityRequest, $chief)
     {
-        $assignedChiefId = $facilityRequest->requester?->division?->division_chief_id ?? null;
+        $assignedChiefId = $this->assignedChiefId($facilityRequest);
         if ($assignedChiefId && (int) $assignedChiefId !== (int) $chief) {
             abort(403);
         }
@@ -582,7 +587,7 @@ class FacilityRequestController extends Controller
 
     public function submitDecline(Request $request, FacilityRequest $facilityRequest, $chief)
     {
-        $assignedChiefId = $facilityRequest->requester?->division?->division_chief_id ?? null;
+        $assignedChiefId = $this->assignedChiefId($facilityRequest);
         if ($assignedChiefId && (int) $assignedChiefId !== (int) $chief) {
             abort(403);
         }
@@ -1017,7 +1022,7 @@ class FacilityRequestController extends Controller
 
         $requests = FacilityRequest::with('requester:id,name,division_id')
             ->where('status', 'Pending')
-            ->whereHas('requester', fn ($q) => $q->whereIn('division_id', $divisionIds))
+            ->tap(fn ($q) => \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($q, $user, $divisionIds))
             ->when($search, fn ($q) => $q->where(function ($inner) use ($search) {
                 $inner->where('activity', 'like', "%{$search}%")
                       ->orWhere('purpose',  'like', "%{$search}%")
@@ -1186,5 +1191,16 @@ class FacilityRequestController extends Controller
         );
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Division-chief stage approver, escalated to the OCD when the requester is the chief. */
+    private function assignedChiefId(FacilityRequest $facilityRequest): ?int
+    {
+        $requester = $facilityRequest->requester;
+        $chiefId   = $requester?->division?->division_chief_id;
+
+        return $requester
+            ? \App\Support\Rbac\RequestAccess::effectiveDivisionChiefId($requester, $chiefId ? (int) $chiefId : null)
+            : ($chiefId ? (int) $chiefId : null);
     }
 }

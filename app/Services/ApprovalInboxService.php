@@ -134,7 +134,8 @@ class ApprovalInboxService
 
             // Vehicle Requests
             $vrQuery = VehicleRequest::with(['requester:id,name', 'divisionChief:id,name'])
-                ->where('status', 'Pending');
+                ->where('status', 'Pending')
+                ->where('requestor_id', '<>', $user->id); // never your own request
             if (! $isAdmin) {
                 $vrQuery->where(function ($q) use ($user, $divisionIds) {
                     $q->where('division_chief_id', $user->id);
@@ -150,11 +151,12 @@ class ApprovalInboxService
 
             // Facility Requests
             $frQuery = FacilityRequest::with('requester:id,name,division_id')
-                ->where('status', 'Pending');
-            if (! $isAdmin && ! empty($divisionIds)) {
-                $frQuery->whereHas('requester', fn ($q) => $q->whereIn('division_id', $divisionIds));
+                ->where('status', 'Pending')
+                ->where('requestor_id', '<>', $user->id); // never your own request
+            if (! $isAdmin && ($isOCD || ! empty($divisionIds))) {
+                \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($frQuery, $user, $divisionIds);
             }
-            if (! $isAdmin && empty($divisionIds)) {
+            if (! $isAdmin && ! $isOCD && empty($divisionIds)) {
                 $frQuery->whereRaw('0 = 1');
             }
             $frItems = $frQuery->latest()->get()
@@ -164,7 +166,8 @@ class ApprovalInboxService
 
             // Work Requests
             $wrQuery = WorkRequest::with(['requester:id,name', 'division:id,name', 'office:id,name'])
-                ->where('status', 'Pending');
+                ->where('status', 'Pending')
+                ->where('requester_id', '<>', $user->id); // never your own request
             if (! $isAdmin) {
                 $wrQuery->where(function ($q) use ($user, $divisionIds) {
                     $q->where('division_chief_id', $user->id);
@@ -180,11 +183,12 @@ class ApprovalInboxService
 
             // Service Requests
             $srQuery = ServiceRequest::with('requester:id,name,division_id')
-                ->where('status', 'Pending');
-            if (! $isAdmin && ! empty($divisionIds)) {
-                $srQuery->whereHas('requester', fn ($q) => $q->whereIn('division_id', $divisionIds));
+                ->where('status', 'Pending')
+                ->where('requestor_id', '<>', $user->id); // never your own request
+            if (! $isAdmin && ($isOCD || ! empty($divisionIds))) {
+                \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($srQuery, $user, $divisionIds);
             }
-            if (! $isAdmin && empty($divisionIds)) {
+            if (! $isAdmin && ! $isOCD && empty($divisionIds)) {
                 $srQuery->whereRaw('0 = 1');
             }
             $srItems = $srQuery->latest()->get()
@@ -284,6 +288,24 @@ class ApprovalInboxService
 
         // ── OCD ───────────────────────────────────────────────────────────────
         if ($isOCD) {
+            // Escalated Division-Chief stage: a chief cannot approve their own
+            // facility/service request, so it lands with the OCD. (When the OCD
+            // also holds DivisionChief, the DC block above already covers it.)
+            if (! $isDivisionChief) {
+                $chiefIds = \App\Support\Rbac\RequestAccess::chiefRequesterIds();
+                $frEsc = FacilityRequest::with('requester:id,name,division_id')
+                    ->where('status', 'Pending')->where('requestor_id', '<>', $user->id)
+                    ->whereIn('requestor_id', $chiefIds)->latest()->get()
+                    ->map(fn ($r) => $this->normaliseFacilityRequest($r))->values()->all();
+                $this->mergeOrAddTab($tabs, 'facility_requests', 'Facility Requests', $frEsc);
+
+                $srEsc = ServiceRequest::with('requester:id,name,division_id')
+                    ->where('status', 'Pending')->where('requestor_id', '<>', $user->id)
+                    ->whereIn('requestor_id', $chiefIds)->latest()->get()
+                    ->map(fn ($r) => $this->normaliseServiceRequest($r))->values()->all();
+                $this->mergeOrAddTab($tabs, 'service_requests', 'Service Requests', $srEsc);
+            }
+
             $hrDocumentRequests = HrDocumentRequest::with(['type', 'requester:id,name,position', 'processor:id,name'])
                 ->where('status', 'pending_ocd_approval')->latest()->get()
                 ->map(fn ($r) => $this->normaliseHrDocumentRequest($r))->values()->all();

@@ -110,12 +110,10 @@ async function deletePerm(perm) {
   <Head title="Permissions" />
   <AdminLayout title="Roles & Permissions">
 
-    <!-- Sub-navigation -->
-    <div class="flex gap-1 mb-6 bg-white border border-slate-200 rounded-xl p-1 w-fit shadow-sm">
-      <Link href="/admin/roles" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors">Roles</Link>
-      <Link href="/admin/permissions" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow-sm">Permissions</Link>
-      <Link href="/admin/assign-roles" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors">Assign to Users</Link>
-    </div>
+    <!-- Back to the Access Control hub -->
+    <Link href="/admin/access?tab=matrix" class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800">
+      ← Back to Access Control
+    </Link>
 
     <AppPageHeader title="Permissions" :subtitle="`${totalPerms} permission(s) across ${groups.length} module(s).`">
       <template #actions>

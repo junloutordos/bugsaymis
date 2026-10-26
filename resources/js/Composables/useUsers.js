@@ -25,7 +25,7 @@ export function useUsers(props) {
     email: "",
     sex:"",
     badge_id: "",
-    role_id: [],
+    role_ids: [],
     position: "",
     specialization: "",
     division_id: "",
@@ -96,11 +96,8 @@ export function useUsers(props) {
         badge_id: user.badge_id ?? "",
         employee_no: user.employee_no ?? "",
         employee_idno_new: user.employee_idno_new ?? "",
-        role_id: Array.isArray(user.role_id)
-          ? user.role_id
-          : user.role_id
-          ? user.role_id.toString().split(',').map((s) => Number(s.trim()))
-          : [],
+        // Pivot is the source of truth (eager-loaded as `roles`).
+        role_ids: Array.isArray(user.roles) ? user.roles.map((r) => r.id) : [],
         position: user.position ?? "",
         specialization: user.specialization ?? "",
         division_id: user.division_id ?? "",
@@ -122,7 +119,7 @@ export function useUsers(props) {
         badge_id: "",
         employee_no: "",
         employee_idno_new: "",
-        role_id: [],
+        role_ids: [],
         position: "",
         specialization: "",
         division_id: "",
@@ -152,14 +149,13 @@ export function useUsers(props) {
   const submitUser = async () => {
     if (modalMode.value === "create") {
       const payload = { ...form.value }
-      if (Array.isArray(payload.role_id)) payload.role_id = payload.role_id.join(',')
+      if (!props.canAssignRoles) delete payload.role_ids
 
       // If this is the HR Employees page, send to the HR endpoint and strip admin-only fields
       if (isEmployeesPage) {
         // remove admin-only fields
         delete payload.email
         delete payload.badge_id
-        delete payload.role_id
         router.post("/hr/employees", payload, {
           onSuccess: async () => {
             closeModal()
@@ -185,7 +181,7 @@ export function useUsers(props) {
       })
     } else if (modalMode.value === "edit") {
       const payload = { ...form.value }
-      if (Array.isArray(payload.role_id)) payload.role_id = payload.role_id.join(',')
+      if (!props.canAssignRoles) delete payload.role_ids
 
       router.put(isEmployeesPage ? `/hr/employees/${form.value.id}` : `/users/${form.value.id}`, payload, {
         onSuccess: async () => {

@@ -18,22 +18,34 @@ import { statusBadgeClass } from '@/Composables/useStatusBadge.js'
 import CsmForm from '@/Components/CsmForm.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import RequestScopeToggle from '@/Components/Requests/RequestScopeToggle.vue'
 
 const props = defineProps({
   requests:       Object,
   vehicles:       Array,
   divisionChiefs: Array,
   filters:        { type: Object, default: () => ({}) },
+  can:            { type: Object, default: () => ({}) },
+  isDivisionChief:{ type: Boolean, default: false },
   hasPendingCsm:  { type: Boolean, default: false },
   hasPin:         { type: Boolean, default: false },
   signatureUri:   { type: String, default: null },
 });
 const page  = usePage();
 
-const roleName  = computed(() => page.props.auth?.user?.role?.name ?? '')
-const roleNames = computed(() => page.props.auth?.user?.roleNames ?? (roleName.value ? [roleName.value] : []))
-const hasRole    = (role)     => roleNames.value.includes(role)
-const hasAnyRole = (...roles) => roles.some(r => roleNames.value.includes(r))
+
+// Approver roles are additive: "My Requests" is always available. Approvers can
+// also switch to "All Requests". The server decides what each scope returns.
+const scope = ref(props.filters?.scope ?? 'mine')
+const scopeParam = () => (props.can?.viewAll ? scope.value : undefined)
+const isOwn = (r, key = 'requestor_id') => r?.[key] === page.props.auth?.user?.id
+function changeScope(next) {
+  scope.value = next
+  applyFilters()
+}
+// A Division Chief's "mine" list also carries requests assigned to them, so the
+// requester column stays useful for them even outside the "all" scope.
+const showRequester = computed(() => (!!props.can?.viewAll && scope.value === 'all') || props.isDivisionChief)
 
 const {
   // banner
@@ -58,6 +70,7 @@ const searchQuery = ref(props.filters?.search ?? '')
 const isLoading = ref(false)
 
 const buildParams = (pageNum = undefined) => ({
+  scope: scopeParam(),
   search: searchQuery.value || undefined,
   per_page: props.filters?.per_page || undefined,
   page: pageNum || undefined,
@@ -76,7 +89,7 @@ function applyFilters() {
 function clearFilters() {
   searchQuery.value = ''
   isLoading.value = true
-  router.get(route('vehicle-requests.index'), {}, {
+  router.get(route('vehicle-requests.index'), { scope: scopeParam() }, {
     preserveState: true,
     replace: true,
     only: ['requests', 'filters', 'hasPendingCsm'],
@@ -97,7 +110,7 @@ function goToPage(pageNum) {
 const filteredRequests = computed(() => props.requests?.data ?? [])
 const currentPage = computed(() => props.requests?.current_page ?? 1)
 const totalPages = computed(() => props.requests?.last_page ?? 1)
-const visibleColumnCount = computed(() => hasAnyRole('Staff','Faculty') ? 9 : 10)
+const visibleColumnCount = computed(() => showRequester ? 10 : 9)
 
 // Status badge color (AppBadge color keyword) derived from the shared status-class mapping
 function statusColor(status) {
@@ -207,7 +220,7 @@ async function handleNewRequest() {
 
       <AppPageHeader title="Vehicle Requests">
         <template #actions>
-          <AppButton v-if="!hasRole('GSU Head')" @click.prevent="handleNewRequest()">+ New Request</AppButton>
+          <AppButton v-if="can.file" @click.prevent="handleNewRequest()">+ New Request</AppButton>
           <AppButton variant="secondary" @click.prevent="openCalendar()">View Calendar</AppButton>
         </template>
       </AppPageHeader>
@@ -222,6 +235,7 @@ async function handleNewRequest() {
 
       <!-- Filter bar -->
       <AppFilterBar>
+        <RequestScopeToggle :model-value="scope" :can-view-all="!!can.viewAll" @update:model-value="changeScope" />
         <div class="relative flex-1 min-w-[180px] sm:w-64 sm:flex-none">
           <input v-model="searchQuery" type="text" placeholder="Search vehicle requests..."
                  @keydown.enter.prevent="applyFilters"
@@ -239,7 +253,7 @@ async function handleNewRequest() {
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
-            <th v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">{{ hasRole('GSU Head') ? 'Requestor' : 'Submitted By' }}</th>
+            <th v-if="showRequester" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">{{ can.approveGsu ? 'Requestor' : 'Submitted By' }}</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Purpose</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Vehicle</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date Needed</th>
@@ -253,7 +267,7 @@ async function handleNewRequest() {
 
         <tr v-for="req in filteredRequests" :key="req.id" class="hover:bg-indigo-50/40">
           <td class="px-4 py-3 text-sm text-slate-700">{{ req.id }}</td>
-          <td v-if="!hasAnyRole('Staff','Faculty')" class="px-4 py-3 text-sm text-slate-700">{{ req.requester?.name ?? '—' }}</td>
+          <td v-if="showRequester" class="px-4 py-3 text-sm text-slate-700">{{ req.requester?.name ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ req.purpose }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ req.vehicle_type ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">
@@ -272,9 +286,9 @@ async function handleNewRequest() {
             <div class="flex items-center gap-1 justify-center">
               <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Edit request" size="sm" @click.prevent="openModal(req)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
               <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" variant="danger" size="sm" @click.prevent="destroy(req)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton v-if="hasAnyRole('Administrator','GSU Head') && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" label="Assign driver" size="sm" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton v-if="hasAnyRole('Administrator','GSU Head') && (req.status === 'OCD Approved' || req.status === 'Completed')" label="Print request" size="sm" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)" label="Cancel request" variant="danger" size="sm" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton v-if="can.approveGsu && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" label="Assign driver" size="sm" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton v-if="can.approveGsu && (req.status === 'OCD Approved' || req.status === 'Completed')" label="Print request" size="sm" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton v-if="(isOwn(req) || can.approveGsu) && !['Declined','Cancelled'].includes(req.status)" label="Cancel request" variant="danger" size="sm" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /></AppIconButton>
               <AppButton v-if="req.status === 'OCD Approved' && req.requestor_id === page.props.auth.user.id" size="sm" variant="success" @click.prevent="openCsmModal(req)">Confirm &amp; Rate</AppButton>
             </div>
           </td>
@@ -286,7 +300,7 @@ async function handleNewRequest() {
               <div>
                 <div class="text-xs text-slate-400">Request #{{ req.id }}</div>
                 <div class="text-sm text-slate-600">
-                  <span v-if="!hasAnyRole('Staff','Faculty')">{{ req.requester?.name ?? '—' }} — </span>{{ req.vehicle_type ?? '—' }}
+                  <span v-if="showRequester">{{ req.requester?.name ?? '—' }} — </span>{{ req.vehicle_type ?? '—' }}
                 </div>
               </div>
               <div class="text-right text-sm">
@@ -302,9 +316,9 @@ async function handleNewRequest() {
             <div class="flex flex-wrap items-center gap-2">
               <AppButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" size="sm" class="flex-1" @click.prevent="openModal(req)"><PencilSquareIcon class="w-4 h-4" /> Edit</AppButton>
               <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" variant="danger" @click.prevent="destroy(req)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-              <AppButton v-if="hasAnyRole('Administrator','GSU Head') && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" size="sm" variant="secondary" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /> Assign</AppButton>
-              <AppButton v-if="hasAnyRole('Administrator','GSU Head') && (req.status === 'OCD Approved' || req.status === 'Completed')" size="sm" variant="secondary" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /> Print</AppButton>
-              <AppButton v-if="(req.requestor_id === page.props.auth.user.id || hasAnyRole('Administrator','GSU Head')) && !['Declined','Cancelled'].includes(req.status)" size="sm" variant="danger" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /> Cancel</AppButton>
+              <AppButton v-if="can.approveGsu && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" size="sm" variant="secondary" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /> Assign</AppButton>
+              <AppButton v-if="can.approveGsu && (req.status === 'OCD Approved' || req.status === 'Completed')" size="sm" variant="secondary" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /> Print</AppButton>
+              <AppButton v-if="(isOwn(req) || can.approveGsu) && !['Declined','Cancelled'].includes(req.status)" size="sm" variant="danger" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /> Cancel</AppButton>
               <AppButton v-if="req.status === 'OCD Approved' && req.requestor_id === page.props.auth.user.id" size="sm" variant="success" class="flex-1" @click.prevent="openCsmModal(req)">Confirm &amp; Rate</AppButton>
             </div>
           </div>

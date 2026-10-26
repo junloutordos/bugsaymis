@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Rbac\RoleAssignmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,7 +19,20 @@ class UserRoleController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = User::with('roles:id,name')
-            ->select('id', 'name', 'email', 'position', 'status');
+            ->select('id', 'name', 'email', 'position', 'status', 'profile_picture', 'emp_category');
+
+        // Employees by default — mobile-app Student/Parent accounts are hidden unless asked for.
+        if ($request->query('scope') !== 'all') {
+            $query->employees();
+        }
+
+        if ($request->boolean('no_role')) {
+            $query->doesntHave('roles');
+        }
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status === 'inactive' ? '=' : '<>', 'inactive');
+        }
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -59,36 +73,45 @@ class UserRoleController extends Controller
 
     /**
      * PUT /admin/rbac/users/{user}/roles
-     * Replace the user's entire role set.
-     * Body: { "role_ids": [2, 5] }
+     * Replace the user's entire role set. Body: { "role_ids": [2, 5] }
      *
-     * Also syncs the legacy role_id column (first role ID) for backward compatibility,
-     * and clears the permission cache so the next request re-loads permissions.
+     * Delegates to RoleAssignmentService (transaction, Administrator guards,
+     * last-admin protection, audit trail, permission-cache bust).
      */
-    public function sync(Request $request, User $user): JsonResponse
+    public function sync(Request $request, User $user, RoleAssignmentService $service): JsonResponse
     {
         $data = $request->validate([
-            'role_ids'   => 'required|array',
+            'role_ids'   => 'present|array',
             'role_ids.*' => 'integer|exists:roles,id',
         ]);
 
-        $roleIds = $data['role_ids'];
-
-        // Pivot sync
-        $user->roles()->sync($roleIds);
-
-        // Legacy column: store comma-separated IDs so old code still works
-        $user->role_id = implode(',', $roleIds);
-        $user->save();
-
-        // Bust permission cache for this user instance
-        $user->clearPermissionCache();
+        $result = $service->sync($user, $data['role_ids'], $request->user(), 'access-hub');
 
         $user->load('roles:id,name');
 
         return response()->json([
             'message' => 'Roles updated.',
             'roles'   => $user->roles,
+            'changes' => $result,
+        ]);
+    }
+
+    /**
+     * POST /admin/rbac/roles-preview
+     * Effective permissions (with the granting role) + warnings for a role
+     * combination, and suggested defaults for a profile. Read-only.
+     * Body: { "role_ids": [..], "emp_category": "..." }
+     */
+    public function preview(Request $request, RoleAssignmentService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'role_ids'     => 'nullable|array',
+            'role_ids.*'   => 'integer',
+            'emp_category' => 'nullable|string|max:60',
+        ]);
+
+        return response()->json($service->preview($data['role_ids'] ?? []) + [
+            'suggestions' => $service->suggestionsFor(['emp_category' => $data['emp_category'] ?? null]),
         ]);
     }
 

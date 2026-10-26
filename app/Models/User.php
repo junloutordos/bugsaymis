@@ -202,7 +202,36 @@ class User extends Authenticatable
             ->flip()           // name => index, so isset() is O(1)
             ->all();
 
+        // Self-service baseline: every active employee can file/view their own
+        // requests regardless of which roles they hold (see config/rbac.php).
+        if ($this->isSelfServiceEligible()) {
+            foreach ((array) config('rbac.self_service', []) as $name) {
+                $this->permissionCache[$name] ??= count($this->permissionCache);
+            }
+        }
+
         return $this;
+    }
+
+    /**
+     * Active employee accounts get the self-service permission baseline.
+     * Parent/Student (mobile-app) accounts and inactive users do not.
+     */
+    public function isSelfServiceEligible(): bool
+    {
+        if ($this->status === 'inactive') {
+            return false;
+        }
+
+        if ($this->account_type === 'employee') {
+            return true;
+        }
+
+        if ($this->account_type !== null) {
+            return false;
+        }
+
+        return ! $this->roles->contains(fn ($r) => in_array($r->name, ['Student', 'Parent'], true));
     }
 
     /**
@@ -312,14 +341,34 @@ class User extends Authenticatable
         return array_keys($this->permissionCache);
     }
 
+    /**
+     * Deterministic "headline" role: the highest-priority role per
+     * config('rbac.role_priority'), then alphabetical. Never rely on the
+     * arbitrary order the pivot returns roles in.
+     */
+    public function primaryRole(): ?Role
+    {
+        $priority = array_flip((array) config('rbac.role_priority', []));
+
+        return $this->roles
+            ->sortBy(fn ($r) => sprintf('%05d|%s', $priority[$r->name] ?? 9999, mb_strtolower($r->name)))
+            ->first();
+    }
+
     public function getRoleName(): string
     {
-        return $this->roles->first()?->name ?? '';
+        return $this->primaryRole()?->name ?? '';
     }
 
     public function scopeHavingRole($query, string $roleName)
     {
         return $query->whereHas('roles', fn($q) => $q->where('name', $roleName));
+    }
+
+    /** Same as havingRole() but by role id — replaces FIND_IN_SET(role_id) on the legacy CSV column. */
+    public function scopeHavingRoleId($query, int|string $roleId)
+    {
+        return $query->whereHas('roles', fn ($q) => $q->where('roles.id', $roleId));
     }
 
     public function scopeHavingPermission($query, string $permission)
