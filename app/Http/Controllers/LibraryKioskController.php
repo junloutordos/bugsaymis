@@ -62,16 +62,13 @@ class LibraryKioskController extends Controller
         ]);
 
         // The route throttle counts requests; this counts scans so a flood can't ride a few big batches.
-        $key = 'library-kiosk-sync-scans:'.$request->ip();
-        $count = count($data['scans']);
-        if (RateLimiter::attempts($key) + $count > 600) {
+        // Bucket on the real client: the origin only accepts Cloudflare traffic, which sets CF-Connecting-IP
+        // itself, whereas $request->ip() follows a client-supplied X-Forwarded-For (trustProxies is '*').
+        $cf = $request->headers->get('CF-Connecting-IP');
+        $ip = $cf && filter_var($cf, FILTER_VALIDATE_IP) ? $cf : $request->ip();
+        // increment() is atomic, so concurrent batches can't both slip under the cap.
+        if (RateLimiter::increment('library-kiosk-sync-scans:'.$ip, 3600, count($data['scans'])) > 600) {
             abort(429, 'Too many scans');
-        }
-        RateLimiter::hit($key, 3600);
-        if ($count > 1) {
-            for ($i = 1; $i < $count; $i++) {
-                RateLimiter::hit($key, 3600);
-            }
         }
 
         $now = Carbon::now('Asia/Manila');

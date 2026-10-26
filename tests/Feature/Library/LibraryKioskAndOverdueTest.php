@@ -82,6 +82,22 @@ class LibraryKioskAndOverdueTest extends TestCase
         $this->postJson(route('library.kiosk.sync'), $scans(1, 'over'))->assertStatus(429);
     }
 
+    public function test_sync_budget_follows_cloudflare_ip_not_a_spoofed_forwarded_for(): void
+    {
+        $batch = fn (string $p) => ['scans' => array_map(
+            fn ($i) => ['uuid' => "$p-$i", 'value' => 'NOPE', 'scanned_at' => now()->toIso8601String()],
+            range(1, 100),
+        )];
+
+        foreach (range(1, 6) as $n) {
+            $this->postJson(route('library.kiosk.sync'), $batch("a$n"), ['CF-Connecting-IP' => '203.0.113.7'])->assertOk();
+        }
+        // Rotating X-Forwarded-For doesn't reset the bucket...
+        $this->postJson(route('library.kiosk.sync'), $batch('spoof'), ['CF-Connecting-IP' => '203.0.113.7', 'X-Forwarded-For' => '198.51.100.9'])->assertStatus(429);
+        // ...and a different real client has its own budget.
+        $this->postJson(route('library.kiosk.sync'), $batch('other'), ['CF-Connecting-IP' => '203.0.113.8'])->assertOk();
+    }
+
     public function test_overdue_counts_only_school_days(): void
     {
         $admin = User::factory()->create();
