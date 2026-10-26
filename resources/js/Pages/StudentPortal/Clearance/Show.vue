@@ -69,7 +69,7 @@ function statusIcon(status) {
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Year-End Clearance</p>
-            <h1 class="mt-1 text-xl font-semibold text-slate-900">{{ period?.title ?? 'No active clearance period' }}</h1>
+            <h1 class="mt-1 font-heading text-xl font-semibold text-indigo-900">{{ period?.title ?? 'No active clearance period' }}</h1>
             <p class="mt-1 text-sm text-slate-500">
               {{ student.full_name }} <span v-if="clearance">/ Grade {{ clearance.grade_level }} {{ clearance.section_name }}</span>
             </p>

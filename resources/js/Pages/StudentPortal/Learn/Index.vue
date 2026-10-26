@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
 import CourseCover from '@/Components/CourseCover.vue'
 import EmptyState from '@/Components/EmptyState.vue'
@@ -17,7 +18,7 @@ function initialsFor(course) {
   <Head title="My Courses" />
   <StudentPortalLayout>
     <div class="max-w-3xl mx-auto py-6 px-4">
-      <h1 class="mb-4 font-heading text-lg font-semibold text-slate-800">My Courses</h1>
+      <StudentPageHeader class="mb-5" title="My Courses" />
 
       <EmptyState v-if="courses.length === 0" :icon="BookOpenIcon" title="No published courses yet" />
 

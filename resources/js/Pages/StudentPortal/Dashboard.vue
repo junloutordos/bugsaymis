@@ -1,13 +1,14 @@
 <script setup>
 import { computed } from 'vue'
-import { Head, router } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import TeacherEvaluationCard from '@/Pages/StudentPortal/TeacherEvaluationCard.vue'
 import {
     AcademicCapIcon, TrophyIcon, UserGroupIcon, BriefcaseIcon,
     HomeIcon, HeartIcon, ShieldCheckIcon, ExclamationTriangleIcon,
     ClipboardDocumentListIcon, BeakerIcon, CheckCircleIcon, ClockIcon,
-    HomeModernIcon, ArrowRightIcon,
+    HomeModernIcon, ArrowRightIcon, BookOpenIcon, MagnifyingGlassIcon,
+    DocumentTextIcon, ChatBubbleBottomCenterTextIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -23,7 +24,7 @@ const props = defineProps({
     total:       Number,
 })
 
-const pct = computed(() => Math.round((props.total_done / props.total) * 100))
+const pct = computed(() => (props.total ? Math.round((props.total_done / props.total) * 100) : 0))
 const clearancePct = computed(() => {
     if (!props.clearanceStatus?.total) return 0
     return Math.round((props.clearanceStatus.done / props.clearanceStatus.total) * 100)
@@ -44,6 +45,24 @@ const iconMap = {
 
 const profileSections = computed(() => props.completion.filter(s => s.group === 'profile'))
 const medicalSections  = computed(() => props.completion.filter(s => s.group === 'medical'))
+const profileLeft = computed(() => profileSections.value.filter(s => !s.submitted).length)
+const medicalLeft = computed(() => medicalSections.value.filter(s => !s.submitted).length)
+
+const firstName = computed(() => String(props.student?.firstname ?? '').toLowerCase())
+const greeting = computed(() => {
+    const h = new Date().getHours()
+    return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+})
+
+// Anything the student still has to act on (the evaluation has its own banner above)
+const todo = computed(() => {
+    const items = []
+    const c = props.clearanceStatus
+    if (c?.holds > 0) items.push({ key: 'clearance', text: `${c.holds} clearance item${c.holds > 1 ? 's' : ''} need action`, href: route('student-portal.clearance') })
+    if (profileLeft.value) items.push({ key: 'profile', text: `${profileLeft.value} guidance profile section${profileLeft.value > 1 ? 's' : ''} to submit`, href: route('student-portal.profile') })
+    if (medicalLeft.value) items.push({ key: 'medical', text: `${medicalLeft.value} medical record section${medicalLeft.value > 1 ? 's' : ''} to submit`, href: route('student-portal.medical') })
+    return items
+})
 
 function goTo(section) {
     const isProfile = ['academic','activities','social','career','residence','health'].includes(section)
@@ -58,6 +77,17 @@ function fmtDate(d) {
 function clearanceLabel(status) {
     return status ? String(status).replaceAll('_', ' ') : 'No clearance period'
 }
+
+const rh = computed(() => {
+    const a = props.rhApplication
+    if (!a) return { text: 'Apply for accommodation', tone: 'text-slate-500' }
+    if (a.status === 'approved') return { text: `Approved — ${a.preferred_hall}`, tone: 'text-emerald-600' }
+    if (a.status === 'rejected') return { text: 'Not approved', tone: 'text-rose-600' }
+    return { text: a.status === 'waitlisted' ? 'Waitlisted' : 'Under review', tone: 'text-amber-600' }
+})
+
+const tile = 'group flex flex-col rounded-xl bg-white p-4 ring-1 ring-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:ring-indigo-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transform-none'
+const tileIcon = 'flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600'
 </script>
 
 <template>
@@ -65,167 +95,143 @@ function clearanceLabel(status) {
     <StudentPortalLayout>
         <div class="space-y-6">
 
+            <!-- Greeting -->
+            <section class="flex flex-wrap items-end justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-sm text-slate-500">{{ greeting }}</p>
+                    <h1 class="font-heading text-2xl font-semibold text-indigo-900 capitalize truncate">{{ firstName || 'Student' }}</h1>
+                    <p class="mt-1 text-sm text-slate-500">{{ student?.pisaysystemID }} · Grade {{ grade_level }} · S.Y. {{ school_year }}</p>
+                </div>
+            </section>
+
+            <!-- Teacher evaluation: first thing they see while a period is open -->
             <TeacherEvaluationCard :card="teacher_evaluation" />
 
-            <!-- Student banner -->
-            <div class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm p-5 flex flex-wrap gap-4 items-center">
-                <div class="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
-                    <span class="text-indigo-700 font-bold text-lg">{{ student?.firstname?.[0] ?? '?' }}</span>
-                </div>
-                <div class="flex-1 min-w-0">
-                    <p class="font-semibold text-slate-800 truncate">{{ student?.lastname }}, {{ student?.firstname }}</p>
-                    <p class="text-sm text-slate-500">{{ student?.pisaysystemID }} · Grade {{ grade_level }} · S.Y. {{ school_year }}</p>
-                </div>
-                <div class="text-right shrink-0">
-                    <p class="text-2xl font-bold text-indigo-600">{{ pct }}%</p>
-                    <p class="text-xs text-slate-400">{{ total_done }} of {{ total }} sections done</p>
-                </div>
+            <!-- Needs attention -->
+            <section v-if="todo.length" class="rounded-xl bg-white ring-1 ring-slate-200 shadow-sm">
+                <h2 class="px-5 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Needs your attention</h2>
+                <ul class="divide-y divide-slate-100 pb-1">
+                    <li v-for="t in todo" :key="t.key">
+                        <Link :href="t.href" class="flex items-center gap-3 px-5 py-3 text-sm text-slate-700 transition-colors hover:bg-slate-50">
+                            <span class="h-2 w-2 shrink-0 rounded-full bg-amber-400"></span>
+                            <span class="flex-1">{{ t.text }}</span>
+                            <ArrowRightIcon class="h-4 w-4 text-slate-300" />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+            <div v-else-if="pct === 100" class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                <CheckCircleIcon class="h-6 w-6 shrink-0 text-emerald-500" />
+                <p class="text-sm font-medium text-emerald-800">All sections complete for S.Y. {{ school_year }}. Thank you!</p>
             </div>
 
-            <!-- Progress bar -->
-            <div class="w-full bg-slate-100 rounded-full h-2">
-                <div
-                    class="h-2 rounded-full transition-all duration-500"
-                    :class="pct === 100 ? 'bg-emerald-500' : 'bg-indigo-500'"
-                    :style="{ width: pct + '%' }"
-                ></div>
-            </div>
+            <!-- Quick access -->
+            <section>
+                <h2 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Quick access</h2>
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <Link :href="route('student-portal.grades')" :class="tile">
+                        <span :class="tileIcon"><AcademicCapIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Grades</span>
+                        <span class="mt-0.5 text-xs text-slate-500">Subject grades and standing</span>
+                    </Link>
 
-            <!-- All done banner -->
-            <div v-if="pct === 100" class="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-                <CheckCircleIcon class="w-6 h-6 text-emerald-500 shrink-0" />
-                <p class="text-sm text-emerald-800 font-medium">All sections complete for S.Y. {{ school_year }}. Thank you!</p>
-            </div>
+                    <Link :href="route('student-portal.learn.index')" :class="tile">
+                        <span :class="tileIcon"><BookOpenIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Learn</span>
+                        <span class="mt-0.5 text-xs text-slate-500">Courses, quizzes, assignments</span>
+                    </Link>
 
-            <!-- Year-End Clearance -->
-            <a v-if="clearanceStatus" :href="route('student-portal.clearance')"
-               class="block bg-white rounded-xl border border-slate-200 shadow-sm p-5 hover:border-indigo-300 hover:shadow-md transition-all">
-                <div class="flex flex-wrap items-start gap-4">
-                    <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
-                         :class="clearanceStatus.status === 'cleared' ? 'bg-emerald-100' : clearanceStatus.holds > 0 ? 'bg-amber-100' : 'bg-indigo-100'">
-                        <ClipboardDocumentListIcon class="w-5 h-5"
-                            :class="clearanceStatus.status === 'cleared' ? 'text-emerald-600' : clearanceStatus.holds > 0 ? 'text-amber-600' : 'text-indigo-600'" />
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <p class="text-sm font-semibold text-slate-800">Year-End Clearance</p>
-                            <span class="rounded-full px-2 py-0.5 text-xs font-medium capitalize"
-                                  :class="clearanceStatus.status === 'cleared' ? 'bg-emerald-100 text-emerald-700' : clearanceStatus.holds > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'">
-                                {{ clearanceLabel(clearanceStatus.status) }}
-                            </span>
-                        </div>
-                        <p class="mt-1 text-xs text-slate-500">{{ clearanceStatus.period_title }}</p>
-                        <div v-if="clearanceStatus.total > 0" class="mt-3">
-                            <div class="h-2 rounded-full bg-slate-100">
-                                <div class="h-2 rounded-full" :class="clearanceStatus.status === 'cleared' ? 'bg-emerald-500' : 'bg-indigo-500'" :style="{ width: clearancePct + '%' }"></div>
+                    <Link v-if="clearanceStatus" :href="route('student-portal.clearance')" :class="tile">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-lg"
+                              :class="clearanceStatus.status === 'cleared' ? 'bg-emerald-50 text-emerald-600' : clearanceStatus.holds > 0 ? 'bg-amber-50 text-amber-600' : 'bg-indigo-50 text-indigo-600'">
+                            <ClipboardDocumentListIcon class="h-5 w-5" />
+                        </span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Clearance</span>
+                        <span class="mt-0.5 text-xs capitalize"
+                              :class="clearanceStatus.status === 'cleared' ? 'text-emerald-600' : clearanceStatus.holds > 0 ? 'text-amber-600' : 'text-slate-500'">
+                            {{ clearanceLabel(clearanceStatus.status) }}
+                        </span>
+                        <div v-if="clearanceStatus.total > 0" class="mt-2">
+                            <div class="h-1.5 rounded-full bg-slate-100">
+                                <div class="h-1.5 rounded-full" :class="clearanceStatus.status === 'cleared' ? 'bg-emerald-500' : 'bg-indigo-500'" :style="{ width: clearancePct + '%' }"></div>
                             </div>
-                            <p class="mt-2 text-xs text-slate-500">{{ clearanceStatus.done }} of {{ clearanceStatus.total }} requirements signed</p>
+                            <span class="mt-1 block text-xs text-slate-400">{{ clearanceStatus.done }} of {{ clearanceStatus.total }} signed</span>
                         </div>
-                        <p v-if="clearanceStatus.holds > 0" class="mt-2 text-xs font-medium text-amber-700">
-                            {{ clearanceStatus.holds }} item(s) need action or signatory review.
-                        </p>
-                        <p v-else-if="clearanceStatus.blockers > 0" class="mt-2 text-xs font-medium text-amber-700">
-                            {{ clearanceStatus.blockers }} system advisory blocker(s) detected.
-                        </p>
-                        <p v-else-if="clearanceStatus.status === 'not_generated'" class="mt-2 text-xs text-slate-500">
-                            Your clearance record has not been generated yet.
-                        </p>
+                    </Link>
+                    <Link v-else :href="route('student-portal.clearance')" :class="tile">
+                        <span :class="tileIcon"><ClipboardDocumentListIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Clearance</span>
+                        <span class="mt-0.5 text-xs text-slate-500">No clearance period</span>
+                    </Link>
+
+                    <Link :href="route('student-portal.rh-application.show')" :class="tile">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-lg" :class="rhApplication?.status === 'approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'">
+                            <HomeModernIcon class="h-5 w-5" />
+                        </span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Residence Hall</span>
+                        <span class="mt-0.5 text-xs" :class="rh.tone">{{ rh.text }}</span>
+                    </Link>
+
+                    <Link v-if="intern" :href="route('student-portal.rh-leave-passes.index')" :class="tile">
+                        <span :class="tileIcon"><DocumentTextIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Leave Passes</span>
+                        <span class="mt-0.5 text-xs text-slate-500">File and track requests</span>
+                    </Link>
+
+                    <Link :href="route('student-portal.praise-surveys.index')" :class="tile">
+                        <span :class="tileIcon"><ChatBubbleBottomCenterTextIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">PRAISE Surveys</span>
+                        <span class="mt-0.5 text-xs text-slate-500">Pending feedback surveys</span>
+                    </Link>
+
+                    <Link :href="route('student-portal.lost-found')" :class="tile">
+                        <span :class="tileIcon"><MagnifyingGlassIcon class="h-5 w-5" /></span>
+                        <span class="mt-3 text-sm font-semibold text-slate-800">Lost &amp; Found</span>
+                        <span class="mt-0.5 text-xs text-slate-500">Report or find an item</span>
+                    </Link>
+                </div>
+            </section>
+
+            <!-- Records -->
+            <section class="rounded-xl bg-white ring-1 ring-slate-200 shadow-sm p-5">
+                <div class="flex items-end justify-between gap-4">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-800">Your records</h2>
+                        <p class="mt-0.5 text-xs text-slate-500">{{ total_done }} of {{ total }} sections submitted for S.Y. {{ school_year }}</p>
                     </div>
-                    <ArrowRightIcon class="w-5 h-5 text-slate-300 shrink-0 mt-1" />
+                    <p class="text-2xl font-semibold text-indigo-600">{{ pct }}%</p>
                 </div>
-            </a>
-
-            <!-- Guidance Profile sections -->
-            <section>
-                <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Guidance Profile</h2>
-                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <button
-                        v-for="s in profileSections"
-                        :key="s.key"
-                        @click="goTo(s.key)"
-                        class="flex items-start gap-3 bg-white border rounded-xl p-4 text-left hover:shadow-md transition-all group"
-                        :class="s.submitted ? 'border-emerald-200 hover:border-emerald-300' : 'border-slate-200 hover:border-indigo-300'"
-                    >
-                        <div
-                            class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                            :class="s.submitted ? 'bg-emerald-100' : 'bg-slate-100 group-hover:bg-indigo-50'"
-                        >
-                            <component :is="iconMap[s.key]" class="w-5 h-5" :class="s.submitted ? 'text-emerald-600' : 'text-slate-500 group-hover:text-indigo-600'" />
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-slate-800">{{ s.label }}</p>
-                            <p v-if="s.submitted" class="text-xs text-emerald-600 mt-0.5">
-                                Done · {{ fmtDate(s.submitted_at) }}
-                            </p>
-                            <p v-else class="text-xs text-slate-400 mt-0.5">Not yet submitted</p>
-                        </div>
-                        <CheckCircleIcon v-if="s.submitted" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                        <ClockIcon v-else class="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
-                    </button>
+                <div class="mt-3 h-2 rounded-full bg-slate-100">
+                    <div class="h-2 rounded-full transition-all duration-500" :class="pct === 100 ? 'bg-emerald-500' : 'bg-indigo-500'" :style="{ width: pct + '%' }"></div>
                 </div>
-            </section>
 
-            <!-- Medical sections -->
-            <section>
-                <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Medical Records</h2>
-                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <button
-                        v-for="s in medicalSections"
-                        :key="s.key"
-                        @click="goTo(s.key)"
-                        class="flex items-start gap-3 bg-white border rounded-xl p-4 text-left hover:shadow-md transition-all group"
-                        :class="s.submitted ? 'border-emerald-200 hover:border-emerald-300' : 'border-slate-200 hover:border-rose-300'"
-                    >
-                        <div
-                            class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                            :class="s.submitted ? 'bg-emerald-100' : 'bg-slate-100 group-hover:bg-rose-50'"
-                        >
-                            <component :is="iconMap[s.key]" class="w-5 h-5" :class="s.submitted ? 'text-emerald-600' : 'text-slate-500 group-hover:text-rose-500'" />
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-slate-800">{{ s.label }}</p>
-                            <p v-if="s.submitted" class="text-xs text-emerald-600 mt-0.5">Done</p>
-                            <p v-else class="text-xs text-slate-400 mt-0.5">Pending</p>
-                        </div>
-                        <CheckCircleIcon v-if="s.submitted" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    </button>
-                </div>
-            </section>
-
-            <!-- Residence Hall -->
-            <section>
-                <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Residence Hall</h2>
-                <div class="space-y-2">
-                    <!-- Application card -->
-                    <a href="/student-portal/rh-application"
-                       class="flex items-start gap-3 bg-white border rounded-xl p-4 text-left hover:shadow-md transition-all group"
-                       :class="rhApplication?.status === 'approved' ? 'border-emerald-200 hover:border-emerald-300' : 'border-slate-200 hover:border-indigo-300'">
-                        <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                             :class="rhApplication?.status === 'approved' ? 'bg-emerald-100' : 'bg-slate-100 group-hover:bg-indigo-50'">
-                            <HomeModernIcon class="w-5 h-5" :class="rhApplication?.status === 'approved' ? 'text-emerald-600' : 'text-slate-500 group-hover:text-indigo-600'" />
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-slate-800">Residence Hall Application</p>
-                            <p v-if="!rhApplication" class="text-xs text-slate-400 mt-0.5">Apply for accommodation</p>
-                            <p v-else-if="rhApplication.status === 'approved'" class="text-xs text-emerald-600 mt-0.5">Approved — {{ rhApplication.preferred_hall }}</p>
-                            <p v-else-if="rhApplication.status === 'rejected'" class="text-xs text-rose-500 mt-0.5">Not approved</p>
-                            <p v-else class="text-xs text-amber-600 mt-0.5">{{ rhApplication.status === 'waitlisted' ? 'Waitlisted' : 'Under review' }}</p>
-                        </div>
-                        <CheckCircleIcon v-if="rhApplication?.status === 'approved'" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                        <ClockIcon v-else-if="rhApplication && rhApplication.status !== 'rejected'" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    </a>
-
-                    <!-- Leave Pass card — only for active dormers -->
-                    <a v-if="intern" href="/student-portal/leave-passes"
-                       class="flex items-center gap-3 bg-white border border-slate-200 rounded-xl p-4 hover:shadow-md hover:border-indigo-300 transition-all group">
-                        <div class="w-9 h-9 rounded-lg bg-slate-100 group-hover:bg-indigo-50 flex items-center justify-center shrink-0">
-                            <ArrowRightIcon class="w-5 h-5 text-slate-500 group-hover:text-indigo-600" />
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-slate-800">Leave Passes</p>
-                            <p class="text-xs text-slate-400 mt-0.5">File and track your leave requests</p>
-                        </div>
-                    </a>
+                <div class="mt-5 grid gap-6 md:grid-cols-2">
+                    <div>
+                        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Guidance profile</h3>
+                        <ul class="space-y-1">
+                            <li v-for="s in profileSections" :key="s.key">
+                                <button type="button" @click="goTo(s.key)" class="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50">
+                                    <component :is="iconMap[s.key]" class="h-5 w-5 shrink-0" :class="s.submitted ? 'text-emerald-500' : 'text-slate-400'" />
+                                    <span class="flex-1 text-sm text-slate-700">{{ s.label }}</span>
+                                    <span v-if="s.submitted" class="flex items-center gap-1 text-xs text-emerald-600"><CheckCircleIcon class="h-4 w-4" />{{ fmtDate(s.submitted_at) }}</span>
+                                    <span v-else class="flex items-center gap-1 text-xs text-slate-400"><ClockIcon class="h-4 w-4" />To do</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Medical records</h3>
+                        <ul class="space-y-1">
+                            <li v-for="s in medicalSections" :key="s.key">
+                                <button type="button" @click="goTo(s.key)" class="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50">
+                                    <component :is="iconMap[s.key]" class="h-5 w-5 shrink-0" :class="s.submitted ? 'text-emerald-500' : 'text-slate-400'" />
+                                    <span class="flex-1 text-sm text-slate-700">{{ s.label }}</span>
+                                    <span v-if="s.submitted" class="flex items-center gap-1 text-xs text-emerald-600"><CheckCircleIcon class="h-4 w-4" />Done</span>
+                                    <span v-else class="flex items-center gap-1 text-xs text-slate-400"><ClockIcon class="h-4 w-4" />To do</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
             </section>
 

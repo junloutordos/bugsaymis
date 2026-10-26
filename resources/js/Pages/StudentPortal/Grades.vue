@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 import {
   AcademicCapIcon,
   DocumentArrowDownIcon,
@@ -44,10 +45,7 @@ function geColor(ge) {
 
       <!-- Header -->
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <AcademicCapIcon class="w-6 h-6 text-indigo-600" />
-          <h1 class="text-lg font-semibold text-slate-800">My Grades</h1>
-        </div>
+        <StudentPageHeader title="My Grades" />
 
         <div class="flex items-center gap-3">
           <select

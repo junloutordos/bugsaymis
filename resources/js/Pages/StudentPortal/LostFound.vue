@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 import {
     ArchiveBoxIcon, CheckCircleIcon, PlusIcon, SparklesIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
@@ -80,18 +81,14 @@ function statusClass(status) {
         <div class="space-y-5">
 
             <!-- Header -->
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <h1 class="text-lg font-bold text-slate-800">Lost &amp; Found</h1>
-                    <p class="text-sm text-slate-500">
-                        Report lost items or turn over found items to the GSU office.
-                    </p>
-                </div>
-                <button @click="openModal"
-                    class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium shrink-0">
-                    <PlusIcon class="w-4 h-4" /> Report Item
-                </button>
-            </div>
+            <StudentPageHeader title="Lost & Found" subtitle="Report lost items or turn over found items to the GSU office.">
+                <template #actions>
+                    <button @click="openModal"
+                        class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium shrink-0">
+                        <PlusIcon class="w-4 h-4" /> Report Item
+                    </button>
+                </template>
+            </StudentPageHeader>
 
             <!-- Flash -->
             <div v-if="flash.success"

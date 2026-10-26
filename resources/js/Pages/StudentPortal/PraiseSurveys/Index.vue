@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 
 defineProps({ surveys: Array })
 </script>
@@ -9,8 +10,7 @@ defineProps({ surveys: Array })
   <Head title="PRAISE Surveys" />
   <StudentPortalLayout title="PRAISE Surveys">
     <div class="max-w-lg mx-auto py-6 px-4 space-y-4">
-      <h1 class="text-lg font-semibold text-slate-800">Pending Surveys</h1>
-      <p class="text-sm text-slate-500">Your responses are confidential -- only the overall average is ever shown to reviewers, never your individual answers.</p>
+      <StudentPageHeader title="Pending Surveys" subtitle="Your responses are confidential: reviewers only ever see the overall average, never your individual answers." />
 
       <Link
         v-for="s in surveys"

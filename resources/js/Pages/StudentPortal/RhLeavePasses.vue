@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
+import StudentPageHeader from '@/Components/StudentPortal/StudentPageHeader.vue'
 import {
     ArrowLeftIcon, PlusIcon, CheckCircleIcon, ClockIcon,
     XCircleIcon, HomeModernIcon, XMarkIcon,
@@ -74,29 +75,15 @@ const canSubmit = computed(() =>
     <StudentPortalLayout>
         <div class="max-w-2xl mx-auto space-y-5">
 
-            <!-- Back -->
-            <a href="/student-portal/dashboard"
-               class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600 transition-colors">
-                <ArrowLeftIcon class="w-4 h-4" /> Back to Dashboard
-            </a>
-
-            <!-- Title -->
-            <div class="flex items-center justify-between gap-3 flex-wrap">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center shrink-0">
-                        <HomeModernIcon class="w-5 h-5 text-indigo-600" />
-                    </div>
-                    <div>
-                        <h1 class="text-xl font-semibold text-slate-800">Leave Passes</h1>
-                        <p class="text-sm text-slate-500">S.Y. {{ schoolYear }}</p>
-                    </div>
-                </div>
-                <button v-if="intern" @click="openModal"
-                        class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
-                    <PlusIcon class="w-4 h-4" />
-                    File Leave Pass
-                </button>
-            </div>
+            <StudentPageHeader title="Leave Passes" :subtitle="`S.Y. ${schoolYear}`" :back-href="route('student-portal.dashboard')">
+                <template #actions>
+                    <button v-if="intern" @click="openModal"
+                            class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                        <PlusIcon class="w-4 h-4" />
+                        File Leave Pass
+                    </button>
+                </template>
+            </StudentPageHeader>
 
             <!-- Flash -->
             <div v-if="flash.success" class="flex items-start gap-3 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
