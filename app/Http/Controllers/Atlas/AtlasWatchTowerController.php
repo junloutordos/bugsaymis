@@ -86,6 +86,7 @@ class AtlasWatchTowerController extends Controller
                             continue;
                         }
                         $meta         = Redis::hgetall("atlas:user_meta:{$userId}");
+                        $recentModules = $this->recentModules((int) $userId);
                         $lastActivity = (int) ($meta['last_activity'] ?? 0);
                         $user         = $userRows[$userId];
                         $users[]      = [
@@ -97,6 +98,7 @@ class AtlasWatchTowerController extends Controller
                             'ip_address'    => $meta['ip_address'] ?? null,
                             'browser'       => $this->parseBrowser($meta['user_agent'] ?? ''),
                             'is_online'     => $lastActivity >= $fiveMinAgo,
+                            'recent_modules' => $recentModules,
                         ];
                     }
 
@@ -178,6 +180,31 @@ class AtlasWatchTowerController extends Controller
         });
 
         return response()->json(['activities' => $data]);
+    }
+
+    /**
+     * Newest-first modules the user opened in the last 24h (see
+     * AtlasRequestStatsMiddleware::recordModuleVisit).
+     */
+    private function recentModules(int $userId): array
+    {
+        try {
+            $rows = Redis::zrevrange("atlas:user_modules:{$userId}", 0, 5, ['withscores' => true]);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($rows as $member => $score) {
+            [$key, $name] = array_pad(explode('|', (string) $member, 2), 2, null);
+            $out[] = [
+                'key'  => $key,
+                'name' => $name ?? $key,
+                'at'   => date('Y-m-d\TH:i:s\Z', (int) $score),
+            ];
+        }
+
+        return $out;
     }
 
     private function initials(string $name): string
