@@ -18,6 +18,7 @@ class AdmissionSlipRequestService
 
     public function __construct(
         private AdmissionSlipService $slips,
+        private AdmissionSlipSigningService $signing,
         private AdmissionSlipDocumentStore $documents,
         private RosterService $roster,
         private StudentPushService $push,
@@ -88,6 +89,8 @@ class AdmissionSlipRequestService
         ?string $unexcusedReason = null,
         ?string $unexcusedReasonOther = null,
         ?array $decisions = null,
+        bool $signNow = false,
+        ?string $pin = null,
     ): AdmissionSlipRequest {
         $term = $this->roster->currentAcademicTerm($this->roster->currentSchoolYear());
 
@@ -164,6 +167,11 @@ class AdmissionSlipRequestService
         // Real-time broadcasts / pushes only after the transaction has committed.
         foreach ($slips as $slip) {
             $this->slips->notifyRecipients($slip);
+        }
+
+        // Registrar signs what this approval issued (the PIN was already checked by the controller).
+        if ($signNow && $slips !== []) {
+            $this->signing->signIssued(User::findOrFail($reviewerId), $slips, $pin);
         }
 
         $this->push->send(

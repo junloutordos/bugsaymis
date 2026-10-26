@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Services\HomeroomAttendance\AdmissionSlipDocumentStore;
 use App\Services\HomeroomAttendance\AdmissionSlipRequestService;
+use App\Services\HomeroomAttendance\AdmissionSlipSigningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -14,8 +15,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdmissionSlipRequestController extends Controller
 {
-    public function __construct(private AdmissionSlipRequestService $requests)
-    {
+    public function __construct(
+        private AdmissionSlipRequestService $requests,
+        private AdmissionSlipSigningService $signing,
+    ) {
     }
 
     public function approve(Request $request, AdmissionSlipRequest $slipRequest)
@@ -35,7 +38,15 @@ class AdmissionSlipRequestController extends Controller
             'offense_count' => ['nullable', 'integer', 'min:1'],
             'attachment_type' => ['nullable', 'in:medical_certificate,parent_letter'],
             'note' => ['nullable', 'string', 'max:255'],
+            'sign_now' => ['nullable', 'boolean'],
+            'pin' => ['nullable', 'string', 'max:12'],
         ]);
+
+        // Registrar signs every slip this approval issues; refuse a bad PIN before anything is issued.
+        $signNow = (bool) ($data['sign_now'] ?? false);
+        if ($signNow) {
+            $this->signing->assertCanSignAtIssue(Auth::user(), $data['pin'] ?? null);
+        }
 
         try {
             $this->requests->approve(
@@ -43,12 +54,15 @@ class AdmissionSlipRequestController extends Controller
                 $data['offense_count'] ?? null, $data['attachment_type'] ?? null, $data['note'] ?? null,
                 $data['unexcused_reason'] ?? null, $data['unexcused_reason_other'] ?? null,
                 $data['decisions'] ?? null,
+                $signNow, $data['pin'] ?? null,
             );
         } catch (HttpException $e) {
             return $this->flashBusinessError($e);
         }
 
-        return back()->with('success', 'Request approved — Class Admission Slip issued.');
+        return back()->with('success', $signNow
+            ? 'Request approved — Class Admission Slip issued and signed.'
+            : 'Request approved — Class Admission Slip issued.');
     }
 
     public function reject(Request $request, AdmissionSlipRequest $slipRequest)

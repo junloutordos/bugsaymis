@@ -64,6 +64,45 @@ class AdmissionSlipSigningService
         return array_values($byUser);
     }
 
+    public function isRegistrarHead(int $userId): bool
+    {
+        return $this->officeHeadId('registrar') === $userId;
+    }
+
+    /**
+     * Sign-at-issue guard. Run BEFORE a slip is issued so a wrong PIN, a missing signature image or a non-registrar
+     * issuer is refused up front instead of leaving a freshly issued slip unsigned.
+     *
+     * @throws ValidationException
+     */
+    public function assertCanSignAtIssue(User $user, ?string $pin): void
+    {
+        if (! $this->isRegistrarHead($user->id)) {
+            throw ValidationException::withMessages([
+                'sign_now' => 'Only the Registrar Unit head can sign at issue. Untick "Sign now" — the slip will wait in their For Signatures queue.',
+            ]);
+        }
+        if (empty($user->electronic_signature)) {
+            throw ValidationException::withMessages([
+                'pin' => 'Set your signature image first (Profile → Signature), then sign again.',
+            ]);
+        }
+        $this->signatures->assertSigningPin($user, $pin);
+    }
+
+    /**
+     * Signs, as $user, every slip in $slips that names them as a signer (the issuer is the Registrar Unit head).
+     *
+     * @param  iterable<AdmissionSlip>  $slips
+     * @return list<int> ids actually signed
+     */
+    public function signIssued(User $user, iterable $slips, ?string $pin): array
+    {
+        $ids = collect($slips)->filter(fn (AdmissionSlip $s) => $this->isSigner($s, $user->id))->pluck('id')->all();
+
+        return $ids === [] ? [] : $this->sign($user, $ids, $pin);
+    }
+
     public function signatureFor(AdmissionSlip $slip, int $userId): ?DigitalSignature
     {
         return DigitalSignature::where('signable_type', AdmissionSlip::class)

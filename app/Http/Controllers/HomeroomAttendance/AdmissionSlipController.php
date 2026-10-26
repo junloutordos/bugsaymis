@@ -4,12 +4,15 @@ namespace App\Http\Controllers\HomeroomAttendance;
 
 use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\Section;
+use App\Models\DigitalSignature;
+use App\Models\User;
 use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Services\HomeroomAttendance\AdmissionSlipDocumentStore;
 use App\Services\HomeroomAttendance\AdmissionSlipPdfService;
 use App\Services\HomeroomAttendance\AdmissionSlipRequestService;
 use App\Services\HomeroomAttendance\AdmissionSlipService;
+use App\Services\HomeroomAttendance\AdmissionSlipSigningService;
 use App\Services\HomeroomAttendance\RosterService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +30,7 @@ class AdmissionSlipController extends Controller
         private AdmissionSlipPdfService $pdf,
         private RosterService $roster,
         private AdmissionSlipRequestService $requestService,
+        private AdmissionSlipSigningService $signing,
     ) {
     }
 
@@ -52,6 +56,17 @@ class AdmissionSlipController extends Controller
                 ->latest('issued_at')
                 ->get()
             : collect();
+
+        // Registrar signature state per issued slip: 'signed' | 'awaiting' | 'legacy' (issued before digital signing — no signers on file).
+        $me = Auth::user();
+        $registrarSigned = DigitalSignature::where('signable_type', AdmissionSlip::class)
+            ->whereIn('signable_id', $issued->pluck('id'))
+            ->get(['signable_id', 'signer_id'])
+            ->groupBy('signable_id')
+            ->map(fn ($rows) => $rows->pluck('signer_id')->all());
+        $registrarOf = fn (AdmissionSlip $s) => collect($s->signers ?? [])->first(fn ($e) => in_array('registrar', $e['roles'] ?? [], true))['user_id'] ?? null;
+        $registrarHeadId = $this->signing->officeHeadId('registrar');
+        $registrarHead = $registrarHeadId ? User::find($registrarHeadId, ['id', 'name']) : null;
 
         $requests = $sectionId
             ? AdmissionSlipRequest::pending()->where('section_id', $sectionId)->with('student')->oldest()->get()
@@ -89,11 +104,25 @@ class AdmissionSlipController extends Controller
                 'excused_status'         => $slip->excused_status,
                 'unexcused_reason_label' => $slip->unexcused_reason_label,
                 'attachment_type_label'  => $slip->attachment_type_label,
+                'registrar_signature'    => match (true) {
+                    ! $slip->signer_ids => 'legacy',
+                    $registrarOf($slip) && in_array($registrarOf($slip), $registrarSigned->get($slip->id, []), true) => 'signed',
+                    default => 'awaiting',
+                },
+                'can_sign'               => $registrarOf($slip) === $me->id
+                    && ! in_array($me->id, $registrarSigned->get($slip->id, []), true),
                 'print_url'              => route('homeroom-attendance.admission-slips.print', $slip),
                 'document_url'           => $slip->supporting_document_path
                     ? route('homeroom-attendance.admission-slips.document', $slip)
                     : null,
             ])->values(),
+            // Who signs as Registrar, and whether the current user can do it at issue time.
+            'registrarSigner' => [
+                'name'              => $registrarHead?->name,
+                'isMe'              => $registrarHeadId === $me->id,
+                'hasPin'            => ! empty($me->signature_pin),
+                'hasSignatureImage' => ! empty($me->electronic_signature),
+            ],
         ]);
     }
 
@@ -115,7 +144,17 @@ class AdmissionSlipController extends Controller
             'inclusive_end_date'    => ['nullable', 'date', 'after_or_equal:inclusive_start_date'],
             'attachment_type'       => ['nullable', 'in:medical_certificate,parent_letter'],
             'document_base64'       => ['nullable', 'string'],
+            'sign_now'              => ['nullable', 'boolean'],
+            'pin'                   => ['nullable', 'string', 'max:12'],
         ]);
+
+        // Registrar signs the slip as it is issued; refuse a bad PIN before anything is stored or issued.
+        $signNow = (bool) ($data['sign_now'] ?? false);
+        $pin = $data['pin'] ?? null;
+        unset($data['sign_now'], $data['pin']);
+        if ($signNow) {
+            $this->signing->assertCanSignAtIssue(Auth::user(), $pin);
+        }
 
         if (! empty($data['document_base64'])) {
             $data['supporting_document_path'] = $this->storeDocument($data['document_base64'], $data['student_id']);
@@ -127,9 +166,13 @@ class AdmissionSlipController extends Controller
 
         $slip = $this->slips->issue($data, Auth::id(), $term->id);
 
+        if ($signNow) {
+            $this->signing->signIssued(Auth::user(), [$slip], $pin);
+        }
+
         return redirect()
             ->route('homeroom-attendance.admission-slips.index', ['section' => $data['section_id']])
-            ->with('success', 'Class Admission Slip issued.')
+            ->with('success', $signNow ? 'Class Admission Slip issued and signed.' : 'Class Admission Slip issued.')
             ->with('slip_id', $slip->id);
     }
 
