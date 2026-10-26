@@ -714,8 +714,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     // Work Requests (General Services)
     Route::get('/work-requests', [WorkRequestController::class, 'index'])->name('work-requests.index')->middleware('permission:facilities.view');
     Route::post('/work-requests', [WorkRequestController::class, 'store'])->name('work-requests.store')->middleware('permission:facilities.create');
-    Route::put('/work-requests/{workRequest}', [WorkRequestController::class, 'update'])->name('work-requests.update')->middleware('permission:facilities.create');
-    Route::delete('/work-requests/{workRequest}', [WorkRequestController::class, 'destroy'])->name('work-requests.destroy')->middleware('permission:facilities.create');
+    Route::put('/work-requests/{workRequest}', [WorkRequestController::class, 'update'])->name('work-requests.update')->middleware('permission:facilities.manage');
+    Route::delete('/work-requests/{workRequest}', [WorkRequestController::class, 'destroy'])->name('work-requests.destroy')->middleware('permission:facilities.manage');
 
     // Completion endpoint — GSU Head / Admin (facilities.manage)
     Route::post('/work-requests/{workRequest}/complete', [WorkRequestController::class, 'complete'])
