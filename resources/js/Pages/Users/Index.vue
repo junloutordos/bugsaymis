@@ -22,6 +22,7 @@ import AppFilterBar from "@/Components/AppFilterBar.vue"
 import AppIconButton from "@/Components/AppIconButton.vue"
 import AppInput from "@/Components/AppInput.vue"
 import AppModal from "@/Components/AppModal.vue"
+import RoleAccessPicker from "@/Components/Access/RoleAccessPicker.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
 import AppSelect from "@/Components/AppSelect.vue"
 import PaginationControl from "@/Components/PaginationControl.vue"
@@ -35,6 +36,7 @@ const props = defineProps({
   salaryGrades: { type: Array, default: () => [] },
   pageTitle:    { type: String, default: 'Users' },
   headerTitle:  { type: String, default: 'Users List' },
+  canAssignRoles: { type: Boolean, default: false },
 })
 
 const {
@@ -123,12 +125,16 @@ const filteredOffices = computed(() => {
 const { isSubmitting: isUploading, submit: submitUpload } = useSubmit()
 
 const page     = usePage()
+const formStep = ref('profile')
+watch(showModal, (open) => { if (open) formStep.value = 'profile' })
 const userRole = page.props.auth?.user?.role?.name ?? null
 
 const rolesMap     = computed(() => Object.fromEntries(rolesList.value.map(r => [String(r.id), r.name])))
 const getRoleNames = (user) => {
   if (!user) return '—'
-  if (user.role?.name) return user.role.name
+  // Source of truth is the role_user pivot (eager-loaded as `roles`); the legacy
+  // role_id CSV is only a fallback for rows that predate the pivot.
+  if (user.roles?.length) return user.roles.map(r => r.name).join(', ')
   if (user.role_id) return user.role_id.toString().split(',').map(id => rolesMap.value[id.trim()] ?? id.trim()).join(', ')
   return '—'
 }
@@ -628,7 +634,25 @@ function formatSg(user) {
             </div>
 
             <!-- CREATE / EDIT FORM -->
-            <form v-else @submit.prevent="submitUser" class="space-y-4 sm:grid sm:grid-cols-2 sm:gap-4 sm:space-y-0">
+            <form v-else @submit.prevent="submitUser" class="space-y-5">
+              <!-- Step switcher: profile fields vs. roles & access (only for people allowed to assign roles) -->
+              <div v-if="canAssignRoles" class="flex gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="User form sections">
+                <button type="button" role="tab" :aria-selected="formStep === 'profile'"
+                  :class="['flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500', formStep === 'profile' ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-700']"
+                  @click="formStep = 'profile'">1 · Profile</button>
+                <button type="button" role="tab" :aria-selected="formStep === 'roles'"
+                  :class="['flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500', formStep === 'roles' ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-700']"
+                  @click="formStep = 'roles'">
+                  2 · Roles &amp; Access
+                  <span class="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">{{ form.role_ids?.length ?? 0 }}</span>
+                </button>
+              </div>
+
+              <div v-if="canAssignRoles" v-show="formStep === 'roles'">
+                <RoleAccessPicker v-model="form.role_ids" :roles="rolesList" :emp-category="form.emp_category" />
+              </div>
+
+              <div v-show="!canAssignRoles || formStep === 'profile'" class="space-y-4 sm:grid sm:grid-cols-2 sm:gap-4 sm:space-y-0">
               <div>
                 <label class="app-label">Name</label>
                 <input v-model="form.name" type="text" required
@@ -784,9 +808,14 @@ function formatSg(user) {
                 </div>
               </div>
 
-              <div class="flex justify-end gap-2 pt-4 sm:col-span-2">
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2">
                 <AppButton type="button" variant="secondary" @click="closeModal">
                   Cancel
+                </AppButton>
+                <AppButton v-if="canAssignRoles && formStep === 'profile' && modalMode === 'create'" type="button" variant="secondary" @click="formStep = 'roles'">
+                  Next: Roles &amp; Access
                 </AppButton>
                 <AppButton type="submit">
                   Save

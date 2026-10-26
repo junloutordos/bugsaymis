@@ -5,7 +5,7 @@
       <!-- Page header -->
       <AppPageHeader title="Work Requests" subtitle="Manage building and maintenance work requests">
         <template #actions>
-          <AppButton v-if="!hasRole('GSU Head')" @click.prevent="handleNewRequest()">
+          <AppButton v-if="can.file" @click.prevent="handleNewRequest()">
             + New Request
           </AppButton>
         </template>
@@ -13,6 +13,7 @@
 
       <!-- Search -->
       <AppFilterBar>
+        <RequestScopeToggle :model-value="scope" :can-view-all="!!can.viewAll" @update:model-value="changeScope" />
         <div class="relative flex-1 min-w-[180px] sm:w-72 sm:flex-none">
           <AppInput
             v-model="searchQuery"
@@ -35,7 +36,7 @@
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date Created</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Issue</th>
-            <th v-if="hasAnyRole('Administrator','GSU Head','DivisionChief')" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
+            <th v-if="showRequester" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Requestor</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Inspection</th>
             <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Action</th>
@@ -46,7 +47,7 @@
           <td class="px-4 py-3 text-sm text-slate-700">{{ wr.id }}</td>
           <td class="px-4 py-3 text-sm text-slate-700 whitespace-nowrap">{{ wr.created_at ? new Date(wr.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ wr.issue ?? '—' }}</td>
-          <td v-if="hasAnyRole('Administrator','GSU Head','DivisionChief')" class="px-4 py-3 text-sm text-slate-700">{{ wr.requester?.name ?? '—' }}</td>
+          <td v-if="showRequester" class="px-4 py-3 text-sm text-slate-700">{{ wr.requester?.name ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">
             <AppBadge :color="statusClass(wr.status)">{{ wr.status ?? '—' }}</AppBadge>
           </td>
@@ -140,7 +141,7 @@
               <div class="min-w-0">
                 <p class="text-xs text-slate-500">Request #{{ wr.id }} &bull; {{ wr.created_at ? new Date(wr.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '—' }}</p>
                 <p class="text-sm font-semibold text-slate-800 mt-0.5 truncate">{{ wr.issue ?? '—' }}</p>
-                <p v-if="hasAnyRole('Administrator','GSU Head','DivisionChief')" class="text-xs text-slate-600 mt-1">Requestor: {{ wr.requester?.name ?? '—' }}</p>
+                <p v-if="showRequester" class="text-xs text-slate-600 mt-1">Requestor: {{ wr.requester?.name ?? '—' }}</p>
               </div>
               <AppIconButton label="View Details" @click.prevent="openDetailsModal(wr)">
                 <EyeIcon class="w-4 h-4" />
@@ -497,6 +498,7 @@
 </template>
 
 <script setup>
+import RequestScopeToggle from '@/Components/Requests/RequestScopeToggle.vue'
 import { Head, usePage, useForm, router } from '@inertiajs/vue3'
 import { ref, computed, watch } from 'vue'
 import { PencilSquareIcon, TrashIcon, UserPlusIcon, CheckCircleIcon, PrinterIcon, ClipboardDocumentCheckIcon, EyeIcon, ChatBubbleLeftRightIcon } from '@heroicons/vue/24/outline'
@@ -525,6 +527,7 @@ const props = defineProps({
   skilledUsers: Array,
   workRequests: Object,
   filters: { type: Object, default: () => ({}) },
+  can: { type: Object, default: () => ({}) },
   hasPendingCsm: { type: Boolean, default: false },
   hasPin: { type: Boolean, default: false },
   signatureUri: { type: String, default: null },
@@ -561,6 +564,7 @@ const buildParams = (pageNum = undefined) => ({
   search: searchQuery.value || undefined,
   per_page: props.filters?.per_page || undefined,
   page: pageNum || undefined,
+  scope: scopeParam(),
 })
 
 function applyFilters() {
@@ -576,7 +580,7 @@ function applyFilters() {
 function clearFilters() {
   searchQuery.value = ''
   isLoading.value = true
-  router.get(route('work-requests.index'), {}, {
+  router.get(route('work-requests.index'), { scope: scopeParam() }, {
     preserveState: true,
     replace: true,
     only: ['workRequests', 'filters', 'hasPendingCsm'],
@@ -605,8 +609,18 @@ const roleNames = computed(() => page.props.auth?.user?.roleNames ?? (roleName.v
 const hasRole = (role) => roleNames.value.includes(role);
 const hasAnyRole = (...roles) => roles.some(r => roleNames.value.includes(r));
 
+// Approver roles are additive: "My Requests" is always available. Approvers can
+// also switch to "All Requests". The server decides what each scope returns.
+const scope = ref(props.filters?.scope ?? 'mine')
+const scopeParam = () => (props.can?.viewAll ? scope.value : undefined)
+const showRequester = computed(() => !!props.can?.viewAll && scope.value === 'all')
+function changeScope(next) {
+  scope.value = next
+  applyFilters()
+}
+
 // Number of visible columns in the desktop table — used for the AppTable skeleton/empty colspan
-const tableColCount = computed(() => (hasAnyRole('Administrator','GSU Head','DivisionChief') ? 7 : 6))
+const tableColCount = computed(() => (showRequester.value ? 7 : 6))
 
 const showDetailsModal = ref(false)
 const detailsWorkRequest = ref(null)

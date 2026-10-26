@@ -515,7 +515,7 @@ class ConsultationController extends Controller
             $nurseRole = Role::whereRaw('LOWER(name) = ?', ['nurse'])->first();
             $nurseRecipients = User::where(function ($q) use ($nurseRole) {
                 if ($nurseRole) {
-                    $q->whereRaw('FIND_IN_SET(?, role_id)', [$nurseRole->id]);
+                    $q->havingRoleId($nurseRole->id);
                 }
                 $q->orWhereRaw('LOWER(position) LIKE ?', ['%nurse%']);
             })->pluck('email')->filter()->unique();

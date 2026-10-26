@@ -19,7 +19,7 @@ class GuidanceKioskController extends Controller
         // fetch guidance personnel for kiosk dropdown
         $guidanceRole = Role::whereRaw('LOWER(name) = ?', ['guidance'])->first();
         $guidanceUsers = User::where(function($q) use ($guidanceRole) {
-            if ($guidanceRole) $q->whereRaw('FIND_IN_SET(?, role_id)', [$guidanceRole->id]);
+            if ($guidanceRole) $q->havingRoleId($guidanceRole->id);
             $q->orWhereRaw('LOWER(position) LIKE ?', ['%guidance%']);
             $q->orWhereRaw('LOWER(position) LIKE ?', ['%counselor%']);
         })->orderBy('name')->get(['id','name']);
@@ -156,7 +156,7 @@ class GuidanceKioskController extends Controller
             try {
                 $guidanceRole = Role::whereRaw('LOWER(name) = ?', ['guidance'])->first();
                 $guidanceRecipients = User::where(function($q) use ($guidanceRole) {
-                    if ($guidanceRole) $q->whereRaw('FIND_IN_SET(?, role_id)', [$guidanceRole->id]);
+                    if ($guidanceRole) $q->havingRoleId($guidanceRole->id);
                     $q->orWhereRaw('LOWER(position) LIKE ?', ['%guidance%']);
                     $q->orWhereRaw('LOWER(position) LIKE ?', ['%counselor%']);
                 })->pluck('email')->filter()->unique();

@@ -64,9 +64,10 @@ class HandleInertiaRequests extends Middleware
                     ? [
                         'id' => $authUser->id,
                         'name' => $authUser->name,
-                        'role' => $userRoles->first(),                         // backward compat: primary role object
+                        'role' => $authUser->primaryRole(),                    // backward compat: deterministic primary role object
                         'roles' => $userRoles->values(),                       // all role objects [{id, name}]
                         'roleNames' => $userRoles->pluck('name')->toArray(),   // ['Staff', 'DivisionChief']
+                        'isEmployee' => $authUser->isSelfServiceEligible(),
                         'position' => $authUser->position,
                         'email' => $authUser->email,
                         // expose numeric/string role ids for client-side checks (may be CSV)

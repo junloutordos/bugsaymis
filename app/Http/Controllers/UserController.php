@@ -9,6 +9,7 @@ use App\Models\Office;
 use App\Models\FacultyLoading\SalarySchedule;
 use App\Services\Atlas\WorkspaceProvisioningService;
 use App\Services\DigitalSignatureService;
+use App\Services\Rbac\RoleAssignmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -20,13 +21,13 @@ class UserController extends Controller
     public function index()
     {
         // Exclude users explicitly marked as 'inactive'
-        $users = User::with(['role', 'division.divisionchief', 'office', 'employeeProfile'])
+        $users = User::with(['roles:id,name', 'division.divisionchief', 'office', 'employeeProfile'])
             ->select('id', 'name', 'prenominal_title', 'postnominal_title', 'sex', 'email', 'badge_id', 'employee_no', 'employee_idno_new', 'role_id', 'position', 'specialization', 'division_id', 'office_id', 'profile_picture', 'electronic_signature', 'status', 'emp_category', 'created_at')
             ->where('status', '<>', 'inactive')
             ->get();
 
         // For dropdowns
-        $roles = Role::select('id', 'name')->get();
+        $roles = Role::select('id', 'name', 'description')->orderBy('name')->get();
         $divisions = Division::where('status', 'active') // 👈 only active divisions
             ->select('id', 'division_name')
             ->get();
@@ -37,6 +38,7 @@ class UserController extends Controller
         return Inertia::render('Users/Index', [
             'users'     => $users,
             'roles'     => $roles,
+            'canAssignRoles' => (bool) auth()->user()?->hasPermission('roles.assign'),
             'divisions' => $divisions,
             'offices'   => $offices,
         ]);
@@ -49,14 +51,14 @@ class UserController extends Controller
     public function employeesIndex()
     {
         // Exclude users explicitly marked as 'inactive' for the employees list as well
-        $users = User::with(['role', 'division.divisionchief', 'office', 'employeeProfile'])
+        $users = User::with(['roles:id,name', 'division.divisionchief', 'office', 'employeeProfile'])
             ->select('id', 'name', 'prenominal_title', 'postnominal_title', 'sex', 'email', 'badge_id', 'employee_no', 'employee_idno_new', 'role_id', 'position', 'specialization',
                      'division_id', 'office_id', 'profile_picture', 'electronic_signature',
                      'status', 'emp_category', 'salary_grade', 'salary_step', 'created_at')
             ->where('status', '<>', 'inactive')
             ->get();
 
-        $roles = Role::select('id', 'name')->get();
+        $roles = Role::select('id', 'name', 'description')->orderBy('name')->get();
         $divisions = Division::where('status', 'active')
             ->select('id', 'division_name')
             ->get();
@@ -71,6 +73,7 @@ class UserController extends Controller
         return Inertia::render('Users/Index', [
             'users'        => $users,
             'roles'        => $roles,
+            'canAssignRoles' => (bool) auth()->user()?->hasPermission('roles.assign'),
             'divisions'    => $divisions,
             'offices'      => $offices,
             'salaryGrades' => $salaryGrades,
@@ -159,12 +162,12 @@ class UserController extends Controller
      */
     public function inactiveIndex()
     {
-        $users = User::with(['role', 'division.divisionchief', 'office', 'employeeProfile'])
+        $users = User::with(['roles:id,name', 'division.divisionchief', 'office', 'employeeProfile'])
             ->select('id', 'name', 'prenominal_title', 'postnominal_title', 'sex', 'email', 'badge_id', 'employee_no', 'employee_idno_new', 'role_id', 'position', 'specialization', 'division_id', 'office_id', 'profile_picture', 'electronic_signature', 'created_at', 'status', 'emp_category')
             ->where('status', 'inactive')
             ->get();
 
-        $roles = Role::select('id', 'name')->get();
+        $roles = Role::select('id', 'name', 'description')->orderBy('name')->get();
         $divisions = Division::where('status', 'active')
             ->select('id', 'division_name')
             ->get();
@@ -173,6 +176,7 @@ class UserController extends Controller
         return Inertia::render('Users/Index', [
             'users'     => $users,
             'roles'     => $roles,
+            'canAssignRoles' => (bool) auth()->user()?->hasPermission('roles.assign'),
             'divisions' => $divisions,
             'offices'   => $offices,
             'pageTitle' => 'Inactive Users',
@@ -195,7 +199,11 @@ class UserController extends Controller
             'division_id'    => 'nullable|exists:divisions,id',
             'office_id'      => 'nullable|exists:offices,id',
             'emp_category'   => 'nullable|in:Plantilla Teaching,Plantilla Non-Teaching,COS Teaching,COS Non Teaching',
+            'role_ids'       => 'nullable|array',
+            'role_ids.*'     => 'integer|exists:roles,id',
         ]);
+
+        $roleIds = $this->assignableRoleIds($request, $data);
 
         // Placeholder — overwritten below once the Workspace account is created.
         $data['email'] = 'pending-'.Str::uuid().'@crc.pshs.edu.ph';
@@ -204,7 +212,8 @@ class UserController extends Controller
         // password is never used to sign in, same throwaway pattern as there.
         $data['password'] = Hash::make(Str::random(16));
 
-        // role_id and badge_id are intentionally left null; System Administrator will assign them later
+        // Roles are only applied below when the actor holds roles.assign; otherwise the
+        // account starts with none (every active employee still has self-service access).
         $data['role_id'] = null;
         $data['badge_id'] = null;
         $data['account_type'] = 'employee';
@@ -212,6 +221,10 @@ class UserController extends Controller
         $user = User::create($data);
         if (empty($user->employee_no)) {
             $user->update(['employee_no' => 'pshscrc13-00' . $user->id]);
+        }
+
+        if ($roleIds !== null) {
+            app(RoleAssignmentService::class)->sync($user, $roleIds, $request->user(), 'employee-create');
         }
 
         $provisioned = $provisioning->provisionEmployee($user->id);
@@ -279,7 +292,11 @@ class UserController extends Controller
             'specialization'     => 'nullable|string|max:150',
             'division_id'        => 'nullable|exists:divisions,id',
             'office_id'          => 'nullable|exists:offices,id',
+            'role_ids'           => 'nullable|array',
+            'role_ids.*'         => 'integer|exists:roles,id',
         ]);
+
+        $roleIds = $this->assignableRoleIds($request, $data);
 
         $data['account_type'] = 'employee';
         $needsProvisioning = empty($data['email']);
@@ -297,6 +314,10 @@ class UserController extends Controller
         $user = User::create($data);
         if (empty($user->employee_no)) {
             $user->update(['employee_no' => 'pshscrc13-00' . $user->id]);
+        }
+
+        if ($roleIds !== null) {
+            app(RoleAssignmentService::class)->sync($user, $roleIds, $request->user(), 'user-create');
         }
 
         $message = 'User created successfully';
@@ -353,7 +374,11 @@ class UserController extends Controller
             'emergency_contact_name'    => 'nullable|string|max:150',
             'emergency_contact_phone'   => 'nullable|string|max:20',
             'emergency_contact_address' => 'nullable|string|max:255',
+            'role_ids'                  => 'nullable|array',
+            'role_ids.*'                => 'integer|exists:roles,id',
         ]);
+
+        $roleIds = $this->assignableRoleIds($request, $data);
 
         $emergencyContact = array_filter([
             'emergency_contact_name'    => $data['emergency_contact_name'] ?? null,
@@ -364,6 +389,10 @@ class UserController extends Controller
 
         $previousStatus = $user->status;
         $user->update($data);
+
+        if ($roleIds !== null) {
+            app(RoleAssignmentService::class)->sync($user, $roleIds, $request->user(), 'user-edit');
+        }
 
         if (! empty($emergencyContact)) {
             $user->employeeProfile()->updateOrCreate(['user_id' => $user->id], $emergencyContact);
@@ -449,5 +478,22 @@ class UserController extends Controller
         $user->update(['profile_picture' => $s3Key]);
 
         return response()->json(['success' => true, 'profile_picture' => $s3Key]);
+    }
+
+    /**
+     * Role ids from the Create/Edit form, or null when the actor may not assign
+     * roles (or the form didn't include the roles step). `role_ids` is always
+     * stripped from $data so it never reaches mass assignment.
+     */
+    private function assignableRoleIds(Request $request, array &$data): ?array
+    {
+        $submitted = $request->has('role_ids');
+        unset($data['role_ids']);
+
+        if (! $submitted || ! $request->user()?->hasPermission('roles.assign')) {
+            return null;
+        }
+
+        return array_map('intval', (array) $request->input('role_ids', []));
     }
 }

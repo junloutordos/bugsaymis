@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -46,6 +47,11 @@ class RoleController extends Controller
 
         $role = Role::create($data);
 
+        AuditLogger::log([
+            'action' => 'rbac.role_created', 'auditable_type' => Role::class, 'auditable_id' => $role->id,
+            'new_values' => ['role' => $role->name, 'description' => $role->description],
+        ]);
+
         return response()->json($role, 201);
     }
 
@@ -59,7 +65,13 @@ class RoleController extends Controller
             'description' => 'nullable|string|max:255',
         ]);
 
+        $old = $role->only(['name', 'description']);
         $role->update($data);
+
+        AuditLogger::log([
+            'action' => 'rbac.role_updated', 'auditable_type' => Role::class, 'auditable_id' => $role->id,
+            'old_values' => $old, 'new_values' => ['role' => $role->name] + $role->only(['name', 'description']),
+        ]);
 
         return response()->json($role);
     }
@@ -74,8 +86,21 @@ class RoleController extends Controller
             return response()->json(['message' => 'Cannot delete the Administrator role.'], 422);
         }
 
+        // Deleting a role silently strips access from everyone holding it — make that an explicit step.
+        $holders = $role->users()->count();
+        if ($holders > 0) {
+            return response()->json([
+                'message' => "This role is assigned to {$holders} user".($holders === 1 ? '' : 's').'. Reassign them before deleting it.',
+            ], 422);
+        }
+
+        AuditLogger::log([
+            'action' => 'rbac.role_deleted', 'auditable_type' => Role::class, 'auditable_id' => $role->id,
+            'old_values' => ['role' => $role->name, 'permissions' => $role->permissions()->count()],
+            'new_values' => ['role' => $role->name],
+        ]);
+
         $role->permissions()->detach();
-        $role->users()->detach();
         $role->delete();
 
         return response()->json(['message' => 'Role deleted.']);
@@ -93,7 +118,20 @@ class RoleController extends Controller
             'permission_ids.*' => 'integer|exists:permissions,id',
         ]);
 
-        $role->permissions()->sync($data['permission_ids']);
+        $changes = $role->permissions()->sync($data['permission_ids']);
+
+        if ($changes['attached'] || $changes['detached']) {
+            $names = Permission::whereIn('id', array_merge($changes['attached'], $changes['detached']))->pluck('name', 'id');
+            AuditLogger::log([
+                'action' => 'rbac.role_permissions_changed', 'auditable_type' => Role::class, 'auditable_id' => $role->id,
+                'old_values' => ['removed' => collect($changes['detached'])->map(fn ($i) => $names[$i] ?? $i)->all()],
+                'new_values' => [
+                    'role' => $role->name,
+                    'added' => collect($changes['attached'])->map(fn ($i) => $names[$i] ?? $i)->all(),
+                    'removed' => collect($changes['detached'])->map(fn ($i) => $names[$i] ?? $i)->all(),
+                ],
+            ]);
+        }
 
         // Return fresh permission list
         $role->load('permissions:id,name,module,description');

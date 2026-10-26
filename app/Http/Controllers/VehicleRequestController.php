@@ -25,7 +25,11 @@ class VehicleRequestController extends Controller
     public function __construct(
         private SnapshotService         $snapshots,
         private DigitalSignatureService $sigService,
-    ) {}
+    )
+    {
+        // Segregation of duties: nobody acts as approver on their own request.
+        $this->middleware('no-self-approval')->only(['approveInApp', 'declineInApp', 'approveByDivisionChief', 'showDeclineForm', 'approveByOCD', 'showOcdDeclineForm', 'submitOcdDecline', 'submitDecline', 'fadApproveInApp', 'fadApproveByEmail', 'fadDeclineByEmail', 'approveByOCDInApp']);
+    }
     /**
      * Display a listing of vehicle requests.
      */
@@ -33,13 +37,16 @@ class VehicleRequestController extends Controller
     {
 
         $user = $request->user();
-        $canViewAll = $user->hasAnyRole(['Administrator', 'GSU Head', 'OCD']);
+        $canViewAll = \App\Support\Rbac\RequestAccess::canViewAll($user, 'vehicle');
+        $scope      = $canViewAll && $request->input('scope') !== 'mine' ? 'all' : 'mine';
         $search = trim($request->input('search', ''));
         $perPage = min(max((int) $request->input('per_page', 15), 10), 100);
 
         $requests = VehicleRequest::with(['requester:id,name', 'driver:id,name'])->latest();
 
-        if (! $canViewAll) {
+        if ($scope === 'mine' && $canViewAll) {
+            $requests->where('requestor_id', $user->id);
+        } elseif ($scope === 'mine') {
             if ($user->hasRole('DivisionChief')) {
                 $requests->where(function ($q) use ($user) {
                     $q->where('requestor_id', $user->id)
@@ -93,7 +100,8 @@ class VehicleRequestController extends Controller
             'requests'        => $requests,
             'vehicles'        => $vehicles,
             'divisionChiefs'  => $divisionChiefs,
-            'filters'         => ['search' => $search, 'per_page' => $perPage],
+            'filters'         => ['search' => $search, 'per_page' => $perPage, 'scope' => $scope],
+            'can'             => \App\Support\Rbac\RequestAccess::payload($user, 'vehicle'),
             'isDivisionChief' => $isDivisionChief,
             'hasPendingCsm'   => $hasPendingCsm,
             'hasPin'          => ! empty($user->signature_pin),
@@ -189,7 +197,9 @@ class VehicleRequestController extends Controller
             'eta' => $request->input('eta'),
             'vehicle_type' => $request->input('vehicle_type'),
             'passengers' => $request->input('passengers') ?? 1,
-            'division_chief_id' => $request->input('division_chief_id'),
+            // A requester can never be their own approver: escalate to the OCD.
+            'division_chief_id' => \App\Support\Rbac\RequestAccess::effectiveDivisionChiefId($user, (int) $request->input('division_chief_id') ?: null)
+                ?? $request->input('division_chief_id'),
             'status' => 'Pending',
         ]);
 
