@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Atlas\AtlasModuleResolver;
 use Closure;
 use Illuminate\Cache\Events\CacheHit;
 use Illuminate\Cache\Events\CacheMissed;
@@ -77,6 +78,8 @@ class AtlasRequestStatsMiddleware
             return;
         }
 
+        $this->recordModuleVisit($request, $response, $routeName);
+
         // LARAVEL_START is only defined by public/index.php for real HTTP
         // requests — absent under PHPUnit, which never boots through it.
         $startedAt   = defined('LARAVEL_START') ? LARAVEL_START : microtime(true);
@@ -145,6 +148,38 @@ class AtlasRequestStatsMiddleware
             }
         } catch (\Throwable) {
             // Never let monitoring break the app — Redis may be unreachable
+        }
+    }
+
+    /**
+     * Remember which module a user just opened, for the WatchTower "recent
+     * modules" chips. Page loads only — JSON/XHR polling is skipped so a
+     * background poll can't push real visits out of the list.
+     */
+    private function recordModuleVisit(Request $request, Response $response, string $routeName): void
+    {
+        if (! $request->isMethod('GET') || $response->getStatusCode() >= 400) {
+            return;
+        }
+        if ($request->ajax() && ! $request->header('X-Inertia')) {
+            return;
+        }
+
+        try {
+            $module = app(AtlasModuleResolver::class)->resolve($routeName);
+            if (! $module) {
+                return;
+            }
+
+            $key = "atlas:user_modules:{$request->user()->id}";
+            Redis::pipeline(function ($pipe) use ($key, $module) {
+                // member = module key|name, score = last visit; ZADD refreshes a repeat visit.
+                $pipe->zadd($key, time(), $module['key'].'|'.$module['name']);
+                $pipe->zremrangebyrank($key, 0, -11); // keep the 10 newest
+                $pipe->expire($key, 86400);
+            });
+        } catch (\Throwable) {
+            // Never let monitoring break the app
         }
     }
 

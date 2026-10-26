@@ -1,11 +1,14 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import ActiveUsersCard from '@/Components/Atlas/ActiveUsersCard.vue'
+import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
+import WatchMeter from '@/Components/Atlas/WatchMeter.vue'
+import { timeAgo } from '@/Utils/watchtowerTime'
 import {
   ClockIcon,
   ExclamationTriangleIcon,
@@ -15,6 +18,9 @@ import {
   CpuChipIcon,
   ChartBarIcon,
   ArrowTopRightOnSquareIcon,
+  CheckCircleIcon,
+  BoltIcon,
+  SignalIcon,
 } from '@heroicons/vue/24/outline'
 import {
   Chart as ChartJS,
@@ -47,6 +53,18 @@ function formatTime(unixSeconds) {
     hour: 'numeric', minute: '2-digit', second: '2-digit',
   })
 }
+
+const ago = (unixSeconds) => timeAgo(new Date(unixSeconds * 1000).toISOString())
+
+const SHOW_ROWS = 8
+const showAllRequests = ref(false)
+const showAllQueries = ref(false)
+const visibleRequests = computed(() => showAllRequests.value ? props.slowRequests : props.slowRequests.slice(0, SHOW_ROWS))
+const visibleQueries = computed(() => showAllQueries.value ? props.slowQueries : props.slowQueries.slice(0, SHOW_ROWS))
+const maxRequestMs = computed(() => Math.max(1, ...props.slowRequests.map(r => r.duration_ms)))
+const maxQueryMs = computed(() => Math.max(1, ...props.slowQueries.map(q => q.duration_ms)))
+
+const barColor = (ms) => ms >= 2000 ? 'bg-red-500' : ms >= 1000 ? 'bg-amber-500' : 'bg-indigo-400'
 
 function durationBadge(ms) {
   if (ms >= 2000) return 'red'
@@ -93,6 +111,11 @@ const ecsWeb = computed(() => props.infra?.ecsWeb ?? null)
 const ecsWorker = computed(() => props.infra?.ecsWorker ?? null)
 const rds = computed(() => props.infra?.rds ?? null)
 const traces = computed(() => props.infra?.traces ?? null)
+
+const failedJobs = computed(() => props.queueThroughput.failed ?? 0)
+const errors5xx = computed(() => latest(alb.value?.errors5xx) ?? 0)
+const p99 = computed(() => latest(alb.value?.latencyP99))
+
 </script>
 
 <template>
@@ -111,142 +134,110 @@ const traces = computed(() => props.infra?.traces ?? null)
         Atlas WatchTower is currently disabled (<code>PULSE_ENABLED=false</code>). No new telemetry is being recorded.
       </div>
 
-      <!-- Active users -->
-      <ActiveUsersCard class="dash-section" style="--stagger: 1" />
+      <!-- Health strip -->
+      <div class="dash-section grid grid-cols-2 gap-3 lg:grid-cols-4" style="--stagger: 1">
+        <WatchStatTile
+          label="Exceptions" :icon="ExclamationTriangleIcon" :value="exceptions.length"
+          :caption="`last ${windowHours} h`" :tone="exceptions.length ? 'warn' : 'good'"
+        />
+        <WatchStatTile
+          label="Failed jobs" :icon="QueueListIcon" :value="failedJobs"
+          :caption="`last ${windowHours} h`" :tone="failedJobs ? 'bad' : 'good'"
+        />
+        <WatchStatTile
+          label="5xx errors" :icon="SignalIcon" :value="alb ? errors5xx : '—'"
+          caption="last hour" :tone="errors5xx ? 'bad' : 'good'"
+        />
+        <WatchStatTile
+          label="p99 latency" :icon="BoltIcon" :value="p99 != null ? `${p99}s` : '—'"
+          caption="load balancer" :tone="p99 >= 2 ? 'warn' : 'neutral'"
+        />
+      </div>
 
-      <!-- Queue throughput -->
-      <AppCard class="dash-section" style="--stagger: 2">
+      <!-- Active users -->
+      <ActiveUsersCard class="dash-section" style="--stagger: 2" />
+
+      <!-- Exceptions -->
+      <AppCard class="dash-section" style="--stagger: 3">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            <QueueListIcon class="h-4 w-4" /> Queue Throughput
-          </div>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><ExclamationTriangleIcon class="h-4 w-4" /> Exceptions</div>
         </template>
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
-          <div v-for="(key, i) in ['queued', 'processing', 'processed', 'released', 'failed']" :key="key">
-            <div class="text-2xl font-semibold tabular-nums" :class="key === 'failed' ? 'text-danger-600' : 'text-slate-800'">
-              {{ queueValues[i] ?? queueThroughput[key] ?? 0 }}
-            </div>
-            <div class="text-xs text-slate-500 capitalize">{{ key }}</div>
-          </div>
+        <div v-if="!exceptions.length" class="flex items-center justify-center gap-2 py-6 text-sm text-emerald-700">
+          <CheckCircleIcon class="h-5 w-5" /> All clear — no exceptions in the last {{ windowHours }} hours.
+        </div>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <th class="py-2 pr-4">Class</th>
+                <th class="py-2 pr-4">Location</th>
+                <th class="py-2 text-right">Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(e, i) in exceptions" :key="i" class="border-b border-slate-50 last:border-0">
+                <td class="py-2.5 pr-4 font-mono text-xs text-red-700">{{ e.class }}</td>
+                <td class="max-w-xs truncate py-2.5 pr-4 font-mono text-xs text-slate-600" :title="e.location">{{ e.location }}</td>
+                <td class="whitespace-nowrap py-2.5 text-right text-xs tabular-nums text-slate-500" :title="formatTime(e.timestamp)">{{ ago(e.timestamp) }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </AppCard>
 
-      <!-- Slow Requests -->
-      <AppCard class="dash-section" style="--stagger: 3">
-        <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            <ClockIcon class="h-4 w-4" /> Slow Requests
-          </div>
-        </template>
-        <div v-if="!slowRequests.length" class="text-sm text-slate-400 py-4 text-center">No slow requests recorded.</div>
-        <table v-else class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs text-slate-500 uppercase tracking-wide border-b border-slate-100">
-              <th class="py-2">Method</th>
-              <th class="py-2">Path</th>
-              <th class="py-2">Duration</th>
-              <th class="py-2">When</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(r, i) in slowRequests" :key="i" class="border-b border-slate-50">
-              <td class="py-2 font-mono text-xs">{{ r.method }}</td>
-              <td class="py-2 font-mono text-xs truncate max-w-xs">{{ r.path }}</td>
-              <td class="py-2"><AppBadge :color="durationBadge(r.duration_ms)">{{ r.duration_ms }}ms</AppBadge></td>
-              <td class="py-2 text-xs text-slate-500">{{ formatTime(r.timestamp) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </AppCard>
-
-      <!-- Exceptions -->
+      <!-- Queue throughput -->
       <AppCard class="dash-section" style="--stagger: 4">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            <ExclamationTriangleIcon class="h-4 w-4" /> Exceptions
-          </div>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><QueueListIcon class="h-4 w-4" /> Queue Throughput · {{ windowHours }} h</div>
         </template>
-        <div v-if="!exceptions.length" class="text-sm text-slate-400 py-4 text-center">No exceptions recorded.</div>
-        <table v-else class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs text-slate-500 uppercase tracking-wide border-b border-slate-100">
-              <th class="py-2">Class</th>
-              <th class="py-2">Location</th>
-              <th class="py-2">Last seen</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(e, i) in exceptions" :key="i" class="border-b border-slate-50">
-              <td class="py-2 font-mono text-xs">{{ e.class }}</td>
-              <td class="py-2 font-mono text-xs truncate max-w-xs">{{ e.location }}</td>
-              <td class="py-2 text-xs text-slate-500">{{ formatTime(e.timestamp) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </AppCard>
-
-      <!-- Slow Queries -->
-      <AppCard class="dash-section" style="--stagger: 5">
-        <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            <CircleStackIcon class="h-4 w-4" /> Slow Queries
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div
+            v-for="(key, i) in ['queued', 'processing', 'processed', 'released', 'failed']" :key="key"
+            class="rounded-lg px-4 py-3 ring-1"
+            :class="key === 'failed' && (queueThroughput.failed ?? 0) > 0 ? 'bg-red-50 ring-red-100' : 'bg-slate-50 ring-slate-200/70'"
+          >
+            <div class="text-2xl font-semibold tabular-nums" :class="key === 'failed' && (queueThroughput.failed ?? 0) > 0 ? 'text-red-700' : 'text-slate-800'">
+              {{ (queueValues[i] ?? queueThroughput[key] ?? 0).toLocaleString('en-PH') }}
+            </div>
+            <div class="text-xs capitalize text-slate-500">{{ key }}</div>
           </div>
-        </template>
-        <div v-if="!slowQueries.length" class="text-sm text-slate-400 py-4 text-center">No slow queries recorded.</div>
-        <table v-else class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs text-slate-500 uppercase tracking-wide border-b border-slate-100">
-              <th class="py-2">SQL</th>
-              <th class="py-2">Duration</th>
-              <th class="py-2">When</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(q, i) in slowQueries" :key="i" class="border-b border-slate-50">
-              <td class="py-2 font-mono text-xs truncate max-w-md">{{ q.sql }}</td>
-              <td class="py-2"><AppBadge :color="durationBadge(q.duration_ms)">{{ q.duration_ms }}ms</AppBadge></td>
-              <td class="py-2 text-xs text-slate-500">{{ formatTime(q.timestamp) }}</td>
-            </tr>
-          </tbody>
-        </table>
+        </div>
       </AppCard>
 
       <div class="flex items-center justify-between pt-2">
         <h2 class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Infrastructure (AWS)</h2>
         <a
           href="https://ap-southeast-1.console.aws.amazon.com/cloudwatch/home?region=ap-southeast-1#dashboards:name=AtlasWatchTower"
-          target="_blank"
-          class="text-xs text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
+          target="_blank" rel="noopener"
+          class="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-700"
         >
           Full CloudWatch dashboard <ArrowTopRightOnSquareIcon class="h-3 w-3" />
         </a>
       </div>
 
       <!-- Traces (X-Ray) -->
-      <AppCard class="dash-section" style="--stagger: 6">
+      <AppCard class="dash-section" style="--stagger: 5">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            <ChartBarIcon class="h-4 w-4" /> Traces (last {{ traces?.windowMinutes ?? 60 }} min)
-          </div>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><ChartBarIcon class="h-4 w-4" /> Traces · last {{ traces?.windowMinutes ?? 60 }} min</div>
         </template>
-        <div v-if="!traces" class="text-sm text-slate-400 py-4 text-center">No trace data available.</div>
-        <div v-else class="grid grid-cols-3 gap-4 text-center">
-          <div>
-            <div class="text-2xl font-semibold text-slate-800">{{ traces.total }}</div>
+        <div v-if="!traces" class="py-4 text-center text-sm text-slate-400">No trace data available.</div>
+        <div v-else class="grid grid-cols-3 gap-3">
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <div class="text-2xl font-semibold tabular-nums text-slate-800">{{ traces.total.toLocaleString('en-PH') }}</div>
             <div class="text-xs text-slate-500">Total traces</div>
           </div>
-          <div>
-            <div class="text-2xl font-semibold" :class="traces.errors > 0 ? 'text-danger-600' : 'text-slate-800'">{{ traces.errors }}</div>
-            <div class="text-xs text-slate-500">Errors/faults</div>
+          <div class="rounded-lg px-4 py-3 ring-1" :class="traces.errors > 0 ? 'bg-red-50 ring-red-100' : 'bg-slate-50 ring-slate-200/70'">
+            <div class="text-2xl font-semibold tabular-nums" :class="traces.errors > 0 ? 'text-red-700' : 'text-slate-800'">{{ traces.errors }}</div>
+            <div class="text-xs text-slate-500">Errors / faults</div>
           </div>
-          <div>
-            <div class="text-2xl font-semibold text-slate-800">{{ traces.avgDurationMs }}ms</div>
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <div class="text-2xl font-semibold tabular-nums text-slate-800">{{ traces.avgDurationMs }}<span class="text-sm font-normal text-slate-400"> ms</span></div>
             <div class="text-xs text-slate-500">Avg duration</div>
           </div>
         </div>
         <a
           href="https://ap-southeast-1.console.aws.amazon.com/xray/home?region=ap-southeast-1#/service-map"
-          target="_blank"
+          target="_blank" rel="noopener"
           class="mt-3 inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-700"
         >
           View X-Ray service map <ArrowTopRightOnSquareIcon class="h-3 w-3" />
@@ -256,21 +247,19 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- ALB -->
       <AppCard v-if="alb" class="dash-section" style="--stagger: 6">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            <ServerStackIcon class="h-4 w-4" /> Load Balancer (24h)
-          </div>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><ServerStackIcon class="h-4 w-4" /> Load Balancer · 24 h</div>
         </template>
-        <div class="grid grid-cols-3 gap-4 text-center mb-4">
-          <div>
-            <div class="text-lg font-semibold text-slate-800">{{ latest(alb.requests) ?? '—' }}</div>
+        <div class="mb-4 grid grid-cols-3 gap-3">
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <div class="text-xl font-semibold tabular-nums text-slate-800">{{ latest(alb.requests) ?? '—' }}</div>
             <div class="text-xs text-slate-500">Requests (last hr)</div>
           </div>
-          <div>
-            <div class="text-lg font-semibold" :class="(latest(alb.errors5xx) ?? 0) > 0 ? 'text-danger-600' : 'text-slate-800'">{{ latest(alb.errors5xx) ?? '—' }}</div>
+          <div class="rounded-lg px-4 py-3 ring-1" :class="errors5xx > 0 ? 'bg-red-50 ring-red-100' : 'bg-slate-50 ring-slate-200/70'">
+            <div class="text-xl font-semibold tabular-nums" :class="errors5xx > 0 ? 'text-red-700' : 'text-slate-800'">{{ latest(alb.errors5xx) ?? '—' }}</div>
             <div class="text-xs text-slate-500">5xx (last hr)</div>
           </div>
-          <div>
-            <div class="text-lg font-semibold text-slate-800">{{ latest(alb.latencyP99) ?? '—' }}s</div>
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <div class="text-xl font-semibold tabular-nums text-slate-800">{{ latest(alb.latencyP99) ?? '—' }}<span class="text-sm font-normal text-slate-400"> s</span></div>
             <div class="text-xs text-slate-500">p99 latency</div>
           </div>
         </div>
@@ -279,23 +268,15 @@ const traces = computed(() => props.infra?.traces ?? null)
         </div>
       </AppCard>
 
-      <div class="dash-section grid grid-cols-1 lg:grid-cols-2 gap-6" style="--stagger: 6">
+      <div class="dash-section grid grid-cols-1 gap-6 lg:grid-cols-2" style="--stagger: 6">
         <!-- ECS Web -->
         <AppCard v-if="ecsWeb">
           <template #header>
-            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              <CpuChipIcon class="h-4 w-4" /> ECS — Web service (24h)
-            </div>
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><CpuChipIcon class="h-4 w-4" /> ECS Web · 24 h</div>
           </template>
-          <div class="grid grid-cols-2 gap-4 text-center mb-4">
-            <div>
-              <div class="text-lg font-semibold text-slate-800">{{ latest(ecsWeb.cpu) ?? '—' }}%</div>
-              <div class="text-xs text-slate-500">CPU</div>
-            </div>
-            <div>
-              <div class="text-lg font-semibold text-slate-800">{{ latest(ecsWeb.memory) ?? '—' }}%</div>
-              <div class="text-xs text-slate-500">Memory</div>
-            </div>
+          <div class="mb-4 space-y-3">
+            <WatchMeter label="CPU" :value="latest(ecsWeb.cpu)" />
+            <WatchMeter label="Memory" :value="latest(ecsWeb.memory)" />
           </div>
           <div class="h-32">
             <Line :data="toChartData(ecsWeb.cpu, 'CPU %')" :options="chartOptions" />
@@ -305,19 +286,11 @@ const traces = computed(() => props.infra?.traces ?? null)
         <!-- ECS Worker -->
         <AppCard v-if="ecsWorker">
           <template #header>
-            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              <CpuChipIcon class="h-4 w-4" /> ECS — Worker service (24h)
-            </div>
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><CpuChipIcon class="h-4 w-4" /> ECS Worker · 24 h</div>
           </template>
-          <div class="grid grid-cols-2 gap-4 text-center mb-4">
-            <div>
-              <div class="text-lg font-semibold text-slate-800">{{ latest(ecsWorker.cpu) ?? '—' }}%</div>
-              <div class="text-xs text-slate-500">CPU</div>
-            </div>
-            <div>
-              <div class="text-lg font-semibold text-slate-800">{{ latest(ecsWorker.memory) ?? '—' }}%</div>
-              <div class="text-xs text-slate-500">Memory</div>
-            </div>
+          <div class="mb-4 space-y-3">
+            <WatchMeter label="CPU" :value="latest(ecsWorker.cpu)" />
+            <WatchMeter label="Memory" :value="latest(ecsWorker.memory)" />
           </div>
           <div class="h-32">
             <Line :data="toChartData(ecsWorker.cpu, 'CPU %')" :options="chartOptions" />
@@ -328,25 +301,22 @@ const traces = computed(() => props.infra?.traces ?? null)
       <!-- RDS -->
       <AppCard v-if="rds" class="dash-section" style="--stagger: 6">
         <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            <CircleStackIcon class="h-4 w-4" /> RDS (24h)
-          </div>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><CircleStackIcon class="h-4 w-4" /> RDS · 24 h</div>
         </template>
-        <div class="grid grid-cols-4 gap-4 text-center mb-4">
-          <div>
-            <div class="text-lg font-semibold text-slate-800">{{ latest(rds.cpu) ?? '—' }}%</div>
-            <div class="text-xs text-slate-500">CPU</div>
+        <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <WatchMeter label="CPU" :value="latest(rds.cpu)" />
           </div>
-          <div>
-            <div class="text-lg font-semibold text-slate-800">{{ latest(rds.connections) ?? '—' }}</div>
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <div class="text-xl font-semibold tabular-nums text-slate-800">{{ latest(rds.connections) ?? '—' }}</div>
             <div class="text-xs text-slate-500">Connections</div>
           </div>
-          <div>
-            <div class="text-lg font-semibold text-slate-800">{{ latest(rds.freeableMemoryMb) ?? '—' }} MB</div>
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <div class="text-xl font-semibold tabular-nums text-slate-800">{{ latest(rds.freeableMemoryMb) ?? '—' }}<span class="text-sm font-normal text-slate-400"> MB</span></div>
             <div class="text-xs text-slate-500">Freeable memory</div>
           </div>
-          <div>
-            <div class="text-lg font-semibold text-slate-800">{{ latest(rds.freeStorageGb) ?? '—' }} GB</div>
+          <div class="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <div class="text-xl font-semibold tabular-nums text-slate-800">{{ latest(rds.freeStorageGb) ?? '—' }}<span class="text-sm font-normal text-slate-400"> GB</span></div>
             <div class="text-xs text-slate-500">Free storage</div>
           </div>
         </div>
@@ -355,11 +325,97 @@ const traces = computed(() => props.infra?.traces ?? null)
         </div>
       </AppCard>
 
-      <div v-if="!alb && !ecsWeb && !ecsWorker && !rds && !traces" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500 text-center">
+      <div v-if="!alb && !ecsWeb && !ecsWorker && !rds && !traces" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
         Infrastructure metrics are unavailable right now — check the
-        <a href="https://ap-southeast-1.console.aws.amazon.com/cloudwatch/home?region=ap-southeast-1#dashboards:name=AtlasWatchTower" target="_blank" class="text-indigo-600 hover:underline">CloudWatch dashboard</a>
+        <a href="https://ap-southeast-1.console.aws.amazon.com/cloudwatch/home?region=ap-southeast-1#dashboards:name=AtlasWatchTower" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">CloudWatch dashboard</a>
         directly.
       </div>
+
+      <!-- Slow Requests -->
+      <AppCard class="dash-section" style="--stagger: 7">
+        <template #header>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><ClockIcon class="h-4 w-4" /> Slow Requests</div>
+        </template>
+        <div v-if="!slowRequests.length" class="flex items-center justify-center gap-2 py-6 text-sm text-emerald-700">
+          <CheckCircleIcon class="h-5 w-5" /> No slow requests recorded.
+        </div>
+        <template v-else>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <th class="py-2 pr-3">Method</th>
+                  <th class="py-2 pr-4">Path</th>
+                  <th class="py-2 pr-4">Duration</th>
+                  <th class="py-2 text-right">When</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(r, i) in visibleRequests" :key="i" class="border-b border-slate-50 last:border-0">
+                  <td class="py-2.5 pr-3"><span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">{{ r.method }}</span></td>
+                  <td class="max-w-xs truncate py-2.5 pr-4 font-mono text-xs text-slate-700" :title="r.path">{{ r.path }}</td>
+                  <td class="py-2.5 pr-4">
+                    <div class="flex items-center gap-2">
+                      <div class="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+                        <div class="h-full rounded-full" :class="barColor(r.duration_ms)" :style="{ width: (r.duration_ms / maxRequestMs * 100) + '%' }" />
+                      </div>
+                      <AppBadge :color="durationBadge(r.duration_ms)">{{ r.duration_ms.toLocaleString('en-PH') }} ms</AppBadge>
+                    </div>
+                  </td>
+                  <td class="whitespace-nowrap py-2.5 text-right text-xs tabular-nums text-slate-500" :title="formatTime(r.timestamp)">{{ ago(r.timestamp) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button
+            v-if="slowRequests.length > SHOW_ROWS"
+            @click="showAllRequests = !showAllRequests"
+            class="mt-3 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+          >{{ showAllRequests ? 'Show fewer' : `Show all ${slowRequests.length}` }}</button>
+        </template>
+      </AppCard>
+
+      <!-- Slow Queries -->
+      <AppCard class="dash-section" style="--stagger: 8">
+        <template #header>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><CircleStackIcon class="h-4 w-4" /> Slow Queries</div>
+        </template>
+        <div v-if="!slowQueries.length" class="flex items-center justify-center gap-2 py-6 text-sm text-emerald-700">
+          <CheckCircleIcon class="h-5 w-5" /> No slow queries recorded.
+        </div>
+        <template v-else>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <th class="py-2 pr-4">SQL</th>
+                  <th class="py-2 pr-4">Duration</th>
+                  <th class="py-2 text-right">When</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(q, i) in visibleQueries" :key="i" class="border-b border-slate-50 last:border-0">
+                  <td class="max-w-md truncate py-2.5 pr-4 font-mono text-xs text-slate-700" :title="q.sql">{{ q.sql }}</td>
+                  <td class="py-2.5 pr-4">
+                    <div class="flex items-center gap-2">
+                      <div class="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+                        <div class="h-full rounded-full" :class="barColor(q.duration_ms)" :style="{ width: (q.duration_ms / maxQueryMs * 100) + '%' }" />
+                      </div>
+                      <AppBadge :color="durationBadge(q.duration_ms)">{{ q.duration_ms.toLocaleString('en-PH') }} ms</AppBadge>
+                    </div>
+                  </td>
+                  <td class="whitespace-nowrap py-2.5 text-right text-xs tabular-nums text-slate-500" :title="formatTime(q.timestamp)">{{ ago(q.timestamp) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button
+            v-if="slowQueries.length > SHOW_ROWS"
+            @click="showAllQueries = !showAllQueries"
+            class="mt-3 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+          >{{ showAllQueries ? 'Show fewer' : `Show all ${slowQueries.length}` }}</button>
+        </template>
+      </AppCard>
     </div>
   </AdminLayout>
 </template>
