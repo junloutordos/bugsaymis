@@ -22,11 +22,13 @@ class ErrorReport extends Model
         'assigned_to',
         'action_taken',
         'resolved_at',
+        'reporter_notified_at',
     ];
 
     protected $casts = [
         'browser_info' => 'array',
         'resolved_at'  => 'datetime',
+        'reporter_notified_at' => 'datetime',
     ];
 
     public function reporter(): BelongsTo

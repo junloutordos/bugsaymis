@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\ErrorReportStatusMail;
 use App\Mail\ErrorReportSubmittedMail;
 use App\Models\ErrorReport;
 use App\Models\User;
@@ -248,6 +249,63 @@ class ErrorReportService
                 logger()->error('Failed to send error report notification', ['mis_id' => $mis->id, 'error' => $e->getMessage()]);
             }
         }
+    }
+
+    /**
+     * Tell the reporter about their report: in-app (bell, live broadcast, web push) always, plus an email unless the
+     * event is a bare note edit. $event: submitted | in_progress | resolved | reopened | note. Never throws — a
+     * failed notification must not block the MIS update or the reporter's submission.
+     */
+    public function notifyReporter(ErrorReport $report, string $event): void
+    {
+        $reporter = $report->reporter;
+        if (! $reporter || $reporter->status === 'inactive') {
+            return;
+        }
+
+        $label = match ($event) {
+            'submitted'   => 'Received',
+            'in_progress' => 'In progress',
+            'resolved'    => 'Resolved',
+            'reopened'    => 'Reopened',
+            default       => 'MIS added a note',
+        };
+
+        try {
+            NotificationService::notifyUser(
+                $reporter, 'Error Report', $report->report_no, $label, route('error-reports.my'),
+                filled($report->action_taken) && $event !== 'submitted' ? \Illuminate\Support\Str::limit($report->action_taken, 200) : null,
+            );
+        } catch (\Throwable $e) {
+            logger()->error('Failed to notify error report reporter', ['report' => $report->report_no, 'error' => $e->getMessage()]);
+        }
+
+        if ($event === 'note' || blank($reporter->email)) {
+            return;
+        }
+        try {
+            Mail::to($reporter->email)->queue(new ErrorReportStatusMail($report, $event));
+        } catch (\Throwable $e) {
+            logger()->error('Failed to email error report reporter', ['report' => $report->report_no, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Which reporter event, if any, a save produced. $before is the status/note before the update.
+     * One save sends at most one message; a save that changes nothing visible to the reporter sends none.
+     */
+    public function reporterEvent(string $beforeStatus, ?string $beforeNote, ErrorReport $report): ?string
+    {
+        if ($report->status !== $beforeStatus) {
+            return match (true) {
+                $report->status === 'resolved'                                  => 'resolved',
+                $beforeStatus === 'resolved'                                    => 'reopened',
+                $report->status === 'in_progress'                               => 'in_progress',
+                default                                                         => null,
+            };
+        }
+
+        return trim((string) $report->action_taken) !== trim((string) $beforeNote) && filled($report->action_taken) ? 'note' : null;
     }
 
     public function mapReport(ErrorReport $r): array

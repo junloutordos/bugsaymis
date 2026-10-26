@@ -162,6 +162,8 @@ class ErrorReportController extends Controller
         $report->load('reporter:id,name');
 
         $this->service->notifyMis($report);
+        $report->load('reporter');
+        $this->service->notifyReporter($report, 'submitted');
 
         return response()->json(['message' => "Error report {$reportNo} submitted. The MIS team will look into it."]);
     }
@@ -186,19 +188,17 @@ class ErrorReportController extends Controller
             $data['resolved_at'] = null;
         }
 
+        $beforeStatus = $errorReport->status;
+        $beforeNote   = $errorReport->action_taken;
+
         $errorReport->update($data);
 
-        // Notify reporter when resolved
-        if (isset($data['status']) && $data['status'] === 'resolved') {
-            $reporter = $errorReport->reporter;
-            if ($reporter) {
-                NotificationService::notifyUser(
-                    $reporter,
-                    'Error Report',
-                    $errorReport->report_no,
-                    'Resolved',
-                    route('error-reports.my'),
-                );
+        // Tell the reporter — in-app + email — when it moves (in progress / resolved / reopened) or MIS adds a note.
+        $event = $this->service->reporterEvent($beforeStatus, $beforeNote, $errorReport);
+        if ($event) {
+            $this->service->notifyReporter($errorReport, $event);
+            if ($event === 'resolved') {
+                $errorReport->forceFill(['reporter_notified_at' => now()])->save();
             }
         }
 
