@@ -191,12 +191,14 @@ const facts = [
 }
 .panel-brand-base {
   position: absolute; inset: 0; z-index: -3;
-  background: linear-gradient(155deg, var(--navy-dark) 0%, var(--navy) 45%, var(--navy-2) 78%, var(--blue) 130%);
+  background:
+    radial-gradient(ellipse 70% 55% at 100% 100%, rgba(111,208,255,.40) 0%, transparent 70%),
+    linear-gradient(160deg, #0058C4 0%, var(--blue) 50%, #0079E6 100%);
 }
 .panel-brand-glow {
   position: absolute; z-index: -2; pointer-events: none;
   width: 560px; height: 560px; right: -220px; top: -180px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,136,240,.22) 0%, transparent 65%);
+  background: radial-gradient(circle, rgba(146,203,252,.22) 0%, transparent 65%);
 }
 .panel-brand-dotgrid {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -239,7 +241,7 @@ const facts = [
   font-size: 2.05rem; font-weight: 800; color: #fff;
   line-height: 1.25; letter-spacing: -.02em; margin-bottom: 16px;
 }
-.lede { font-size: .89rem; color: var(--cyan-pale); line-height: 1.75; }
+.lede { font-size: .89rem; color: #fff; line-height: 1.75; }
 
 /* ── Content panel ── */
 .panel-content { flex: 1 1 60%; min-width: 0; background: var(--bg); }
@@ -265,7 +267,7 @@ const facts = [
 .person:last-child { border-bottom: 0; }
 .monogram {
   flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px;
-  background: var(--navy); color: var(--cyan-pale);
+  background: var(--blue); color: #fff;
   display: flex; align-items: center; justify-content: center;
   font-size: .85rem; font-weight: 700; letter-spacing: .02em;
 }
