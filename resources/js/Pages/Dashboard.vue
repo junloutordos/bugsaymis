@@ -185,6 +185,7 @@ const summaryCards = computed(() => [
     sub: `${props.summary?.approval_items ?? 0} approval item(s)`,
     icon: InboxStackIcon,
     tone: 'warning',
+    accent: true,
   },
   {
     label: 'Documents Due',
@@ -300,32 +301,31 @@ function statusClass(status) {
 
   <AdminLayout title="Dashboard">
     <div class="space-y-6">
-      <section data-help="dashboard-hero" class="relative overflow-hidden rounded-xl bg-white px-4 py-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div class="flex min-w-0 items-center gap-4">
+      <section data-help="dashboard-hero" class="rounded-2xl bg-white px-5 py-6 ring-1 ring-slate-200/70 sm:px-8 sm:py-7">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex min-w-0 items-center gap-4 sm:gap-5">
             <img
               v-if="photoUrl && !photoFailed"
               :src="photoUrl"
               alt=""
               @error="photoFailed = true"
-              class="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-indigo-100"
+              class="h-16 w-16 shrink-0 rounded-full object-cover sm:h-24 sm:w-24 ring-2 ring-indigo-100"
             />
             <div
               v-else
-              class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-indigo-100 bg-indigo-50 text-base font-bold text-indigo-700"
+              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-indigo-100 bg-indigo-50 text-xl sm:h-24 sm:w-24 sm:text-3xl font-semibold text-indigo-700"
             >
               {{ initials }}
             </div>
             <div class="min-w-0">
               <p class="text-sm text-slate-600">{{ today }}</p>
-              <h1 class="mt-0.5 truncate font-heading text-xl font-semibold text-indigo-900 sm:text-2xl">
+              <h1 class="mt-1 font-heading text-xl font-semibold tracking-tight text-indigo-900 sm:truncate sm:text-3xl">
                 {{ greeting }}, {{ greetingName }}
               </h1>
-              <p class="mt-1 truncate text-sm text-slate-500">{{ profileLine }}</p>
+              <p class="mt-1.5 text-sm text-slate-500 sm:truncate">{{ profileLine }}</p>
             </div>
           </div>
-
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <AppButton
               v-if="canOnlinePunch"
               as="link"
@@ -347,7 +347,7 @@ function statusClass(status) {
               v-for="link in quickLinks.slice(0, 3)"
               :key="link.label"
               :href="link.url"
-              class="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               {{ link.label }}
               <ChevronRightIcon class="h-4 w-4" />
@@ -359,35 +359,28 @@ function statusClass(status) {
       <!-- Faculty see CID analytics in place of the generic stat cards -->
       <FacultyCidPanel v-if="faculty" :data="faculty" />
 
-      <section v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section v-else class="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-slate-200/70 ring-1 ring-slate-200/70 lg:grid-cols-5">
         <div
           v-for="(card, index) in summaryCards"
           :key="card.label"
-          class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
+          class="bg-white px-4 py-4 last:col-span-2 sm:px-5 lg:last:col-span-1"
         >
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="text-sm font-medium text-slate-600">{{ card.label }}</p>
-              <p class="mt-2 font-heading text-3xl font-semibold text-indigo-900 tabular-nums">{{ Number(animatedValues[index] ?? card.value).toLocaleString() }}</p>
-              <p class="mt-1 text-xs text-slate-600">{{ card.sub }}</p>
-            </div>
-            <div class="rounded-lg p-2" :class="toneClass(card.tone, 'icon')">
-              <component :is="card.icon" class="h-5 w-5" />
-            </div>
-          </div>
+          <p class="text-xs font-medium text-slate-600">{{ card.label }}</p>
+          <p
+            class="mt-1.5 font-heading text-4xl font-semibold tracking-tight tabular-nums"
+            :class="card.tone === 'danger' ? 'text-danger-700' : card.accent ? 'text-indigo-600' : 'text-indigo-900'"
+          >{{ Number(animatedValues[index] ?? card.value).toLocaleString() }}</p>
+          <p class="mt-1 text-xs text-slate-500">{{ card.sub }}</p>
         </div>
       </section>
 
       <section class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.65fr)]">
         <div class="space-y-5">
-          <div data-help="dashboard-needs-action" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-needs-action" class="rounded-xl bg-white ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
-                  <InboxStackIcon class="h-4 w-4 text-indigo-600" />
-                </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-indigo-900">Needs Action</h2>
+                  <h2 class="font-heading text-base font-semibold text-indigo-900">Needs Action</h2>
                 </div>
               </div>
               <Link v-if="approvalTabs.length" :href="route('approvals.inbox')" class="hidden shrink-0 text-sm font-medium text-indigo-600 hover:text-indigo-800 sm:inline">
@@ -400,7 +393,7 @@ function statusClass(status) {
                 v-for="item in flattenedActions"
                 :key="item.id"
                 :href="item.url"
-                class="group flex gap-3 px-4 py-3 transition hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+                class="group flex gap-3 px-4 py-3.5 transition hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
               >
                 <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" :class="toneClass(item.tone, 'icon')">
                   <component :is="item.icon" class="h-4 w-4" />
@@ -418,20 +411,16 @@ function statusClass(status) {
             </div>
 
             <div v-else class="flex flex-col items-center justify-center px-4 py-14 text-center">
-              <CheckCircleIcon class="h-10 w-10 text-emerald-500" />
+              <CheckCircleIcon class="h-8 w-8 text-success-600" />
               <p class="mt-3 text-sm font-semibold text-indigo-900">Nothing needs your action right now.</p>
-              <p class="mt-1 max-w-md text-sm text-slate-500">New approvals, routed documents, acknowledgments, and activity evaluations will appear here.</p>
             </div>
           </div>
 
-          <div data-help="dashboard-requests" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-requests" class="rounded-xl bg-white ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
-                  <ClockIcon class="h-4 w-4 text-indigo-600" />
-                </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-indigo-900">My Requests</h2>
+                  <h2 class="font-heading text-base font-semibold text-indigo-900">My Requests</h2>
                 </div>
               </div>
             </div>
@@ -439,7 +428,7 @@ function statusClass(status) {
             <div v-if="myRequests.length" class="overflow-x-auto">
               <table class="w-full min-w-[760px] text-sm">
                 <thead>
-                  <tr class="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase text-slate-500">
+                  <tr class="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500">
                     <th class="px-4 py-3">Request</th>
                     <th class="px-4 py-3">Module</th>
                     <th class="px-4 py-3">Reference</th>
@@ -472,14 +461,11 @@ function statusClass(status) {
         </div>
 
         <aside class="space-y-5">
-          <div data-help="dashboard-calendar" class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-calendar" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
             <div class="mb-3 flex items-center justify-between">
               <div class="flex min-w-0 items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
-                  <CalendarDaysIcon class="h-4 w-4 text-indigo-600" />
-                </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-indigo-900">My Calendar</h2>
+                  <h2 class="font-heading text-base font-semibold text-indigo-900">My Calendar</h2>
                 </div>
               </div>
             </div>
@@ -508,14 +494,11 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div data-help="dashboard-notifications" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div data-help="dashboard-notifications" class="rounded-xl bg-white ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
-                  <BellAlertIcon class="h-4 w-4 text-indigo-600" />
-                </span>
                 <div class="min-w-0">
-                  <h2 class="font-heading text-sm font-semibold text-indigo-900">Notifications</h2>
+                  <h2 class="font-heading text-base font-semibold text-indigo-900">Notifications</h2>
                 </div>
               </div>
             </div>
@@ -546,14 +529,11 @@ function statusClass(status) {
             <EmptyState v-else title="No notifications yet." />
           </div>
 
-          <div v-if="announcements.length" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div v-if="announcements.length" class="rounded-xl bg-white ring-1 ring-slate-200/70">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
               <div class="flex min-w-0 items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
-                  <MegaphoneIcon class="h-4 w-4 text-indigo-600" />
-                </span>
                 <div class="min-w-0">
-                  <h2 class="flex items-center gap-2 font-heading text-sm font-semibold text-indigo-900">
+                  <h2 class="flex items-center gap-2 font-heading text-base font-semibold text-indigo-900">
                     Announcements
                     <span
                       v-if="unreadAnnouncementCount > 0"
@@ -588,13 +568,10 @@ function statusClass(status) {
             </div>
           </div>
 
-          <div v-if="moreLinks.length" class="rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div v-if="moreLinks.length" class="rounded-xl bg-white ring-1 ring-slate-200/70">
             <div class="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
-              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50">
-                <UserCircleIcon class="h-4 w-4 text-indigo-600" />
-              </span>
               <div class="min-w-0">
-                <h2 class="font-heading text-sm font-semibold text-indigo-900">Quick Links</h2>
+                <h2 class="font-heading text-base font-semibold text-indigo-900">Quick Links</h2>
               </div>
             </div>
             <div class="grid grid-cols-1 gap-2 p-4">
