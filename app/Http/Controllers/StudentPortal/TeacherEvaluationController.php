@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StudentPortal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Student;
+use App\Services\TeacherEvaluation\CampusAccess;
 use App\Services\TeacherEvaluation\StudentEvaluationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Inertia\Inertia;
 
 class TeacherEvaluationController extends Controller
 {
-    public function __construct(private StudentEvaluationService $service) {}
+    public function __construct(private StudentEvaluationService $service, private CampusAccess $campus) {}
 
     private function studentId(): int
     {
@@ -21,12 +22,13 @@ class TeacherEvaluationController extends Controller
         return (int) $id;
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $studentId = $this->studentId();
         $period = $this->service->openPeriod();
 
         return Inertia::render('StudentPortal/TeacherEvaluation/Index', [
+            'campus_blocked' => ! $this->campus->allows($request, $period),
             'period' => $period ? [
                 'id' => $period->id, 'name' => $period->name,
                 'opens_on' => $period->opens_on?->toDateString(), 'closes_on' => $period->closes_on?->toDateString(),
@@ -39,9 +41,50 @@ class TeacherEvaluationController extends Controller
         ]);
     }
 
+    public function briefing(Request $request)
+    {
+        $period = $this->service->openPeriod();
+        if (! $period) {
+            return redirect()->route('student-portal.teacher-evaluations.index');
+        }
+
+        $task = $request->integer('task') ?: null;
+        if ($this->service->acknowledged($this->studentId(), $period)) {
+            return $this->afterBriefing($task);
+        }
+
+        return Inertia::render('StudentPortal/TeacherEvaluation/Briefing', [
+            'period' => ['name' => $period->name],
+            'scale' => config('teacher_evaluation.scale'),
+            'task' => $task,
+        ]);
+    }
+
+    public function accept(Request $request)
+    {
+        $request->validate(['agree' => 'accepted', 'task' => 'nullable|integer']);
+
+        $period = $this->service->openPeriod();
+        abort_unless($period, 404);
+        $this->service->acknowledge($this->studentId(), $period);
+
+        return $this->afterBriefing($request->integer('task') ?: null);
+    }
+
+    private function afterBriefing(?int $task)
+    {
+        return $task
+            ? redirect()->route('student-portal.teacher-evaluations.show', $task)
+            : redirect()->route('student-portal.teacher-evaluations.index');
+    }
+
     public function show(int $task)
     {
-        $model = $this->service->taskFor($this->studentId(), $task);
+        $studentId = $this->studentId();
+        $model = $this->service->taskFor($studentId, $task);
+        if (! $this->service->acknowledged($studentId, $model->period)) {
+            return redirect()->route('student-portal.teacher-evaluations.briefing', ['task' => $model->id]);
+        }
         if ($model->period->status !== 'open' || $model->isDone()) {
             return redirect()->route('student-portal.teacher-evaluations.index');
         }
@@ -62,7 +105,7 @@ class TeacherEvaluationController extends Controller
     public function draft(Request $request, int $task): JsonResponse
     {
         $data = $this->validated($request);
-        $this->service->saveDraft($this->service->taskFor($this->studentId(), $task), $data['answers'] ?? [], $data['strengths'] ?? null, $data['suggestions'] ?? null);
+        $this->service->saveDraft($this->acknowledgedTask($task), $data['answers'] ?? [], $data['strengths'] ?? null, $data['suggestions'] ?? null);
 
         return response()->json(['ok' => true]);
     }
@@ -70,9 +113,18 @@ class TeacherEvaluationController extends Controller
     public function submit(Request $request, int $task): JsonResponse
     {
         $data = $this->validated($request);
-        $this->service->submit($this->service->taskFor($this->studentId(), $task), $data['answers'] ?? [], $data['strengths'] ?? null, $data['suggestions'] ?? null);
+        $this->service->submit($this->acknowledgedTask($task), $data['answers'] ?? [], $data['strengths'] ?? null, $data['suggestions'] ?? null);
 
         return response()->json(['ok' => true]);
+    }
+
+    private function acknowledgedTask(int $task)
+    {
+        $studentId = $this->studentId();
+        $model = $this->service->taskFor($studentId, $task);
+        abort_unless($this->service->acknowledged($studentId, $model->period), 403, 'Please read and accept the evaluation briefing first.');
+
+        return $model;
     }
 
     private function validated(Request $request): array

@@ -29,6 +29,9 @@ class StudentEvaluationTest extends TestCase
         $svc = app(PeriodService::class);
         $this->openPeriod = $svc->create(['academic_term_id' => $this->term()->id, 'form_id' => $this->form()->id, 'name' => 'Sem 2']);
         $svc->open($this->openPeriod, $this->employee());
+        foreach ($this->students as $studentId) {
+            app(\App\Services\TeacherEvaluation\StudentEvaluationService::class)->acknowledge($studentId, $this->openPeriod);
+        }
     }
 
     private function fullAnswers(int $score = 5): array

@@ -2,6 +2,7 @@
 
 namespace App\Services\TeacherEvaluation;
 
+use App\Models\TeacherEvaluation\Acknowledgement;
 use App\Models\TeacherEvaluation\Item;
 use App\Models\TeacherEvaluation\Period;
 use App\Models\TeacherEvaluation\Response;
@@ -18,6 +19,19 @@ class StudentEvaluationService
     public function openPeriod(): ?Period
     {
         return Period::where('status', 'open')->first();
+    }
+
+    public function acknowledged(int $studentId, Period $period): bool
+    {
+        return Acknowledgement::where('period_id', $period->id)->where('student_id', $studentId)->exists();
+    }
+
+    public function acknowledge(int $studentId, Period $period): void
+    {
+        Acknowledgement::firstOrCreate(
+            ['period_id' => $period->id, 'student_id' => $studentId],
+            ['accepted_at' => now()],
+        );
     }
 
     public function tasksFor(int $studentId, Period $period): Collection

@@ -2,9 +2,12 @@
 import { computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
-import { CheckCircleIcon, ClockIcon, ClipboardDocumentCheckIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon, ClockIcon, ClipboardDocumentCheckIcon, WifiIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ period: Object, tasks: Array })
+const props = defineProps({ period: Object, tasks: Array, campus_blocked: Boolean })
+
+const isDone = (t) => t.status === 'submitted' || t.status === 'excused'
+const isLink = (t) => !isDone(t) && !props.campus_blocked
 
 const total = computed(() => props.tasks.length)
 const done = computed(() => props.tasks.filter((t) => t.status === 'submitted' || t.status === 'excused').length)
@@ -32,6 +35,11 @@ const CHIP = {
           </p>
         </header>
 
+        <div v-if="campus_blocked" class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <WifiIcon class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <p>Teacher evaluation can only be completed while connected to the campus network. Connect to the campus Wi-Fi or use a computer lab PC to continue.</p>
+        </div>
+
         <div v-if="total" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-5 shadow-sm">
           <div class="flex items-baseline justify-between">
             <span class="text-sm text-slate-600">{{ done }} of {{ total }} teachers evaluated</span>
@@ -46,10 +54,10 @@ const CHIP = {
         <ul class="space-y-3">
           <li v-for="t in tasks" :key="t.id">
             <component
-              :is="t.status === 'submitted' || t.status === 'excused' ? 'div' : Link"
-              :href="t.status === 'submitted' || t.status === 'excused' ? undefined : route('student-portal.teacher-evaluations.show', t.id)"
+              :is="isLink(t) ? Link : 'div'"
+              :href="isLink(t) ? route('student-portal.teacher-evaluations.show', t.id) : undefined"
               class="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4"
-              :class="t.status === 'submitted' || t.status === 'excused' ? 'opacity-80' : 'hover:border-indigo-300'"
+              :class="isLink(t) ? 'hover:border-indigo-300' : 'opacity-80'"
             >
               <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" :class="t.status === 'submitted' ? 'bg-emerald-50 text-emerald-600' : 'bg-indigo-50 text-indigo-600'">
                 <CheckCircleIcon v-if="t.status === 'submitted'" class="h-6 w-6" />

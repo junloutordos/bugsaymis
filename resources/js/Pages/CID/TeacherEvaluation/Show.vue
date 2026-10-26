@@ -13,6 +13,10 @@ const props = defineProps({ period: Object, counts: Object })
 
 const tab = ref('overview')
 const busy = ref(false)
+
+function setCampusOnly(value) {
+  router.put(route('cid.teacher-evaluations.campus-only', props.period.id), { campus_only: value }, { preserveScroll: true })
+}
 const error = ref('')
 const gate = ref(null) // { incomplete: n } when close is blocked
 
@@ -68,6 +72,19 @@ async function act(name, payload = {}) {
           <button v-if="period.status === 'closed'" :disabled="busy" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60" @click="act('finalize')">Finalize results</button>
         </div>
       </div>
+
+      <label v-if="period.status !== 'finalized'" class="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+        <input
+          type="checkbox"
+          class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          :checked="period.campus_only"
+          @change="setCampusOnly($event.target.checked)"
+        />
+        <span>
+          <span class="font-medium text-slate-800">Students must evaluate on the campus network</span>
+          <span class="mt-0.5 block text-slate-500">Keeps parents from answering for their child. Turn this off only if students on campus are being blocked, for example when the campus internet address has changed.</span>
+        </span>
+      </label>
 
       <div v-if="period.status !== 'draft'" class="flex flex-wrap gap-2 text-sm">
         <a :href="route('cid.teacher-evaluations.reports.completion', [period.id, 'pdf'])" target="_blank" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">Completion PDF</a>

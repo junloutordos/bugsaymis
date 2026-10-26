@@ -67,6 +67,7 @@ class TeacherEvaluationPeriodController extends Controller
                 'term' => $period->term?->name, 'school_year' => $period->schoolYear?->name,
                 'form' => $period->form ? "{$period->form->code} {$period->form->version}" : null,
                 'opens_on' => $period->opens_on?->toDateString(), 'closes_on' => $period->closes_on?->toDateString(),
+                'campus_only' => (bool) $period->campus_only,
             ],
             'counts' => Task::where('period_id', $period->id)->selectRaw('status, COUNT(*) as n')
                 ->groupBy('status')->pluck('n', 'status'),
@@ -88,6 +89,23 @@ class TeacherEvaluationPeriodController extends Controller
         }
 
         return back()->with('success', 'Period updated.');
+    }
+
+    /** Kill switch for the campus-network rule, e.g. when the campus ISP address changes. */
+    public function campusOnly(Request $request, Period $period)
+    {
+        $data = $request->validate(['campus_only' => 'required|boolean']);
+        abort_if($period->status === 'finalized', 422, 'A finalized period cannot be edited.');
+
+        $period->update(['campus_only' => $data['campus_only']]);
+        AuditLogger::log([
+            'action' => 'teacher_eval.period.campus_only',
+            'auditable_type' => Period::class,
+            'auditable_id' => $period->id,
+            'new_values' => ['campus_only' => (bool) $data['campus_only']],
+        ]);
+
+        return back()->with('success', $data['campus_only'] ? 'Evaluation now requires the campus network.' : 'Campus network requirement turned off for this period.');
     }
 
     public function open(Request $request, Period $period): JsonResponse

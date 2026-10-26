@@ -66,6 +66,7 @@ Route::middleware(['auth', 'permission:cid.teacher-eval.manage'])
         Route::post('/',                  [TeacherEvaluationPeriodController::class, 'store'])->name('store');
         Route::get('/{period}',           [TeacherEvaluationPeriodController::class, 'show'])->name('show')->whereNumber('period');
         Route::put('/{period}',           [TeacherEvaluationPeriodController::class, 'update'])->name('update')->whereNumber('period');
+        Route::put('/{period}/campus-only', [TeacherEvaluationPeriodController::class, 'campusOnly'])->name('campus-only')->whereNumber('period');
         Route::post('/{period}/open',     [TeacherEvaluationPeriodController::class, 'open'])->name('open')->whereNumber('period');
         Route::post('/{period}/close',    [TeacherEvaluationPeriodController::class, 'close'])->name('close')->whereNumber('period');
         Route::post('/{period}/reopen',   [TeacherEvaluationPeriodController::class, 'reopen'])->name('reopen')->whereNumber('period');

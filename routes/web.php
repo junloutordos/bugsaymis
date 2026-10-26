@@ -3075,9 +3075,14 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
         Route::post('/praise-surveys/{praiseSurveyRoster}', [\App\Http\Controllers\StudentPortal\PraiseSurveyController::class, 'submit'])->name('praise-surveys.submit');
 
         Route::get('/teacher-evaluations',                [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'index'])->name('teacher-evaluations.index');
-        Route::get('/teacher-evaluations/{task}',         [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'show'])->name('teacher-evaluations.show')->whereNumber('task');
-        Route::put('/teacher-evaluations/{task}/draft',   [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'draft'])->name('teacher-evaluations.draft')->whereNumber('task');
-        Route::post('/teacher-evaluations/{task}/submit', [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'submit'])->name('teacher-evaluations.submit')->whereNumber('task');
+        // Everything below the index is campus-network only (see EnsureStudentOnCampus).
+        Route::middleware('student.campus')->group(function () {
+            Route::get('/teacher-evaluations/briefing',       [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'briefing'])->name('teacher-evaluations.briefing');
+            Route::post('/teacher-evaluations/briefing',      [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'accept'])->name('teacher-evaluations.accept');
+            Route::get('/teacher-evaluations/{task}',         [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'show'])->name('teacher-evaluations.show')->whereNumber('task');
+            Route::put('/teacher-evaluations/{task}/draft',   [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'draft'])->name('teacher-evaluations.draft')->whereNumber('task');
+            Route::post('/teacher-evaluations/{task}/submit', [\App\Http\Controllers\StudentPortal\TeacherEvaluationController::class, 'submit'])->name('teacher-evaluations.submit')->whereNumber('task');
+        });
 
         Route::get('/profile',                   [\App\Http\Controllers\StudentPortal\ProfileController::class, 'show'])->name('profile');
         Route::post('/profile/{section}',        [\App\Http\Controllers\StudentPortal\ProfileController::class, 'saveSection'])->name('profile.save')

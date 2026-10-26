@@ -41,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission'    => \App\Http\Middleware\CheckPermission::class,
             'pshs.email'    => \App\Http\Middleware\EnsurePshsEmail::class,
             'student.portal'=> \App\Http\Middleware\StudentPortalMiddleware::class,
+            'student.campus'=> \App\Http\Middleware\EnsureStudentOnCampus::class,
             'swr.agent'     => \App\Http\Middleware\SoftwareRequestAgentToken::class,
             'ict-agent'     => \App\Http\Middleware\EnsureAtlasSentinelDevice::class,
             'attendance.device' => \App\Http\Middleware\EnsureStudentAttendanceDevice::class,
