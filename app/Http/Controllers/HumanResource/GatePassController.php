@@ -1087,27 +1087,33 @@ class GatePassController extends Controller
     {
         try {
             $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
-            if (! $requester || ! $requester->division_id) {
-                return;
-            }
-            $division = Division::find($requester->division_id);
-            if (! $division || empty($division->division_chief_id)) {
-                return;
-            }
-            $chief = User::find($division->division_chief_id);
-            if (! $chief || empty($chief->email) || (int) $chief->id === (int) $requester->id) {
-                // No Division Chief distinct from the requester (e.g. the
-                // requester IS the division's chief) — nobody at this tier
-                // can decide it; it waits for an Administrator/HR force-cancel.
+            if (! $requester) {
                 return;
             }
 
-            $approveUrl = URL::signedRoute('gatepass.cancel.approve', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));
-            $declineUrl = URL::signedRoute('gatepass.cancel.decline', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));
-            Mail::to($chief->email)->send(new GatePassCancellationRequestedMail($row, $requester, $approveUrl, $declineUrl));
-            NotificationService::notifyUser($chief, 'Gate Pass', $row->controlno, 'Cancellation Requested', route('gatepass.index'));
+            // Division Chief (signed approve/decline links, as before), HR (force-cancel holders), and
+            // Administrators when no chief can decide (none assigned, or the requester is the chief).
+            app(\App\Services\HR\CancellationRequestNotifier::class)->notify(
+                requester: $requester,
+                label: 'Gate Pass',
+                controlNo: (string) $row->controlno,
+                forcePermission: 'hr.gatepass.cancel.force',
+                details: array_filter([
+                    'Gate Pass Type' => $row->gatepass_type,
+                    'Date'           => $row->gatepass_date,
+                    'Destination'    => $row->destination,
+                    'Current Status' => $row->status,
+                ], fn ($v) => filled($v)),
+                reason: $row->cancellation_reason,
+                chiefMail: function (User $chief) use ($row, $requester) {
+                    $approveUrl = URL::signedRoute('gatepass.cancel.approve', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));
+                    $declineUrl = URL::signedRoute('gatepass.cancel.decline', ['id' => $row->id, 'chief' => $chief->id], now()->addDays(7));
+
+                    return new GatePassCancellationRequestedMail($row, $requester, $approveUrl, $declineUrl);
+                },
+            );
         } catch (\Throwable $e) {
-            logger()->error('Failed to notify Division Chief of gate pass cancellation request', ['error' => $e->getMessage(), 'id' => $row->id]);
+            logger()->error('Failed to notify approvers of gate pass cancellation request', ['error' => $e->getMessage(), 'id' => $row->id]);
             report($e);
         }
     }

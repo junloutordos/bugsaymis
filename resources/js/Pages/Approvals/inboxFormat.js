@@ -41,7 +41,7 @@ export function statusColor(status) {
     'pending', 'pending approval', 'pending division chief approval',
     'pending ocd approval', 'pending fad approval',
     'draft', 'filed', 'needs improvement', 'unsatisfactory', 'under repair',
-    'queued', 'for ocd review',
+    'queued', 'for ocd review', 'cancellation requested',
   ].includes(s)) return 'amber'
 
   if ([

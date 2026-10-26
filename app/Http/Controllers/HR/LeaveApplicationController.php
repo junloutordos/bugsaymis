@@ -562,25 +562,28 @@ class LeaveApplicationController extends Controller
     private function notifyCancellationApproverOfRequest(LeaveApplication $leaveApplication): void
     {
         try {
-            $division = $leaveApplication->user?->division_id
-                ? Division::find($leaveApplication->user->division_id)
-                : null;
-            $chief = $division?->division_chief_id ? \App\Models\User::find($division->division_chief_id) : null;
-            if (! $chief || (int) $chief->id === (int) $leaveApplication->user_id) {
-                // No Division Chief distinct from the applicant (e.g. the
-                // applicant IS the division's chief) — nobody at this tier
-                // can decide it; it waits for an Administrator/HR force-cancel.
+            $requester = $leaveApplication->user;
+            if (! $requester) {
                 return;
             }
-            NotificationService::notifyUser(
-                $chief,
-                'Leave Application',
-                $leaveApplication->control_no,
-                'Cancellation Requested',
-                route('hr.leave.show', $leaveApplication->id),
+
+            // Division Chief, HR (force-cancel holders), and Administrators when no chief can decide.
+            app(\App\Services\HR\CancellationRequestNotifier::class)->notify(
+                requester: $requester,
+                label: 'Leave Application',
+                controlNo: (string) $leaveApplication->control_no,
+                forcePermission: 'hr.leave.cancel.force',
+                details: array_filter([
+                    'Leave Type'     => $leaveApplication->leaveType?->name,
+                    'Date From'      => $leaveApplication->date_from?->format('M d, Y'),
+                    'Date To'        => $leaveApplication->date_to?->format('M d, Y'),
+                    'Days Applied'   => $leaveApplication->days_applied,
+                    'Current Status' => $leaveApplication->status,
+                ], fn ($v) => filled($v)),
+                reason: $leaveApplication->cancellation_reason,
             );
         } catch (\Throwable $e) {
-            logger()->error('Failed to notify Division Chief of leave cancellation request', ['error' => $e->getMessage(), 'id' => $leaveApplication->id]);
+            logger()->error('Failed to notify approvers of leave cancellation request', ['error' => $e->getMessage(), 'id' => $leaveApplication->id]);
         }
     }
 

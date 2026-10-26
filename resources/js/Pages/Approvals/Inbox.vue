@@ -60,7 +60,7 @@
         <AppTable v-else data-help="approvals-table" :is-empty="filteredItems.length === 0" :skeleton-cols="7">
           <template #head>
             <tr>
-              <th class="w-10 px-4 py-3">
+              <th v-if="bulkAllowed" class="w-10 px-4 py-3">
                 <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   :checked="allSelected" :indeterminate.prop="someSelected && !allSelected"
                   aria-label="Select all in this view" @change="toggleAll" />
@@ -76,9 +76,11 @@
 
           <tr v-for="item in filteredItems" :key="item.id"
             :class="['transition-all duration-200 motion-reduce:transition-none', leaving.has(item.id) ? 'opacity-0' : '', selected.has(item.id) ? 'bg-indigo-50/60' : 'hover:bg-slate-50/70']">
-            <td class="px-4 py-3">
-              <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                :checked="selected.has(item.id)" :aria-label="`Select ${item.reference_no}`" @change="toggle(item)" />
+            <td v-if="bulkAllowed" class="px-4 py-3">
+              <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40"
+                :checked="selected.has(item.id)" :disabled="item.cancellation_requested"
+                :title="item.cancellation_requested ? 'The employee asked to cancel this — review it on its own' : undefined"
+                :aria-label="`Select ${item.reference_no}`" @change="toggle(item)" />
             </td>
             <td class="px-4 py-3 text-slate-700">{{ item.requester_name }}</td>
             <td class="px-4 py-3 text-slate-700 font-mono text-xs">{{ item.reference_no }}</td>
@@ -89,6 +91,7 @@
             </td>
             <td class="px-4 py-3">
               <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
+              <AppBadge v-if="item.cancellation_requested" color="amber" class="ml-1">Cancellation requested</AppBadge>
               <AppBadge v-if="item.overdue" color="red" class="ml-1">Overdue</AppBadge>
             </td>
             <td class="px-4 py-3 text-center">
@@ -103,14 +106,17 @@
             <div v-for="item in filteredItems" :key="item.id" :class="['p-4 space-y-2', selected.has(item.id) ? 'bg-indigo-50/60' : '']">
               <div class="flex items-start justify-between gap-2">
                 <label class="flex items-start gap-3">
-                  <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                    :checked="selected.has(item.id)" :aria-label="`Select ${item.reference_no}`" @change="toggle(item)" />
+                  <input v-if="bulkAllowed" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40"
+                    :checked="selected.has(item.id)" :disabled="item.cancellation_requested" :aria-label="`Select ${item.reference_no}`" @change="toggle(item)" />
                   <span>
                     <span class="block text-xs text-slate-500">{{ item.requester_name }}</span>
                     <span class="block font-mono text-xs text-slate-700">{{ item.reference_no }}</span>
                   </span>
                 </label>
-                <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
+                <div class="flex flex-col items-end gap-1">
+                  <AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge>
+                  <AppBadge v-if="item.cancellation_requested" color="amber">Cancellation requested</AppBadge>
+                </div>
               </div>
               <p class="text-sm text-slate-700">{{ item.summary }}</p>
               <div class="flex items-center justify-between pt-1">
@@ -130,7 +136,7 @@
       </template>
     </div>
 
-    <ApprovalBulkBar v-if="activeTab !== 'wat_reviews'" :count="selectedItems.length" :noun="activeTabData?.label ? 'request' : 'item'"
+    <ApprovalBulkBar v-if="activeTab !== 'wat_reviews' && bulkAllowed" :count="selectedItems.length" :noun="activeTabData?.label ? 'request' : 'item'"
       :busy="pinModalLoading" @clear="clearSelection" @approve="confirmBulk" />
 
     <InboxDrawer :item="selectedItem" :tab-label="activeTabData?.label ?? ''" :position="drawerPosition" :total="filteredItems.length"
@@ -215,6 +221,10 @@ const visibleTabs = computed(() => localTabs.value.filter(t => t.count > 0))
 
 const activeTabData = computed(() => localTabs.value.find(t => t.type === activeTab.value))
 
+// Cancellation requests are decided one at a time — never bulk-approved.
+const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations']
+const bulkAllowed = computed(() => !CANCELLATION_TYPES.includes(activeTab.value))
+
 const pendingTotal = computed(() => localTabs.value.reduce((n, t) => n + t.count, 0))
 const overdueTotal = computed(() => localTabs.value.reduce((n, t) => n + t.items.filter(i => i.overdue).length, 0))
 const subtitle = computed(() => pendingTotal.value
@@ -238,7 +248,10 @@ const filteredItems = computed(() => {
 
 // Only what is on screen can be approved in bulk — a selected row hidden by the search is not.
 const selectedItems = computed(() => filteredItems.value.filter(i => selected.value.has(i.id)))
-const allSelected   = computed(() => filteredItems.value.length > 0 && selectedItems.value.length === filteredItems.value.length)
+const allSelected   = computed(() => {
+  const selectable = filteredItems.value.filter(i => !i.cancellation_requested)
+  return selectable.length > 0 && selectedItems.value.length === selectable.length
+})
 const someSelected  = computed(() => selectedItems.value.length > 0)
 
 // 1-based place of the open item in the visible list (0 when it is not in it).
@@ -251,7 +264,7 @@ function toggle(item) {
   selected.value = next
 }
 function toggleAll() {
-  selected.value = allSelected.value ? new Set() : new Set(filteredItems.value.map(i => i.id))
+  selected.value = allSelected.value ? new Set() : new Set(filteredItems.value.filter(i => !i.cancellation_requested).map(i => i.id))
 }
 function clearSelection() { selected.value = new Set() }
 function switchTab(type) {
@@ -331,7 +344,24 @@ function advanceFrom(item) {
 }
 
 // ── Approve ───────────────────────────────────────────────────────────────────
-function confirmApprove(item) {
+async function confirmApprove(item) {
+  if (CANCELLATION_TYPES.includes(item.type)) {
+    const force = item.approve_label === 'Cancel now'
+    const { isConfirmed } = await Swal.fire({
+      icon: 'warning',
+      title: force ? 'Cancel now?' : 'Approve this cancellation?',
+      text: item.type === 'leave_cancellations'
+        ? 'The leave is cancelled and any deducted credits are restored.'
+        : 'The gate pass is cancelled and its DTR deduction is reversed.',
+      showCancelButton: true,
+      confirmButtonText: force ? 'Cancel now' : 'Approve cancellation',
+      cancelButtonText: 'Keep it',
+    })
+    if (!isConfirmed) return
+    pendingApproveItem.value = item
+    return handlePinConfirm(null)
+  }
+
   pendingApproveItem.value = item
   pinModalError.value = ''
   showPinModal.value = true
@@ -392,7 +422,7 @@ function handlePinConfirm(pin) {
         showPinModal.value = false
         pendingApproveItem.value = null
         advanceFrom(item)
-        toast.fire({ icon: 'success', title: `${item.reference_no} approved` })
+        toast.fire({ icon: 'success', title: CANCELLATION_TYPES.includes(item.type) ? `${item.reference_no} cancelled` : `${item.reference_no} approved` })
       },
       onError: (errors) => {
         // A wrong/missing signature PIN redirects back with a 'pin' session

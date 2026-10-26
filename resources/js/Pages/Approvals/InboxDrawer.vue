@@ -49,7 +49,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 const approveLabel = computed(() => {
   if (props.busy) return 'Processing…'
   if (isWat.value) return props.item?.wat?.stage === 'cid' ? 'Approve & sign' : 'Review & sign'
-  return 'Approve'
+  return props.item?.approve_label ?? 'Approve'
 })
 const needsDetail = computed(() => props.detailLoading && !props.item?.timeline && !props.item?.stats && !props.item?.wat_stats)
 </script>
@@ -166,7 +166,7 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
               </a>
               <span v-else class="mr-auto" />
               <template v-if="!showDecline">
-                <AppButton variant="secondary" class="!text-rose-700 hover:!bg-rose-50" :disabled="busy" @click="showDecline = true"><XCircleIcon class="h-4 w-4" /> {{ isWat ? 'Return' : 'Decline' }}</AppButton>
+                <AppButton v-if="item.can_decline !== false" variant="secondary" class="!text-rose-700 hover:!bg-rose-50" :disabled="busy" @click="showDecline = true"><XCircleIcon class="h-4 w-4" /> {{ isWat ? 'Return' : 'Decline' }}</AppButton>
                 <AppButton :disabled="busy" @click="emit('approve', item)"><CheckCircleIcon class="h-4 w-4" /> {{ approveLabel }}</AppButton>
               </template>
               <template v-else>
