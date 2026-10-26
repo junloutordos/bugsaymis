@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\ErrorReportResolvedDigestMail;
 use App\Mail\ErrorReportStatusMail;
 use App\Models\ErrorReport;
 use App\Models\Permission;
@@ -143,9 +144,12 @@ class ErrorReportReporterNotificationTest extends TestCase
         $this->assertSame(1, $this->bell(), 'the in-app notice still went out');
     }
 
-    public function test_the_one_off_command_dry_runs_then_notifies_old_resolved_reports_once(): void
+    public function test_the_one_off_command_sends_one_digest_per_reporter_then_nothing(): void
     {
-        $old = $this->report(['status' => 'resolved', 'resolved_at' => now()->subMonth(), 'action_taken' => 'Fixed.']);
+        $other = User::factory()->create(['email' => 'other@example.com']);
+        $a1 = $this->report(['status' => 'resolved', 'resolved_at' => now()->subMonth(), 'action_taken' => 'Fixed.']);
+        $a2 = $this->report(['status' => 'resolved', 'resolved_at' => now()->subDays(3)]);
+        $b1 = $this->report(['status' => 'resolved', 'resolved_at' => now()->subDays(9), 'user_id' => $other->id]);
         $done = $this->report(['status' => 'resolved', 'resolved_at' => now(), 'reporter_notified_at' => now()]);
         $open = $this->report();
 
@@ -154,11 +158,45 @@ class ErrorReportReporterNotificationTest extends TestCase
         Mail::assertNothingQueued();
 
         $this->artisan('error-reports:notify-resolved', ['--apply' => true])->assertSuccessful();
-        $this->assertSame(1, $this->bell());
-        Mail::assertQueued(ErrorReportStatusMail::class, 1);
-        $this->assertNotNull($old->fresh()->reporter_notified_at);
+        $this->assertSame(1, $this->bell(), 'two reports, one bell');
+        $this->assertSame(1, $other->notifications()->count());
+        Mail::assertQueued(ErrorReportResolvedDigestMail::class, 2);
+        Mail::assertQueued(ErrorReportResolvedDigestMail::class, fn ($m) => $m->hasTo('reporter@example.com') && $m->reports->count() === 2);
+        foreach ([$a1, $a2, $b1] as $r) {
+            $this->assertNotNull($r->fresh()->reporter_notified_at);
+        }
+        $this->assertNull($open->fresh()->reporter_notified_at);
 
         $this->artisan('error-reports:notify-resolved', ['--apply' => true])->assertSuccessful();
         $this->assertSame(1, $this->bell(), 'a second run sends nothing more');
+        Mail::assertQueued(ErrorReportResolvedDigestMail::class, 2);
+    }
+
+    public function test_the_digest_skips_unreachable_reporters_and_leaves_their_reports_unmarked(): void
+    {
+        $gone = User::factory()->create(['status' => 'inactive', 'email' => 'gone@example.com']);
+        $noMail = User::factory()->create(['email' => '']);
+        $r1 = $this->report(['status' => 'resolved', 'resolved_at' => now(), 'user_id' => $gone->id]);
+        $r2 = $this->report(['status' => 'resolved', 'resolved_at' => now(), 'user_id' => $noMail->id]);
+
+        $this->artisan('error-reports:notify-resolved', ['--apply' => true])->assertSuccessful();
+
+        Mail::assertNothingQueued();
+        $this->assertNull($r1->fresh()->reporter_notified_at);
+        $this->assertNull($r2->fresh()->reporter_notified_at);
+    }
+
+    public function test_the_digest_email_renders_with_notes_for_one_or_many_reports(): void
+    {
+        $a = $this->report(['status' => 'resolved', 'resolved_at' => now(), 'action_taken' => 'Fixed the save handler.']);
+        $b = $this->report(['status' => 'resolved', 'resolved_at' => now()]);
+
+        $many = (new ErrorReportResolvedDigestMail($this->reporter, collect([$a, $b])))->render();
+        $one = (new ErrorReportResolvedDigestMail($this->reporter, collect([$a])))->render();
+
+        $this->assertStringContainsString($a->report_no, $many);
+        $this->assertStringContainsString($b->report_no, $many);
+        $this->assertStringContainsString('Fixed the save handler.', $one);
+        $this->assertStringContainsString('2 error reports', $many);
     }
 }
