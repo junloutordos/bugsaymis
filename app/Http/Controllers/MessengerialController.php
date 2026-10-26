@@ -548,12 +548,11 @@ class MessengerialController extends Controller
             $divisionChiefName = $dc?->name ?? null;
         }
 
-        // Try to find the requestor's user record (to get stored electronic signature)
-        $requestorSignature = null;
-        if (! empty($messengerialRequest->email)) {
-            $reqUser = User::where('email', $messengerialRequest->email)->first();
-            $requestorSignature = $reqUser?->electronic_signature ?? null;
-        }
+        // The requester's user record: their position for the form, and their stored signature as a fallback when no
+        // signature record exists. The image is read through the S3-aware loader (prod has no public /storage path).
+        $reqUser = ! empty($messengerialRequest->email) ? User::where('email', $messengerialRequest->email)->first() : null;
+        $reqUser ??= $messengerialRequest->user_id ? User::find($messengerialRequest->user_id) : null;
+        $requestorSignature = $reqUser ? $this->sigService->getSignatureDataUri($reqUser) : null;
 
         $sigs = $this->loadSigsForPrint(MessengerialRequest::class, $messengerialRequest->id);
 
@@ -563,6 +562,7 @@ class MessengerialController extends Controller
         return view('messengerial.print_ticket', [
             'request'            => $messengerialRequest,
             'divisionChiefName'  => $divisionChiefName,
+            'requestorPosition'  => $reqUser?->position,
             'requestorSignature' => $requestorSignature,
             'sigs'               => $sigs,
             'qrSvg'              => $qrSvg,
@@ -708,46 +708,5 @@ class MessengerialController extends Controller
             ->header('Content-Type', $mime)
             ->header('Content-Disposition', 'inline; filename="' . basename($path) . '"')
             ->header('Cache-Control', 'private, max-age=3600');
-    }
-
-    public function ocdApproval(Request $request)
-    {
-        $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
-
-        $requests = MessengerialRequest::where('status', 'Approved')
-            ->when($search, fn ($q) => $q->where(function ($inner) use ($search) {
-                $inner->where('purpose',      'like', "%{$search}%")
-                      ->orWhere('requestor',   'like', "%{$search}%")
-                      ->orWhere('reference_no','like', "%{$search}%")
-                      ->orWhere('destination', 'like', "%{$search}%");
-            }))
-            ->latest()
-            ->paginate($perPage)
-            ->withQueryString();
-
-        return Inertia::render('Messengerial/OCDApprovalMessengerial', [
-            'requests' => $requests,
-            'filters'  => ['search' => $search],
-        ]);
-    }
-
-    public function ocdAction(Request $request, MessengerialRequest $messengerialRequest)
-    {
-        $request->validate(['action' => 'required|in:approve,reject']);
-
-        if ($request->action === 'approve') {
-            $messengerialRequest->update(['status' => 'OCD Approved']);
-        if ($messengerialRequest->user) { NotificationService::notifyUser($messengerialRequest->user, 'Messengerial Request', $messengerialRequest->reference_no ?? "#{$messengerialRequest->id}", 'Approved by OCD', route('messengerial.index')); }
-        } else {
-            $request->validate(['reason' => 'nullable|string|max:1000']);
-            $messengerialRequest->update([
-                'status'         => 'Declined',
-                'decline_reason' => $request->input('reason') ?? 'Declined by OCD.',
-                'declined_at'    => now(),
-            ]);
-        }
-
-        return back()->with('success', 'OCD action recorded.');
     }
 }
