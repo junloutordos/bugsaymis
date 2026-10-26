@@ -816,6 +816,9 @@ class WorkRequestController extends Controller
 
     public function update(Request $request, WorkRequest $workRequest)
     {
+        // Editing/assigning is a GSU Head / Administrator action; requesters never edit a filed request.
+        abort_unless($request->user()->hasPermission('facilities.manage'), 403);
+
         $data = $request->validate([
             'issue' => 'required|string|max:255',
             'category' => 'required_with:assigned_user_id|nullable|string|in:Carpentry,Electrical,Plumbing,Aircon/HVAC,Painting,Welding,Grounds/Landscaping,Other',
@@ -833,6 +836,10 @@ class WorkRequestController extends Controller
             'category.required_with' => 'Please select a work category when assigning personnel.',
         ]);
 
+        // Status moves only through the approval/completion actions; only an Administrator may override it here.
+        if (! $request->user()->isSuperAdmin()) {
+            unset($data['status']);
+        }
 
         // detect assignment change
         $previousAssigned = $workRequest->assigned_user_id;
@@ -898,8 +905,10 @@ class WorkRequestController extends Controller
         return redirect()->route('work-requests.index')->with('success', 'Work request updated.');
     }
 
-    public function destroy(WorkRequest $workRequest)
+    public function destroy(Request $request, WorkRequest $workRequest)
     {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+
         $workRequest->delete();
         return redirect()->route('work-requests.index')->with('success', 'Work request deleted.');
     }

@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  * approver on a request they filed themselves — whatever roles they hold,
  * Administrator included. Applied to the approval actions of the request
  * modules. Covers both authenticated in-app actions and signed e-mail links
- * (where the acting approver is identified by the {chief}/{gsu} URL segment).
+ * (where the acting approver is identified by the {chief}/{gsu}/{fad}/{ocd} URL segment).
  */
 class NoSelfApproval
 {
@@ -26,11 +26,13 @@ class NoSelfApproval
             return $next($request);
         }
 
-        $actorIds = array_filter([
-            $request->user()?->id,
-            is_numeric($route->parameter('chief')) ? (int) $route->parameter('chief') : null,
-            is_numeric($route->parameter('gsu')) ? (int) $route->parameter('gsu') : null,
-        ]);
+        // Signed e-mail links identify the acting approver by a URL segment; the name differs per stage.
+        $actorIds = [$request->user()?->id];
+        foreach (['chief', 'gsu', 'fad', 'ocd'] as $name) {
+            $value = $route->parameter($name);
+            $actorIds[] = is_numeric($value) ? (int) $value : null;
+        }
+        $actorIds = array_filter($actorIds);
 
         foreach ($route->parameters() as $param) {
             if (! $param instanceof Model) {
