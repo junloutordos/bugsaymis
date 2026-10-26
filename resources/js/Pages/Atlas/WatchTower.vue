@@ -161,34 +161,6 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
       <!-- AtlasGo mobile app: students and parents -->
       <AtlasGoUsersCard class="dash-section" style="--stagger: 3" />
 
-      <!-- Exceptions -->
-      <AppCard class="dash-section" style="--stagger: 3">
-        <template #header>
-          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><ExclamationTriangleIcon class="h-4 w-4" /> Exceptions</div>
-        </template>
-        <div v-if="!exceptions.length" class="flex items-center justify-center gap-2 py-6 text-sm text-emerald-700">
-          <CheckCircleIcon class="h-5 w-5" /> All clear — no exceptions in the last {{ windowHours }} hours.
-        </div>
-        <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                <th class="py-2 pr-4">Class</th>
-                <th class="py-2 pr-4">Location</th>
-                <th class="py-2 text-right">Last seen</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(e, i) in exceptions" :key="i" class="border-b border-slate-50 last:border-0">
-                <td class="py-2.5 pr-4 font-mono text-xs text-red-700">{{ e.class }}</td>
-                <td class="max-w-xs truncate py-2.5 pr-4 font-mono text-xs text-slate-600" :title="e.location">{{ e.location }}</td>
-                <td class="whitespace-nowrap py-2.5 text-right text-xs tabular-nums text-slate-500" :title="formatTime(e.timestamp)">{{ ago(e.timestamp) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </AppCard>
-
       <!-- Queue throughput -->
       <AppCard class="dash-section" style="--stagger: 4">
         <template #header>
@@ -419,6 +391,34 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
             class="mt-3 text-xs font-medium text-indigo-600 hover:text-indigo-700"
           >{{ showAllQueries ? 'Show fewer' : `Show all ${slowQueries.length}` }}</button>
         </template>
+      </AppCard>
+
+      <!-- Exceptions -->
+      <AppCard class="dash-section" style="--stagger: 9">
+        <template #header>
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><ExclamationTriangleIcon class="h-4 w-4" /> Exceptions</div>
+        </template>
+        <div v-if="!exceptions.length" class="flex items-center justify-center gap-2 py-6 text-sm text-emerald-700">
+          <CheckCircleIcon class="h-5 w-5" /> All clear — no exceptions in the last {{ windowHours }} hours.
+        </div>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <th class="py-2 pr-4">Class</th>
+                <th class="py-2 pr-4">Location</th>
+                <th class="py-2 text-right">Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(e, i) in exceptions" :key="i" class="border-b border-slate-50 last:border-0">
+                <td class="py-2.5 pr-4 font-mono text-xs text-red-700">{{ e.class }}</td>
+                <td class="max-w-xs truncate py-2.5 pr-4 font-mono text-xs text-slate-600" :title="e.location">{{ e.location }}</td>
+                <td class="whitespace-nowrap py-2.5 text-right text-xs tabular-nums text-slate-500" :title="formatTime(e.timestamp)">{{ ago(e.timestamp) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </AppCard>
     </div>
   </AdminLayout>
