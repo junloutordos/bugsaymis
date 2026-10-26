@@ -32,8 +32,8 @@ class IlaComplianceSummaryService
     public const CID = 'cid';
     public const DIRECTOR = 'director';
 
-    /** A scholar below this overall percentage is remarked Noncompliant. */
-    public const COMPLIANT_THRESHOLD = 100.0;
+    /** A scholar at or above this overall percentage is remarked Compliant; below it, Noncompliant (SWR-2026-0031). */
+    public const COMPLIANT_THRESHOLD = 60.0;
 
     public function __construct(
         private readonly DigitalSignatureService $signatures,

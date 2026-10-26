@@ -95,9 +95,32 @@ class IlaComplianceSummaryTest extends TestCase
         $this->assertSame([['class_record_id' => $this->record->id, 'name' => 'Subject 1']], $data['subjects']);
         $this->assertSame([2, 3], $data['rows'][0]['cells'][0]);
         $this->assertSame(66.7, $data['rows'][0]['percentage']);
-        $this->assertSame('Noncompliant', $data['rows'][0]['remark']);
+        $this->assertSame('Compliant', $data['rows'][0]['remark']);   // 66.7% >= 60% (SWR-2026-0031)
         $this->assertSame([3, 3], $data['rows'][1]['cells'][0]);
         $this->assertSame('Compliant', $data['rows'][1]['remark']);
+        $this->assertSame(['students' => 2, 'compliant' => 2, 'noncompliant' => 0], $data['totals']);
+    }
+
+    public function test_sixty_percent_is_the_compliant_boundary(): void
+    {
+        // 5 ILA dates in total
+        foreach (['2025-09-04', '2025-09-05'] as $i => $date) {
+            ClassRecordIlaDate::create(['class_record_quarter_id' => $this->quarter->id, 'date' => $date, 'sort_order' => $i + 4, 'is_auto_generated' => true]);
+        }
+        $dates = ClassRecordIlaDate::where('class_record_quarter_id', $this->quarter->id)->orderBy('sort_order')->pluck('id');
+        $miss = fn ($student, $ids) => collect($ids)->each(fn ($id) => ClassRecordIlaRecord::updateOrCreate(
+            ['class_record_ila_date_id' => $id, 'class_record_student_id' => $student->id],
+            ['status' => 'non_compliant'],
+        ));
+        $miss($this->ana, [$dates[0], $dates[1]]);              // 3/5 = 60.0% -> Compliant
+        $miss($this->ben, [$dates[0], $dates[1], $dates[2]]);   // 2/5 = 40.0% -> Noncompliant
+
+        $data = $this->svc()->build($this->sy->id, $this->section->id, 1);
+
+        $this->assertSame(60.0, $data['rows'][0]['percentage']);
+        $this->assertSame('Compliant', $data['rows'][0]['remark']);
+        $this->assertSame(40.0, $data['rows'][1]['percentage']);
+        $this->assertSame('Noncompliant', $data['rows'][1]['remark']);
         $this->assertSame(['students' => 2, 'compliant' => 1, 'noncompliant' => 1], $data['totals']);
     }
 
