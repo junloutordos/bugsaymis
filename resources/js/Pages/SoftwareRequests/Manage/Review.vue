@@ -10,11 +10,12 @@ import AppTextarea from '@/Components/AppTextarea.vue'
 import StatusPill from '@/Components/SoftwareRequests/StatusPill.vue'
 import TriageAnalysis from '@/Components/SoftwareRequests/TriageAnalysis.vue'
 import DecisionBar from '@/Components/SoftwareRequests/DecisionBar.vue'
+import StatusBar from '@/Components/SoftwareRequests/StatusBar.vue'
 import Timeline from '@/Components/SoftwareRequests/Timeline.vue'
 import { TYPE_META, URGENCY_META, formatDate, formatSize } from '@/Components/SoftwareRequests/meta'
 import { ArrowDownTrayIcon, ArrowPathIcon, DocumentIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ request: Object, decidable: Boolean, moduleName: String })
+const props = defineProps({ request: Object, decidable: Boolean, transitions: { type: Array, default: () => [] }, moduleName: String })
 
 // ── live refresh while the AI is still working ──
 let timer = null
@@ -74,6 +75,37 @@ async function confirm() {
   } finally { busy.value = false }
 }
 
+// ── status changes on an already-decided request ──
+const statusTarget = ref(null) // { status, note_required }
+const statusNote = ref('')
+const statusError = ref('')
+const STATUS_COPY = {
+  in_development: { title: 'Mark as in development', cta: 'Mark in development', label: 'Note to the requester (optional)' },
+  released:       { title: 'Mark as released', cta: 'Mark released', label: 'Release note for the requester (optional)' },
+  approved:       { title: 'Send back to Approved', cta: 'Send back', label: 'Why is it going back to the queue?' },
+  deferred:       { title: 'Defer this request', cta: 'Defer', label: 'Reason for the requester' },
+  declined:       { title: 'Decline this request', cta: 'Decline', label: 'Reason for the requester' },
+  submitted:      { title: 'Reopen for review', cta: 'Reopen', label: 'Why is it being reopened?' },
+}
+const statusCopy = computed(() => (statusTarget.value ? STATUS_COPY[statusTarget.value.status] : null))
+
+function openStatus(t) { statusTarget.value = t; statusNote.value = ''; statusError.value = '' }
+
+async function confirmStatus() {
+  if (statusTarget.value.note_required && !statusNote.value.trim()) { statusError.value = 'Write a note first.'; return }
+  busy.value = true
+  statusError.value = ''
+  try {
+    await axios.post(route('software-requests.manage.status', props.request.id), {
+      status: statusTarget.value.status, note: statusNote.value || null,
+    })
+    statusTarget.value = null
+    router.reload()
+  } catch (e) {
+    statusError.value = e.response?.data?.message ?? e.response?.data?.errors?.note?.[0] ?? 'The status could not be changed. Try again.'
+  } finally { busy.value = false }
+}
+
 async function retriage() {
   if (!props.decidable) return
   await axios.post(route('software-requests.manage.retriage', props.request.id))
@@ -102,7 +134,7 @@ const isImage = (a) => a.mime.startsWith('image/')
       </AppPageHeader>
 
       <div v-if="!decidable" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-        This request is already <strong class="text-indigo-900">{{ request.status.replace('_', ' ') }}</strong>. Decisions can no longer be changed here.
+        This request is already <strong class="text-indigo-900">{{ request.status.replace('_', ' ') }}</strong>. Its analysis and plan are locked; use Update status below to move it along.
         <span v-if="request.agent_note"> Latest development note: {{ request.agent_note }}</span>
       </div>
 
@@ -164,6 +196,7 @@ const isImage = (a) => a.mime.startsWith('image/')
               placeholder="Write the steps to build, one per line."></textarea>
           </section>
 
+          <StatusBar v-if="!decidable" :transitions="transitions" :busy="busy" @change="openStatus" />
           <DecisionBar v-if="decidable" :busy="busy" @approve="open('approve')" @clarify="open('clarify')" @defer="open('defer')" @decline="open('decline')" />
         </div>
       </div>
@@ -176,6 +209,18 @@ const isImage = (a) => a.mime.startsWith('image/')
         <div class="flex justify-end gap-2">
           <AppButton variant="secondary" @click="modal = null">Cancel</AppButton>
           <AppButton :variant="modal === 'decline' ? 'danger' : 'primary'" :loading="busy" @click="confirm">{{ current.cta }}</AppButton>
+        </div>
+      </div>
+    </AppModal>
+
+    <AppModal :show="!!statusTarget" :title="statusCopy?.title ?? ''" size="lg" @close="statusTarget = null">
+      <div v-if="statusCopy" class="space-y-4">
+        <p v-if="statusTarget.status === 'approved'" class="text-sm text-slate-600">The request returns to the Approved queue for Claude Code to pick up again. The requester is not notified.</p>
+        <p v-else-if="['deferred', 'declined'].includes(statusTarget.status)" class="text-sm text-slate-600">It will no longer be offered to Claude Code. The requester is notified.</p>
+        <AppTextarea v-model="statusNote" :label="statusCopy.label" :rows="4" maxlength="4000" :error="statusError" />
+        <div class="flex justify-end gap-2">
+          <AppButton variant="secondary" @click="statusTarget = null">Cancel</AppButton>
+          <AppButton :variant="statusTarget.status === 'declined' ? 'danger' : 'primary'" :loading="busy" @click="confirmStatus">{{ statusCopy.cta }}</AppButton>
         </div>
       </div>
     </AppModal>

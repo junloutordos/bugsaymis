@@ -13,6 +13,7 @@ Route::middleware('auth')->prefix('software-requests')->name('software-requests.
         Route::get('/{softwareRequest}', [SoftwareRequestReviewController::class, 'review'])->whereNumber('softwareRequest')->name('review');
         Route::put('/{softwareRequest}/plan', [SoftwareRequestReviewController::class, 'updatePlan'])->whereNumber('softwareRequest')->name('plan');
         Route::post('/{softwareRequest}/decision', [SoftwareRequestReviewController::class, 'decide'])->whereNumber('softwareRequest')->name('decision');
+        Route::post('/{softwareRequest}/status', [SoftwareRequestReviewController::class, 'updateStatus'])->whereNumber('softwareRequest')->name('status');
         Route::post('/{softwareRequest}/retriage', [SoftwareRequestReviewController::class, 'retriage'])->whereNumber('softwareRequest')->name('retriage');
         Route::get('/{softwareRequest}/spec', [SoftwareRequestReviewController::class, 'spec'])->whereNumber('softwareRequest')->name('spec');
     });

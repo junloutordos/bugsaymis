@@ -200,6 +200,17 @@ return [
                 ],
                 'tip' => 'Managers get an email and an in-app notification for each new request, and the sidebar shows a badge while requests are waiting for review.',
             ],
+            [
+                'id'    => 'update-status',
+                'title' => 'Update the status of a decided request',
+                'who'   => 'Administrators',
+                'steps' => [
+                    'Open an approved, in-development, released or declined request from the queue tabs.',
+                    'Under Update status, choose the next step: Mark in development, Mark released, Back to Approved, Defer, Decline or Reopen for review.',
+                    'Add a note (required for Defer, Decline, Back to Approved and reopening) and confirm.',
+                ],
+                'tip' => 'The change is added to the request history and the requester is notified, except when you send a request back to Approved. Deferred and declined requests are no longer offered to Claude Code.',
+            ],
         ],
         'problems' => [
             ['q' => 'My attachment is rejected.', 'a' => 'Only PNG, JPEG, WebP and PDF files up to 4 MB can be attached. Export large diagrams as a smaller image or a PDF.'],
@@ -211,7 +222,7 @@ return [
             'software-requests.create'       => 'file-request',
             'software-requests.manage.queue' => 'review-queue',
         ],
-        'updated' => '2026-10-24',
+        'updated' => '2026-10-26',
     ],
     [
         'slug'     => 'csm-feedback',

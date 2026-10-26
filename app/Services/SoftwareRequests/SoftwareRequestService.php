@@ -31,7 +31,7 @@ class SoftwareRequestService
     ];
 
     /** Events a requester may see on their own timeline (AI triage stays admin-only). */
-    private const REQUESTER_VISIBLE_EVENTS = ['submitted', 'comment', 'needs_info', 'approved', 'declined', 'deferred', 'agent_status', 'released'];
+    private const REQUESTER_VISIBLE_EVENTS = ['submitted', 'comment', 'needs_info', 'approved', 'declined', 'deferred', 'agent_status', 'released', 'status_changed'];
 
     /**
      * @param  array<int, array{kind:string,name:string,data_uri:string}>  $attachments
@@ -177,6 +177,79 @@ class SoftwareRequestService
     }
 
     /**
+     * Moves an administrator may make on a request that has already been decided.
+     * label = what the requester is told (null = internal move, no notification); note = a note is mandatory.
+     * Undecided requests (submitted / triaged / needs_info / deferred) use decide() instead.
+     */
+    private const TRANSITIONS = [
+        'approved' => [
+            'in_development' => ['label' => 'In development', 'note' => false],
+            'deferred'       => ['label' => 'Deferred',       'note' => true],
+            'declined'       => ['label' => 'Declined',       'note' => true],
+        ],
+        'in_development' => [
+            'released' => ['label' => 'Released', 'note' => false],
+            'approved' => ['label' => null,       'note' => true],
+            'deferred' => ['label' => 'Deferred', 'note' => true],
+        ],
+        'released' => [
+            'in_development' => ['label' => 'Reopened — back in development', 'note' => true],
+        ],
+        'declined' => [
+            'submitted' => ['label' => 'Reopened for review', 'note' => true],
+        ],
+    ];
+
+    /** @return list<array{status:string,note_required:bool}> the statuses an administrator may move a decided request to */
+    public function allowedTransitions(string $status): array
+    {
+        return collect(self::TRANSITIONS[$status] ?? [])
+            ->map(fn ($rule, $to) => ['status' => $to, 'note_required' => $rule['note']])
+            ->values()->all();
+    }
+
+    /**
+     * Administrator moves a decided request to another status (build started, released, pulled back, reopened…).
+     * The row is locked and its status re-checked, so a racing admin or the Claude Code agent gets a 409, never a double move.
+     *
+     * @throws \DomainException when the move is not allowed from the request's current status
+     */
+    public function updateStatus(SoftwareRequest $request, User $admin, string $to, ?string $note): SoftwareRequest
+    {
+        $note = $note !== null ? trim($note) : null;
+        $note = $note === '' ? null : $note;
+
+        DB::transaction(function () use ($request, $admin, $to, $note, &$rule, &$from) {
+            $locked = SoftwareRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $from = $locked->status;
+            $rule = self::TRANSITIONS[$from][$to] ?? throw new \DomainException("Cannot move a request from {$from} to {$to}.");
+
+            if ($rule['note'] && $note === null) {
+                throw ValidationException::withMessages(['note' => 'A note is required for this change.']);
+            }
+
+            $changes = ['status' => $to];
+            if (in_array($to, ['declined', 'deferred'], true)) {
+                $changes += ['decision_note' => $note, 'decided_by' => $admin->id, 'decided_at' => now()];
+            }
+            if (in_array($to, ['in_development', 'released'], true) && $note !== null) {
+                $changes['agent_note'] = $note;
+            }
+
+            $locked->update($changes);
+            $this->addEvent($locked, 'status_changed', $note, $admin->id, ['from' => $from, 'to' => $to]);
+        });
+
+        $request->refresh();
+        $this->forgetBadges($request);
+        if ($rule['label'] !== null) {
+            $this->notifyRequester($request, $rule['label'], $note);
+        }
+
+        return $request;
+    }
+
+    /**
      * Status write-back from the Claude Code pickup flow. Forward only: approved → in_development → released.
      *
      * @throws \DomainException on a move that is not allowed
@@ -284,6 +357,7 @@ class SoftwareRequestService
                 'id'         => $e->id,
                 'type'       => $e->type,
                 'body'       => $e->body,
+                'meta'       => $e->type === 'status_changed' ? $e->meta : null,
                 'actor'      => $e->user_id ? ($e->actor?->name ?? 'User') : 'System',
                 'created_at' => $e->created_at?->toIso8601String(),
             ])->values()->all();

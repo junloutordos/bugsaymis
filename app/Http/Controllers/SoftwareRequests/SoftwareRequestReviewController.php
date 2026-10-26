@@ -71,6 +71,7 @@ class SoftwareRequestReviewController extends Controller
         return Inertia::render('SoftwareRequests/Manage/Review', [
             'request'    => $this->service->mapRequest($softwareRequest, true),
             'decidable'  => in_array($softwareRequest->status, SoftwareRequest::DECIDABLE, true),
+            'transitions' => $this->service->allowedTransitions($softwareRequest->status),
             'moduleName' => config('software_requests.modules.' . $softwareRequest->module_key),
         ]);
     }
@@ -97,6 +98,24 @@ class SoftwareRequestReviewController extends Controller
 
         try {
             $updated = $this->service->decide($softwareRequest, Auth::user(), $data['action'], $data['note'] ?? null, $data['plan_md'] ?? null);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['status' => $updated->status]);
+    }
+
+    public function updateStatus(Request $request, SoftwareRequest $softwareRequest): JsonResponse
+    {
+        $this->authorize('software-requests.manage');
+
+        $data = $request->validate([
+            'status' => 'required|in:' . implode(',', SoftwareRequest::STATUSES),
+            'note'   => 'nullable|string|max:4000',
+        ]);
+
+        try {
+            $updated = $this->service->updateStatus($softwareRequest, Auth::user(), $data['status'], $data['note'] ?? null);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         }
