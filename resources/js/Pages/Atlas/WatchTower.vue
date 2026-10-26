@@ -6,6 +6,7 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import ActiveUsersCard from '@/Components/Atlas/ActiveUsersCard.vue'
+import AtlasGoUsersCard from '@/Components/Atlas/AtlasGoUsersCard.vue'
 import WatchStatTile from '@/Components/Atlas/WatchStatTile.vue'
 import WatchMeter from '@/Components/Atlas/WatchMeter.vue'
 import { timeAgo } from '@/Utils/watchtowerTime'
@@ -156,6 +157,9 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
 
       <!-- Active users -->
       <ActiveUsersCard class="dash-section" style="--stagger: 2" />
+
+      <!-- AtlasGo mobile app: students and parents -->
+      <AtlasGoUsersCard class="dash-section" style="--stagger: 3" />
 
       <!-- Exceptions -->
       <AppCard class="dash-section" style="--stagger: 3">

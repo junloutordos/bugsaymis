@@ -3219,6 +3219,8 @@ Route::middleware(['auth', 'permission:atlas.watchtower.view'])
             ->name('index');
         Route::get('/active-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'activeUsers'])
             ->name('active-users');
+        Route::get('/atlasgo-users', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'atlasGoUsers'])
+            ->name('atlasgo-users');
         Route::get('/users/{user}/activity', [\App\Http\Controllers\Atlas\AtlasWatchTowerController::class, 'userActivity'])
             ->name('user-activity');
     });

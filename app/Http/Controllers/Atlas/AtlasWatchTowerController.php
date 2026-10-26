@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Atlas;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Atlas\AtlasGoUsageService;
 use App\Services\Atlas\AtlasWatchTowerInfraService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -20,6 +21,7 @@ class AtlasWatchTowerController extends Controller
 
     public function __construct(
         private readonly AtlasWatchTowerInfraService $infra,
+        private readonly AtlasGoUsageService $atlasGo,
     ) {}
 
     public function index()
@@ -71,8 +73,9 @@ class AtlasWatchTowerController extends Controller
             try {
                 // Redis sorted set: member=user_id, score=last_activity unix timestamp.
                 // Sessions table is not used here because prod runs SESSION_DRIVER=redis.
-                $recentIds = Redis::zrangebyscore('atlas:active_users', $thirtyMinAgo, '+inf');
-                $todayIds  = Redis::zrangebyscore('atlas:active_users', $todayStart, '+inf');
+                // Students and parents live in the AtlasGo card, so keep this one to employees.
+                $recentIds = $this->employeeIds(Redis::zrangebyscore('atlas:active_users', $thirtyMinAgo, '+inf'));
+                $todayIds  = $this->employeeIds(Redis::zrangebyscore('atlas:active_users', $todayStart, '+inf'));
 
                 $users = [];
                 if (! empty($recentIds)) {
@@ -115,6 +118,7 @@ class AtlasWatchTowerController extends Controller
                     ->where('sessions.last_activity', '>=', $thirtyMinAgo)
                     ->whereNotNull('sessions.user_id')
                     ->where('users.status', '<>', 'inactive')
+                    ->whereIn('users.id', User::employees()->select('users.id'))
                     ->orderByDesc('sessions.last_activity')
                     ->get(['users.id', 'users.name', 'sessions.ip_address', 'sessions.user_agent', 'sessions.last_activity']);
 
@@ -133,6 +137,7 @@ class AtlasWatchTowerController extends Controller
                 $dailyTotal = DB::table('sessions')
                     ->where('last_activity', '>=', $todayStart)
                     ->whereNotNull('user_id')
+                    ->whereIn('user_id', User::employees()->select('users.id'))
                     ->distinct('user_id')
                     ->count('user_id');
             }
@@ -149,6 +154,25 @@ class AtlasWatchTowerController extends Controller
         });
 
         return response()->json($data);
+    }
+
+    /**
+     * Students and parents using AtlasGo: who has signed in, who is active now
+     * or recently, and who has not signed in yet.
+     */
+    public function atlasGoUsers()
+    {
+        return response()->json(Cache::remember('atlas.atlasgo_users', 30, fn () => $this->atlasGo->summary()));
+    }
+
+    /** Narrow a list of user ids to employee accounts (drops Student/Parent web accounts). */
+    private function employeeIds(array $ids): array
+    {
+        if (empty($ids)) {
+            return [];
+        }
+
+        return User::employees()->whereIn('users.id', $ids)->pluck('users.id')->map(fn ($id) => (string) $id)->all();
     }
 
     /**
