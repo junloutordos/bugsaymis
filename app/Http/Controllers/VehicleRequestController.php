@@ -707,6 +707,7 @@ class VehicleRequestController extends Controller
             'reqSig'  => $pdf->signer($sigs, 'submission', $vehicleRequest->requester, true),
             'dcSig'   => $pdf->signer($sigs, 'dc_approval', $vehicleRequest->divisionChief, $marks['dc_approved']),
             'fadSig'  => $pdf->signer($sigs, 'fad_approval', $pdf->fadChief(), $marks['fad_approved']),
+            'ocdSig'  => $pdf->signer($sigs, 'ocd_approval', User::havingRole('OCD')->first(), true),
             'marks'   => $marks,
             'footer'  => $pdf->footer(VehicleRequest::class, $vehicleRequest->id, $verifyUrl),
         ], 'Permit to Use School Vehicle ' . $vehicleRequest->id, 'VehiclePermit_' . $vehicleRequest->id . '.pdf', 'A4');
