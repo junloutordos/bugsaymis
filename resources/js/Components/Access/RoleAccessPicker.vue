@@ -96,9 +96,10 @@ const roleAccent = (name) => {
 </script>
 
 <template>
-  <div class="grid gap-5 lg:grid-cols-5">
+  <!-- Lays out by the space it is given (drawer or modal), not the screen: side by side when there is room, stacked when not. -->
+  <div class="flex flex-wrap gap-5">
     <!-- Role chooser -->
-    <section class="lg:col-span-3 space-y-3" aria-label="Choose roles">
+    <section class="min-w-0 flex-[3_1_24rem] space-y-3" aria-label="Choose roles">
       <div v-if="pendingSuggestions.length" class="flex flex-wrap items-center gap-3 rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50 to-white px-4 py-3">
         <SparklesIcon class="h-5 w-5 text-indigo-500 shrink-0" aria-hidden="true" />
         <p class="text-sm text-slate-700 flex-1 min-w-[12rem]">
@@ -109,6 +110,8 @@ const roleAccent = (name) => {
         <button type="button" class="text-sm font-medium text-indigo-600 hover:text-indigo-700 focus:outline-none focus-visible:underline" @click="applySuggestions">Apply</button>
       </div>
 
+      <!-- Sticky header. -top-6/pt-6 let it cover the host's top padding while stuck, so cards never peek out above it. -->
+      <div :class="['sticky -top-6 z-10 -mx-1 space-y-3 bg-white px-1 pb-2 pt-6', pendingSuggestions.length ? '' : '-mt-6']">
       <div class="relative">
         <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
         <input v-model="search" type="search" placeholder="Search roles…" class="app-input pl-9" aria-label="Search roles" />
@@ -123,16 +126,19 @@ const roleAccent = (name) => {
         </span>
       </div>
       <p v-else class="text-xs text-slate-500">No roles selected. Every active employee can still file and track their own requests.</p>
+      </div>
 
-      <ul class="grid max-h-[22rem] gap-2 overflow-y-auto pr-1 sm:grid-cols-2" role="listbox" aria-multiselectable="true">
-        <li v-for="role in filteredRoles" :key="role.id">
+      <!-- No inner scroll box: the drawer/modal is the only scroller, so card outlines and focus rings are never clipped. -->
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2" role="listbox" aria-label="Roles" aria-multiselectable="true">
+        <li v-for="role in filteredRoles" :key="role.id" role="presentation">
           <button
             type="button"
             role="option"
             :aria-selected="selected.has(role.id)"
+            :title="role.description || undefined"
             :disabled="disabled"
             :class="[
-              'group flex w-full items-start gap-3 rounded-xl p-3 text-left ring-1 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
+              'group flex h-full w-full items-start gap-3 rounded-xl p-3 text-left ring-1 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
               selected.has(role.id) ? roleAccent(role.name) + ' shadow-sm' : 'ring-slate-200 bg-white hover:ring-slate-300 hover:bg-slate-50',
               disabled ? 'opacity-60 cursor-not-allowed' : '',
             ]"
@@ -142,18 +148,20 @@ const roleAccent = (name) => {
               <CheckIcon class="h-3.5 w-3.5" stroke-width="3" aria-hidden="true" />
             </span>
             <span class="min-w-0">
-              <span class="block truncate text-sm font-medium text-slate-900">{{ role.name }}</span>
+              <span class="block break-words text-sm font-medium leading-snug text-slate-900">{{ role.name }}</span>
               <span class="mt-0.5 line-clamp-2 block text-xs text-slate-500">{{ role.description || 'No description' }}</span>
             </span>
           </button>
         </li>
-        <li v-if="!filteredRoles.length" class="col-span-full rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400">No roles match “{{ search }}”.</li>
+        <li v-if="!filteredRoles.length" role="presentation" class="col-span-full rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400">No roles match “{{ search }}”.</li>
       </ul>
     </section>
 
     <!-- Effective access -->
-    <aside class="lg:col-span-2 space-y-3" aria-label="Effective access preview">
-      <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+    <aside class="min-w-0 flex-[2_1_16rem] space-y-3" aria-label="Effective access preview">
+      <!-- The summary stays in view while the role list scrolls (same top-padding cover as the header on the left) -->
+      <div class="sticky -top-6 z-10 -mt-6 bg-white pb-1 pt-6">
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
         <div class="flex items-center gap-3">
           <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
             <ShieldCheckIcon class="h-5 w-5 text-indigo-600" aria-hidden="true" />
@@ -175,8 +183,9 @@ const roleAccent = (name) => {
           </li>
         </ul>
       </div>
+      </div>
 
-      <div class="max-h-[19rem] space-y-1.5 overflow-y-auto pr-1">
+      <div class="space-y-1.5">
         <div v-for="m in preview.modules" :key="m.module" class="rounded-lg border border-slate-200 bg-white">
           <button type="button" class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-lg" :aria-expanded="openModules.has(m.module)" @click="toggleModule(m.module)">
             <span class="truncate text-sm font-medium text-slate-800">{{ m.module }}</span>
