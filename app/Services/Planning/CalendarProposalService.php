@@ -51,6 +51,9 @@ class CalendarProposalService
         }
 
         $activity = ! empty($data['activity_id']) ? CalendarActivity::active()->find($data['activity_id']) : null;
+        if ($activity && ! in_array($activity->status, self::CANCELLABLE, true)) {
+            $this->fail('activity', 'That entry already has a proposal pending approval, or is no longer open for a new one.');
+        }
 
         return CalendarProposal::create([
             'proponent_id'         => $user->id,
@@ -186,6 +189,7 @@ class CalendarProposalService
                 DB::afterCommit(fn () => $this->notifier->answered($r, false));
                 if ($r->parent_id) {
                     $parent = CalendarDateChangeRequest::findOrFail($r->parent_id);
+                    $this->expireDescendants($parent->id);
                     $parent->update([
                         'status' => 'pending', 'new_dates' => null, 'responded_at' => null,
                         'due_at' => $this->calendar->addWorkingDays(now(), self::RESPONSE_WORKING_DAYS),
@@ -238,7 +242,7 @@ class CalendarProposalService
         try {
             DB::transaction(fn () => $this->applyLocked($p, $documentId));
         } catch (ValidationException $e) {
-            $p->update(['status' => 'draft']); // something changed underneath; the proponent re-plans
+            $this->resetToDraft($p); // something changed underneath; the proponent re-plans
             throw $e;
         }
     }
@@ -270,6 +274,7 @@ class CalendarProposalService
         }
 
         DB::transaction(function () use ($p, $force) {
+            $this->lockCalendar();
             $logs = CalendarActivityLog::where('proposal_id', $p->id)->where('action', 'like', 'applied.%')->orderByDesc('id')->get();
             $ids = $logs->pluck('calendar_activity_id')->unique()->all();
             CalendarActivity::whereIn('id', $ids)->lockForUpdate()->get();
@@ -314,6 +319,16 @@ class CalendarProposalService
 
     private function applyLocked(CalendarProposal $p, int $documentId): void
     {
+        $this->lockCalendar();
+        $p->setRawAttributes(CalendarProposal::whereKey($p->id)->lockForUpdate()->firstOrFail()->getAttributes(), true);
+        if ($p->status !== 'settled') {
+            $this->fail('proposal', 'This proposal was already logged or changed. Please start again.');
+        }
+        $suff = $this->sufficiency($p);
+        if (! $suff['ok']) {
+            $this->fail('cancellations', $suff['message']);
+        }
+
         $dates = $p->proposed_dates;
         $programmed = $this->programmed($p);
         $cancels = $p->cancellations()->get();
@@ -333,11 +348,11 @@ class CalendarProposalService
             $this->fail('proposal', 'The programmed activity is no longer on the calendar.');
         }
         $ignore = array_filter(array_merge([$programmed?->id], $cancels->pluck('cancelled_activity_id')->all(), $accepted->keys()->all()));
-        if ($this->calendar->conflicts($dates, $ignore)->isNotEmpty()) {
+        if ($this->calendar->conflicts($dates, $ignore, true)->isNotEmpty()) {
             $this->fail('dates', 'One of the selected dates was taken by another activity. Please choose the dates again.');
         }
         foreach ($accepted as $req) {
-            if ($this->calendar->conflicts($req->new_dates, $ignore)->isNotEmpty()) {
+            if ($this->calendar->conflicts($req->new_dates, $ignore, true)->isNotEmpty()) {
                 $this->fail('dates', 'A rescheduled date was taken by another activity. Please review the date changes.');
             }
         }
@@ -444,7 +459,36 @@ class CalendarProposalService
 
     private function expireOpenRequests(CalendarProposal $p): void
     {
-        $p->changeRequests()->whereIn('status', CalendarDateChangeRequest::OPEN)->update(['status' => 'expired']);
+        // Accepted moves go too: they were agreed for the dates being thrown away, and must not be applied later.
+        $p->changeRequests()->whereIn('status', [...CalendarDateChangeRequest::OPEN, 'accepted'])->update(['status' => 'expired']);
+    }
+
+    /** Everything that hangs below a request (its children, theirs, …) — they belong to a date choice that no longer stands. */
+    private function expireDescendants(int $requestId): void
+    {
+        $all = [];
+        $frontier = [$requestId];
+        while ($frontier) {
+            $kids = array_diff(CalendarDateChangeRequest::whereIn('parent_id', $frontier)->pluck('id')->all(), $all);
+            $all = array_merge($all, $kids);
+            $frontier = $kids;
+        }
+        if ($all) {
+            CalendarDateChangeRequest::whereIn('id', $all)->whereIn('status', [...CalendarDateChangeRequest::OPEN, 'accepted'])->update(['status' => 'expired']);
+        }
+    }
+
+    /** Public so a failed filing can send the proposal back to planning from outside the (rolled back) transaction. */
+    public function returnToDraft(CalendarProposal $p): void
+    {
+        $this->resetToDraft($p->refresh());
+    }
+
+    /** Serialises logging/reverting: a row lock held until the surrounding transaction commits. Take it before any plain read. */
+    private function lockCalendar(): void
+    {
+        DB::table('calendar_locks')->insertOrIgnore(['name' => 'apply', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('calendar_locks')->where('name', 'apply')->lockForUpdate()->first();
     }
 
     private function resetToDraft(CalendarProposal $p): void

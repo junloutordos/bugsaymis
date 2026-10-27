@@ -340,4 +340,97 @@ class ProposalRulesTest extends TestCase
         $this->svc()->start($user, ['title' => 'P6', 'budget' => 1]);
         $this->assertSame(5, CalendarProposal::where('proponent_id', $user->id)->count());
     }
+
+    public function test_stale_accepted_moves_do_not_survive_a_replan(): void
+    {
+        $b = $this->act(['2027-03-10']);
+        $c = $this->act(['2027-03-11']);
+        $mine = $this->act(['2027-03-24'], ['title' => 'Mine']);
+        $p = $this->svc()->start($mine->proponent, ['activity_id' => $mine->id, 'title' => 'Mine', 'budget' => 10000]);
+        $this->svc()->selectDates($p, ['2027-03-10', '2027-03-11']);
+        $this->svc()->respond(CalendarDateChangeRequest::where('affected_activity_id', $b->id)->firstOrFail(), true, ['2027-03-30']);
+        $this->svc()->respond(CalendarDateChangeRequest::where('affected_activity_id', $c->id)->firstOrFail(), false);
+        $this->assertSame('draft', $p->fresh()->status);
+
+        $this->svc()->selectDates($p->fresh(), ['2027-04-05']); // free: nobody needs to move any more
+        $this->svc()->apply($p->fresh(), 1);
+
+        $this->assertSame(['2027-03-10'], $this->dates($b));
+        $this->assertSame('programmed', $b->fresh()->status);
+    }
+
+    public function test_a_rejected_child_request_expires_its_siblings(): void
+    {
+        $b = $this->act(['2027-03-10']);
+        $c = $this->act(['2027-03-17']);
+        $d = $this->act(['2027-03-18']);
+        $mine = $this->act(['2027-03-24'], ['title' => 'Mine']);
+        $p = $this->svc()->start($mine->proponent, ['activity_id' => $mine->id, 'title' => 'Mine', 'budget' => 10000]);
+        $this->svc()->selectDates($p, ['2027-03-10']);
+        $root = CalendarDateChangeRequest::firstOrFail();
+        $this->svc()->respond($root, true, ['2027-03-17', '2027-03-18']); // lands on C and D
+        $forC = CalendarDateChangeRequest::where('affected_activity_id', $c->id)->firstOrFail();
+        $forD = CalendarDateChangeRequest::where('affected_activity_id', $d->id)->firstOrFail();
+        $this->svc()->respond($forD, true, ['2027-04-20']);
+        $this->svc()->respond($forC, false);
+
+        $this->assertSame('expired', $forD->fresh()->status);
+
+        $this->svc()->respond($root->fresh(), true, ['2027-05-04']); // B picks a free date this time
+        $this->assertSame('settled', $p->fresh()->status);
+        $this->svc()->apply($p->fresh(), 2);
+        $this->assertSame(['2027-03-18'], $this->dates($d)); // D was never needed to move
+    }
+
+    public function test_sufficiency_is_rechecked_when_the_proposal_is_logged(): void
+    {
+        $me = $this->user();
+        $programmed = $this->act(['2027-06-01'], ['title' => 'Big', 'budget' => 100000, 'proponent_id' => $me->id]);
+        $victim = $this->act(['2027-06-02'], ['budget' => 20000]);
+        $p = $this->svc()->start($me, ['activity_id' => $programmed->id, 'title' => 'Big', 'budget' => 120000]);
+        $this->svc()->setCancellations($p, [$victim->id]);
+        $this->svc()->selectDates($p, ['2027-06-08']);
+        // Planning lowers the programmed budget while the proposal is settled
+        app(\App\Services\Planning\CalendarManageService::class)->update($programmed->fresh(), ['title' => 'Big', 'kind' => 'activity', 'dates' => ['2027-06-01'], 'budget' => 50000], $this->user());
+
+        try {
+            $this->svc()->apply($p->fresh(), 3);
+            $this->fail('logging should be refused once the cancellations no longer cover the budget');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('cancellations', $e->errors());
+        }
+        $this->assertSame('draft', $p->fresh()->status);
+        $this->assertSame('programmed', $victim->fresh()->status);
+    }
+
+    public function test_a_stale_copy_of_a_logged_proposal_cannot_be_applied_again(): void
+    {
+        $a = $this->act(['2027-06-01'], ['title' => 'First']);
+        $p = $this->svc()->start($a->proponent, ['activity_id' => $a->id, 'title' => 'First', 'budget' => 10000]);
+        $this->svc()->selectDates($p, ['2027-06-15']);
+        $stale = CalendarProposal::findOrFail($p->id);
+        $this->svc()->apply($p, 1);
+
+        $this->expectException(ValidationException::class);
+        $this->svc()->apply($stale, 2);
+    }
+
+    public function test_apply_takes_the_calendar_lock_row_that_serialises_concurrent_logging(): void
+    {
+        $a = $this->act(['2027-06-01'], ['title' => 'First']);
+        $p = $this->svc()->start($a->proponent, ['activity_id' => $a->id, 'title' => 'First', 'budget' => 10000]);
+        $this->svc()->selectDates($p, ['2027-06-15']);
+
+        $this->svc()->apply($p, 1);
+
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('calendar_locks')->where('name', 'apply')->count());
+    }
+
+    public function test_an_entry_already_pending_approval_cannot_be_followed_by_a_second_proposal(): void
+    {
+        $a = $this->act(['2027-06-01'], ['title' => 'First', 'status' => 'proposed']);
+
+        $this->expectException(ValidationException::class);
+        $this->svc()->start($a->proponent, ['activity_id' => $a->id, 'title' => 'First', 'budget' => 10000]);
+    }
 }
