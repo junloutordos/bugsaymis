@@ -37,7 +37,7 @@ class CalendarProposalService
 
     private const OPEN_PROPOSAL = ['draft', 'awaiting_confirmation', 'settled'];
 
-    public function __construct(private CalendarService $calendar) {}
+    public function __construct(private CalendarService $calendar, private CalendarNotifier $notifier) {}
 
     // ── Steps 1–2: select + validate ────────────────────────────────────────────
 
@@ -183,6 +183,7 @@ class CalendarProposalService
         DB::transaction(function () use ($r, $p, $accept, $newDates) {
             if (! $accept) {
                 $r->update(['status' => 'rejected', 'responded_at' => now()]);
+                DB::afterCommit(fn () => $this->notifier->answered($r, false));
                 if ($r->parent_id) {
                     $parent = CalendarDateChangeRequest::findOrFail($r->parent_id);
                     $parent->update([
@@ -209,6 +210,7 @@ class CalendarProposalService
             $conflicts = $this->calendar->conflicts($newDates, $ignore);
 
             $r->update(['status' => 'accepted', 'new_dates' => $newDates, 'responded_at' => now()]);
+            DB::afterCommit(fn () => $this->notifier->answered($r, true));
             $conflicts->each(fn (CalendarActivity $a) => $this->openRequest($p, $a, $a->conflict_dates, $r->id, $r->depth + 1));
             $this->refreshStatus($p);
         });
@@ -376,6 +378,10 @@ class CalendarProposalService
 
         $p->update(['status' => 'logged', 'document_id' => $documentId]);
         CalendarUpdated::announce();
+        DB::afterCommit(function () use ($p, $cancels, $accepted) {
+            CalendarActivity::with('proponent')->whereIn('id', $cancels->pluck('cancelled_activity_id'))->get()->each(fn ($a) => $this->notifier->cancelledForProposal($a, $p));
+            CalendarActivity::with('proponent')->whereIn('id', $accepted->keys())->get()->each(fn ($a) => $this->notifier->rescheduled($a, $p));
+        });
     }
 
     /** The calendar entry this proposal follows — only when the title still matches it. */
@@ -415,7 +421,7 @@ class CalendarProposalService
     {
         $needsPlanning = ! $a->proponent_id || $depth > self::MAX_CHAIN_DEPTH;
 
-        return CalendarDateChangeRequest::create([
+        $request = CalendarDateChangeRequest::create([
             'proposal_id'          => $p->id,
             'affected_activity_id' => $a->id,
             'holder_id'            => $a->proponent_id,
@@ -425,6 +431,9 @@ class CalendarProposalService
             'depth'                => $depth,
             'due_at'               => $this->calendar->addWorkingDays(now(), self::RESPONSE_WORKING_DAYS),
         ]);
+        DB::afterCommit(fn () => $this->notifier->requested($request));
+
+        return $request;
     }
 
     private function refreshStatus(CalendarProposal $p): void

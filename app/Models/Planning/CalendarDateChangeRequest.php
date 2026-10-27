@@ -27,6 +27,17 @@ class CalendarDateChangeRequest extends Model
         'responded_at'    => 'datetime',
     ];
 
+    /** Requests waiting on this person: their own, plus escalated ones for whoever may override. */
+    public function scopeVisibleTo($query, User $user)
+    {
+        return $query->whereIn('status', self::OPEN)->where(function ($q) use ($user) {
+            $q->where('holder_id', $user->id);
+            if ($user->hasPermission('planning.calendar.override')) {
+                $q->orWhere('status', 'escalated');
+            }
+        });
+    }
+
     public function proposal(): BelongsTo
     {
         return $this->belongsTo(CalendarProposal::class, 'proposal_id');

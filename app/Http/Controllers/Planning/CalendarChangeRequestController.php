@@ -17,12 +17,9 @@ class CalendarChangeRequestController extends Controller
     public function index(): JsonResponse
     {
         $user = Auth::user();
-        $override = $user->hasPermission('planning.calendar.override');
 
         $rows = CalendarDateChangeRequest::with(['affectedActivity.dates', 'proposal.proponent:id,name'])
-            ->whereIn('status', CalendarDateChangeRequest::OPEN)
-            ->where(fn ($q) => $q->where('holder_id', $user->id)
-                ->when($override, fn ($q2) => $q2->orWhere('status', 'escalated')))
+            ->visibleTo($user)
             ->orderBy('due_at')->get()
             ->map(fn ($r) => [
                 'id'              => $r->id,

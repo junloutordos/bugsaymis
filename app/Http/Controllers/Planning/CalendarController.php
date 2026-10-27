@@ -39,8 +39,7 @@ class CalendarController extends Controller
             'schoolYears'  => SchoolYear::orderByDesc('name')->get(['id', 'name', 'is_current']),
             'schoolYearId' => $syId,
             'offices'      => Office::orderBy('name')->get(['id', 'name']),
-            'pendingRequests' => \App\Models\Planning\CalendarDateChangeRequest::whereIn('status', \App\Models\Planning\CalendarDateChangeRequest::OPEN)
-                ->where('holder_id', $user->id)->count(),
+            'pendingRequests' => \App\Models\Planning\CalendarDateChangeRequest::visibleTo($user)->count(),
             'abilities'    => [
                 'manage' => $user->hasPermission('planning.calendar.manage') && $user->hasPermission('planning.calendar.budget'),
                 'budget' => $user->hasPermission('planning.calendar.budget'),
