@@ -254,4 +254,19 @@ class ScmSummaryReportTest extends TestCase
         $xlsx->assertOk();
         $this->assertStringContainsString('SCM_Summary_Report_Q1_2026-2027.xlsx', $xlsx->headers->get('content-disposition'));
     }
+
+    public function test_the_pdf_fits_on_one_page_even_when_tentative_with_all_four_signatories(): void
+    {
+        ScmSignatory::create(['role_key' => 'acid_aa', 'display_name' => 'Gretchen Mae B. Empuesto', 'title' => 'Assistant CID Chief for Academic Affairs', 'sort' => 1, 'mode' => 'manual']);
+        ScmSignatory::create(['role_key' => 'acid_sa', 'display_name' => 'John Ridan D. Dechusa', 'title' => 'Assistant CID Chief for Student Affairs', 'sort' => 2, 'mode' => 'manual']);
+        ScmSignatory::create(['role_key' => 'cid_chief', 'display_name' => 'Michelle B. Fernando, PhD', 'title' => 'Chief, Curriculum and Instruction Division', 'sort' => 3, 'mode' => 'manual']);
+        ScmSignatory::create(['role_key' => 'campus_director', 'display_name' => 'Melba C. Patacsil, PhD', 'title' => 'Campus Director', 'sort' => 4, 'mode' => 'manual']);
+        $this->packetFor(7, 'draft', [[1.5, 1.5, 'Good Standing', false, true, false, 'M'], [1.7, 1.6, 'Good Standing', false, false, false, 'F']]);
+        $reviewer = $this->grant(User::factory()->create(), ['scm.packet.view-all']);
+
+        $bytes = $this->actingAs($reviewer)->get(route('scm.summary-report.pdf'))->assertOk()->getContent();
+
+        // the M/F/Total rows once pushed the signatures onto a second, otherwise empty page
+        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page[^s]/', $bytes));
+    }
 }

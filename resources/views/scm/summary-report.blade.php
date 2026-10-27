@@ -5,23 +5,23 @@
   <style>
     div.L { padding: 0 12mm; }
     body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #0f2a43; }
-    .title { text-align: center; font-size: 12.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4pt; color: #0b2545; margin: 1mm 0 0.8mm; }
-    .rule { width: 18mm; height: 0.6mm; background-color: #1f4e79; margin: 1.2mm auto 1.6mm; }
+    .title { text-align: center; font-size: 12.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4pt; color: #0b2545; margin: 0 0 0.5mm; }
+    .rule { width: 18mm; height: 0.6mm; background-color: #1f4e79; margin: 0.8mm auto 1mm; }
     .sub { text-align: center; font-size: 8.5pt; color: #3d5266; }
-    table.grid { width: 100%; border-collapse: collapse; margin-top: 2mm; }
-    table.grid th, table.grid td { border: 0.3pt solid #93a6bb; padding: 0.35mm 1.2mm; font-size: 7.5pt; text-align: center; vertical-align: middle; }
-    table.grid th { background-color: #dfe8f1; color: #0b2545; font-weight: bold; font-size: 7pt; }
+    table.grid { width: 100%; border-collapse: collapse; margin-top: 1mm; }
+    table.grid th, table.grid td { border: 0.3pt solid #93a6bb; padding: 0.3mm 1mm; font-size: 7.5pt; line-height: 1; text-align: center; vertical-align: middle; }
+    table.grid th { background-color: #dfe8f1; color: #0b2545; font-weight: bold; font-size: 6.5pt; padding: 0.4mm 0.8mm; }
     table.grid td.lvl { text-align: left; font-weight: bold; }
     table.grid td.sx { color: #3d5266; }
     table.grid tr.first td { border-top: 0.8pt solid #93a6bb; }
     table.grid tr.sub td { font-weight: bold; background-color: #f3f6fa; }
     table.grid tr.total td { background-color: #eaf0f6; }
     table.grid tr.total.first td { border-top: 0.8pt solid #1f4e79; }
-    .note { font-size: 7pt; color: #52657a; margin-top: 2mm; }
-    .warn { font-size: 7.5pt; color: #8a5a00; margin-top: 2mm; }
-    .tent { text-align: center; font-size: 8.5pt; font-weight: bold; color: #8a5a00; letter-spacing: 0.6pt; margin-top: 1mm; }
-    table.sig { width: 100%; margin-top: 1mm; page-break-inside: avoid; }
-    table.sig td { vertical-align: top; width: 50%; padding: 0 3mm 3mm 0; }
+    .note { font-size: 6.5pt; color: #52657a; margin-top: 1mm; }
+    .warn { font-size: 7pt; color: #8a5a00; margin-top: 0.8mm; }
+    .tent { text-align: center; font-size: 8.5pt; font-weight: bold; color: #8a5a00; letter-spacing: 0.6pt; margin-top: 0.5mm; }
+    table.sig { width: 100%; margin-top: 1.5mm; page-break-inside: avoid; }
+    table.sig td { vertical-align: top; width: 25%; padding: 0 3mm 0 0; }
     .siglbl { font-size: 7.5pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.3pt; }
     .signame { font-weight: bold; font-size: 8pt; color: #0b2545; }
     .sigrole { font-size: 7.5pt; color: #52657a; }
@@ -66,18 +66,13 @@
   @endif
 
   @php($sg = $r['signatories'])
+  @php($blocks = [['Prepared by:', $sg['prepared'][0] ?? null], ['&nbsp;', $sg['prepared'][1] ?? null], ['Verified and checked by:', $sg['verified'][0] ?? null], ['Noted by:', $sg['noted'][0] ?? null]])
   <table class="sig">
     <tr>
-      <td><div class="siglbl">Prepared by:</div>
-        @if (! empty($sg['prepared'][0]))<br><br><div class="signame">{{ $sg['prepared'][0]['name'] }}</div><div class="sigrole">{{ $sg['prepared'][0]['title'] }}</div>@endif</td>
-      <td><div class="siglbl">&nbsp;</div>
-        @if (! empty($sg['prepared'][1]))<br><br><div class="signame">{{ $sg['prepared'][1]['name'] }}</div><div class="sigrole">{{ $sg['prepared'][1]['title'] }}</div>@endif</td>
-    </tr>
-    <tr>
-      <td><div class="siglbl">Verified and checked by:</div>
-        @if (! empty($sg['verified'][0]))<br><br><div class="signame">{{ $sg['verified'][0]['name'] }}</div><div class="sigrole">{{ $sg['verified'][0]['title'] }}</div>@endif</td>
-      <td><div class="siglbl">Noted by:</div>
-        @if (! empty($sg['noted'][0]))<br><br><div class="signame">{{ $sg['noted'][0]['name'] }}</div><div class="sigrole">{{ $sg['noted'][0]['title'] }}</div>@endif</td>
+      @foreach ($blocks as [$label, $person])
+        <td><div class="siglbl">{!! $label !!}</div>
+          @if (! empty($person))<br><div class="signame">{{ $person['name'] }}</div><div class="sigrole">{{ $person['title'] }}</div>@endif</td>
+      @endforeach
     </tr>
   </table>
 </div>
