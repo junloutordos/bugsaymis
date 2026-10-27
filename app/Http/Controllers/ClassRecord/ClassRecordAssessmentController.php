@@ -539,6 +539,22 @@ class ClassRecordAssessmentController extends Controller
         // Exception: correcting ONLY the title and/or max score of an existing row (same dates, same
         // category, same graded flag) is allowed in a signed week — it is not a structural change, so it
         // skips this check and is audited afterwards (WatReviewService::recordPostReviewEdits).
+        //
+        // assessment_type / is_major are re-derived above from assessment_number and the category count, so
+        // a sibling added or removed elsewhere can flip them on a row in a signed week. A teacher cannot
+        // change them there; keep the stored values so the coordinator's content hash stays valid.
+        $items = $items->map(function ($item) use ($classRecord) {
+            $existing = $item['_existing'];
+            if (! $existing
+                || ($existing->assessment_type === $item['assessment_type'] && (bool) $existing->is_major === (bool) $item['is_major'])
+                || $this->watLock->lockedMessageForRecord($classRecord, $existing->activityDateStrings()) === null) {
+                return $item;
+            }
+            $item['assessment_type'] = $existing->assessment_type;
+            $item['is_major'] = (bool) $existing->is_major;
+
+            return $item;
+        });
         $touchedDates = collect();
         $metadataEdits = [];
         foreach ($items as $item) {
