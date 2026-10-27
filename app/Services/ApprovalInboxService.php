@@ -31,7 +31,23 @@ use Illuminate\Support\Facades\DB;
 
 class ApprovalInboxService
 {
-    public function __construct(private User $user) {}
+    /**
+     * @param  bool  $personal  Print mode: list only what is waiting at the stage(s) this person really holds.
+     *                          Skips the Administrator "every role at once" union, and does not let a Division
+     *                          Chief's seeded `hr.leave.approve` turn them into an HR Officer (the approve action
+     *                          already refuses that combination). The inbox screen and counts use the default mode.
+     */
+    public function __construct(private User $user, private bool $personal = false) {}
+
+    /** Permission check that, in personal mode, ignores the Administrator bypass (role grants only). */
+    private function holds(string $permission): bool
+    {
+        if ($this->personal && $this->user->isSuperAdmin()) {
+            return $this->user->roles()->whereHas('permissions', fn ($q) => $q->where('name', $permission))->exists();
+        }
+
+        return $this->user->hasPermission($permission);
+    }
 
     /**
      * Sum all role-applicable pending counts for the sidebar badge.
@@ -59,16 +75,24 @@ class ApprovalInboxService
         $isFADChief = str_contains($user->position ?? '', 'FAD') || $user->hasRole('FAD Chief');
         $isGSUHead = $user->hasRole('GSU Head');
         $isOCD = $user->hasRole('OCD');
-        $isHROfficer = $user->hasPermission('hr.leave.approve');
+        $isHROfficer = $this->holds('hr.leave.approve');
         $isCidChief = $user->hasRole('CID Chief');
         $isAdmin = $user->hasRole('Administrator');
+        // Print mode: a Division Chief's seeded hr.leave.approve is not an HR Officer's stage (see ApprovalInboxController::authoriseApprove).
+        if ($this->personal && $isDivisionChief) {
+            $isHROfficer = false;
+        }
         $isAcidaa = $this->holdsAcidaaDesignation($user);
         // No dedicated "AUH" RBAC role exists — headship is derived from
         // academic_units.head_user_id (see holdsAcademicUnitHeadship()),
         // matching how the approval action itself is authorized by identity.
         $isAuh = $this->holdsAcademicUnitHeadship($user);
 
-        // Administrator sees all pending items across every module (union of all roles)
+        // Administrator sees all pending items across every module (union of all roles).
+        // Personal (print) mode skips this: only the roles the person really holds count.
+        if ($isAdmin && $this->personal) {
+            $isAdmin = false;
+        }
         if ($isAdmin) {
             $isDivisionChief = true;
             $isFADChief = true;
@@ -515,9 +539,9 @@ class ApprovalInboxService
     private function addCancellationTabs(array &$tabs, User $user): void
     {
         $chiefDivisionIds = Division::where('division_chief_id', $user->id)->pluck('id')->all();
-        $isSuperAdmin = $user->isSuperAdmin();
+        $isSuperAdmin = $user->isSuperAdmin() && ! $this->personal;
 
-        $forceLeave = $user->hasPermission('hr.leave.cancel.force');
+        $forceLeave = $this->holds('hr.leave.cancel.force');
         if ($forceLeave || $chiefDivisionIds) {
             $query = LeaveApplication::with(['user:id,name,division_id', 'leaveType:id,name,code'])
                 ->where('cancellation_status', 'pending')
@@ -535,7 +559,7 @@ class ApprovalInboxService
             $this->addTab($tabs, 'leave_cancellations', 'Leave Cancellations', $items);
         }
 
-        $forceGate = $user->hasPermission('hr.gatepass.cancel.force');
+        $forceGate = $this->holds('hr.gatepass.cancel.force');
         if ($forceGate || $chiefDivisionIds) {
             $query = DB::table('gatepass')
                 ->join('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))

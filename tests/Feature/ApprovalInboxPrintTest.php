@@ -3,7 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Division;
+use App\Models\HR\LeaveApplication;
+use App\Models\HR\LeaveType;
 use App\Models\MessengerialRequest;
+use App\Models\Permission;
+use App\Services\ApprovalInboxService;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\VehicleRequest;
@@ -66,7 +70,7 @@ class ApprovalInboxPrintTest extends TestCase
         $this->pendingMessengerialRequest($requester);
 
         $this->actingAs($admin)
-            ->get(route('approvals.print'))
+            ->get(route('approvals.print', ['scope' => 'all']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Approvals/InboxPrint')
@@ -83,7 +87,7 @@ class ApprovalInboxPrintTest extends TestCase
         $this->pendingVehicleRequest(User::factory()->create());
 
         $this->actingAs($admin)
-            ->get(route('approvals.print'))
+            ->get(route('approvals.print', ['scope' => 'all']))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('tabs.0.items.0.reference_no')
                 ->missing('tabs.0.items.0.sections')
@@ -98,7 +102,7 @@ class ApprovalInboxPrintTest extends TestCase
         $this->pendingMessengerialRequest($requester);
 
         $this->actingAs($admin)
-            ->get(route('approvals.print', ['type' => 'vehicle_requests']))
+            ->get(route('approvals.print', ['type' => 'vehicle_requests', 'scope' => 'all']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('activeType', 'vehicle_requests')
@@ -121,7 +125,7 @@ class ApprovalInboxPrintTest extends TestCase
         $this->pendingVehicleRequest(User::factory()->create());
 
         $this->actingAs($admin)
-            ->get(route('approvals.print', ['type' => 'gate_passes']))
+            ->get(route('approvals.print', ['type' => 'gate_passes', 'scope' => 'all']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('activeType', 'gate_passes')
@@ -161,5 +165,106 @@ class ApprovalInboxPrintTest extends TestCase
                 ->where('totalCount', 1)
                 ->where('tabs.0.items.0.id', $own->id)
             );
+    }
+
+    private function userWithRoles(array $roles, array $permissions = []): User
+    {
+        $user = User::factory()->create();
+        foreach ($roles as $name) {
+            $role = Role::firstOrCreate(['name' => $name]);
+            $user->roles()->attach($role->id);
+            foreach ($permissions as $perm) {
+                $role->permissions()->syncWithoutDetaching(
+                    Permission::firstOrCreate(['name' => $perm], ['module' => 'HR', 'description' => $perm])
+                );
+            }
+        }
+
+        return $user->fresh();
+    }
+
+    private function pendingLeave(User $applicant, string $status): LeaveApplication
+    {
+        $type = LeaveType::firstOrCreate(['code' => 'VL'], [
+            'name' => 'Vacation Leave', 'days_per_year' => 15, 'is_creditable' => true, 'is_deductible' => true,
+            'requires_approval' => false, 'with_pay' => true, 'applicable_employment_types' => ['permanent'], 'is_active' => true,
+        ]);
+        $day = now()->addDays(5)->toDateString();
+
+        return LeaveApplication::create([
+            'user_id' => $applicant->id, 'leave_type_id' => $type->id, 'date_from' => $day, 'date_to' => $day,
+            'dates' => [$day], 'days_applied' => 1, 'status' => $status,
+        ]);
+    }
+
+    public function test_ocd_print_lists_only_the_ocd_stage(): void
+    {
+        $ocd = $this->userWithRoles(['OCD']);
+        $requester = User::factory()->create();
+        $atOcd = VehicleRequest::factory()->create(['requestor_id' => $requester->id, 'status' => 'FAD Approved']);
+        VehicleRequest::factory()->create(['requestor_id' => $requester->id, 'status' => 'Pending FAD Approval']);
+        VehicleRequest::factory()->create(['requestor_id' => $requester->id, 'status' => 'Pending']);
+
+        $this->actingAs($ocd)->get(route('approvals.print'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('allStages', false)
+                ->where('stageLabel', 'Campus Director')
+                ->where('totalCount', 1)
+                ->where('tabs.0.items.0.id', $atOcd->id));
+    }
+
+    public function test_division_chief_permission_does_not_turn_the_ocd_into_an_hr_officer_on_the_print(): void
+    {
+        $ocd = $this->userWithRoles(['OCD', 'DivisionChief'], ['hr.leave.approve']);
+        Division::create(['division_name' => 'Office of the Campus Director', 'acronym' => 'OCD', 'division_chief_id' => $ocd->id, 'status' => 'active']);
+        $this->pendingLeave(User::factory()->create(), 'pending');   // still waiting for HR verification
+
+        $inbox = collect((new ApprovalInboxService($ocd))->getPendingItems())->firstWhere('type', 'leave_applications');
+        $this->assertNotNull($inbox, 'Precondition: the inbox screen still lists the HR-stage leave for this person.');
+
+        $this->actingAs($ocd)->get(route('approvals.print'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('totalCount', 0)->has('tabs', 0));
+    }
+
+    public function test_hr_officer_print_still_lists_hr_stage_leave(): void
+    {
+        $hr = $this->userWithRoles(['HR'], ['hr.leave.approve']);
+        $leave = $this->pendingLeave(User::factory()->create(), 'pending');
+
+        $this->actingAs($hr)->get(route('approvals.print'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tabs.0.type', 'leave_applications')
+                ->where('tabs.0.items.0.id', $leave->id));
+    }
+
+    public function test_administrator_print_defaults_to_own_level_and_all_stages_on_request(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->pendingVehicleRequest(User::factory()->create());
+
+        $this->actingAs($admin)->get(route('approvals.print'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('allStages', false)->where('totalCount', 0)->has('tabs', 0));
+
+        $this->actingAs($admin)->get(route('approvals.print', ['scope' => 'all']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('allStages', true)->where('totalCount', 1));
+    }
+
+    public function test_all_stages_scope_is_ignored_for_non_administrators(): void
+    {
+        $ocd = $this->userWithRoles(['OCD']);
+        VehicleRequest::factory()->create(['requestor_id' => User::factory()->create()->id, 'status' => 'Pending FAD Approval']);
+
+        $this->actingAs($ocd)->get(route('approvals.print', ['scope' => 'all']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('allStages', false)->where('totalCount', 0));
+    }
+
+    public function test_the_inbox_screen_flags_who_may_print_all_stages(): void
+    {
+        $this->pendingVehicleRequest(User::factory()->create());
+
+        $this->actingAs($this->makeAdmin())->get(route('approvals.inbox'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('canPrintAllStages', true));
+        $this->actingAs($this->userWithRoles(['OCD']))->get(route('approvals.inbox'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('canPrintAllStages', false));
     }
 }
