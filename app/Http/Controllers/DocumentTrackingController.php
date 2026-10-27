@@ -14,6 +14,7 @@ use App\Models\DocumentType;
 use App\Models\User;
 use App\Models\Planning\CalendarActivity;
 use App\Models\Planning\CalendarProposal;
+use App\Services\DocumentTracking\ApprovalRoutingService;
 use App\Services\GoogleDriveService;
 use App\Services\Planning\CalendarProposalService;
 use App\Services\DocumentTracking\RoutingSlipService;
@@ -27,7 +28,7 @@ use Inertia\Inertia;
 
 class DocumentTrackingController extends Controller
 {
-    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar) {}
+    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar, private ApprovalRoutingService $approval) {}
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -332,6 +333,11 @@ class DocumentTrackingController extends Controller
         $docType = DocumentType::with('routingSteps')->findOrFail($data['document_type_id']);
         $user    = Auth::user();
 
+        // An approval chain must resolve completely (Division Chief of the filer, role holders…) before anything is filed.
+        if (! $isExternal) {
+            $this->approval->assertFileable($docType, $user);
+        }
+
         // Activity proposals must be settled on the Calendar of Activities first (internal documents only).
         $calendarProposal = null;
         if ($docType->requires_calendar && ! $isExternal) {
@@ -414,7 +420,9 @@ class DocumentTrackingController extends Controller
 
             // ── Internal documents: route from type template ───────────────────
             $steps = $docType->routingSteps;
-            if ($docType->routing_type === 'manual' || $steps->isEmpty()) {
+            if ($this->approval->hasApprovalSteps($docType)) {
+                $this->approval->createRoutings($doc, $docType, $user);
+            } elseif ($docType->routing_type === 'manual' || $steps->isEmpty()) {
                 $receiverId = $data['receiver_id'] ?? null;
                 if ($receiverId) {
                     DocumentRouting::create([
@@ -573,6 +581,18 @@ class DocumentTrackingController extends Controller
         });
 
         return $request->wantsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Proposal withdrawn and the calendar restored.');
+    }
+
+    /** The approval chain a filer would be routed through, resolved by name (shown on the filing form). */
+    public function chainPreview(Request $request)
+    {
+        $type = DocumentType::with('routingSteps')->findOrFail($request->integer('document_type_id'));
+        $chain = $this->approval->hasApprovalSteps($type) ? $this->approval->preview($type, Auth::user()) : [];
+
+        return response()->json([
+            'chain'    => $chain,
+            'fileable' => collect($chain)->every(fn ($s) => $s['problem'] === null),
+        ]);
     }
 
     // ── Show ──────────────────────────────────────────────────────────────────

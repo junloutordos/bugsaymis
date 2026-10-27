@@ -999,6 +999,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         // Static/prefix routes MUST come before the /{document} wildcard
         Route::get('/',    [\App\Http\Controllers\DocumentTrackingController::class, 'index'])->name('index');
         Route::post('/',   [\App\Http\Controllers\DocumentTrackingController::class, 'store'])->name('store');
+        Route::get('/chain-preview', [\App\Http\Controllers\DocumentTrackingController::class, 'chainPreview'])->name('chain-preview');
 
         // Routing step actions (static path segment "routings" — before wildcard)
         Route::post('/routings/{routing}/receive', [\App\Http\Controllers\DocumentTrackingController::class, 'receive'])->name('receive');
