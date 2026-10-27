@@ -138,7 +138,7 @@ class WatLockService
             if ($this->lockingReview($sectionId, $schoolYearId, $monday)) {
                 $label = Carbon::parse($monday)->format('M d').'–'.Carbon::parse($monday)->addDays(4)->format('M d, Y');
 
-                return "The Weekly Assessment Tracker for {$label} has already been reviewed and signed by the Homeroom Coordinator, so it is locked. Ask the Assistant CID Chief for Academic Affairs or the CID Chief to return it for revision if a change is needed.";
+                return "The Weekly Assessment Tracker for {$label} has already been reviewed and signed by the Homeroom Coordinator, so it is locked. To move an assessment to a later date, file a Reschedule request from My WAT Tracker. For any other change, ask the Assistant CID Chief for Academic Affairs or the CID Chief to return it for revision.";
             }
         }
 

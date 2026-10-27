@@ -11,6 +11,7 @@ class WatReviewComment extends Model
     public const KIND_COMMENT = 'comment';
     public const KIND_RETURN = 'return';
     public const KIND_NOTE = 'note';
+    public const KIND_RESCHEDULE = 'reschedule';
 
     protected $table = 'wat_review_comments';
 

@@ -39,6 +39,26 @@
     </tbody>
   </table>
 
+  @if(! empty($revisionChanges))
+    <table class="wat-table" style="margin-top:4mm">
+      <thead>
+        <tr><th colspan="5" style="text-align:left">Changes in this revision (accepted reschedules)</th></tr>
+        <tr><th>Subject</th><th>Assessment</th><th>Teacher</th><th>From → To</th><th>Reason</th></tr>
+      </thead>
+      <tbody>
+        @foreach($revisionChanges as $change)
+          <tr>
+            <td>{{ $change['subject'] }}</td>
+            <td>{{ $change['title'] }}</td>
+            <td>{{ $change['teacher'] }}</td>
+            <td>{{ $change['from'] }} → {{ $change['to'] }}</td>
+            <td>{{ $change['reason'] }}</td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+  @endif
+
   @php($sigs = $signatures ?? [])
   <table class="wat-signatories">
     <tr>

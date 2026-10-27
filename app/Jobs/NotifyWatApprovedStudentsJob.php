@@ -51,6 +51,12 @@ class NotifyWatApprovedStudentsJob implements ShouldQueue
             return;
         }
 
+        // A regenerated (amended) WAT never re-mails the whole week: students already got the schedule and
+        // heard about each move through the reschedule notices.
+        if ((int) $review->revision_no > 0) {
+            return;
+        }
+
         $approver = $review->cid_by_id ? User::find($review->cid_by_id) : null;
 
         if (! WatStudentScheduleService::withinSendWindow($review)) {

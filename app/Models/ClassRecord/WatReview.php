@@ -23,10 +23,11 @@ class WatReview extends Model
     public const STATUS_ACIDAA_REVIEWED = 'acidaa_reviewed';           // awaiting CID Chief
     public const STATUS_APPROVED = 'approved';                         // CID Chief signed — final
     public const STATUS_LEGACY = 'reviewed';                           // pre-chain single-stage review: unsigned, never locks
+    public const STATUS_AMENDED = 'amended';                           // reschedule accepted: updated WAT generated, awaiting the coordinator's new signature (teachers stay locked)
 
     /** Teachers cannot modify the week once it reaches one of these. */
     public const LOCKED_STATUSES = [
-        self::STATUS_COORDINATOR_REVIEWED, self::STATUS_ACIDAA_REVIEWED, self::STATUS_APPROVED,
+        self::STATUS_COORDINATOR_REVIEWED, self::STATUS_ACIDAA_REVIEWED, self::STATUS_APPROVED, self::STATUS_AMENDED,
     ];
 
     /** Waiting on an ACIDAA / CID Chief signature. */
@@ -51,6 +52,8 @@ class WatReview extends Model
         'acidaa_at' => 'datetime',
         'cid_at' => 'datetime',
         'returned_at' => 'datetime',
+        'revision_no' => 'integer',
+        'revision_pending_at' => 'datetime',
         'last_reminded_at' => 'datetime',
     ];
 
@@ -62,6 +65,12 @@ class WatReview extends Model
     public function isLocked(): bool
     {
         return in_array($this->status, self::LOCKED_STATUSES, true);
+    }
+
+    /** An accepted reschedule changed this signed week; the coordinator has to generate and re-sign it. */
+    public function isRevisionPending(): bool
+    {
+        return $this->revision_pending_at !== null;
     }
 
     public function isOpen(): bool
