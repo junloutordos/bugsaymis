@@ -49,6 +49,16 @@ class Document extends Model
         });
     }
 
+    public function coProponents()
+    {
+        return $this->belongsToMany(User::class, 'document_co_proponents')->withTimestamps();
+    }
+
+    public function isCoProponent(User $user): bool
+    {
+        return $this->coProponents()->where('users.id', $user->id)->exists();
+    }
+
     public function documentType()
     {
         return $this->belongsTo(DocumentType::class);

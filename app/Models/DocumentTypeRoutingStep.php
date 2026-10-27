@@ -15,6 +15,9 @@ class DocumentTypeRoutingStep extends Model
         'action_required',
         'lead_time_hours',
         'is_required',
+        'receiver_mode',   // user | role | filer_division_chief
+        'step_kind',       // action | approval
+        'decision_label',  // e.g. Approve, Certify availability of funds
     ];
 
     public function office()
