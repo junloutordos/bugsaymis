@@ -2,6 +2,7 @@
 
 namespace App\Services\Planning;
 
+use App\Events\Planning\CalendarUpdated;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Planning\CalendarActivity;
 use App\Models\User;
@@ -75,8 +76,9 @@ class CalendarImportService
                 $this->manage->create([
                     'title' => $r['title'], 'kind' => $r['kind'], 'dates' => $r['dates'], 'budget' => $r['budget'],
                     'proponent_id' => $r['proponent_id'], 'office_id' => $r['office_id'],
-                ], $actor, 'imported');
+                ], $actor, 'imported', false);
             }
+            CalendarUpdated::announce();
 
             return count($rows);
         });

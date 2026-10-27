@@ -2,6 +2,7 @@
 
 namespace App\Services\Planning;
 
+use App\Events\Planning\CalendarUpdated;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Planning\CalendarActivity;
 use App\Models\Planning\CalendarActivityLog;
@@ -230,6 +231,7 @@ class CalendarProposalService
             $before = $this->snapshot($a);
             $a->update(['status' => 'programmed']);
             $this->log($a, 'finalized', $before, $this->snapshot($a), $p->id);
+            CalendarUpdated::announce();
         });
     }
 
@@ -261,6 +263,7 @@ class CalendarProposalService
             }
 
             $p->update(['status' => 'reverted']);
+            CalendarUpdated::announce();
         });
     }
 
@@ -331,6 +334,7 @@ class CalendarProposalService
         }
 
         $p->update(['status' => 'logged', 'document_id' => $documentId]);
+        CalendarUpdated::announce();
     }
 
     /** The calendar entry this proposal follows — only when the title still matches it. */

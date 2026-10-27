@@ -28,8 +28,6 @@ class CalendarManageController extends Controller
             ->sortBy(fn ($a) => $a->dates->first()?->date?->format('Y-m-d') ?? '9999')
             ->values()
             ->map(fn (CalendarActivity $a) => $a->forUser($user) + [
-                'budget'           => (float) $a->budget,
-                'budget_remaining' => (float) $a->budget_remaining,
                 'remarks'          => $a->remarks,
                 'source'           => $a->source,
                 'proponent_name'   => $a->proponent?->name,

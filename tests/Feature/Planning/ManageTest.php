@@ -48,6 +48,17 @@ class ManageTest extends TestCase
         $this->actingAs($u)->postJson(route('planning.calendar.import'), $this->csv("title\nX"))->assertForbidden();
     }
 
+    public function test_manage_needs_the_budget_permission_too_so_budgets_cannot_leak(): void
+    {
+        (new PlanningPermissionSeeder)->run();
+        $role = Role::create(['name' => 'Manage Only']);
+        $role->permissions()->attach(\App\Models\Permission::where('name', 'planning.calendar.manage')->value('id'));
+        $u = User::factory()->create(['status' => 'active']);
+        $u->roles()->attach($role->id);
+
+        $this->actingAs($u)->get(route('planning.calendar.manage'))->assertForbidden();
+    }
+
     public function test_manage_page_lists_entries_with_budget_for_the_officer(): void
     {
         $o = $this->officer();

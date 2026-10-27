@@ -2,6 +2,7 @@
 
 namespace App\Services\Planning;
 
+use App\Events\Planning\CalendarUpdated;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Planning\CalendarActivity;
 use App\Models\Planning\CalendarActivityLog;
@@ -15,9 +16,9 @@ class CalendarManageService
     public function __construct(private CalendarService $calendar) {}
 
     /** @param array{title:string,kind:string,dates:array,budget:float|int|string,proponent_id?:?int,office_id?:?int,allows_concurrent?:bool,remarks?:?string,school_year_id?:?int} $data */
-    public function create(array $data, User $actor, string $action = 'created'): CalendarActivity
+    public function create(array $data, User $actor, string $action = 'created', bool $announce = true): CalendarActivity
     {
-        return DB::transaction(function () use ($data, $actor, $action) {
+        return DB::transaction(function () use ($data, $actor, $action, $announce) {
             $a = CalendarActivity::create([
                 'school_year_id'    => $data['school_year_id'] ?? SchoolYear::where('is_current', true)->value('id'),
                 'kind'              => $data['kind'],
@@ -34,6 +35,7 @@ class CalendarManageService
             ]);
             $this->syncDates($a, $data['dates']);
             $this->log($a, $action, null, $this->snapshot($a), $actor);
+            $announce && CalendarUpdated::announce();
 
             return $a;
         });
@@ -60,6 +62,7 @@ class CalendarManageService
             ]);
             $this->syncDates($a, $data['dates']);
             $this->log($a, 'updated', $before, $this->snapshot($a), $actor);
+            CalendarUpdated::announce();
 
             return $a;
         });
@@ -73,6 +76,7 @@ class CalendarManageService
             $before = $this->snapshot($a);
             $a->update(['status' => 'cancelled', 'budget_remaining' => 0]);
             $this->log($a, 'cancelled', $before, $this->snapshot($a), $actor, $reason);
+            CalendarUpdated::announce();
 
             return $a;
         });

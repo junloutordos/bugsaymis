@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Conversation;
+use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -63,4 +64,9 @@ Broadcast::channel('meeting.{meetingId}', function ($user, int $meetingId) {
     $meeting = \App\Models\Meetings\Meeting::find($meetingId);
 
     return $meeting && $user->can('view', $meeting);
+});
+
+// Calendar of Activities live refresh — employee accounts only (carries no data, just a "reload" ping)
+Broadcast::channel('planning-calendar', function ($user) {
+    return User::employees()->whereKey($user->id)->exists();
 });
