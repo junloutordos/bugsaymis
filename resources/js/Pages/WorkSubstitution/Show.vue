@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -24,6 +24,36 @@ const props = defineProps({
 
 const status = computed(() => planStatus(props.plan.status))
 const canSubmit = computed(() => props.can.edit)   // draft or returned, owned by the teacher
+
+// ── Keep the action buttons current ─────────────────────────────────────────
+// Which buttons show depends on the plan's status and the viewer, both computed by the server.
+// A tab left open, restored from the browser's back/forward cache or revisited via Back would
+// otherwise keep showing the props from when it was first loaded, so refetch them on return.
+
+const REFRESH_AFTER_MS = 20_000
+let hiddenAt = null
+
+function refreshPlan () {
+  if (pinAction.value || returning.value || pinBusy.value) return   // never swap data under an open dialog
+  router.reload({ only: ['plan', 'can', 'warnings', 'signatures', 'hasPin'], preserveScroll: true, preserveState: true })
+}
+
+function onVisibility () {
+  if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return }
+  if (hiddenAt && Date.now() - hiddenAt > REFRESH_AFTER_MS) refreshPlan()
+  hiddenAt = null
+}
+
+function onPageShow (e) { if (e.persisted) refreshPlan() }
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('pageshow', onPageShow)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibility)
+  window.removeEventListener('pageshow', onPageShow)
+})
 
 // ── PIN-signed actions (submit / approve) ───────────────────────────────────
 

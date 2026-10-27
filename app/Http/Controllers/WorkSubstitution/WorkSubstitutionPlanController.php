@@ -43,7 +43,7 @@ class WorkSubstitutionPlanController extends Controller
             : collect();
 
         return Inertia::render('WorkSubstitution/Index', [
-            'mine' => $mine->map(fn ($p) => $this->summary($p))->values(),
+            'mine' => $mine->map(fn ($p) => $this->summary($p, null, $user))->values(),
             'covering' => $covering->map(fn ($p) => $this->summary($p, $user->id))->values(),
             'toApprove' => $toApprove->map(fn ($p) => $this->summary($p))->values(),
             'all' => $all->map(fn ($p) => $this->summary($p))->values(),
@@ -225,7 +225,7 @@ class WorkSubstitutionPlanController extends Controller
         ];
     }
 
-    private function summary(WorkSubstitutionPlan $p, ?int $forSubstitute = null): array
+    private function summary(WorkSubstitutionPlan $p, ?int $forSubstitute = null, ?User $viewer = null): array
     {
         $periods = $forSubstitute ? $p->periods->where('substitute_user_id', $forSubstitute) : $p->periods;
 
@@ -234,6 +234,8 @@ class WorkSubstitutionPlanController extends Controller
             'teacher' => $p->teacher?->name,
             'reason' => $p->reason,
             'status' => $p->status,
+            // Lets the list offer Edit directly on a draft/returned row, without opening the plan first.
+            'can_edit' => $viewer ? $this->service->canEdit($p, $viewer) : false,
             'approver' => $p->approver?->name,
             'dates' => $periods->pluck('date')->map(fn ($d) => $d->toDateString())->unique()->values(),
             'period_count' => $periods->count(),

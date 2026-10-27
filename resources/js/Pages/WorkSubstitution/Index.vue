@@ -8,7 +8,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppTabs from '@/Components/AppTabs.vue'
 import EmptyState from '@/Components/EmptyState.vue'
-import { PlusIcon, ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, PencilSquareIcon, ClipboardDocumentListIcon } from '@heroicons/vue/24/outline'
 import { planStatus, fmtDate } from './statusBadge'
 
 const props = defineProps({
@@ -56,6 +56,7 @@ const rows = computed(() => ({ mine: props.mine, covering: props.covering, appro
                 <th class="px-4 py-3">Classes</th>
                 <th class="px-4 py-3">Substitute(s)</th>
                 <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -69,6 +70,10 @@ const rows = computed(() => ({ mine: props.mine, covering: props.covering, appro
                 <td class="px-4 py-3 text-slate-600">{{ p.period_count }}</td>
                 <td class="px-4 py-3 text-slate-600">{{ p.substitutes.join(', ') }}</td>
                 <td class="px-4 py-3"><AppBadge :color="planStatus(p.status).color">{{ planStatus(p.status).label }}</AppBadge></td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <AppButton v-if="p.can_edit" as="link" size="sm" variant="secondary" :href="route('work-substitution-plans.edit', p.id)"><PencilSquareIcon class="h-4 w-4" /> Edit</AppButton>
+                  <AppButton as="link" size="sm" variant="ghost" :href="route('work-substitution-plans.show', p.id)">{{ p.can_edit ? 'Open & submit' : 'Open' }}</AppButton>
+                </td>
               </tr>
             </tbody>
           </table>
