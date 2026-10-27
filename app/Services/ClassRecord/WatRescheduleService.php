@@ -305,6 +305,11 @@ class WatRescheduleService
                 if (! $review->revision_pending_at) {
                     $review->forceFill(['revision_pending_at' => now()])->save();
                 }
+                // Students hear about this move through the reschedule notices; re-baseline what they were
+                // last told so a later Administrator edit is not announced together with it.
+                if ($review->students_schedule_snapshot !== null) {
+                    $review->forceFill(['students_schedule_snapshot' => app(WatStudentScheduleService::class)->snapshot($review)])->save();
+                }
                 DB::table('wat_reschedule_reviews')->updateOrInsert(
                     ['wat_reschedule_id' => $reschedule->id, 'wat_review_id' => $review->id],
                     ['covered_cycle' => null, 'created_at' => now(), 'updated_at' => now()],

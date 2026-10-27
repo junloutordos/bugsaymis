@@ -17,6 +17,7 @@ use App\Models\FacultyLoading\SchoolYear;
 use App\Models\User;
 use App\Services\ClassRecord\AssessmentPlottingService;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
+use App\Jobs\NotifyWatScheduleChangedStudentsJob;
 use App\Services\ClassRecord\WatRuleService;
 use App\Services\NotificationService;
 use App\Services\PersonNameFormatter;
@@ -722,6 +723,15 @@ class ClassRecordAssessmentController extends Controller
         if ($signedWeekEdits->isNotEmpty()) {
             app(\App\Services\ClassRecord\WatReviewService::class)
                 ->recordPostReviewEdits($classRecord, $signedWeekEdits->all(), Auth::user());
+        }
+
+        // Only an Administrator can re-date a week students were already told about (everyone else is locked
+        // out of it). Queue a delayed comparison so a burst of saves yields one notice about what moved.
+        if ($this->watLock->bypasses()) {
+            $touchedDates->unique()->flatMap(fn ($date) => $this->watLock->lockingReviews($classRecord->section_id, (int) $classRecord->school_year_id, $date))
+                ->filter(fn ($review) => $review->students_schedule_snapshot !== null)
+                ->unique('id')
+                ->each(fn ($review) => NotifyWatScheduleChangedStudentsJob::dispatch((int) $review->id)->delay(now()->addMinutes(10)));
         }
 
         return response()->json([
