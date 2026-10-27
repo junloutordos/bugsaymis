@@ -440,7 +440,7 @@ return [
                 'title' => 'Review the campus Summary Report',
                 'who'   => 'Scholarship Committee reviewers, CID Chief',
                 'steps' => [
-                    'Open Summary Report to see every section’s counts for the quarter: students, director’s list, good standing, substandard GWA, substandard SMCT and low grades.',
+                    'Open Summary Report to see every section’s counts for the quarter: students, director’s list, good standing, substandard GWA, substandard SMCT and low grades. Each grade level shows three rows — M (male), F (female) and Total — so every count is split by sex.',
                     'The report is available while packets are still tentative, so the Scholarship Committee can review before everything is locked. Download it as PDF or Excel.',
                 ],
             ],

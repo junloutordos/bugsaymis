@@ -13,6 +13,7 @@ const COLUMNS = [
   ['substandard_gwa', 'Substandard GWA'], ['substandard_smct', 'Substandard SMCT (lower than 2.25)'], ['low_grade', 'With Low Grade'],
   ['best', 'Highest GWA'], ['worst', 'Lowest GWA'], ['problems', 'Academic and Behavioral Problems and Sanctions'],
 ]
+const SEX_ROWS = [{ key: 'male', label: 'M' }, { key: 'female', label: 'F' }, { key: 'total', label: 'Total' }]
 const chip = {
   null: ['Not started', 'bg-slate-100 text-slate-600'],
   draft: ['Draft', 'bg-amber-100 text-amber-800'],
@@ -74,25 +75,24 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
           <thead class="bg-slate-50/80">
             <tr>
               <th :class="[head, 'px-3 py-2.5 text-left']">Grade Level</th>
+              <th :class="[head, 'px-2 py-2.5 text-center']">Sex</th>
               <th v-for="c in COLUMNS" :key="c[0]" :class="[head, 'px-3 py-2.5 text-center normal-case']">{{ c[1] }}</th>
               <th :class="[head, 'px-3 py-2.5 text-center']">Sections</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in report.rows" :key="r.level" class="border-t border-slate-100">
-              <td class="px-3 py-2 font-medium text-slate-800">Grade {{ r.level }}</td>
-              <td v-for="c in COLUMNS" :key="c[0]" class="px-3 py-2 text-center tabular-nums">{{ cell(r[c[0]], c[0]) }}</td>
-              <td class="px-3 py-2 text-center text-xs text-slate-500">{{ r.sections_final }} final<template v-if="r.sections_draft"> · {{ r.sections_draft }} draft</template> / {{ r.sections }}</td>
-            </tr>
-            <tr class="border-t-2 border-slate-300 bg-slate-50 font-semibold">
-              <td class="px-3 py-2">TOTAL</td>
-              <td v-for="c in COLUMNS" :key="c[0]" class="px-3 py-2 text-center tabular-nums">{{ cell(report.total[c[0]], c[0]) }}</td>
-              <td class="px-3 py-2 text-center text-xs text-slate-500">{{ report.total.sections_final }} final<template v-if="report.total.sections_draft"> · {{ report.total.sections_draft }} draft</template> / {{ report.total.sections }}</td>
-            </tr>
+            <template v-for="r in [...report.rows, { ...report.total, level: null }]" :key="r.level ?? 'total'">
+              <tr v-for="(s, i) in SEX_ROWS" :key="s.key" :class="[i === 0 ? (r.level === null ? 'border-t-2 border-slate-300' : 'border-t border-slate-200') : 'border-t border-slate-100', r.level === null ? 'bg-slate-50' : '']">
+                <td v-if="i === 0" rowspan="3" class="px-3 py-2 align-middle font-medium text-slate-800" :class="{ 'font-semibold': r.level === null }">{{ r.level === null ? 'TOTAL' : 'Grade ' + r.level }}</td>
+                <td class="px-2 py-1.5 text-center text-xs" :class="s.key === 'total' ? 'font-semibold text-slate-800' : 'text-slate-500'">{{ s.label }}</td>
+                <td v-for="c in COLUMNS" :key="c[0]" class="px-3 py-1.5 text-center tabular-nums" :class="{ 'font-semibold': s.key === 'total' }">{{ cell(s.key === 'total' ? r[c[0]] : r[s.key][c[0]], c[0]) }}</td>
+                <td v-if="i === 0" rowspan="3" class="px-3 py-2 text-center align-middle text-xs text-slate-500">{{ r.sections_final }} final<template v-if="r.sections_draft"> · {{ r.sections_draft }} draft</template> / {{ r.sections }}</td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>
-      <p class="text-xs text-slate-500">Highest GWA is the best (lowest) average and Lowest GWA the weakest (highest) among the counted students; grades are truncated, never rounded, to two decimals.</p>
+      <p class="text-xs text-slate-500">Highest GWA is the best (lowest) average and Lowest GWA the weakest (highest) among the counted students; grades are truncated, never rounded, to two decimals. Each grade level is split into M (male), F (female) and Total rows; Highest/Lowest GWA are taken within each row.</p>
 
       <div v-if="missing.length" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 shadow-sm">
         <p :class="[head, 'mb-2']">Sections not counted</p>
