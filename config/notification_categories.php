@@ -1,0 +1,60 @@
+<?php
+
+/*
+| Notification categories users can configure under Profile → Notifications.
+| `mandatory` categories ignore the user's toggles and Do Not Disturb.
+| `request_types` maps NotificationService::notifyUser() $requestType values to a
+| category; anything unmapped falls under `default_category`.
+*/
+return [
+    'default_category' => 'requests',
+
+    'categories' => [
+        'requests' => [
+            'label' => 'Requests & approvals',
+            'description' => 'Leave, IT, vehicle, facility, service and other request updates.',
+            'mandatory' => false,
+        ],
+        'documents' => [
+            'label' => 'Document tracking',
+            'description' => 'Documents routed to you, returned, acknowledged or completed.',
+            'mandatory' => false,
+        ],
+        'academic' => [
+            'label' => 'Class records & academics',
+            'description' => 'Class record, assessment tracker and compliance updates.',
+            'mandatory' => false,
+        ],
+        'reminders' => [
+            'label' => 'Reminders & digests',
+            'description' => 'Scheduled reminders and summary emails.',
+            'mandatory' => false,
+        ],
+        'announcements' => [
+            'label' => 'Announcements',
+            'description' => 'Campus-wide announcements and bulletins.',
+            'mandatory' => false,
+        ],
+        'security' => [
+            'label' => 'Security & account',
+            'description' => 'Password, PIN and sign-in alerts. Always delivered.',
+            'mandatory' => true,
+        ],
+        'emergency' => [
+            'label' => 'Emergency (SOS)',
+            'description' => 'Emergency alerts. Always delivered, even during Do Not Disturb.',
+            'mandatory' => true,
+        ],
+    ],
+
+    'request_types' => [
+        'Document Tracking' => 'documents',
+        'Class Record' => 'academic',
+        'Weekly Assessment Tracker' => 'academic',
+        'Summary of ILA Compliance' => 'academic',
+        'Work Substitution Plan' => 'academic',
+        'Research Requirement' => 'academic',
+        'Improvement Plan' => 'academic',
+        'Improvement Plan Reminder' => 'reminders',
+    ],
+];

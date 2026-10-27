@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Notifications\RequestStatusNotification;
+use App\Services\Notifications\NotificationPreferenceService as Prefs;
 use Illuminate\Support\Facades\Broadcast;
 
 class NotificationService
@@ -22,7 +23,18 @@ class NotificationService
         string  $newStatus,
         string  $url,
         ?string $remarks = null,
+        ?string $category = null,
     ): void {
+        $category ??= Prefs::categoryFor($requestType);
+
+        // User switched this category off in-app → nothing stored, nothing pushed.
+        if (! Prefs::shouldDeliver($user, $category, 'in_app')) {
+            return;
+        }
+
+        // Do Not Disturb: still stored in the bell, but no real-time toast or Web Push.
+        $alert = Prefs::shouldAlertNow($user, $category);
+
         try {
             // 1 — DB + in-app bell
             $user->notify(new RequestStatusNotification(
@@ -31,7 +43,12 @@ class NotificationService
                 newStatus:   $newStatus,
                 url:         $url,
                 remarks:     $remarks,
+                silent:      ! $alert,
             ));
+
+            if (! $alert) {
+                return;
+            }
 
             // 2 — Real-time Soketi broadcast on user.{id} channel
             event(new \Illuminate\Broadcasting\BroadcastEvent(
@@ -51,6 +68,10 @@ class NotificationService
             ));
         } catch (\Throwable $e) {
             logger()->error('Failed to send in-app notification', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+        }
+
+        if (! $alert) {
+            return;
         }
 
         // 3 — Web Push (fire-and-forget, never blocks the request)
