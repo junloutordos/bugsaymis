@@ -5,6 +5,7 @@ namespace App\Http\Controllers\StudentPortal;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Controller;
 use App\Services\StudentAttendance\StudentGoogleLinkGuard;
+use App\Services\StudentAuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,11 +54,14 @@ class AuthController extends Controller
 
             if ($student) {
                 if ($student->status === 'Withdrawn') {
+                    $this->audit('auth.login', $student, $email, 'denied', ['reason' => 'withdrawn']);
+
                     return redirect()->route('student-portal.login')
                         ->with('error', 'This account is no longer active.');
                 }
 
                 $this->startSession($student, $email);
+                $this->audit('auth.login', $student, $email);
 
                 return redirect()->route('student-portal.dashboard');
             }
@@ -108,6 +112,8 @@ class AuthController extends Controller
             ->first();
 
         if (! $student) {
+            $this->audit('auth.link', null, $googleEmail, 'failed', ['reason' => 'no_active_student', 'pisaysystemID' => $pisayID]);
+
             return back()->withErrors([
                 'pisaysystemID' => 'No active student record found for that ID. Make sure you are currently enrolled and the ID is correct.',
             ]);
@@ -116,6 +122,8 @@ class AuthController extends Controller
         $mismatch = StudentGoogleLinkGuard::checkMismatch($student, $googleEmail);
 
         if ($mismatch) {
+            $this->audit('auth.link', $student, $googleEmail, 'denied', ['reason' => 'email_mismatch']);
+
             return back()->withErrors(['pisaysystemID' => $mismatch]);
         }
 
@@ -126,6 +134,8 @@ class AuthController extends Controller
             ->exists();
 
         if ($existingLink) {
+            $this->audit('auth.link', $student, $googleEmail, 'denied', ['reason' => 'already_linked']);
+
             return back()->withErrors([
                 'pisaysystemID' => 'This PISAY ID is already linked to another Google account. Contact the Guidance Office if this is an error.',
             ]);
@@ -141,12 +151,17 @@ class AuthController extends Controller
         session()->forget(['student_portal_google_email', 'student_portal_google_name']);
 
         $this->startSession($student, $googleEmail);
+        $this->audit('auth.link', $student, $googleEmail);
 
         return redirect()->route('student-portal.dashboard');
     }
 
     public function logout(Request $request)
     {
+        if ($request->session()->has('student_pisaysystemID')) {
+            StudentAuditLogger::log(['category' => 'auth', 'action' => 'auth.logout'], $request);
+        }
+
         $request->session()->forget([
             'student_pisaysystemID',
             'student_grade_level',
@@ -161,6 +176,22 @@ class AuthController extends Controller
     }
 
     // ── Private ───────────────────────────────────────────────────────────────
+
+    /** @param array<string,mixed> $details */
+    private function audit(string $action, ?object $student, string $email, string $outcome = 'success', array $details = []): void
+    {
+        StudentAuditLogger::log([
+            'category' => 'auth',
+            'action' => $action,
+            'outcome' => $outcome,
+            'actor_type' => $student ? 'student' : 'guest',
+            'actor_id' => $student->id ?? null,
+            'actor_name' => $student ? StudentAuditLogger::studentName($student) : session('student_portal_google_name'),
+            'actor_email' => $email,
+            'pisaysystem_id' => $student->pisaysystemID ?? null,
+            'new_values' => $details ?: null,
+        ]);
+    }
 
     private function startSession(object $student, string $googleEmail): void
     {
