@@ -115,14 +115,21 @@ class CalendarProposalFlowTest extends TestCase
         $this->assertNull(Document::firstOrFail()->calendar_proposal_id);
     }
 
-    public function test_completing_the_document_makes_the_entry_programmed_again(): void
+    public function test_only_someone_other_than_the_filer_completing_the_document_makes_the_entry_programmed(): void
     {
         $me = $this->admin();
         [$a, $p] = $this->settled($me);
         $this->actingAs($me)->postJson(route('document-tracking.store'), $this->payload($this->type(), ['calendar_proposal_id' => $p->id]));
+        $doc = Document::firstOrFail();
 
-        $this->actingAs($me)->post(route('document-tracking.complete', Document::firstOrFail()))->assertRedirect();
+        // the filer closing their own document is not an approval
+        $this->actingAs($me)->post(route('document-tracking.complete', $doc))->assertRedirect();
+        $this->assertSame('Completed', $doc->fresh()->overall_status);
+        $this->assertSame('proposed', $a->fresh()->status);
 
+        // a different approver completing it is
+        Document::whereKey($doc->id)->update(['overall_status' => 'In-Transit', 'completed_at' => null]);
+        $this->actingAs($this->admin())->post(route('document-tracking.complete', $doc))->assertRedirect();
         $this->assertSame('programmed', $a->fresh()->status);
     }
 
@@ -183,5 +190,35 @@ class CalendarProposalFlowTest extends TestCase
         $this->actingAs($me)->postJson(route('document-tracking.store'), $this->payload($plain, ['subject' => 'Plain']));
         $this->actingAs($me)->get(route('document-tracking.show', Document::where('subject', 'Plain')->firstOrFail()))
             ->assertInertia(fn (Assert $page) => $page->where('calendar', null));
+    }
+
+    public function test_withdrawing_is_refused_when_the_entry_changed_since_it_was_logged_unless_forced_by_planning(): void
+    {
+        $filer = $this->staff();
+        [$a, $p] = $this->settled($filer);
+        $this->actingAs($filer)->postJson(route('document-tracking.store'), $this->payload($this->type(), ['calendar_proposal_id' => $p->id]));
+        $doc = Document::firstOrFail();
+
+        // Planning edits the entry after the proposal was logged
+        app(\App\Services\Planning\CalendarManageService::class)->update($a->fresh(), ['title' => 'Science Fair', 'kind' => 'activity', 'dates' => ['2027-08-20'], 'budget' => 12000], $this->admin());
+
+        $this->actingAs($filer)->postJson(route('document-tracking.withdraw', $doc), ['reason' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('proposal');
+        $this->assertSame('In-Transit', $doc->fresh()->overall_status);
+
+        $this->actingAs($this->admin())->postJson(route('document-tracking.withdraw', $doc), ['reason' => 'planning override'])->assertOk();
+        $this->assertSame('programmed', $a->fresh()->status);
+    }
+
+    public function test_withdrawing_is_refused_when_the_old_dates_were_taken_meanwhile(): void
+    {
+        $filer = $this->staff();
+        [$a, $p] = $this->settled($filer);
+        $this->actingAs($filer)->postJson(route('document-tracking.store'), $this->payload($this->type(), ['calendar_proposal_id' => $p->id]));
+        $doc = Document::firstOrFail();
+        $squatter = CalendarActivity::create(['kind' => 'activity', 'title' => 'Squatter', 'status' => 'programmed', 'budget' => 1, 'budget_remaining' => 1, 'source' => 'planning']);
+        $squatter->dates()->create(['date' => '2027-08-02']); // the entry's original date, vacated by the proposal
+
+        $this->actingAs($filer)->postJson(route('document-tracking.withdraw', $doc), ['reason' => 'x'])->assertUnprocessable();
+        $this->assertSame(['2027-08-16'], $a->fresh()->dates()->pluck('date')->map->format('Y-m-d')->all());
     }
 }

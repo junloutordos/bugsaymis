@@ -255,16 +255,37 @@ class CalendarProposalService
         });
     }
 
-    /** The document was rejected/cancelled: restore every entry the proposal touched. */
-    public function revert(CalendarProposal $p): void
+    /**
+     * The document was withdrawn: restore every entry the proposal touched. Refuses (unless $force — a
+     * Planning Officer's call) when anything changed since the proposal was logged: an entry edited or
+     * moved by someone else, or old dates that are now held by another activity.
+     */
+    public function revert(CalendarProposal $p, bool $force = false): void
     {
         $p->refresh();
         if ($p->status !== 'logged') {
             $this->fail('proposal', 'Only a logged proposal can be reverted.');
         }
 
-        DB::transaction(function () use ($p) {
+        DB::transaction(function () use ($p, $force) {
             $logs = CalendarActivityLog::where('proposal_id', $p->id)->where('action', 'like', 'applied.%')->orderByDesc('id')->get();
+            $ids = $logs->pluck('calendar_activity_id')->unique()->all();
+            CalendarActivity::whereIn('id', $ids)->lockForUpdate()->get();
+
+            if (! $force) {
+                foreach ($logs as $log) {
+                    $changedSince = CalendarActivityLog::where('calendar_activity_id', $log->calendar_activity_id)
+                        ->where('id', '>', $log->id)->where('action', '<>', 'finalized')->exists();
+                    if ($changedSince) {
+                        $this->fail('proposal', 'The calendar entry changed after this proposal was logged. Ask the Planning Office to review it.');
+                    }
+                }
+                foreach ($logs->filter(fn ($l) => $l->before !== null) as $log) {
+                    if ($this->calendar->conflicts($log->before['dates'], $ids)->isNotEmpty()) {
+                        $this->fail('proposal', 'The original dates are now taken by another activity. Ask the Planning Office to review it.');
+                    }
+                }
+            }
 
             foreach ($logs as $log) {
                 $activity = CalendarActivity::find($log->calendar_activity_id);

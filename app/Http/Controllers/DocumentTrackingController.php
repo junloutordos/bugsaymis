@@ -534,9 +534,15 @@ class DocumentTrackingController extends Controller
         }
     }
 
-    /** The document was completed: its calendar entry stops being "pending approval". */
-    private function finalizeCalendar(Document $doc): void
+    /**
+     * The document was completed: its calendar entry stops being "pending approval" — but only when
+     * someone other than the filer completed it, so a proponent cannot approve their own proposal.
+     */
+    private function finalizeCalendar(Document $doc, User $actor): void
     {
+        if ($actor->id === $doc->created_by) {
+            return;
+        }
         if ($doc->calendar_proposal_id && ($p = CalendarProposal::find($doc->calendar_proposal_id))) {
             $this->calendar->finalize($p);
         }
@@ -556,12 +562,14 @@ class DocumentTrackingController extends Controller
             throw ValidationException::withMessages(['reason' => 'Only an unfinished activity proposal can be withdrawn.']);
         }
 
-        DB::transaction(function () use ($document, $data) {
+        $force = $user->hasPermission('planning.calendar.override');
+
+        DB::transaction(function () use ($document, $data, $force) {
             $document->update(['overall_status' => 'Cancelled', 'current_holder_id' => null]);
             $document->routings()->whereIn('status', ['Pending', 'Received', 'Queued'])->update([
                 'status' => 'Cancelled', 'action_taken' => 'Withdrawn by the filer: '.$data['reason'], 'action_taken_at' => now(),
             ]);
-            $this->calendar->revert(CalendarProposal::findOrFail($document->calendar_proposal_id));
+            $this->calendar->revert(CalendarProposal::findOrFail($document->calendar_proposal_id), $force);
         });
 
         return $request->wantsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Proposal withdrawn and the calendar restored.');
@@ -1002,7 +1010,7 @@ class DocumentTrackingController extends Controller
             'completed_at'      => now(),
             'current_holder_id' => null,
         ]);
-        $this->finalizeCalendar($doc);
+        $this->finalizeCalendar($doc, $user);
 
         $doc->routings()
             ->where('id', '<>', $routing->id)
@@ -1286,7 +1294,7 @@ class DocumentTrackingController extends Controller
             'completed_at'   => now(),
             'current_holder_id' => null,
         ]);
-        $this->finalizeCalendar($document);
+        $this->finalizeCalendar($document, $user);
 
         // Mark all active routings as completed
         $document->routings()->whereIn('status', ['Pending', 'Received', 'Queued'])->update([
