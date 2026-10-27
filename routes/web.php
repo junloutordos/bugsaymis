@@ -1010,7 +1010,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::post('/routings/{routing}/review',  [\App\Http\Controllers\DocumentTrackingController::class, 'review'])->name('review');
 
         // Document Type management ("types" prefix — before wildcard)
-        Route::prefix('types')->name('types.')->group(function () {
+        // Types and their routing steps decide who approves documents — document admins only (the UI already hides them from everyone else).
+        Route::prefix('types')->name('types.')->middleware('permission:documents.approve')->group(function () {
             Route::get('/',    [\App\Http\Controllers\DocumentTypeController::class, 'index'])->name('index');
             Route::post('/',   [\App\Http\Controllers\DocumentTypeController::class, 'store'])->name('store');
             Route::put('/{documentType}',   [\App\Http\Controllers\DocumentTypeController::class, 'update'])->name('update');

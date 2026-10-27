@@ -114,4 +114,29 @@ class ApprovalTypesTest extends TestCase
             ->where('document.routings.0.step_label', 'Approve')
             ->has('document.routings.0.decision'));
     }
+
+    public function test_only_document_admins_can_manage_types_and_routing_steps(): void
+    {
+        $type = $this->type('sequential');
+        $step = DocumentTypeRoutingStep::create(['document_type_id' => $type->id, 'step_order' => 1, 'action_required' => 'Review', 'lead_time_hours' => 24]);
+        $viewer = $this->user();
+        $role = Role::firstOrCreate(['name' => 'Staff']);
+        $role->permissions()->syncWithoutDetaching([\App\Models\Permission::firstOrCreate(['name' => 'documents.view'], ['module' => 'Documents'])->id]);
+        $viewer->roles()->attach($role->id);
+
+        $attempts = [
+            ['get', route('document-tracking.types.index'), []],
+            ['post', route('document-tracking.types.store'), ['name' => 'X', 'code' => 'XX', 'lead_time_hours' => 24, 'routing_type' => 'manual', 'applicable_to' => 'internal']],
+            ['put', route('document-tracking.types.update', $type), ['name' => 'X', 'code' => 'XX', 'lead_time_hours' => 24, 'routing_type' => 'manual', 'applicable_to' => 'internal']],
+            ['delete', route('document-tracking.types.destroy', $type), []],
+            ['post', route('document-tracking.types.steps.store', $type), $this->step()],
+            ['put', route('document-tracking.types.steps.update', $step), $this->step(['step_order' => 1])],
+            ['delete', route('document-tracking.types.steps.destroy', $step), []],
+        ];
+        foreach ($attempts as [$method, $url, $payload]) {
+            $this->actingAs($viewer)->json($method, $url, $payload)->assertForbidden();
+        }
+        $this->assertSame(1, DocumentTypeRoutingStep::count());
+        $this->assertSame('APR', $type->fresh()->code);
+    }
 }

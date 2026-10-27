@@ -22,6 +22,7 @@ const props = defineProps({
   documentTypes: Array,
   offices:       Array,
   users:         Array,
+  roles:         { type: Array, default: () => [] },
 })
 
 // ── Type modal ────────────────────────────────────────────────────────────
@@ -68,7 +69,15 @@ async function deleteType(type) {
 const stepModal    = ref(false)
 const stepTypeId   = ref(null)
 const stepTarget   = ref(null)
-const stepForm     = ref({ office_id: '', assigned_user_id: '', action_required: '', lead_time_hours: 24, is_required: true, step_order: 1 })
+const blankStep    = { office_id: '', assigned_user_id: '', receiver_mode: 'user', role_name: '', step_kind: 'action', decision_label: '', action_required: '', lead_time_hours: 24, is_required: true, step_order: 99 }
+const stepForm     = ref({ ...blankStep, step_order: 1 })
+
+const receiverModes = [
+  { value: 'user', label: 'A specific person', hint: 'Pick an office and a person.' },
+  { value: 'role', label: 'Anyone with a role', hint: 'The first holder of the role to decide closes the step.' },
+  { value: 'filer_division_chief', label: 'Division Chief of the filer', hint: 'Chosen automatically from the filer\'s division when the document is filed.' },
+]
+const receiverLabel = (step) => step.receiver_mode === 'role' ? `Anyone with the ${step.role_name} role` : step.receiver_mode === 'filer_division_chief' ? 'Division Chief of the filer' : null
 const stepErrors   = ref({})
 
 // Users filtered by the selected office in the step form
@@ -81,8 +90,8 @@ function openStep(typeId, step = null) {
   stepTypeId.value = typeId
   stepTarget.value = step
   stepForm.value   = step
-    ? { office_id: step.office_id ?? '', assigned_user_id: step.assigned_user_id ?? '', action_required: step.action_required, lead_time_hours: step.lead_time_hours, is_required: step.is_required, step_order: step.step_order }
-    : { office_id: '', assigned_user_id: '', action_required: '', lead_time_hours: 24, is_required: true, step_order: 99 }
+    ? { office_id: step.office_id ?? '', assigned_user_id: step.assigned_user_id ?? '', receiver_mode: step.receiver_mode ?? 'user', role_name: step.role_name ?? '', step_kind: step.step_kind ?? 'action', decision_label: step.decision_label ?? '', action_required: step.action_required, lead_time_hours: step.lead_time_hours, is_required: step.is_required, step_order: step.step_order }
+    : { ...blankStep }
   stepErrors.value = {}
   stepModal.value  = true
 }
@@ -232,6 +241,12 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-medium text-slate-800">{{ step.action_required }}</span>
+                    <span v-if="step.step_kind === 'approval'" class="text-xs bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 px-2 py-0.5 rounded-full font-medium">
+                      Approval · {{ step.decision_label }}
+                    </span>
+                    <span v-if="receiverLabel(step)" class="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium">
+                      {{ receiverLabel(step) }}
+                    </span>
                     <span v-if="step.office_name" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">
                       {{ step.office_name }}
                     </span>
@@ -337,28 +352,56 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
       @close="stepModal = false"
     >
       <div class="space-y-4">
-        <AppSelect
-          v-model="stepForm.office_id"
-          @change="onStepOfficeChange"
-          label="Office"
-          :required="true"
-          :error="stepErrors.office_id"
-          placeholder="Select office…"
-        >
-          <option v-for="o in offices" :key="o.id" :value="o.id">{{ o.name }}</option>
+        <div data-help="step-receiver">
+          <p class="block text-xs font-medium text-slate-600 mb-1.5">Who receives this step</p>
+          <div class="grid gap-2">
+            <label v-for="m in receiverModes" :key="m.value"
+              :class="['flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition', stepForm.receiver_mode === m.value ? 'border-indigo-400 bg-indigo-50/60' : 'border-slate-200 hover:bg-slate-50']">
+              <input type="radio" :value="m.value" v-model="stepForm.receiver_mode" class="mt-1 shrink-0" />
+              <span><span class="font-medium text-slate-800">{{ m.label }}</span><span class="block text-xs text-slate-500">{{ m.hint }}</span></span>
+            </label>
+          </div>
+        </div>
+
+        <template v-if="stepForm.receiver_mode === 'user'">
+          <AppSelect
+            v-model="stepForm.office_id"
+            @change="onStepOfficeChange"
+            label="Office"
+            :error="stepErrors.office_id"
+            placeholder="Select office…"
+          >
+            <option v-for="o in offices" :key="o.id" :value="o.id">{{ o.name }}</option>
+          </AppSelect>
+
+          <div>
+            <AppSelect
+              v-model="stepForm.assigned_user_id"
+              label="Assigned To (from selected office)"
+              :error="stepErrors.assigned_user_id"
+              placeholder="Select person…"
+            >
+              <option v-for="u in stepOfficeUsers" :key="u.id" :value="u.id">{{ userDisplayName(u, users) }}</option>
+            </AppSelect>
+            <p v-if="!stepForm.office_id" class="text-xs text-slate-400 mt-1">Select an office first to filter personnel.</p>
+            <p v-else-if="stepOfficeUsers.length === 0" class="text-xs text-amber-600 mt-1">No active users found in this office.</p>
+          </div>
+        </template>
+
+        <AppSelect v-else-if="stepForm.receiver_mode === 'role'" v-model="stepForm.role_name" label="Role" :required="true" :error="stepErrors.role_name" placeholder="Select role…">
+          <option v-for="r in roles" :key="r" :value="r">{{ r }}</option>
         </AppSelect>
 
-        <div>
-          <AppSelect
-            v-model="stepForm.assigned_user_id"
-            label="Assigned To (from selected office)"
-            :error="stepErrors.assigned_user_id"
-            placeholder="Select person…"
-          >
-            <option v-for="u in stepOfficeUsers" :key="u.id" :value="u.id">{{ userDisplayName(u, users) }}</option>
-          </AppSelect>
-          <p v-if="!stepForm.office_id" class="text-xs text-slate-400 mt-1">Select an office first to filter personnel.</p>
-          <p v-else-if="stepOfficeUsers.length === 0" class="text-xs text-amber-600 mt-1">No active users found in this office.</p>
+        <div data-help="step-kind">
+          <p class="block text-xs font-medium text-slate-600 mb-1.5">Step type</p>
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5">
+            <button v-for="k in [{ v: 'action', l: 'Record an action' }, { v: 'approval', l: 'Approval (Approve / Reject)' }]" :key="k.v" type="button"
+              :class="['rounded-md px-3 py-1.5 text-sm font-medium transition', stepForm.step_kind === k.v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700']"
+              @click="stepForm.step_kind = k.v">{{ k.l }}</button>
+          </div>
+          <AppInput v-if="stepForm.step_kind === 'approval'" v-model="stepForm.decision_label" class="mt-3" label="Decision label"
+            placeholder="Approve · Certify availability of funds · Final approval" :error="stepErrors.decision_label" />
+          <p v-if="stepForm.step_kind === 'approval'" class="mt-1 text-xs text-slate-400">The holder chooses Approve or Reject. Reject ends the document; the last approval completes it.</p>
         </div>
 
         <AppInput v-model="stepForm.action_required" label="Action Required" :required="true" :error="stepErrors.action_required"
