@@ -174,16 +174,20 @@ const isProposal  = computed(() => needsCalendar.value || hasApproval.value)
 const chain       = ref([])
 const chainOk     = ref(true)
 const chainLoading = ref(false)
+let chainRequest = 0
 watch(() => [form.value.document_type_id, hasApproval.value], async ([typeId, on]) => {
+  const mine = ++chainRequest        // a slower answer for a type picked earlier must never overwrite a newer one
   chain.value = []
   chainOk.value = true
+  chainLoading.value = false
   if (!typeId || !on) return
   chainLoading.value = true
   try {
     const { data } = await axios.get(route('document-tracking.chain-preview', { document_type_id: typeId }))
+    if (mine !== chainRequest) return
     chain.value = data.chain
     chainOk.value = data.fileable
-  } finally { chainLoading.value = false }
+  } finally { if (mine === chainRequest) chainLoading.value = false }
 })
 
 const coToAdd = ref('')

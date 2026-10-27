@@ -65,6 +65,9 @@ class ApprovalFlowService
             if (in_array($doc->overall_status, ['Completed', 'Rejected', 'Cancelled'], true)) {
                 $this->fail('routing', 'This document is already '.strtolower($doc->overall_status).'.');
             }
+            if ($doc->overall_status === 'Returned') {
+                $this->fail('routing', 'This document was returned to the filer for revision. It can be decided again once the filer resubmits it.');
+            }
             if (! in_array($mine->status, ['Pending', 'Received'], true)) {
                 $this->fail('routing', $mine->status === 'Closed' ? 'Another holder already decided this step.' : 'This step is not waiting for your decision.');
             }
@@ -84,6 +87,53 @@ class ApprovalFlowService
             }
 
             return $approve ? $this->advance($doc, $mine, $actor, $after) : $this->reject($doc, $mine, $actor, $remarks, $after);
+        });
+
+        foreach ($after as $notify) {
+            $notify();
+        }
+
+        return $doc;
+    }
+
+    /**
+     * The filer (or a co-proponent / document admin) sends a returned proposal back to the approver who returned it.
+     * That step becomes Pending again, so the chain carries on from exactly where it stopped — nothing already
+     * approved is asked twice.
+     */
+    public function resubmit(Document $doc, User $actor): Document
+    {
+        $after = [];
+        $doc = DB::transaction(function () use ($doc, $actor, &$after) {
+            $doc = Document::lockForUpdate()->findOrFail($doc->id);
+            if ($doc->overall_status !== 'Returned') {
+                $this->fail('routing', 'Only a document that was returned for revision can be resubmitted.');
+            }
+
+            $returned = $doc->routings()->where('step_kind', 'approval')->where('status', 'Returned')->lockForUpdate()->get();
+            if ($returned->isEmpty()) {
+                $this->fail('routing', 'There is no returned approval step to send this document back to.');
+            }
+            $rows = $returned->where('sequence', $returned->max('sequence'))->values();
+            $lead = $doc->documentType?->routingSteps->firstWhere('step_order', $rows->first()->sequence)?->lead_time_hours ?? 24;
+
+            foreach ($rows as $row) {
+                $row->update([
+                    'status'        => 'Pending',
+                    'returned_at'   => null,
+                    'return_reason' => null,
+                    'reviewed_at'   => null,
+                    'remarks'       => trim('Returned earlier: '.($row->return_reason ?: 'for revision').($row->remarks ? ' — '.$row->remarks : '')),
+                    'due_at'        => now()->addHours($lead),
+                ]);
+            }
+            $doc->update(['overall_status' => 'In-Transit', 'current_holder_id' => $rows->first()->receiver_id]);
+
+            foreach ($rows as $row) {
+                $after[] = fn () => $this->tell($row->receiver, $doc, "Revised and resubmitted by {$actor->name}: ".($row->step_label ?: 'review the document'), mail: fn ($u) => new DocumentRoutedMail($row->fresh(), 'new'));
+            }
+
+            return $doc;
         });
 
         foreach ($after as $notify) {

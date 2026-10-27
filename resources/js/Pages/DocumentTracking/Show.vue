@@ -110,6 +110,25 @@ async function submitDecide() {
 
 const decisionBadge = { approved: ['green', 'Approved'], rejected: ['red', 'Rejected'], skipped: ['slate', 'Skipped'], closed: ['slate', 'Closed'] }
 
+// ── Returned for revision: the filer resubmits to the approver who returned it ──
+const returnedStep = computed(() => props.document.overall_status === 'Returned'
+  ? [...(props.document.routings ?? [])].reverse().find(r => r.step_kind === 'approval' && r.status === 'Returned') ?? null
+  : null)
+const canResubmit = computed(() => !!returnedStep.value &&
+  (props.isAdmin || props.document.creator?.id === uid.value || props.document.co_proponents?.some(c => c.id === uid.value)))
+const resubmitBusy = ref(false)
+const resubmitError = ref('')
+async function resubmitForApproval() {
+  resubmitBusy.value = true
+  resubmitError.value = ''
+  try {
+    await axios.post(route('document-tracking.resubmit', props.document.id), {}, { headers: { Accept: 'application/json' } })
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    resubmitError.value = Object.values(e.response?.data?.errors ?? {})[0]?.[0] ?? e.response?.data?.message ?? 'Could not resubmit this document.'
+  } finally { resubmitBusy.value = false }
+}
+
 // ── Edit document details ─────────────────────────────────────────────────
 const canEdit = computed(() =>
   !isCompleted.value && !['Rejected', 'Cancelled'].includes(props.document.overall_status) &&
@@ -588,6 +607,15 @@ const overallBadgeCls = computed(() => {
         </div>
       </AppCard>
 
+      <!-- ── Returned for revision ────────────────────────────────────────── -->
+      <AppCard v-if="canResubmit" title="Returned for revision" subtitle="Fix what the approver asked for, then send it back to the same approver." data-help="resubmit-panel">
+        <p v-if="returnedStep.return_reason" class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">“{{ returnedStep.return_reason }}”</p>
+        <p v-if="resubmitError" class="mt-2 text-sm text-red-500">{{ resubmitError }}</p>
+        <div class="mt-3 flex justify-end">
+          <AppButton :loading="resubmitBusy" @click="resubmitForApproval">Resubmit for approval</AppButton>
+        </div>
+      </AppCard>
+
       <!-- ── Calendar of Activities ───────────────────────────────────────── -->
       <AppCard v-if="calendar" title="Calendar of Activities" subtitle="This proposal is on the programmed calendar.">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -596,7 +624,7 @@ const overallBadgeCls = computed(() => {
             <p class="text-xs text-slate-500">{{ fmtDates(calendar.dates) }}</p>
           </div>
           <div class="flex items-center gap-2">
-            <AppBadge :color="calendar.proposal_status === 'reverted' ? 'red' : 'indigo'">{{ calendar.proposal_status === 'reverted' ? 'Withdrawn' : 'On the calendar' }}</AppBadge>
+            <AppBadge :color="calendar.proposal_status === 'reverted' ? 'red' : 'indigo'">{{ calendar.proposal_status === 'reverted' ? (document.overall_status === 'Rejected' ? 'Rejected — dates released' : 'Withdrawn') : 'On the calendar' }}</AppBadge>
             <AppButton v-if="calendar.can_withdraw" variant="secondary" size="sm" @click="showWithdraw = true">Withdraw proposal</AppButton>
           </div>
         </div>

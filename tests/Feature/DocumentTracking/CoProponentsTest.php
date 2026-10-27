@@ -96,6 +96,21 @@ class CoProponentsTest extends TestCase
         $this->assertSame([], $entry->fresh()->coProponents()->pluck('users.id')->all());
     }
 
+    public function test_a_co_proponent_is_told_when_they_are_added_to_a_proposal(): void
+    {
+        Notification::fake();
+        Mail::fake();
+        [$filer] = $this->filerWithChief();
+        $this->holdersForAllRoles();
+        $co = $this->user();
+        $other = $this->user();
+
+        $this->fileDocument($this->chainType(), $filer, ['co_proponent_ids' => [$co->id]]);
+
+        Notification::assertSentTo($co, RequestStatusNotification::class);
+        Notification::assertNotSentTo($other, RequestStatusNotification::class);
+    }
+
     public function test_a_co_proponent_can_answer_a_date_change_request_for_the_shared_entry(): void
     {
         Notification::fake();

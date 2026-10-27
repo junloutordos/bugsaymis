@@ -566,6 +566,11 @@ class DocumentTrackingController extends Controller
             }
         }
 
+        // Co-proponents are told they were added (they can open, edit and follow the proposal).
+        foreach ($document->coProponents as $co) {
+            $this->notify($co, 'Document Tracking', $document->tracking_no, "{$user->name} added you as a co-proponent", $url);
+        }
+
         return redirect()->route('document-tracking.show', $document->id)
             ->with('success', "Document {$document->tracking_no} logged successfully.");
     }
@@ -608,7 +613,7 @@ class DocumentTrackingController extends Controller
         abort_unless($document->created_by === $user->id || $user->hasPermission('documents.approve'), 403);
         $data = $request->validate(['reason' => 'required|string|max:500']);
 
-        if (! $document->calendar_proposal_id || in_array($document->overall_status, ['Completed', 'Cancelled'], true)) {
+        if (! $document->calendar_proposal_id || in_array($document->overall_status, ['Completed', 'Cancelled', 'Rejected'], true)) {
             throw ValidationException::withMessages(['reason' => 'Only an unfinished activity proposal can be withdrawn.']);
         }
 
@@ -637,7 +642,7 @@ class DocumentTrackingController extends Controller
     private function refuseOnApprovalStep(DocumentRouting $routing): void
     {
         if ($routing->step_kind === 'approval') {
-            throw ValidationException::withMessages(['routing' => 'Use Approve or Reject on this step.']);
+            throw ValidationException::withMessages(['routing' => 'Use Approve, Return for revision or Reject on this step.']);
         }
     }
 
@@ -655,6 +660,17 @@ class DocumentTrackingController extends Controller
         $message = $data['decision'] === 'approve' ? 'Approved.' : 'Rejected. The filer has been told why.';
 
         return $request->wantsJson() ? response()->json(['ok' => true, 'status' => $doc->overall_status]) : back()->with('success', $message);
+    }
+
+    /** After "Return for revision": the filer (or a co-proponent) sends the revised proposal back to the approver who returned it. */
+    public function resubmit(Request $request, Document $document)
+    {
+        $user = Auth::user();
+        abort_unless($this->isFilerOrCo($document, $user->id) || $user->hasPermission('documents.approve'), 403);
+
+        $this->flow->resubmit($document, $user);
+
+        return $request->wantsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Resubmitted. The approver has been asked to decide again.');
     }
 
     /** The approval chain a filer would be routed through, resolved by name (shown on the filing form). */
@@ -774,7 +790,7 @@ class DocumentTrackingController extends Controller
             'proposal_status' => CalendarProposal::whereKey($document->calendar_proposal_id)->value('status'),
             'title'           => $activity?->title,
             'dates'           => $activity?->dates->pluck('date')->map->format('Y-m-d')->all() ?? [],
-            'can_withdraw'    => ! in_array($document->overall_status, ['Completed', 'Cancelled'], true)
+            'can_withdraw'    => ! in_array($document->overall_status, ['Completed', 'Cancelled', 'Rejected'], true)
                 && ($document->created_by === $user->id || $user->hasPermission('documents.approve')),
         ];
     }
@@ -835,6 +851,9 @@ class DocumentTrackingController extends Controller
         abort_if(! in_array($routing->status, ['Pending', 'Received']), 422, 'Cannot review this step.');
         abort_if($routing->reviewed_at !== null, 422, 'Already reviewed.');
         $this->refuseWhenClosed($routing);
+        // Approval steps are decided with Approve / Return for revision / Reject only (decide() and returnDoc()) —
+        // the generic review form would forward, complete or send the document back past them.
+        $this->refuseOnApprovalStep($routing);
 
         $stage      = $routing->stage;
         $slipStage  = in_array($stage, ['ocd_review', 'records_dispatch'], true);
@@ -855,12 +874,9 @@ class DocumentTrackingController extends Controller
 
         $doc = $routing->document()->with('documentType')->first();
 
-        // Approval steps are closed by Approve/Reject (Return stays available); nothing may forward or complete past them.
-        if (in_array($data['decision'], ['forward', 'complete'], true)) {
-            $this->refuseOnApprovalStep($routing);
-            if ($data['decision'] === 'complete' && $this->flow->hasOpenApproval($doc)) {
-                throw ValidationException::withMessages(['routing' => 'This document is waiting on its approval steps.']);
-            }
+        // Nothing may complete the document while an approval step is still undecided.
+        if ($data['decision'] === 'complete' && $this->flow->hasOpenApproval($doc)) {
+            throw ValidationException::withMessages(['routing' => 'This document is waiting on its approval steps.']);
         }
 
         if ($data['decision'] === 'complete') {
@@ -1321,8 +1337,8 @@ class DocumentTrackingController extends Controller
 
     public function forward(Request $request, DocumentRouting $routing)
     {
-        $this->refuseOnApprovalStep($routing);
         abort_if(Auth::id() !== $routing->receiver_id, 403);
+        $this->refuseOnApprovalStep($routing);
         abort_if(! in_array($routing->status, ['Pending', 'Received', 'Action Taken'], true), 422, 'This step can no longer be forwarded.');
         $this->refuseWhenClosed($routing);
 

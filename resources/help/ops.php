@@ -54,7 +54,7 @@ return [
                 'steps' => [
                     'Open the document from For My Action. Your step shows a Your decision box.',
                     'Choose Approve, or the label of your step such as Certify availability of funds or Final approval. Add remarks if useful. The next approver is notified. The last approval completes the proposal and marks its calendar entry as approved.',
-                    'Choose Return for revision if the filer should fix something. Say what to revise.',
+                    'Choose Return for revision if the filer should fix something. Say what to revise. The proposal waits, and nobody can decide it, until the filer resubmits it to you.',
                     'Choose Reject only to stop the proposal for good. You must give a reason, and a prompt asks you to confirm. Rejecting cancels the document and releases its place on the calendar; the filer and co-proponents see your reason.',
                 ],
                 'tip' => 'Where a step goes to everyone with a role, such as Accountant, the first person to decide closes it for the others.',
@@ -67,7 +67,7 @@ return [
                     'Open the proposal. The Calendar of Activities card shows where it sits on the calendar.',
                     'Choose Withdraw proposal and give a reason. The document is cancelled and the calendar goes back to how it was.',
                 ],
-                'tip' => 'Co-proponents cannot withdraw. If a proposal was returned, withdraw it and file a revised one.',
+                'tip' => 'Co-proponents cannot withdraw. If a proposal was returned for revision, fix it and choose Resubmit for approval (main proponent or co-proponent) instead of withdrawing; it goes back to the approver who returned it.',
             ],
             [
                 'id'    => 'configure-approval-steps',
