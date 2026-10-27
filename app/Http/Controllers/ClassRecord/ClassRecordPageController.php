@@ -41,10 +41,11 @@ class ClassRecordPageController extends Controller
             ->orderByDesc('updated_at');
 
         if (! $this->isAdmin()) {
-            $userId = Auth::id();
-            $query->where(function ($q) use ($userId) {
-                $q->where('teacher_id', $userId)
-                    ->orWhereHas('coTeachers', fn ($ctq) => $ctq->where('user_id', $userId));
+            // Own records plus those of any teacher this user currently covers (Access Control → Delegations).
+            $userIds = Auth::user()->actingIds('class_records');
+            $query->where(function ($q) use ($userIds) {
+                $q->whereIn('teacher_id', $userIds)
+                    ->orWhereHas('coTeachers', fn ($ctq) => $ctq->whereIn('user_id', $userIds));
             });
         }
 
@@ -157,6 +158,8 @@ class ClassRecordPageController extends Controller
                 ->orderBy('grade_level')->orderBy('name')
                 ->get(['id', 'name', 'subject_group', 'grade_level']),
             'isAdmin' => $isAdmin,
+            // Teachers this user covers — drives the "Covering for …" teacher column and the create wizard.
+            'coveredTeacherIds' => $isAdmin ? [] : $user->coveredUserIds('class_records'),
             'canManageGradingOptions' => $this->optionScope->canManage($user),
             'filters' => $request->only(['school_year', 'status', 'grade', 'section_id', 'unit', 'search']),
             'currentSchoolYear' => $currentSY ? $currentSY->name : null,
@@ -373,14 +376,21 @@ class ClassRecordPageController extends Controller
         // used by the roster tab's Transfer action.
         $siblings = $classRecord->siblingsQuery()->get(['id', 'subject_name', 'category_label']);
 
+        // Working on this record only because the owner is covered by this user (Access Control → Delegations).
+        $coveringFor = ! $this->isAdmin() && $classRecord->isCoveredBy($user)
+            ? $classRecord->teacher?->name
+            : null;
+        $optionOwner = $coveringFor !== null ? ($classRecord->teacher ?? $user) : $user;
+
         return Inertia::render('ClassRecord/Show', [
             'classRecord' => $classRecord,
             'isAdmin' => $this->isAdmin(),
+            'coveringFor' => $coveringFor,
             'isMonitorView' => $isMonitorView,
             'hasPin' => ! empty($user->signature_pin),
             'panel' => app(\App\Services\ClassRecord\QuarterApprovalService::class)->panel($classRecord, $user),
             'gradingOptions' => $classRecord->subject
-                ? $this->optionScope->selectableForSubject($classRecord->subject, Auth::user())
+                ? $this->optionScope->selectableForSubject($classRecord->subject, $optionOwner)
                 : GradingOption::with('categories')
                     ->whereNull('owner_designation_id')
                     ->where('is_active', true)

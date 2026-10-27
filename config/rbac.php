@@ -50,4 +50,9 @@ return [
     // Role that finally decides a stage when the natural approver is the
     // requester themselves (self-approval is always blocked).
     'escalation_role' => 'OCD',
+
+    // The old "Act as <person>" identity swap (Substitutions page). OFF: covering for someone is now done
+    // with Access Control → Delegations, where the covering person stays themselves (own audit trail, own
+    // PIN and signature). Kept behind a switch only so the code and its history are not lost.
+    'act_as_enabled' => (bool) env('RBAC_ACT_AS_ENABLED', false),
 ];

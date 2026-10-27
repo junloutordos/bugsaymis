@@ -8,6 +8,7 @@ use App\Models\ClassRecord\ClassRecordQuarterApproval as Approval;
 use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
+use App\Services\Rbac\DelegationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -79,10 +80,28 @@ class QuarterApprovalService
         return hash('sha256', json_encode($payload));
     }
 
+    /** The teacher on $record that $user is covering (Access Control → Delegations), if they only cover and don't teach it. */
+    private function coveredTeacher(ClassRecord $record, User $user): ?User
+    {
+        return app(DelegationService::class)->onBehalfOf($user, $record->allTeacherIds(), 'class_records');
+    }
+
+    /** A teacher on the record — or someone currently covering one of them. */
+    private function isTeacherOrCover(ClassRecord $record, User $user): bool
+    {
+        return in_array((int) $user->id, $record->allTeacherIds(), true) || $this->coveredTeacher($record, $user) !== null;
+    }
+
+    /** Signature metadata marking "signed for <covered teacher>" (empty for a teacher signing their own work). */
+    private function behalfMeta(ClassRecord $record, User $user): array
+    {
+        return app(DelegationService::class)->signatureMeta($this->coveredTeacher($record, $user), 'class_records');
+    }
+
     public function submit(ClassRecord $record, int $quarter, User $user, ?string $pin): Approval
     {
         abort_unless($quarter >= 1 && $quarter <= 4, 422, 'Invalid quarter.');
-        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true) || $user->isSuperAdmin(), 403, 'Only a teacher on this record can submit a quarter.');
+        abort_unless($this->isTeacherOrCover($record, $user) || $user->isSuperAdmin(), 403, 'Only a teacher on this record can submit a quarter.');
         abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
         $opens = $this->submitOpensOn($record, $quarter);
@@ -97,7 +116,7 @@ class QuarterApprovalService
             abort_if($missing !== [], 422, 'Character Rating is not complete for Quarter '.$quarter.'. Still pending: '.implode(', ', $missing).'. Open the Character Rating tab and mark it complete before submitting.');
         }
 
-        $this->signatures->assertSigningPin($user, $pin);
+        $this->signatures->assertSigningPin($user, $pin, $this->coveredTeacher($record, $user) !== null);
 
         $approval = DB::transaction(function () use ($record, $quarter, $user) {
             $row = ClassRecordQuarter::firstOrCreate(
@@ -131,7 +150,7 @@ class QuarterApprovalService
             return $approval;
         });
 
-        $this->sign($approval, $user, self::STAGE_TEACHER);
+        $this->sign($approval, $user, self::STAGE_TEACHER, $this->behalfMeta($record, $user));
         $this->syncRecordStatus($record);
         $this->notifier->handoff($approval);
 
@@ -144,7 +163,7 @@ class QuarterApprovalService
      */
     public function coSign(ClassRecord $record, int $quarter, User $user, ?string $pin): Approval
     {
-        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true), 403, 'Only a teacher on this record can co-sign.');
+        abort_unless($this->isTeacherOrCover($record, $user), 403, 'Only a teacher on this record can co-sign.');
         abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
         $sub = $this->latestSubmission($record, $quarter);
@@ -155,9 +174,13 @@ class QuarterApprovalService
             "Quarter {$quarter} has no submission to co-sign.",
         );
         abort_if($this->hasTeacherSigned($sub, $user), 422, 'You have already signed this submission.');
+        $covered = $this->coveredTeacher($record, $user);
+        if ($covered && $this->hasTeacherSigned($sub, $covered)) {
+            abort(422, "{$covered->name} has already signed this submission.");
+        }
 
-        $this->signatures->assertSigningPin($user, $pin);
-        $this->sign($sub, $user, self::STAGE_COSIGN);
+        $this->signatures->assertSigningPin($user, $pin, $covered !== null);
+        $this->sign($sub, $user, self::STAGE_COSIGN, $this->behalfMeta($record, $user));
 
         return $sub;
     }
@@ -204,7 +227,7 @@ class QuarterApprovalService
     public function actingStage(Approval $a, User $user): ?string
     {
         $super = $user->isSuperAdmin();
-        if (! $super && in_array((int) $user->id, $a->classRecord->allTeacherIds(), true)) {
+        if (! $super && $this->isTeacherOrCover($a->classRecord, $user)) {
             return null;
         }
         $stage = match ($a->status) {
@@ -335,7 +358,7 @@ class QuarterApprovalService
 
     public function requestUnlock(ClassRecord $record, int $quarter, User $user, string $reason, ?string $pin): Approval
     {
-        abort_unless(in_array((int) $user->id, $record->allTeacherIds(), true) || $user->isSuperAdmin(), 403, 'Only a teacher on this record can request an unlock.');
+        abort_unless($this->isTeacherOrCover($record, $user) || $user->isSuperAdmin(), 403, 'Only a teacher on this record can request an unlock.');
         abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
         abort_if(trim($reason) === '', 422, 'Please give the reason for unlocking.');
 
@@ -343,7 +366,7 @@ class QuarterApprovalService
         abort_unless($latest && $latest->status === Approval::STATUS_APPROVED, 422, 'Only an approved quarter can be unlocked.');
         abort_if(Approval::where('class_record_id', $record->id)->where('quarter', $quarter)->open()->exists(), 422, 'An approval is already open for this quarter.');
 
-        $this->signatures->assertSigningPin($user, $pin);
+        $this->signatures->assertSigningPin($user, $pin, $this->coveredTeacher($record, $user) !== null);
 
         $route = $this->resolveRoute($record);
         $row = Approval::create([
@@ -362,7 +385,7 @@ class QuarterApprovalService
             'content_hash' => $this->contentHash($record, $quarter),
         ]);
 
-        $this->sign($row, $user, self::STAGE_TEACHER);
+        $this->sign($row, $user, self::STAGE_TEACHER, $this->behalfMeta($record, $user));
         $this->notifier->handoff($row);
 
         return $row;
@@ -554,7 +577,8 @@ class QuarterApprovalService
     /** Everything the record page needs about the four quarters, for the viewer. */
     public function panel(ClassRecord $record, User $user): array
     {
-        $isTeacher = in_array((int) $user->id, $record->allTeacherIds(), true) || $user->isSuperAdmin();
+        $isTeacher = $this->isTeacherOrCover($record, $user) || $user->isSuperAdmin();
+        $coveredTeacher = $this->coveredTeacher($record, $user);
         $quarters = ClassRecordQuarter::where('class_record_id', $record->id)->get()->keyBy('quarter');
         $rows = Approval::where('class_record_id', $record->id)
             ->with(['classRecord', 'requestedBy', 'auhUser', 'acidaaUser', 'auhBy', 'acidaaBy', 'cidBy'])
@@ -621,6 +645,8 @@ class QuarterApprovalService
         return [
             'has_pin' => ! empty($user->signature_pin),
             'signature_uri' => $this->signatures->getSignatureDataUri($user),
+            // Set when the viewer works on this record only as a cover: signing needs THEIR OWN PIN, shown "for" this teacher.
+            'signing_for' => $coveredTeacher?->name,
             'quarters' => $out,
         ];
     }
@@ -634,12 +660,15 @@ class QuarterApprovalService
         if (! $record->relationLoaded('coTeachers')) {
             $record->load('coTeachers');
         }
-        if ($record->coTeachers->isEmpty() || ! in_array((int) $user->id, $record->allTeacherIds(), true)) {
+        if ($record->coTeachers->isEmpty() || ! $this->isTeacherOrCover($record, $user)) {
             return false;
         }
 
+        // Nobody has signed for me yet — and, when covering a teacher, that teacher hasn't signed either.
+        $signerIds = array_filter([(int) $user->id, (int) $this->coveredTeacher($record, $user)?->id]);
+
         return ! $sigs->get($sub->id, collect())->contains(
-            fn ($s) => (int) $s->signer_id === (int) $user->id
+            fn ($s) => in_array((int) $s->signer_id, $signerIds, true)
                 && in_array($s->metadata['stage'] ?? null, [self::STAGE_TEACHER, self::STAGE_COSIGN], true)
         );
     }

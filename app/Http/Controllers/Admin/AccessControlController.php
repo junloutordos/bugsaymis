@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AccessDelegation;
 use App\Models\AuditLog;
 use App\Models\Permission;
 use App\Models\Role;
@@ -23,7 +24,7 @@ use Inertia\Response;
  */
 class AccessControlController extends Controller
 {
-    private const TABS = ['users', 'roles', 'matrix', 'simulator', 'audit'];
+    private const TABS = ['users', 'roles', 'matrix', 'delegations', 'simulator', 'audit'];
 
     public function index(Request $request): Response
     {
@@ -37,8 +38,11 @@ class AccessControlController extends Controller
                 'permissions' => Permission::count(),
                 'noRole'      => User::employees()->where('status', '<>', 'inactive')->doesntHave('roles')->count(),
                 'admins'      => User::whereHas('roles', fn ($q) => $q->where('name', 'Administrator'))->where('status', '<>', 'inactive')->count(),
+                'delegations' => AccessDelegation::inForce()->count(),
             ],
             'selfService' => array_values((array) config('rbac.self_service', [])),
+            'canDelegate' => (bool) $request->user()->isSuperAdmin(),
+            'delegationModules' => collect(AccessDelegation::MODULES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()->all(),
         ]);
     }
 
@@ -171,7 +175,32 @@ class AccessControlController extends Controller
             'roles'        => $user->roles->pluck('name')->sort()->values()->all(),
             'grantable_by' => $grantableBy,
             'known'        => $known,
+            'delegations'  => $this->delegationsFor($user),
         ]);
+    }
+
+    /**
+     * Delegations in force for $user — who they cover and who covers them. These are
+     * DATA scope (whose records they may work on), not permissions, so they never change
+     * `allowed`; the simulator shows them alongside so the picture is complete.
+     *
+     * @return array{covers: array<int,array<string,mixed>>, covered_by: array<int,array<string,mixed>>}
+     */
+    private function delegationsFor(User $user): array
+    {
+        $shape = fn (AccessDelegation $d, string $other) => [
+            'id'      => $d->id,
+            'person'  => $d->{$other}?->name,
+            'modules' => collect((array) $d->modules)->map(fn ($m) => AccessDelegation::MODULES[$m] ?? $m)->values()->all(),
+            'ends_on' => $d->ends_on?->toDateString(),
+        ];
+
+        return [
+            'covers' => AccessDelegation::inForce()->where('delegate_id', $user->id)->with('delegator:id,name')->get()
+                ->map(fn ($d) => $shape($d, 'delegator'))->values()->all(),
+            'covered_by' => AccessDelegation::inForce()->where('delegator_id', $user->id)->with('delegate:id,name')->get()
+                ->map(fn ($d) => $shape($d, 'delegate'))->values()->all(),
+        ];
     }
 
     /**

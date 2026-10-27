@@ -238,6 +238,11 @@ class ClassRecordFooterBuilder
     private function row(string $key, string $label, string $position, ?DigitalSignature $sig, ?User $fallback, array $dates): array
     {
         $person = $sig?->signer ?? $fallback;
+        // Signed by someone covering the teacher (Access Control → Delegations): the signer prints, marked "for <teacher>".
+        $forName = $sig?->metadata['on_behalf_of_name'] ?? null;
+        if ($forName) {
+            $position .= ' — for '.$forName;
+        }
 
         return [
             'key' => $key,

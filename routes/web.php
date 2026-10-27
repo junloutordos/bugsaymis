@@ -1495,6 +1495,10 @@ Route::middleware(['auth', 'permission:roles.assign'])
         Route::put('/matrix',                                  [\App\Http\Controllers\Admin\AccessControlController::class, 'saveMatrix'])->name('matrix.save');
         Route::post('/simulate',                               [\App\Http\Controllers\Admin\AccessControlController::class, 'simulate'])->name('simulate');
         Route::get('/audit',                                   [\App\Http\Controllers\Admin\AccessControlController::class, 'audit'])->name('audit');
+        // Delegations ("Delegate D covers Delegator T's work") — create/end are Administrator-only (checked in the controller).
+        Route::get('/delegations',                             [\App\Http\Controllers\Admin\DelegationController::class, 'index'])->name('delegations.index');
+        Route::post('/delegations',                            [\App\Http\Controllers\Admin\DelegationController::class, 'store'])->name('delegations.store');
+        Route::post('/delegations/{delegation}/end',           [\App\Http\Controllers\Admin\DelegationController::class, 'end'])->name('delegations.end');
         Route::post('/roles-preview',                          [\App\Http\Controllers\Admin\UserRoleController::class, 'preview'])->name('roles.preview');
     });
 // ─────────────────────────────────────────────────────────────────────────────

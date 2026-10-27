@@ -84,6 +84,10 @@ function actAs(substitution) {
       </div>
 
       <div v-else class="space-y-3">
+        <p class="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800 ring-1 ring-indigo-100">
+          Covering for a colleague's class records, WAT or homeroom attendance? An Administrator sets that up in
+          <strong>Access Control → Delegations</strong>. You keep your own account and sign with your own PIN.
+        </p>
         <div v-if="!mySubstitutions.length" class="text-sm text-slate-400 py-8 text-center">You are not covering for anyone.</div>
         <div v-for="s in mySubstitutions" :key="s.id" class="rounded-xl ring-1 ring-slate-200/70 bg-white p-4 flex items-center justify-between gap-4 shadow-sm">
           <div>

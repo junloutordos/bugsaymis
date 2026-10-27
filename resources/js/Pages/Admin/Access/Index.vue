@@ -8,21 +8,25 @@ import RolesTab from '@/Components/Access/RolesTab.vue'
 import MatrixTab from '@/Components/Access/MatrixTab.vue'
 import SimulatorTab from '@/Components/Access/SimulatorTab.vue'
 import AuditTab from '@/Components/Access/AuditTab.vue'
+import DelegationsTab from '@/Components/Access/DelegationsTab.vue'
 import {
   UsersIcon, ShieldCheckIcon, TableCellsIcon, BeakerIcon, ClockIcon, KeyIcon,
-  UserGroupIcon, ExclamationTriangleIcon, StarIcon,
+  UserGroupIcon, ExclamationTriangleIcon, StarIcon, ArrowsRightLeftIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   tab:         { type: String, default: 'users' },
   stats:       { type: Object, required: true },
   selfService: { type: Array, default: () => [] },
+  canDelegate: { type: Boolean, default: false },
+  delegationModules: { type: Array, default: () => [] },
 })
 
 const TABS = [
   { key: 'users',     label: 'People',          icon: UsersIcon },
   { key: 'roles',     label: 'Roles',           icon: ShieldCheckIcon },
   { key: 'matrix',    label: 'Roles × Permissions', icon: TableCellsIcon },
+  { key: 'delegations', label: 'Delegations',   icon: ArrowsRightLeftIcon },
   { key: 'simulator', label: 'Simulator',       icon: BeakerIcon },
   { key: 'audit',     label: 'Audit',           icon: ClockIcon },
 ]
@@ -54,6 +58,7 @@ const tiles = computed(() => [
   { label: 'Roles', value: stats.value.roles, icon: ShieldCheckIcon, tone: 'indigo' },
   { label: 'Permissions', value: stats.value.permissions, icon: KeyIcon, tone: 'indigo' },
   { label: 'Administrators', value: stats.value.admins, icon: StarIcon, tone: 'rose' },
+  { label: 'Active delegations', value: stats.value.delegations ?? 0, icon: ArrowsRightLeftIcon, tone: 'indigo', hint: 'People currently covering someone else\'s work' },
   { label: 'Without any role', value: stats.value.noRole, icon: ExclamationTriangleIcon, tone: stats.value.noRole ? 'amber' : 'emerald', hint: 'Can still file their own requests' },
 ])
 const tone = {
@@ -74,7 +79,7 @@ const tone = {
     </AppPageHeader>
 
     <!-- Headline numbers -->
-    <dl class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <dl class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
       <div v-for="t in tiles" :key="t.label" class="flex items-center gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" :title="t.hint">
         <span :class="['flex h-10 w-10 shrink-0 items-center justify-center rounded-lg', tone[t.tone]]"><component :is="t.icon" class="h-5 w-5" aria-hidden="true" /></span>
         <div class="min-w-0">
@@ -105,6 +110,9 @@ const tone = {
     </section>
     <section v-if="visited.has('matrix')" v-show="active === 'matrix'" id="panel-matrix" role="tabpanel" aria-labelledby="tab-matrix">
       <MatrixTab :focus-role-id="focusRoleId" @clear-focus="focusRoleId = null" @changed="refreshStats" />
+    </section>
+    <section v-if="visited.has('delegations')" v-show="active === 'delegations'" id="panel-delegations" role="tabpanel" aria-labelledby="tab-delegations">
+      <DelegationsTab :modules="delegationModules" :can-delegate="canDelegate" @changed="refreshStats" />
     </section>
     <section v-if="visited.has('simulator')" v-show="active === 'simulator'" id="panel-simulator" role="tabpanel" aria-labelledby="tab-simulator">
       <SimulatorTab />

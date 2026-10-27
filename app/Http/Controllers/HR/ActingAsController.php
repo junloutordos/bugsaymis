@@ -14,6 +14,12 @@ class ActingAsController extends Controller
 
     public function start(Request $request, Substitution $substitution)
     {
+        abort_unless(
+            config('rbac.act_as_enabled'),
+            403,
+            'Switching into another account has been retired. Ask an Administrator to set up a delegation in Access Control instead — you keep your own account and sign with your own PIN.',
+        );
+
         $this->actingAs->start($substitution, Auth::user(), $request);
 
         return redirect()->route('dashboard')->with('success', "Now acting as {$substitution->originalUser->name}.");

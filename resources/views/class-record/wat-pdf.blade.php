@@ -61,7 +61,7 @@
             ])
           </div>
           <div class="wat-signatory-name"><b>{{ $sig['name'] ?? $fallbackName }}</b></div>
-          <div class="wat-signatory-position">{{ $position }}</div>
+          <div class="wat-signatory-position">{{ $position }}@if(! empty($sig['on_behalf_of_name'])) — for {{ $sig['on_behalf_of_name'] }}@endif</div>
         </td>
       @endforeach
     </tr>

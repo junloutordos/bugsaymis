@@ -228,20 +228,37 @@ class ClassRecord extends Model
      * subject's leaves/attendance on a shared record (e.g. the PE teacher may
      * only edit PE); omit it for record-wide actions (roster, submit,
      * archive) that any of the record's teachers may perform.
+     *
+     * A user who currently covers one of those teachers (Access Control →
+     * Delegations) passes too. $module names the delegation scope that must
+     * include it — 'class_records' for everything except ILA, which passes 'ila'.
      */
-    public function canEdit(User $user, ?int $subjectId = null): bool
+    public function canEdit(User $user, ?int $subjectId = null, string $module = 'class_records'): bool
     {
         if ($user->hasPermission('class-records.admin')) {
             return true;
         }
 
-        return in_array((int) $user->id, $this->teacherIdsFor($subjectId), true);
+        $teacherIds = $this->teacherIdsFor($subjectId);
+
+        if (in_array((int) $user->id, $teacherIds, true)) {
+            return true;
+        }
+
+        return array_intersect($user->coveredUserIds($module), $teacherIds) !== [];
     }
 
     /** Read-only access follows the same teacher set as canEdit(), subject-agnostic. */
-    public function canView(User $user): bool
+    public function canView(User $user, string $module = 'class_records'): bool
     {
-        return $this->canEdit($user);
+        return $this->canEdit($user, null, $module);
+    }
+
+    /** True when $user may work on this record ONLY because they cover its teacher (not their own, not admin). */
+    public function isCoveredBy(User $user, string $module = 'class_records'): bool
+    {
+        return ! in_array((int) $user->id, $this->allTeacherIds(), true)
+            && array_intersect($user->coveredUserIds($module), $this->allTeacherIds()) !== [];
     }
 
     /**

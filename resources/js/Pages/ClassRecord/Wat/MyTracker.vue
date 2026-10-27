@@ -12,12 +12,18 @@ const props = defineProps({
   weekStart:   { type: String, required: true },
   tracker:     { type: Object, default: null },
   schoolYear:  { type: Object, default: null },
+  teacherId:   { type: Number, default: null },
+  // Teachers this user currently covers (Access Control → Delegations)
+  coveredTeachers: { type: Array, default: () => [] },
 })
 
 const selectedWeek = ref(props.weekStart)
+const selectedTeacher = ref(props.teacherId)
 
 function reload() {
-  router.get(route('class-records.wat.my-tracker'), { week: selectedWeek.value }, { preserveScroll: true, preserveState: true })
+  const params = { week: selectedWeek.value }
+  if (props.coveredTeachers.length && selectedTeacher.value) params.teacher = selectedTeacher.value
+  router.get(route('class-records.wat.my-tracker'), params, { preserveScroll: true, preserveState: true })
 }
 
 function shiftWeek(deltaDays) {
@@ -69,6 +75,14 @@ function remainingColor(remaining) {
 
       <!-- Controls -->
       <div class="bg-white rounded-xl border border-slate-100 p-4 flex flex-wrap items-end gap-3">
+        <div v-if="coveredTeachers.length">
+          <label for="wat-teacher" class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Teacher</label>
+          <select id="wat-teacher" v-model.number="selectedTeacher" @change="reload"
+            class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option :value="$page.props.auth?.user?.id">Me</option>
+            <option v-for="t in coveredTeachers" :key="t.id" :value="t.id">Covering: {{ t.name }}</option>
+          </select>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Week of</label>
           <div class="flex items-center gap-1">

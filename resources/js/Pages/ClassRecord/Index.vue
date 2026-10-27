@@ -78,13 +78,13 @@
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="!rows.length" :skeleton-cols="isAdmin ? 8 : 7">
+      <AppTable :is-empty="!rows.length" :skeleton-cols="showTeacher ? 8 : 7">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Year Level &amp; Section</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">School Year</th>
-            <th v-if="isAdmin" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+            <th v-if="showTeacher" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Grading Option</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th data-help="cr-quarters" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Quarters</th>
@@ -98,7 +98,10 @@
           <td class="px-4 py-3 font-medium text-slate-800">{{ r.display_name }}</td>
           <td class="px-4 py-3 text-slate-600">{{ r.year_level_section }}</td>
           <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ r.school_year }}</td>
-          <td v-if="isAdmin" class="px-4 py-3 text-slate-600">{{ r.teacher?.name ?? '—' }}</td>
+          <td v-if="showTeacher" class="px-4 py-3 text-slate-600">
+            {{ r.teacher?.name ?? '—' }}
+            <span v-if="coveredTeacherIds.includes(r.teacher_id)" class="ml-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">Covering</span>
+          </td>
           <td class="px-4 py-3 text-slate-600 text-xs">{{ r.grading_option?.name ?? '—' }}</td>
           <td class="px-4 py-3">
             <AppBadge :color="r.progress?.tone ?? statusBadge(r.status)">{{ r.progress?.label ?? r.status }}</AppBadge>
@@ -135,7 +138,7 @@
               <div class="min-w-0">
                 <p class="font-medium text-slate-800 truncate">{{ r.display_name }}</p>
                 <p class="text-xs text-slate-500 mt-0.5">{{ r.year_level_section }} &middot; {{ r.school_year }}</p>
-                <p v-if="isAdmin" class="text-xs text-slate-400 mt-0.5">{{ r.teacher?.name ?? '—' }}</p>
+                <p v-if="showTeacher" class="text-xs text-slate-400 mt-0.5">{{ r.teacher?.name ?? '—' }}</p>
               </div>
               <div class="text-right">
                 <AppBadge :color="r.progress?.tone ?? statusBadge(r.status)">{{ r.progress?.label ?? r.status }}</AppBadge>
@@ -185,7 +188,7 @@
       size="lg" body-class="px-6 py-4" @close="showModal = false">
 
       <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">
-        {{ isAdmin ? 'Step 1 — Select teaching assignment(s)' : 'Select your teaching assignment(s)' }}
+        {{ showTeacher ? 'Step 1 — Select teaching assignment(s)' : 'Select your teaching assignment(s)' }}
       </p>
       <p class="text-xs text-slate-400 mb-3">
         Select one or more subjects — a class record will be created for each once you choose a grading option.
@@ -230,7 +233,7 @@
                 <p class="font-medium text-sm text-slate-800 truncate">{{ la.subject_name }}</p>
                 <p class="text-xs text-slate-500 mt-0.5">
                   {{ la.scope_label }}
-                  <span v-if="isAdmin && la.teacher_name" class="ml-1 text-slate-400">· {{ la.teacher_name }}</span>
+                  <span v-if="showTeacher && la.teacher_name" class="ml-1 text-slate-400">· {{ la.teacher_name }}</span>
                 </p>
               </div>
             </div>
@@ -281,7 +284,7 @@
             <div class="flex items-center justify-between gap-2">
               <p class="text-indigo-700 text-xs">
                 <span class="font-medium">{{ la.subject_name }}</span> — {{ la.scope_label }}
-                <span v-if="isAdmin && la.teacher_name" class="text-indigo-500"> · {{ la.teacher_name }}</span>
+                <span v-if="showTeacher && la.teacher_name" class="text-indigo-500"> · {{ la.teacher_name }}</span>
               </p>
               <button type="button" @click="pickLoad(la)" class="text-indigo-400 hover:text-indigo-600 shrink-0">
                 <XMarkIcon class="h-3.5 w-3.5" />
@@ -571,6 +574,8 @@ const props = defineProps({
   gradingOptionUnits:    { type: Array, default: () => [] },
   sharedGroupSubjects:   { type: Array, default: () => [] },
   isAdmin:           { type: Boolean, default: false },
+  // Teachers this user currently covers (Access Control → Delegations) — their records are listed too.
+  coveredTeacherIds: { type: Array, default: () => [] },
   canManageGradingOptions: { type: Boolean, default: false },
   currentSchoolYear: { type: String, default: null },
   filters:           { type: Object, default: () => ({}) },
@@ -805,8 +810,8 @@ async function handleCreate() {
           section_id: la.section_id,
           category_label: la.category_label?.trim() || null,
         }
-        // Admins creating on behalf of another teacher
-        if (props.isAdmin && la.teacher_id) {
+        // Admins — and delegates, for a teacher they cover — creating on behalf of another teacher
+        if ((props.isAdmin || props.coveredTeacherIds.includes(la.teacher_id)) && la.teacher_id) {
           item.teacher_id = la.teacher_id
         }
         return item
@@ -857,6 +862,8 @@ const attemptedSave     = ref(false)  // true once a save was tried — drives r
 
 // Admins choose any unit (or campus-wide); an AUH managing more than one unit
 // picks among their own; an AUH with exactly one unit gets it auto-assigned.
+// Show whose record each row is when the list can contain more than the viewer's own.
+const showTeacher = computed(() => props.isAdmin || props.coveredTeacherIds.length > 0)
 const showUnitPicker = computed(() => props.isAdmin || props.gradingOptionUnits.length > 1)
 
 /** Build the nested editor model (parents with children) from flat categories. */

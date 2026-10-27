@@ -14,6 +14,12 @@ class ActingAsInertiaPropTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['rbac.act_as_enabled' => true]);   // the identity swap is retired by default (see config/rbac.php)
+    }
+
     public function test_acting_as_prop_is_null_normally(): void
     {
         $user = User::factory()->create();

@@ -58,7 +58,7 @@ class WeeklyAssessmentTrackerController extends Controller
         $term = $this->currentAcademicTerm($sy);
 
         $canReview = $this->canReview($user, $sy->id);
-        $isCoordinator = $this->advisoryScope->sectionIds($user, $term->id) !== [];
+        $isCoordinator = $this->advisoryScope->sectionIds($user, $term->id, 'wat') !== [];
         $isTeacher = $this->teachingSectionIds($user, $sy->id) !== [];
         abort_unless($isCoordinator || $canReview || $isTeacher, 403);
 
@@ -141,16 +141,25 @@ class WeeklyAssessmentTrackerController extends Controller
         $weekStart = Carbon::parse($request->query('week', now()->toDateString()))
             ->startOfWeek(Carbon::MONDAY)->toDateString();
 
+        // A delegate may open the tracker of a teacher they currently cover (Access Control → Delegations).
+        $covered = $user->coveredUserIds('wat');
+        $teacherId = (int) $request->query('teacher', $user->id);
+        abort_unless($teacherId === (int) $user->id || in_array($teacherId, $covered, true), 403, 'You do not cover that teacher.');
+
         $hasRecords = ClassRecord::where('school_year_id', $sy->id)
             ->where('status', '<>', 'archived')
-            ->where(fn ($q) => $q->where('teacher_id', $user->id)
-                ->orWhereHas('coTeachers', fn ($ct) => $ct->where('user_id', $user->id)))
+            ->where(fn ($q) => $q->where('teacher_id', $teacherId)
+                ->orWhereHas('coTeachers', fn ($ct) => $ct->where('user_id', $teacherId)))
             ->exists();
 
         return Inertia::render('ClassRecord/Wat/MyTracker', [
             'weekStart' => $weekStart,
-            'tracker' => $hasRecords ? WatRuleService::facultyWeekData($user->id, $sy->id, $weekStart) : null,
+            'tracker' => $hasRecords ? WatRuleService::facultyWeekData($teacherId, $sy->id, $weekStart) : null,
             'schoolYear' => $sy->only(['id', 'name']),
+            'teacherId' => $teacherId,
+            'coveredTeachers' => $covered
+                ? User::whereIn('id', $covered)->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()
+                : [],
         ]);
     }
 
@@ -177,7 +186,7 @@ class WeeklyAssessmentTrackerController extends Controller
         // subject teachers can view the WAT but not generate or sign the
         // consolidated print form for a section they merely teach in.
         $canReview = $this->canReview($user, $sy->id);
-        $isCoordinator = $this->advisoryScope->sectionIds($user, $term->id) !== [];
+        $isCoordinator = $this->advisoryScope->sectionIds($user, $term->id, 'wat') !== [];
         abort_unless($isCoordinator || $canReview, 403);
 
         $sectionId = (int) $request->query('section');
@@ -407,7 +416,8 @@ class WeeklyAssessmentTrackerController extends Controller
         $mine = $this->unreviewedSectionsOf($user, $sy, $term, $weekStart);
         abort_if($mine->isEmpty(), 422, 'You have no sections left to review for this week.');
 
-        $this->signatures->assertSigningPin($user, $validated['pin'] ?? null);
+        // A user who only covers the coordinator (Access Control → Delegations) must sign with their OWN PIN.
+        $this->signatures->assertSigningPin($user, $validated['pin'] ?? null, ! empty($user->coveredUserIds('wat')));
 
         $done = 0;
         $skipped = [];
@@ -500,7 +510,7 @@ class WeeklyAssessmentTrackerController extends Controller
 
         if (! $canReview) {
             $scopedSectionIds = $isCoordinator
-                ? $this->advisoryScope->sectionIds($user, $academicTermId)
+                ? $this->advisoryScope->sectionIds($user, $academicTermId, 'wat')
                 : $this->teachingSectionIds($user, $schoolYearId);
             $sections = $sections->filter(fn ($s) => in_array((int) $s->id, $scopedSectionIds, true));
         }
@@ -524,7 +534,7 @@ class WeeklyAssessmentTrackerController extends Controller
      */
     private function teachingSectionIds(User $user, int $schoolYearId): array
     {
-        return LoadAssignment::where('user_id', $user->id)
+        return LoadAssignment::whereIn('user_id', $user->actingIds('wat'))
             ->where('school_year_id', $schoolYearId)
             ->where('assignment_type', 'teaching')
             ->whereNotNull('section_id')
@@ -545,7 +555,8 @@ class WeeklyAssessmentTrackerController extends Controller
     {
         $sections = $this->accessibleSections($user, $sy->id, $term->id, $this->canReview($user, $sy->id), true);
         $coordinators = $this->advisoryScope->adviserUserIdsBySection($term->id, $sections->pluck('id'));
-        $mine = $sections->filter(fn ($s) => (int) $coordinators->get($s['id']) === (int) $user->id)->values();
+        $actingIds = $user->actingIds('wat');
+        $mine = $sections->filter(fn ($s) => in_array((int) $coordinators->get($s['id']), $actingIds, true))->values();
 
         $locked = WatReview::where('school_year_id', $sy->id)->where('week_start', $weekStart)
             ->whereIn('section_id', $mine->pluck('id'))->whereIn('status', WatReview::LOCKED_STATUSES)

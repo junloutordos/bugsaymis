@@ -33,16 +33,17 @@ class ClassRecordCharacterRatingController extends Controller
         $user = $request->user();
         abort_unless($this->canView($request, $classRecord), 403);
         $quarter = $this->quarter($classRecord, $q);
-        $isRater = $this->isRater($request, $classRecord);
+        $raterId = $this->raterId($request, $classRecord);
+        $isRater = $raterId !== null;
         $students = $this->ratings->students($quarter);
-        $submission = $isRater ? $this->ratings->submission($quarter, (int) $user->id) : null;
+        $submission = $isRater ? $this->ratings->submission($quarter, $raterId) : null;
 
         return response()->json([
             'traits' => BehaviorDocuments::TRAITS,
             'students' => $students->map(fn ($s) => [
                 'id' => $s->id, 'name' => $s->full_name, 'sex' => $s->sex,
             ])->values(),
-            'mine' => $isRater ? (object) $this->ratings->mine($quarter, (int) $user->id) : (object) [],
+            'mine' => $isRater ? (object) $this->ratings->mine($quarter, $raterId) : (object) [],
             'is_rater' => $isRater,
             'status' => $submission?->status ?? ($isRater ? 'draft' : null),
             'completed_at' => $submission?->completed_at?->toIso8601String(),
@@ -61,7 +62,7 @@ class ClassRecordCharacterRatingController extends Controller
             'ratings.*' => ['nullable', Rule::in(Rating::SCALE)],
         ]);
 
-        $row = $this->ratings->save($quarter, (int) $request->user()->id, (int) $data['class_record_student_id'], $data['ratings']);
+        $row = $this->ratings->save($quarter, $this->raterId($request, $classRecord), (int) $data['class_record_student_id'], $data['ratings']);
 
         return response()->json(['ok' => true, 'ratings' => $row, ...$this->progress($classRecord, $quarter, $request)]);
     }
@@ -77,16 +78,16 @@ class ClassRecordCharacterRatingController extends Controller
             'student_ids.*' => ['integer'],
         ]);
 
-        $n = $this->ratings->fill($quarter, (int) $request->user()->id, $data['rating'], $request->boolean('only_blank', true), $data['student_ids'] ?? null);
+        $n = $this->ratings->fill($quarter, $this->raterId($request, $classRecord), $data['rating'], $request->boolean('only_blank', true), $data['student_ids'] ?? null);
 
-        return response()->json(['ok' => true, 'count' => $n, 'mine' => (object) $this->ratings->mine($quarter, (int) $request->user()->id), ...$this->progress($classRecord, $quarter, $request)]);
+        return response()->json(['ok' => true, 'count' => $n, 'mine' => (object) $this->ratings->mine($quarter, $this->raterId($request, $classRecord)), ...$this->progress($classRecord, $quarter, $request)]);
     }
 
     // POST …/character-rating/complete
     public function complete(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
         $quarter = $this->writableQuarter($request, $classRecord, $q);
-        $sub = $this->ratings->complete($quarter, (int) $request->user()->id);
+        $sub = $this->ratings->complete($quarter, $this->raterId($request, $classRecord));
 
         return response()->json(['ok' => true, 'status' => $sub->status, ...$this->progress($classRecord, $quarter, $request)]);
     }
@@ -95,7 +96,7 @@ class ClassRecordCharacterRatingController extends Controller
     public function reopen(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
         $quarter = $this->writableQuarter($request, $classRecord, $q);
-        $this->ratings->reopen($quarter, (int) $request->user()->id);
+        $this->ratings->reopen($quarter, $this->raterId($request, $classRecord));
 
         return response()->json(['ok' => true, 'status' => 'draft', ...$this->progress($classRecord, $quarter, $request)]);
     }
@@ -116,16 +117,29 @@ class ClassRecordCharacterRatingController extends Controller
 
     private function writableQuarter(Request $request, ClassRecord $record, int $q): ClassRecordQuarter
     {
-        abort_unless($this->isRater($request, $record), 403, 'Only a teacher on this class record can enter character ratings.');
+        abort_unless($this->raterId($request, $record) !== null, 403, 'Only a teacher on this class record can enter character ratings.');
         abort_unless($record->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
         abort_if($record->isArchived(), 403, 'This class record is archived.');
 
         return $this->quarter($record, $q);
     }
 
-    private function isRater(Request $request, ClassRecord $record): bool
+    /**
+     * The rater column this user fills in on the record: their own, or — when they only cover the
+     * record's teacher (Access Control → Delegations) — that teacher's. Null = not a rater.
+     */
+    private function raterId(Request $request, ClassRecord $record): ?int
     {
-        return in_array((int) $request->user()->id, $record->allTeacherIds(), true);
+        $user = $request->user();
+        $teacherIds = $record->allTeacherIds();
+
+        if (in_array((int) $user->id, $teacherIds, true)) {
+            return (int) $user->id;
+        }
+
+        $covered = array_values(array_intersect($user->coveredUserIds('class_records'), $teacherIds));
+
+        return $covered[0] ?? null;
     }
 
     private function canView(Request $request, ClassRecord $record): bool
@@ -134,6 +148,6 @@ class ClassRecordCharacterRatingController extends Controller
 
         return $record->canView($user)
             || $this->monitorScope->canView($user, $record)
-            || $this->advisoryScope->coordinatesSection($user, $record->school_year_id, $record->section_id);
+            || $this->advisoryScope->coordinatesSection($user, $record->school_year_id, $record->section_id, 'wat');
     }
 }

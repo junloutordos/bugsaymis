@@ -105,6 +105,12 @@ async function run() {
           <div v-if="result.grantable_by.length" class="rounded-lg bg-white/80 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
             To allow this, assign one of: <strong>{{ result.grantable_by.join(', ') }}</strong>.
           </div>
+          <div v-if="result.delegations && (result.delegations.covers.length || result.delegations.covered_by.length)" class="rounded-lg bg-white/80 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
+            <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Delegations in force</p>
+            <p v-for="d in result.delegations.covers" :key="`c${d.id}`">Covers <strong>{{ d.person }}</strong> — {{ d.modules.join(', ') }}<span v-if="d.ends_on"> (until {{ d.ends_on }})</span></p>
+            <p v-for="d in result.delegations.covered_by" :key="`b${d.id}`">Covered by <strong>{{ d.person }}</strong> — {{ d.modules.join(', ') }}<span v-if="d.ends_on"> (until {{ d.ends_on }})</span></p>
+            <p class="mt-1 text-xs text-slate-500">Delegations give access to someone's records, not extra permissions, so they don't change the answer above.</p>
+          </div>
         </div>
       </div>
     </div>
