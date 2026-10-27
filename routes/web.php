@@ -1023,6 +1023,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::get('/{document}',                   [\App\Http\Controllers\DocumentTrackingController::class, 'show'])->name('show');
         Route::put('/{document}',                   [\App\Http\Controllers\DocumentTrackingController::class, 'update'])->name('update');
         Route::post('/{document}/complete',          [\App\Http\Controllers\DocumentTrackingController::class, 'complete'])->name('complete');
+        Route::post('/{document}/withdraw',          [\App\Http\Controllers\DocumentTrackingController::class, 'withdraw'])->name('withdraw');
         Route::post('/{document}/annotate',          [\App\Http\Controllers\DocumentTrackingController::class, 'annotate'])->name('annotate');
         Route::get('/{document}/scan/{attachment}',  [\App\Http\Controllers\DocumentTrackingController::class, 'viewScan'])->name('scan');
         Route::get('/{document}/routing-slip',       [\App\Http\Controllers\DocumentTrackingController::class, 'routingSlipPdf'])->name('routing-slip.pdf');

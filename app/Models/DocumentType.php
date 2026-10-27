@@ -17,10 +17,12 @@ class DocumentType extends Model
         'is_active',
         'routing_type',
         'applicable_to',
+        'requires_calendar',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'requires_calendar' => 'boolean',
     ];
 
     public function documents()

@@ -28,6 +28,8 @@ class Document extends Model
         'created_by',
         'current_holder_id',
         'overall_status',
+        'calendar_activity_id',
+        'calendar_proposal_id',
     ];
 
     protected $casts = [

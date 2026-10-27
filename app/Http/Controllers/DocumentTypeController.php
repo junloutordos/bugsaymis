@@ -23,6 +23,7 @@ class DocumentTypeController extends Controller
                 'routing_type'    => $t->routing_type,
                 'applicable_to'   => $t->applicable_to,
                 'is_active'       => $t->is_active,
+                'requires_calendar' => (bool) $t->requires_calendar,
                 'routing_steps'   => $t->routingSteps->map(fn($s) => [
                     'id'               => $s->id,
                     'step_order'       => $s->step_order,
@@ -55,6 +56,7 @@ class DocumentTypeController extends Controller
             'routing_type'   => 'required|in:sequential,parallel,manual',
             'applicable_to'  => 'required|in:internal,external,both',
             'is_active'      => 'boolean',
+            'requires_calendar' => 'boolean',
         ]);
 
         $type = DocumentType::create($data);
@@ -72,6 +74,7 @@ class DocumentTypeController extends Controller
             'routing_type'   => 'required|in:sequential,parallel,manual',
             'applicable_to'  => 'required|in:internal,external,both',
             'is_active'      => 'boolean',
+            'requires_calendar' => 'boolean',
         ]);
 
         $documentType->update($data);

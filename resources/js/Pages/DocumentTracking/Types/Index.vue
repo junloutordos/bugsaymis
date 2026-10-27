@@ -27,18 +27,18 @@ const props = defineProps({
 // ── Type modal ────────────────────────────────────────────────────────────
 const typeModal  = ref(null) // null | 'create' | 'edit'
 const editTarget = ref(null)
-const typeForm   = ref({ name: '', code: '', description: '', lead_time_hours: 24, routing_type: 'sequential', applicable_to: 'internal', is_active: true })
+const typeForm   = ref({ name: '', code: '', description: '', lead_time_hours: 24, routing_type: 'sequential', applicable_to: 'internal', is_active: true, requires_calendar: false })
 const typeErrors = ref({})
 const submitting = ref(false)
 
 function openCreate() {
-  typeForm.value  = { name: '', code: '', description: '', lead_time_hours: 24, routing_type: 'sequential', applicable_to: 'internal', is_active: true }
+  typeForm.value  = { name: '', code: '', description: '', lead_time_hours: 24, routing_type: 'sequential', applicable_to: 'internal', is_active: true, requires_calendar: false }
   typeErrors.value = {}
   typeModal.value = 'create'
 }
 function openEdit(type) {
   editTarget.value = type
-  typeForm.value   = { name: type.name, code: type.code, description: type.description ?? '', lead_time_hours: type.lead_time_hours, routing_type: type.routing_type, applicable_to: type.applicable_to ?? 'both', is_active: type.is_active }
+  typeForm.value   = { name: type.name, code: type.code, description: type.description ?? '', lead_time_hours: type.lead_time_hours, routing_type: type.routing_type, applicable_to: type.applicable_to ?? 'both', is_active: type.is_active, requires_calendar: !!type.requires_calendar }
   typeErrors.value = {}
   typeModal.value  = 'edit'
 }
@@ -179,6 +179,7 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
                   <AppBadge v-if="type.applicable_to !== 'external'" :color="routingTypeCls[type.routing_type] ?? routingTypeCls.manual">
                     {{ routingTypeLabel[type.routing_type] ?? type.routing_type }}
                   </AppBadge>
+                  <AppBadge v-if="type.requires_calendar" color="indigo">Calendar of Activities</AppBadge>
                   <AppBadge v-if="!type.is_active" color="red">Inactive</AppBadge>
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5">
@@ -311,6 +312,12 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
         <label class="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" v-model="typeForm.is_active" class="rounded border-slate-300 text-indigo-600" />
           <span class="text-sm text-slate-700">Active (available when logging documents)</span>
+        </label>
+        <label v-if="typeForm.applicable_to !== 'external'" class="flex items-start gap-2 cursor-pointer">
+          <input type="checkbox" v-model="typeForm.requires_calendar" class="mt-0.5 rounded border-slate-300 text-indigo-600" />
+          <span class="text-sm text-slate-700">Requires the Calendar of Activities
+            <span class="block text-xs text-slate-400">Filers settle the activity, budget and dates on the calendar before the document can be logged (use for Activity Proposals).</span>
+          </span>
         </label>
       </div>
 
