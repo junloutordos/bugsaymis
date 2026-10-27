@@ -7,6 +7,7 @@ use App\Models\Office;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CalendarActivity extends Model
@@ -31,6 +32,11 @@ class CalendarActivity extends Model
     public function dates(): HasMany
     {
         return $this->hasMany(CalendarActivityDate::class)->orderBy('date');
+    }
+
+    public function coProponents(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'calendar_activity_co_proponents')->withTimestamps();
     }
 
     public function proponent(): BelongsTo
@@ -61,8 +67,15 @@ class CalendarActivity extends Model
 
     public function canSeeBudget(User $viewer): bool
     {
-        return $viewer->hasPermission(self::BUDGET_PERMISSION)
-            || ($this->proponent_id !== null && (int) $this->proponent_id === (int) $viewer->id);
+        if ($viewer->hasPermission(self::BUDGET_PERMISSION)
+            || ($this->proponent_id !== null && (int) $this->proponent_id === (int) $viewer->id)) {
+            return true;
+        }
+
+        // A co-proponent shares the activity (eager-load coProponents:id in lists to avoid a query per row).
+        return $this->relationLoaded('coProponents')
+            ? $this->coProponents->contains('id', $viewer->id)
+            : $this->coProponents()->where('users.id', $viewer->id)->exists();
     }
 
     /**

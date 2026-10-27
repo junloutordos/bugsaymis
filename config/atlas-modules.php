@@ -541,7 +541,7 @@ return [
             'pending_approvals' => [
                 ['table' => 'documents', 'status_col' => 'overall_status', 'pending_values' => ['In-Transit'], 'label' => 'In-Transit Documents', 'route_name' => 'document-tracking.index'],
             ],
-            'notes'            => '',
+            'notes'            => 'Approval steps (receiver_mode user/role/filer_division_chief, step_kind approval) are decided through ApprovalFlowService; Reject is final and reverts the linked calendar entry.',
         ],
         [
             'key'              => 'calendar_of_activities',

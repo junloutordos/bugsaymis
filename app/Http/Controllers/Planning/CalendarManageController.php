@@ -22,7 +22,7 @@ class CalendarManageController extends Controller
         $user = Auth::user();
         $syId = $request->integer('school_year_id') ?: SchoolYear::where('is_current', true)->value('id');
 
-        $activities = CalendarActivity::with(['dates', 'proponent:id,name', 'office:id,name'])
+        $activities = CalendarActivity::with(['dates', 'proponent:id,name', 'office:id,name', 'coProponents:id'])
             ->when($syId, fn ($q) => $q->where('school_year_id', $syId))
             ->get()
             ->sortBy(fn ($a) => $a->dates->first()?->date?->format('Y-m-d') ?? '9999')

@@ -18,7 +18,7 @@ class CalendarChangeRequestController extends Controller
     {
         $user = Auth::user();
 
-        $rows = CalendarDateChangeRequest::with(['affectedActivity.dates', 'proposal.proponent:id,name'])
+        $rows = CalendarDateChangeRequest::with(['affectedActivity.dates', 'affectedActivity.coProponents:id', 'proposal.proponent:id,name'])
             ->visibleTo($user)
             ->orderBy('due_at')->get()
             ->map(fn ($r) => [
@@ -34,7 +34,7 @@ class CalendarChangeRequestController extends Controller
                 ],
                 'proponent_name'  => $r->proposal->proponent?->name,
                 'proposal_title'  => $r->proposal->title,
-                'as_override'     => $r->holder_id !== $user->id,
+                'as_override'     => ! $r->isHolderOrCo($user),
             ])->values();
 
         return response()->json(['requests' => $rows]);
@@ -43,11 +43,7 @@ class CalendarChangeRequestController extends Controller
     public function respond(Request $request, CalendarDateChangeRequest $changeRequest): JsonResponse
     {
         $user = Auth::user();
-        abort_unless(
-            $changeRequest->holder_id === $user->id
-                || ($changeRequest->status === 'escalated' && $user->hasPermission('planning.calendar.override')),
-            403
-        );
+        abort_unless($changeRequest->canBeAnsweredBy($user), 403);
 
         $data = $request->validate([
             'accept'    => ['required', 'boolean'],

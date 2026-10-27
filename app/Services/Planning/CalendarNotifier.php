@@ -19,7 +19,7 @@ class CalendarNotifier
     /** Someone needs the dates this holder's activity occupies. */
     public function requested(CalendarDateChangeRequest $r): void
     {
-        $r->loadMissing(['affectedActivity', 'proposal.proponent', 'holder']);
+        $r->loadMissing(['affectedActivity.coProponents', 'proposal.proponent', 'holder']);
         $who = $r->proposal->proponent?->name ?? 'A colleague';
         $rows = [
             'Requested by' => $who,
@@ -31,7 +31,11 @@ class CalendarNotifier
 
         if ($r->holder) {
             $this->send($r->holder, 'Date change requested', "{$who} needs dates that your activity currently holds.", $rows, 'Review the request', "Accept and pick new dates, or keep your dates. If you do not answer in time it goes to the Planning Office.", 'Please answer');
-        } else {
+        }
+        foreach ($r->affectedActivity->coProponents->reject(fn ($u) => $u->id === $r->holder_id) as $co) {
+            $this->send($co, 'Date change requested', "{$who} needs dates that an activity you share currently holds.", $rows, 'Review the request', 'Any one of the activity\'s proponents can answer.', 'Please answer');
+        }
+        if (! $r->holder) {
             $this->sendToPlanning('Date change needs the Planning Office', "{$who} needs dates held by an activity with no assigned proponent.", $rows);
         }
     }

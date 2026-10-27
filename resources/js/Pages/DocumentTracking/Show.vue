@@ -79,10 +79,60 @@ async function withdrawProposal() {
 }
 const isPending     = computed(() => myActiveRouting.value?.status === 'Pending')
 
+// ── Approval steps (Approve / Reject / Return for revision) ────────────────
+const isApprovalStep = computed(() => myActiveRouting.value?.step_kind === 'approval')
+const decideMode   = ref(null)          // 'approve' | 'reject' | 'return'
+const decideRemarks = ref('')
+const decideBusy   = ref(false)
+const decideError  = ref('')
+const rejectSoon   = computed(() => decideRemarks.value.trim().length < 5)
+
+function openDecide(mode) { decideMode.value = mode; decideRemarks.value = ''; decideError.value = '' }
+
+async function submitDecide() {
+  decideBusy.value = true
+  decideError.value = ''
+  const id = myActiveRouting.value.id
+  try {
+    if (decideMode.value === 'return') {
+      await axios.post(route('document-tracking.return', id), { return_reason: decideRemarks.value }, { headers: { Accept: 'application/json' } })
+    } else {
+      await axios.post(route('document-tracking.decide', id), {
+        decision: decideMode.value, remarks: decideRemarks.value || null, confirm: decideMode.value === 'reject',
+      })
+    }
+    decideMode.value = null
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    decideError.value = Object.values(e.response?.data?.errors ?? {})[0]?.[0] ?? e.response?.data?.message ?? 'That did not go through.'
+  } finally { decideBusy.value = false }
+}
+
+const decisionBadge = { approved: ['green', 'Approved'], rejected: ['red', 'Rejected'], skipped: ['slate', 'Skipped'], closed: ['slate', 'Closed'] }
+
+// ── Returned for revision: the filer resubmits to the approver who returned it ──
+const returnedStep = computed(() => props.document.overall_status === 'Returned'
+  ? [...(props.document.routings ?? [])].reverse().find(r => r.step_kind === 'approval' && r.status === 'Returned') ?? null
+  : null)
+const canResubmit = computed(() => !!returnedStep.value &&
+  (props.isAdmin || props.document.creator?.id === uid.value || props.document.co_proponents?.some(c => c.id === uid.value)))
+const resubmitBusy = ref(false)
+const resubmitError = ref('')
+async function resubmitForApproval() {
+  resubmitBusy.value = true
+  resubmitError.value = ''
+  try {
+    await axios.post(route('document-tracking.resubmit', props.document.id), {}, { headers: { Accept: 'application/json' } })
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    resubmitError.value = Object.values(e.response?.data?.errors ?? {})[0]?.[0] ?? e.response?.data?.message ?? 'Could not resubmit this document.'
+  } finally { resubmitBusy.value = false }
+}
+
 // ── Edit document details ─────────────────────────────────────────────────
 const canEdit = computed(() =>
-  !isCompleted.value &&
-  (props.isAdmin || props.document.creator?.id === uid.value)
+  !isCompleted.value && !['Rejected', 'Cancelled'].includes(props.document.overall_status) &&
+  (props.isAdmin || props.document.creator?.id === uid.value || props.document.co_proponents?.some(c => c.id === uid.value))
 )
 
 const editOpen      = ref(false)
@@ -404,7 +454,8 @@ function statusLabel(r) {
 const overallBadgeCls = computed(() => {
   const s = props.document.overall_status
   if (s === 'Completed') return 'bg-emerald-100 text-emerald-700'
-  if (s === 'Returned')  return 'bg-red-100 text-red-700'
+  if (s === 'Returned' || s === 'Rejected')  return 'bg-red-100 text-red-700'
+  if (s === 'Cancelled') return 'bg-slate-100 text-slate-600'
   if (props.document.routings?.some(r => r.is_overdue)) return 'bg-red-100 text-red-700'
   return 'bg-blue-100 text-blue-700'
 })
@@ -442,6 +493,7 @@ const overallBadgeCls = computed(() => {
           <div class="text-xs text-slate-500 text-right shrink-0 space-y-0.5">
             <div>Filed: <strong>{{ fmtDate(document.created_at) }}</strong></div>
             <div>By: <strong class="text-slate-700">{{ document.creator?.name }}</strong></div>
+            <div v-if="document.co_proponents?.length" data-help="co-proponents">With: <strong class="text-slate-700">{{ document.co_proponents.map(c => c.name).join(', ') }}</strong></div>
             <div v-if="document.completed_at">Completed: <strong>{{ fmtDate(document.completed_at) }}</strong></div>
             <AppButton v-if="canEdit" variant="secondary" size="sm" class="mt-2" @click="openEditModal()">
               <PencilSquareIcon class="h-3.5 w-3.5" /> Edit Details
@@ -494,7 +546,17 @@ const overallBadgeCls = computed(() => {
         </div>
 
         <!-- Action buttons for current receiver -->
-        <div v-if="myActiveRouting && !isCompleted" class="mt-4 pt-4 border-t border-slate-100 space-y-2">
+        <div v-if="myActiveRouting && isApprovalStep && !isCompleted" class="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4" data-help="approval-panel">
+          <p class="text-sm font-semibold text-slate-900">Your decision: {{ myActiveRouting.step_label ?? 'Approve' }}</p>
+          <p class="mt-0.5 text-xs text-slate-500">{{ myActiveRouting.instructions }}</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <AppButton variant="success" @click="openDecide('approve')"><CheckCircleIcon class="h-4 w-4" /> {{ myActiveRouting.step_label ?? 'Approve' }}</AppButton>
+            <AppButton variant="secondary" @click="openDecide('return')">Return for revision</AppButton>
+            <AppButton variant="danger" @click="openDecide('reject')">Reject</AppButton>
+          </div>
+        </div>
+
+        <div v-else-if="myActiveRouting && !isCompleted" class="mt-4 pt-4 border-t border-slate-100 space-y-2">
           <div class="flex flex-wrap gap-2">
             <!-- Acknowledge Receipt — only when Pending -->
             <AppButton v-if="isPending" :loading="acknowledging" :disabled="acknowledging" @click="doReceive()">
@@ -545,6 +607,15 @@ const overallBadgeCls = computed(() => {
         </div>
       </AppCard>
 
+      <!-- ── Returned for revision ────────────────────────────────────────── -->
+      <AppCard v-if="canResubmit" title="Returned for revision" subtitle="Fix what the approver asked for, then send it back to the same approver." data-help="resubmit-panel">
+        <p v-if="returnedStep.return_reason" class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">“{{ returnedStep.return_reason }}”</p>
+        <p v-if="resubmitError" class="mt-2 text-sm text-red-500">{{ resubmitError }}</p>
+        <div class="mt-3 flex justify-end">
+          <AppButton :loading="resubmitBusy" @click="resubmitForApproval">Resubmit for approval</AppButton>
+        </div>
+      </AppCard>
+
       <!-- ── Calendar of Activities ───────────────────────────────────────── -->
       <AppCard v-if="calendar" title="Calendar of Activities" subtitle="This proposal is on the programmed calendar.">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -553,11 +624,35 @@ const overallBadgeCls = computed(() => {
             <p class="text-xs text-slate-500">{{ fmtDates(calendar.dates) }}</p>
           </div>
           <div class="flex items-center gap-2">
-            <AppBadge :color="calendar.proposal_status === 'reverted' ? 'red' : 'indigo'">{{ calendar.proposal_status === 'reverted' ? 'Withdrawn' : 'On the calendar' }}</AppBadge>
+            <AppBadge :color="calendar.proposal_status === 'reverted' ? 'red' : 'indigo'">{{ calendar.proposal_status === 'reverted' ? (document.overall_status === 'Rejected' ? 'Rejected — dates released' : 'Withdrawn') : 'On the calendar' }}</AppBadge>
             <AppButton v-if="calendar.can_withdraw" variant="secondary" size="sm" @click="showWithdraw = true">Withdraw proposal</AppButton>
           </div>
         </div>
       </AppCard>
+      <!-- ── Approval decision: approve / return / confirm rejection ──────── -->
+      <AppModal :show="!!decideMode"
+        :title="decideMode === 'reject' ? 'Reject this proposal?' : decideMode === 'return' ? 'Return for revision' : (myActiveRouting?.step_label ?? 'Approve')"
+        :subtitle="document.subject" size="lg" @close="decideMode = null">
+        <div class="space-y-3">
+          <div v-if="decideMode === 'reject'" class="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-800" data-help="reject-warning">
+            <p class="font-medium">Rejecting is final.</p>
+            <p class="mt-0.5 text-xs">The document is cancelled and its place on the calendar is released. The filer and co-proponents will see your reason. If the filer only needs to fix something, choose <strong>Return for revision</strong> instead.</p>
+          </div>
+          <AppTextarea v-model="decideRemarks" rows="3"
+            :label="decideMode === 'reject' ? 'Reason for rejecting' : decideMode === 'return' ? 'What should be revised?' : 'Remarks (optional)'"
+            :required="decideMode !== 'approve'" />
+          <p v-if="decideError" class="text-sm text-red-500">{{ decideError }}</p>
+          <div class="flex flex-wrap justify-end gap-2">
+            <AppButton v-if="decideMode === 'reject'" variant="secondary" @click="openDecide('return')">Return for revision instead</AppButton>
+            <AppButton variant="secondary" @click="decideMode = null">Cancel</AppButton>
+            <AppButton :variant="decideMode === 'reject' ? 'danger' : 'primary'" :loading="decideBusy"
+              :disabled="(decideMode === 'reject' && rejectSoon) || (decideMode === 'return' && !decideRemarks.trim())" @click="submitDecide">
+              {{ decideMode === 'reject' ? 'Confirm rejection' : decideMode === 'return' ? 'Return to filer' : (myActiveRouting?.step_label ?? 'Approve') }}
+            </AppButton>
+          </div>
+        </div>
+      </AppModal>
+
       <AppModal :show="showWithdraw" title="Withdraw this proposal?" subtitle="The document is cancelled and the calendar goes back to how it was." size="md" @close="showWithdraw = false">
         <div class="space-y-3">
           <AppTextarea v-model="withdrawReason" label="Reason" rows="2" required />
@@ -634,7 +729,7 @@ const overallBadgeCls = computed(() => {
               <div class="relative z-10 shrink-0">
                 <div class="w-10 h-10 rounded-full border-2 flex items-center justify-center text-xs font-bold"
                   :class="timelineNodeCls(r)">
-                  {{ r.status === 'Action Taken' || r.status === 'Forwarded' ? '✓' : r.sequence }}
+                  {{ r.status === 'Action Taken' || r.status === 'Forwarded' ? '✓' : r.status === 'Rejected' ? '✕' : r.sequence }}
                 </div>
                 <!-- Pulse for active step -->
                 <span v-if="r.receiver?.id === uid && ['Pending','Received'].includes(r.status)"
@@ -656,6 +751,8 @@ const overallBadgeCls = computed(() => {
                     <AppBadge v-if="r.receiver?.id === uid && ['Pending','Received'].includes(r.status)" color="indigo">YOU</AppBadge>
                   </div>
                   <div class="flex items-center gap-1.5">
+                    <AppBadge v-if="r.step_kind === 'approval' && r.step_label" color="indigo">{{ r.step_label }}</AppBadge>
+                    <AppBadge v-if="r.decision && decisionBadge[r.decision]" :color="decisionBadge[r.decision][0]">{{ decisionBadge[r.decision][1] }}</AppBadge>
                     <ExclamationTriangleIcon v-if="r.is_overdue && ['Pending','Received'].includes(r.status)"
                       class="h-3.5 w-3.5 text-red-500" />
                     <span :class="[badgeBase, routingStatusBadgeClass(r)]">

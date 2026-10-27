@@ -28,6 +28,9 @@ class DocumentRouting extends Model
         'stage',
         'returned_at',
         'return_reason',
+        'step_kind',
+        'step_label',
+        'decision',
     ];
 
     protected $casts = [

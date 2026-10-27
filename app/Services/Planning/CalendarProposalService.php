@@ -307,6 +307,9 @@ class CalendarProposalService
                 $b = $log->before;
                 $activity->update(['status' => $b['status'], 'budget' => $b['budget'], 'budget_remaining' => $b['budget_remaining']]);
                 $this->replaceDates($activity, $b['dates']);
+                if (array_key_exists('co', $b)) {
+                    $activity->coProponents()->sync($b['co']);
+                }
                 $this->log($activity, 'reverted', $current, $b, $p->id);
             }
 
@@ -363,6 +366,7 @@ class CalendarProposalService
             $before = $this->snapshot($a);
             $a->update(['status' => 'proposed', 'budget' => $p->proposed_budget, 'budget_remaining' => $p->proposed_budget, 'document_id' => $documentId]);
             $this->replaceDates($a, $dates);
+            $this->shareWithCoProponents($a, $documentId);
             $this->log($a, 'applied.updated', $before, $this->snapshot($a), $p->id);
         } else {
             $a = CalendarActivity::create([
@@ -373,6 +377,7 @@ class CalendarProposalService
                 'source' => 'proposal', 'document_id' => $documentId, 'created_by' => $p->proponent_id,
             ]);
             $this->replaceDates($a, $dates);
+            $this->shareWithCoProponents($a, $documentId);
             $this->log($a, 'applied.created', null, $this->snapshot($a), $p->id);
         }
 
@@ -520,7 +525,17 @@ class CalendarProposalService
             'budget'           => (float) $a->budget,
             'budget_remaining' => (float) $a->budget_remaining,
             'dates'            => $a->dates()->pluck('date')->map(fn ($d) => $d->format('Y-m-d'))->all(),
+            'co'               => $a->coProponents()->pluck('users.id')->sort()->values()->all(),
         ];
+    }
+
+    /** The document's co-proponents become co-proponents of the calendar entry (they see its budget and answer date requests). */
+    private function shareWithCoProponents(CalendarActivity $a, int $documentId): void
+    {
+        $ids = DB::table('document_co_proponents')->where('document_id', $documentId)->pluck('user_id')->all();
+        if ($ids) {
+            $a->coProponents()->syncWithoutDetaching($ids);
+        }
     }
 
     private function log(CalendarActivity $a, string $action, ?array $before, ?array $after, ?int $proposalId, ?User $actor = null): void

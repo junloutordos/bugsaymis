@@ -999,16 +999,19 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         // Static/prefix routes MUST come before the /{document} wildcard
         Route::get('/',    [\App\Http\Controllers\DocumentTrackingController::class, 'index'])->name('index');
         Route::post('/',   [\App\Http\Controllers\DocumentTrackingController::class, 'store'])->name('store');
+        Route::get('/chain-preview', [\App\Http\Controllers\DocumentTrackingController::class, 'chainPreview'])->name('chain-preview');
 
         // Routing step actions (static path segment "routings" — before wildcard)
         Route::post('/routings/{routing}/receive', [\App\Http\Controllers\DocumentTrackingController::class, 'receive'])->name('receive');
+        Route::post('/routings/{routing}/decide',  [\App\Http\Controllers\DocumentTrackingController::class, 'decide'])->name('decide');
         Route::post('/routings/{routing}/act',     [\App\Http\Controllers\DocumentTrackingController::class, 'act'])->name('act');
         Route::post('/routings/{routing}/forward', [\App\Http\Controllers\DocumentTrackingController::class, 'forward'])->name('forward');
         Route::post('/routings/{routing}/return',  [\App\Http\Controllers\DocumentTrackingController::class, 'returnDoc'])->name('return');
         Route::post('/routings/{routing}/review',  [\App\Http\Controllers\DocumentTrackingController::class, 'review'])->name('review');
 
         // Document Type management ("types" prefix — before wildcard)
-        Route::prefix('types')->name('types.')->group(function () {
+        // Types and their routing steps decide who approves documents — document admins only (the UI already hides them from everyone else).
+        Route::prefix('types')->name('types.')->middleware('permission:documents.approve')->group(function () {
             Route::get('/',    [\App\Http\Controllers\DocumentTypeController::class, 'index'])->name('index');
             Route::post('/',   [\App\Http\Controllers\DocumentTypeController::class, 'store'])->name('store');
             Route::put('/{documentType}',   [\App\Http\Controllers\DocumentTypeController::class, 'update'])->name('update');
@@ -1024,6 +1027,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::put('/{document}',                   [\App\Http\Controllers\DocumentTrackingController::class, 'update'])->name('update');
         Route::post('/{document}/complete',          [\App\Http\Controllers\DocumentTrackingController::class, 'complete'])->name('complete');
         Route::post('/{document}/withdraw',          [\App\Http\Controllers\DocumentTrackingController::class, 'withdraw'])->name('withdraw');
+        Route::post('/{document}/resubmit',          [\App\Http\Controllers\DocumentTrackingController::class, 'resubmit'])->name('resubmit');
         Route::post('/{document}/annotate',          [\App\Http\Controllers\DocumentTrackingController::class, 'annotate'])->name('annotate');
         Route::get('/{document}/scan/{attachment}',  [\App\Http\Controllers\DocumentTrackingController::class, 'viewScan'])->name('scan');
         Route::get('/{document}/routing-slip',       [\App\Http\Controllers\DocumentTrackingController::class, 'routingSlipPdf'])->name('routing-slip.pdf');

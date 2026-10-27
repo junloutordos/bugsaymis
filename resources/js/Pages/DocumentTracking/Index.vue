@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
+import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -14,6 +15,7 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import ProposalWizard from '@/Components/Planning/ProposalWizard.vue'
 import { fmtDates } from '@/Composables/planningFormat.js'
+import { UserPlusIcon, CheckBadgeIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { userDisplayName } from '@/Utils/userDisplay.js'
 import {
   PlusIcon, ArrowUpTrayIcon, Cog6ToothIcon, MagnifyingGlassIcon,
@@ -112,6 +114,7 @@ const form = ref({
   date_received: new Date().toISOString().slice(0, 10),
   document_number: '', deadline_at: '', receiver_id: '', instructions: '',
   scan_base64: null, scan_filename: '', scan_mime: '',
+  co_proponent_ids: [],
 })
 
 // ── Calendar of Activities (types flagged requires_calendar) ────────────────
@@ -126,6 +129,7 @@ function planSettled(p) {
 
 function openModal(origin) {
   plan.value = null
+  form.value.co_proponent_ids = []
   logOrigin.value            = origin
   form.value.origin_type     = origin
   form.value.document_type_id = ''   // reset so stale selection from opposite category is cleared
@@ -146,7 +150,7 @@ function handleScan(e) {
 function submitForm() {
   submitting.value = true
   errors.value     = {}
-  router.post(route('document-tracking.store'), { ...form.value, calendar_proposal_id: needsCalendar.value ? plan.value?.id ?? null : null }, {
+  router.post(route('document-tracking.store'), { ...form.value, calendar_proposal_id: needsCalendar.value ? plan.value?.id ?? null : null, co_proponent_ids: isProposal.value ? form.value.co_proponent_ids : [] }, {
     onSuccess: () => { showModal.value = false },
     onError:   e  => { errors.value = e },
     onFinish:  ()  => { submitting.value = false },
@@ -163,6 +167,37 @@ const availableTypes = computed(() =>
 
 const selectedType = computed(() => availableTypes.value.find(t => t.id === +form.value.document_type_id))
 const needsCalendar = computed(() => logOrigin.value === 'internal' && !!selectedType.value?.requires_calendar)
+
+// ── Approval chain + co-proponents (activity proposals) ────────────────────
+const hasApproval = computed(() => logOrigin.value === 'internal' && !!selectedType.value?.routing_steps?.some(st => st.step_kind === 'approval'))
+const isProposal  = computed(() => needsCalendar.value || hasApproval.value)
+const chain       = ref([])
+const chainOk     = ref(true)
+const chainLoading = ref(false)
+let chainRequest = 0
+watch(() => [form.value.document_type_id, hasApproval.value], async ([typeId, on]) => {
+  const mine = ++chainRequest        // a slower answer for a type picked earlier must never overwrite a newer one
+  chain.value = []
+  chainOk.value = true
+  chainLoading.value = false
+  if (!typeId || !on) return
+  chainLoading.value = true
+  try {
+    const { data } = await axios.get(route('document-tracking.chain-preview', { document_type_id: typeId }))
+    if (mine !== chainRequest) return
+    chain.value = data.chain
+    chainOk.value = data.fileable
+  } finally { if (mine === chainRequest) chainLoading.value = false }
+})
+
+const coToAdd = ref('')
+const coOptions = computed(() => (props.users ?? []).filter(u => u.id !== usePage().props.auth?.user?.id && !form.value.co_proponent_ids.includes(u.id)))
+const coName = (id) => userDisplayName((props.users ?? []).find(u => u.id === id) ?? { name: '—' }, props.users)
+function addCo() {
+  const id = Number(coToAdd.value)
+  if (id && !form.value.co_proponent_ids.includes(id)) form.value.co_proponent_ids.push(id)
+  coToAdd.value = ''
+}
 // External docs never need a manual receiver — Records → OCD is auto-routed
 const needsManualReceiver = computed(() =>
   logOrigin.value !== 'external' &&
@@ -359,6 +394,45 @@ const needsManualReceiver = computed(() =>
           <p v-if="errors.document_type_id" class="text-xs text-red-500 mt-1">{{ errors.document_type_id }}</p>
         </div>
 
+        <!-- Approval chain + co-proponents (activity proposals) -->
+        <div v-if="isProposal" class="space-y-3" data-help="proposal-extras">
+          <div v-if="hasApproval" class="rounded-xl border border-slate-200 bg-slate-50/60 p-4" data-help="approval-chain">
+            <p class="flex items-center gap-2 text-sm font-semibold text-slate-900"><CheckBadgeIcon class="h-4 w-4 text-emerald-600" /> Approval chain</p>
+            <p v-if="chainLoading" class="mt-2 text-xs text-slate-400">Finding your approvers…</p>
+            <ol v-else class="mt-2 space-y-1.5">
+              <li v-for="st in chain" :key="st.order" class="flex items-start gap-2 text-sm">
+                <span :class="['mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', st.problem ? 'bg-red-100 text-red-600' : 'bg-white text-slate-500 ring-1 ring-slate-200']">{{ st.order }}</span>
+                <span class="min-w-0">
+                  <span class="text-slate-700">{{ st.label }}</span>
+                  <span v-if="st.skipped" class="ml-1 text-xs text-slate-400">· skipped, you are the only possible receiver</span>
+                  <span v-else-if="st.problem" class="block text-xs text-red-600">{{ st.problem }}</span>
+                  <span v-else class="block text-xs text-slate-500">{{ st.receivers.map(r => r.name).join(', ') }}</span>
+                </span>
+              </li>
+            </ol>
+            <p v-if="!chainLoading && !chainOk" class="mt-2 text-xs font-medium text-red-600">This proposal cannot be filed until the highlighted step is fixed.</p>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 p-4" data-help="co-proponents">
+            <p class="flex items-center gap-2 text-sm font-semibold text-slate-900"><UserPlusIcon class="h-4 w-4 text-indigo-600" /> Co-proponents <span class="font-normal text-slate-400">(optional)</span></p>
+            <p class="mt-0.5 text-xs text-slate-500">They can see and edit this proposal, share the activity on the calendar, and are told of every decision. You stay the main proponent.</p>
+            <div class="mt-2 flex gap-2">
+              <select v-model="coToAdd" class="app-input flex-1">
+                <option value="">Add a co-proponent…</option>
+                <option v-for="u in coOptions" :key="u.id" :value="u.id">{{ userDisplayName(u, users) }}</option>
+              </select>
+              <AppButton size="sm" variant="secondary" :disabled="!coToAdd" @click="addCo">Add</AppButton>
+            </div>
+            <div v-if="form.co_proponent_ids.length" class="mt-2 flex flex-wrap gap-1.5">
+              <span v-for="id in form.co_proponent_ids" :key="id" class="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-2.5 pr-1.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-100">
+                {{ coName(id) }}
+                <button type="button" class="rounded-full p-0.5 hover:bg-indigo-100" :aria-label="`Remove ${coName(id)}`" @click="form.co_proponent_ids = form.co_proponent_ids.filter(x => x !== id)"><XMarkIcon class="h-3 w-3" /></button>
+              </span>
+            </div>
+            <p v-if="errors.co_proponent_ids" class="mt-1 text-xs text-red-500">{{ errors.co_proponent_ids }}</p>
+          </div>
+        </div>
+
         <!-- Calendar of Activities -->
         <div v-if="needsCalendar" class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4" data-help="calendar-block">
           <div class="flex items-start justify-between gap-3">
@@ -499,7 +573,7 @@ const needsManualReceiver = computed(() =>
 
       <template #footer>
         <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>
-        <AppButton :variant="logOrigin === 'external' ? 'success' : 'primary'" :loading="submitting" :disabled="needsCalendar && !plan" @click="submitForm">
+        <AppButton :variant="logOrigin === 'external' ? 'success' : 'primary'" :loading="submitting" :disabled="(needsCalendar && !plan) || (hasApproval && (chainLoading || !chainOk))" @click="submitForm">
           {{ logOrigin === 'external' ? 'Log Document' : 'Create & Route' }}
         </AppButton>
       </template>
