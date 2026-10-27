@@ -412,9 +412,10 @@ class ApprovalInboxController extends Controller
     {
         $user = $request->user();
 
-        if ($decision === 'reject') {
-            $request->validate(['reason' => 'required|string|min:1|max:1000']);
-        }
+        // Declining takes a reason; approving, or cancelling outright, takes remarks. Both need 10+ characters.
+        $request->validate($decision === 'reject'
+            ? ['reason' => 'required|string|min:10|max:1000']
+            : ['remarks' => 'required|string|min:10|max:1000']);
 
         if ($type === 'leave_cancellations') {
             $record = LeaveApplication::with('user:id,division_id')->find($id);
@@ -458,7 +459,7 @@ class ApprovalInboxController extends Controller
         }
 
         abort_unless($canForce && ! $isOwn, 403, 'You cannot decide this cancellation request.');
-        $request->merge(['reason' => $record->cancellation_reason]);
+        $request->merge(['reason' => $request->input('remarks')]);
         $leave ? $leave->requestCancellation($request, $record) : $gate->requestCancellation($request, $record->id);
 
         return back()->with('success', 'Cancelled.');

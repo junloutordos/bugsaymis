@@ -218,6 +218,24 @@
         </AppButton>
       </div>
 
+      <!-- Request Cancellation Modal -->
+      <AppModal :show="cancelRequestModal" :title="isForceCanceller ? 'Cancel Application' : 'Request Cancellation'" @close="cancelRequestModal = false">
+        <p class="text-sm text-slate-600 mb-3">
+          {{ isForceCanceller
+            ? 'This cancels the application immediately.'
+            : 'Your Division Chief will need to approve this before the application is cancelled.' }}
+        </p>
+        <AppTextarea v-model="cancelRequestForm.reason" label="Reason" required :rows="3"
+                     placeholder="Why is this leave being cancelled…" :error="cancelRequestForm.errors.reason" />
+        <p class="mt-1 text-xs text-slate-500">At least {{ MIN_CANCEL_TEXT }} characters.</p>
+        <template #footer>
+          <AppButton variant="secondary" @click="cancelRequestModal = false">Back</AppButton>
+          <AppButton variant="danger" :loading="cancelRequestForm.processing" :disabled="!cancelRequestValid" @click="submitCancelRequest">
+            {{ isForceCanceller ? 'Cancel Application' : 'Request Cancellation' }}
+          </AppButton>
+        </template>
+      </AppModal>
+
       <!-- Decide Cancellation Modal -->
       <AppModal :show="cancellationDecideModal" title="Decide Cancellation Request" @close="cancellationDecideModal = false">
         <div class="space-y-4">
@@ -234,11 +252,13 @@
               </label>
             </div>
           </div>
-          <AppTextarea v-model="cancellationDecideForm.remarks" label="Remarks" :rows="3" placeholder="Optional…" />
+          <AppTextarea v-model="cancellationDecideForm.remarks" label="Remarks" required :rows="3"
+                       placeholder="Why are you approving or rejecting this request…" :error="cancellationDecideForm.errors.remarks" />
+          <p class="-mt-2 text-xs text-slate-500">At least {{ MIN_CANCEL_TEXT }} characters.</p>
         </div>
         <template #footer>
           <AppButton variant="secondary" @click="cancellationDecideModal = false">Cancel</AppButton>
-          <AppButton :loading="cancellationDecideForm.processing" @click="submitCancellationDecide">Submit</AppButton>
+          <AppButton :loading="cancellationDecideForm.processing" :disabled="!cancellationDecideValid" @click="submitCancellationDecide">Submit</AppButton>
         </template>
       </AppModal>
 
@@ -481,17 +501,24 @@ function handlePinCancel() {
   resigningStage.value = null
 }
 
-async function cancelApp() {
-  const ok = await confirmAction({
-    title: props.isForceCanceller ? 'Cancel this leave application?' : 'Request cancellation?',
-    text: props.isForceCanceller
-      ? 'This cancels the application immediately.'
-      : 'Your Division Chief will need to approve this before the application is cancelled.',
-    confirmText: props.isForceCanceller ? 'Cancel Application' : 'Request Cancellation',
+const MIN_CANCEL_TEXT = 10
+
+const cancelRequestModal = ref(false)
+const cancelRequestForm = useForm({ reason: '' })
+const cancelRequestValid = computed(() => cancelRequestForm.reason.trim().length >= MIN_CANCEL_TEXT)
+
+function cancelApp() {
+  cancelRequestForm.reset()
+  cancelRequestForm.clearErrors()
+  cancelRequestModal.value = true
+}
+
+function submitCancelRequest() {
+  if (!cancelRequestValid.value) return
+  cancelRequestForm.post(route('hr.leave.cancel.request', props.application.id), {
+    preserveScroll: true,
+    onSuccess: () => { cancelRequestModal.value = false },
   })
-  if (ok) {
-    router.post(route('hr.leave.cancel.request', props.application.id))
-  }
 }
 
 async function withdrawCancellation() {
@@ -503,6 +530,7 @@ async function withdrawCancellation() {
 
 const cancellationDecideModal = ref(false)
 const cancellationDecideForm = useForm({ action: 'approve', remarks: '' })
+const cancellationDecideValid = computed(() => cancellationDecideForm.remarks.trim().length >= MIN_CANCEL_TEXT)
 
 function openCancellationDecide() {
   cancellationDecideForm.reset()

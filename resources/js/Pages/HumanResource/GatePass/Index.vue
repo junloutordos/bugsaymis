@@ -78,8 +78,8 @@
                   <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
                 </template>
                 <template v-if="r.cancellation_status === 'pending'">
-                  <AppButton size="sm" variant="success" @click="decideCancellation(r, 'approve')">Approve Cancellation</AppButton>
-                  <AppButton size="sm" variant="danger" @click="openCancellationDecline(r)">Decline</AppButton>
+                  <AppButton size="sm" variant="success" @click="openCancellationDecision(r, 'approve')">Approve Cancellation</AppButton>
+                  <AppButton size="sm" variant="danger" @click="openCancellationDecision(r, 'reject')">Decline</AppButton>
                 </template>
               </template>
 
@@ -138,8 +138,8 @@
                   <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
                 </template>
                 <template v-if="r.cancellation_status === 'pending'">
-                  <AppButton size="sm" variant="success" @click="decideCancellation(r, 'approve')">Approve Cancellation</AppButton>
-                  <AppButton size="sm" variant="danger" @click="openCancellationDecline(r)">Decline</AppButton>
+                  <AppButton size="sm" variant="success" @click="openCancellationDecision(r, 'approve')">Approve Cancellation</AppButton>
+                  <AppButton size="sm" variant="danger" @click="openCancellationDecision(r, 'reject')">Decline</AppButton>
                 </template>
               </template>
               <template v-else>
@@ -339,18 +339,45 @@
       </template>
     </AppModal>
 
-    <!-- Decline Cancellation Request Modal -->
-    <AppModal :show="cancellationDeclineModal" title="Decline Cancellation Request" @close="cancellationDeclineModal = false">
+    <!-- Request Cancellation Modal -->
+    <AppModal :show="cancelRequestModal" :title="isForceCanceller ? 'Cancel Gate Pass' : 'Request Cancellation'" @close="cancelRequestModal = false">
       <p class="text-sm text-slate-600 mb-3">
-        Declining the cancellation request for <span class="font-medium">{{ cancellationDeclineTarget?.controlno }}</span>. The gate pass remains in effect.
+        {{ isForceCanceller
+          ? 'This cancels the gate pass immediately.'
+          : 'Your Division Chief will need to approve this before the gate pass is cancelled.' }}
+        <span class="font-medium">{{ cancelRequestTarget?.controlno }}</span>
       </p>
       <label class="app-label">Reason <span class="text-danger-500">*</span></label>
-      <textarea v-model="cancellationDeclineReason" rows="3" placeholder="Why is this cancellation request being declined…"
+      <textarea v-model="cancelRequestReason" rows="3" placeholder="Why is this gate pass being cancelled…"
                 class="app-input resize-none"></textarea>
+      <p class="mt-1 text-xs text-slate-500">At least {{ MIN_CANCEL_TEXT }} characters.</p>
       <template #footer>
-        <AppButton variant="secondary" :disabled="saving" @click="cancellationDeclineModal = false">Cancel</AppButton>
-        <AppButton variant="danger" :loading="saving" :disabled="!cancellationDeclineReason.trim()" @click="submitCancellationDecline">
-          Confirm Decline
+        <AppButton variant="secondary" :disabled="saving" @click="cancelRequestModal = false">Back</AppButton>
+        <AppButton variant="danger" :loading="saving" :disabled="!cancelRequestValid" @click="submitCancellationRequest">
+          {{ isForceCanceller ? 'Cancel Gate Pass' : 'Request Cancellation' }}
+        </AppButton>
+      </template>
+    </AppModal>
+
+    <!-- Decide Cancellation Request Modal -->
+    <AppModal :show="cancellationDecisionModal" :title="cancellationDecisionAction === 'approve' ? 'Approve Cancellation Request' : 'Decline Cancellation Request'" @close="cancellationDecisionModal = false">
+      <p class="text-sm text-slate-600 mb-3">
+        <template v-if="cancellationDecisionAction === 'approve'">
+          Approving the cancellation request for <span class="font-medium">{{ cancellationDecisionTarget?.controlno }}</span>. The gate pass will be cancelled.
+        </template>
+        <template v-else>
+          Declining the cancellation request for <span class="font-medium">{{ cancellationDecisionTarget?.controlno }}</span>. The gate pass remains in effect.
+        </template>
+      </p>
+      <label class="app-label">Remarks <span class="text-danger-500">*</span></label>
+      <textarea v-model="cancellationDecisionRemarks" rows="3"
+                :placeholder="cancellationDecisionAction === 'approve' ? 'Why is this cancellation being approved…' : 'Why is this cancellation request being declined…'"
+                class="app-input resize-none"></textarea>
+      <p class="mt-1 text-xs text-slate-500">At least {{ MIN_CANCEL_TEXT }} characters.</p>
+      <template #footer>
+        <AppButton variant="secondary" :disabled="saving" @click="cancellationDecisionModal = false">Back</AppButton>
+        <AppButton :variant="cancellationDecisionAction === 'approve' ? 'success' : 'danger'" :loading="saving" :disabled="!cancellationDecisionValid" @click="submitCancellationDecision">
+          {{ cancellationDecisionAction === 'approve' ? 'Confirm Approval' : 'Confirm Decline' }}
         </AppButton>
       </template>
     </AppModal>
@@ -684,16 +711,25 @@ async function postCancelAction(url, body) {
   }
 }
 
-async function confirmCancellation(r) {
-  const ok = await confirmAction({
-    title: isForceCanceller.value ? 'Cancel this gate pass?' : 'Request cancellation?',
-    text: isForceCanceller.value
-      ? 'This cancels the gate pass immediately.'
-      : 'Your Division Chief will need to approve this before the gate pass is cancelled.',
-    confirmText: isForceCanceller.value ? 'Cancel Gate Pass' : 'Request Cancellation',
+const MIN_CANCEL_TEXT = 10
+
+const cancelRequestModal  = ref(false)
+const cancelRequestTarget = ref(null)
+const cancelRequestReason = ref('')
+const cancelRequestValid  = computed(() => cancelRequestReason.value.trim().length >= MIN_CANCEL_TEXT)
+
+function confirmCancellation(r) {
+  cancelRequestTarget.value = r
+  cancelRequestReason.value = ''
+  cancelRequestModal.value  = true
+}
+
+async function submitCancellationRequest() {
+  if (!cancelRequestValid.value) return
+  const ok = await postCancelAction(`/hr/gatepass/${cancelRequestTarget.value.id}/cancel/request`, {
+    reason: cancelRequestReason.value.trim(),
   })
-  if (!ok) return
-  await postCancelAction(`/hr/gatepass/${r.id}/cancel/request`, {})
+  if (ok) cancelRequestModal.value = false
 }
 
 async function withdrawCancellation(r) {
@@ -702,26 +738,25 @@ async function withdrawCancellation(r) {
   await postCancelAction(`/hr/gatepass/${r.id}/cancel/withdraw`, {})
 }
 
-async function decideCancellation(r, action) {
-  await postCancelAction(`/hr/gatepass/${r.id}/cancel/decide`, { action })
+const cancellationDecisionModal   = ref(false)
+const cancellationDecisionTarget  = ref(null)
+const cancellationDecisionAction  = ref('approve')
+const cancellationDecisionRemarks = ref('')
+const cancellationDecisionValid   = computed(() => cancellationDecisionRemarks.value.trim().length >= MIN_CANCEL_TEXT)
+
+function openCancellationDecision(r, action) {
+  cancellationDecisionTarget.value  = r
+  cancellationDecisionAction.value  = action
+  cancellationDecisionRemarks.value = ''
+  cancellationDecisionModal.value   = true
 }
 
-const cancellationDeclineModal  = ref(false)
-const cancellationDeclineTarget = ref(null)
-const cancellationDeclineReason = ref('')
-
-function openCancellationDecline(r) {
-  cancellationDeclineTarget.value = r
-  cancellationDeclineReason.value = ''
-  cancellationDeclineModal.value  = true
-}
-
-async function submitCancellationDecline() {
-  if (!cancellationDeclineReason.value.trim()) return
-  const ok = await postCancelAction(`/hr/gatepass/${cancellationDeclineTarget.value.id}/cancel/decide`, {
-    action: 'reject',
-    remarks: cancellationDeclineReason.value,
+async function submitCancellationDecision() {
+  if (!cancellationDecisionValid.value) return
+  const ok = await postCancelAction(`/hr/gatepass/${cancellationDecisionTarget.value.id}/cancel/decide`, {
+    action: cancellationDecisionAction.value,
+    remarks: cancellationDecisionRemarks.value.trim(),
   })
-  if (ok) cancellationDeclineModal.value = false
+  if (ok) cancellationDecisionModal.value = false
 }
 </script>

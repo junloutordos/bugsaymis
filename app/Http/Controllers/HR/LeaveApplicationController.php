@@ -436,7 +436,7 @@ class LeaveApplicationController extends Controller
      */
     public function requestCancellation(Request $request, LeaveApplication $leaveApplication)
     {
-        $request->validate(['reason' => 'nullable|string|max:1000']);
+        $request->validate(['reason' => 'required|string|min:10|max:1000']);
 
         $user = Auth::user();
         $isForce = $user->hasPermission('hr.leave.cancel.force');
@@ -450,7 +450,14 @@ class LeaveApplicationController extends Controller
         }
 
         if ($isForce) {
-            $this->finalizeCancellation($leaveApplication, $user, $request->input('reason'));
+            // Cancelling a request that is already pending (from the Approvals Inbox): the reason typed
+            // here is the canceller's own remark, since the requester's reason is already on the row.
+            $this->finalizeCancellation(
+                $leaveApplication,
+                $user,
+                $request->input('reason'),
+                $leaveApplication->cancellation_status === 'pending' ? $request->input('reason') : null
+            );
             return back()->with('success', 'Application cancelled.');
         }
 
@@ -493,7 +500,7 @@ class LeaveApplicationController extends Controller
     {
         $data = $request->validate([
             'action'  => 'required|in:approve,reject',
-            'remarks' => 'nullable|string|max:1000',
+            'remarks' => 'required|string|min:10|max:1000',
         ]);
 
         abort_unless($leaveApplication->cancellation_status === 'pending', 422, 'There is no pending cancellation request for this application.');

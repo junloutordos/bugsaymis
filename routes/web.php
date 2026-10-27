@@ -615,6 +615,9 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::get('/hr/gatepass/{id}/cancel/approve/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveCancellationByDivisionChief'])
         ->name('gatepass.cancel.approve')
         ->middleware(['signed']);
+    Route::post('/hr/gatepass/{id}/cancel/approve/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'submitCancellationApproval'])
+        ->name('gatepass.cancel.approve.submit')
+        ->middleware(['signed']);
     Route::get('/hr/gatepass/{id}/cancel/decline/{chief}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showCancellationDeclineForm'])
         ->name('gatepass.cancel.decline')
         ->middleware(['signed']);
@@ -1322,6 +1325,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::post('/reports/view/{key}/favorite', [\App\Http\Controllers\Reports\ReportCenterController::class, 'favorite'])->name('reports.favorite');
     });
     Route::get('/reports/audit-logs', [\App\Http\Controllers\Reports\AuditLogController::class, 'index'])->name('reports.audit_logs')->middleware('permission:roles.assign');
+    Route::get('/reports/student-audit-logs', [\App\Http\Controllers\Reports\StudentAuditLogController::class, 'index'])->name('reports.student_audit_logs')->middleware('permission:roles.assign');
 
     // Agency Org Outcome — same reason, split out of the users.view group.
     Route::middleware('permission:ipcr.view')->group(function () {
@@ -3122,7 +3126,7 @@ Route::prefix('student-portal')->name('student-portal.')->group(function () {
     Route::post('/link', [\App\Http\Controllers\StudentPortal\AuthController::class, 'submitLink'])->name('link.submit');
 
     // Requires full student session (linked + authenticated)
-    Route::middleware('student.portal')->group(function () {
+    Route::middleware(['student.portal', 'student.audit'])->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\StudentPortal\DashboardController::class, 'index'])->name('dashboard');
 
         Route::post('/sos/trigger', [\App\Http\Controllers\StudentPortal\SosAlertController::class, 'trigger'])->name('sos.trigger');
