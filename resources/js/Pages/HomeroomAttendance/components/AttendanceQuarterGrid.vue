@@ -361,7 +361,8 @@ const rangeLabel = tab => {
           confirm the day to count it as a school day.
         </template>
         <template v-else>
-          Dates are added by hand — every student starts as Present.
+          Dates are added by hand — every student starts as Present. An Absent or Tardy mark needs a Class Admission Slip from the Registrar
+          and becomes read-only once it is issued.
         </template>
       </p>
       <div class="flex items-center gap-2 shrink-0 flex-wrap">
@@ -495,10 +496,16 @@ const rangeLabel = tab => {
                     : STATUS_BY_VALUE[cell(student.student_id, col.date).status].label">
                   {{ STATUS_BY_VALUE[cell(student.student_id, col.date).status].code }}
                 </button>
-                <div v-if="isDaily && cell(student.student_id, col.date).excused !== 'n_a'"
+                <div v-if="cell(student.student_id, col.date).excused !== 'n_a'"
                   class="mt-0.5 text-[11px] font-semibold"
-                  :class="cell(student.student_id, col.date).excused === 'excused' ? 'text-emerald-600' : 'text-red-500'">
+                  :class="cell(student.student_id, col.date).excused === 'excused' ? 'text-emerald-600' : 'text-red-500'"
+                  :title="isDaily ? null : 'Set by the Registrar through a Class Admission Slip'">
                   {{ EXCUSED_LABELS[cell(student.student_id, col.date).excused] }}
+                </div>
+                <div v-else-if="!isDaily && isException(student.student_id, col.date) && cell(student.student_id, col.date).explicit && !pending.has(`${student.student_id}|${col.date}`)"
+                  class="mt-0.5 text-[11px] font-semibold text-amber-600"
+                  title="Needs a Class Admission Slip from the Registrar. An absence or tardy covered by the same day's whole-day slip is resolved with it.">
+                  Slip needed
                 </div>
                 <div v-if="isDaily && cell(student.student_id, col.date).cc" class="mt-0.5 flex justify-center">
                   <span class="rounded-md px-1 text-[11px] font-bold"

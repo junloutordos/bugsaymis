@@ -69,7 +69,51 @@ class AdmissionSlip extends Model
         'cutting_suspected' => 'Cut Class (suspected)',
         'subject_absence'   => 'Absence (subject)',
         'subject_tardy'     => 'Tardy (subject)',
+        'flag_ceremony_absence' => 'Absence (Flag Ceremony)',
+        'flag_ceremony_tardy'   => 'Tardy (Flag Ceremony)',
+        'flag_retreat_absence'  => 'Absence (Flag Retreat)',
+        'flag_retreat_tardy'    => 'Tardy (Flag Retreat)',
     ];
+
+    /**
+     * Flag Ceremony / Retreat infractions: slip type => [flag event_type, attendance status].
+     * The single source of truth for what a flag slip resolves.
+     */
+    public const FLAG_INFRACTIONS = [
+        'flag_ceremony_absence' => ['flag_ceremony', 'absent'],
+        'flag_ceremony_tardy'   => ['flag_ceremony', 'tardy'],
+        'flag_retreat_absence'  => ['flag_retreat', 'absent'],
+        'flag_retreat_tardy'    => ['flag_retreat', 'tardy'],
+    ];
+
+    public const FLAG_EVENT_LABELS = ['flag_ceremony' => 'Flag Ceremony', 'flag_retreat' => 'Flag Retreat'];
+
+    /** The slip type for a flag record (event + status), or null for a Present record. */
+    public static function flagInfractionFor(string $eventType, string $status): ?string
+    {
+        foreach (self::FLAG_INFRACTIONS as $type => [$event, $st]) {
+            if ($event === $eventType && $st === $status) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a whole-day homeroom slip (absence / tardy) already covers a flag record, so the flag
+     * never needs its own slip. A whole-day absence covers every flag record of the day; a whole-day
+     * tardy covers the morning Flag Ceremony (absent or tardy) — the same late arrival — but not the
+     * afternoon Retreat.
+     */
+    public static function wholeDayCoversFlag(string $wholeDayType, string $eventType): bool
+    {
+        return match ($wholeDayType) {
+            'absence' => true,
+            'tardy'   => $eventType === 'flag_ceremony',
+            default   => false,
+        };
+    }
 
     /** The QMS form's offense-count unit per infraction type ("2 day/s", "15 min/s", "1 class/es"). */
     public const OFFENSE_UNIT_LABELS = [
@@ -80,6 +124,10 @@ class AdmissionSlip extends Model
         'cutting_suspected' => 'class/es',
         'subject_absence'   => 'class/es',
         'subject_tardy'     => 'min/s',
+        'flag_ceremony_absence' => 'time/s',
+        'flag_ceremony_tardy'   => 'min/s',
+        'flag_retreat_absence'  => 'time/s',
+        'flag_retreat_tardy'    => 'min/s',
     ];
 
     public const ATTACHMENT_TYPE_LABELS = [
@@ -114,6 +162,14 @@ class AdmissionSlip extends Model
     public function getOffenseUnitLabelAttribute(): string
     {
         return self::OFFENSE_UNIT_LABELS[$this->infraction_type] ?? '';
+    }
+
+    /** "Flag Ceremony" / "Flag Retreat" for a flag slip, null otherwise — printed in the Subject/s box. */
+    public function getFlagEventLabelAttribute(): ?string
+    {
+        $event = self::FLAG_INFRACTIONS[$this->infraction_type][0] ?? null;
+
+        return $event ? self::FLAG_EVENT_LABELS[$event] : null;
     }
 
     public function getAttachmentTypeLabelAttribute(): ?string

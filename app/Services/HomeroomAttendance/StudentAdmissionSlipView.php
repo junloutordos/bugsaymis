@@ -16,6 +16,10 @@ class StudentAdmissionSlipView
         'cutting' => 'Cut Class',
         'subject_absence' => 'Absent in subject',
         'subject_tardy' => 'Tardy in subject',
+        'flag_ceremony_absence' => 'Absent from Flag Ceremony',
+        'flag_ceremony_tardy' => 'Tardy to Flag Ceremony',
+        'flag_retreat_absence' => 'Absent from Flag Retreat',
+        'flag_retreat_tardy' => 'Tardy to Flag Retreat',
     ];
 
     public function __construct(private AdmissionSlipService $slips)
