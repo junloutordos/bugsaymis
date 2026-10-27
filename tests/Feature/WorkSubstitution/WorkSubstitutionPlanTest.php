@@ -465,4 +465,32 @@ class WorkSubstitutionPlanTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('signatureUri', null));
     }
+
+    public function test_the_owner_of_a_draft_gets_the_edit_and_submit_actions_on_every_load(): void
+    {
+        $plan = $this->draftPlan();
+
+        foreach ([self::DAY.' 08:00:00', self::DAY.' 16:45:00', '2026-10-13 07:00:00'] as $now) {
+            Carbon::setTestNow($now);
+            $this->actingAs($this->teacher)->get(route('work-substitution-plans.show', $plan))
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page->where('plan.status', 'draft')->where('can.edit', true)->where('can.cancel', true));
+        }
+    }
+
+    public function test_my_plans_list_offers_edit_only_on_my_editable_plans(): void
+    {
+        $draft = $this->draftPlan();
+
+        $this->actingAs($this->teacher)->get(route('work-substitution-plans.index'))
+            ->assertInertia(fn ($page) => $page->where('mine.0.id', $draft->id)->where('mine.0.can_edit', true));
+
+        $submitted = app(WorkSubstitutionPlanService::class)->submit($draft, $this->teacher, null);
+        $this->actingAs($this->teacher)->get(route('work-substitution-plans.index'))
+            ->assertInertia(fn ($page) => $page->where('mine.0.status', 'submitted')->where('mine.0.can_edit', false));
+
+        // The supervisor sees the plan under "To Approve" but never gets an Edit action for it.
+        $this->actingAs($this->head)->get(route('work-substitution-plans.index'))
+            ->assertInertia(fn ($page) => $page->where('toApprove.0.id', $submitted->id)->where('toApprove.0.can_edit', false));
+    }
 }
