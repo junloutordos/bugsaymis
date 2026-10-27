@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Planning\CalendarBudgetReportController;
 use App\Http\Controllers\Planning\CalendarChangeRequestController;
 use App\Http\Controllers\Planning\CalendarController;
 use App\Http\Controllers\Planning\CalendarManageController;
@@ -17,6 +18,11 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth', 'verified'])->prefix('planning/calendar')->name('planning.calendar.')->group(function () {
 
     Route::get('/', [CalendarController::class, 'index'])->name('index');
+
+    Route::middleware('permission:planning.calendar.budget')->group(function () {
+        Route::get('/budget-report', [CalendarBudgetReportController::class, 'index'])->name('budget-report');
+        Route::get('/budget-report/export', [CalendarBudgetReportController::class, 'export'])->name('budget-report.export');
+    });
 
     // Encoding a calendar means handling budgets, so both permissions are required (comma = ALL).
     Route::middleware('permission:planning.calendar.manage,planning.calendar.budget')->group(function () {

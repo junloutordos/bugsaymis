@@ -12,7 +12,7 @@ import CalendarGrid from '@/Components/Planning/CalendarGrid.vue'
 import ChangeRequestDrawer from '@/Components/Planning/ChangeRequestDrawer.vue'
 import ActivityBadge from '@/Components/Planning/ActivityBadge.vue'
 import { KIND_LABEL, STATUS_META, peso, fmtDates } from '@/Composables/planningFormat.js'
-import { ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, CalendarDaysIcon, Cog6ToothIcon, ListBulletIcon, Squares2X2Icon } from '@heroicons/vue/24/outline'
+import { ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, CalendarDaysIcon, Cog6ToothIcon, BanknotesIcon, ListBulletIcon, Squares2X2Icon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   activities: Array, holidays: Array, schoolYears: Array, schoolYearId: Number, offices: Array, abilities: Object, pendingRequests: { type: Number, default: 0 },
@@ -86,6 +86,7 @@ watch(() => props.schoolYearId, () => { month.value = new Date(new Date().getFul
   <AdminLayout title="Calendar of Activities">
     <AppPageHeader title="Calendar of Activities" subtitle="Every programmed activity and competition for the school year, kept up to date as proposals are filed.">
       <template #actions>
+        <AppButton v-if="abilities.budget" variant="secondary" :as="'link'" :href="route('planning.calendar.budget-report')" data-help="budget-report"><BanknotesIcon class="h-4 w-4" /> Budget report</AppButton>
         <AppButton v-if="abilities.manage" variant="secondary" :as="'link'" :href="route('planning.calendar.manage')" data-help="manage"><Cog6ToothIcon class="h-4 w-4" /> Manage calendar</AppButton>
       </template>
     </AppPageHeader>
