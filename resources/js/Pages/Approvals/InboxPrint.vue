@@ -29,9 +29,13 @@
               · {{ printedAtLabel }}
             </p>
             <p class="aip-meta">Total pending: <strong>{{ totalCount }}</strong></p>
+            <p v-if="allStages" class="aip-meta">Scope: <strong>all stages</strong> (administrator view)</p>
+            <p v-else-if="stageLabel" class="aip-meta">Pending for: <strong>{{ stageLabel }}</strong></p>
           </div>
 
-          <p v-if="tabs.length === 0" class="aip-empty">No pending items.</p>
+          <p v-if="tabs.length === 0" class="aip-empty">
+            No pending items<template v-if="!allStages"> at your approval level</template>.
+          </p>
 
           <section v-for="tab in tabs" :key="tab.type" class="aip-section">
             <h3>{{ tab.label }} <span>({{ tab.count }})</span></h3>
@@ -73,6 +77,8 @@ const props = defineProps({
   tabs:       { type: Array, default: () => [] },
   totalCount: { type: Number, default: 0 },
   activeType: { type: String, default: null },
+  allStages:  { type: Boolean, default: false },
+  stageLabel: { type: String, default: null },
   printedBy:  { type: Object, required: true },
   printedAt:  { type: String, required: true },
 })

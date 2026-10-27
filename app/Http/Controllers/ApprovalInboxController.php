@@ -93,15 +93,17 @@ class ApprovalInboxController extends Controller
         $hasPin = ! empty($user->signature_pin);
         $signatureUri = $sigService->getSignatureDataUri($user);
 
-        return Inertia::render('Approvals/Inbox', compact('tabs', 'totalCount', 'filters', 'hasPin', 'signatureUri'));
+        $canPrintAllStages = $user->isSuperAdmin();
+
+        return Inertia::render('Approvals/Inbox', compact('tabs', 'totalCount', 'filters', 'hasPin', 'signatureUri', 'canPrintAllStages'));
     }
 
     /**
-     * GET /inbox/print[?type=vehicle_requests]
+     * GET /inbox/print[?type=vehicle_requests][&scope=all]
      *
-     * Printable list of everything pending for the current user — all tabs,
-     * or a single tab when ?type= is given. Uses the same service (and so the
-     * same per-user scoping) as the inbox itself.
+     * Printable list of what is pending for the current user at their own approval stage(s) — all tabs,
+     * or a single tab when ?type= is given. `scope=all` (Administrators only) prints every stage of every
+     * module, like the Administrator's inbox; anyone else asking for it gets their own stage as usual.
      */
     public function print(Request $request)
     {
@@ -116,7 +118,9 @@ class ApprovalInboxController extends Controller
             abort(404, 'Invalid request type.');
         }
 
-        $tabs = collect((new ApprovalInboxService($user))->getPendingItems())
+        $allStages = $request->query('scope') === 'all' && $user->isSuperAdmin();
+
+        $tabs = collect((new ApprovalInboxService($user, personal: ! $allStages))->getPendingItems())
             ->when($type, fn ($c) => $c->where('type', $type))
             ->map(function ($tab) {
                 $tab['items'] = array_map(fn ($item) => collect($item)->except('sections')->all(), $tab['items']);
@@ -126,10 +130,15 @@ class ApprovalInboxController extends Controller
             ->values()
             ->all();
 
+        $titles = ['OCD' => 'Campus Director', 'DivisionChief' => 'Division Chief', 'FAD Chief' => 'FAD Chief', 'GSU Head' => 'GSU Head', 'CID Chief' => 'CID Chief'];
+        $held = $user->roles->pluck('name')->filter(fn ($n) => isset($titles[$n]))->map(fn ($n) => $titles[$n])->values()->all();
+
         return Inertia::render('Approvals/InboxPrint', [
             'tabs'       => $tabs,
             'totalCount' => array_sum(array_column($tabs, 'count')),
             'activeType' => $type,
+            'allStages'  => $allStages,
+            'stageLabel' => $allStages ? null : ($held ? implode(', ', $held) : null),
             'printedBy'  => ['name' => $user->name, 'position' => $user->position],
             'printedAt'  => now()->toISOString(),
         ]);

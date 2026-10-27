@@ -10,8 +10,9 @@
               <PrinterIcon class="h-4 w-4" /> Print <ChevronDownIcon class="h-3.5 w-3.5 text-slate-400" />
             </summary>
             <div class="absolute right-0 z-20 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-              <a v-if="activeTabData" :href="route('approvals.print', { type: activeTabData.type })" target="_blank" rel="noopener" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">This tab · {{ activeTabData.label }}</a>
-              <a :href="route('approvals.print')" target="_blank" rel="noopener" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Everything pending</a>
+              <a v-if="activeTabData" :href="route('approvals.print', canPrintAllStages ? { type: activeTabData.type, scope: 'all' } : { type: activeTabData.type })" target="_blank" rel="noopener" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">This tab · {{ activeTabData.label }}<span v-if="canPrintAllStages" class="text-slate-400"> (all stages)</span></a>
+              <a :href="route('approvals.print')" target="_blank" rel="noopener" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Everything pending for me</a>
+              <a v-if="canPrintAllStages" :href="route('approvals.print', { scope: 'all' })" target="_blank" rel="noopener" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">All stages (administrator)</a>
             </div>
           </details>
         </template>
@@ -183,6 +184,7 @@ const props = defineProps({
   totalCount:   { type: Number,  default: 0 },
   filters:      { type: Object,  default: () => ({}) },
   hasPin:       { type: Boolean, default: false },
+  canPrintAllStages: { type: Boolean, default: false },
   signatureUri: { type: String,  default: null },
 })
 

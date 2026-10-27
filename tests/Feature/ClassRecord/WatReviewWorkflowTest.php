@@ -626,6 +626,28 @@ class WatReviewWorkflowTest extends TestCase
         $this->assertSame(WatReview::STATUS_APPROVED, $review->fresh()->status);
     }
 
+    public function test_saving_siblings_elsewhere_does_not_rederive_type_or_major_flag_in_a_signed_week(): void
+    {
+        // 20% weight split over one row is major; split over three it falls under the 10% floor
+        $this->category->forceFill(['weight' => 0.20, 'max_assessments' => 1])->save();
+        $quizId = $this->plotQuizInW();
+        $this->assertTrue((bool) ClassRecordAssessment::findOrFail($quizId)->is_major);
+        $this->coordinatorSigns();
+
+        $this->saveWith([
+            ['id' => $quizId, 'title' => 'Quiz 1', 'date' => '2025-09-16'],
+            ['title' => 'Quiz 2', 'date' => '2025-09-23'],
+            ['title' => 'Quiz 3', 'date' => '2025-09-24'],
+        ])->assertOk();
+
+        $this->assertTrue((bool) ClassRecordAssessment::findOrFail($quizId)->is_major, 'signed-week row keeps its stored major flag');
+        $review = $this->review();
+        $this->assertSame($review->content_hash, app(\App\Services\ClassRecord\WatReviewService::class)->contentHash($this->section->id, $this->sy->id, self::W));
+        $this->inboxApprove($this->acidaa, $review)->assertRedirect();
+        $this->inboxApprove($this->cid, $review)->assertRedirect();
+        $this->assertSame(WatReview::STATUS_APPROVED, $review->fresh()->status);
+    }
+
     public function test_an_approved_week_still_accepts_a_title_correction_and_keeps_its_signed_hash(): void
     {
         $quizId = $this->plotQuizInW();
