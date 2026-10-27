@@ -1056,6 +1056,34 @@ export const menuItems = [
     ],
   },
   {
+    label: "Planning",
+    icon: CalendarDaysIcon,
+    roles: ["Administrator", "Faculty", "Staff", "DivisionChief", "OCD", "HR", "MIS", "Payroll Officer", "HRMPSB", "Recruitment Officer", "PMT", "Registrar", "Records", "Librarian", "Nurse", "Guidance", "GSU Head", "InformationOfficer", "Dorm Manager", "CID Chief", "FAD Chief", "Budget Officer", "Planning Officer"],
+    children: [
+      {
+        label: "Calendar of Activities",
+        routeName: "planning.calendar.index",
+        href: route("planning.calendar.index"),
+        icon: CalendarDaysIcon,
+      },
+      {
+        label: "Manage Calendar",
+        routeName: "planning.calendar.manage",
+        href: route("planning.calendar.manage"),
+        icon: Cog6ToothIcon,
+        permissions: ["planning.calendar.manage"],
+      },
+      {
+        label: "Budget Report",
+        routeName: "planning.calendar.budget-report",
+        href: route("planning.calendar.budget-report"),
+        icon: BanknotesIcon,
+        permissions: ["planning.calendar.budget"],
+      },
+    ],
+  },
+
+  {
     label: "Travel",
     icon: CalendarDaysIcon,
     roles: ["Administrator", "Faculty", "Staff", "DivisionChief", "OCD", "FAD Chief", "Budget Officer", "Bookkeeper", "Accountant", "Cashier"],
