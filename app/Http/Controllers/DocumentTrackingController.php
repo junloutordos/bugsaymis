@@ -333,6 +333,15 @@ class DocumentTrackingController extends Controller
         $docType = DocumentType::with('routingSteps')->findOrFail($data['document_type_id']);
         $user    = Auth::user();
 
+        // Origin is chosen by the filer, so it must not be a way around a type's own rules: types that carry an
+        // approval chain or need the calendar are internal only, and a type must allow the origin it is filed under.
+        if ($isExternal && ($docType->requires_calendar || $this->approval->hasApprovalSteps($docType) || $docType->applicable_to === 'internal')) {
+            throw ValidationException::withMessages(['document_type_id' => 'This document type cannot be logged as an external document.']);
+        }
+        if (! $isExternal && $docType->applicable_to === 'external') {
+            throw ValidationException::withMessages(['document_type_id' => 'This document type can only be logged as an external document.']);
+        }
+
         // An approval chain must resolve completely (Division Chief of the filer, role holders…) before anything is filed.
         if (! $isExternal) {
             $this->approval->assertFileable($docType, $user);

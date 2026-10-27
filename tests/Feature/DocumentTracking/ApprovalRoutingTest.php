@@ -15,63 +15,7 @@ use Tests\TestCase;
 
 class ApprovalRoutingTest extends TestCase
 {
-    use RefreshDatabase;
-
-    private int $roleSeq = 0;
-
-    private function user(array $over = []): User
-    {
-        return User::factory()->create(array_merge(['status' => 'active', 'account_type' => 'employee'], $over));
-    }
-
-    /** A user holding $roleName. */
-    private function holder(string $roleName, array $over = []): User
-    {
-        $u = $this->user($over);
-        $u->roles()->attach(Role::firstOrCreate(['name' => $roleName])->id);
-
-        return $u;
-    }
-
-    /** A division with a chief, and a filer who belongs to it. */
-    private function filerWithChief(): array
-    {
-        $chief = $this->user();
-        $division = Division::create(['division_name' => 'CID Division', 'division_chief_id' => $chief->id, 'status' => 'active']);
-        $chief->update(['division_id' => $division->id]); // a chief belongs to their own division
-        $filer = $this->user(['division_id' => $division->id]);
-
-        return [$filer, $chief, $division];
-    }
-
-    /** The Activity Proposal chain: DC of filer → Accountant → Budget Officer → FAD Chief → Campus Director. */
-    private function chainType(): DocumentType
-    {
-        $t = DocumentType::create(['name' => 'Activity Proposal', 'code' => 'APR', 'lead_time_hours' => 24, 'routing_type' => 'sequential', 'applicable_to' => 'internal']);
-        $steps = [
-            ['filer_division_chief', null, 'Approve', 'Approve the proposal'],
-            ['role', 'Accountant', 'Certify availability of funds', 'Certify the availability of funds'],
-            ['role', 'Budget Officer', 'Certify availability of funds', 'Certify the budget'],
-            ['role', 'FAD Chief', 'Approve', 'Approve the proposal'],
-            ['role', 'OCD', 'Final approval', 'Final approval of the proposal'],
-        ];
-        foreach ($steps as $i => [$mode, $role, $label, $action]) {
-            DocumentTypeRoutingStep::create([
-                'document_type_id' => $t->id, 'step_order' => $i + 1, 'action_required' => $action, 'lead_time_hours' => 24,
-                'receiver_mode' => $mode, 'role_name' => $role, 'step_kind' => 'approval', 'decision_label' => $label,
-            ]);
-        }
-
-        return $t->fresh('routingSteps');
-    }
-
-    private function holdersForAllRoles(): array
-    {
-        return [
-            'acct' => $this->holder('Accountant'), 'bo' => $this->holder('Budget Officer'),
-            'fad' => $this->holder('FAD Chief'), 'ocd' => $this->holder('OCD'),
-        ];
-    }
+    use RefreshDatabase, BuildsApprovalChain;
 
     public function test_preview_resolves_every_step_by_name(): void
     {
@@ -198,5 +142,22 @@ class ApprovalRoutingTest extends TestCase
         $row = DocumentRouting::firstOrFail();
         $this->assertSame('action', $row->step_kind);
         $this->assertSame('Pending', $row->status);
+    }
+
+    public function test_an_approval_or_calendar_type_cannot_be_filed_as_external_to_skip_its_chain(): void
+    {
+        [$filer] = $this->filerWithChief();
+        $this->holdersForAllRoles();
+        $chain = $this->chainType();
+        $calendar = DocumentType::create(['name' => 'Calendar only', 'code' => 'CAL', 'lead_time_hours' => 24, 'routing_type' => 'manual', 'applicable_to' => 'both']);
+        $calendar->forceFill(['requires_calendar' => true])->save();
+        $internalOnly = DocumentType::create(['name' => 'Internal memo', 'code' => 'IM', 'lead_time_hours' => 24, 'routing_type' => 'manual', 'applicable_to' => 'internal']);
+
+        foreach ([$chain, $calendar, $internalOnly] as $type) {
+            $this->actingAs($filer)->postJson(route('document-tracking.store'), [
+                'origin_type' => 'external', 'source_office' => 'DepEd', 'document_type_id' => $type->id, 'subject' => 'Sneaky', 'priority' => 'Normal', 'urgency' => 'Normal',
+            ])->assertUnprocessable()->assertJsonValidationErrors('document_type_id');
+        }
+        $this->assertSame(0, Document::count());
     }
 }
