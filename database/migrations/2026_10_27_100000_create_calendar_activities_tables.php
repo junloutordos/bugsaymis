@@ -55,6 +55,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('proponent_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('calendar_activity_id')->nullable()->constrained('calendar_activities')->nullOnDelete();
+            $table->string('kind', 20)->default('activity');          // activity | competition
             $table->string('title');
             $table->decimal('proposed_budget', 12, 2)->default(0);
             $table->json('proposed_dates')->nullable();
@@ -97,6 +98,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('calendar_activity_id')->constrained('calendar_activities')->cascadeOnDelete();
             $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->unsignedBigInteger('proposal_id')->nullable()->index();   // lets revert() find what a proposal changed
             $table->string('action', 40);
             $table->json('before')->nullable();
             $table->json('after')->nullable();

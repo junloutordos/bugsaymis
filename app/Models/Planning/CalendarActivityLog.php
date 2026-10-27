@@ -10,7 +10,7 @@ class CalendarActivityLog extends Model
 {
     protected $table = 'calendar_activity_logs';
 
-    protected $fillable = ['calendar_activity_id', 'actor_id', 'action', 'before', 'after', 'reason'];
+    protected $fillable = ['calendar_activity_id', 'actor_id', 'proposal_id', 'action', 'before', 'after', 'reason'];
 
     protected $casts = ['before' => 'array', 'after' => 'array'];
 

@@ -14,7 +14,7 @@ class CalendarProposal extends Model
     public const STATUSES = ['draft', 'awaiting_confirmation', 'settled', 'logged', 'reverted'];
 
     protected $fillable = [
-        'proponent_id', 'calendar_activity_id', 'title', 'proposed_budget', 'proposed_dates', 'status', 'document_id',
+        'proponent_id', 'calendar_activity_id', 'kind', 'title', 'proposed_budget', 'proposed_dates', 'status', 'document_id',
     ];
 
     protected $casts = [
