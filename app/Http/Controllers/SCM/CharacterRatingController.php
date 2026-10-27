@@ -137,12 +137,21 @@ class CharacterRatingController extends Controller
         $this->guard($request, $packet);
         $data = $request->validate([
             'rating' => ['required', Rule::in(['E', 'VG', 'NI'])],
-            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids' => ['present', 'array'],
             'student_ids.*' => ['integer'],
             'only_blank' => ['sometimes', 'boolean'],       // true: never overwrite a rating that is already set
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
         ]);
         $ids = array_values(array_unique($data['student_ids']));
         $this->assertOnRoster($packet, $ids);
+
+        if ($request->boolean('only_blank')) {
+            $reason = trim((string) ($data['reason'] ?? '')) ?: "Empty cell filled with {$data['rating']} by the adviser";
+            $filled = $this->overrides->fillBlankCharacterCells($packet, array_map('intval', $ids), $data['rating'], $reason, $request->user()->id,
+                $this->access->canOverrideSection($request->user(), $packet->section_id, $packet->school_year_id));
+
+            return response()->json(['ok' => true, 'count' => $filled['teacher'] + $filled['manual']]);
+        }
 
         $now = now();
         $rows = [];

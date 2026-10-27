@@ -31,7 +31,7 @@ class ScmCharacterCellOverrideTest extends TestCase
         $this->addSubjectItem('MATH 1', 'math 1');
         $this->a = $this->makeScmStudent('ALPHA', 'Al', 'M');
         $this->enrollScm($this->a);
-        $this->adviser = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit', 'scm.packet.submit']);
+        $this->adviser = $this->grant(User::factory()->create(), ['scm.packet.view', 'scm.packet.edit', 'scm.packet.submit', 'scm.character.edit']);
         $this->assignAdviser($this->adviser, $this->section);
         $this->packet = $this->makeScmPacket();
     }
@@ -181,5 +181,35 @@ class ScmCharacterCellOverrideTest extends TestCase
         $this->assertSame('NI', $vm['adjustments']['character_cells'][0]['rating']);
         $this->assertSame('VG', $vm['adjustments']['character_cells'][0]['teacher']);
         $this->assertSame('ALPHA', explode(',', $vm['adjustments']['character_cells'][0]['name'])[0]);
+    }
+
+    private function fillBlank(array $o = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->actingAs($this->adviser)->postJson(route('scm.packets.ratings.fill', $this->packet), array_merge([
+            'rating' => 'VG', 'student_ids' => [$this->a], 'only_blank' => true,
+        ], $o));
+    }
+
+    public function test_fill_empty_cells_fills_blank_teacher_columns_and_keeps_what_is_set(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'E');
+        [$s2] = $this->teacher('English', null);
+        $this->setCell($s1, 'NI')->assertOk();
+
+        $this->fillBlank()->assertOk()->assertJson(['ok' => true, 'count' => 7]);
+
+        $row = $this->row();
+        $this->assertCount(2, $row['traits']['A']['cells'], 'the blank English column was filled on the teacher\'s behalf');
+        $this->assertSame('NI', \App\Models\SCM\ScmCharacterCellOverride::where('trait', 'A')->where('rater_id', explode(':', $s1)[1])->value('rating'), 'the adviser\'s earlier override is kept');
+        $this->assertSame('VG', \App\Models\SCM\ScmCharacterCellOverride::where('trait', 'A')->where('rater_id', explode(':', $s2)[1])->value('rating'));
+        $this->assertSame('E', Rating::orderBy('id')->value('trait_a'), "the teachers' own sheets are untouched");
+        $this->assertDatabaseHas('audit_logs', ['action' => 'scm.adjustments.character_fill_blank', 'auditable_id' => $this->packet->id]);
+
+        $this->fillBlank()->assertOk()->assertJson(['count' => 0]);
+    }
+
+    public function test_fill_empty_cells_with_an_empty_student_list_is_not_an_error(): void
+    {
+        $this->fillBlank(['student_ids' => []])->assertOk()->assertJson(['count' => 0]);
     }
 }
