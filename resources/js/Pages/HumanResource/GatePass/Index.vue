@@ -5,10 +5,10 @@
 
       <AppPageHeader
         :title="isDivisionChief ? 'Division Gate Pass Requests' : 'Gate Pass'"
-        :subtitle="isDivisionChief ? 'Review and act on pending gate pass requests from your division.' : 'Manage your gate pass applications.'"
+        :subtitle="isDivisionChief ? 'Review pending gate pass requests from your division, and file or manage your own.' : 'Manage your gate pass applications.'"
       >
         <template #actions>
-          <AppButton v-if="!isDivisionChief" @click="openAdd">
+          <AppButton v-if="canFile" @click="openAdd">
             <PlusIcon class="w-4 h-4" /> New Gate Pass
           </AppButton>
         </template>
@@ -71,8 +71,8 @@
           </td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-1">
-              <!-- Division Chief actions -->
-              <template v-if="isDivisionChief">
+              <!-- Division Chief actions — only on someone else's gate pass in a division I chief -->
+              <template v-if="r.is_my_division">
                 <template v-if="r.status === 'Pending'">
                   <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
                   <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
@@ -83,12 +83,12 @@
                 </template>
               </template>
 
-              <!-- Employee/Admin actions -->
-              <template v-else-if="!isDivisionChief">
-                <AppIconButton v-if="r.status === 'Pending'" label="Edit gate pass" @click="openEdit(r)">
+              <!-- Owner / HR / Admin actions (a chief gets these on their own gate passes) -->
+              <template v-else>
+                <AppIconButton v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)">
                   <PencilSquareIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="canRecordActualTime && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
+                <AppIconButton v-if="canRecordActualTime && !r.is_own && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
                 <AppIconButton v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)">
@@ -97,10 +97,10 @@
                 <AppIconButton v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
                   <TrashIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
+                <AppIconButton v-if="r.is_own && r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
                   <ArrowUturnLeftIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-else-if="isCancellable(r)" :label="isForceCanceller ? 'Cancel gate pass' : 'Request cancellation'" variant="danger" @click="confirmCancellation(r)">
+                <AppIconButton v-else-if="(r.is_own || isForceCanceller) && isCancellable(r)" :label="r.is_own && !isForceCanceller ? 'Request cancellation' : 'Cancel gate pass'" variant="danger" @click="confirmCancellation(r)">
                   <XCircleIcon class="w-4 h-4" />
                 </AppIconButton>
               </template>
@@ -132,7 +132,7 @@
             </p>
             <p class="text-xs text-slate-600 truncate">{{ r.destination || '—' }}</p>
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <template v-if="isDivisionChief">
+              <template v-if="r.is_my_division">
                 <template v-if="r.status === 'Pending'">
                   <AppButton size="sm" variant="success" @click="approveDC(r)">Approve</AppButton>
                   <AppButton size="sm" variant="danger" @click="openDecline(r)">Decline</AppButton>
@@ -142,11 +142,11 @@
                   <AppButton size="sm" variant="danger" @click="openCancellationDecline(r)">Decline</AppButton>
                 </template>
               </template>
-              <template v-else-if="!isDivisionChief">
-                <AppIconButton v-if="r.status === 'Pending'" label="Edit gate pass" @click="openEdit(r)">
+              <template v-else>
+                <AppIconButton v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)">
                   <PencilSquareIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="canRecordActualTime && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
+                <AppIconButton v-if="canRecordActualTime && !r.is_own && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
                 <AppIconButton v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)">
@@ -155,10 +155,10 @@
                 <AppIconButton v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
                   <TrashIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
+                <AppIconButton v-if="r.is_own && r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
                   <ArrowUturnLeftIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-else-if="isCancellable(r)" :label="isForceCanceller ? 'Cancel gate pass' : 'Request cancellation'" variant="danger" @click="confirmCancellation(r)">
+                <AppIconButton v-else-if="(r.is_own || isForceCanceller) && isCancellable(r)" :label="r.is_own && !isForceCanceller ? 'Request cancellation' : 'Cancel gate pass'" variant="danger" @click="confirmCancellation(r)">
                   <XCircleIcon class="w-4 h-4" />
                 </AppIconButton>
               </template>
@@ -389,9 +389,14 @@ const rows        = computed(() => page.props.rows ?? [])
 const hasPin      = computed(() => page.props.hasPin ?? false)
 const signatureUri = computed(() => page.props.signatureUri ?? null)
 const currentUser = computed(() => page.props.auth?.user ?? {})
-const isSelf      = computed(() => ['Staff', 'Faculty'].includes(currentUser.value.role?.name ?? ''))
-const isDivisionChief = computed(() => currentUser.value.role?.name === 'DivisionChief')
-const isAdmin     = computed(() => (currentUser.value.role?.name ?? '').toLowerCase() === 'administrator')
+// Every row is the viewer's own → the Employee column is redundant.
+const isSelf      = computed(() => rows.value.length > 0 && rows.value.every(r => r.is_own))
+// Server-computed: the viewer is the chief of at least one division (not a role-name check —
+// users hold several roles at once).
+const isDivisionChief = computed(() => page.props.isDivisionChief ?? false)
+const isAdmin     = computed(() => (currentUser.value.roleNames ?? []).includes('Administrator'))
+// Any active employee may file their own gate pass, whatever approver roles they also hold.
+const canFile     = computed(() => currentUser.value.isEmployee ?? false)
 const canRecordActualTime = computed(() => currentUser.value.permissions?.includes('hr.gatepass.approve') ?? false)
 const isForceCanceller = computed(() => page.props.isForceCanceller ?? false)
 
@@ -600,6 +605,9 @@ async function submitDecline() {
     if (res.ok) {
       declineModal.value = false
       router.reload({ only: ['rows'] })
+    } else {
+      const body = await res.json().catch(() => ({}))
+      alert(body.message || `Decline failed (HTTP ${res.status}). Please try again.`)
     }
   } catch (e) { alert(e.message || 'Decline failed') }
   finally { saving.value = false }
