@@ -409,6 +409,13 @@ class ClassRecordPageController extends Controller
             'watWeeks' => app(\App\Services\ClassRecord\WatLockService::class)
                 ->weekFlags($classRecord->section_id, (int) $classRecord->school_year_id),
             'canOverrideWatLock' => (bool) Auth::user()?->isSuperAdmin(),
+            // Open reschedule requests of this record (Setup tab marks the date and hides its Reschedule button)
+            'watReschedules' => \App\Models\ClassRecord\WatReschedule::where('class_record_id', $classRecord->id)
+                ->where('status', \App\Models\ClassRecord\WatReschedule::STATUS_PENDING)
+                ->get(['class_record_assessment_id', 'from_date', 'to_date'])
+                ->map(fn ($r) => ['assessment_id' => (int) $r->class_record_assessment_id, 'from_date' => $r->from_date->toDateString(), 'to_date' => $r->to_date->toDateString()])
+                ->values()->all(),
+            'rescheduleReasons' => \App\Models\ClassRecord\WatReschedule::REASONS,
             'quizzes' => Quiz::where('source_type', 'class_record')
                 ->where('source_id', $classRecord->id)
                 ->withCount('questions')

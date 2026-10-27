@@ -22,6 +22,7 @@ import {
   ArrowDownTrayIcon,
   PlusIcon,
   XMarkIcon,
+  ArrowPathIcon,
   DocumentDuplicateIcon,
   Cog6ToothIcon,
   ChartBarIcon,
@@ -37,6 +38,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import AppDatePicker from '@/Components/AppDatePicker.vue'
 import ScoreGrid from './components/ScoreGrid.vue'
+import RescheduleModal from './Wat/components/RescheduleModal.vue'
 import AttendanceGrid from './components/AttendanceGrid.vue'
 import IlaGrid from './components/IlaGrid.vue'
 import CharacterRatingGrid from './components/CharacterRatingGrid.vue'
@@ -72,6 +74,9 @@ const props = defineProps({
   // Reviewed (locked) weeks and coordinator-opened revision windows of this section's Weekly Assessment Tracker
   watWeeks:           { type: Object, default: () => ({ locked: [], revision: [] }) },
   canOverrideWatLock: { type: Boolean, default: false },
+  // Open reschedule requests of this record + the reason catalogue for the request form
+  watReschedules:     { type: Array, default: () => [] },
+  rescheduleReasons:  { type: Object, default: () => ({}) },
 })
 
 const page = usePage()
@@ -613,6 +618,30 @@ function mondayKey(dateStr) {
   const pad = n => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+// Reschedule request (moves ONE saved date to a later one, pending the Homeroom Coordinator's approval)
+const rescheduleItem = ref(null)
+const pendingMove = (row, date) => props.watReschedules.find(r => r.assessment_id === row._db_id && r.from_date === date)
+const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+function openReschedule(row, date) {
+  if (setupDirty.value) {
+    Swal.fire('Save Setup first', 'Save your current Setup changes, then request the reschedule.', 'info')
+    return
+  }
+  rescheduleItem.value = {
+    assessment_id: row._db_id,
+    title: row.title || 'Untitled assessment',
+    subject_name: props.classRecord.subject_name,
+    date,
+    grade: props.classRecord.section?.levelid ?? '',
+    section_name: props.classRecord.section?.sectionname ?? '',
+  }
+}
+function onRescheduleSubmitted() {
+  rescheduleItem.value = null
+  Swal.fire({ icon: 'success', title: 'Request sent', text: 'The Homeroom Coordinator was notified. The date changes once they accept.', confirmButtonText: 'OK' })
+  router.reload({ only: ['watReschedules'], preserveScroll: true })
+}
+
 const isWatLocked = dateStr => !props.canOverrideWatLock && (props.watWeeks?.locked ?? []).includes(mondayKey(dateStr))
 const inRevisionWindow = dateStr => (props.watWeeks?.revision ?? []).includes(mondayKey(dateStr))
 const WAT_LOCK_REASON = 'This week\'s Weekly Assessment Tracker is already reviewed and signed by the Homeroom Coordinator, so its dates and assessments are locked (you can still correct an assessment\'s title or max score).'
@@ -1634,6 +1663,15 @@ async function saveQuarterOption() {
                             <LockClosedIcon v-if="isWatLocked(date)" class="h-3 w-3 text-slate-400" />
                             {{ date }}
                             <span v-if="dateIndex === 0" class="text-[11px] font-semibold uppercase text-indigo-400">Primary</span>
+                            <span v-if="pendingMove(row, date)" class="inline-flex items-center gap-0.5 font-semibold text-amber-700"
+                              :title="`Move to ${pendingMove(row, date).to_date} is waiting for the Homeroom Coordinator`">
+                              <ClockIcon class="h-3 w-3" /> → {{ pendingMove(row, date).to_date }}
+                            </span>
+                            <button v-else-if="row._db_id && date >= todayIso && !isLocked && !isReadOnly && canEditCategory(cat) && !isSetupComplianceMode" type="button"
+                              class="text-indigo-400 hover:text-indigo-700" title="Reschedule this date (needs the Homeroom Coordinator's approval)"
+                              @click="openReschedule(row, date)">
+                              <ArrowPathIcon class="h-3 w-3" />
+                            </button>
                             <button v-if="!isLocked && !isReadOnly && canEditCategory(cat)" type="button"
                               class="text-indigo-400 hover:text-red-500" title="Remove this date"
                               @click="removeActivityDate(row, date)">
@@ -2033,4 +2071,7 @@ async function saveQuarterOption() {
     @schedule="onCalendarSchedule"
     @clear-pending="onCalendarClearPending"
   />
+
+  <RescheduleModal :show="!!rescheduleItem" :item="rescheduleItem" :reasons="rescheduleReasons"
+    @close="rescheduleItem = null" @submitted="onRescheduleSubmitted" />
 </template>

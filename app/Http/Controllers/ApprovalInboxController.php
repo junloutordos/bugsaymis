@@ -296,6 +296,9 @@ class ApprovalInboxController extends Controller
                 'teachers_plotted' => $teachers->where('plotted', true)->count(),
                 'teachers_missing' => $teachers->where('status', 'not_plotted')->pluck('teacher_name')->values(),
             ],
+            // Revision of a WAT regenerated after accepted reschedules: exactly what moved, so the approver reviews the diff.
+            'revision_no' => (int) $review->revision_no,
+            'revision_changes' => app(\App\Services\ClassRecord\WatRescheduleService::class)->revisionChanges($review),
             // The plotted content must still be what the coordinator signed; if not, only a return is possible.
             'content_changed' => (bool) ($review->content_hash
                 && ! hash_equals($review->content_hash, $svc->contentHash($review->section_id, $review->school_year_id, $review->week_start->toDateString()))),

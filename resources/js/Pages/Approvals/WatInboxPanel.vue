@@ -135,7 +135,8 @@ async function confirmBulk({ pin }) {
                 item.wat?.stage === 'cid' ? 'bg-indigo-100 text-indigo-800' : 'bg-indigo-50 text-indigo-700']">
                 {{ item.status }}
               </span>
-              <span v-if="item.wat?.cycle > 1" class="ml-1 text-[10px] text-slate-400">Round {{ item.wat.cycle }}</span>
+              <span v-if="item.wat?.revision_no > 0" class="ml-1 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">Revision {{ item.wat.revision_no }}</span>
+              <span v-else-if="item.wat?.cycle > 1" class="ml-1 text-[10px] text-slate-400">Round {{ item.wat.cycle }}</span>
 
               <div class="mt-3 flex items-center gap-2">
                 <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-bold text-indigo-700">{{ initials(item.wat?.coordinator) }}</span>

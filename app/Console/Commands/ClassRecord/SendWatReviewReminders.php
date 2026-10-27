@@ -3,12 +3,14 @@
 namespace App\Console\Commands\ClassRecord;
 
 use App\Models\ClassRecord\ClassRecord;
+use App\Models\ClassRecord\WatReschedule;
 use App\Models\ClassRecord\WatReview;
 use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\User;
 use App\Services\ClassRecord\WatNotifier;
+use App\Services\ClassRecord\WatRescheduleService;
 use App\Services\ClassRecord\WatReviewService;
 use App\Services\ClassRecord\WatRuleService;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
@@ -22,6 +24,8 @@ use Illuminate\Support\Facades\Cache;
  *  - Homeroom Coordinators: a section's week is waiting for their review once the Wednesday 12 NN plotting
  *    deadline has passed; it is due Thursday 5 PM, and "overdue" reminders continue until they sign it.
  *  - Teachers: while the coordinator has requested revisions on a week they teach in and not yet signed it.
+ *  - Reschedules (morning runs only): a coordinator with a request waiting a day or more, or with an accepted
+ *    reschedule whose updated WAT has not been generated / signed; a teacher whose request has waited a day or more.
  *  - ACIDAA: coordinator-signed weeks, due Friday 12 NN, with "overdue" after. CID Chief: signed weeks waiting a day or more.
  *
  * Meant to run weekdays in the morning, plus a last call an hour before each deadline (Thursday 16:00 for
@@ -51,6 +55,9 @@ class SendWatReviewReminders extends Command
         }
         if (! $this->isLastCall() || now()->isFriday()) {
             $this->remindApprovers($notifier);
+        }
+        if (! $this->isLastCall()) {
+            $this->remindReschedules($notifier, app(WatRescheduleService::class), $sy);
         }
 
         return self::SUCCESS;
@@ -188,6 +195,64 @@ class SendWatReviewReminders extends Command
                 route('class-records.wat.index'),
                 false,
             );
+        }
+    }
+
+    /** How long a reschedule request or an unsigned revision may wait before the person who must act is nudged. */
+    public const RESCHEDULE_AFTER_DAYS = 1;
+
+    private function remindReschedules(WatNotifier $notifier, WatRescheduleService $reschedules, SchoolYear $sy): void
+    {
+        $cutoff = now()->subDays(self::RESCHEDULE_AFTER_DAYS);
+        $coordinators = [];   // userId => items
+        $teachers = [];       // userId => items
+
+        $pending = WatReschedule::with(['assessment:id,title', 'classRecord:id,subject_name'])
+            ->where('school_year_id', $sy->id)->where('status', WatReschedule::STATUS_PENDING)
+            ->where('created_at', '<=', $cutoff)->get();
+        foreach ($pending as $r) {
+            $days = (int) $r->created_at->diffInDays(now());
+            $label = 'Reschedule — '.($r->classRecord?->subject_name ?? 'Subject').' — '.($r->assessment?->title ?? 'Assessment');
+            $move = $r->from_date->format('M j').' → '.$r->to_date->format('M j');
+            foreach ($reschedules->coordinators($r) as $row) {
+                $coordinators[$row['user']->id][] = ['label' => $label, 'note' => "Request waiting {$days} day".($days === 1 ? '' : 's')." · {$move}"];
+            }
+            $teachers[$r->requested_by_id][] = ['label' => $label, 'note' => "Still waiting for the Homeroom Coordinator ({$days} day".($days === 1 ? '' : 's')." · {$move})"];
+        }
+
+        // Accepted reschedules whose week still needs the coordinator: not yet regenerated, or regenerated and unsigned.
+        foreach (WatReview::where('school_year_id', $sy->id)
+            ->where(fn ($q) => $q->whereNotNull('revision_pending_at')->orWhere('status', WatReview::STATUS_AMENDED))
+            ->where('updated_at', '<=', $cutoff)->get() as $review) {
+            if (! $review->coordinator_user_id) {
+                continue;
+            }
+            $coordinators[$review->coordinator_user_id][] = [
+                'label' => $notifier->label($review),
+                'note' => $review->status === WatReview::STATUS_AMENDED ? 'Updated WAT generated — waiting for your signature' : 'Reschedule accepted — generate and sign the updated WAT',
+            ];
+        }
+
+        foreach ([[$coordinators, 'reschedule-coordinator', true], [$teachers, 'reschedule-teacher', false]] as [$digests, $role, $isCoordinator]) {
+            foreach ($digests as $userId => $items) {
+                $user = User::find($userId);
+                if (! $user || $user->status === 'inactive' || ! $this->shouldSend($role, (int) $userId)) {
+                    continue;
+                }
+                $n = count($items);
+                $notifier->digest(
+                    $user,
+                    $items,
+                    $isCoordinator
+                        ? "{$n} reschedule item".($n === 1 ? '' : 's').' waiting for you'
+                        : "{$n} of your reschedule request".($n === 1 ? ' is' : 's are').' still waiting',
+                    $isCoordinator
+                        ? 'Accept or decline pending reschedule requests, and generate and sign the updated WAT after an accepted one. Students were told the move is pending.'
+                        : 'Your Homeroom Coordinator has not decided on the request(s) below yet. Students were told the move is pending approval.',
+                    route('class-records.wat.index'),
+                    false,
+                );
+            }
         }
     }
 

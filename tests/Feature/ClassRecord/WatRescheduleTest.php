@@ -261,4 +261,61 @@ class WatRescheduleTest extends TestCase
 
         $this->assertSame(['requested', 'declined'], $this->phases());
     }
+
+    public function test_a_waiting_request_nudges_the_coordinator_and_the_teacher_after_a_day_but_not_before(): void
+    {
+        $quiz = $this->plotQuiz();
+        Carbon::setTestNow('2025-09-09 08:00:00');
+        $this->request($quiz, '2025-09-16', '2025-09-18')->assertCreated();
+
+        Carbon::setTestNow('2025-09-09 20:00:00');
+        $this->artisan('wat:send-review-reminders --force')->assertSuccessful();
+        Mail::assertNotQueued(WatNoticeMail::class, fn ($m) => str_contains($m->mailSubject, 'waiting'));
+
+        Carbon::setTestNow('2025-09-10 09:00:00');
+        $this->artisan('wat:send-review-reminders --force')->assertSuccessful();
+        Mail::assertQueued(WatNoticeMail::class, fn ($m) => $m->recipient->is($this->coordinator) && str_contains($m->mailSubject, 'reschedule item'));
+        Mail::assertQueued(WatNoticeMail::class, fn ($m) => $m->recipient->is($this->teacher) && str_contains($m->mailSubject, 'reschedule request'));
+    }
+
+    public function test_an_accepted_reschedule_keeps_nudging_the_coordinator_until_the_updated_wat_is_signed(): void
+    {
+        $quiz = $this->plotQuiz();
+        $this->coordinatorSigns();
+        $this->request($quiz, '2025-09-16', '2025-09-18')->assertCreated();
+        $this->actingAs($this->coordinator)->post('/class-records/wat/reschedules/'.WatReschedule::value('id').'/accept')->assertRedirect();
+
+        Carbon::setTestNow('2025-09-11 09:00:00');
+        $this->artisan('wat:send-review-reminders --force')->assertSuccessful();
+        Mail::assertQueued(WatNoticeMail::class, fn ($m) => $m->recipient->is($this->coordinator) && str_contains($m->mailSubject, 'reschedule item'));
+    }
+
+    public function test_the_approver_inbox_shows_exactly_what_moved_in_a_revision(): void
+    {
+        $quiz = $this->plotQuiz();
+        $this->coordinatorSigns();
+        $this->request($quiz, '2025-09-16', '2025-09-18', null, 'school_activity')->assertCreated();
+        $this->actingAs($this->coordinator)->post('/class-records/wat/reschedules/'.WatReschedule::value('id').'/accept');
+        $this->actingAs($this->coordinator)->post('/class-records/wat/generate-revision', ['section_id' => $this->section->id, 'week_start' => self::W]);
+        $this->coordinatorSigns();
+
+        $this->actingAs($this->acidaa)->getJson('/inbox/wat-reviews/'.$this->review()->id.'/detail')
+            ->assertOk()
+            ->assertJsonPath('revision_no', 1)
+            ->assertJsonPath('revision_changes.0.title', 'Quiz 1')
+            ->assertJsonPath('revision_changes.0.to', 'Thu, Sep 18')
+            ->assertJsonPath('revision_changes.0.reason', 'School activity conflict');
+    }
+
+    public function test_the_setup_page_receives_open_requests_for_its_record(): void
+    {
+        $quiz = $this->plotQuiz();
+        $this->request($quiz, '2025-09-16', '2025-09-18')->assertCreated();
+
+        $this->actingAs($this->teacher)->get('/class-records/'.$this->record->id)
+            ->assertInertia(fn ($page) => $page
+                ->where('watReschedules.0.assessment_id', $quiz->id)
+                ->where('watReschedules.0.to_date', '2025-09-18')
+                ->has('rescheduleReasons.suspension'));
+    }
 }
