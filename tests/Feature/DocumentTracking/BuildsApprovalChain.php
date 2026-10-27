@@ -3,6 +3,8 @@
 namespace Tests\Feature\DocumentTracking;
 
 use App\Models\Division;
+use App\Models\Planning\CalendarActivity;
+use App\Services\Planning\CalendarProposalService;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\DocumentTypeRoutingStep;
@@ -74,5 +76,22 @@ trait BuildsApprovalChain
         ], $over))->assertRedirect();
 
         return Document::latest('id')->firstOrFail();
+    }
+
+    /** A calendar-linked proposal filed through the chain. Returns [filer, doc, entry, proposal, approvers...]. */
+    protected function filedCalendarProposal(array $coIds = []): array
+    {
+        [$filer, $chief] = $this->filerWithChief();
+        $h = $this->holdersForAllRoles();
+        $type = $this->chainType();
+        $type->forceFill(['requires_calendar' => true])->save();
+        $entry = CalendarActivity::create(['kind' => 'activity', 'title' => 'Science Fair', 'status' => 'programmed', 'budget' => 10000, 'budget_remaining' => 10000, 'source' => 'planning', 'proponent_id' => $filer->id]);
+        $entry->dates()->create(['date' => '2027-08-02']);
+        $svc = app(CalendarProposalService::class);
+        $p = $svc->start($filer, ['activity_id' => $entry->id, 'title' => 'Science Fair', 'budget' => 10000]);
+        $svc->selectDates($p, ['2027-08-16']);
+        $doc = $this->fileDocument($type, $filer, ['calendar_proposal_id' => $p->id] + ($coIds ? ['co_proponent_ids' => $coIds] : []));
+
+        return [$filer, $doc, $entry, $p, $chief, $h];
     }
 }

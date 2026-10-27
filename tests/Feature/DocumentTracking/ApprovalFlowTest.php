@@ -149,23 +149,6 @@ class ApprovalFlowTest extends TestCase
 
     // ── Calendar of Activities link ──────────────────────────────────────────
 
-    /** A calendar-linked proposal filed through the chain. Returns [filer, doc, entry, proposal, approvers...]. */
-    private function filedCalendarProposal(): array
-    {
-        [$filer, $chief] = $this->filerWithChief();
-        $h = $this->holdersForAllRoles();
-        $type = $this->chainType();
-        $type->forceFill(['requires_calendar' => true])->save();
-        $entry = CalendarActivity::create(['kind' => 'activity', 'title' => 'Science Fair', 'status' => 'programmed', 'budget' => 10000, 'budget_remaining' => 10000, 'source' => 'planning', 'proponent_id' => $filer->id]);
-        $entry->dates()->create(['date' => '2027-08-02']);
-        $svc = app(CalendarProposalService::class);
-        $p = $svc->start($filer, ['activity_id' => $entry->id, 'title' => 'Science Fair', 'budget' => 10000]);
-        $svc->selectDates($p, ['2027-08-16']);
-        $doc = $this->fileDocument($type, $filer, ['calendar_proposal_id' => $p->id]);
-
-        return [$filer, $doc, $entry, $p, $chief, $h];
-    }
-
     public function test_final_approval_finalizes_the_calendar_entry_even_for_a_proposal_the_filer_never_touched_again(): void
     {
         [$filer, $doc, $entry, , $chief, $h] = $this->filedCalendarProposal();
@@ -203,5 +186,36 @@ class ApprovalFlowTest extends TestCase
         $this->assertSame('Rejected', $doc->fresh()->overall_status);
         $this->assertSame('logged', $p->fresh()->status); // left for Planning to review
         Notification::assertSentTo($planner, RequestStatusNotification::class, fn ($n) => str_contains($n->newStatus, 'review'));
+    }
+
+    public function test_the_staged_review_action_cannot_forward_or_complete_past_an_approval_step(): void
+    {
+        [$filer, $chief] = $this->filerWithChief();
+        $h = $this->holdersForAllRoles();
+        $doc = $this->fileDocument($this->chainType(), $filer);
+        $mine = $this->routingFor($doc, $chief);
+
+        $this->actingAs($chief)->postJson(route('document-tracking.review', $mine), ['decision' => 'forward', 'forward_to' => $h['ocd']->id, 'action_taken' => 'skip ahead'])->assertUnprocessable();
+        $this->actingAs($chief)->postJson(route('document-tracking.review', $mine), ['decision' => 'complete', 'completion_notes' => 'done'])->assertUnprocessable();
+
+        $this->assertSame('In-Transit', $doc->fresh()->overall_status);
+        $this->assertSame('Pending', $mine->fresh()->status);
+    }
+
+    public function test_rejected_and_withdrawn_documents_cannot_be_marked_complete(): void
+    {
+        [$filer, $chief] = $this->filerWithChief();
+        $this->holdersForAllRoles();
+        $admin = $this->holder('Administrator');
+        $rejected = $this->fileDocument($this->chainType(), $filer);
+        $this->decide($chief, $this->routingFor($rejected, $chief), 'reject', ['confirm' => true, 'remarks' => 'Not this year'])->assertOk();
+
+        $this->actingAs($filer)->post(route('document-tracking.complete', $rejected))->assertForbidden();
+        $this->actingAs($admin)->post(route('document-tracking.complete', $rejected))->assertForbidden();
+        $this->assertSame('Rejected', $rejected->fresh()->overall_status);
+
+        Document::whereKey($rejected->id)->update(['overall_status' => 'Cancelled']);
+        $this->actingAs($filer)->post(route('document-tracking.complete', $rejected))->assertForbidden();
+        $this->assertSame('Cancelled', $rejected->fresh()->overall_status);
     }
 }

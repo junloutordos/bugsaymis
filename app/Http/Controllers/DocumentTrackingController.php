@@ -129,7 +129,8 @@ class DocumentTrackingController extends Controller
 
     private function canCompleteAndFile(Document $document, User $user): bool
     {
-        if ($document->overall_status === 'Completed') {
+        // Finished, rejected and withdrawn documents are closed for good — "complete" must not reopen their outcome.
+        if (in_array($document->overall_status, ['Completed', 'Rejected', 'Cancelled'], true)) {
             return false;
         }
         // Unfinished approval steps are closed by their approvers, not by "Mark Complete & File".
@@ -817,6 +818,14 @@ class DocumentTrackingController extends Controller
         ]);
 
         $doc = $routing->document()->with('documentType')->first();
+
+        // Approval steps are closed by Approve/Reject (Return stays available); nothing may forward or complete past them.
+        if (in_array($data['decision'], ['forward', 'complete'], true)) {
+            $this->refuseOnApprovalStep($routing);
+            if ($data['decision'] === 'complete' && $this->flow->hasOpenApproval($doc)) {
+                throw ValidationException::withMessages(['routing' => 'This document is waiting on its approval steps.']);
+            }
+        }
 
         if ($data['decision'] === 'complete') {
             abort_if($slipStage, 422, 'Forward this document instead of completing it.');
