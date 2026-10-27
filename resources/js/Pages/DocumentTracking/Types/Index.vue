@@ -399,8 +399,10 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
               :class="['rounded-md px-3 py-1.5 text-sm font-medium transition', stepForm.step_kind === k.v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700']"
               @click="stepForm.step_kind = k.v">{{ k.l }}</button>
           </div>
-          <AppInput v-if="stepForm.step_kind === 'approval'" v-model="stepForm.decision_label" class="mt-3" label="Decision label"
-            placeholder="Approve · Certify availability of funds · Final approval" :error="stepErrors.decision_label" />
+          <div v-if="stepForm.step_kind === 'approval'" class="mt-3">
+            <AppInput v-model="stepForm.decision_label" label="Decision label"
+              placeholder="Approve · Certify availability of funds · Final approval" :error="stepErrors.decision_label" />
+          </div>
           <p v-if="stepForm.step_kind === 'approval'" class="mt-1 text-xs text-slate-400">The holder chooses Approve or Reject. Reject ends the document; the last approval completes it.</p>
         </div>
 

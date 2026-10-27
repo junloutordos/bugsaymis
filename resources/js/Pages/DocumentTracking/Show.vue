@@ -604,7 +604,7 @@ const overallBadgeCls = computed(() => {
       <!-- ── Approval decision: approve / return / confirm rejection ──────── -->
       <AppModal :show="!!decideMode"
         :title="decideMode === 'reject' ? 'Reject this proposal?' : decideMode === 'return' ? 'Return for revision' : (myActiveRouting?.step_label ?? 'Approve')"
-        :subtitle="document.subject" size="md" @close="decideMode = null">
+        :subtitle="document.subject" size="lg" @close="decideMode = null">
         <div class="space-y-3">
           <div v-if="decideMode === 'reject'" class="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-800" data-help="reject-warning">
             <p class="font-medium">Rejecting is final.</p>
