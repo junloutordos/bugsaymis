@@ -101,12 +101,12 @@ watch(() => props.schoolYearId, () => { month.value = new Date(new Date().getFul
         <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input v-model="q" type="search" placeholder="Search activity or proponent" class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
       </div>
-      <AppSelect :model-value="String(schoolYearId ?? '')" :show-blank="false" class="w-40" @update:model-value="changeYear">
-        <option v-for="sy in schoolYears" :key="sy.id" :value="String(sy.id)">{{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}</option>
+      <AppSelect :model-value="String(schoolYearId ?? '')" :show-blank="false" class="w-60" @update:model-value="changeYear">
+        <option v-for="sy in schoolYears" :key="sy.id" :value="String(sy.id)">{{ sy.name }}{{ sy.is_current ? ' · now' : '' }}</option>
       </AppSelect>
       <AppSelect v-model="kind" placeholder="All kinds" class="w-36"><option v-for="(l, k) in KIND_LABEL" :key="k" :value="k">{{ l }}</option></AppSelect>
       <AppSelect v-model="status" placeholder="Active" class="w-40"><option v-for="(m, k) in STATUS_META" :key="k" :value="k">{{ m.label }}</option></AppSelect>
-      <AppSelect v-model="office" placeholder="All offices" class="w-44"><option v-for="o in offices" :key="o.id" :value="String(o.id)">{{ o.name }}</option></AppSelect>
+      <AppSelect v-model="office" placeholder="All offices" class="w-52"><option v-for="o in offices" :key="o.id" :value="String(o.id)">{{ o.name }}</option></AppSelect>
       <label class="flex items-center gap-2 pb-2 text-sm text-slate-600"><input v-model="mine" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Mine</label>
     </div>
 

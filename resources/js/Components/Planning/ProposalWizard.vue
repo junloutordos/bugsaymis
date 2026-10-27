@@ -160,7 +160,7 @@ const holderLabel = { pending: 'Waiting', escalated: 'With Planning Office', acc
       </div>
       <p v-else class="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">Not on the calendar? You will pick the activities to cancel so the budget and dates fit.</p>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <AppInput v-model="title" label="Proposed title" required class="sm:col-span-2" />
+        <div class="sm:col-span-2"><AppInput v-model="title" label="Proposed title" required /></div>
         <AppInput v-model="budget" type="number" step="0.01" min="0" label="Proposed budget (₱)" required />
       </div>
       <div v-if="!programmed" class="max-w-[12rem]">

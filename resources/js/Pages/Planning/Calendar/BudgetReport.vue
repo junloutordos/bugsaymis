@@ -50,12 +50,12 @@ const cards = computed(() => [
     </div>
 
     <div class="mb-4 flex flex-wrap items-end gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" data-help="filters">
-      <AppSelect v-model="f.school_year_id" :show-blank="false" class="w-40" @update:model-value="apply">
-        <option v-for="sy in schoolYears" :key="sy.id" :value="String(sy.id)">{{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}</option>
+      <AppSelect v-model="f.school_year_id" :show-blank="false" class="w-60" @update:model-value="apply">
+        <option v-for="sy in schoolYears" :key="sy.id" :value="String(sy.id)">{{ sy.name }}{{ sy.is_current ? ' · now' : '' }}</option>
       </AppSelect>
       <AppSelect v-model="f.kind" placeholder="All kinds" class="w-36" @update:model-value="apply"><option v-for="(l, k) in KIND_LABEL" :key="k" :value="k">{{ l }}</option></AppSelect>
       <AppSelect v-model="f.status" placeholder="All statuses" class="w-44" @update:model-value="apply"><option v-for="(m, k) in STATUS_META" :key="k" :value="k">{{ m.label }}</option></AppSelect>
-      <AppSelect v-model="f.office_id" placeholder="All offices" class="w-48" @update:model-value="apply"><option v-for="o in offices" :key="o.id" :value="String(o.id)">{{ o.name }}</option></AppSelect>
+      <AppSelect v-model="f.office_id" placeholder="All offices" class="w-60" @update:model-value="apply"><option v-for="o in offices" :key="o.id" :value="String(o.id)">{{ o.name }}</option></AppSelect>
     </div>
 
     <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70" data-help="table">

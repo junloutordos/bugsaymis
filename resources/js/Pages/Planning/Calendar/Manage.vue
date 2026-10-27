@@ -161,8 +161,8 @@ function downloadTemplate() {
         <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input v-model="q" type="search" placeholder="Search title or proponent" class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
       </div>
-      <AppSelect :model-value="String(schoolYearId ?? '')" :show-blank="false" class="w-40" @update:model-value="changeYear">
-        <option v-for="sy in schoolYears" :key="sy.id" :value="String(sy.id)">{{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}</option>
+      <AppSelect :model-value="String(schoolYearId ?? '')" :show-blank="false" class="w-60" @update:model-value="changeYear">
+        <option v-for="sy in schoolYears" :key="sy.id" :value="String(sy.id)">{{ sy.name }}{{ sy.is_current ? ' · now' : '' }}</option>
       </AppSelect>
       <AppSelect v-model="kind" placeholder="All kinds" class="w-40">
         <option v-for="(l, k) in KIND_LABEL" :key="k" :value="k">{{ l }}</option>
@@ -221,7 +221,7 @@ function downloadTemplate() {
     <AppModal :show="showForm" :title="editing ? 'Edit calendar entry' : 'Add calendar entry'" subtitle="Budget is visible only to Planning, Budget and the proponent." size="2xl" @close="showForm = false">
       <form class="space-y-4" @submit.prevent="submit">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <AppInput v-model="form.title" label="Activity / Competition title" required class="sm:col-span-2" :error="form.errors.title" />
+          <div class="sm:col-span-2"><AppInput v-model="form.title" label="Activity / Competition title" required :error="form.errors.title" /></div>
           <AppSelect v-model="form.kind" label="Kind" :show-blank="false" :error="form.errors.kind">
             <option v-for="(l, k) in KIND_LABEL" :key="k" :value="k">{{ l }}</option>
           </AppSelect>

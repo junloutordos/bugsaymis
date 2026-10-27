@@ -38,7 +38,7 @@ const cells = computed(() => {
 })
 
 const chip = (a) => {
-  if (a.status === 'proposed') return 'bg-amber-50 text-amber-800 ring-1 ring-dashed ring-amber-300'
+  if (a.status === 'proposed') return 'bg-amber-50 text-amber-800 border border-dashed border-amber-400'
   if (a.status === 'cancelled') return 'bg-slate-100 text-slate-400 line-through'
   if (a.kind === 'competition') return 'bg-purple-50 text-purple-800 ring-1 ring-purple-200'
   if (a.status === 'rescheduled') return 'bg-blue-50 text-blue-800 ring-1 ring-blue-200'
