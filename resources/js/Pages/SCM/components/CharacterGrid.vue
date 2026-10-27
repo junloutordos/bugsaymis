@@ -89,14 +89,19 @@ async function save(sid) {
     error.message = e.response?.data?.message || 'A rating could not be saved. Check your connection and retry.'
   }
 }
-// Header button: only blank cells are filled — ratings the adviser already entered are never overwritten.
+// Header button: only blank cells are filled — ratings the adviser or a teacher already entered are never overwritten.
+// Blank cells in a trait the subject teachers rated are filled on their behalf (a cell override); the rest go to the manual grid.
+const fillNote = reactive({ message: '' })
 async function fillBlankVG() {
+  if (!window.confirm('Fill every empty cell for all students with VG? Existing ratings are not changed.')) return
+  fillNote.message = ''
   try {
-    await axios.post(route('scm.packets.ratings.fill', props.packetId), {
-      rating: 'VG', student_ids: people.filter((p) => !Object.values(sources[p.student_id]).every((v) => v === 'teachers')).map((p) => p.student_id), only_blank: true,
+    const { data } = await axios.post(route('scm.packets.ratings.fill', props.packetId), {
+      rating: 'VG', student_ids: people.map((p) => p.student_id), only_blank: true,
     })
-    router.reload({ only: ['viewModel', 'tables'], preserveScroll: true })
+    router.reload({ preserveScroll: true })
     error.message = ''
+    fillNote.message = data.count ? `Filled ${data.count} empty cell${data.count === 1 ? '' : 's'} with VG.` : 'There are no empty cells to fill.'
   } catch (e) {
     error.message = e.response?.data?.message || 'Could not fill the empty cells. Try again.'
   }
@@ -216,6 +221,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
       </ul>
     </div>
     <p v-if="error.message" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ error.message }}</p>
+    <p v-if="fillNote.message" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ fillNote.message }}</p>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
       <table class="min-w-full text-xs">

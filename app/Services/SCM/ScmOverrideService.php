@@ -6,6 +6,7 @@ use App\Models\ClassRecord\SchoolYearQuarter;
 use App\Models\HomeroomAttendance\AttendanceSetting;
 use App\Models\SCM\ScmAttendanceOverride;
 use App\Models\SCM\ScmCharacterCellOverride;
+use App\Models\SCM\ScmCharacterRating;
 use App\Models\SCM\ScmCharacterTraitOverride;
 use App\Models\SCM\ScmCharacterOverride;
 use App\Models\SCM\ScmManualCase;
@@ -392,6 +393,61 @@ class ScmOverrideService
     }
 
     /** @return list<string> YYYY-MM from the school year's first quarter start through the packet quarter's end */
+    /**
+     * "Fill empty cells": every blank Character Rating cell of the given students gets $rating. A trait some subject
+     * teacher has rated is filled per blank teacher column through a cell override (the teacher's sheet is never touched
+     * and existing overrides are kept); a trait no teacher has rated is filled in the adviser's manual grid.
+     *
+     * @param  list<int>  $studentIds  already checked to be on the section roster
+     * @param  bool  $includeTeacherCells  false when the user may edit the manual grid but not override teachers' cells
+     * @return array{teacher:int,manual:int}  cells filled
+     */
+    public function fillBlankCharacterCells(ScmPacket $p, array $studentIds, string $rating, string $reason, int $userId, bool $includeTeacherCells = true): array
+    {
+        $source = $this->characterSource->forSection($p->section_id, $p->school_year_id, $p->quarter, $studentIds);
+        $slots = array_column($source['board'], 'slot');
+        $now = now();
+        $manual = [];
+        $teacher = [];
+
+        foreach ($studentIds as $sid) {
+            foreach (BehaviorDocuments::TRAITS as $t) {
+                $rated = array_column($source['cells'][$sid][$t['code']] ?? [], 'slot');
+                if ($rated === []) {
+                    for ($i = 1; $i <= 7; $i++) {
+                        $manual[] = ['packet_id' => $p->id, 'student_id' => $sid, 'trait' => $t['code'], 'indicator' => $i,
+                            'rating' => $rating, 'created_at' => $now, 'updated_at' => $now];
+                    }
+
+                    continue;
+                }
+                foreach ($includeTeacherCells ? array_diff($slots, $rated) : [] as $slot) {
+                    [$crqId, $raterId] = array_map('intval', explode(':', $slot));
+                    $teacher[] = ['school_year_id' => $p->school_year_id, 'quarter' => $p->quarter, 'student_id' => $sid, 'trait' => $t['code'],
+                        'class_record_quarter_id' => $crqId, 'rater_id' => $raterId, 'rating' => $rating, 'reason' => $reason,
+                        'updated_by' => $userId, 'created_at' => $now, 'updated_at' => $now];
+                }
+            }
+        }
+
+        $filled = ['teacher' => 0, 'manual' => 0];
+        DB::transaction(function () use ($p, $manual, $teacher, $rating, $userId, &$filled) {
+            foreach (array_chunk($teacher, 500) as $chunk) {
+                $filled['teacher'] += ScmCharacterCellOverride::insertOrIgnore($chunk);
+            }
+            foreach (array_chunk($manual, 500) as $chunk) {
+                $filled['manual'] += ScmCharacterRating::insertOrIgnore($chunk);
+            }
+            AuditLogger::log([
+                'user_id' => $userId, 'action' => 'scm.adjustments.character_fill_blank',
+                'auditable_type' => ScmPacket::class, 'auditable_id' => $p->id,
+                'new_values' => ['rating' => $rating, 'teacher_cells' => $filled['teacher'], 'manual_cells' => $filled['manual']],
+            ]);
+        });
+
+        return $filled;
+    }
+
     public function allowedMonths(ScmPacket $p): array
     {
         $start = SchoolYearQuarter::where('school_year_id', $p->school_year_id)->whereNotNull('start_date')->min('start_date');
