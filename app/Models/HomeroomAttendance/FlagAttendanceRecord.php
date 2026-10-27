@@ -14,12 +14,20 @@ class FlagAttendanceRecord extends Model
         'homeroom_flag_attendance_date_id',
         'student_id',
         'status',
+        'excused_status',
+        'admission_slip_id',
         'remarks',
     ];
 
     protected $casts = [
-        'student_id' => 'integer',
+        'student_id'        => 'integer',
+        'admission_slip_id' => 'integer',
     ];
+
+    public function admissionSlip(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionSlip::class, 'admission_slip_id');
+    }
 
     public function attendanceDate(): BelongsTo
     {

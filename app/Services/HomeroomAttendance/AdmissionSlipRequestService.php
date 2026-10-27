@@ -3,6 +3,7 @@
 namespace App\Services\HomeroomAttendance;
 
 use App\Models\FacultyLoading\Section;
+use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Models\Student;
 use App\Models\User;
@@ -263,6 +264,12 @@ class AdmissionSlipRequestService
         }
 
         $sameDay = $free->filter(fn ($p) => (string) $p['date'] === (string) $item['date']);
+        if ($item['type'] === 'flag') {
+            // A flag item the adviser's whole-day homeroom attendance has since taken under its wing.
+            $event = AdmissionSlip::FLAG_INFRACTIONS[$item['infraction_type']][0] ?? null;
+
+            return $event ? $sameDay->first(fn ($p) => $p['type'] === 'homeroom' && AdmissionSlip::wholeDayCoversFlag($p['infraction_type'], $event)) : null;
+        }
         if (! in_array($item['type'], ['subject_only', 'subject_cutting'], true)) {
             return $sameDay->first(fn ($p) => $p['type'] === 'homeroom' && $p['infraction_type'] === $item['infraction_type']);
         }
@@ -407,7 +414,7 @@ class AdmissionSlipRequestService
     private function defaultOffenseCount(string $infractionType, int $itemsInGroup): ?int
     {
         return match ($infractionType) {
-            'absence' => 1,
+            'absence', 'flag_ceremony_absence', 'flag_retreat_absence' => 1,
             'tardy', 'subject_tardy' => null,
             default => null, // cut_class / cutting_suspected / subject_absence: issue() counts the subjects
         };

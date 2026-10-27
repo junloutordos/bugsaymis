@@ -8,6 +8,7 @@ use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AttendanceCutExemption;
 use App\Models\HomeroomAttendance\AttendanceRecord;
+use App\Models\HomeroomAttendance\FlagAttendanceRecord;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\Student;
 use App\Models\User;
@@ -119,8 +120,73 @@ class AdmissionSlipService
             ->concat($this->pendingAssertedCutClass($sectionId, $studentId, $schoolYearId))
             ->concat($this->pendingSuspectedCuttingInstances($sectionId, $studentId, $schoolYearId))
             ->concat($this->pendingSubjectOnly($sectionId, $studentId, $schoolYearId))
+            ->concat($this->pendingFlag($sectionId, $studentId, $homeroom))
             ->sortByDesc('date')
             ->values();
+    }
+
+    /**
+     * Flag Ceremony / Flag Retreat absences and tardies not yet resolved. A record the same day's whole-day
+     * homeroom absence/tardy slip will cover (AdmissionSlip::wholeDayCoversFlag) is left out — it rides on that
+     * slip instead of asking the student for a second one.
+     *
+     * @param Collection<int, array> $homeroom the whole-day homeroom items already pending
+     */
+    private function pendingFlag(int $sectionId, ?int $studentId, Collection $homeroom): Collection
+    {
+        $coveringTypes = $homeroom->groupBy(fn ($h) => $h['student_id'].'|'.$h['date'])
+            ->map(fn (Collection $g) => $g->pluck('infraction_type')->all());
+
+        return FlagAttendanceRecord::query()
+            ->whereIn('status', ['absent', 'tardy'])
+            ->where('excused_status', 'n_a')
+            ->when($studentId, fn ($q) => $q->where('student_id', $studentId))
+            ->whereHas('attendanceDate', fn ($q) => $q->where('section_id', $sectionId))
+            ->with(['attendanceDate', 'student'])
+            ->get()
+            ->reject(function (FlagAttendanceRecord $r) use ($coveringTypes) {
+                $date = $r->attendanceDate->date->toDateString();
+
+                return collect($coveringTypes->get($r->student_id.'|'.$date, []))
+                    ->contains(fn ($type) => AdmissionSlip::wholeDayCoversFlag($type, $r->attendanceDate->event_type));
+            })
+            ->map(function (FlagAttendanceRecord $r) {
+                $event = $r->attendanceDate->event_type;
+
+                return [
+                    'item_key' => 'flag:'.$r->id,
+                    'type' => 'flag',
+                    'reference_id' => $r->id,
+                    'student_id' => $r->student_id,
+                    'student_name' => trim("{$r->student->lastname}, {$r->student->firstname} {$r->student->middlename}"),
+                    'date' => $r->attendanceDate->date->toDateString(),
+                    'infraction_type' => AdmissionSlip::flagInfractionFor($event, $r->status),
+                    'subjects' => [AdmissionSlip::FLAG_EVENT_LABELS[$event]],
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * A Flag record saved AFTER the same day's covering whole-day slip was issued: stamp it with that slip
+     * (same Excused/Unexcused), so it neither reappears in the queue nor needs a second slip.
+     */
+    public function linkFlagToExistingSlip(FlagAttendanceRecord $record, string $date, string $eventType): void
+    {
+        if (! in_array($record->status, ['absent', 'tardy'], true) || $record->excused_status !== 'n_a') {
+            return;
+        }
+
+        $types = array_values(array_filter(['absence', 'tardy'], fn ($t) => AdmissionSlip::wholeDayCoversFlag($t, $eventType)));
+        $slip = AdmissionSlip::where('student_id', $record->student_id)
+            ->where('infraction_date', $date)
+            ->whereIn('infraction_type', $types)
+            ->latest('id')
+            ->first();
+
+        if ($slip) {
+            $record->update(['excused_status' => $slip->excused_status, 'admission_slip_id' => $slip->id]);
+        }
     }
 
     /** Subject teacher directly marked Cut Class (CIM 3.6/3.6.2) — not yet resolved. */
@@ -314,7 +380,31 @@ class AdmissionSlipService
                 'issued_at' => now(),
             ]);
 
-            if (in_array($data['infraction_type'], ['cut_class', 'cutting_suspected', 'subject_absence', 'subject_tardy'], true)) {
+            if (isset(AdmissionSlip::FLAG_INFRACTIONS[$data['infraction_type']])) {
+                [$flagEvent, $flagStatus] = AdmissionSlip::FLAG_INFRACTIONS[$data['infraction_type']];
+
+                $flagRecords = FlagAttendanceRecord::query()
+                    ->where('student_id', $data['student_id'])
+                    ->where('status', $flagStatus)
+                    ->where('excused_status', 'n_a')
+                    ->whereHas('attendanceDate', fn ($q) => $q
+                        ->where('section_id', $data['section_id'])
+                        ->where('date', $data['infraction_date'])
+                        ->where('event_type', $flagEvent))
+                    ->pluck('id');
+
+                abort_if($flagRecords->isEmpty(), 422, 'This '.AdmissionSlip::FLAG_EVENT_LABELS[$flagEvent].' record has already been resolved.');
+
+                FlagAttendanceRecord::whereIn('id', $flagRecords)
+                    ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
+
+                // Flag attendance has no subject teachers: the slip is signed by the office heads and the adviser only.
+                $rows = collect();
+
+                if (empty($data['offense_count']) && $flagStatus === 'absent') {
+                    $slip->update(['offense_count' => 1]);
+                }
+            } elseif (in_array($data['infraction_type'], ['cut_class', 'cutting_suspected', 'subject_absence', 'subject_tardy'], true)) {
                 $subjectStatus = match ($data['infraction_type']) {
                     'cut_class' => 'cut_class',
                     'subject_tardy' => 'tardy',
@@ -352,6 +442,21 @@ class AdmissionSlipService
                     ClassRecordAttendanceRecord::whereIn('id', $rows->pluck('record_id'))
                         ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
                 }
+
+                // The same day's Flag Ceremony / Retreat absence or tardy rides on this slip (see wholeDayCoversFlag).
+                $coveredEvents = array_values(array_filter(
+                    ['flag_ceremony', 'flag_retreat'],
+                    fn ($event) => AdmissionSlip::wholeDayCoversFlag($data['infraction_type'], $event),
+                ));
+                FlagAttendanceRecord::query()
+                    ->where('student_id', $data['student_id'])
+                    ->whereIn('status', ['absent', 'tardy'])
+                    ->where('excused_status', 'n_a')
+                    ->whereHas('attendanceDate', fn ($q) => $q
+                        ->where('section_id', $data['section_id'])
+                        ->where('date', $data['infraction_date'])
+                        ->whereIn('event_type', $coveredEvents))
+                    ->update(['excused_status' => $data['excused_status'], 'admission_slip_id' => $slip->id]);
             }
 
             $subjectsSnapshot = $rows

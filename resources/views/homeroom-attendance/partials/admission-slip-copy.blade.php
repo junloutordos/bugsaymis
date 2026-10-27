@@ -1,6 +1,6 @@
 @php
-  $absentOn = in_array($slip->infraction_type, ['absence', 'subject_absence']);
-  $tardyOn = in_array($slip->infraction_type, ['tardy', 'subject_tardy']);
+  $absentOn = in_array($slip->infraction_type, ['absence', 'subject_absence', 'flag_ceremony_absence', 'flag_retreat_absence']);
+  $tardyOn = in_array($slip->infraction_type, ['tardy', 'subject_tardy', 'flag_ceremony_tardy', 'flag_retreat_tardy']);
   $cuttingOn = in_array($slip->infraction_type, ['cut_class', 'cutting_suspected', 'cutting']);
   $offenseCount = $slip->offense_count ? '<strong>'.$slip->offense_count.' '.$slip->offense_unit_label.'</strong>' : '';
 @endphp
@@ -71,10 +71,15 @@
       </td>
       <td class="col-subjects">
         <div class="box-label">Subject/s:</div>
+        @if ($slip->flag_event_label)
+          <div class="offense-row">{{ $slip->flag_event_label }}</div>
+        @endif
         @forelse ($subjects->pluck('subject_name')->unique() as $name)
           <div class="offense-row">{{ $name }}</div>
         @empty
-          <div class="offense-row">—</div>
+          @unless ($slip->flag_event_label)
+            <div class="offense-row">—</div>
+          @endunless
         @endforelse
       </td>
       <td class="col-registrar">
