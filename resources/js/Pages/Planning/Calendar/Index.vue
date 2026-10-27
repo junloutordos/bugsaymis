@@ -9,12 +9,13 @@ import AppSelect from '@/Components/AppSelect.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import CalendarGrid from '@/Components/Planning/CalendarGrid.vue'
+import ChangeRequestDrawer from '@/Components/Planning/ChangeRequestDrawer.vue'
 import ActivityBadge from '@/Components/Planning/ActivityBadge.vue'
 import { KIND_LABEL, STATUS_META, peso, fmtDates } from '@/Composables/planningFormat.js'
 import { ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, CalendarDaysIcon, Cog6ToothIcon, ListBulletIcon, Squares2X2Icon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
-  activities: Array, holidays: Array, schoolYears: Array, schoolYearId: Number, offices: Array, abilities: Object,
+  activities: Array, holidays: Array, schoolYears: Array, schoolYearId: Number, offices: Array, abilities: Object, pendingRequests: { type: Number, default: 0 },
 })
 
 const me = computed(() => usePage().props.auth?.user?.id)
@@ -64,6 +65,7 @@ const dayParts = (iso) => {
 
 // ── Detail ───────────────────────────────────────────────────────────────────
 const detail = ref(null)
+const showRequests = ref(false)
 const dayList = ref(null)
 function openDay(key) {
   dayList.value = { key, items: filtered.value.filter((a) => a.dates.includes(key)) }
@@ -87,6 +89,11 @@ watch(() => props.schoolYearId, () => { month.value = new Date(new Date().getFul
         <AppButton v-if="abilities.manage" variant="secondary" :as="'link'" :href="route('planning.calendar.manage')" data-help="manage"><Cog6ToothIcon class="h-4 w-4" /> Manage calendar</AppButton>
       </template>
     </AppPageHeader>
+
+    <button v-if="pendingRequests" type="button" class="mb-4 flex w-full items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-left ring-1 ring-amber-200 transition hover:bg-amber-100/70" data-help="requests" @click="showRequests = true">
+      <span class="text-sm font-medium text-amber-900">{{ pendingRequests }} date change {{ pendingRequests === 1 ? 'request needs' : 'requests need' }} your answer</span>
+      <span class="text-sm font-semibold text-amber-800">Review</span>
+    </button>
 
     <div class="mb-4 flex flex-wrap items-end gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70" data-help="filters">
       <div class="relative min-w-[13rem] flex-1">
@@ -155,6 +162,8 @@ watch(() => props.schoolYearId, () => { month.value = new Date(new Date().getFul
         </ul>
       </section>
     </div>
+
+    <ChangeRequestDrawer :show="showRequests" @close="showRequests = false" @changed="router.reload({ preserveScroll: true })" />
 
     <!-- Day list -->
     <AppModal :show="!!dayList" :title="dayList ? dayLabel(dayList.key) : ''" size="lg" @close="dayList = null">

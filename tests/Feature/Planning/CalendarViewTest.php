@@ -87,6 +87,18 @@ class CalendarViewTest extends TestCase
             ->assertInertia(fn (Assert $p) => $p->has('holidays', 1)->where('holidays.0.title', 'EDSA Anniversary'));
     }
 
+    public function test_the_calendar_page_counts_date_change_requests_waiting_on_me(): void
+    {
+        $holder = $this->employee();
+        $held = $this->entry(['proponent_id' => $holder->id]);
+        $mine = $this->entry(['title' => 'Mine', 'proponent_id' => $this->employee()->id]);
+        $p = app(CalendarProposalService::class)->start($mine->proponent, ['activity_id' => $mine->id, 'title' => 'Mine', 'budget' => 25000]);
+        app(CalendarProposalService::class)->selectDates($p, ['2027-02-08']); // held entry already sits on that date
+
+        $this->actingAs($holder)->get(route('planning.calendar.index'))->assertInertia(fn (Assert $page) => $page->where('pendingRequests', 1));
+        $this->actingAs($this->employee())->get(route('planning.calendar.index'))->assertInertia(fn (Assert $page) => $page->where('pendingRequests', 0));
+    }
+
     public function test_changes_broadcast_a_payload_free_update_after_commit(): void
     {
         Event::fake([CalendarUpdated::class]);

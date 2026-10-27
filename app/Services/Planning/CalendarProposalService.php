@@ -203,6 +203,13 @@ class CalendarProposalService
         return $p->fresh();
     }
 
+    /** A proponent abandons an unfinished proposal. */
+    public function discard(CalendarProposal $p): void
+    {
+        $this->assertOpen($p);
+        $p->delete(); // cancellations and requests cascade
+    }
+
     // ── Steps 6–7: apply / finalize / revert ────────────────────────────────────
 
     /** Writes the settled proposal onto the calendar when its Document Tracking document is logged. */

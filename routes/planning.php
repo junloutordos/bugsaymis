@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Planning\CalendarChangeRequestController;
 use App\Http\Controllers\Planning\CalendarController;
 use App\Http\Controllers\Planning\CalendarManageController;
+use App\Http\Controllers\Planning\CalendarProposalController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,4 +26,20 @@ Route::middleware(['web', 'auth', 'verified'])->prefix('planning/calendar')->nam
         Route::post('/activities/{activity}/cancel', [CalendarManageController::class, 'cancel'])->name('activities.cancel');
         Route::post('/import', [CalendarManageController::class, 'import'])->name('import');
     });
+});
+
+// Proposal wizard (flowchart steps 1–5) — anyone who can file in Document Tracking.
+Route::middleware(['web', 'auth', 'verified', 'permission:documents.view'])->prefix('planning/proposals')->name('planning.proposals.')->group(function () {
+    Route::get('/options', [CalendarProposalController::class, 'options'])->name('options');
+    Route::post('/', [CalendarProposalController::class, 'start'])->name('start');
+    Route::get('/{proposal}', [CalendarProposalController::class, 'show'])->name('show');
+    Route::post('/{proposal}/cancellations', [CalendarProposalController::class, 'cancellations'])->name('cancellations');
+    Route::post('/{proposal}/dates', [CalendarProposalController::class, 'dates'])->name('dates');
+    Route::delete('/{proposal}', [CalendarProposalController::class, 'discard'])->name('discard');
+});
+
+// Date-holder confirmation (flowchart step 5) — the holder, or a Planning Officer for escalated ones.
+Route::middleware(['web', 'auth', 'verified'])->prefix('planning/change-requests')->name('planning.change-requests.')->group(function () {
+    Route::get('/', [CalendarChangeRequestController::class, 'index'])->name('index');
+    Route::post('/{changeRequest}/respond', [CalendarChangeRequestController::class, 'respond'])->name('respond');
 });

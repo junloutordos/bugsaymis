@@ -7,6 +7,7 @@ const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   label: { type: String, default: 'Date/s' },
   error: { type: String, default: null },
+  disabled: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -36,13 +37,13 @@ const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text
     <label class="block text-xs font-medium text-slate-600 mb-1.5">{{ label }} <span class="text-red-500">*</span></label>
     <div class="flex flex-wrap items-end gap-2">
       <div class="min-w-[9.5rem] flex-1">
-        <input v-model="from" type="date" :class="input" aria-label="From date" @keydown.enter.prevent="add" />
+        <input v-model="from" type="date" :disabled="disabled" :class="input" aria-label="From date" @keydown.enter.prevent="add" />
       </div>
       <span class="pb-2 text-xs text-slate-400">to</span>
       <div class="min-w-[9.5rem] flex-1">
-        <input v-model="to" type="date" :min="from || undefined" :class="input" aria-label="To date (optional)" @keydown.enter.prevent="add" />
+        <input v-model="to" type="date" :disabled="disabled" :min="from || undefined" :class="input" aria-label="To date (optional)" @keydown.enter.prevent="add" />
       </div>
-      <button type="button" :disabled="!from" @click="add"
+      <button type="button" :disabled="!from || disabled" @click="add"
         class="inline-flex items-center gap-1 rounded-lg bg-slate-900/90 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-40">
         <PlusIcon class="h-4 w-4" /> Add
       </button>
@@ -51,7 +52,7 @@ const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text
       <li v-for="run in runs" :key="run[0]"
         class="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-3 pr-1.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-100">
         {{ fmtRunLabel(run) }}
-        <button type="button" class="rounded-full p-0.5 text-indigo-400 hover:bg-indigo-100 hover:text-indigo-700" :aria-label="`Remove ${fmtRunLabel(run)}`" @click="removeRun(run)">
+        <button type="button" class="rounded-full p-0.5 text-indigo-400 hover:bg-indigo-100 hover:text-indigo-700" :disabled="disabled" :aria-label="`Remove ${fmtRunLabel(run)}`" @click="removeRun(run)">
           <XMarkIcon class="h-3.5 w-3.5" />
         </button>
       </li>
