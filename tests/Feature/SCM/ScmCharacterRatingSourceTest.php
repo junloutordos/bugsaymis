@@ -82,6 +82,23 @@ class ScmCharacterRatingSourceTest extends TestCase
         $this->assertFalse(collect($this->doc()['males'])->firstWhere('student_id', $this->b)['complete']);
     }
 
+    public function test_mode_counts_every_teacher_including_those_beyond_the_seven_shown(): void
+    {
+        // The first 7 columns alone are VG-heavy (4 VG, 3 E); the 8th and 9th teachers tip the whole to E.
+        foreach (['VG', 'VG', 'VG', 'VG', 'E', 'E', 'E', 'E', 'E'] as $i => $r) {
+            [, $qid, $t] = $this->recordWithTeacher("Subject {$i}");
+            $this->rate($qid, $t, $this->a, $r);
+        }
+
+        $trait = collect($this->doc()['males'])->firstWhere('student_id', $this->a)['traits']['A'];
+
+        $this->assertSame('E', $trait['mode']);
+        $this->assertSame(9, $trait['raters']);
+        $this->assertSame(2, $trait['extra']);
+        $this->assertCount(7, $trait['ratings']);
+        $this->assertSame(['E' => 5, 'VG' => 4, 'NI' => 0], array_intersect_key($trait, array_flip(['E', 'VG', 'NI'])));
+    }
+
     public function test_fewer_than_five_raters_is_incomplete_and_listed(): void
     {
         foreach (['Math 1', 'Science'] as $s) {

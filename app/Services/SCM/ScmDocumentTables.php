@@ -382,7 +382,7 @@ class ScmDocumentTables
                 $notes[] = "* {$r['name']}, trait {$a['trait']} mode — {$was}; set by the adviser to {$a['rating']}: {$a['reason']}";
             }
         }
-        $notes[] = "Each trait's mode is the most frequent rating of at least {$min} subject teachers (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";
+        $notes[] = "Each trait's mode is the single most frequent rating across all of its subject teachers, at least {$min} (CIM 4.6 §3.4.2.2). Only the first 7 raters are printed; every rater counts toward the mode.";
 
         return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map), null, $notes, true)];
     }

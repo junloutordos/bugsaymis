@@ -55,7 +55,7 @@ function load() {
     byLabel[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].by ?? []]))
     cellMeta[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].cells ?? []]))
     summaries[r.student_id] = { traits: Object.fromEntries(props.doc.traits.map((t) => [t.code, r.traits[t.code].mode])) }
-    traitMeta[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, { override: r.traits[t.code].override ?? null, computed: r.traits[t.code].computed_mode ?? null }]))
+    traitMeta[r.student_id] = Object.fromEntries(props.doc.traits.map((t) => [t.code, { override: r.traits[t.code].override ?? null, computed: r.traits[t.code].computed_mode ?? null, counts: { E: r.traits[t.code].E ?? 0, VG: r.traits[t.code].VG ?? 0, NI: r.traits[t.code].NI ?? 0 }, raters: r.traits[t.code].raters ?? 0 }]))
   }
 }
 load()
@@ -81,7 +81,7 @@ async function save(sid) {
       ratings: Object.fromEntries(Object.entries(grid[sid]).filter(([code]) => !isTeacher(sid, code))),
     })
     summaries[sid] = { traits: Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, v.mode])) }
-    traitMeta[sid] = Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, { override: v.override ?? null, computed: v.computed_mode ?? null }]))
+    traitMeta[sid] = Object.fromEntries(Object.entries(data.traits).map(([k, v]) => [k, { override: v.override ?? null, computed: v.computed_mode ?? null, counts: { E: v.E ?? 0, VG: v.VG ?? 0, NI: v.NI ?? 0 }, raters: v.raters ?? 0 }]))
     state[sid] = 'saved'
     error.message = ''
   } catch (e) {
@@ -173,8 +173,9 @@ async function saveMode(remove = false) {
 }
 const modeTitle = (sid, code) => {
   const o = traitMeta[sid]?.[code]
-  if (o?.override) return `Computed mode: ${o.computed ?? 'none'}; adviser set ${o.override.rating}: ${o.override.reason}`
-  return props.overridable ? 'Click to set the mode yourself' : ''
+  const votes = o?.raters ? `${o.raters} rating(s): E ${o.counts.E} · VG ${o.counts.VG} · NI ${o.counts.NI}. ` : ''
+  if (o?.override) return `${votes}Computed mode: ${o.computed ?? 'none'}; adviser set ${o.override.rating}: ${o.override.reason}`
+  return votes + (props.overridable ? 'Click to set the mode yourself' : '')
 }
 const cellTitle = (sid, code, i) => {
   const m = cellMeta[sid]?.[code]?.[i]
@@ -222,7 +223,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
           <tr>
             <th class="sticky left-0 z-10 min-w-[11rem] bg-slate-50 px-3 py-2 text-left font-semibold uppercase tracking-wide text-slate-500">Name</th>
             <th v-for="t in doc.traits" :key="t.code" colspan="7" class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" :title="t.name">{{ t.code }} · {{ t.name }}</th>
-            <th class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" :colspan="doc.traits.length">Mode</th>
+            <th class="border-l border-slate-200 px-2 py-2 text-center font-semibold text-slate-600" :colspan="doc.traits.length">Mode (all teachers)</th>
             <th class="w-24 px-2 py-2" />
           </tr>
           <tr class="border-t border-slate-200 bg-slate-50 text-[11px] text-slate-500">
@@ -260,7 +261,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
                   :title="modeTitle(p.student_id, t.code)"
                   :disabled="!overridable"
                   @click="openMode(p, t)">{{ summaries[p.student_id].traits[t.code] || '—' }}<span v-if="traitMeta[p.student_id][t.code].override" class="text-amber-600">*</span></button>
-                <span v-if="extras[p.student_id][t.code]" class="block text-[11px] font-normal text-slate-400" :title="`${extras[p.student_id][t.code]} more teacher(s) counted in the mode`">+{{ extras[p.student_id][t.code] }}</span>
+                <span v-if="extras[p.student_id][t.code]" class="block text-[11px] font-normal text-slate-400" :title="`The grid shows the first 7 teachers; ${extras[p.student_id][t.code]} more are counted in the mode`">{{ traitMeta[p.student_id][t.code].raters }} teachers</span>
               </td>
               <td class="px-2 text-right">
                 <span v-if="state[p.student_id]" class="mr-2" :class="state[p.student_id] === 'error' ? 'text-red-600' : 'text-slate-400'">{{ stateLabel[state[p.student_id]] }}</span>
@@ -271,7 +272,7 @@ const stateLabel = { dirty: 'unsaved…', saving: 'saving…', saved: 'saved ✓
         </tbody>
       </table>
     </div>
-    <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. Each trait's mode is its most frequent rating (ties resolve E, then VG, then NI).
+    <p class="text-xs text-slate-500">E = Excellent · VG = Very Good · NI = Needs Improvement. Each trait's mode is the most frequent rating across all its teachers, including any beyond the 7 shown (hover a mode for the E/VG/NI count; ties resolve E, then VG, then NI).
       Cells outlined in grey come from the subject teachers' Character Rating in the class record (hover for who). The adviser can change one, or fill a blank on a teacher's behalf, with a reason; the teacher's own rating is never altered and a changed cell is outlined in amber with an asterisk. Manual cells are only used for traits no teacher has rated.
       Each Mode cell holds one value; the adviser can click it to set the mode directly, with a reason (amber ring and asterisk). The Overall follows the modes shown.</p>
 
