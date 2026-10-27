@@ -25,29 +25,37 @@ class ScmSummaryReportTest extends TestCase
         $this->mock(ScmPacketService::class, fn ($m) => $m->shouldReceive('viewModel')->andReturnUsing(fn (ScmPacket $p) => $this->vms[$p->id]));
     }
 
-    /** A packet view model with one student per spec: [gwa, smct, standing, lowGrade?, inDirectorsList?, hasCase?]. */
+    /** A packet view model with one student per spec: [gwa, smct, standing, lowGrade?, inDirectorsList?, hasCase?, sex = 'M']. */
     private function vm(array $students): array
     {
-        $rows = [];
-        $dl = $low = $cases = 0;
-        $unexcused = [];
-        foreach ($students as $i => [$gwa, $smct, $standing, $isLow, $isDl, $hasCase]) {
-            $rows[] = ['no' => $i + 1, 'name' => "S{$i}", 'gwa' => $gwa, 'smct' => $smct];
-            $unexcused[] = ['no' => $i + 1, 'name' => "S{$i}", 'remark' => $standing];
-            $dl += $isDl ? 1 : 0;
-            $low += $isLow ? 1 : 0;
-            $cases += $hasCase ? 1 : 0;
+        $grading = ['M' => [], 'F' => []];
+        $unexcused = ['M' => [], 'F' => []];
+        $dl = ['M' => 0, 'F' => 0];
+        $low = ['M' => 0, 'F' => 0];
+        $cases = [];
+        $roster = [];
+        foreach ($students as $i => $st) {
+            [$gwa, $smct, $standing, $isLow, $isDl, $hasCase] = $st;
+            $sex = $st[6] ?? 'M';
+            $grading[$sex][] = ['no' => $i + 1, 'name' => "S{$i}", 'gwa' => $gwa, 'smct' => $smct];
+            $unexcused[$sex][] = ['no' => $i + 1, 'name' => "S{$i}", 'remark' => $standing];
+            $roster[] = ['id' => $i, 'sex' => $sex];
+            $dl[$sex] += $isDl ? 1 : 0;
+            $low[$sex] += $isLow ? 1 : 0;
+            if ($hasCase) {
+                $cases[] = ['name' => 'x', 'sex' => $sex];
+            }
         }
 
         return [
             'meta' => ['rules' => ['standard_gwa' => 2.25]],
-            'roster' => array_map(fn ($i) => ['id' => $i], array_keys($students)),
+            'roster' => $roster,
             'documents' => [
-                'grading_sheet' => ['males' => $rows, 'females' => []],
-                'unexcused_summary' => ['males' => $unexcused, 'females' => []],
-                'directors_list' => ['count' => ['male' => $dl, 'female' => 0]],
-                'low_grade_summary' => ['count' => ['male' => $low, 'female' => 0]],
-                'academic_behavior_summary' => ['rows' => array_fill(0, $cases, ['name' => 'x'])],
+                'grading_sheet' => ['males' => $grading['M'], 'females' => $grading['F']],
+                'unexcused_summary' => ['males' => $unexcused['M'], 'females' => $unexcused['F']],
+                'directors_list' => ['count' => ['male' => $dl['M'], 'female' => $dl['F']]],
+                'low_grade_summary' => ['count' => ['male' => $low['M'], 'female' => $low['F']]],
+                'academic_behavior_summary' => ['rows' => $cases],
             ],
         ];
     }
@@ -202,9 +210,40 @@ class ScmSummaryReportTest extends TestCase
             ->assertInertia(fn ($page) => $page->component('SCM/SummaryReport')->where('report.total.students', 1)->where('report.ordinal', 'First'));
     }
 
+    public function test_every_metric_is_split_by_sex_and_male_plus_female_equals_the_total(): void
+    {
+        $this->packetFor(7, 'submitted', [
+            [1.20, 1.30, 'Good Standing', false, true, false, 'M'],
+            [2.30, 2.40, 'Probationary', true, false, true, 'M'],
+            [1.80, 1.70, 'Good Standing', false, true, false, 'F'],
+            [2.60, 2.10, 'Good Standing', true, false, true, 'F'],
+            [2.00, 2.00, 'Good Standing', false, true, false, 'F'],
+        ]);
+        $this->packetFor(7, 'locked', [[2.999, 2.50, 'Termination', true, false, false, 'F']]);
+
+        $r = $this->build(true);
+        $g7 = collect($r['rows'])->firstWhere('level', 7);
+        $keys = ['students', 'directors_list', 'good_standing', 'substandard_gwa', 'substandard_smct', 'low_grade', 'problems'];
+
+        $this->assertSame([2, 1, 1, 1, 1, 1, 1], array_map(fn ($k) => $g7['male'][$k], $keys));
+        $this->assertSame([4, 2, 3, 2, 1, 2, 1], array_map(fn ($k) => $g7['female'][$k], $keys));
+        $this->assertSame([1.20, 2.30], [$g7['male']['best'], $g7['male']['worst']]);
+        $this->assertSame([1.80, 2.99], [$g7['female']['best'], $g7['female']['worst']]);   // 2.999 truncated, never rounded
+
+        foreach ([...$r['rows'], $r['total']] as $row) {
+            foreach ($keys as $k) {
+                $this->assertSame($row[$k], $row['male'][$k] + $row['female'][$k], "{$k} M+F must equal Total");
+            }
+        }
+        $this->assertSame(2, $r['total']['male']['students']);
+        $this->assertSame(4, $r['total']['female']['students']);
+        $this->assertSame(1.20, $r['total']['best']);
+        $this->assertNull(collect($r['rows'])->firstWhere('level', 8)['male']['best']);
+    }
+
     public function test_the_pdf_and_excel_exports_render(): void
     {
-        $this->packetFor(7, 'submitted', [[1.5, 1.5, 'Good Standing', false, true, false]]);
+        $this->packetFor(7, 'submitted', [[1.5, 1.5, 'Good Standing', false, true, false, 'M'], [1.7, 1.6, 'Good Standing', false, false, false, 'F']]);
         $reviewer = $this->grant(User::factory()->create(), ['scm.packet.view-all']);
 
         $pdf = $this->actingAs($reviewer)->get(route('scm.summary-report.pdf'));

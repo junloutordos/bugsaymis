@@ -38,7 +38,8 @@ class ScmSummaryReportService
 
         $levels = [];
         foreach (self::LEVELS as $level) {
-            $levels[$level] = $this->emptyRow() + ['level' => $level, 'sections' => 0, 'sections_counted' => 0, 'sections_final' => 0, 'sections_draft' => 0];
+            $levels[$level] = $this->emptyRow() + ['level' => $level, 'sections' => 0, 'sections_counted' => 0, 'sections_final' => 0, 'sections_draft' => 0]
+                + ['male' => $this->emptyRow(), 'female' => $this->emptyRow()];
         }
         $coverage = [];
 
@@ -55,15 +56,21 @@ class ScmSummaryReportService
                 continue;
             }
 
-            $this->fold($levels[$level], $this->metrics($this->packets->viewModel($packet)));
+            foreach ($this->metrics($this->packets->viewModel($packet)) as $key => $bucket) {
+                $this->fold($levels[$level][$key], $bucket);
+                $this->fold($levels[$level], $bucket);
+            }
             $levels[$level]['sections_counted']++;
             $levels[$level][$packet->status === 'draft' ? 'sections_draft' : 'sections_final']++;
         }
 
         $rows = array_values(array_map(fn (array $r) => $this->present($r), $levels));
-        $total = $this->emptyRow() + ['sections' => 0, 'sections_counted' => 0, 'sections_final' => 0, 'sections_draft' => 0];
+        $total = $this->emptyRow() + ['sections' => 0, 'sections_counted' => 0, 'sections_final' => 0, 'sections_draft' => 0]
+            + ['male' => $this->emptyRow(), 'female' => $this->emptyRow()];
         foreach ($levels as $r) {
             $this->fold($total, $r);
+            $this->fold($total['male'], $r['male']);
+            $this->fold($total['female'], $r['female']);
             $total['sections'] += $r['sections'];
             $total['sections_counted'] += $r['sections_counted'];
             $total['sections_final'] += $r['sections_final'];
@@ -91,38 +98,47 @@ class ScmSummaryReportService
             'low_grade' => 0, 'best' => null, 'worst' => null, 'problems' => 0];
     }
 
-    /** Numbers of one packet view model (frozen snapshot or live). */
+    /**
+     * Numbers of one packet view model (frozen snapshot or live), split by sex.
+     *
+     * @return array{male:array,female:array}
+     */
     private function metrics(array $vm): array
     {
         $docs = $vm['documents'];
         $standard = (float) ($vm['meta']['rules']['standard_gwa'] ?? 2.25);
-        $both = fn (array $doc) => array_merge($doc['males'] ?? [], $doc['females'] ?? []);
+        // The packet files each student under `males` / `females` (the collector normalises sex to M/F; non-M is F).
+        $buckets = ['male' => ['key' => 'males', 'sex' => 'M'], 'female' => ['key' => 'females', 'sex' => 'F']];
 
-        $m = $this->emptyRow();
-        $m['students'] = count($vm['roster'] ?? []);
-        $m['directors_list'] = (int) (($docs['directors_list']['count']['male'] ?? 0) + ($docs['directors_list']['count']['female'] ?? 0));
-        $m['low_grade'] = (int) (($docs['low_grade_summary']['count']['male'] ?? 0) + ($docs['low_grade_summary']['count']['female'] ?? 0));
-        $m['problems'] = count($docs['academic_behavior_summary']['rows'] ?? []);
+        $out = [];
+        foreach ($buckets as $name => ['key' => $listKey, 'sex' => $sex]) {
+            $m = $this->emptyRow();
+            $m['students'] = count(array_filter($vm['roster'] ?? [], fn ($s) => (($s['sex'] ?? 'F') === 'M' ? 'M' : 'F') === $sex));
+            $m['directors_list'] = (int) ($docs['directors_list']['count'][$name] ?? 0);
+            $m['low_grade'] = (int) ($docs['low_grade_summary']['count'][$name] ?? 0);
+            $m['problems'] = count(array_filter($docs['academic_behavior_summary']['rows'] ?? [], fn ($r) => (($r['sex'] ?? 'F') === 'M' ? 'M' : 'F') === $sex));
 
-        foreach ($both($docs['unexcused_summary'] ?? []) as $r) {
-            if (($r['remark'] ?? null) === 'Good Standing') {
-                $m['good_standing']++;
+            foreach ($docs['unexcused_summary'][$listKey] ?? [] as $r) {
+                if (($r['remark'] ?? null) === 'Good Standing') {
+                    $m['good_standing']++;
+                }
             }
+            foreach ($docs['grading_sheet'][$listKey] ?? [] as $r) {
+                $gwa = $r['gwa'] ?? null;
+                if ($gwa !== null) {
+                    $gwa = (float) $gwa;
+                    $m['substandard_gwa'] += $gwa > $standard ? 1 : 0;
+                    $m['best'] = $m['best'] === null ? $gwa : min($m['best'], $gwa);
+                    $m['worst'] = $m['worst'] === null ? $gwa : max($m['worst'], $gwa);
+                }
+                if (($r['smct'] ?? null) !== null && (float) $r['smct'] > $standard) {
+                    $m['substandard_smct']++;
+                }
+            }
+            $out[$name] = $m;
         }
-        foreach ($both($docs['grading_sheet'] ?? []) as $r) {
-            $gwa = $r['gwa'] ?? null;
-            if ($gwa !== null) {
-                $gwa = (float) $gwa;
-                $m['substandard_gwa'] += $gwa > $standard ? 1 : 0;
-                $m['best'] = $m['best'] === null ? $gwa : min($m['best'], $gwa);
-                $m['worst'] = $m['worst'] === null ? $gwa : max($m['worst'], $gwa);
-            }
-            if (($r['smct'] ?? null) !== null && (float) $r['smct'] > $standard) {
-                $m['substandard_smct']++;
-            }
-        }
 
-        return $m;
+        return $out;
     }
 
     private function fold(array &$into, array $from): void
@@ -142,6 +158,11 @@ class ScmSummaryReportService
     {
         $r['best'] = $r['best'] === null ? null : ScmDocumentTables::truncGrade($r['best']);
         $r['worst'] = $r['worst'] === null ? null : ScmDocumentTables::truncGrade($r['worst']);
+        foreach (['male', 'female'] as $k) {
+            if (isset($r[$k])) {
+                $r[$k] = $this->present($r[$k]);
+            }
+        }
 
         return $r;
     }
