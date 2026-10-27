@@ -62,7 +62,7 @@ class CalendarBudgetReportController extends Controller
             ->sortBy(fn ($a) => $a->dates->first()?->date?->format('Y-m-d') ?? '9999')
             ->values();
 
-        $ids = $entries->pluck('id');
+        $ids = $entries->where('kind', 'competition')->pluck('id'); // only competition entries carry linked records
         $competitions = DB::table('competitions')->whereIn('calendar_activity_id', $ids)->select('calendar_activity_id', DB::raw('COUNT(*) as n'))->groupBy('calendar_activity_id')->pluck('n', 'calendar_activity_id');
         $awards = DB::table('competition_participants as p')->join('competitions as c', 'c.id', '=', 'p.competition_id')
             ->whereIn('c.calendar_activity_id', $ids)->whereNotNull('p.award')->where('p.award', '<>', '')->where('p.role', 'participant')

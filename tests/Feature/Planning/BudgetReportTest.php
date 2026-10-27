@@ -158,4 +158,60 @@ class BudgetReportTest extends TestCase
         $this->actingAs($officer)->get(route('cid.competitions.index'))
             ->assertInertia(fn (Assert $p) => $p->where('competitions.0.calendar.budget', 8000));
     }
+
+    private function coach(): User
+    {
+        (new PlanningPermissionSeeder)->run();
+        $role = Role::firstOrCreate(['name' => 'Staff']);
+        $role->permissions()->syncWithoutDetaching([Permission::firstOrCreate(['name' => 'cid.competitions.view'], ['module' => 'CID'])->id]);
+        $u = $this->user();
+        $u->roles()->attach($role->id);
+
+        return $u;
+    }
+
+    private function competitionPayload(User $coach, array $over = []): array
+    {
+        return array_merge([
+            'title' => 'Regional Quiz Bee', 'competition_type' => 'employee', 'level' => 'regional', 'date_from' => '2027-02-08',
+            'employees' => [['user_id' => $coach->id, 'award' => '']],
+        ], $over);
+    }
+
+    public function test_competitions_can_only_link_to_open_competition_entries(): void
+    {
+        $coach = $this->coach();
+        $activityKind = $this->entry('Science Fair', 1000);
+        $cancelled = $this->entry('Old Bee', 1000, 'cancelled', ['kind' => 'competition']);
+
+        foreach ([$activityKind, $cancelled] as $bad) {
+            $this->actingAs($coach)->postJson(route('cid.competitions.store'), $this->competitionPayload($coach, ['calendar_activity_id' => $bad->id]))
+                ->assertUnprocessable()->assertJsonValidationErrors('calendar_activity_id');
+        }
+        $this->assertSame(0, Competition::count());
+    }
+
+    public function test_an_existing_link_stays_valid_on_edit_even_after_the_entry_is_cancelled(): void
+    {
+        $coach = $this->coach();
+        $entry = $this->entry('Quiz Bee', 1000, 'programmed', ['kind' => 'competition']);
+        $this->actingAs($coach)->post(route('cid.competitions.store'), $this->competitionPayload($coach, ['calendar_activity_id' => $entry->id]));
+        $c = Competition::firstOrFail();
+        $entry->update(['status' => 'cancelled']);
+
+        $this->actingAs($coach)->putJson(route('cid.competitions.update', $c), $this->competitionPayload($coach, ['title' => 'Renamed', 'calendar_activity_id' => $entry->id]))->assertRedirect();
+
+        $this->assertSame('Renamed', $c->fresh()->title);
+        $this->assertSame($entry->id, (int) $c->fresh()->calendar_activity_id);
+    }
+
+    public function test_only_competition_entries_report_linked_records(): void
+    {
+        $activity = $this->entry('Science Fair', 1000);
+        $coach = $this->user();
+        Competition::create(['title' => 'Stray', 'competition_type' => 'employee', 'level' => 'campus', 'date_from' => '2027-02-08', 'created_by' => $coach->id, 'calendar_activity_id' => $activity->id]);
+
+        $this->actingAs($this->budgetOfficer())->get(route('planning.calendar.budget-report'))
+            ->assertInertia(fn (Assert $p) => $p->where('rows.0.competitions', 0));
+    }
 }

@@ -116,7 +116,7 @@ class CompetitionController extends Controller
             abort(403);
         }
 
-        $data = $this->validateCompetition($request);
+        $data = $this->validateCompetition($request, $competition);
 
         DB::transaction(function () use ($competition, $data) {
             $competition->update($this->competitionAttributes($data));
@@ -155,7 +155,7 @@ class CompetitionController extends Controller
         return $this->canManage() || (int) $competition->created_by === (int) Auth::id();
     }
 
-    private function validateCompetition(Request $request): array
+    private function validateCompetition(Request $request, ?Competition $existing = null): array
     {
         return $request->validate([
             'title'            => 'required|string|max:255',
@@ -168,7 +168,16 @@ class CompetitionController extends Controller
             'represents_pshs'  => 'boolean',
             'remarks'          => 'nullable|string|max:1000',
             'file_itjr'        => 'boolean',
-            'calendar_activity_id' => 'nullable|exists:calendar_activities,id',
+            // Only an open Calendar of Activities competition may be linked; a link the record already has stays valid on edit.
+            'calendar_activity_id' => ['nullable', function ($attribute, $value, $fail) use ($existing) {
+                if ($value === null || $value === '' || ($existing && (int) $existing->calendar_activity_id === (int) $value)) {
+                    return;
+                }
+                $open = \App\Models\Planning\CalendarActivity::whereKey($value)->where('kind', 'competition')->where('status', '<>', 'cancelled')->exists();
+                if (! $open) {
+                    $fail('Choose an open competition from the Calendar of Activities.');
+                }
+            }],
 
             // Only the active type's participant rows are validated; the edit
             // modal always submits both lists (the other holds a placeholder row).
