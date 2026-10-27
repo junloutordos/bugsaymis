@@ -29,76 +29,71 @@ class GatePassController extends Controller
 
     public function index(Request $request)
     {
-        // If current user is the chief of a division, show only pending gatepasses
-        // for employees in that division. If user is Staff or Faculty, show only
-        // gatepasses created by that user. Otherwise show all gatepasses.
-        $rows = null;
-        $chiefDivision = null;
+        // Row scoping (nobody sees more than they should by falling through to a
+        // catch-all):
+        //   - Administrator / OCD / hr.gatepass.cancel.force holders (HR): every gate pass.
+        //   - Everyone else: their own gate passes, plus — when they are the chief of
+        //     one or more divisions — their divisions' Pending requests and any with a
+        //     pending cancellation request awaiting their decision.
         $user = $request->user();
-        $role = $user?->getRoleName() ?? '';
+        $badge = $user?->badge_id;
+        $hasBadge = $badge !== null && $badge !== '';
 
-        if ($user) {
-            $chiefDivision = DB::table('divisions')->where('division_chief_id', $user->id)->first();
-        }
+        $chiefDivisionIds = $user
+            ? Division::where('division_chief_id', $user->id)->pluck('id')
+            : collect();
+        $isDivisionChief = $chiefDivisionIds->isNotEmpty();
 
-        if ($chiefDivision) {
-            // Pending gatepasses from their division (for approval), plus any
-            // gate pass — regardless of its own status — that has a pending
-            // cancellation request awaiting their decision.
-            $divisionRows = GatePass::query()
-                ->join('users', 'users.badge_id', '=', 'gatepass.badgeNumber')
-                ->where('users.division_id', $chiefDivision->id)
-                ->where(function ($q) {
-                    $q->where('gatepass.status', 'Pending')
-                      ->orWhere('gatepass.cancellation_status', 'pending');
-                })
-                ->select('gatepass.*', 'users.name as name', 'users.position as position')
-                ->orderByDesc('gatepass.id')
-                ->get();
+        $seesAll = $user && (
+            $user->isSuperAdmin()
+            || $user->hasRole('OCD')
+            || $user->hasPermission('hr.gatepass.cancel.force')
+        );
 
-            // Also include the Division Chief's own gatepasses
-            $badge = $user->badge_id ?? null;
-            $ownRows = collect([]);
-            if ($badge !== null) {
-                $ownRows = GatePass::query()
-                    ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
-                    ->whereRaw("CAST(gatepass.badgeNumber AS CHAR) = ?", [(string) $badge])
-                    ->select('gatepass.*', 'users.name as name', 'users.position as position')
-                    ->orderByDesc('gatepass.id')
-                    ->get();
-            }
+        $base = fn () => GatePass::query()
+            ->leftJoin('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
+            ->select('gatepass.*', 'users.name as name', 'users.position as position', 'users.division_id as requester_division_id');
 
-            $rows = $divisionRows->merge($ownRows)->unique('id')->sortByDesc('id')->values();
-        } elseif ($user && in_array($role, ['Staff', 'Faculty'])) {
-            // Gatepass table stores the user's badge as `badgeNumber` (unsignedInteger).
-            // Use the user's `badge_id` (from users table) to filter and include
-            // the user's name/position by joining the users table so the Name and
-            // Status columns are present in the returned rows.
-            $badge = $user->badge_id ?? null;
-            if ($badge !== null) {
-                // Use CAST to CHAR to avoid type-mismatch issues between stored badge
-                // types. This ensures matching works whether `users.badge_id` is
-                // stored as string or integer.
-                $rows = GatePass::query()
-                    ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
-                    ->whereRaw("CAST(gatepass.badgeNumber AS CHAR) = ?", [(string) $badge])
-                    ->select('gatepass.*', 'users.name as name', 'users.position as position')
-                    ->orderByDesc('gatepass.id')
-                    ->get();
-            } else {
-                // No badge associated with user; don't return any rows.
-                $rows = collect([]);
-            }
+        if ($seesAll) {
+            $rows = $base()->orderByDesc('gatepass.id')->get();
         } else {
-            // For administrators and other roles, include the requestor's name/position
-            // by left-joining the users table on badge id -> badgeNumber. Use CAST to
-            // char to avoid type mismatch between stored badge types.
-            $rows = GatePass::query()
-                ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
-                ->select('gatepass.*', 'users.name as name', 'users.position as position')
-                ->orderByDesc('gatepass.id')
-                ->get();
+            $rows = collect();
+
+            if ($isDivisionChief) {
+                $rows = $rows->merge(
+                    $base()
+                        ->whereIn('users.division_id', $chiefDivisionIds)
+                        ->where(function ($q) {
+                            $q->where('gatepass.status', 'Pending')
+                              ->orWhere('gatepass.cancellation_status', 'pending');
+                        })
+                        ->orderByDesc('gatepass.id')
+                        ->get()
+                );
+            }
+
+            if ($hasBadge) {
+                $rows = $rows->merge(
+                    $base()
+                        ->whereRaw('CAST(gatepass.badgeNumber AS CHAR) = ?', [(string) $badge])
+                        ->orderByDesc('gatepass.id')
+                        ->get()
+                );
+            }
+
+            $rows = $rows->unique('id')->sortByDesc('id')->values();
         }
+
+        // Server-computed row flags so the page never has to guess from role names:
+        //   is_own          — the viewer's own gate pass (never approvable by themselves)
+        //   is_my_division  — someone else's gate pass in a division the viewer chiefs
+        $rows = $rows->map(function ($r) use ($badge, $hasBadge, $chiefDivisionIds) {
+            $isOwn = $hasBadge && (string) $r->badgeNumber === (string) $badge;
+            $r->setAttribute('is_own', $isOwn);
+            $r->setAttribute('is_my_division', ! $isOwn && $chiefDivisionIds->contains($r->requester_division_id));
+
+            return $r;
+        })->values();
 
         $divisionChief = null;
         if ($request->user() && $request->user()->division_id) {
@@ -141,6 +136,7 @@ class GatePassController extends Controller
             'hasPin'            => $hasPin,
             'signatureUri'      => $signatureUri,
             'isForceCanceller'  => $isForceCanceller,
+            'isDivisionChief'   => $isDivisionChief,
         ]);
     }
 
@@ -351,26 +347,58 @@ class GatePassController extends Controller
             return response()->json(['message' => 'Not found'], 404);
         }
 
-        // Status transitions are only allowed through dedicated approval endpoints.
-        // Non-approver roles (regular staff filing updates) must never set status directly.
+        // Authorization is relationship-based, not role-name-based. What a caller may
+        // change depends on how they relate to THIS gate pass:
+        //   - Administrator / OCD ............ anything (unchanged behaviour)
+        //   - The owner ...................... the request form fields, while still Pending
+        //   - Chief of the requester's division  approve/decline a Pending gate pass
+        //                                      (never their own — no self-approval)
+        //   - HR-level (not just a chief) .... record actual time out/in
         $user = $request->user();
-        $isDC    = $user?->hasAnyRole(['DivisionChief', 'Administrator']) ?? false;
-        $isOCD   = $user?->hasAnyRole(['OCD', 'Administrator']) ?? false;
-        $isApprover = $isDC || $isOCD;
+        abort_unless($user, 401);
 
-        if (! $isApprover) {
-            // Strip status entirely — regular users can only update form fields
-            unset($data['status']);
-        } elseif ($isDC && ! $isOCD) {
-            // Division Chief may only set the two allowed transition values
-            if (isset($data['status']) && $data['status'] === 'Division Declined') {
-                $data['status'] = 'Division Declined';
-            } else {
-                $data['status'] = 'Division Approved';
+        $isFullAccess = $user->isSuperAdmin() || $user->hasRole('OCD');
+        $isOwner      = $user->badge_id !== null && $user->badge_id !== ''
+            && (string) $user->badge_id === (string) $existing->badgeNumber;
+
+        if (! $isFullAccess) {
+            $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $existing->badgeNumber])->first();
+            $isRequesterChief = ! $isOwner
+                && $requester
+                && $requester->division_id
+                && Division::where('division_chief_id', $user->id)->where('id', $requester->division_id)->exists();
+            $isChiefOfAny = Division::where('division_chief_id', $user->id)->exists();
+            $canRecordActual = ! $isOwner && (
+                $user->hasPermission('hr.gatepass.cancel.force')
+                || ($user->hasPermission('hr.gatepass.approve') && ! $isChiefOfAny)
+            );
+
+            $allowed = [];
+
+            if ($isOwner && $existing->status === 'Pending') {
+                $allowed = array_merge($allowed, [
+                    'gatepass_type', 'gatepass_timeout', 'gatepass_timein', 'gatepass_date', 'destination', 'purpose',
+                ]);
             }
-            if (isset($data['badgeNumber'])) {
-                unset($data['badgeNumber']);
+
+            if ($isRequesterChief && isset($data['status'])) {
+                if ($existing->status !== 'Pending') {
+                    return response()->json(['message' => 'This gate pass is no longer pending, so it cannot be approved or declined here.'], 422);
+                }
+                if (! in_array($data['status'], ['Division Approved', 'Division Declined'], true)) {
+                    return response()->json(['message' => 'A Division Chief can only approve or decline a gate pass.'], 422);
+                }
+                $allowed = array_merge($allowed, ['status', 'decline_reason', 'date_time_approved', 'date_time_declined']);
             }
+
+            if ($canRecordActual) {
+                $allowed = array_merge($allowed, ['actual_timeout', 'actual_timein', 'time_consumed']);
+            }
+
+            abort_if($allowed === [], 403, 'You are not allowed to change this gate pass.');
+
+            // Drop everything the caller isn't entitled to touch (incl. status, badgeNumber, controlno).
+            $data = array_intersect_key($data, array_flip($allowed));
         }
 
         // If the Division Chief provided a decline reason, save it in the
