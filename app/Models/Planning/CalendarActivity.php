@@ -67,8 +67,15 @@ class CalendarActivity extends Model
 
     public function canSeeBudget(User $viewer): bool
     {
-        return $viewer->hasPermission(self::BUDGET_PERMISSION)
-            || ($this->proponent_id !== null && (int) $this->proponent_id === (int) $viewer->id);
+        if ($viewer->hasPermission(self::BUDGET_PERMISSION)
+            || ($this->proponent_id !== null && (int) $this->proponent_id === (int) $viewer->id)) {
+            return true;
+        }
+
+        // A co-proponent shares the activity (eager-load coProponents:id in lists to avoid a query per row).
+        return $this->relationLoaded('coProponents')
+            ? $this->coProponents->contains('id', $viewer->id)
+            : $this->coProponents()->where('users.id', $viewer->id)->exists();
     }
 
     /**

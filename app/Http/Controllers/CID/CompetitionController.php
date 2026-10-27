@@ -27,6 +27,7 @@ class CompetitionController extends Controller
                 'createdBy:id,name',
                 'itJobRequest:id,itjr_no',
                 'calendarActivity:id,title,budget,proponent_id',
+                'calendarActivity.coProponents:id',
             ])
             ->orderByDesc('date_from')
             ->get()
@@ -35,7 +36,7 @@ class CompetitionController extends Controller
         // Calendar of Activities competitions a record can be linked to (titles/dates only; budget stays gated).
         $viewer = Auth::user();
         $linked = $competitions->pluck('calendar_activity_id')->filter()->all();
-        $calendarEntries = \App\Models\Planning\CalendarActivity::with('dates')
+        $calendarEntries = \App\Models\Planning\CalendarActivity::with(['dates', 'coProponents:id'])
             ->where(fn ($q) => $q->where(fn ($q2) => $q2->where('kind', 'competition')->where('status', '<>', 'cancelled'))->orWhereIn('id', $linked))
             ->orderBy('title')->get()->map(fn ($a) => $a->forUser($viewer))->values();
 

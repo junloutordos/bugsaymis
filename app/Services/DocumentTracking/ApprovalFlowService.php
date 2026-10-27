@@ -28,9 +28,14 @@ class ApprovalFlowService
 {
     public function __construct(private CalendarProposalService $calendar, private CalendarNotifier $planning) {}
 
+    /**
+     * True while any approval step has not been decided. A step counts as decided only when it carries a
+     * decision (approved / rejected / skipped / closed by a sibling) — a step that was merely Returned is
+     * still open, so a Return can never be used to get a document past its approvers.
+     */
     public function hasOpenApproval(Document $doc): bool
     {
-        return $doc->routings()->where('step_kind', 'approval')->whereIn('status', ['Pending', 'Received', 'Queued'])->exists();
+        return $doc->routings()->where('step_kind', 'approval')->whereNull('decision')->exists();
     }
 
     public function decide(DocumentRouting $routing, User $actor, string $decision, ?string $remarks, bool $confirmed): Document

@@ -23,7 +23,7 @@ class CalendarProposalController extends Controller
         $user = Auth::user();
         $open = ['programmed', 'rescheduled'];
 
-        $activities = CalendarActivity::with('dates')->whereIn('status', $open)
+        $activities = CalendarActivity::with(['dates', 'coProponents:id'])->whereIn('status', $open)
             ->when(! $user->hasPermission('planning.calendar.manage'), fn ($q) => $q->where('proponent_id', $user->id))
             ->orderBy('title')->get()
             ->map(fn ($a) => $a->forUser($user));
@@ -35,7 +35,7 @@ class CalendarProposalController extends Controller
             ->when($request->integer('proposal'), fn ($q, $id) => $q->where('p.id', '<>', $id))
             ->pluck('c.cancelled_activity_id');
 
-        $cancellable = CalendarActivity::with('dates')->whereIn('status', $open)
+        $cancellable = CalendarActivity::with(['dates', 'coProponents:id'])->whereIn('status', $open)
             ->whereNotIn('id', $reserved)
             ->when($request->integer('exclude'), fn ($q, $id) => $q->where('id', '<>', $id))
             ->orderBy('title')->get()

@@ -38,6 +38,7 @@ class DocumentTrackingController extends Controller
         $doc->loadMissing([
             'documentType:id,name,code,lead_time_hours,routing_type',
             'creator:id,name',
+            'coProponents:id,name',
             'currentHolder:id,name',
             'attachments',
             'routings' => fn($q) => $q->orderBy('sequence'),
@@ -65,6 +66,7 @@ class DocumentTrackingController extends Controller
             'created_at'       => $doc->created_at?->toISOString(),
             'document_type'    => $doc->documentType?->only('id', 'name', 'code', 'lead_time_hours', 'routing_type'),
             'creator'          => $doc->creator?->only('id', 'name'),
+            'co_proponents'    => $doc->coProponents->map->only('id', 'name')->values(),
             'current_holder'   => $doc->currentHolder?->only('id', 'name'),
             'attachments'      => $this->visibleAttachments($doc, Auth::user())->map(fn($a) => [
                 'id'            => $a->id,
@@ -127,6 +129,12 @@ class DocumentTrackingController extends Controller
         try { NotificationService::notifyUser($user, $subject, $refNo, $status, $url); } catch (\Throwable) {}
     }
 
+    /** The filer (main proponent) or one of the document's co-proponents. */
+    private function isFilerOrCo(Document $doc, int $uid): bool
+    {
+        return $doc->created_by === $uid || $doc->coProponents()->where('users.id', $uid)->exists();
+    }
+
     private function canCompleteAndFile(Document $document, User $user): bool
     {
         // Finished, rejected and withdrawn documents are closed for good — "complete" must not reopen their outcome.
@@ -164,7 +172,7 @@ class DocumentTrackingController extends Controller
      */
     private function restrictedToPacket(Document $doc, ?User $user): bool
     {
-        if (! $user || $doc->created_by === $user->id
+        if (! $user || $this->isFilerOrCo($doc, $user->id)
             || $user->hasPermission('documents.approve')
             || $user->hasAnyRole(['OCD', 'Records', 'Administrator'])) {
             return false;
@@ -204,6 +212,7 @@ class DocumentTrackingController extends Controller
 
         $uid     = $user->id;
         $inRoute = fn($q) => $q->where('created_by', $uid)
+            ->orWhereHas('coProponents', fn($c) => $c->where('users.id', $uid))
             ->orWhereHas('routings', fn($r) =>
                 $r->where('sender_id', $uid)->orWhere('receiver_id', $uid)
             );
@@ -334,6 +343,9 @@ class DocumentTrackingController extends Controller
             'instructions'     => 'nullable|string|max:2000',
             // Calendar of Activities: the settled proposal this document files (required for calendar types)
             'calendar_proposal_id' => 'nullable|integer',
+            // Co-proponents prepare an activity proposal together with the filer (the main proponent)
+            'co_proponent_ids'   => 'nullable|array|max:10',
+            'co_proponent_ids.*' => 'integer|exists:users,id',
         ]);
 
         $docType = DocumentType::with('routingSteps')->findOrFail($data['document_type_id']);
@@ -346,6 +358,16 @@ class DocumentTrackingController extends Controller
         }
         if (! $isExternal && $docType->applicable_to === 'external') {
             throw ValidationException::withMessages(['document_type_id' => 'This document type can only be logged as an external document.']);
+        }
+
+        $coIds = collect($data['co_proponent_ids'] ?? [])->map(fn ($i) => (int) $i)->reject(fn ($i) => $i === $user->id)->unique()->values();
+        if ($coIds->isNotEmpty()) {
+            if ($isExternal || ! ($docType->requires_calendar || $this->approval->hasApprovalSteps($docType))) {
+                throw ValidationException::withMessages(['co_proponent_ids' => 'Co-proponents can only be added to activity proposals.']);
+            }
+            if (User::employees()->where('status', '<>', 'inactive')->whereIn('id', $coIds)->count() !== $coIds->count()) {
+                throw ValidationException::withMessages(['co_proponent_ids' => 'Co-proponents must be active employees.']);
+            }
         }
 
         // An approval chain must resolve completely (Division Chief of the filer, role holders…) before anything is filed.
@@ -363,7 +385,7 @@ class DocumentTrackingController extends Controller
             }
         }
 
-        $document = $this->withCalendarGuard($calendarProposal, fn () => DB::transaction(function () use ($data, $docType, $user, $isExternal, $calendarProposal) {
+        $document = $this->withCalendarGuard($calendarProposal, fn () => DB::transaction(function () use ($data, $docType, $user, $isExternal, $calendarProposal, $coIds) {
             $doc = Document::create([
                 'tracking_no'      => 'TEMP',
                 'document_type_id' => $data['document_type_id'],
@@ -382,6 +404,8 @@ class DocumentTrackingController extends Controller
                 'created_by'       => $user->id,
                 'overall_status'   => 'In-Transit',
             ]);
+
+            $coIds->isNotEmpty() && $doc->coProponents()->sync($coIds->all());
 
             // ── Calendar of Activities: write the settled proposal onto the calendar with the document ──
             if ($calendarProposal) {
@@ -598,6 +622,14 @@ class DocumentTrackingController extends Controller
         return $request->wantsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Proposal withdrawn and the calendar restored.');
     }
 
+    /** Finished, rejected and withdrawn documents accept no further routing actions. */
+    private function refuseWhenClosed(DocumentRouting $routing): void
+    {
+        if (in_array($routing->document()->value('overall_status'), ['Completed', 'Rejected', 'Cancelled'], true)) {
+            throw ValidationException::withMessages(['routing' => 'This document is closed.']);
+        }
+    }
+
     /** An approval step is closed by Approve or Reject only — never by recording an action or forwarding past it. */
     private function refuseOnApprovalStep(DocumentRouting $routing): void
     {
@@ -643,7 +675,7 @@ class DocumentTrackingController extends Controller
 
         if (! $isAdmin) {
             $uid       = $user->id;
-            $hasAccess = $document->created_by === $uid
+            $hasAccess = $this->isFilerOrCo($document, $uid)
                 || $document->routings()->where('sender_id', $uid)->orWhere('receiver_id', $uid)->exists();
             abort_if(! $hasAccess, 403);
         }
@@ -752,9 +784,9 @@ class DocumentTrackingController extends Controller
         $isAdmin = $user->hasPermission('documents.approve');
 
         abort_if(
-            ! $isAdmin && $document->created_by !== $user->id,
+            ! $isAdmin && ! $this->isFilerOrCo($document, $user->id),
             403,
-            'You can only edit documents you created.'
+            'You can only edit documents you created or co-prepared.'
         );
         abort_if(
             $document->overall_status === 'Completed',
@@ -799,6 +831,7 @@ class DocumentTrackingController extends Controller
         abort_if($user->id !== $routing->receiver_id, 403);
         abort_if(! in_array($routing->status, ['Pending', 'Received']), 422, 'Cannot review this step.');
         abort_if($routing->reviewed_at !== null, 422, 'Already reviewed.');
+        $this->refuseWhenClosed($routing);
 
         $stage      = $routing->stage;
         $slipStage  = in_array($stage, ['ocd_review', 'records_dispatch'], true);
@@ -1128,6 +1161,7 @@ class DocumentTrackingController extends Controller
     {
         abort_if(Auth::id() !== $routing->receiver_id, 403);
         abort_if($routing->status !== 'Pending', 422, 'Already acknowledged.');
+        $this->refuseWhenClosed($routing);
 
         $routing->update(['status' => 'Received', 'received_at' => now()]);
 
@@ -1145,7 +1179,7 @@ class DocumentTrackingController extends Controller
     public function annotate(Request $request, Document $document)
     {
         $uid = Auth::id();
-        $canAnnotate = $document->created_by === $uid
+        $canAnnotate = $this->isFilerOrCo($document, $uid)
             || $document->routings()->where('receiver_id', $uid)->exists()
             || Auth::user()->hasAnyPermission(['documents.approve', 'documents.update']);
         abort_if(! $canAnnotate, 403);
@@ -1226,6 +1260,7 @@ class DocumentTrackingController extends Controller
     {
         abort_if(Auth::id() !== $routing->receiver_id, 403);
         $this->refuseOnApprovalStep($routing);
+        $this->refuseWhenClosed($routing);
         abort_if(! in_array($routing->status, ['Pending', 'Received']), 422, 'Cannot act on this step.');
 
         $data = $request->validate([
@@ -1285,7 +1320,8 @@ class DocumentTrackingController extends Controller
     {
         $this->refuseOnApprovalStep($routing);
         abort_if(Auth::id() !== $routing->receiver_id, 403);
-        abort_if($routing->status === 'Forwarded', 422, 'Already forwarded.');
+        abort_if(! in_array($routing->status, ['Pending', 'Received', 'Action Taken'], true), 422, 'This step can no longer be forwarded.');
+        $this->refuseWhenClosed($routing);
 
         $data = $request->validate([
             'receiver_id'  => 'required|exists:users,id',
@@ -1330,6 +1366,7 @@ class DocumentTrackingController extends Controller
     {
         abort_if(Auth::id() !== $routing->receiver_id, 403);
         abort_if(! in_array($routing->status, ['Pending', 'Received']), 422, 'Cannot return at this stage.');
+        $this->refuseWhenClosed($routing);
 
         $data = $request->validate(['return_reason' => 'required|string|max:2000']);
 
@@ -1406,7 +1443,7 @@ class DocumentTrackingController extends Controller
 
         if (! $isAdmin) {
             $uid       = $user->id;
-            $hasAccess = $document->created_by === $uid
+            $hasAccess = $this->isFilerOrCo($document, $uid)
                 || $document->routings()->where('sender_id', $uid)->orWhere('receiver_id', $uid)->exists();
             abort_if(! $hasAccess, 403);
         }

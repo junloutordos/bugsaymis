@@ -31,11 +31,25 @@ class CalendarDateChangeRequest extends Model
     public function scopeVisibleTo($query, User $user)
     {
         return $query->whereIn('status', self::OPEN)->where(function ($q) use ($user) {
-            $q->where('holder_id', $user->id);
+            $q->where('holder_id', $user->id)
+                ->orWhereHas('affectedActivity.coProponents', fn ($c) => $c->where('users.id', $user->id));
             if ($user->hasPermission('planning.calendar.override')) {
                 $q->orWhere('status', 'escalated');
             }
         });
+    }
+
+    /** The holder or a co-proponent of the activity whose dates are wanted. */
+    public function isHolderOrCo(User $user): bool
+    {
+        $this->loadMissing('affectedActivity.coProponents');
+
+        return $this->holder_id === $user->id || (bool) $this->affectedActivity?->coProponents->contains('id', $user->id);
+    }
+
+    public function canBeAnsweredBy(User $user): bool
+    {
+        return $this->isHolderOrCo($user) || ($this->status === 'escalated' && $user->hasPermission('planning.calendar.override'));
     }
 
     public function proposal(): BelongsTo

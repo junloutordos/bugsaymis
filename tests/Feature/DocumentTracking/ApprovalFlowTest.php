@@ -218,4 +218,35 @@ class ApprovalFlowTest extends TestCase
         $this->actingAs($filer)->post(route('document-tracking.complete', $rejected))->assertForbidden();
         $this->assertSame('Cancelled', $rejected->fresh()->overall_status);
     }
+
+    public function test_returning_from_an_approval_step_does_not_let_the_filer_complete_the_document(): void
+    {
+        [$filer, $chief] = $this->filerWithChief();
+        $h = $this->holdersForAllRoles();
+        $doc = $this->fileDocument($this->chainType(), $filer);
+        foreach ([$chief, $h['acct'], $h['bo'], $h['fad']] as $approver) {
+            $this->decide($approver, $this->routingFor($doc, $approver), 'approve')->assertOk();
+        }
+
+        // the last approver sends it back: no step is Pending/Queued any more, but it was never approved
+        $this->actingAs($h['ocd'])->postJson(route('document-tracking.return', $this->routingFor($doc, $h['ocd'])), ['return_reason' => 'Please revise the budget'])->assertRedirect();
+
+        $this->actingAs($filer)->post(route('document-tracking.complete', $doc))->assertForbidden();
+        $this->assertNotSame('Completed', $doc->fresh()->overall_status);
+    }
+
+    public function test_closed_documents_refuse_forward_return_and_acknowledge_from_their_cancelled_steps(): void
+    {
+        [$filer, $chief] = $this->filerWithChief();
+        $h = $this->holdersForAllRoles();
+        $doc = $this->fileDocument($this->chainType(), $filer);
+        $this->decide($chief, $this->routingFor($doc, $chief), 'reject', ['confirm' => true, 'remarks' => 'Not this year'])->assertOk();
+        $queued = $this->routingFor($doc, $h['acct']); // closed as Cancelled by the rejection
+
+        $this->actingAs($h['acct'])->postJson(route('document-tracking.forward', $queued), ['receiver_id' => $h['ocd']->id])->assertUnprocessable();
+        $this->actingAs($h['acct'])->postJson(route('document-tracking.return', $queued), ['return_reason' => 'x'])->assertUnprocessable();
+        $this->actingAs($h['acct'])->postJson(route('document-tracking.receive', $queued))->assertUnprocessable();
+        $this->assertSame('Cancelled', $queued->fresh()->status);
+        $this->assertSame('Rejected', $doc->fresh()->overall_status);
+    }
 }
