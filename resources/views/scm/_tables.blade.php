@@ -5,13 +5,16 @@
   <table class="grid {{ ! empty($t['dense']) ? 'dense' : '' }}">
     <thead>
       <tr>@foreach ($t['columns'] as $c)<th class="{{ $cls($c) }}">{{ $c['label'] }}</th>@endforeach</tr>
+      @if (! empty($t['subheader']))
+        <tr class="subhead">@foreach ($t['columns'] as $c)<td class="{{ $cls($c) }}">{{ $t['subheader'][$c['key']] ?? '' }}</td>@endforeach</tr>
+      @endif
     </thead>
     <tbody>
       @forelse ($t['rows'] as $r)
         @if (isset($r['_heading']))
           <tr class="heading"><td colspan="{{ count($t['columns']) }}">{{ $r['_heading'] }}</td></tr>
         @else
-          <tr class="{{ $loop->even ? 'alt' : '' }}">@foreach ($t['columns'] as $c)<td class="{{ $cls($c) }}">{{ $fmt($c['type'], $r[$c['key']] ?? null) }}</td>@endforeach</tr>
+          <tr class="{{ $loop->even ? 'alt' : '' }}">@foreach ($t['columns'] as $c)@php($tag = $r['_tags'][$c['key']] ?? null)<td class="{{ $cls($c) }}" @if ($tag) style="background-color:{{ $tag['bg'] }};" @endif>@if ($tag)<div style="font-size:4.8pt; font-weight:bold; color:{{ $tag['fg'] }}; letter-spacing:0.2pt;">{{ $tag['code'] }}</div>@endif{{ $fmt($c['type'], $r[$c['key']] ?? null) }}</td>@endforeach</tr>
         @endif
       @empty
         <tr><td colspan="{{ count($t['columns']) }}" class="c">None</td></tr>

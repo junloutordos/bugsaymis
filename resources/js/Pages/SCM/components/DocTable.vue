@@ -27,12 +27,15 @@ function fmt(type, v) {
         <table class="min-w-full text-sm" :class="t.dense ? 'text-xs' : ''">
           <thead class="sticky top-0 z-[2] border-b border-slate-200"><tr>
             <th v-for="(c, ci) in t.columns" :key="c.key" :class="[th, align(c), sticky(c, ci), t.dense ? '!px-1 !py-1' : '']">{{ c.label }}</th>
+          </tr>
+          <tr v-if="t.subheader" class="bg-white">
+            <th v-for="(c, ci) in t.columns" :key="c.key" :class="['border-b border-slate-200 px-3 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-400 tabular-nums', align(c), sticky(c, ci), t.dense ? '!px-1' : '']">{{ t.subheader[c.key] ?? '' }}</th>
           </tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="(r, ri) in t.rows" :key="ri" :class="r._heading ? 'bg-slate-50' : 'bg-white even:bg-slate-50 hover:bg-indigo-50/40'">
               <td v-if="r._heading" :colspan="t.columns.length" class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{{ r._heading }}</td>
               <template v-else>
-                <td v-for="(c, ci) in t.columns" :key="c.key" :class="['text-slate-800', num(c), align(c), sticky(c, ci) && 'bg-inherit', sticky(c, ci), t.dense ? 'px-1 py-1' : 'px-3 py-2']">{{ fmt(c.type, r[c.key]) }}</td>
+                <td v-for="(c, ci) in t.columns" :key="c.key" :class="['text-slate-800', num(c), align(c), sticky(c, ci) && 'bg-inherit', sticky(c, ci), t.dense ? 'px-1 py-1' : 'px-3 py-2']"><span v-if="r._tags?.[c.key]" class="mr-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-[10px] font-semibold leading-none tracking-wide" :style="{ backgroundColor: r._tags[c.key].bg, color: r._tags[c.key].fg }">{{ r._tags[c.key].code }}</span>{{ fmt(c.type, r[c.key]) }}</td>
               </template>
             </tr>
             <tr v-if="!t.rows.length"><td :colspan="t.columns.length" class="px-3 py-8 text-center text-slate-400">None</td></tr>

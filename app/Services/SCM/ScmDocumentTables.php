@@ -254,8 +254,12 @@ class ScmDocumentTables
     private static function gradingSheet(array $doc): array
     {
         $cols = [self::col('no', '#', 'int', 'center'), self::col('name', 'Name')];
+        $units = ['name' => 'Units'];
         foreach ($doc['columns'] as $i => $label) {
             $cols[] = self::col("s{$i}", $label, 'g2');
+            if (isset($doc['units'][$label])) {
+                $units["s{$i}"] = rtrim(rtrim(number_format((float) $doc['units'][$label], 2, '.', ''), '0'), '.');
+            }
         }
         array_push($cols, self::col('smct', 'SMCT average', 'g2'), self::col('gwa', 'GWA', 'g2'), self::col('trunc', 'TRUNC', 'g2'));
 
@@ -264,13 +268,58 @@ class ScmDocumentTables
             foreach ($doc['columns'] as $i => $label) {
                 $cell = $r['cells'][$label];
                 $row["s{$i}"] = $cell['compliance'] ? 'Comp' : $cell['grade'];
+                if ($tag = self::subjectTag($cell['subject'] ?? null)) {
+                    $row['_tags']["s{$i}"] = $tag;
+                }
             }
 
             return $row;
         };
 
-        return [self::table($cols, self::sexRows($doc['males'], $doc['females'], $map, StudentOrder::ALPHA), null,
-            ['SMCT subjects: '.implode(', ', $doc['smct_labels']).'. Blank = grade not yet available (INC). Comp = compliance-graded subject, excluded from SMCT and GWA.'])];
+        $table = self::table($cols, self::sexRows($doc['males'], $doc['females'], $map, StudentOrder::ALPHA), null,
+            ['SMCT subjects: '.implode(', ', $doc['smct_labels']).'. Blank = grade not yet available (INC). Comp = compliance-graded subject, excluded from SMCT and GWA.']);
+        $table['subheader'] = count($units) > 1 ? $units : null;
+
+        return [$table];
+    }
+
+    /** Elective badge tints (bg, fg) — keeps clear of the Biology/Chemistry/Physics hues; a subject always hashes to the same one. */
+    private const ELECTIVE_TONES = [
+        ['#ccfbf1', '#115e59'], ['#ffe4e6', '#9f1239'], ['#ffedd5', '#9a3412'], ['#cffafe', '#155e75'],
+        ['#fce7f3', '#9d174d'], ['#ecfccb', '#3f6212'], ['#e7e5e4', '#44403c'], ['#fef9c3', '#713f12'],
+    ];
+
+    private const SCIENCE_TONES = ['BIO' => ['#dcfce7', '#166534'], 'CHEM' => ['#fef3c7', '#92400e'], 'PHYS' => ['#dbeafe', '#1e40af']];
+
+    /**
+     * Badge for the Science Core / Elective cell: which subject the student actually took. Recognised from the subject
+     * name (not the column label, which an admin can rename).
+     *
+     * @return array{code:string,bg:string,fg:string}|null
+     */
+    private static function subjectTag(?string $subject): ?array
+    {
+        $subject = trim((string) $subject);
+        if ($subject === '') {
+            return null;
+        }
+        if (preg_match('/^(Biology|Chemistry|Physics)\s+(\d+)\s+Level\s+2/i', $subject, $m)) {
+            $short = ScmSubjectSync::ABBREVIATIONS[mb_strtoupper($m[1])];
+            [$bg, $fg] = self::SCIENCE_TONES[$short];
+
+            return ['code' => "{$short} {$m[2]}", 'bg' => $bg, 'fg' => $fg];
+        }
+        if (stripos($subject, 'Elective:') === 0) {
+            $code = mb_strtoupper(trim(substr($subject, 9)));
+            foreach (ScmSubjectSync::ABBREVIATIONS as $long => $short) {
+                $code = str_replace($long, $short, $code);
+            }
+            [$bg, $fg] = self::ELECTIVE_TONES[crc32($code) % count(self::ELECTIVE_TONES)];
+
+            return ['code' => $code, 'bg' => $bg, 'fg' => $fg];
+        }
+
+        return null;
     }
 
     private static function directorsList(array $doc): array

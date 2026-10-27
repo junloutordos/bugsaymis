@@ -20,7 +20,7 @@ final class ScmDocuments
         'attendance_infraction' => 'Attendance Infraction Report',
         'attendance_summary' => 'Attendance & Punctuality',
         'unexcused_summary' => 'Unexcused Absences, Cutting & Tardies',
-        'grading_sheet' => 'Summary Grading Sheet',
+        'grading_sheet' => 'Summary of Grading Sheet',
         'directors_list' => "Director's List",
         'low_grade_summary' => 'Students with Low Grades',
         'low_grade_report' => 'Report on Low Grade',
