@@ -14,6 +14,7 @@ use App\Models\DocumentType;
 use App\Models\User;
 use App\Models\Planning\CalendarActivity;
 use App\Models\Planning\CalendarProposal;
+use App\Services\DocumentTracking\ApprovalFlowService;
 use App\Services\DocumentTracking\ApprovalRoutingService;
 use App\Services\GoogleDriveService;
 use App\Services\Planning\CalendarProposalService;
@@ -28,7 +29,7 @@ use Inertia\Inertia;
 
 class DocumentTrackingController extends Controller
 {
-    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar, private ApprovalRoutingService $approval) {}
+    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar, private ApprovalRoutingService $approval, private ApprovalFlowService $flow) {}
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -129,6 +130,10 @@ class DocumentTrackingController extends Controller
     private function canCompleteAndFile(Document $document, User $user): bool
     {
         if ($document->overall_status === 'Completed') {
+            return false;
+        }
+        // Unfinished approval steps are closed by their approvers, not by "Mark Complete & File".
+        if ($this->flow->hasOpenApproval($document)) {
             return false;
         }
 
@@ -590,6 +595,30 @@ class DocumentTrackingController extends Controller
         });
 
         return $request->wantsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Proposal withdrawn and the calendar restored.');
+    }
+
+    /** An approval step is closed by Approve or Reject only — never by recording an action or forwarding past it. */
+    private function refuseOnApprovalStep(DocumentRouting $routing): void
+    {
+        if ($routing->step_kind === 'approval') {
+            throw ValidationException::withMessages(['routing' => 'Use Approve or Reject on this step.']);
+        }
+    }
+
+    /** Approve or Reject on an approval step. Rejection must be confirmed and carry a reason. */
+    public function decide(Request $request, DocumentRouting $routing)
+    {
+        abort_if(Auth::id() !== $routing->receiver_id, 403);
+        $data = $request->validate([
+            'decision' => 'required|in:approve,reject',
+            'remarks'  => 'nullable|string|max:2000',
+            'confirm'  => 'nullable|boolean',
+        ]);
+
+        $doc = $this->flow->decide($routing, Auth::user(), $data['decision'], $data['remarks'] ?? null, (bool) ($data['confirm'] ?? false));
+        $message = $data['decision'] === 'approve' ? 'Approved.' : 'Rejected. The filer has been told why.';
+
+        return $request->wantsJson() ? response()->json(['ok' => true, 'status' => $doc->overall_status]) : back()->with('success', $message);
     }
 
     /** The approval chain a filer would be routed through, resolved by name (shown on the filing form). */
@@ -1187,6 +1216,7 @@ class DocumentTrackingController extends Controller
     public function act(Request $request, DocumentRouting $routing)
     {
         abort_if(Auth::id() !== $routing->receiver_id, 403);
+        $this->refuseOnApprovalStep($routing);
         abort_if(! in_array($routing->status, ['Pending', 'Received']), 422, 'Cannot act on this step.');
 
         $data = $request->validate([
@@ -1244,6 +1274,7 @@ class DocumentTrackingController extends Controller
 
     public function forward(Request $request, DocumentRouting $routing)
     {
+        $this->refuseOnApprovalStep($routing);
         abort_if(Auth::id() !== $routing->receiver_id, 403);
         abort_if($routing->status === 'Forwarded', 422, 'Already forwarded.');
 

@@ -1003,6 +1003,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
 
         // Routing step actions (static path segment "routings" — before wildcard)
         Route::post('/routings/{routing}/receive', [\App\Http\Controllers\DocumentTrackingController::class, 'receive'])->name('receive');
+        Route::post('/routings/{routing}/decide',  [\App\Http\Controllers\DocumentTrackingController::class, 'decide'])->name('decide');
         Route::post('/routings/{routing}/act',     [\App\Http\Controllers\DocumentTrackingController::class, 'act'])->name('act');
         Route::post('/routings/{routing}/forward', [\App\Http\Controllers\DocumentTrackingController::class, 'forward'])->name('forward');
         Route::post('/routings/{routing}/return',  [\App\Http\Controllers\DocumentTrackingController::class, 'returnDoc'])->name('return');
