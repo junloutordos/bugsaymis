@@ -119,4 +119,19 @@ class CoProponentsTest extends TestCase
         $this->actingAs($stranger)->postJson(route('planning.change-requests.respond', $request), ['accept' => false])->assertForbidden();
         $this->actingAs($co)->postJson(route('planning.change-requests.respond', $request), ['accept' => false])->assertOk();
     }
+
+    public function test_closed_documents_cannot_be_edited_by_anyone(): void
+    {
+        [$filer, $co, $doc] = $this->filedWithCo();
+        $admin = $this->holder('Administrator');
+        $edit = ['document_type_id' => $doc->document_type_id, 'subject' => 'Edited after closing', 'priority' => 'Normal', 'urgency' => 'Normal'];
+
+        foreach (['Rejected', 'Cancelled', 'Completed'] as $status) {
+            Document::whereKey($doc->id)->update(['overall_status' => $status]);
+            foreach ([$filer, $co, $admin] as $who) {
+                $this->actingAs($who)->putJson(route('document-tracking.update', $doc), $edit)->assertUnprocessable();
+            }
+        }
+        $this->assertNotSame('Edited after closing', $doc->fresh()->subject);
+    }
 }

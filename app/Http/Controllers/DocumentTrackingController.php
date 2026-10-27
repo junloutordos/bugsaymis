@@ -792,9 +792,9 @@ class DocumentTrackingController extends Controller
             'You can only edit documents you created or co-prepared.'
         );
         abort_if(
-            $document->overall_status === 'Completed',
+            in_array($document->overall_status, ['Completed', 'Rejected', 'Cancelled'], true),
             422,
-            'Cannot edit a completed document.'
+            'This document is closed and can no longer be edited.'
         );
 
         $isExternal = $document->origin_type === 'external';
