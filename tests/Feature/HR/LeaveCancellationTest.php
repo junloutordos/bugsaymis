@@ -79,14 +79,14 @@ class LeaveCancellationTest extends TestCase
         $application = $this->makeApplication($employee->id);
 
         $this->actingAs($employee)
-            ->post(route('hr.leave.cancel.request', $application), ['reason' => 'Change of plans'])
+            ->post(route('hr.leave.cancel.request', $application), ['reason' => 'Change of plans again'])
             ->assertRedirect();
 
         $application->refresh();
         $this->assertSame('forwarded', $application->status);
         $this->assertSame('pending', $application->cancellation_status);
         $this->assertSame($employee->id, $application->cancellation_requested_by);
-        $this->assertSame('Change of plans', $application->cancellation_reason);
+        $this->assertSame('Change of plans again', $application->cancellation_reason);
     }
 
     public function test_non_owner_without_force_permission_cannot_request_cancellation(): void
@@ -96,10 +96,40 @@ class LeaveCancellationTest extends TestCase
         $stranger = User::factory()->create();
 
         $this->actingAs($stranger)
-            ->post(route('hr.leave.cancel.request', $application))
+            ->post(route('hr.leave.cancel.request', $application), ['reason' => 'Plans have changed'])
             ->assertStatus(403);
 
         $this->assertNull($application->fresh()->cancellation_status);
+    }
+
+    public function test_requesting_cancellation_without_a_proper_reason_is_rejected(): void
+    {
+        [, $employee] = $this->divisionWithChief();
+        $application = $this->makeApplication($employee->id);
+
+        foreach ([[], ['reason' => ''], ['reason' => 'too short']] as $payload) {
+            $this->actingAs($employee)
+                ->post(route('hr.leave.cancel.request', $application), $payload)
+                ->assertSessionHasErrors('reason');
+        }
+
+        $this->assertNull($application->fresh()->cancellation_status);
+    }
+
+    public function test_approving_cancellation_without_remarks_is_rejected(): void
+    {
+        [$chief, $employee] = $this->divisionWithChief();
+        $application = $this->makeApplication($employee->id, [
+            'cancellation_status'       => 'pending',
+            'cancellation_requested_by' => $employee->id,
+            'cancellation_requested_at' => now(),
+        ]);
+
+        $this->actingAs($chief)
+            ->post(route('hr.leave.cancel.decide', $application), ['action' => 'approve'])
+            ->assertSessionHasErrors('remarks');
+
+        $this->assertSame('pending', $application->fresh()->cancellation_status);
     }
 
     public function test_owner_can_withdraw_pending_cancellation(): void
@@ -131,7 +161,7 @@ class LeaveCancellationTest extends TestCase
         ]);
 
         $this->actingAs($chief)
-            ->post(route('hr.leave.cancel.decide', $application), ['action' => 'approve'])
+            ->post(route('hr.leave.cancel.decide', $application), ['action' => 'approve', 'remarks' => 'Approved after review'])
             ->assertRedirect();
 
         $application->refresh();
@@ -170,7 +200,7 @@ class LeaveCancellationTest extends TestCase
         ]);
 
         $this->actingAs($otherChief)
-            ->post(route('hr.leave.cancel.decide', $application), ['action' => 'approve'])
+            ->post(route('hr.leave.cancel.decide', $application), ['action' => 'approve', 'remarks' => 'Approved after review'])
             ->assertStatus(403);
 
         $this->assertSame('pending', $application->fresh()->cancellation_status);
@@ -193,7 +223,7 @@ class LeaveCancellationTest extends TestCase
         ]);
 
         $this->actingAs($chief)
-            ->post(route('hr.leave.cancel.decide', $application), ['action' => 'approve'])
+            ->post(route('hr.leave.cancel.decide', $application), ['action' => 'approve', 'remarks' => 'Approved after review'])
             ->assertStatus(403);
 
         $this->assertSame('pending', $application->fresh()->cancellation_status);
@@ -207,7 +237,7 @@ class LeaveCancellationTest extends TestCase
         $this->grantForce($hrOfficer);
 
         $this->actingAs($hrOfficer)
-            ->post(route('hr.leave.cancel.request', $application), ['reason' => 'Duplicate filing'])
+            ->post(route('hr.leave.cancel.request', $application), ['reason' => 'Duplicate filing of leave'])
             ->assertRedirect();
 
         $application->refresh();
@@ -226,7 +256,7 @@ class LeaveCancellationTest extends TestCase
         ]);
 
         $this->actingAs($employee)
-            ->post(route('hr.leave.cancel.request', $application))
+            ->post(route('hr.leave.cancel.request', $application), ['reason' => 'Plans have changed'])
             ->assertRedirect();
 
         // Still pending, not duplicated/overwritten with a fresh timestamp reset.

@@ -225,6 +225,8 @@ const activeTabData = computed(() => localTabs.value.find(t => t.type === active
 
 // Cancellation requests are decided one at a time — never bulk-approved.
 const CANCELLATION_TYPES = ['leave_cancellations', 'gate_pass_cancellations']
+const MIN_CANCELLATION_TEXT = 10
+const pendingRemarks = ref('')
 const bulkAllowed = computed(() => !CANCELLATION_TYPES.includes(activeTab.value))
 
 const pendingTotal = computed(() => localTabs.value.reduce((n, t) => n + t.count, 0))
@@ -349,17 +351,23 @@ function advanceFrom(item) {
 async function confirmApprove(item) {
   if (CANCELLATION_TYPES.includes(item.type)) {
     const force = item.approve_label === 'Cancel now'
-    const { isConfirmed } = await Swal.fire({
+    const { isConfirmed, value: remarks } = await Swal.fire({
       icon: 'warning',
       title: force ? 'Cancel now?' : 'Approve this cancellation?',
       text: item.type === 'leave_cancellations'
         ? 'The leave is cancelled and any deducted credits are restored.'
         : 'The gate pass is cancelled and its DTR deduction is reversed.',
+      input: 'textarea',
+      inputLabel: force ? 'Reason for cancelling' : 'Remarks',
+      inputPlaceholder: force ? 'Why is this being cancelled…' : 'Why is this cancellation being approved…',
+      inputAttributes: { 'aria-label': 'Remarks' },
+      inputValidator: (v) => (v ?? '').trim().length >= MIN_CANCELLATION_TEXT ? undefined : `Enter at least ${MIN_CANCELLATION_TEXT} characters.`,
       showCancelButton: true,
       confirmButtonText: force ? 'Cancel now' : 'Approve cancellation',
       cancelButtonText: 'Keep it',
     })
     if (!isConfirmed) return
+    pendingRemarks.value = remarks.trim()
     pendingApproveItem.value = item
     return handlePinConfirm(null)
   }
@@ -415,6 +423,7 @@ function handlePinConfirm(pin) {
 
   const payload = {}
   if (pin) payload.pin = pin
+  if (CANCELLATION_TYPES.includes(item.type)) payload.remarks = pendingRemarks.value
 
   router.post(
     route('approvals.approve', { type: item.type, id: item.id }),
@@ -462,6 +471,10 @@ function handlePinCancel() {
 // ── Decline ───────────────────────────────────────────────────────────────────
 function submitDecline({ item, reason }) {
   if (!reason?.trim()) return
+  if (CANCELLATION_TYPES.includes(item.type) && reason.trim().length < MIN_CANCELLATION_TEXT) {
+    Swal.fire({ icon: 'error', title: 'Reason too short', text: `Enter at least ${MIN_CANCELLATION_TEXT} characters.` })
+    return
+  }
 
   isSubmitting.value = true
 

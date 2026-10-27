@@ -75,7 +75,7 @@ class GatePassCancellationTest extends TestCase
         $gatepass = $this->makeGatePass($employee);
 
         $this->actingAs($employee)
-            ->post(route('gatepass.cancel.request', $gatepass->id), ['reason' => 'No longer needed'])
+            ->post(route('gatepass.cancel.request', $gatepass->id), ['reason' => 'No longer needed today'])
             ->assertOk();
 
         $gatepass->refresh();
@@ -92,10 +92,63 @@ class GatePassCancellationTest extends TestCase
         $this->grantPermissions($stranger, ['hr.gatepass.view']);
 
         $this->actingAs($stranger)
-            ->post(route('gatepass.cancel.request', $gatepass->id))
+            ->post(route('gatepass.cancel.request', $gatepass->id), ['reason' => 'Plans have changed'])
             ->assertStatus(403);
 
         $this->assertNull($gatepass->fresh()->cancellation_status);
+    }
+
+    public function test_requesting_cancellation_without_a_proper_reason_is_rejected(): void
+    {
+        [, $employee] = $this->divisionWithChief();
+        $gatepass = $this->makeGatePass($employee);
+
+        foreach ([[], ['reason' => ''], ['reason' => 'too short']] as $payload) {
+            $this->actingAs($employee)
+                ->postJson(route('gatepass.cancel.request', $gatepass->id), $payload)
+                ->assertStatus(422)
+                ->assertJsonValidationErrors('reason');
+        }
+
+        $this->assertNull($gatepass->fresh()->cancellation_status);
+    }
+
+    public function test_approving_cancellation_without_remarks_is_rejected(): void
+    {
+        [$chief, $employee] = $this->divisionWithChief();
+        $gatepass = $this->makeGatePass($employee, [
+            'cancellation_status'       => 'pending',
+            'cancellation_requested_by' => $employee->id,
+            'cancellation_requested_at' => now(),
+        ]);
+
+        $this->actingAs($chief)
+            ->postJson(route('gatepass.cancel.decide', $gatepass->id), ['action' => 'approve'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('remarks');
+
+        $this->assertSame('pending', $gatepass->fresh()->cancellation_status);
+    }
+
+    public function test_signed_email_approval_requires_remarks(): void
+    {
+        [$chief, $employee] = $this->divisionWithChief();
+        $gatepass = $this->makeGatePass($employee, [
+            'cancellation_status'       => 'pending',
+            'cancellation_requested_by' => $employee->id,
+            'cancellation_requested_at' => now(),
+        ]);
+        $url = \Illuminate\Support\Facades\URL::signedRoute('gatepass.cancel.approve.submit', ['id' => $gatepass->id, 'chief' => $chief->id]);
+
+        $this->actingAs($chief)->get(\Illuminate\Support\Facades\URL::signedRoute('gatepass.cancel.approve', ['id' => $gatepass->id, 'chief' => $chief->id]))
+            ->assertOk()->assertSee('remarks');
+        $this->assertSame('pending', $gatepass->fresh()->cancellation_status);
+
+        $this->actingAs($chief)->post($url, ['remarks' => 'short'])->assertSessionHasErrors('remarks');
+        $this->assertSame('pending', $gatepass->fresh()->cancellation_status);
+
+        $this->actingAs($chief)->post($url, ['remarks' => 'Approved after review'])->assertOk();
+        $this->assertSame('Cancelled', $gatepass->fresh()->status);
     }
 
     public function test_owner_can_withdraw_pending_cancellation(): void
@@ -126,7 +179,7 @@ class GatePassCancellationTest extends TestCase
         ]);
 
         $this->actingAs($chief)
-            ->post(route('gatepass.cancel.decide', $gatepass->id), ['action' => 'approve'])
+            ->post(route('gatepass.cancel.decide', $gatepass->id), ['action' => 'approve', 'remarks' => 'Approved after review'])
             ->assertOk();
 
         $gatepass->refresh();
@@ -145,7 +198,7 @@ class GatePassCancellationTest extends TestCase
         ]);
 
         $this->actingAs($chief)
-            ->post(route('gatepass.cancel.decide', $gatepass->id), ['action' => 'reject', 'remarks' => 'Still on duty'])
+            ->post(route('gatepass.cancel.decide', $gatepass->id), ['action' => 'reject', 'remarks' => 'Still on duty today'])
             ->assertOk();
 
         $gatepass->refresh();
@@ -164,7 +217,7 @@ class GatePassCancellationTest extends TestCase
         ]);
 
         $this->actingAs($otherChief)
-            ->post(route('gatepass.cancel.decide', $gatepass->id), ['action' => 'approve'])
+            ->post(route('gatepass.cancel.decide', $gatepass->id), ['action' => 'approve', 'remarks' => 'Approved after review'])
             ->assertStatus(403);
 
         $this->assertSame('pending', $gatepass->fresh()->cancellation_status);
@@ -188,9 +241,9 @@ class GatePassCancellationTest extends TestCase
 
         // The whole gatepass route group requires auth — a Division Chief
         // clicking the emailed signed link is expected to already be logged in.
-        $url = \Illuminate\Support\Facades\URL::signedRoute('gatepass.cancel.approve', ['id' => $gatepass->id, 'chief' => $chief->id]);
+        $url = \Illuminate\Support\Facades\URL::signedRoute('gatepass.cancel.approve.submit', ['id' => $gatepass->id, 'chief' => $chief->id]);
 
-        $this->actingAs($chief)->get($url)->assertStatus(403);
+        $this->actingAs($chief)->post($url, ['remarks' => 'Approved after review'])->assertStatus(403);
         $this->assertSame('pending', $gatepass->fresh()->cancellation_status);
     }
 
@@ -202,7 +255,7 @@ class GatePassCancellationTest extends TestCase
         $this->grantForce($hrOfficer);
 
         $this->actingAs($hrOfficer)
-            ->post(route('gatepass.cancel.request', $gatepass->id), ['reason' => 'Duplicate filing'])
+            ->post(route('gatepass.cancel.request', $gatepass->id), ['reason' => 'Duplicate filing of pass'])
             ->assertOk();
 
         $gatepass->refresh();

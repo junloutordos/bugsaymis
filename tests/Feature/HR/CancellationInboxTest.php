@@ -137,7 +137,7 @@ class CancellationInboxTest extends TestCase
         $leave = $this->leave('pending');
 
         $this->actingAs($this->chief)
-            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]))
+            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['remarks' => 'Approved after review'])
             ->assertRedirect();
 
         $leave->refresh();
@@ -151,13 +151,37 @@ class CancellationInboxTest extends TestCase
         $id = $this->gatePass('OCD Approved');
 
         $this->actingAs($this->chief)
-            ->post(route('approvals.decline', ['type' => 'gate_pass_cancellations', 'id' => $id]), ['reason' => 'Already used'])
+            ->post(route('approvals.decline', ['type' => 'gate_pass_cancellations', 'id' => $id]), ['reason' => 'Already used today'])
             ->assertRedirect();
 
         $row = DB::table('gatepass')->find($id);
         $this->assertSame('rejected', $row->cancellation_status);
         $this->assertSame('OCD Approved', $row->status);
-        $this->assertSame('Already used', $row->cancellation_decision_remarks);
+        $this->assertSame('Already used today', $row->cancellation_decision_remarks);
+    }
+
+    public function test_approving_without_remarks_is_rejected(): void
+    {
+        $leave = $this->leave('approved');
+
+        $this->actingAs($this->chief)
+            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['remarks' => 'too short'])
+            ->assertSessionHasErrors('remarks');
+
+        $this->assertSame('pending', $leave->fresh()->cancellation_status);
+    }
+
+    public function test_hr_cancel_now_stores_the_remarks_as_the_decision_remark(): void
+    {
+        $leave = $this->leave('approved');
+
+        $this->actingAs($this->hr)
+            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['remarks' => 'Duplicate of another filing'])
+            ->assertRedirect();
+
+        $leave->refresh();
+        $this->assertSame('cancelled', $leave->status);
+        $this->assertSame('Duplicate of another filing', $leave->cancellation_decision_remarks);
     }
 
     public function test_declining_without_a_reason_is_rejected(): void
@@ -176,12 +200,12 @@ class CancellationInboxTest extends TestCase
         $leave = $this->leave('approved');
 
         $this->actingAs($this->hr)
-            ->post(route('approvals.decline', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['reason' => 'No'])
+            ->post(route('approvals.decline', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['reason' => 'Not allowed here'])
             ->assertForbidden();
         $this->assertSame('pending', $leave->fresh()->cancellation_status);
 
         $this->actingAs($this->hr)
-            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]))
+            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['remarks' => 'Approved after review'])
             ->assertRedirect();
 
         $this->assertSame('cancelled', $leave->fresh()->status);
@@ -192,7 +216,7 @@ class CancellationInboxTest extends TestCase
         $id = $this->gatePass('Pending');
 
         $this->actingAs($this->hr)
-            ->post(route('approvals.approve', ['type' => 'gate_pass_cancellations', 'id' => $id]))
+            ->post(route('approvals.approve', ['type' => 'gate_pass_cancellations', 'id' => $id]), ['remarks' => 'Approved after review'])
             ->assertRedirect();
 
         $this->assertSame('Cancelled', DB::table('gatepass')->find($id)->status);
@@ -204,7 +228,7 @@ class CancellationInboxTest extends TestCase
         $bystander = $this->makeUser();
 
         $this->actingAs($bystander)
-            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]))
+            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['remarks' => 'Approved after review'])
             ->assertForbidden();
 
         $this->assertSame('pending', $leave->fresh()->cancellation_status);
@@ -216,7 +240,7 @@ class CancellationInboxTest extends TestCase
         $leave->update(['cancellation_status' => 'approved']);
 
         $this->actingAs($this->chief)
-            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]))
+            ->post(route('approvals.approve', ['type' => 'leave_cancellations', 'id' => $leave->id]), ['remarks' => 'Approved after review'])
             ->assertStatus(409);
     }
 
@@ -271,10 +295,10 @@ class CancellationInboxTest extends TestCase
         $leave = $this->leave('pending', requested: false);
 
         $this->actingAs($this->employee)
-            ->post(route('hr.leave.cancel.request', $leave), ['reason' => 'Plans changed'])
+            ->post(route('hr.leave.cancel.request', $leave), ['reason' => 'Plans have changed'])
             ->assertRedirect();
 
-        Mail::assertSent(CancellationRequestedMail::class, fn ($m) => $m->hasTo('chief@crc.pshs.edu.ph') && $m->audience === 'chief' && $m->reason === 'Plans changed');
+        Mail::assertSent(CancellationRequestedMail::class, fn ($m) => $m->hasTo('chief@crc.pshs.edu.ph') && $m->audience === 'chief' && $m->reason === 'Plans have changed');
         Mail::assertSent(CancellationRequestedMail::class, fn ($m) => $m->hasTo('hr@crc.pshs.edu.ph') && $m->audience === 'hr');
         Mail::assertNotSent(CancellationRequestedMail::class, fn ($m) => $m->hasTo('employee@crc.pshs.edu.ph'));
     }
@@ -290,7 +314,7 @@ class CancellationInboxTest extends TestCase
         $this->employee->roles()->attach($role);
 
         $this->actingAs($this->employee)
-            ->postJson(route('gatepass.cancel.request', $id), ['reason' => 'Trip cancelled'])
+            ->postJson(route('gatepass.cancel.request', $id), ['reason' => 'Trip was cancelled'])
             ->assertOk();
 
         Mail::assertSent(GatePassCancellationRequestedMail::class, fn ($m) => $m->hasTo('chief@crc.pshs.edu.ph'));

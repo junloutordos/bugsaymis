@@ -889,7 +889,7 @@ class GatePassController extends Controller
 
     public function requestCancellation(Request $request, $id)
     {
-        $request->validate(['reason' => 'nullable|string|max:1000']);
+        $request->validate(['reason' => 'required|string|min:10|max:1000']);
 
         $row = GatePass::find($id);
         if (! $row) abort(404);
@@ -907,7 +907,14 @@ class GatePassController extends Controller
         }
 
         if ($isForce) {
-            $this->finalizeCancellation($row, $user, $request->input('reason'));
+            // Cancelling a request that is already pending (from the Approvals Inbox): the reason typed
+            // here is the canceller's own remark, since the requester's reason is already on the row.
+            $this->finalizeCancellation(
+                $row,
+                $user,
+                $request->input('reason'),
+                $row->cancellation_status === 'pending' ? $request->input('reason') : null
+            );
             return response()->json(['row' => $row->fresh()]);
         }
 
@@ -956,7 +963,7 @@ class GatePassController extends Controller
     /** In-app decide (Division Chief dashboard). */
     public function decideCancellationInApp(Request $request, $id)
     {
-        $request->validate(['action' => 'required|in:approve,reject', 'remarks' => 'nullable|string|max:1000']);
+        $request->validate(['action' => 'required|in:approve,reject', 'remarks' => 'required|string|min:10|max:1000']);
 
         $row = GatePass::find($id);
         if (! $row) abort(404);
@@ -968,7 +975,7 @@ class GatePassController extends Controller
         return response()->json(['row' => $row->fresh()]);
     }
 
-    /** Division Chief approve via signed email link. */
+    /** Division Chief approve via signed email link — shows the remarks form. */
     public function approveCancellationByDivisionChief(Request $request, $id, $chief)
     {
         $row = GatePass::find($id);
@@ -979,7 +986,25 @@ class GatePassController extends Controller
             return view('gatepass_cancellation_already_decided', ['gatepass' => $row]);
         }
 
-        $this->applyCancellationDecision($row, User::find($chief), 'approve');
+        $postAction = route('gatepass.cancel.approve.submit', ['id' => $id, 'chief' => $chief])
+            . '?' . $request->getQueryString();
+
+        return view('gatepass_cancellation_approve', ['gatepass' => $row, 'postAction' => $postAction]);
+    }
+
+    public function submitCancellationApproval(Request $request, $id, $chief)
+    {
+        $request->validate(['remarks' => 'required|string|min:10|max:1000']);
+
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+        $this->verifySignedChiefMatchesRequester($row, $chief);
+
+        if ($row->cancellation_status !== 'pending') {
+            return view('gatepass_cancellation_already_decided', ['gatepass' => $row]);
+        }
+
+        $this->applyCancellationDecision($row, User::find($chief), 'approve', $request->input('remarks'));
 
         return view('gatepass_cancellation_approved', ['gatepass' => $row->fresh()]);
     }
@@ -1003,7 +1028,7 @@ class GatePassController extends Controller
 
     public function submitCancellationDecline(Request $request, $id, $chief)
     {
-        $request->validate(['reason' => 'required|string|max:1000']);
+        $request->validate(['reason' => 'required|string|min:10|max:1000']);
 
         $row = GatePass::find($id);
         if (! $row) abort(404);
