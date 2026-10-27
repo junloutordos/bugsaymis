@@ -10,6 +10,7 @@ use App\Http\Controllers\HomeroomAttendance\FlagAttendanceController;
 use App\Http\Controllers\HomeroomAttendance\MonthlyReportController;
 use App\Http\Controllers\HomeroomAttendance\MyAdvisoryAdmissionSlipController;
 use App\Http\Controllers\HomeroomAttendance\MyAdvisoryController;
+use App\Http\Controllers\HomeroomAttendance\MyAdvisoryWhereaboutsController;
 use App\Http\Controllers\HomeroomAttendance\SettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +48,7 @@ Route::middleware(['auth', 'permission:homeroom-attendance.log'])
 
         Route::get('/my-advisory', [MyAdvisoryController::class, 'index'])->name('my-advisory');
         Route::get('/my-advisory/admission-slips', [MyAdvisoryAdmissionSlipController::class, 'index'])->name('my-advisory.admission-slips');
+        Route::get('/my-advisory/whereabouts', [MyAdvisoryWhereaboutsController::class, 'index'])->name('my-advisory.whereabouts');
 
         Route::get('/activities', [ActivityAttendanceController::class, 'index'])->name('activities.index');
         Route::get('/activities/grid', [ActivityAttendanceController::class, 'gridData'])->name('activities.grid');
