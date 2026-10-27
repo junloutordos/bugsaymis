@@ -696,7 +696,7 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
 
             <!-- Fixed left columns -->
             <td :class="['sticky left-0 z-10 border border-slate-200 px-2 py-1 text-center text-slate-400', stickyBg(student.id, sIdx % 2 === 0)]">
-              {{ student.sequence_number }}
+              {{ sIdx + 1 }}
             </td>
             <td :class="['sticky left-8 z-10 border border-slate-200 px-2 py-1 font-medium text-slate-700 whitespace-nowrap', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.family_name }}

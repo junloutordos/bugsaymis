@@ -351,7 +351,7 @@ class ClassRecordPdfService
 
         // ── Student rows ──────────────────────────────────────────────────────
         $out .= '<tbody>';
-        $students = $quarter->students->sortBy('sequence_number');
+        $students = $quarter->students; // already in the viewer's A–Z / Male-Female order (ClassRecordQuarter::students())
         $rowNum = 0;
 
         foreach ($students as $student) {
@@ -360,7 +360,7 @@ class ClassRecordPdfService
             $grade = $gradeMap[$student->id] ?? null;
 
             $out .= '<tr style="background:'.$rowBg.';">';
-            $out .= '<td style="'.$td.'">'.($student->sequence_number ?? $rowNum).'</td>';
+            $out .= '<td style="'.$td.'">'.$rowNum.'</td>';
 
             $name = $student->family_name.', '.$student->given_name;
             if ($student->middle_initial) {
@@ -516,7 +516,7 @@ class ClassRecordPdfService
         $out .= '</thead>';
 
         $out .= '<tbody>';
-        $students = $quarter->students->sortBy('sequence_number');
+        $students = $quarter->students; // already in the viewer's A–Z / Male-Female order (ClassRecordQuarter::students())
         $rowNum = 0;
 
         foreach ($students as $student) {
@@ -525,7 +525,7 @@ class ClassRecordPdfService
             $compliance = $complianceMap[$student->id] ?? null;
 
             $out .= '<tr style="background:'.$rowBg.';">';
-            $out .= '<td style="'.$td.'">'.($student->sequence_number ?? $rowNum).'</td>';
+            $out .= '<td style="'.$td.'">'.$rowNum.'</td>';
 
             $name = $student->family_name.', '.$student->given_name;
             if ($student->middle_initial) {

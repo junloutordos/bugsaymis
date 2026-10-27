@@ -34,7 +34,7 @@ class ClassRecordIlaPdfService
             ->orderBy('date')
             ->get(['id', 'date', 'title', 'class_record_assessment_id']);
 
-        // Already scoped to is_active + ordered by sequence_number, see
+        // Already scoped to is_active + in the viewer's A–Z / Male-Female order, see
         // ClassRecordQuarter::students().
         $students = $quarter->students;
 

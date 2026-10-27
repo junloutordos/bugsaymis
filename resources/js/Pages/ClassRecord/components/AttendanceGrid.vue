@@ -530,7 +530,7 @@ function presentCountForDate(dateId) {
             <!-- # -->
             <td class="sticky left-0 z-10 px-3 py-2 text-slate-400 text-center border-r border-slate-100 group-hover:bg-indigo-50 transition-colors"
               :class="idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'">
-              {{ student.sequence_number }}
+              {{ idx + 1 }}
             </td>
             <!-- Name -->
             <td class="sticky left-8 z-10 px-4 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap group-hover:bg-indigo-50 transition-colors"

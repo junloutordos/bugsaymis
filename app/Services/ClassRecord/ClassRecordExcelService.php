@@ -110,7 +110,7 @@ class ClassRecordExcelService
 
         // Sorted categories and students
         $categories = $this->effectiveLeafCategories($classRecord, $quarterData);
-        $students = $quarterData?->students?->sortBy('sequence_number')->values() ?? collect();
+        $students = $quarterData?->students?->values() ?? collect(); // viewer's A–Z / Male-Female order
         $assessByCategory = [];
         foreach ($categories as $cat) {
             $assessByCategory[$cat->id] = ($quarterData?->assessments ?? collect())
@@ -312,7 +312,7 @@ class ClassRecordExcelService
             $sid = $student->id;
             $comp = $computed[$sid] ?? null;
 
-            $ws->setCellValue("A{$row}", $student->sequence_number);
+            $ws->setCellValue("A{$row}", $sIdx + 1);
             $ws->setCellValue("B{$row}", $student->family_name);
             $ws->setCellValue("C{$row}", $student->given_name);
             $ws->setCellValue("D{$row}", $student->middle_initial ?? '');
@@ -457,7 +457,7 @@ class ClassRecordExcelService
 
         $scoresMap = $this->loadScoresMap($quarterData?->id);
         $categories = $this->effectiveLeafCategories($classRecord, $quarterData);
-        $students = $quarterData?->students?->sortBy('sequence_number')->values() ?? collect();
+        $students = $quarterData?->students?->values() ?? collect(); // viewer's A–Z / Male-Female order
         $assessByCategory = [];
         foreach ($categories as $cat) {
             $assessByCategory[$cat->id] = ($quarterData?->assessments ?? collect())
@@ -593,7 +593,7 @@ class ClassRecordExcelService
             $sid = $student->id;
             $comp = $computed[$sid] ?? null;
 
-            $ws->setCellValue("A{$row}", $student->sequence_number);
+            $ws->setCellValue("A{$row}", $sIdx + 1);
             $ws->setCellValue("B{$row}", $student->family_name);
             $ws->setCellValue("C{$row}", $student->given_name);
             $ws->setCellValue("D{$row}", $student->middle_initial ?? '');
