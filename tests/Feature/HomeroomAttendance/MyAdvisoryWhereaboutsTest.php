@@ -102,8 +102,12 @@ class MyAdvisoryWhereaboutsTest extends TestCase
         }
         GuidanceConsultation::create(['requestor_id' => $student->id, 'concern' => 'Behavior', 'status' => 'scheduled', 'consultation_type' => 'referred', 'behavior_spotted' => 'Withdrawn in class', 'date_time_assigned' => self::DAY.' 13:00:00']);
 
+        // A staff member's own consultation stores a users.id in the same column; it must never land on a student's board.
+        GuidanceConsultation::create(['requestor_id' => $student->id, 'concern' => 'Staff matter', 'status' => 'scheduled', 'consultation_type' => 'faculty', 'date_time_assigned' => self::DAY.' 14:00:00']);
+
         $row = $this->row();
 
+        $this->assertCount(1, $row['guidance']);
         $this->assertSame('Headache', $row['clinic'][0]['reason']);
         if (isset($extras['medicine_given'])) {
             $this->assertSame('Paracetamol', $row['clinic'][0]['medicine_given']);

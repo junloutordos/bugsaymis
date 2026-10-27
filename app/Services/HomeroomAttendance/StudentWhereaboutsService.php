@@ -175,10 +175,14 @@ class StudentWhereaboutsService
             ])->values()->all())->mapWithKeys(fn ($v, $k) => [(int) $k => $v])->all();
     }
 
-    /** Guidance appointments/referrals; `requestor_id` holds the students.id for referral rows. */
+    /**
+     * Guidance appointments/referrals. `requestor_id` is polymorphic: a student id for 'referred' (adviser referral) and
+     * 'student' (kiosk) rows, a users.id for staff's own consultations — so it is only trusted for those two types,
+     * otherwise a staff member's row could surface on an unrelated student's board.
+     */
     private function guidance(array $ids, string $date): array
     {
-        return GuidanceConsultation::whereIn('requestor_id', $ids)
+        return GuidanceConsultation::whereIn('requestor_id', $ids)->whereIn('consultation_type', ['referred', 'student'])
             ->where(fn ($q) => $q->whereDate('date_time_assigned', $date)
                 ->orWhere(fn ($q2) => $q2->whereNull('date_time_assigned')->whereDate('date_time_preferred', $date)))
             ->get()

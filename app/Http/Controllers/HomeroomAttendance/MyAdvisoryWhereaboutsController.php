@@ -26,7 +26,7 @@ class MyAdvisoryWhereaboutsController extends Controller
         $sections = $this->roster->myAdvisorySections($user, $term->id, $sy->id);
         abort_if($sections->isEmpty(), 403, 'You have no advisory section assigned.');
 
-        $date = $this->date($request->query('date'));
+        $date = $this->date($request->query('date'), $sy->start_date);
 
         $boards = $sections->map(fn ($section) => [
             'section' => ['id' => $section->id, 'name' => $section->sectionname, 'level' => $section->levelid],
@@ -40,8 +40,8 @@ class MyAdvisoryWhereaboutsController extends Controller
         ]);
     }
 
-    /** Defaults to today; a future or unparsable date falls back to today. */
-    private function date(?string $raw): string
+    /** Defaults to today; a future, unparsable or pre-school-year date falls back to today. */
+    private function date(?string $raw, $schoolYearStart): string
     {
         try {
             $d = $raw ? Carbon::parse($raw) : now();
@@ -49,6 +49,10 @@ class MyAdvisoryWhereaboutsController extends Controller
             $d = now();
         }
 
-        return ($d->isFuture() ? now() : $d)->toDateString();
+        if ($d->isFuture() || ($schoolYearStart && $d->lt(Carbon::parse($schoolYearStart)->startOfDay()))) {
+            $d = now();
+        }
+
+        return $d->toDateString();
     }
 }
