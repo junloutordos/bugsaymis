@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ScmSubjectSync
 {
-    private const ABBREVIATIONS = [
+    public const ABBREVIATIONS = [
         'INTEGRATED SCIENCE' => 'IS', 'COMPUTER SCIENCE' => 'COM SCI', 'SOCIAL SCIENCE' => 'SOC SCI',
         'VALUES EDUCATION' => 'VAL ED', 'EARTH SCIENCE' => 'EARTH SCI', 'STEM RESEARCH' => 'RES',
         'MATHEMATICS' => 'MATH', 'BIOLOGY' => 'BIO', 'CHEMISTRY' => 'CHEM', 'PHYSICS' => 'PHYS', 'STATISTICS' => 'STAT',

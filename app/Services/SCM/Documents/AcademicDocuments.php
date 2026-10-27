@@ -29,6 +29,7 @@ class AcademicDocuments
 
         return [
             'columns' => $columns,
+            'units' => array_column($data['subjects'], 'weight', 'label'),
             'smct_labels' => array_values(array_column(array_filter($data['subjects'], fn ($x) => $x['in_smct']), 'label')),
             'males' => $rows['M'], 'females' => $rows['F'],
         ];

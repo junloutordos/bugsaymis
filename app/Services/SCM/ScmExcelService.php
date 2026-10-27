@@ -72,6 +72,16 @@ class ScmExcelService
             $first = $row;
             $row++;
 
+            if (! empty($t['subheader'])) {
+                foreach ($cols as $i => $c) {
+                    $this->text($sheet, [$i + 1, $row], $t['subheader'][$c['key']] ?? '');
+                }
+                $sub = Coordinate::stringFromColumnIndex(1).$row.':'.Coordinate::stringFromColumnIndex(count($cols)).$row;
+                $sheet->getStyle($sub)->getFont()->setItalic(true);
+                $sheet->getStyle($sub)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $row++;
+            }
+
             foreach ($t['rows'] as $r) {
                 if (isset($r['_heading'])) {
                     $this->text($sheet, [1, $row], $r['_heading']);
