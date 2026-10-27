@@ -39,6 +39,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('mobile')->name('mobile.')->group(function () {
 
     // ── Public ────────────────────────────────────────────────────────────────
+    // student.audit.signin only acts on the named auth routes below (reads the response for who signed in).
+    Route::middleware('student.audit.signin')->group(function () {
     Route::post('/login',               [AuthController::class,  'login'])->name('login')->middleware('throttle:10,1');
     Route::post('/student/google-login',[GoogleAuthController::class, 'login'])->name('student.google-login')->middleware('throttle:10,1');
     Route::post('/student/google-link', [GoogleAuthController::class, 'link'])->name('student.google-link')->middleware('throttle:10,1');
@@ -47,9 +49,10 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
     Route::post('/verify-email',        [RegisterController::class, 'verifyEmail'])->name('verify-email')->middleware('throttle:5,1');
     Route::post('/resend-verification', [RegisterController::class, 'resendVerification'])->name('resend-verification')->middleware('throttle:3,1');
     Route::post('/diagnostics/login-failure', [AuthController::class, 'reportLoginFailure'])->name('diagnostics.login-failure')->middleware('throttle:20,1');
+    });
 
     // ── Authenticated ─────────────────────────────────────────────────────────
-    Route::middleware(['auth:sanctum', 'ensure.student.active'])->group(function () {
+    Route::middleware(['auth:sanctum', 'ensure.student.active', 'student.audit'])->group(function () {
 
         Route::delete('/logout', [AuthController::class, 'logout'])->name('logout');
 

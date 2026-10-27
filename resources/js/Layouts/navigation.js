@@ -2488,6 +2488,13 @@ export const menuItems = [
         icon: DocumentTextIcon,
         permissions: ["roles.assign"],
       },
+      {
+        label: "Student & Parent Audit Logs",
+        routeName: "reports.student_audit_logs",
+        href: route("reports.student_audit_logs"),
+        icon: DocumentTextIcon,
+        permissions: ["roles.assign"],
+      },
     ],
   },
   {

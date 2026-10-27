@@ -51,6 +51,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'attendance.scanner' => \App\Http\Middleware\EnsureStudentAttendanceScannerAccess::class,
             'ensure.student.active' => \App\Http\Middleware\EnsureStudentIsActive::class,
             'student.only' => \App\Http\Middleware\EnsureStudentPrincipal::class,
+            'student.audit' => \App\Http\Middleware\AuditStudentActivity::class,
+            'student.audit.signin' => \App\Http\Middleware\AuditStudentSignIn::class,
         ]);
     })
 
