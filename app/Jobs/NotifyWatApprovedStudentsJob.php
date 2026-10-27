@@ -70,7 +70,12 @@ class NotifyWatApprovedStudentsJob implements ShouldQueue
         $claimed = WatReview::whereKey($review->id)
             ->where('status', WatReview::STATUS_APPROVED)
             ->where(fn ($q) => $q->whereNull('students_notified_cycle')->orWhere('students_notified_cycle', '<', $this->cycle))
-            ->update(['students_notified_cycle' => $this->cycle, 'students_notified_at' => now()]);
+            ->update([
+                'students_notified_cycle' => $this->cycle,
+                'students_notified_at' => now(),
+                // The baseline a later "what changed" notice is measured against.
+                'students_schedule_snapshot' => json_encode($schedules->snapshot($review)),
+            ]);
         if (! $claimed) {
             return;
         }

@@ -115,6 +115,120 @@ class WatStudentScheduleService
         return $result;
     }
 
+    // ── What changed since students were told ─────────────────────────────────
+
+    /**
+     * The week's dates as students were (or are about to be) told them: one entry per assessment / ILA
+     * date, keyed by its id so a re-dated row still matches itself. Dates only — titles are carried for
+     * the notice, never compared.
+     *
+     * @return array<string, array{q: int|null, subject: string, title: string, dates: array<int, string>}>
+     */
+    public function snapshot(WatReview $review): array
+    {
+        $monday = Carbon::parse($review->week_start)->startOfWeek(Carbon::MONDAY);
+        $week = WatRuleService::weekData((int) $review->section_id, (int) $review->school_year_id, $monday->toDateString());
+        $items = collect($week['days'])->flatMap(fn ($day) => collect($day['items']))->values();
+        $quarterOf = $this->quarterIdByItem($items);
+
+        $snapshot = [];
+        foreach ($items as $item) {
+            $key = isset($item['ila_date_id']) ? 'ila:'.$item['ila_date_id'] : 'a:'.($item['assessment_id'] ?? $item['id']);
+            $snapshot[$key] ??= [
+                'q' => $quarterOf[$item['id']] ?? null,
+                'subject' => (string) $item['subject_name'],
+                'title' => (string) $item['title'],
+                'dates' => [],
+            ];
+            $snapshot[$key]['dates'][] = (string) $item['date'];
+        }
+        foreach ($snapshot as &$entry) {
+            $entry['dates'] = collect($entry['dates'])->unique()->sort()->values()->all();
+        }
+        unset($entry);
+
+        return $snapshot;
+    }
+
+    /**
+     * Per-student list of what changed between two snapshots (moved / added / removed), limited to the
+     * assessments each student actually sits in. Students with nothing changed are left out.
+     *
+     * @return Collection<int, array{student: Student, changes: array<int, array{kind: string, subject: string, title: string, from: string|null, to: string|null}>}>
+     */
+    public function changesByStudent(WatReview $review, array $before, array $after): Collection
+    {
+        $changes = [];
+        foreach (array_unique(array_merge(array_keys($before), array_keys($after))) as $key) {
+            $old = $before[$key]['dates'] ?? [];
+            $new = $after[$key]['dates'] ?? [];
+            if ($old === $new) {
+                continue;
+            }
+            $meta = $after[$key] ?? $before[$key];
+            $changes[] = [
+                'q' => $meta['q'] ?? null,
+                'kind' => ! $old ? 'added' : (! $new ? 'removed' : 'moved'),
+                'subject' => $meta['subject'],
+                'title' => $meta['title'],
+                'from' => $old ? $this->datesLabel($old) : null,
+                'to' => $new ? $this->datesLabel($new) : null,
+            ];
+        }
+        // An assessment saved without its id comes back as a removal plus an addition: read that as a move.
+        foreach ($changes as $i => $removed) {
+            if ($removed['kind'] !== 'removed') {
+                continue;
+            }
+            foreach ($changes as $j => $added) {
+                if ($added['kind'] === 'added' && $added['q'] === $removed['q'] && $added['subject'] === $removed['subject'] && $added['title'] === $removed['title']) {
+                    if ($removed['from'] === $added['to']) {
+                        unset($changes[$j]);   // same dates under a new id: nothing moved
+                    } else {
+                        $changes[$j] = ['kind' => 'moved', 'from' => $removed['from']] + $added;
+                    }
+                    unset($changes[$i]);
+                    break;
+                }
+            }
+        }
+        $changes = array_values($changes);
+        if (! $changes) {
+            return collect();
+        }
+
+        $rosters = ClassRecordStudent::whereIn('class_record_quarter_id', collect($changes)->pluck('q')->filter()->unique())
+            ->where('is_active', true)->whereNotNull('student_id')
+            ->get(['class_record_quarter_id', 'student_id'])
+            ->groupBy('class_record_quarter_id')
+            ->map(fn ($rows) => $rows->pluck('student_id')->map(fn ($id) => (int) $id)->flip());
+
+        $enrolled = StudentEnrollment::where('section_id', $review->section_id)
+            ->where('school_year_id', $review->school_year_id)
+            ->where('status', 'enrolled')
+            ->pluck('student_id')->map(fn ($id) => (int) $id)->unique();
+
+        $result = collect();
+        foreach (Student::whereIn('id', $enrolled)->get() as $student) {
+            $mine = collect($changes)
+                ->filter(fn (array $c) => $c['q'] !== null && isset($rosters[$c['q']][(int) $student->id]))
+                ->map(fn (array $c) => collect($c)->except('q')->all())
+                ->sortBy(fn (array $c) => [$c['to'] ?? $c['from'], $c['subject'], $c['title']])
+                ->values()->all();
+            if ($mine) {
+                $result->put((int) $student->id, ['student' => $student, 'changes' => $mine]);
+            }
+        }
+
+        return $result;
+    }
+
+    /** "Wed, Oct 28" or "Wed, Oct 28 & Fri, Oct 30" */
+    private function datesLabel(array $dates): string
+    {
+        return collect($dates)->map(fn ($d) => Carbon::parse($d)->format('D, M j'))->implode(' & ');
+    }
+
     /** Active roster membership: [class_record_quarter_id => [students.id => true]] */
     private function rosterByQuarter(Collection $items): array
     {

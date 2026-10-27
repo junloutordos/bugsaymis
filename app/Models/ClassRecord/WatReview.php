@@ -55,6 +55,7 @@ class WatReview extends Model
         'revision_no' => 'integer',
         'revision_pending_at' => 'datetime',
         'last_reminded_at' => 'datetime',
+        'students_schedule_snapshot' => 'array',
     ];
 
     public function scopeAwaitingApproval(Builder $query): Builder
