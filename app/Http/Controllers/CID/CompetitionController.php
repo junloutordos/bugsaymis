@@ -26,10 +26,18 @@ class CompetitionController extends Controller
                 'schoolYear:id,name',
                 'createdBy:id,name',
                 'itJobRequest:id,itjr_no',
+                'calendarActivity:id,title,budget,proponent_id',
             ])
             ->orderByDesc('date_from')
             ->get()
             ->map(fn ($c) => $this->mapCompetition($c));
+
+        // Calendar of Activities competitions a record can be linked to (titles/dates only; budget stays gated).
+        $viewer = Auth::user();
+        $linked = $competitions->pluck('calendar_activity_id')->filter()->all();
+        $calendarEntries = \App\Models\Planning\CalendarActivity::with('dates')
+            ->where(fn ($q) => $q->where(fn ($q2) => $q2->where('kind', 'competition')->where('status', '<>', 'cancelled'))->orWhereIn('id', $linked))
+            ->orderBy('title')->get()->map(fn ($a) => $a->forUser($viewer))->values();
 
         $employees = User::employees()->where('status', '<>', 'inactive')
             ->orderBy('name')
@@ -39,6 +47,7 @@ class CompetitionController extends Controller
 
         return Inertia::render('CID/Competitions/Index', [
             'competitions' => $competitions,
+            'calendarEntries' => $calendarEntries,
             'employees'    => $employees,
             'schoolYears'  => $schoolYears,
             'levels'       => Competition::LEVELS,
@@ -107,7 +116,7 @@ class CompetitionController extends Controller
             abort(403);
         }
 
-        $data = $this->validateCompetition($request);
+        $data = $this->validateCompetition($request, $competition);
 
         DB::transaction(function () use ($competition, $data) {
             $competition->update($this->competitionAttributes($data));
@@ -146,7 +155,7 @@ class CompetitionController extends Controller
         return $this->canManage() || (int) $competition->created_by === (int) Auth::id();
     }
 
-    private function validateCompetition(Request $request): array
+    private function validateCompetition(Request $request, ?Competition $existing = null): array
     {
         return $request->validate([
             'title'            => 'required|string|max:255',
@@ -159,6 +168,16 @@ class CompetitionController extends Controller
             'represents_pshs'  => 'boolean',
             'remarks'          => 'nullable|string|max:1000',
             'file_itjr'        => 'boolean',
+            // Only an open Calendar of Activities competition may be linked; a link the record already has stays valid on edit.
+            'calendar_activity_id' => ['nullable', function ($attribute, $value, $fail) use ($existing) {
+                if ($value === null || $value === '' || ($existing && (int) $existing->calendar_activity_id === (int) $value)) {
+                    return;
+                }
+                $open = \App\Models\Planning\CalendarActivity::whereKey($value)->where('kind', 'competition')->where('status', '<>', 'cancelled')->exists();
+                if (! $open) {
+                    $fail('Choose an open competition from the Calendar of Activities.');
+                }
+            }],
 
             // Only the active type's participant rows are validated; the edit
             // modal always submits both lists (the other holds a placeholder row).
@@ -192,6 +211,7 @@ class CompetitionController extends Controller
             'date_to'          => $data['date_to'] ?? null,
             'represents_pshs'  => (bool) ($data['represents_pshs'] ?? false),
             'remarks'          => $data['remarks'] ?? null,
+            'calendar_activity_id' => $data['calendar_activity_id'] ?? null,
         ];
     }
 
@@ -314,6 +334,11 @@ class CompetitionController extends Controller
             'created_by'       => $c->created_by,
             'created_by_name'  => $c->createdBy?->name,
             'itjr_no'          => $c->itJobRequest?->itjr_no,
+            'calendar_activity_id' => $c->calendar_activity_id,
+            'calendar'         => $c->calendarActivity ? [
+                'id'    => $c->calendarActivity->id,
+                'title' => $c->calendarActivity->title,
+            ] + ($c->calendarActivity->canSeeBudget(Auth::user()) ? ['budget' => (float) $c->calendarActivity->budget] : []) : null,
             'participants'     => $participants->map(fn ($p) => [
                 'user_id'    => $p->user_id,
                 'student_id' => $p->student_id,

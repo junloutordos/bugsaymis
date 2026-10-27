@@ -12,6 +12,7 @@ import AppInput from '@/Components/AppInput.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import axios from 'axios'
+import { fmtDates } from '@/Composables/planningFormat.js'
 import { confirmAction } from '@/Composables/useConfirm.js'
 import { userDisplayName } from '@/Utils/userDisplay.js'
 import { badgeBase, statusBadgeClass, priorityBadgeClass, originBadgeClass, routingStatusBadgeClass } from '@/Composables/useStatusBadge.js'
@@ -37,6 +38,7 @@ const props = defineProps({
   slipActions:           { type: Array, default: () => [] },
   routingSlip:           { type: Object, default: null },
   canPrintSlip:          Boolean,
+  calendar:              { type: Object, default: null },
 })
 
 const page = usePage()
@@ -60,6 +62,21 @@ const myStage   = computed(() => myActiveRouting.value?.stage ?? null)
 const slipStage = computed(() => ['ocd_review', 'records_dispatch'].includes(myStage.value))
 
 const isCompleted   = computed(() => props.document.overall_status === 'Completed')
+
+// ── Calendar of Activities: withdraw an unfinished activity proposal ────────
+const showWithdraw   = ref(false)
+const withdrawReason = ref('')
+const withdrawError  = ref('')
+async function withdrawProposal() {
+  withdrawError.value = ''
+  try {
+    await axios.post(route('document-tracking.withdraw', props.document.id), { reason: withdrawReason.value })
+    showWithdraw.value = false
+    router.reload({ preserveScroll: true })
+  } catch (e) {
+    withdrawError.value = e.response?.data?.errors?.reason?.[0] ?? e.response?.data?.message ?? 'Could not withdraw this proposal.'
+  }
+}
 const isPending     = computed(() => myActiveRouting.value?.status === 'Pending')
 
 // ── Edit document details ─────────────────────────────────────────────────
@@ -527,6 +544,30 @@ const overallBadgeCls = computed(() => {
           </AppButton>
         </div>
       </AppCard>
+
+      <!-- ── Calendar of Activities ───────────────────────────────────────── -->
+      <AppCard v-if="calendar" title="Calendar of Activities" subtitle="This proposal is on the programmed calendar.">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-slate-900">{{ calendar.title ?? 'Activity' }}</p>
+            <p class="text-xs text-slate-500">{{ fmtDates(calendar.dates) }}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <AppBadge :color="calendar.proposal_status === 'reverted' ? 'red' : 'indigo'">{{ calendar.proposal_status === 'reverted' ? 'Withdrawn' : 'On the calendar' }}</AppBadge>
+            <AppButton v-if="calendar.can_withdraw" variant="secondary" size="sm" @click="showWithdraw = true">Withdraw proposal</AppButton>
+          </div>
+        </div>
+      </AppCard>
+      <AppModal :show="showWithdraw" title="Withdraw this proposal?" subtitle="The document is cancelled and the calendar goes back to how it was." size="md" @close="showWithdraw = false">
+        <div class="space-y-3">
+          <AppTextarea v-model="withdrawReason" label="Reason" rows="2" required />
+          <p v-if="withdrawError" class="text-sm text-red-500">{{ withdrawError }}</p>
+          <div class="flex justify-end gap-2">
+            <AppButton variant="secondary" @click="showWithdraw = false">Keep it</AppButton>
+            <AppButton variant="danger" :disabled="!withdrawReason.trim()" @click="withdrawProposal">Withdraw</AppButton>
+          </div>
+        </div>
+      </AppModal>
 
       <!-- ── Routing Slip ─────────────────────────────────────────────────── -->
       <AppCard v-if="document.origin_type === 'external' && (routingSlip || canPrintSlip)">

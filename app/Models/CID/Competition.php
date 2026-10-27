@@ -33,6 +33,7 @@ class Competition extends Model
         'remarks',
         'created_by',
         'it_job_request_id',
+        'calendar_activity_id',
     ];
 
     protected $casts = [
@@ -46,6 +47,11 @@ class Competition extends Model
     public function participants(): HasMany
     {
         return $this->hasMany(CompetitionParticipant::class);
+    }
+
+    public function calendarActivity(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Planning\CalendarActivity::class, 'calendar_activity_id');
     }
 
     public function schoolYear(): BelongsTo

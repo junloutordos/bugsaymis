@@ -12,7 +12,10 @@ use App\Models\DocumentAttachment;
 use App\Models\DocumentRouting;
 use App\Models\DocumentType;
 use App\Models\User;
+use App\Models\Planning\CalendarActivity;
+use App\Models\Planning\CalendarProposal;
 use App\Services\GoogleDriveService;
+use App\Services\Planning\CalendarProposalService;
 use App\Services\DocumentTracking\RoutingSlipService;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
@@ -24,7 +27,7 @@ use Inertia\Inertia;
 
 class DocumentTrackingController extends Controller
 {
-    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips) {}
+    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar) {}
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -286,7 +289,7 @@ class DocumentTrackingController extends Controller
             'myActionCount'   => $myActionCount,
             'documentTypes'   => fn() => DocumentType::where('is_active', true)->orderBy('name')
                                     ->with(['routingSteps.office', 'routingSteps.assignedUser'])
-                                    ->get(['id', 'name', 'code', 'routing_type', 'applicable_to', 'lead_time_hours']),
+                                    ->get(['id', 'name', 'code', 'routing_type', 'applicable_to', 'lead_time_hours', 'requires_calendar']),
             'users'           => fn() => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
             'canLogExternal'  => $isAdmin || $isRecords,
             'canSeeExternal'  => $canSeeExternal,
@@ -322,12 +325,24 @@ class DocumentTrackingController extends Controller
             // Manual first receiver override (used when routing_type = manual)
             'receiver_id'      => 'nullable|exists:users,id',
             'instructions'     => 'nullable|string|max:2000',
+            // Calendar of Activities: the settled proposal this document files (required for calendar types)
+            'calendar_proposal_id' => 'nullable|integer',
         ]);
 
         $docType = DocumentType::with('routingSteps')->findOrFail($data['document_type_id']);
         $user    = Auth::user();
 
-        $document = DB::transaction(function () use ($data, $docType, $user, $isExternal) {
+        // Activity proposals must be settled on the Calendar of Activities first (internal documents only).
+        $calendarProposal = null;
+        if ($docType->requires_calendar && ! $isExternal) {
+            $calendarProposal = CalendarProposal::where('id', $data['calendar_proposal_id'] ?? 0)
+                ->where('proponent_id', $user->id)->where('status', 'settled')->first();
+            if (! $calendarProposal) {
+                throw ValidationException::withMessages(['calendar_proposal_id' => 'Plan this activity on the Calendar of Activities and settle its dates before logging the proposal.']);
+            }
+        }
+
+        $document = $this->withCalendarGuard($calendarProposal, fn () => DB::transaction(function () use ($data, $docType, $user, $isExternal, $calendarProposal) {
             $doc = Document::create([
                 'tracking_no'      => 'TEMP',
                 'document_type_id' => $data['document_type_id'],
@@ -346,6 +361,15 @@ class DocumentTrackingController extends Controller
                 'created_by'       => $user->id,
                 'overall_status'   => 'In-Transit',
             ]);
+
+            // ── Calendar of Activities: write the settled proposal onto the calendar with the document ──
+            if ($calendarProposal) {
+                $this->calendar->apply($calendarProposal, $doc->id);
+                $doc->update([
+                    'calendar_proposal_id' => $calendarProposal->id,
+                    'calendar_activity_id' => CalendarActivity::where('document_id', $doc->id)->value('id'),
+                ]);
+            }
 
             // ── External documents: auto-route to all OCD users for review ────────
             // Flow: Records logs → OCD reviews/comments → OCD forwards back to Records
@@ -443,7 +467,7 @@ class DocumentTrackingController extends Controller
             }
 
             return $doc;
-        });
+        }));
 
         // Upload scan to Google Drive
         if (! empty($data['scan_base64'])) {
@@ -494,6 +518,61 @@ class DocumentTrackingController extends Controller
 
         return redirect()->route('document-tracking.show', $document->id)
             ->with('success', "Document {$document->tracking_no} logged successfully.");
+    }
+
+    /**
+     * Files a document and, if it carries a calendar proposal that the calendar can no longer honour
+     * (a date was taken meanwhile), rolls the filing back and sends the proposal back to planning.
+     */
+    private function withCalendarGuard(?CalendarProposal $proposal, callable $file): Document
+    {
+        try {
+            return $file();
+        } catch (ValidationException $e) {
+            $proposal?->refresh()->update(['status' => 'draft']);
+            throw $e;
+        }
+    }
+
+    /**
+     * The document was completed: its calendar entry stops being "pending approval" — but only when
+     * someone other than the filer completed it, so a proponent cannot approve their own proposal.
+     */
+    private function finalizeCalendar(Document $doc, User $actor): void
+    {
+        if ($actor->id === $doc->created_by) {
+            return;
+        }
+        if ($doc->calendar_proposal_id && ($p = CalendarProposal::find($doc->calendar_proposal_id))) {
+            $this->calendar->finalize($p);
+        }
+    }
+
+    /**
+     * Withdraw a calendar-linked proposal document (filer or admin): the document is cancelled and the
+     * calendar goes back to how it was before the proposal was logged.
+     */
+    public function withdraw(Request $request, Document $document)
+    {
+        $user = Auth::user();
+        abort_unless($document->created_by === $user->id || $user->hasPermission('documents.approve'), 403);
+        $data = $request->validate(['reason' => 'required|string|max:500']);
+
+        if (! $document->calendar_proposal_id || in_array($document->overall_status, ['Completed', 'Cancelled'], true)) {
+            throw ValidationException::withMessages(['reason' => 'Only an unfinished activity proposal can be withdrawn.']);
+        }
+
+        $force = $user->hasPermission('planning.calendar.override');
+
+        DB::transaction(function () use ($document, $data, $force) {
+            $document->update(['overall_status' => 'Cancelled', 'current_holder_id' => null]);
+            $document->routings()->whereIn('status', ['Pending', 'Received', 'Queued'])->update([
+                'status' => 'Cancelled', 'action_taken' => 'Withdrawn by the filer: '.$data['reason'], 'action_taken_at' => now(),
+            ]);
+            $this->calendar->revert(CalendarProposal::findOrFail($document->calendar_proposal_id), $force);
+        });
+
+        return $request->wantsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Proposal withdrawn and the calendar restored.');
     }
 
     // ── Show ──────────────────────────────────────────────────────────────────
@@ -577,7 +656,7 @@ class DocumentTrackingController extends Controller
             'document'              => $this->formatDoc($document),
             'users'                 => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
             'offices'               => \App\Models\Office::orderBy('name')->get(['id', 'name']),
-            'documentTypes'         => DocumentType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code', 'applicable_to']),
+            'documentTypes'         => DocumentType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'code', 'applicable_to', 'requires_calendar']),
             'isAdmin'               => $isAdmin,
             'currentUserId'         => $user->id,
             'routingChain'          => $routingChain,
@@ -585,7 +664,25 @@ class DocumentTrackingController extends Controller
             'latestActionTaker'     => $latestActionTaker,
             'canCompleteAsReceiver' => $canCompleteAsReceiver,
             'canCompleteAndFile'    => $this->canCompleteAndFile($document, $user),
+            'calendar'              => $this->calendarSummary($document, $user),
         ]);
+    }
+
+    /** The activity this proposal document put on the Calendar of Activities (null for other documents). */
+    private function calendarSummary(Document $document, User $user): ?array
+    {
+        if (! $document->calendar_proposal_id) {
+            return null;
+        }
+        $activity = $document->calendar_activity_id ? CalendarActivity::with('dates')->find($document->calendar_activity_id) : null;
+
+        return [
+            'proposal_status' => CalendarProposal::whereKey($document->calendar_proposal_id)->value('status'),
+            'title'           => $activity?->title,
+            'dates'           => $activity?->dates->pluck('date')->map->format('Y-m-d')->all() ?? [],
+            'can_withdraw'    => ! in_array($document->overall_status, ['Completed', 'Cancelled'], true)
+                && ($document->created_by === $user->id || $user->hasPermission('documents.approve')),
+        ];
     }
 
     // ── Update ────────────────────────────────────────────────────────────────
@@ -913,6 +1010,7 @@ class DocumentTrackingController extends Controller
             'completed_at'      => now(),
             'current_holder_id' => null,
         ]);
+        $this->finalizeCalendar($doc, $user);
 
         $doc->routings()
             ->where('id', '<>', $routing->id)
@@ -1196,6 +1294,7 @@ class DocumentTrackingController extends Controller
             'completed_at'   => now(),
             'current_holder_id' => null,
         ]);
+        $this->finalizeCalendar($document, $user);
 
         // Mark all active routings as completed
         $document->routings()->whereIn('status', ['Pending', 'Received', 'Queued'])->update([

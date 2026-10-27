@@ -12,10 +12,12 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import ProposalWizard from '@/Components/Planning/ProposalWizard.vue'
+import { fmtDates } from '@/Composables/planningFormat.js'
 import { userDisplayName } from '@/Utils/userDisplay.js'
 import {
   PlusIcon, ArrowUpTrayIcon, Cog6ToothIcon, MagnifyingGlassIcon,
-  LockClosedIcon, ExclamationTriangleIcon,
+  LockClosedIcon, ExclamationTriangleIcon, CalendarDaysIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -112,7 +114,18 @@ const form = ref({
   scan_base64: null, scan_filename: '', scan_mime: '',
 })
 
+// ── Calendar of Activities (types flagged requires_calendar) ────────────────
+const showWizard = ref(false)
+const plan       = ref(null)   // the settled proposal this document will file
+
+function planSettled(p) {
+  plan.value = p
+  showWizard.value = false
+  if (!form.value.subject) form.value.subject = p.title
+}
+
 function openModal(origin) {
+  plan.value = null
   logOrigin.value            = origin
   form.value.origin_type     = origin
   form.value.document_type_id = ''   // reset so stale selection from opposite category is cleared
@@ -133,7 +146,7 @@ function handleScan(e) {
 function submitForm() {
   submitting.value = true
   errors.value     = {}
-  router.post(route('document-tracking.store'), { ...form.value }, {
+  router.post(route('document-tracking.store'), { ...form.value, calendar_proposal_id: needsCalendar.value ? plan.value?.id ?? null : null }, {
     onSuccess: () => { showModal.value = false },
     onError:   e  => { errors.value = e },
     onFinish:  ()  => { submitting.value = false },
@@ -149,6 +162,7 @@ const availableTypes = computed(() =>
 )
 
 const selectedType = computed(() => availableTypes.value.find(t => t.id === +form.value.document_type_id))
+const needsCalendar = computed(() => logOrigin.value === 'internal' && !!selectedType.value?.requires_calendar)
 // External docs never need a manual receiver — Records → OCD is auto-routed
 const needsManualReceiver = computed(() =>
   logOrigin.value !== 'external' &&
@@ -345,6 +359,26 @@ const needsManualReceiver = computed(() =>
           <p v-if="errors.document_type_id" class="text-xs text-red-500 mt-1">{{ errors.document_type_id }}</p>
         </div>
 
+        <!-- Calendar of Activities -->
+        <div v-if="needsCalendar" class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4" data-help="calendar-block">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-indigo-600 ring-1 ring-indigo-100"><CalendarDaysIcon class="h-5 w-5" /></span>
+              <div v-if="plan">
+                <p class="text-sm font-semibold text-slate-900">{{ plan.title }}</p>
+                <p class="text-xs text-slate-500">{{ fmtDates(plan.proposed_dates) }} · settled on the calendar</p>
+              </div>
+              <div v-else>
+                <p class="text-sm font-semibold text-slate-900">Plan it on the Calendar of Activities first</p>
+                <p class="text-xs text-slate-500">Pick the activity, confirm its budget and dates, then log the proposal.</p>
+              </div>
+            </div>
+            <AppButton size="sm" :variant="plan ? 'secondary' : 'primary'" @click="showWizard = true">{{ plan ? 'Change' : 'Plan on calendar' }}</AppButton>
+          </div>
+          <p v-if="errors.calendar_proposal_id" class="mt-2 text-xs text-red-500">{{ errors.calendar_proposal_id }}</p>
+          <p v-if="errors.dates" class="mt-2 text-xs text-red-500">{{ errors.dates }}</p>
+        </div>
+
         <!-- Subject -->
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Subject <span class="text-red-500">*</span></label>
@@ -465,11 +499,12 @@ const needsManualReceiver = computed(() =>
 
       <template #footer>
         <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>
-        <AppButton :variant="logOrigin === 'external' ? 'success' : 'primary'" :loading="submitting" @click="submitForm">
+        <AppButton :variant="logOrigin === 'external' ? 'success' : 'primary'" :loading="submitting" :disabled="needsCalendar && !plan" @click="submitForm">
           {{ logOrigin === 'external' ? 'Log Document' : 'Create & Route' }}
         </AppButton>
       </template>
     </AppModal>
 
+  <ProposalWizard :show="showWizard" @close="showWizard = false" @settled="planSettled" />
   </AdminLayout>
 </template>

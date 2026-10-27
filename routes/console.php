@@ -108,3 +108,6 @@ Schedule::command('meetings:purge-audio')->dailyAt('02:00')->withoutOverlapping(
 // Class Admission Slip nudges to AtlasGo students (school days only — the service also checks the calendar).
 Schedule::command('admission-slips:notify-students')->weekdays()->dailyAt('16:30')->withoutOverlapping();
 Schedule::command('admission-slips:notify-students --morning')->weekdays()->dailyAt('07:30')->withoutOverlapping();
+
+// Calendar of Activities: date-change requests unanswered after 3 working days go to the Planning Office
+Schedule::command('calendar:escalate-change-requests')->dailyAt('08:00')->withoutOverlapping();

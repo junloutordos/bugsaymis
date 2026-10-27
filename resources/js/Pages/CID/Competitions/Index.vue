@@ -85,6 +85,7 @@
                 </AppBadge>
                 <AppBadge v-if="c.represents_pshs" color="amber">PSHS Representation</AppBadge>
                 <AppBadge v-if="c.itjr_no" color="indigo">ITJR {{ c.itjr_no }}</AppBadge>
+                <AppBadge v-if="c.calendar" color="slate">On calendar<template v-if="c.calendar.budget !== undefined"> · ₱{{ Number(c.calendar.budget).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</template></AppBadge>
               </div>
             </td>
             <td class="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">
@@ -317,6 +318,16 @@
         <option v-for="a in AWARD_SUGGESTIONS" :key="a" :value="a" />
       </datalist>
 
+      <div v-if="calendarEntries.length">
+        <label class="block text-xs font-medium text-slate-600 mb-1.5">Calendar of Activities entry <span class="font-normal text-slate-400">(optional)</span></label>
+        <select v-model="form.calendar_activity_id"
+          class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+          <option value="">Not on the calendar</option>
+          <option v-for="a in calendarEntries" :key="a.id" :value="String(a.id)">{{ a.title }}</option>
+        </select>
+        <p class="mt-1 text-xs text-slate-400">Linking lets Planning and Budget track what this competition was programmed to cost.</p>
+      </div>
+
       <div>
         <AppTextarea v-model="form.remarks" label="Remarks" :rows="2" />
       </div>
@@ -358,6 +369,7 @@ const props = defineProps({
   schoolYears:  { type: Array,  default: () => [] },
   levels:       { type: Object, default: () => ({}) },
   canManage:    { type: Boolean, default: false },
+  calendarEntries: { type: Array, default: () => [] },
 })
 
 const page = usePage()
@@ -455,6 +467,7 @@ const form = useForm({
   represents_pshs: false,
   file_itjr: false,
   remarks: '',
+  calendar_activity_id: '',
   employees: [{ user_id: null, award: '' }],
   students: [],
   co_coaches: [],
@@ -497,6 +510,7 @@ function openForm(c = null) {
       date_to:          c.date_to ?? '',
       represents_pshs:  c.represents_pshs,
       remarks:          c.remarks ?? '',
+      calendar_activity_id: c.calendar_activity_id ? String(c.calendar_activity_id) : '',
       employees: c.competition_type === 'employee'
         ? c.participants.map(p => ({ user_id: p.user_id, award: p.award ?? '' }))
         : [{ user_id: null, award: '' }],
