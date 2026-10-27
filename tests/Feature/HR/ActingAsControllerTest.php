@@ -14,6 +14,12 @@ class ActingAsControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['rbac.act_as_enabled' => true]);   // the identity swap is retired by default (see config/rbac.php)
+    }
+
     private function approvedSubstitution()
     {
         $chief = User::factory()->create();
@@ -37,6 +43,20 @@ class ActingAsControllerTest extends TestCase
         $substitution = $service->approve($service->nominate($original, $substitute, $leave), $chief);
 
         return [$substitution, $original, $substitute];
+    }
+
+    public function test_acting_as_is_retired_by_default_in_favour_of_delegations(): void
+    {
+        config(['rbac.act_as_enabled' => false]);
+        [$substitution, , $substitute] = $this->approvedSubstitution();
+
+        $this->actingAs($substitute)
+            ->post(route('hr.substitutions.act-as.start', $substitution))
+            ->assertForbidden();
+
+        $this->assertAuthenticatedAs($substitute);
+        $this->actingAs($substitute)->get(route('hr.substitutions.index'))
+            ->assertInertia(fn ($p) => $p->where('mySubstitutions.0.can_act_as', false));
     }
 
     public function test_substitute_can_start_acting_as(): void

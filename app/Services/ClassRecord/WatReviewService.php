@@ -11,6 +11,7 @@ use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\Section;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
+use App\Services\Rbac\DelegationService;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -89,8 +90,14 @@ class WatReviewService
     /** May $user act as the coordinator stage for this section (before any row exists)? */
     public function canCoordinate(User $user, int $sectionId, int $schoolYearId): bool
     {
-        return $user->isSuperAdmin()
-            || (int) $this->coordinatorFor($sectionId, $schoolYearId)?->id === (int) $user->id;
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        $coordinatorId = (int) $this->coordinatorFor($sectionId, $schoolYearId)?->id;
+
+        // The coordinator themselves, or whoever currently covers them (Access Control → Delegations).
+        return $coordinatorId > 0 && in_array($coordinatorId, $user->actingIds('wat'), true);
     }
 
     /** Row for the section-week, created (idempotently) with the coordinator / ACIDAA snapshotted. */
@@ -164,10 +171,17 @@ class WatReviewService
         return $this->designated($r, $user, $stage) ? $stage : null;
     }
 
+    /**
+     * Is $user the person this stage belongs to? The Homeroom Coordinator stage also accepts someone who
+     * currently covers the coordinator (Access Control → Delegations, module "wat") — they stay themselves
+     * and sign with their own PIN. The ACIDAA and CID Chief stages are approver roles and are never delegated.
+     */
     private function designated(WatReview $r, User $user, string $stage): bool
     {
+        $coordinatorId = fn () => (int) ($r->coordinator_user_id ?: $this->coordinatorFor($r->section_id, $r->school_year_id)?->id);
+
         return match ($stage) {
-            self::COORDINATOR => (int) ($r->coordinator_user_id ?: $this->coordinatorFor($r->section_id, $r->school_year_id)?->id) === (int) $user->id,
+            self::COORDINATOR => $coordinatorId() > 0 && in_array($coordinatorId(), $user->actingIds('wat'), true),
             self::ACIDAA => (int) $r->acidaa_user_id === (int) $user->id
                 || (int) $this->acidaaFor($r->school_year_id)?->id === (int) $user->id,
             self::CID => $user->hasRole('CID Chief'),
@@ -256,8 +270,9 @@ class WatReviewService
     public function coordinatorReview(int $sectionId, int $schoolYearId, string $weekStart, User $user, ?string $pin, ?string $remarks = null, bool $pinVerified = false): WatReview
     {
         abort_unless($this->canCoordinate($user, $sectionId, $schoolYearId), 403, 'Only the Homeroom Coordinator of this section can review its WAT.');
+        $covered = app(DelegationService::class)->onBehalfOf($user, array_filter([(int) $this->coordinatorFor($sectionId, $schoolYearId)?->id]), 'wat');
         if (! $pinVerified) {
-            $this->signatures->assertSigningPin($user, $pin);
+            $this->signatures->assertSigningPin($user, $pin, $covered !== null);
         }
 
         $review = $this->ensure($sectionId, $schoolYearId, $weekStart);
@@ -281,7 +296,10 @@ class WatReviewService
                 'cycle' => $review->cycle, 'body' => trim($remarks),
             ]);
         }
-        $this->sign($review, $user, WatReview::STAGE_COORDINATOR, $acting ? ['acting_as' => 'admin'] : []);
+        $this->sign($review, $user, WatReview::STAGE_COORDINATOR, array_merge(
+            $acting ? ['acting_as' => 'admin'] : [],
+            app(DelegationService::class)->signatureMeta($covered, 'wat'),
+        ));
 
         $this->notifier->coordinatorReviewed($review, $user, $this->teachers($sectionId, $schoolYearId, $weekStart));
 
@@ -520,6 +538,7 @@ class WatReviewService
                 'position' => $sig->signer?->position,
                 'signed_at' => $sig->signed_at?->toIso8601String(),
                 'token' => $sig->verification_token,
+                'on_behalf_of_name' => $sig->metadata['on_behalf_of_name'] ?? null,
             ];
         }
 

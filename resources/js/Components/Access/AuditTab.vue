@@ -19,6 +19,8 @@ const ACTIONS = {
   'rbac.role_created': { label: 'Role created', tone: 'emerald' },
   'rbac.role_updated': { label: 'Role edited', tone: 'slate' },
   'rbac.role_deleted': { label: 'Role deleted', tone: 'rose' },
+  'rbac.delegation_created': { label: 'Delegation started', tone: 'emerald' },
+  'rbac.delegation_ended': { label: 'Delegation ended', tone: 'slate' },
 }
 const tones = {
   indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-100', amber: 'bg-amber-50 text-amber-700 ring-amber-100',
@@ -47,6 +49,14 @@ function details(r) {
   const n = r.new ?? {}
   if (r.action === 'rbac.role_permissions_changed') return { Added: n.added ?? [], Removed: n.removed ?? [] }
   if (r.action === 'rbac.roles_changed') return { Before: r.old?.roles ?? [], After: n.roles ?? [] }
+  if (r.action === 'rbac.delegation_created' || r.action === 'rbac.delegation_ended') {
+    return {
+      Modules: n.modules ?? [],
+      Period: [`${n.starts_on ?? '?'} → ${n.ends_on ?? 'until ended'}`],
+      ...(n.reason ? { Reason: [n.reason] } : {}),
+      ...(n.end_reason ? { 'Ended because': [n.end_reason] } : {}),
+    }
+  }
   return {}
 }
 const toggle = (id) => { const s = new Set(open.value); s.has(id) ? s.delete(id) : s.add(id); open.value = s }

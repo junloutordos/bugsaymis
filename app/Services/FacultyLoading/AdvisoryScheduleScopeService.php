@@ -260,11 +260,14 @@ class AdvisoryScheduleScopeService
      * literally the assigned adviser of, not every section a grade-wide
      * coordinator can also see for review.
      *
+     * Pass $delegationModule to also include the sections of people $user currently
+     * covers in that module (Access Control → Delegations).
+     *
      * @return array<int>
      */
-    public function directAdvisorySectionIds(User $user, int $academicTermId): array
+    public function directAdvisorySectionIds(User $user, int $academicTermId, ?string $delegationModule = null): array
     {
-        return $this->assignments($user, $academicTermId)
+        return $this->assignments($user, $academicTermId, $delegationModule)
             ->filter(fn (LoadAssignment $assignment) => in_array(
                 $assignment->designation?->category?->code,
                 ['HR_ADV', 'HR_ACAD'],
@@ -279,15 +282,20 @@ class AdvisoryScheduleScopeService
             ->all();
     }
 
-    /** @return array<int> */
-    public function sectionIds(User $user, int $academicTermId): array
+    /**
+     * Pass $delegationModule to also include the sections of people $user currently
+     * covers in that module (Access Control → Delegations); omitted = the user's own only.
+     *
+     * @return array<int>
+     */
+    public function sectionIds(User $user, int $academicTermId, ?string $delegationModule = null): array
     {
         $term = AcademicTerm::find($academicTermId);
         if (! $term) {
             return [];
         }
 
-        $assignments = $this->assignments($user, $academicTermId);
+        $assignments = $this->assignments($user, $academicTermId, $delegationModule);
 
         $sectionIds = $assignments
             ->filter(fn (LoadAssignment $assignment) => in_array(
@@ -324,7 +332,7 @@ class AdvisoryScheduleScopeService
      * Whether $user is a Homeroom Coordinator / adviser of $sectionId in ANY academic term of the
      * given school year (a class record belongs to a school year, not one semester).
      */
-    public function coordinatesSection(User $user, ?int $schoolYearId, ?int $sectionId): bool
+    public function coordinatesSection(User $user, ?int $schoolYearId, ?int $sectionId, ?string $delegationModule = null): bool
     {
         if (! $schoolYearId || ! $sectionId) {
             return false;
@@ -332,7 +340,7 @@ class AdvisoryScheduleScopeService
 
         $termIds = AcademicTerm::where('school_year_id', $schoolYearId)->pluck('id');
         foreach ($termIds as $termId) {
-            if (in_array((int) $sectionId, $this->sectionIds($user, (int) $termId), true)) {
+            if (in_array((int) $sectionId, $this->sectionIds($user, (int) $termId, $delegationModule), true)) {
                 return true;
             }
         }
@@ -340,11 +348,11 @@ class AdvisoryScheduleScopeService
         return false;
     }
 
-    public function hasCurrentScope(User $user): bool
+    public function hasCurrentScope(User $user, ?string $delegationModule = null): bool
     {
         $termId = AcademicTerm::where('is_current', true)->value('id');
 
-        return $termId ? $this->sectionIds($user, (int) $termId) !== [] : false;
+        return $termId ? $this->sectionIds($user, (int) $termId, $delegationModule) !== [] : false;
     }
 
     /** @return array<int> */
@@ -367,10 +375,13 @@ class AdvisoryScheduleScopeService
     }
 
     /** @return Collection<int, LoadAssignment> */
-    private function assignments(User $user, int $academicTermId): Collection
+    private function assignments(User $user, int $academicTermId, ?string $delegationModule = null): Collection
     {
+        // Own designations, plus those of anyone the user currently covers in $delegationModule.
+        $userIds = $delegationModule !== null ? $user->actingIds($delegationModule) : [(int) $user->id];
+
         return LoadAssignment::with(['designation.category'])
-            ->where('user_id', $user->id)
+            ->whereIn('user_id', $userIds)
             ->where('academic_term_id', $academicTermId)
             ->whereNotNull('designation_id')
             ->get();

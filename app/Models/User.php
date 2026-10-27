@@ -234,6 +234,32 @@ class User extends Authenticatable
         return ! $this->roles->contains(fn ($r) => in_array($r->name, ['Student', 'Parent'], true));
     }
 
+    // ─── Delegations (Access Control → Delegations) ──────────────────────────
+
+    /**
+     * Ids of the users whose work this user currently covers in $module
+     * (see AccessDelegation::MODULES). Empty for nearly everyone.
+     *
+     * @return array<int,int>
+     */
+    public function coveredUserIds(string $module): array
+    {
+        return app(\App\Services\Rbac\DelegationService::class)->coveredUserIds($this, $module);
+    }
+
+    /** True when this user currently covers $ownerId's work in $module. */
+    public function covers(?int $ownerId, string $module): bool
+    {
+        return $ownerId !== null
+            && app(\App\Services\Rbac\DelegationService::class)->covers($this, (int) $ownerId, $module);
+    }
+
+    /** Own id plus everyone covered in $module — "whose records may this user work on". */
+    public function actingIds(string $module): array
+    {
+        return app(\App\Services\Rbac\DelegationService::class)->actingIds($this, $module);
+    }
+
     /**
      * Discard the cached permission set (call after syncing roles/permissions).
      */

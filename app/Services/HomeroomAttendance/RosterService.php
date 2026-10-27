@@ -52,7 +52,7 @@ class RosterService
     /** @return array<int> */
     public function scopedSectionIds(User $user, int $academicTermId): array
     {
-        return $this->advisoryScope->sectionIds($user, $academicTermId);
+        return $this->advisoryScope->sectionIds($user, $academicTermId, 'homeroom_attendance');
     }
 
     /**
@@ -115,7 +115,7 @@ class RosterService
      */
     public function myAdvisorySections(User $user, int $academicTermId, int $schoolYearId): Collection
     {
-        $sectionIds = $this->advisoryScope->directAdvisorySectionIds($user, $academicTermId);
+        $sectionIds = $this->advisoryScope->directAdvisorySectionIds($user, $academicTermId, 'homeroom_attendance');
         if (empty($sectionIds)) {
             return collect();
         }

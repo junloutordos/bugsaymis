@@ -36,6 +36,35 @@ class ClassRecordController extends Controller
         return Auth::user()->hasPermission('class-records.admin');
     }
 
+    /**
+     * Whose class record is being created: an admin may name any teacher; a delegate may name
+     * a teacher they currently cover (Access Control → Delegations); everyone else only themselves.
+     */
+    private function resolveTeacherId(?int $requested, ?bool $isAdmin = null): int
+    {
+        $me = (int) Auth::id();
+
+        if ($requested === null || $requested === $me) {
+            return $me;
+        }
+
+        if ($isAdmin ?? $this->isAdmin()) {
+            return $requested;
+        }
+
+        return Auth::user()->covers($requested, 'class_records') ? $requested : $me;
+    }
+
+    /** The user whose unit/designation decides which grading options are selectable. Admins keep using themselves. */
+    private function optionOwner(int $teacherId): \App\Models\User
+    {
+        if ($teacherId === (int) Auth::id() || $this->isAdmin()) {
+            return Auth::user();
+        }
+
+        return \App\Models\User::find($teacherId) ?? Auth::user();
+    }
+
     // ── GET /class-records/my-teaching-load ──────────────────────────────────
 
     public function myTeachingLoad(): JsonResponse
@@ -58,8 +87,11 @@ class ClassRecordController extends Controller
             ->where('assignment_type', 'teaching')
             ->whereNotNull('subject_id');
 
+        // A delegate also sees the teaching load of the teachers they currently cover.
+        $actingIds = Auth::user()->actingIds('class_records');
+
         if (! $isAdmin) {
-            $query->where('user_id', Auth::id());
+            $query->whereIn('user_id', $actingIds);
         }
 
         // A faculty can legitimately hold the same subject+section across both
@@ -77,7 +109,7 @@ class ClassRecordController extends Controller
             ->whereNotNull('subject_id');
 
         if (! $isAdmin) {
-            $existingQuery->where('teacher_id', Auth::id());
+            $existingQuery->whereIn('teacher_id', $actingIds);
         }
 
         $existingByPair = $existingQuery
@@ -171,7 +203,7 @@ class ClassRecordController extends Controller
         ]);
 
         $isAdmin = $this->isAdmin();
-        $teacherId = ($isAdmin && ! empty($validated['teacher_id'])) ? (int) $validated['teacher_id'] : Auth::id();
+        $teacherId = $this->resolveTeacherId(! empty($validated['teacher_id']) ? (int) $validated['teacher_id'] : null, $isAdmin);
 
         abort_if($classRecord->isArchived(), 422, 'This class record has been archived.');
         abort_unless($classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year.');
@@ -294,10 +326,10 @@ class ClassRecordController extends Controller
             ->orderByDesc('created_at');
 
         if (! $this->isAdmin()) {
-            $userId = Auth::id();
-            $query->where(function ($q) use ($userId) {
-                $q->where('teacher_id', $userId)
-                    ->orWhereHas('coTeachers', fn ($ctq) => $ctq->where('user_id', $userId));
+            $userIds = Auth::user()->actingIds('class_records');
+            $query->where(function ($q) use ($userIds) {
+                $q->whereIn('teacher_id', $userIds)
+                    ->orWhereHas('coTeachers', fn ($ctq) => $ctq->whereIn('user_id', $userIds));
             });
         }
 
@@ -336,9 +368,12 @@ class ClassRecordController extends Controller
             'teacher_id' => 'nullable|integer|exists:users,id',
         ]);
 
+        // Admins (and delegates, for a teacher they cover) may create on behalf of another teacher.
+        $teacherId = $this->resolveTeacherId(isset($validated['teacher_id']) ? (int) $validated['teacher_id'] : null);
+
         $subject = Subject::findOrFail($validated['subject_id']);
         $gradingOption = GradingOption::findOrFail($validated['grading_option_id']);
-        if (! $this->optionScope->isSelectableForSubject($gradingOption, $subject, Auth::user())) {
+        if (! $this->optionScope->isSelectableForSubject($gradingOption, $subject, $this->optionOwner($teacherId))) {
             return response()->json([
                 'message' => 'That grading option is inactive or belongs to another academic unit.',
                 'errors' => ['grading_option_id' => ['Select an active grading option available to your unit.']],
@@ -384,11 +419,6 @@ class ClassRecordController extends Controller
             $scopeName = $subject->subject_type === 'science_core' ? 'Science Core' : 'Elective';
             $yearLevelSection = "Grade {$subject->grade_level} — {$scopeName}";
         }
-
-        // Non-admins can only create for themselves
-        $teacherId = ($this->isAdmin() && isset($validated['teacher_id']))
-            ? $validated['teacher_id']
-            : Auth::id();
 
         $categoryLabel = trim((string) ($validated['category_label'] ?? '')) ?: null;
         $labelError = $this->checkCategoryLabel(
@@ -516,7 +546,9 @@ class ClassRecordController extends Controller
                     continue;
                 }
 
-                if (! $this->optionScope->isSelectableForSubject($gradingOption, $subject, Auth::user())) {
+                $teacherId = $this->resolveTeacherId(! empty($item['teacher_id']) ? (int) $item['teacher_id'] : null, $isAdmin);
+
+                if (! $this->optionScope->isSelectableForSubject($gradingOption, $subject, $this->optionOwner($teacherId))) {
                     $skipped[] = ['subject_id' => $item['subject_id'], 'reason' => 'Grading option not applicable to this subject.'];
 
                     continue;
@@ -547,7 +579,6 @@ class ClassRecordController extends Controller
                     }
                 }
 
-                $teacherId = ($isAdmin && ! empty($item['teacher_id'])) ? $item['teacher_id'] : Auth::id();
                 $categoryLabel = trim((string) ($item['category_label'] ?? '')) ?: null;
 
                 // Skip pairs that already have a non-archived class record this SY,

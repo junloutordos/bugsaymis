@@ -33,6 +33,7 @@ import {
   ClockIcon,
   ExclamationTriangleIcon,
   PrinterIcon,
+  UserGroupIcon,
 } from '@heroicons/vue/24/outline'
 import AppDatePicker from '@/Components/AppDatePicker.vue'
 import ScoreGrid from './components/ScoreGrid.vue'
@@ -54,6 +55,7 @@ const { showError } = useErrorHandler()
 const props = defineProps({
   classRecord:        Object,
   isAdmin:            { type: Boolean, default: false },
+  coveringFor:        { type: String, default: null },
   isMonitorView:      { type: Boolean, default: false },
   hasPin:             { type: Boolean, default: false },
   panel:              { type: Object,  default: () => ({ has_pin: false, signature_uri: null, quarters: {} }) },
@@ -1374,6 +1376,16 @@ async function saveQuarterOption() {
         </AppButton>
       </div>
 
+      <!-- Delegation notice: this record belongs to a teacher the viewer currently covers -->
+      <div v-if="coveringFor"
+        class="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
+        <UserGroupIcon class="h-4 w-4 mt-0.5 shrink-0 text-indigo-500" aria-hidden="true" />
+        <span>
+          You're covering for <strong>{{ coveringFor }}</strong> (set by an Administrator). Your changes are logged under
+          <strong>your own name</strong>, and anything you sign uses <strong>your own PIN</strong>.
+        </span>
+      </div>
+
       <!-- Read-only banner: past school year, or a CID Chief / AUH monitor view -->
       <div v-if="isReadOnly"
         class="flex items-start gap-3 rounded-xl border border-warning-100 bg-warning-50 px-4 py-3 text-sm text-warning-700">
@@ -1976,6 +1988,7 @@ async function saveQuarterOption() {
     :busy="approval.busy.value"
     :error="approval.error.value"
     :can-bypass="isAdmin"
+    :signing-for="panel.signing_for ?? null"
     @close="showSubmitModal = false"
     @confirm="confirmSubmit" />
 

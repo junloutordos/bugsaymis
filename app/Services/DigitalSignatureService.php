@@ -46,11 +46,20 @@ class DigitalSignatureService
     /**
      * Enforce PIN verification for a signing action. No-op if the user has
      * never set a signature PIN (PIN signing is opt-in — matches the pattern
-     * already live in IssuanceController::assertSigningPin()).
+     * already live in IssuanceController::assertSigningPin()), unless $required.
      */
-    public function assertSigningPin(User $user, ?string $pin): void
+    public function assertSigningPin(User $user, ?string $pin, bool $required = false): void
     {
         if (empty($user->signature_pin)) {
+            // PIN signing is opt-in — except when signing on someone else's behalf (a delegate, see
+            // Access Control → Delegations): then the signer must have their OWN PIN, so the signature
+            // can never go through unverified.
+            if ($required) {
+                throw ValidationException::withMessages([
+                    'pin' => 'Set your own digital signature PIN first (Profile → Digital Signature). You are signing on someone else\'s behalf, so it is required.',
+                ]);
+            }
+
             return;
         }
 

@@ -60,9 +60,9 @@ class ClassRecordIlaController extends Controller
      */
     private function canView(ClassRecord $classRecord): bool
     {
-        return $classRecord->canView(Auth::user())
+        return $classRecord->canView(Auth::user(), 'ila')
             || $this->monitorScope->canView(Auth::user(), $classRecord)
-            || $this->advisoryScope->coordinatesSection(Auth::user(), $classRecord->school_year_id, $classRecord->section_id);
+            || $this->advisoryScope->coordinatesSection(Auth::user(), $classRecord->school_year_id, $classRecord->section_id, 'ila');
     }
 
     /** ILA only applies to subjects that reserve an Independent Learning Period. */
@@ -258,7 +258,7 @@ class ClassRecordIlaController extends Controller
 
     public function storeDate(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEdit(Auth::user(), null, 'ila'), 403);
         $this->assertIlpSubject($classRecord);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
@@ -294,7 +294,7 @@ class ClassRecordIlaController extends Controller
 
     public function destroyDate(ClassRecord $classRecord, int $q, ClassRecordIlaDate $ilaDate): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEdit(Auth::user(), null, 'ila'), 403);
         $this->assertIlpSubject($classRecord);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
@@ -330,7 +330,7 @@ class ClassRecordIlaController extends Controller
      */
     public function updateTitle(Request $request, ClassRecord $classRecord, int $q, ClassRecordIlaDate $ilaDate): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEdit(Auth::user(), null, 'ila'), 403);
         $this->assertIlpSubject($classRecord);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
@@ -353,7 +353,7 @@ class ClassRecordIlaController extends Controller
 
     public function upsert(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEdit(Auth::user(), null, 'ila'), 403);
         $this->assertIlpSubject($classRecord);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
@@ -429,7 +429,7 @@ class ClassRecordIlaController extends Controller
      */
     public function gradeDate(Request $request, ClassRecord $classRecord, int $q, ClassRecordIlaDate $ilaDate): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEdit(Auth::user(), null, 'ila'), 403);
         $this->assertIlpSubject($classRecord);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
@@ -587,7 +587,7 @@ class ClassRecordIlaController extends Controller
      */
     public function ungradeDate(ClassRecord $classRecord, int $q, ClassRecordIlaDate $ilaDate): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEdit(Auth::user(), null, 'ila'), 403);
         $this->assertIlpSubject($classRecord);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 

@@ -80,8 +80,9 @@ class ClassRecordAttendanceController extends Controller
         // own exactly one on this shared record (the common case: a subject
         // teacher's own attendance tab). Admins/monitors with no owned
         // subject fall through to null (all dates, read-only aggregate).
+        // (Includes subjects of a teacher this user currently covers — Access Control → Delegations.)
         $ownSubjectIds = $classRecord->coTeachers
-            ->where('user_id', Auth::id())
+            ->whereIn('user_id', Auth::user()->actingIds('class_records'))
             ->pluck('subject_id')
             ->unique();
 

@@ -13,6 +13,7 @@ const props = defineProps({
   busy: Boolean,
   error: { type: String, default: '' },
   canBypass: Boolean,   // Administrator may submit past the Character Rating gate
+  signingFor: { type: String, default: null },   // set when the viewer only covers the record's teacher (Access Control → Delegations)
 })
 const emit = defineEmits(['close', 'confirm'])
 
@@ -64,6 +65,12 @@ const blocked = computed(() => characterPending.value.length > 0 && !props.canBy
         <LockClosedIcon class="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
         Submitting signs this quarter and locks it for editing. It then goes to the Academic Unit Head, the
         Assistant CID Chief for Academic Affairs (when assigned) and the CID Chief. Only an approved unlock request can reopen it.
+      </p>
+
+      <p v-if="signingFor" class="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-800">
+        You're submitting <strong>for {{ signingFor }}</strong>. The signature is <strong>yours</strong> — your own PIN and signature,
+        printed as “Subject Teacher — for {{ signingFor }}”.
+        <template v-if="!hasPin"> You haven't set a digital signature PIN yet — set one in your Profile first.</template>
       </p>
 
       <ApprovalPinField v-if="hasPin" v-model="pin" :error="error" />

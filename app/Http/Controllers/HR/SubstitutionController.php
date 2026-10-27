@@ -31,7 +31,7 @@ class SubstitutionController extends Controller
             ->get()
             ->map(fn (Substitution $s) => [
                 ...$s->toArray(),
-                'can_act_as' => $s->isWithinWindow(),
+                'can_act_as' => config('rbac.act_as_enabled') && $s->isWithinWindow(),
             ]);
 
         $forMyApproval = Substitution::where('status', 'pending_approval')
