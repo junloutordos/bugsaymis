@@ -400,6 +400,32 @@ class WatRescheduleService
             ->values();
     }
 
+    /**
+     * Accepted reschedules the current revision of a WAT was generated for — what ACIDAA / the CID Chief
+     * must look at, and what the printed form lists under "Changes in this revision".
+     *
+     * @return array<int, array{subject: ?string, title: ?string, teacher: ?string, from: string, to: string, reason: string}>
+     */
+    public function revisionChanges(WatReview $review): array
+    {
+        if ((int) $review->revision_no < 1) {
+            return [];
+        }
+        $ids = DB::table('wat_reschedule_reviews')
+            ->where('wat_review_id', $review->id)->where('covered_cycle', $review->cycle)->pluck('wat_reschedule_id');
+
+        return WatReschedule::with(['assessment:id,title', 'classRecord:id,subject_name,category_label', 'requestedBy:id,name'])
+            ->whereIn('id', $ids)->orderBy('from_date')->get()
+            ->map(fn (WatReschedule $r) => [
+                'subject' => $r->classRecord?->category_label ? $r->classRecord->subject_name.' — '.$r->classRecord->category_label : $r->classRecord?->subject_name,
+                'title' => $r->assessment?->title,
+                'teacher' => $r->requestedBy?->name,
+                'from' => $r->from_date->format('D, M j'),
+                'to' => $r->to_date->format('D, M j'),
+                'reason' => $r->reasonLabel(),
+            ])->all();
+    }
+
     public static function present(WatReschedule $r): array
     {
         return [

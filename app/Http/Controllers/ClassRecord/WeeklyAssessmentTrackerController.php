@@ -228,26 +228,8 @@ class WeeklyAssessmentTrackerController extends Controller
             'cidChiefName' => $cidChief ? $this->nameFormatter->formal($cidChief) : null,
             'schoolYear' => $sy->only(['id', 'name']),
             'revisionNo' => (int) ($watReview?->revision_no ?? 0),
-            'revisionChanges' => $watReview && $watReview->revision_no > 0 ? $this->revisionChanges($watReview) : [],
+            'revisionChanges' => $watReview ? app(\App\Services\ClassRecord\WatRescheduleService::class)->revisionChanges($watReview) : [],
         ]);
-    }
-
-    /** Accepted reschedules this revision of the WAT was generated for (printed as "Changes in this revision"). */
-    private function revisionChanges(WatReview $review): array
-    {
-        $ids = \Illuminate\Support\Facades\DB::table('wat_reschedule_reviews')
-            ->where('wat_review_id', $review->id)->where('covered_cycle', $review->cycle)->pluck('wat_reschedule_id');
-
-        return \App\Models\ClassRecord\WatReschedule::with(['assessment:id,title', 'classRecord:id,subject_name,category_label', 'requestedBy:id,name'])
-            ->whereIn('id', $ids)->orderBy('from_date')->get()
-            ->map(fn ($r) => [
-                'subject' => $r->classRecord?->category_label ? $r->classRecord->subject_name.' — '.$r->classRecord->category_label : $r->classRecord?->subject_name,
-                'title' => $r->assessment?->title,
-                'teacher' => $r->requestedBy?->name,
-                'from' => $r->from_date->format('D, M j'),
-                'to' => $r->to_date->format('D, M j'),
-                'reason' => $r->reasonLabel(),
-            ])->all();
     }
 
     /**

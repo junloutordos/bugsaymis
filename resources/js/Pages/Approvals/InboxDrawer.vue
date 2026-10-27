@@ -133,6 +133,18 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
               <p v-if="item.content_changed" class="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">The plotted entries changed after the coordinator signed. Return this to the coordinator so it can be reviewed again.</p>
             </section>
 
+            <section v-if="item.revision_changes?.length" class="mt-5 border-t border-slate-100 pt-4">
+              <h3 class="mb-1 text-sm font-semibold text-slate-800">What changed in Revision {{ item.revision_no }}</h3>
+              <p class="mb-3 text-xs text-slate-500">The coordinator regenerated this week after these accepted reschedules. Everything else is as previously signed.</p>
+              <ul class="space-y-2">
+                <li v-for="(c, i) in item.revision_changes" :key="i" class="rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-2 text-sm">
+                  <p class="font-medium text-slate-800">{{ c.subject }} — {{ c.title }}</p>
+                  <p class="text-xs text-slate-600">{{ c.from }} → <strong>{{ c.to }}</strong> · {{ c.teacher }}</p>
+                  <p class="text-xs text-slate-500">{{ c.reason }}</p>
+                </li>
+              </ul>
+            </section>
+
             <section v-if="item.timeline?.length" class="mt-5 border-t border-slate-100 pt-4">
               <h3 class="mb-3 text-sm font-semibold text-slate-800">Approval route</h3>
               <WatStepper v-if="isWat" :steps="item.timeline" :verify-url="t => route('document.verify', t)" />
@@ -143,8 +155,8 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
               <h3 class="mb-3 text-sm font-semibold text-slate-800">Coordinator thread</h3>
               <ul class="space-y-2">
                 <li v-for="c in item.comments" :key="c.id"
-                  :class="['rounded-xl border px-3 py-2 text-sm', c.kind === 'return' ? 'border-rose-200 bg-rose-50/70' : (c.kind === 'note' ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50/70')]">
-                  <p class="text-xs font-semibold text-slate-500">{{ c.author }} · {{ c.kind === 'return' ? 'Returned' : (c.kind === 'note' ? 'Sign-off remark' : 'Revision request') }}</p>
+                  :class="['rounded-xl border px-3 py-2 text-sm', c.kind === 'return' ? 'border-rose-200 bg-rose-50/70' : (c.kind === 'note' ? 'border-slate-200 bg-slate-50' : (c.kind === 'reschedule' ? 'border-sky-200 bg-sky-50/70' : 'border-amber-200 bg-amber-50/70'))]">
+                  <p class="text-xs font-semibold text-slate-500">{{ c.author }} · {{ c.kind === 'return' ? 'Returned' : (c.kind === 'note' ? 'Sign-off remark' : (c.kind === 'reschedule' ? 'Reschedule' : 'Revision request')) }}</p>
                   <p class="mt-0.5 whitespace-pre-line text-slate-700">{{ c.body }}</p>
                 </li>
               </ul>

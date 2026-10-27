@@ -1096,6 +1096,7 @@ class ApprovalInboxService
                 'acidaa' => $r->acidaaBy?->name,
                 'acidaa_at' => $r->acidaa_at?->toISOString(),
                 'cycle' => (int) $r->cycle,
+                'revision_no' => (int) $r->revision_no,
             ],
             'sections' => [[
                 'title' => 'Weekly Assessment Tracker',
@@ -1104,7 +1105,7 @@ class ApprovalInboxService
                     ['label' => 'Week', 'value' => $weekLabel],
                     ['label' => 'Consolidated by', 'value' => $r->coordinatorBy?->name ?? '—'],
                     ['label' => 'Signed at', 'value' => $r->coordinator_at?->format('M d, Y h:i A') ?? '—'],
-                    $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
+                    $r->revision_no > 0 ? ['label' => 'Revision', 'value' => 'Revision '.$r->revision_no.' — regenerated after rescheduled assessments'] : ($r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null),
                 ])),
             ]],
         ];
