@@ -29,7 +29,7 @@ Route::middleware(['web', 'auth', 'verified'])->prefix('planning/calendar')->nam
 });
 
 // Proposal wizard (flowchart steps 1–5) — anyone who can file in Document Tracking.
-Route::middleware(['web', 'auth', 'verified', 'permission:documents.view'])->prefix('planning/proposals')->name('planning.proposals.')->group(function () {
+Route::middleware(['web', 'auth', 'verified', 'permission:documents.view', 'throttle:60,1'])->prefix('planning/proposals')->name('planning.proposals.')->group(function () {
     Route::get('/options', [CalendarProposalController::class, 'options'])->name('options');
     Route::post('/', [CalendarProposalController::class, 'start'])->name('start');
     Route::get('/{proposal}', [CalendarProposalController::class, 'show'])->name('show');

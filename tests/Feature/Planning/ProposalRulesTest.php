@@ -309,4 +309,35 @@ class ProposalRulesTest extends TestCase
         $this->assertSame('awaiting_confirmation', $p->fresh()->status);
         $this->assertSame(['2027-03-17'], $this->dates($second));
     }
+
+    public function test_stale_reservations_stop_blocking_other_proposals(): void
+    {
+        $victim = $this->act(['2027-04-12'], ['budget' => 20000]);
+        $one = $this->svc()->start($this->user(), ['title' => 'One', 'budget' => 5000]);
+        $two = $this->svc()->start($this->user(), ['title' => 'Two', 'budget' => 5000]);
+        $this->svc()->setCancellations($one, [$victim->id]);
+        \Illuminate\Support\Facades\DB::table('calendar_proposals')->where('id', $one->id)->update(['updated_at' => now()->subDays(15)]);
+
+        $this->assertTrue($this->svc()->setCancellations($two, [$victim->id])['ok']);
+    }
+
+    public function test_a_person_cannot_keep_more_than_five_proposals_open(): void
+    {
+        $user = $this->user();
+        for ($i = 1; $i <= 5; $i++) {
+            $this->svc()->start($user, ['title' => "P{$i}", 'budget' => 1]);
+        }
+
+        try {
+            $this->svc()->start($user, ['title' => 'P6', 'budget' => 1]);
+            $this->fail('the sixth open proposal should be refused');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('proposal', $e->errors());
+        }
+        // other people are unaffected, and finishing one frees a slot
+        $this->svc()->start($this->user(), ['title' => 'Other', 'budget' => 1]);
+        $this->svc()->discard(CalendarProposal::where('proponent_id', $user->id)->first());
+        $this->svc()->start($user, ['title' => 'P6', 'budget' => 1]);
+        $this->assertSame(5, CalendarProposal::where('proponent_id', $user->id)->count());
+    }
 }

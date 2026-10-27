@@ -31,6 +31,7 @@ class CalendarProposalController extends Controller
         $reserved = DB::table('calendar_proposal_cancellations as c')
             ->join('calendar_proposals as p', 'p.id', '=', 'c.proposal_id')
             ->whereIn('p.status', ['draft', 'awaiting_confirmation', 'settled'])
+            ->where('p.updated_at', '>=', now()->subDays(CalendarProposalService::STALE_AFTER_DAYS))
             ->when($request->integer('proposal'), fn ($q, $id) => $q->where('p.id', '<>', $id))
             ->pluck('c.cancelled_activity_id');
 

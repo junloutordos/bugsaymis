@@ -26,6 +26,12 @@ class CalendarProposalService
     public const MAX_CHAIN_DEPTH = 5;
     public const RESPONSE_WORKING_DAYS = 3;
 
+    /** An untouched proposal stops holding other entries after this many days. */
+    public const STALE_AFTER_DAYS = 14;
+
+    /** Open proposals one person may keep at a time (stops a person parking reservations on the whole calendar). */
+    public const MAX_OPEN_PER_USER = 5;
+
     /** Entries another proposal may cancel to fund itself. */
     private const CANCELLABLE = ['programmed', 'rescheduled'];
 
@@ -38,6 +44,12 @@ class CalendarProposalService
     /** @param array{activity_id?:?int,title:string,budget?:float|int|string,kind?:string} $data */
     public function start(User $user, array $data): CalendarProposal
     {
+        $open = CalendarProposal::where('proponent_id', $user->id)->whereIn('status', self::OPEN_PROPOSAL)
+            ->where('updated_at', '>=', now()->subDays(self::STALE_AFTER_DAYS))->count();
+        if ($open >= self::MAX_OPEN_PER_USER) {
+            $this->fail('proposal', 'You already have '.self::MAX_OPEN_PER_USER.' unfinished proposals. Finish or discard one first.');
+        }
+
         $activity = ! empty($data['activity_id']) ? CalendarActivity::active()->find($data['activity_id']) : null;
 
         return CalendarProposal::create([
@@ -92,6 +104,7 @@ class CalendarProposalService
             ->whereIn('c.cancelled_activity_id', $ids)
             ->where('c.proposal_id', '<>', $p->id)
             ->whereIn('p.status', self::OPEN_PROPOSAL)
+            ->where('p.updated_at', '>=', now()->subDays(self::STALE_AFTER_DAYS))
             ->exists();
         if ($reserved) {
             $this->fail('cancelled_ids', 'One of the selected activities is already being replaced by another proposal.');
