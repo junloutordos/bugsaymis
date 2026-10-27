@@ -150,4 +150,20 @@ class StudentAuditLogTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Reports/StudentAuditLogs/Index')->where('pagination.total', 1)->where('entries.0.what', 'viewed grades'));
     }
+
+    public function test_csv_export_neutralises_formula_cells_and_non_email_attempts_are_not_stored(): void
+    {
+        $this->postJson(route('mobile.login'), ['email' => '=HYPERLINK("http://x")', 'password' => 'x', 'device_name' => 'd']);
+        $this->assertNull(StudentAuditLog::firstOrFail()->actor_email);
+
+        StudentAuditLog::create(['actor_type' => 'parent', 'actor_name' => '=cmd|calc', 'channel' => 'atlasgo', 'category' => 'read', 'action' => 'students.grades', 'user_agent' => '+SUM(1)']);
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'Administrator'])->id);
+
+        $csv = $this->actingAs($admin)->get(route('reports.student_audit_logs', ['export' => 'csv']))->streamedContent();
+
+        $this->assertStringContainsString("'=cmd|calc", $csv);
+        $this->assertStringContainsString("'+SUM(1)", $csv);
+        $this->assertStringNotContainsString(',=cmd|calc', $csv);
+    }
 }

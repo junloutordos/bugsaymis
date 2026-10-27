@@ -60,7 +60,7 @@ class AuditStudentSignIn
             'actor_type' => in_array($role, ['student', 'parent'], true) ? $role : 'guest',
             'actor_id' => $user['id'] ?? null,
             'actor_name' => $user['name'] ?? null,
-            'actor_email' => is_string($email) ? mb_substr($email, 0, 255) : null,
+            'actor_email' => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) ? mb_substr($email, 0, 255) : null,
             'new_values' => array_filter([
                 'device' => $request->input('device_name'),
                 'platform' => $request->input('platform'),

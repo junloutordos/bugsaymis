@@ -198,20 +198,26 @@ class StudentAuditLogController extends Controller
         ];
     }
 
+    /** Stops spreadsheet apps from running a cell that starts like a formula (names, emails and user agents are user-supplied). */
+    private function safeCell(mixed $value): mixed
+    {
+        return is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
+    }
+
     private function exportCsv(Builder $query): StreamedResponse
     {
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['When', 'Who', 'Type', 'Channel', 'Action', 'Outcome', 'Student', 'Record', 'Details', 'IP address', 'Device']);
             foreach ($query->cursor() as $l) {
-                fputcsv($out, [
+                fputcsv($out, array_map($this->safeCell(...), [
                     $l->created_at->timezone(config('app.timezone'))->format('Y-m-d H:i:s'),
                     $l->actor_name ?: $l->actor_email, $l->actor_type, $l->channel,
                     self::PHRASES[$l->action] ?? $l->action, $l->outcome, $l->pisaysystem_id,
                     $l->auditable_type ? $l->auditable_type.' #'.$l->auditable_id : '',
                     $l->new_values ? json_encode($l->new_values, JSON_UNESCAPED_UNICODE) : '',
                     $l->ip_address, $l->user_agent,
-                ]);
+                ]));
             }
             fclose($out);
         }, 'student-audit-logs-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
