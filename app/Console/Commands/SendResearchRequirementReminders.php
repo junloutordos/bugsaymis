@@ -8,7 +8,7 @@ use App\Models\FacultyLoading\ResearchRequirementAssignment;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Mail;
+use App\Support\NotifyMail;
 
 class SendResearchRequirementReminders extends Command
 {
@@ -97,7 +97,7 @@ class SendResearchRequirementReminders extends Command
             NotificationService::notifyUser($user, 'Research Requirement', $subject, $lead, route('faculty-loading.my-research-requirements.index'));
 
             if ($user->email) {
-                Mail::to($user->email)->send(new ResearchRequirementMail(
+                NotifyMail::to($user, 'academic')->send(new ResearchRequirementMail(
                     recipientName: $user->name,
                     headerTitle: $subject,
                     lead: $lead,

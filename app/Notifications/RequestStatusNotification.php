@@ -16,11 +16,12 @@ class RequestStatusNotification extends Notification implements ShouldQueue
         public readonly string $newStatus,     // e.g. 'Approved by Division Chief'
         public readonly string $url,           // route to the request
         public readonly ?string $remarks = null,
+        public readonly bool $silent = false,   // Do Not Disturb: store only, no broadcast
     ) {}
 
     public function via(object $notifiable): array
     {
-        return ['database', 'broadcast'];
+        return $this->silent ? ['database'] : ['database', 'broadcast'];
     }
 
     public function toArray(object $notifiable): array

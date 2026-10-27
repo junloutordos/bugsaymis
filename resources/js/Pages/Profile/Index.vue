@@ -10,7 +10,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import {
   UserCircleIcon, PencilSquareIcon,
-  CameraIcon, FingerPrintIcon, ShieldCheckIcon,
+  CameraIcon, FingerPrintIcon, ShieldCheckIcon, BellIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({ profile: Object })
@@ -240,6 +240,21 @@ const empCategoryLabel = {
         <AppButton as="link" variant="secondary" :href="route('profile.signature')">
           <FingerPrintIcon class="h-4 w-4" />
           {{ profile.has_signature ? 'Manage Signature & PIN' : 'Upload Signature' }}
+        </AppButton>
+      </AppCard>
+
+      <!-- ── Notifications ─────────────────────────────────────────────────── -->
+      <AppCard>
+        <h3 class="font-heading text-sm font-semibold text-slate-900 mb-1 flex items-center gap-2">
+          <BellIcon class="h-4 w-4 text-indigo-500" />
+          Notifications
+        </h3>
+        <p class="text-xs text-slate-500 mb-4">
+          Choose which in-app and email notifications you receive, and set Do Not Disturb.
+        </p>
+        <AppButton as="link" variant="secondary" :href="route('profile.notifications')">
+          <BellIcon class="h-4 w-4" />
+          Notification Settings
         </AppButton>
       </AppCard>
 
