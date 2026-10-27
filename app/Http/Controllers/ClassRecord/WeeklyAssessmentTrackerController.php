@@ -156,6 +156,14 @@ class WeeklyAssessmentTrackerController extends Controller
             'weekStart' => $weekStart,
             'tracker' => $hasRecords ? WatRuleService::facultyWeekData($teacherId, $sy->id, $weekStart) : null,
             'schoolYear' => $sy->only(['id', 'name']),
+            'reschedules' => \App\Models\ClassRecord\WatReschedule::with(['assessment:id,title', 'classRecord:id,subject_name,category_label', 'requestedBy:id,name', 'decidedBy:id,name'])
+                ->where('school_year_id', $sy->id)->where('requested_by_id', $teacherId)
+                ->where(fn ($q) => $q->where('from_week', $weekStart)->orWhere('to_week', $weekStart))
+                ->where('status', '<>', \App\Models\ClassRecord\WatReschedule::STATUS_CANCELLED)
+                ->orderByDesc('id')->get()
+                ->map(fn ($r) => \App\Services\ClassRecord\WatRescheduleService::present($r) + ['assessment_id' => (int) $r->class_record_assessment_id])
+                ->values()->all(),
+            'rescheduleReasons' => \App\Models\ClassRecord\WatReschedule::REASONS,
             'teacherId' => $teacherId,
             'coveredTeachers' => $covered
                 ? User::whereIn('id', $covered)->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()
@@ -219,7 +227,27 @@ class WeeklyAssessmentTrackerController extends Controller
             'acidaaName' => $acidaaUserId ? $this->nameFormatter->formal(User::findOrFail($acidaaUserId)) : null,
             'cidChiefName' => $cidChief ? $this->nameFormatter->formal($cidChief) : null,
             'schoolYear' => $sy->only(['id', 'name']),
+            'revisionNo' => (int) ($watReview?->revision_no ?? 0),
+            'revisionChanges' => $watReview && $watReview->revision_no > 0 ? $this->revisionChanges($watReview) : [],
         ]);
+    }
+
+    /** Accepted reschedules this revision of the WAT was generated for (printed as "Changes in this revision"). */
+    private function revisionChanges(WatReview $review): array
+    {
+        $ids = \Illuminate\Support\Facades\DB::table('wat_reschedule_reviews')
+            ->where('wat_review_id', $review->id)->where('covered_cycle', $review->cycle)->pluck('wat_reschedule_id');
+
+        return \App\Models\ClassRecord\WatReschedule::with(['assessment:id,title', 'classRecord:id,subject_name,category_label', 'requestedBy:id,name'])
+            ->whereIn('id', $ids)->orderBy('from_date')->get()
+            ->map(fn ($r) => [
+                'subject' => $r->classRecord?->category_label ? $r->classRecord->subject_name.' — '.$r->classRecord->category_label : $r->classRecord?->subject_name,
+                'title' => $r->assessment?->title,
+                'teacher' => $r->requestedBy?->name,
+                'from' => $r->from_date->format('D, M j'),
+                'to' => $r->to_date->format('D, M j'),
+                'reason' => $r->reasonLabel(),
+            ])->all();
     }
 
     /**
@@ -438,6 +466,23 @@ class WeeklyAssessmentTrackerController extends Controller
         return back()->with($done ? 'success' : 'error', $message);
     }
 
+    // ── POST /class-records/wat/generate-revision ─────────────────────────────
+
+    /** Homeroom Coordinator regenerates a signed week after accepted reschedules; it then needs their new signature. */
+    public function generateRevision(Request $request)
+    {
+        $validated = $request->validate([
+            'section_id' => 'required|integer|exists:sections,id',
+            'week_start' => 'required|date',
+        ]);
+
+        $review = $this->watReviews->find((int) $validated['section_id'], $this->currentSchoolYear()->id, $validated['week_start']);
+        abort_if(! $review, 404, 'This week has no signed WAT to revise.');
+        $this->watReviews->amend($review, $request->user());
+
+        return back()->with('success', 'Updated WAT generated (Revision '.$review->revision_no.'). Review it and sign to send it to the ACIDAA.');
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private function currentSchoolYear(): SchoolYear
@@ -559,7 +604,7 @@ class WeeklyAssessmentTrackerController extends Controller
         $mine = $sections->filter(fn ($s) => in_array((int) $coordinators->get($s['id']), $actingIds, true))->values();
 
         $locked = WatReview::where('school_year_id', $sy->id)->where('week_start', $weekStart)
-            ->whereIn('section_id', $mine->pluck('id'))->whereIn('status', WatReview::LOCKED_STATUSES)
+            ->whereIn('section_id', $mine->pluck('id'))->whereIn('status', array_diff(WatReview::LOCKED_STATUSES, [WatReview::STATUS_AMENDED]))
             ->pluck('section_id')->map(fn ($id) => (int) $id);
 
         return $mine->reject(fn ($s) => $locked->contains($s['id']))->values();
@@ -589,6 +634,9 @@ class WeeklyAssessmentTrackerController extends Controller
             ])->values()->all()
             : [];
 
+        $rescheduleSvc = app(\App\Services\ClassRecord\WatRescheduleService::class);
+        $rescheduleRows = $rescheduleSvc->forWeek($sectionId, $sy->id, $weekStart);
+
         $batch = ['count' => 0, 'sections' => []];
         if ($stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR) {
             $mine = $this->unreviewedSectionsOf($user, $sy, $term, $weekStart);
@@ -604,7 +652,7 @@ class WeeklyAssessmentTrackerController extends Controller
             'revision_window' => $model->status === WatReview::STATUS_IN_REVIEW,
             'stage' => $stage,
             'can_comment' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked,
-            'can_sign' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked,
+            'can_sign' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && (! $locked || $model->status === WatReview::STATUS_AMENDED),
             'can_act_in_inbox' => in_array($stage, [\App\Services\ClassRecord\WatReviewService::ACIDAA, \App\Services\ClassRecord\WatReviewService::CID], true),
             'coordinator' => $coordinator ? ['id' => $coordinator->id, 'name' => $coordinator->name] : null,
             'timeline' => $svc->timeline($model),
@@ -625,6 +673,13 @@ class WeeklyAssessmentTrackerController extends Controller
                 'overdue' => $model->status !== WatReview::STATUS_APPROVED && $model->status !== WatReview::STATUS_ACIDAA_REVIEWED && now()->greaterThan($acidaaDeadline),
             ],
             'batch' => $batch,
+            'revision_no' => (int) $model->revision_no,
+            'revision_pending' => $model->isRevisionPending(),
+            'can_generate' => $review && $model->isRevisionPending() && $svc->canCoordinate($user, $sectionId, $sy->id)
+                && in_array($model->status, [WatReview::STATUS_COORDINATOR_REVIEWED, WatReview::STATUS_ACIDAA_REVIEWED, WatReview::STATUS_APPROVED], true),
+            'reschedules' => $rescheduleRows->map(fn ($r) => \App\Services\ClassRecord\WatRescheduleService::present($r) + [
+                'can_decide' => $r->isPending() && $rescheduleSvc->canDecide($user, $r),
+            ])->values()->all(),
             'has_pin' => ! empty($user->signature_pin),
             'signature_uri' => $this->signatures->getSignatureDataUri($user),
         ];

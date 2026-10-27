@@ -144,4 +144,115 @@ class WatNotifier
             $overdue ? '#dc2626' : '#6366f1',
         ));
     }
+
+    // ── Reschedules ───────────────────────────────────────────────────────────
+
+    private function rescheduleLabel(\App\Models\ClassRecord\WatReschedule $r): string
+    {
+        $r->loadMissing('assessment:id,title', 'classRecord:id,subject_name');
+
+        return 'Reschedule — '.($r->classRecord?->subject_name ?? 'Subject').' — '.($r->assessment?->title ?? 'Assessment');
+    }
+
+    private function rescheduleRows(\App\Models\ClassRecord\WatReschedule $r, array $extra = []): array
+    {
+        return $extra + [
+            'Assessment' => ($r->classRecord?->subject_name ?? '').' — '.($r->assessment?->title ?? ''),
+            'Moved from' => $r->from_date->format('l, F j, Y'),
+            'Moved to' => $r->to_date->format('l, F j, Y'),
+            'Reason' => $r->reasonLabel().($r->reason_note ? ' — '.$r->reason_note : ''),
+        ];
+    }
+
+    /** A teacher asked to move an assessment: bell + email to the Homeroom Coordinator(s) who must accept or decline. */
+    public function rescheduleRequested(\App\Models\ClassRecord\WatReschedule $r, User $teacher, iterable $coordinators): void
+    {
+        foreach ($coordinators as $row) {
+            $coordinator = $row['user'];
+            $url = route('class-records.wat.index', ['section' => $row['section_id'], 'week' => $r->from_week->toDateString()]);
+            NotificationService::notifyUser(
+                $coordinator, 'Weekly Assessment Tracker', $this->rescheduleLabel($r), 'Reschedule requested by '.$teacher->name.' — your decision is needed', $url, $r->reasonLabel(),
+            );
+            Mail::to($coordinator)->queue(new WatNoticeMail(
+                $coordinator,
+                'WAT — reschedule request from '.$teacher->name,
+                'Reschedule request',
+                '<strong>'.e($teacher->name).'</strong> asked to move an assessment to a later date. The date stays as plotted until you accept. '
+                    .'Students have been told the move is pending your approval.',
+                $this->rescheduleRows($r, ['Teacher' => $teacher->name]),
+                $url,
+                'Review the request',
+                '#d97706',
+            ));
+        }
+    }
+
+    public function rescheduleCancelled(\App\Models\ClassRecord\WatReschedule $r, User $teacher, iterable $coordinators): void
+    {
+        foreach ($coordinators as $row) {
+            NotificationService::notifyUser(
+                $row['user'], 'Weekly Assessment Tracker', $this->rescheduleLabel($r), 'Reschedule request withdrawn by '.$teacher->name,
+                route('class-records.wat.index', ['section' => $row['section_id'], 'week' => $r->from_week->toDateString()]),
+            );
+        }
+    }
+
+    /**
+     * The coordinator accepted: the teacher is told, every coordinator whose signed WAT changed must generate the
+     * updated one, and an ACIDAA / CID Chief who was waiting on that week is told it went back.
+     *
+     * @param  iterable<int, WatReview>  $flagged
+     */
+    public function rescheduleAccepted(\App\Models\ClassRecord\WatReschedule $r, User $by, iterable $flagged): void
+    {
+        $teacher = User::find($r->requested_by_id);
+        $needsRevision = collect($flagged)->isNotEmpty();
+        if ($teacher) {
+            $url = route('class-records.wat.my-tracker', ['week' => $r->to_week->toDateString()]);
+            NotificationService::notifyUser(
+                $teacher, 'Weekly Assessment Tracker', $this->rescheduleLabel($r), 'Reschedule accepted by '.$by->name.' — now '.$r->to_date->format('M j'), $url,
+            );
+            Mail::to($teacher)->queue(new WatNoticeMail(
+                $teacher, 'WAT — reschedule accepted', 'Reschedule accepted',
+                '<strong>'.e($by->name).'</strong> accepted your reschedule. The assessment is now on <strong>'.e($r->to_date->format('l, F j')).'</strong>.'
+                    .($needsRevision ? ' The coordinator will regenerate the WAT for approval; your students are told once it is approved.' : ''),
+                $this->rescheduleRows($r), $url, 'Open My WAT Tracker', '#059669',
+            ));
+        }
+
+        foreach ($flagged as $review) {
+            foreach ($this->nextApprovers($review) as $approver) {
+                NotificationService::notifyUser($approver, 'Weekly Assessment Tracker', $this->label($review), 'Assessments were rescheduled — waiting for the coordinator\'s updated WAT', $this->weekUrl($review));
+            }
+            $coordinator = $review->coordinator_user_id ? User::find($review->coordinator_user_id) : null;
+            if (! $coordinator || (int) $coordinator->id === (int) $by->id) {
+                continue;
+            }
+            NotificationService::notifyUser(
+                $coordinator, 'Weekly Assessment Tracker', $this->label($review), 'Reschedule accepted — generate the updated WAT', $this->weekUrl($review), $this->rescheduleLabel($r),
+            );
+            Mail::to($coordinator)->queue(new WatNoticeMail(
+                $coordinator, 'WAT — updated WAT needed after a reschedule', 'Updated WAT needed',
+                'An assessment in <strong>'.e($this->label($review)).'</strong> was rescheduled. Generate the updated WAT, sign it, and it goes back through ACIDAA and the CID Chief.',
+                $this->rescheduleRows($r), $this->weekUrl($review), 'Generate the updated WAT', '#d97706',
+            ));
+        }
+    }
+
+    public function rescheduleRejected(\App\Models\ClassRecord\WatReschedule $r, User $by): void
+    {
+        $teacher = User::find($r->requested_by_id);
+        if (! $teacher) {
+            return;
+        }
+        $url = route('class-records.wat.my-tracker', ['week' => $r->from_week->toDateString()]);
+        NotificationService::notifyUser(
+            $teacher, 'Weekly Assessment Tracker', $this->rescheduleLabel($r), 'Reschedule declined by '.$by->name, $url, $r->decision_note,
+        );
+        Mail::to($teacher)->queue(new WatNoticeMail(
+            $teacher, 'WAT — reschedule declined', 'Reschedule declined',
+            '<strong>'.e($by->name).'</strong> declined your reschedule request. The assessment stays on <strong>'.e($r->from_date->format('l, F j')).'</strong> and your students were told.',
+            $this->rescheduleRows($r, ['Coordinator\'s reason' => (string) $r->decision_note]), $url, 'Open My WAT Tracker', '#dc2626',
+        ));
+    }
 }

@@ -8,7 +8,7 @@ import WatSignModal from './WatSignModal.vue'
 import {
   LockClosedIcon, PencilSquareIcon, ChatBubbleLeftEllipsisIcon, PaperAirplaneIcon, ClockIcon,
   CheckBadgeIcon, ArrowUturnLeftIcon, ExclamationTriangleIcon, InboxArrowDownIcon, Square3Stack3DIcon,
-  SparklesIcon, ShieldCheckIcon,
+  SparklesIcon, ShieldCheckIcon, ArrowPathIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -60,6 +60,7 @@ const kindMeta = {
   comment: { label: 'Revision request', bubble: 'border-amber-200 bg-amber-50/70', chip: 'bg-amber-100 text-amber-700', icon: PencilSquareIcon },
   return:  { label: 'Returned',         bubble: 'border-rose-200 bg-rose-50/70',   chip: 'bg-rose-100 text-rose-700',   icon: ArrowUturnLeftIcon },
   note:    { label: 'Sign-off remark',  bubble: 'border-slate-200 bg-slate-50',    chip: 'bg-slate-200 text-slate-600', icon: ChatBubbleLeftEllipsisIcon },
+  reschedule: { label: 'Reschedule',    bubble: 'border-sky-200 bg-sky-50/70',     chip: 'bg-sky-100 text-sky-700',     icon: ArrowPathIcon },
 }
 const avatarGradients = ['from-indigo-500 to-violet-500', 'from-sky-500 to-indigo-500', 'from-emerald-500 to-teal-500', 'from-amber-500 to-orange-500', 'from-rose-500 to-pink-500']
 const avatarClass = name => avatarGradients[[...(name || '?')].reduce((a, c) => a + c.charCodeAt(0), 0) % avatarGradients.length]
@@ -113,6 +114,39 @@ function confirmSign({ pin, remarks }) {
   )
 }
 
+// ── Reschedule requests ──────────────────────────────────────────────────────
+const fmtDay = d => new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })
+const pendingRequests = computed(() => (wf.value.reschedules ?? []).filter(r => r.status === 'pending'))
+const recentRequests = computed(() => (wf.value.reschedules ?? []).filter(r => r.status !== 'pending').slice(0, 5))
+const deciding = ref(null)
+const rejecting = ref(null)
+const rejectReason = ref('')
+
+function accept(r) {
+  if (deciding.value) return
+  deciding.value = r.id
+  router.post(route('class-records.wat.reschedules.accept', r.id), {}, { preserveScroll: true, onFinish: () => { deciding.value = null } })
+}
+function reject(r) {
+  const reason = rejectReason.value.trim()
+  if (!reason || deciding.value) return
+  deciding.value = r.id
+  router.post(route('class-records.wat.reschedules.reject', r.id), { reason }, {
+    preserveScroll: true,
+    onSuccess: () => { rejecting.value = null; rejectReason.value = '' },
+    onFinish: () => { deciding.value = null },
+  })
+}
+const generating = ref(false)
+function generateRevision() {
+  if (generating.value) return
+  generating.value = true
+  router.post(route('class-records.wat.generate-revision'), { section_id: props.sectionId, week_start: props.weekStart }, {
+    preserveScroll: true,
+    onFinish: () => { generating.value = false },
+  })
+}
+
 const verifyUrl = token => route('document.verify', token)
 const showReturned = computed(() => wf.value.returned && wf.value.status === 'in_review')
 </script>
@@ -137,7 +171,8 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
         <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-indigo-700 shadow-sm">
           <span :class="['h-1.5 w-1.5 rounded-full', wf.locked ? 'bg-emerald-500' : (wf.revision_window ? 'bg-amber-500' : 'bg-slate-400')]" />
           {{ wf.status_label }}
-          <span v-if="wf.cycle > 1" class="font-medium text-indigo-400">· Round {{ wf.cycle }}</span>
+          <span v-if="wf.revision_no > 0" class="font-medium text-indigo-400">· Revision {{ wf.revision_no }}</span>
+          <span v-else-if="wf.cycle > 1" class="font-medium text-indigo-400">· Round {{ wf.cycle }}</span>
         </span>
       </div>
     </header>
@@ -152,6 +187,17 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
         <SparklesIcon class="mt-0.5 h-4 w-4 shrink-0" />
         <span><strong>Revisions requested.</strong> Teachers can change dates and update entries for this week — even past the Wednesday cutoff — until the coordinator marks it reviewed.</span>
       </div>
+      <div v-if="wf.status === 'amended'" class="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-800">
+        <ArrowPathIcon class="mt-0.5 h-4 w-4 shrink-0" />
+        <span><strong>Revision {{ wf.revision_no }} generated.</strong> Reschedules were accepted in this week. Review the updated WAT and sign it to send it back through the ACIDAA and the CID Chief. Teachers stay locked.</span>
+      </div>
+      <div v-if="wf.revision_pending && wf.status !== 'amended'" class="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+        <ArrowPathIcon class="h-4 w-4 shrink-0" />
+        <span class="min-w-0 flex-1"><strong>Assessments were rescheduled after this week was signed.</strong> The ACIDAA and CID Chief cannot approve it until the coordinator generates and signs the updated WAT.</span>
+        <button v-if="wf.can_generate" type="button" :disabled="generating"
+          class="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
+          @click="generateRevision">{{ generating ? 'Generating…' : 'Generate updated WAT' }}</button>
+      </div>
       <div v-if="showReturned" class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
         <ArrowUturnLeftIcon class="mt-0.5 h-4 w-4 shrink-0" />
         <span><strong>Returned by {{ wf.returned.by }}</strong> · {{ fmtDateTime(wf.returned.at) }}<span v-if="wf.returned.reason"> — “{{ wf.returned.reason }}”</span></span>
@@ -161,6 +207,43 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
         <span class="flex-1"><strong>Your signature is needed on this week.</strong> Review and sign it from the Approvals Inbox.</span>
         <Link :href="route('approvals.inbox')" class="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white shadow-sm transition hover:bg-indigo-700">Open Approvals Inbox</Link>
       </div>
+    </div>
+
+    <!-- Reschedule requests -->
+    <div v-if="pendingRequests.length || recentRequests.length" class="mx-5 mt-4 rounded-xl border border-slate-200">
+      <div class="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
+        <ArrowPathIcon class="h-4 w-4 text-slate-400" />
+        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Reschedule requests</h4>
+        <span v-if="pendingRequests.length" class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">{{ pendingRequests.length }} waiting</span>
+      </div>
+      <ul class="divide-y divide-slate-100">
+        <li v-for="r in [...pendingRequests, ...recentRequests]" :key="r.id" class="px-4 py-3">
+          <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-slate-800">{{ r.subject }} — {{ r.title }}</p>
+              <p class="text-xs text-slate-600">{{ r.teacher }} · {{ fmtDay(r.from_date) }} → <strong>{{ fmtDay(r.to_date) }}</strong></p>
+              <p class="text-xs text-slate-500">{{ r.reason }}<template v-if="r.note"> — {{ r.note }}</template></p>
+              <p v-if="r.status === 'rejected'" class="text-xs text-rose-600">Declined by {{ r.decided_by }}<template v-if="r.decision_note">: {{ r.decision_note }}</template></p>
+              <p v-else-if="r.status === 'accepted'" class="text-xs text-emerald-600">Accepted by {{ r.decided_by }}</p>
+            </div>
+            <div v-if="r.can_decide" class="flex shrink-0 gap-2">
+              <button type="button" :disabled="deciding === r.id"
+                class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                @click="accept(r)">Accept</button>
+              <button type="button" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                @click="rejecting = rejecting === r.id ? null : r.id; rejectReason = ''">Decline</button>
+            </div>
+            <span v-else-if="r.status === 'pending'" class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Waiting for the coordinator</span>
+          </div>
+          <div v-if="rejecting === r.id" class="mt-2 flex gap-2">
+            <input v-model="rejectReason" type="text" maxlength="500" placeholder="Why is this declined? The teacher sees this."
+              class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" @keydown.enter="reject(r)" />
+            <button type="button" :disabled="!rejectReason.trim() || deciding === r.id"
+              class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-40"
+              @click="reject(r)">Decline request</button>
+          </div>
+        </li>
+      </ul>
     </div>
 
     <!-- Stepper -->

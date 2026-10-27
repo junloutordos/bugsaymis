@@ -151,7 +151,7 @@ class WatReviewService
     public function actingStage(WatReview $r, User $user): ?string
     {
         $stage = match ($r->status) {
-            WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY => self::COORDINATOR,
+            WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY, WatReview::STATUS_AMENDED => self::COORDINATOR,
             WatReview::STATUS_COORDINATOR_REVIEWED => self::ACIDAA,
             WatReview::STATUS_ACIDAA_REVIEWED => self::CID,
             default => null,
@@ -276,7 +276,7 @@ class WatReviewService
         }
 
         $review = $this->ensure($sectionId, $schoolYearId, $weekStart);
-        abort_if(! in_array($review->status, [WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY], true), 409, 'This WAT was just updated by someone else. Refresh the page.');
+        abort_if(! in_array($review->status, [WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY, WatReview::STATUS_AMENDED], true), 409, 'This WAT was just updated by someone else. Refresh the page.');
 
         $acting = $user->isSuperAdmin() && (int) $this->coordinatorFor($sectionId, $schoolYearId)?->id !== (int) $user->id;
         $acidaaId = (int) ($review->acidaa_user_id ?: 0);
@@ -287,9 +287,11 @@ class WatReviewService
             'coordinator_at' => now(),
             'content_hash' => $this->contentHash($sectionId, $schoolYearId, $weekStart),
             'acting_as' => $acting ? 'admin' : null,
+            'revision_pending_at' => null,
         ];
 
         $this->cas($review, $review->status, $set);
+        app(WatRescheduleService::class)->markCovered($review);
         if (filled($remarks)) {
             WatReviewComment::create([
                 'wat_review_id' => $review->id, 'author_id' => $user->id, 'kind' => WatReviewComment::KIND_NOTE,
@@ -316,6 +318,8 @@ class WatReviewService
             $this->signatures->assertSigningPin($user, $pin);
         }
 
+        abort_if($r->isRevisionPending(), 409, 'Assessments were rescheduled after the coordinator signed. The Homeroom Coordinator has to generate and sign the updated WAT first.');
+
         // What the later signers sign must be what the coordinator reviewed.
         abort_if(
             $r->content_hash && ! hash_equals($r->content_hash, $this->contentHash($r->section_id, $r->school_year_id, $r->week_start->toDateString())),
@@ -341,6 +345,7 @@ class WatReviewService
                 ->unique('id');
             $this->notifier->approved($r, $recipients);
             $this->queueStudentSchedules($r);
+            app(WatRescheduleService::class)->confirmStudentsFor($r);
         } else {
             $this->notifier->handoff($r);
         }
@@ -414,6 +419,37 @@ class WatReviewService
             ->concat(array_filter([$r->coordinatorUser]))
             ->unique('id');
         $this->notifier->returned($r, $user, $reason, $recipients);
+
+        return $r;
+    }
+
+    // ── Coordinator: regenerate a signed week after accepted reschedules ──────
+
+    /**
+     * Moves a signed week (coordinator_reviewed / acidaa_reviewed / approved) with accepted reschedules into a
+     * new cycle: signatures cleared, teachers stay locked, the coordinator signs the updated WAT afresh and it
+     * goes through ACIDAA and the CID Chief again.
+     */
+    public function amend(WatReview $r, User $user): WatReview
+    {
+        abort_unless($this->canCoordinate($user, (int) $r->section_id, (int) $r->school_year_id), 403, 'Only the Homeroom Coordinator of this section can generate the updated WAT.');
+        abort_if(! $r->isRevisionPending(), 409, 'There are no accepted reschedules waiting for an updated WAT.');
+        abort_if(! in_array($r->status, [WatReview::STATUS_COORDINATOR_REVIEWED, WatReview::STATUS_ACIDAA_REVIEWED, WatReview::STATUS_APPROVED], true), 409, 'This WAT was just updated by someone else. Refresh the page.');
+
+        $cycle = (int) $r->cycle;
+        $this->cas($r, $r->status, [
+            'status' => WatReview::STATUS_AMENDED,
+            'cycle' => $cycle + 1,
+            'revision_no' => (int) $r->revision_no + 1,
+            'coordinator_by_id' => null, 'coordinator_at' => null,
+            'acidaa_by_id' => null, 'acidaa_at' => null,
+            'cid_by_id' => null, 'cid_at' => null,
+            'content_hash' => null, 'acting_as' => null,
+        ]);
+        WatReviewComment::create([
+            'wat_review_id' => $r->id, 'author_id' => $user->id, 'kind' => WatReviewComment::KIND_RESCHEDULE,
+            'cycle' => $cycle + 1, 'body' => 'Updated WAT generated (Revision '.$r->revision_no.') after accepted reschedules. Awaiting the coordinator\'s new signature.',
+        ]);
 
         return $r;
     }
@@ -554,7 +590,7 @@ class WatReviewService
         $acidaaRequired = $r->acidaa_at !== null
             || ($r->acidaa_user_id !== null && (int) $r->acidaa_user_id !== $coordinatorId);
         $state = fn (bool $required, $at, bool $current) => ! $required ? 'skipped' : ($at ? 'done' : ($current ? 'current' : 'pending'));
-        $open = in_array($r->status, [WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY], true);
+        $open = in_array($r->status, [WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY, WatReview::STATUS_AMENDED], true);
 
         return [
             ['key' => 'coordinator', 'label' => 'Consolidated by', 'position' => 'Homeroom Coordinator',
@@ -582,6 +618,7 @@ class WatReviewService
             WatReview::STATUS_ACIDAA_REVIEWED => 'Awaiting CID Chief',
             WatReview::STATUS_APPROVED => 'Approved',
             WatReview::STATUS_LEGACY => 'Reviewed (legacy)',
+            WatReview::STATUS_AMENDED => 'Revision — awaiting Coordinator',
             default => ucfirst(str_replace('_', ' ', $status)),
         };
     }

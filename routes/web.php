@@ -2862,6 +2862,14 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/class-records/wat/comment', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'comment'])->name('class-records.wat.comment');
     Route::post('/class-records/wat/coordinator-review', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'coordinatorReview'])->name('class-records.wat.coordinator-review');
     Route::post('/class-records/wat/coordinator-review-all', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'coordinatorReviewAll'])->name('class-records.wat.coordinator-review-all');
+    Route::post('/class-records/wat/generate-revision', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'generateRevision'])->name('class-records.wat.generate-revision');
+
+    // Reschedule requests (teacher files → Homeroom Coordinator accepts / declines)
+    Route::get('/class-records/wat/reschedules/preview', [\App\Http\Controllers\ClassRecord\WatRescheduleController::class, 'preview'])->name('class-records.wat.reschedules.preview');
+    Route::post('/class-records/wat/reschedules', [\App\Http\Controllers\ClassRecord\WatRescheduleController::class, 'store'])->name('class-records.wat.reschedules.store');
+    Route::post('/class-records/wat/reschedules/{reschedule}/accept', [\App\Http\Controllers\ClassRecord\WatRescheduleController::class, 'accept'])->name('class-records.wat.reschedules.accept');
+    Route::post('/class-records/wat/reschedules/{reschedule}/reject', [\App\Http\Controllers\ClassRecord\WatRescheduleController::class, 'reject'])->name('class-records.wat.reschedules.reject');
+    Route::post('/class-records/wat/reschedules/{reschedule}/cancel', [\App\Http\Controllers\ClassRecord\WatRescheduleController::class, 'cancel'])->name('class-records.wat.reschedules.cancel');
 
     // Summary of ILA Compliance (ACIDAA → CID Chief → Campus Director) — before the {classRecord} wildcard
     Route::get('/class-records/ila-summary',      [\App\Http\Controllers\ClassRecord\IlaComplianceSummaryController::class, 'index'])->name('class-records.ila-summary.index');
