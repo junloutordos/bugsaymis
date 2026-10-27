@@ -21,3 +21,12 @@ export function needsPermissionForLabels(devices) {
   const inputs = devices.filter((d) => d.kind === 'audioinput')
   return inputs.length > 0 && inputs.every((d) => !d.label)
 }
+
+// True only when the page's Permissions-Policy forbids the microphone (a server header), as opposed to the
+// user clicking "Block". In that case the address-bar permission has no effect.
+export function micBlockedByPolicy(doc) {
+  const policy = doc?.permissionsPolicy || doc?.featurePolicy
+  return typeof policy?.allowsFeature === 'function' && policy.allowsFeature('microphone') === false
+}
+
+export const MIC_POLICY_MESSAGE = 'The server is blocking microphone access (Permissions-Policy), so the browser setting has no effect. Please contact the administrator.'

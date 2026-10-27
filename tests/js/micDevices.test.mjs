@@ -40,3 +40,11 @@ test('labels are hidden until permission is granted — detect that so the dialo
   assert.equal(needsPermissionForLabels([dev('audioinput', 'x1', 'Blue Yeti')]), false)
   assert.equal(needsPermissionForLabels([]), false)
 })
+
+test('micBlockedByPolicy is true only when the policy disallows the microphone', async () => {
+  const { micBlockedByPolicy } = await import('../../resources/js/Composables/meetings/micDevices.js')
+  assert.equal(micBlockedByPolicy({ permissionsPolicy: { allowsFeature: () => false } }), true)
+  assert.equal(micBlockedByPolicy({ permissionsPolicy: { allowsFeature: () => true } }), false)
+  assert.equal(micBlockedByPolicy({}), false)
+  assert.equal(micBlockedByPolicy(undefined), false)
+})

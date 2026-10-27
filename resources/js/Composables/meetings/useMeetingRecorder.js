@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import axios from 'axios'
 import { createChunkQueue } from './meetingChunkQueue'
 import { chunkStore } from './chunkStore'
-import { audioConstraints } from './micDevices'
+import { audioConstraints, micBlockedByPolicy, MIC_POLICY_MESSAGE } from './micDevices'
 import { mixStreams, tabMessage } from './captureMix'
 import { createIdleGuard } from './idleGuard'
 import { limitStatus } from './recordingLimit'
@@ -59,6 +59,7 @@ const blobToDataUri = (blob) =>
   })
 
 function micMessage(e) {
+  if (e?.name === 'NotAllowedError' && micBlockedByPolicy(document)) return MIC_POLICY_MESSAGE
   if (e?.name === 'NotAllowedError') return 'Microphone access was blocked. Allow it in the browser address bar, then try again.'
   if (e?.name === 'NotFoundError') return 'No microphone was found. Connect one and try again.'
   if (e?.name === 'OverconstrainedError') return 'The selected microphone is no longer available. Choose another one and try again.'

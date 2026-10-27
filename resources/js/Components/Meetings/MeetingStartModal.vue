@@ -3,7 +3,7 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import axios from 'axios'
 import AppModal from '@/Components/AppModal.vue'
 import { XMarkIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
-import { listMicrophones, needsPermissionForLabels } from '@/Composables/meetings/micDevices'
+import { listMicrophones, needsPermissionForLabels, micBlockedByPolicy, MIC_POLICY_MESSAGE } from '@/Composables/meetings/micDevices'
 import { canCaptureTabAudio } from '@/Composables/meetings/captureMix'
 
 const props = defineProps({ show: Boolean, busy: Boolean, error: { type: String, default: '' } })
@@ -50,7 +50,7 @@ async function loadMicrophones() {
     }
     if (!microphones.value.length) micNote.value = 'No microphone was found. Connect one to record.'
   } catch (e) {
-    micNote.value = 'Microphone access is blocked. Allow it in the browser address bar to choose a microphone.'
+    micNote.value = micBlockedByPolicy(document) ? MIC_POLICY_MESSAGE : 'Microphone access is blocked. Allow it in the browser address bar to choose a microphone.'
   }
 }
 
