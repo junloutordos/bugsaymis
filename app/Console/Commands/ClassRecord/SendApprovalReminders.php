@@ -14,7 +14,7 @@ use App\Services\NotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Mail;
+use App\Support\NotifyMail;
 
 class SendApprovalReminders extends Command
 {
@@ -144,6 +144,6 @@ class SendApprovalReminders extends Command
             $overdue ? "OVERDUE — {$n} waiting" : "{$n} waiting for you",
             route('approvals.inbox'),
         );
-        Mail::to($user)->queue(new ClassRecordApprovalDigestMail($user, $items, $overdue));
+        NotifyMail::to($user, 'academic')->queue(new ClassRecordApprovalDigestMail($user, $items, $overdue));
     }
 }

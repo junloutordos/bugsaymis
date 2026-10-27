@@ -5,7 +5,7 @@ namespace App\Services\HomeroomAttendance;
 use App\Mail\SubjectAttendanceReminderMail;
 use App\Models\User;
 use App\Services\NotificationService;
-use Illuminate\Support\Facades\Mail;
+use App\Support\NotifyMail;
 
 /**
  * One delivery path for every compliance nudge — in-app bell, web push and
@@ -26,6 +26,7 @@ class ComplianceNotifier
             $bellStatus,
             $url,
             mb_strimwidth(implode(' | ', $lines), 0, 480, '…'),
+            'reminders',
         );
 
         if (! $user->email) {
@@ -33,7 +34,7 @@ class ComplianceNotifier
         }
 
         try {
-            Mail::to($user->email)->send(new SubjectAttendanceReminderMail(
+            NotifyMail::to($user, 'reminders')->send(new SubjectAttendanceReminderMail(
                 recipientName: $user->name,
                 headerTitle:   $title,
                 lead:          $lead,

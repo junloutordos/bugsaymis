@@ -10,6 +10,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Support\NotifyMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
@@ -313,7 +314,7 @@ class ErrorReportService
         } catch (\Throwable $e) {
             logger()->error('Failed to notify error report digest', ['user_id' => $reporter->id, 'error' => $e->getMessage()]);
         }
-        Mail::to($reporter->email)->queue(new ErrorReportResolvedDigestMail($reporter, $reports->values()));
+        NotifyMail::to($reporter, 'requests')->queue(new ErrorReportResolvedDigestMail($reporter, $reports->values()));
 
         return true;
     }

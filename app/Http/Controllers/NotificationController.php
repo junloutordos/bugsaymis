@@ -25,6 +25,7 @@ class NotificationController extends Controller
         return response()->json([
             'notifications' => $items,
             'unread_count'  => $user->unreadNotifications()->count(),
+            'dnd'           => \App\Services\Notifications\NotificationPreferenceService::isDndActive($user),
         ]);
     }
 

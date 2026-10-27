@@ -1,6 +1,6 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import { BellIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { BellIcon, XMarkIcon, MoonIcon, Cog6ToothIcon } from '@heroicons/vue/24/outline'
 import { BellAlertIcon } from '@heroicons/vue/24/solid'
 import axios from 'axios'
 
@@ -12,6 +12,7 @@ const open          = ref(false)
 const notifications = ref([])
 const unreadCount   = ref(0)
 const loading       = ref(false)
+const dnd           = ref(false)
 
 // ── Fetch ────────────────────────────────────────────────────────────────────
 async function fetchNotifications() {
@@ -20,6 +21,7 @@ async function fetchNotifications() {
     const { data } = await axios.get(route('notifications.index'))
     notifications.value = data.notifications
     unreadCount.value   = data.unread_count
+    dnd.value           = !!data.dnd
   } catch (e) {
     // silent — bell stays at last known state
   } finally {
@@ -72,6 +74,9 @@ function subscribe() {
       unreadCount.value += 1
     })
 }
+
+// Entries stored during Do Not Disturb aren't pushed live — pull them when the bell opens.
+watch(open, (v) => { if (v) fetchNotifications() })
 
 // ── Click-outside close ──────────────────────────────────────────────────────
 function onClickOutside(e) {
@@ -159,6 +164,7 @@ onUnmounted(() => {
       aria-label="Notifications"
     >
       <component :is="unreadCount > 0 ? BellAlertIcon : BellIcon" class="h-5 w-5" />
+      <MoonIcon v-if="dnd" class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-white text-indigo-500" title="Do Not Disturb is on" />
       <span
         v-if="unreadCount > 0"
         class="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white leading-none"
@@ -191,6 +197,9 @@ onUnmounted(() => {
               @click="markAllRead"
               class="text-[11px] font-medium text-indigo-600 hover:text-indigo-800"
             >Mark all read</button>
+            <a :href="route('profile.notifications')" class="text-slate-400 hover:text-slate-600" title="Notification settings">
+              <Cog6ToothIcon class="h-4 w-4" />
+            </a>
             <button @click="open = false" class="text-slate-400 hover:text-slate-600">
               <XMarkIcon class="h-4 w-4" />
             </button>
