@@ -34,12 +34,17 @@ class DocumentTypeController extends Controller
                     'action_required'  => $s->action_required,
                     'lead_time_hours'  => $s->lead_time_hours,
                     'is_required'      => $s->is_required,
+                    'receiver_mode'    => $s->receiver_mode,
+                    'role_name'        => $s->role_name,
+                    'step_kind'        => $s->step_kind,
+                    'decision_label'   => $s->decision_label,
                 ]),
             ]);
 
         return Inertia::render('DocumentTracking/Types/Index', [
             'documentTypes' => $types,
             'offices'       => \App\Models\Office::orderBy('name')->get(['id', 'name']),
+            'roles'         => \App\Models\Role::orderBy('name')->pluck('name'),
             'users'         => \App\Models\User::employees()->where('status', '<>', 'inactive')
                                 ->orderBy('name')
                                 ->get(['id', 'name', 'email', 'office_id']),
@@ -93,39 +98,68 @@ class DocumentTypeController extends Controller
         return back()->with('success', 'Document type deleted.');
     }
 
-    // ── Routing Steps ─────────────────────────────────────────────────────────
-
-    public function storeStep(Request $request, DocumentType $documentType)
+    /** Rules shared by add/edit step. Old clients that send neither mode nor kind get user/action (unchanged behaviour). */
+    private function stepRules(): array
     {
-        $data = $request->validate([
+        return [
             'office_id'        => 'nullable|exists:offices,id',
             'assigned_user_id' => 'nullable|exists:users,id',
             'action_required'  => 'required|string|max:500',
             'lead_time_hours'  => 'required|integer|min:1|max:720',
             'is_required'      => 'boolean',
-        ]);
+            'receiver_mode'    => 'nullable|in:user,role,filer_division_chief',
+            'role_name'        => ['nullable', 'required_if:receiver_mode,role', 'exists:roles,name'],
+            'step_kind'        => 'nullable|in:action,approval',
+            'decision_label'   => 'nullable|string|max:60',
+        ];
+    }
+
+    /** Fills defaults and clears fields the chosen mode does not use. */
+    private function normalizeStep(array $data): array
+    {
+        $data['receiver_mode'] = ($data['receiver_mode'] ?? null) ?: 'user';
+        $data['step_kind'] = ($data['step_kind'] ?? null) ?: 'action';
+        if ($data['receiver_mode'] !== 'role') {
+            $data['role_name'] = $data['receiver_mode'] === 'user' ? ($data['role_name'] ?? null) : null;
+        }
+        if ($data['receiver_mode'] !== 'user') {
+            $data['assigned_user_id'] = null;
+        }
+        $data['decision_label'] = $data['step_kind'] === 'approval' ? (trim((string) ($data['decision_label'] ?? '')) ?: 'Approve') : null;
+
+        return $data;
+    }
+
+    // ── Routing Steps ─────────────────────────────────────────────────────────
+
+    public function storeStep(Request $request, DocumentType $documentType)
+    {
+        $data = $this->normalizeStep($request->validate($this->stepRules()));
 
         $maxOrder = $documentType->routingSteps()->max('step_order') ?? 0;
 
         $documentType->routingSteps()->create(array_merge($data, [
             'step_order' => $maxOrder + 1,
         ]));
+        $this->approvalChainsAreSequential($documentType, $data);
 
         return back()->with('success', 'Routing step added.');
     }
 
+    /** An approval chain is always walked in order, whatever the type was set to before. */
+    private function approvalChainsAreSequential(DocumentType $type, array $step): void
+    {
+        if ($step['step_kind'] === 'approval' && $type->routing_type !== 'sequential') {
+            $type->update(['routing_type' => 'sequential']);
+        }
+    }
+
     public function updateStep(Request $request, DocumentTypeRoutingStep $step)
     {
-        $data = $request->validate([
-            'office_id'        => 'nullable|exists:offices,id',
-            'assigned_user_id' => 'nullable|exists:users,id',
-            'action_required'  => 'required|string|max:500',
-            'lead_time_hours'  => 'required|integer|min:1|max:720',
-            'is_required'      => 'boolean',
-            'step_order'       => 'required|integer|min:1',
-        ]);
+        $data = $this->normalizeStep($request->validate($this->stepRules() + ['step_order' => 'required|integer|min:1']));
 
         $step->update($data);
+        $this->approvalChainsAreSequential($step->documentType, $data);
 
         return back()->with('success', 'Routing step updated.');
     }
