@@ -32,7 +32,7 @@ class CalendarService
      * @param  list<int>  $ignoreIds
      * @return Collection<int, CalendarActivity>
      */
-    public function conflicts(array $dates, array $ignoreIds = []): Collection
+    public function conflicts(array $dates, array $ignoreIds = [], bool $locking = false): Collection
     {
         $dates = $this->normalizeDates($dates);
         if (! $dates) {
@@ -46,6 +46,7 @@ class CalendarService
             ->where('a.allows_concurrent', false)
             ->when($ignoreIds, fn ($q) => $q->whereNotIn('a.id', $ignoreIds))
             ->orderBy('calendar_activity_dates.date')
+            ->when($locking, fn ($q) => $q->lockForUpdate()) // a current read, never a stale snapshot
             ->get(['calendar_activity_dates.calendar_activity_id', 'calendar_activity_dates.date']);
 
         $activities = CalendarActivity::whereIn('id', $rows->pluck('calendar_activity_id')->unique())->get()->keyBy('id');

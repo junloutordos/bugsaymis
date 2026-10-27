@@ -529,7 +529,7 @@ class DocumentTrackingController extends Controller
         try {
             return $file();
         } catch (ValidationException $e) {
-            $proposal?->refresh()->update(['status' => 'draft']);
+            $proposal && $this->calendar->returnToDraft($proposal);
             throw $e;
         }
     }
@@ -720,6 +720,12 @@ class DocumentTrackingController extends Controller
             'date_received'    => 'nullable|date',
             'document_number'  => 'nullable|string|max:100',
         ]);
+
+        // An activity proposal stays one, and nothing becomes one without settling on the calendar.
+        if ((int) $data['document_type_id'] !== (int) $document->document_type_id
+            && ($document->calendar_proposal_id || DocumentType::whereKey($data['document_type_id'])->value('requires_calendar'))) {
+            throw ValidationException::withMessages(['document_type_id' => 'The type of an activity proposal cannot be changed, and a document cannot become one after it is filed.']);
+        }
 
         $document->update($data);
 

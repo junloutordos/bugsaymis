@@ -221,4 +221,26 @@ class CalendarProposalFlowTest extends TestCase
         $this->actingAs($filer)->postJson(route('document-tracking.withdraw', $doc), ['reason' => 'x'])->assertUnprocessable();
         $this->assertSame(['2027-08-16'], $a->fresh()->dates()->pluck('date')->map->format('Y-m-d')->all());
     }
+
+    public function test_the_document_type_cannot_be_switched_to_or_from_a_calendar_type(): void
+    {
+        $me = $this->admin();
+        $plain = $this->type(false);
+        $calendar = $this->type();
+        $this->actingAs($me)->postJson(route('document-tracking.store'), $this->payload($plain));
+        $doc = Document::firstOrFail();
+        $edit = fn ($typeId) => ['document_type_id' => $typeId, 'subject' => 'x', 'priority' => 'Normal', 'urgency' => 'Normal'];
+
+        $this->actingAs($me)->putJson(route('document-tracking.update', $doc), $edit($calendar->id))->assertUnprocessable()->assertJsonValidationErrors('document_type_id');
+        $this->assertSame($plain->id, (int) $doc->fresh()->document_type_id);
+
+        // and an activity proposal can't be turned into some other type either
+        [, $p] = $this->settled($me);
+        $this->actingAs($me)->postJson(route('document-tracking.store'), $this->payload($calendar, ['calendar_proposal_id' => $p->id, 'subject' => 'Proposal']));
+        $proposalDoc = Document::where('subject', 'Proposal')->firstOrFail();
+        $this->actingAs($me)->putJson(route('document-tracking.update', $proposalDoc), $edit($plain->id))->assertUnprocessable()->assertJsonValidationErrors('document_type_id');
+
+        // editing other details of the same type still works
+        $this->actingAs($me)->putJson(route('document-tracking.update', $proposalDoc), $edit($calendar->id))->assertRedirect();
+    }
 }
