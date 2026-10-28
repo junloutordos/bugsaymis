@@ -54,7 +54,7 @@ return [
         // not a secret — access is by membership). Elsewhere it follows the backup folder so dev never
         // writes into the real Records drive. GOOGLE_DRIVE_DTS_FOLDER_ID overrides both.
         'dts_folder_id' => env('GOOGLE_DRIVE_DTS_FOLDER_ID', env('APP_ENV') === 'production'
-            ? '0AJxGy9bOmnboUk9PVA'
+            ? '0ALkiEWHqgzuqUk9PVA'
             : env('GOOGLE_DRIVE_FOLDER_ID')),
         // Atlas Sentinel device document backups — same fallback pattern
         'ict_backup_folder_id' => env('GOOGLE_DRIVE_ICT_BACKUP_FOLDER_ID', env('GOOGLE_DRIVE_FOLDER_ID')),
