@@ -16,6 +16,7 @@ use App\Models\Planning\CalendarActivity;
 use App\Models\Planning\CalendarProposal;
 use App\Services\DocumentTracking\ApprovalFlowService;
 use App\Services\DocumentTracking\ApprovalRoutingService;
+use App\Services\DocumentNumberService;
 use App\Services\GoogleDriveService;
 use App\Services\Planning\CalendarProposalService;
 use App\Services\DocumentTracking\RoutingSlipService;
@@ -391,7 +392,7 @@ class DocumentTrackingController extends Controller
 
         $document = $this->withCalendarGuard($calendarProposal, fn () => DB::transaction(function () use ($data, $docType, $user, $isExternal, $calendarProposal, $coIds) {
             $doc = Document::create([
-                'tracking_no'      => 'TEMP',
+                'tracking_no'      => $isExternal ? app(DocumentNumberService::class)->nextExternal() : 'TEMP',
                 'document_type_id' => $data['document_type_id'],
                 'subject'          => $data['subject'],
                 'description'      => $data['description'] ?? null,
