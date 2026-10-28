@@ -21,5 +21,6 @@
       @endforelse
     </tbody>
   </table>
+  @foreach ($t['legend'] ?? [] as $g)<div class="notes"><b>{{ $g['group'] }}:</b> @foreach ($g['items'] as $i)<span style="background-color:{{ $i['bg'] }}; color:{{ $i['fg'] }}; font-weight:bold;">&nbsp;{{ $i['code'] }}&nbsp;</span> {{ $i['name'] }}&nbsp;&nbsp; @endforeach</div>@endforeach
   @foreach ($t['notes'] ?? [] as $note)<div class="notes">{{ $note }}</div>@endforeach
 @endforeach

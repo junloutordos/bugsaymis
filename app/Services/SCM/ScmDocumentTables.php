@@ -268,7 +268,7 @@ class ScmDocumentTables
             foreach ($doc['columns'] as $i => $label) {
                 $cell = $r['cells'][$label];
                 $row["s{$i}"] = $cell['compliance'] ? 'Comp' : $cell['grade'];
-                if ($tag = self::subjectTag($cell['subject'] ?? null)) {
+                if ($tag = self::subjectTag($cell['subject'] ?? null, $doc['subject_codes'] ?? [])) {
                     $row['_tags']["s{$i}"] = $tag;
                 }
             }
@@ -279,11 +279,12 @@ class ScmDocumentTables
         $table = self::table($cols, self::sexRows($doc['males'], $doc['females'], $map, StudentOrder::ALPHA), null,
             ['SMCT subjects: '.implode(', ', $doc['smct_labels']).'. Blank = grade not yet available (INC). Comp = compliance-graded subject, excluded from SMCT and GWA.']);
         $table['subheader'] = count($units) > 1 ? $units : null;
+        [$table['rows'], $table['legend']] = self::colourTags($table['rows']);
 
         return [$table];
     }
 
-    /** Elective badge tints (bg, fg) — keeps clear of the Biology/Chemistry/Physics hues; a subject always hashes to the same one. */
+    /** Elective badge tints (bg, fg) — keeps clear of the Biology/Chemistry/Physics hues. */
     private const ELECTIVE_TONES = [
         ['#ccfbf1', '#115e59'], ['#ffe4e6', '#9f1239'], ['#ffedd5', '#9a3412'], ['#cffafe', '#155e75'],
         ['#fce7f3', '#9d174d'], ['#ecfccb', '#3f6212'], ['#e7e5e4', '#44403c'], ['#fef9c3', '#713f12'],
@@ -292,12 +293,13 @@ class ScmDocumentTables
     private const SCIENCE_TONES = ['BIO' => ['#dcfce7', '#166534'], 'CHEM' => ['#fef3c7', '#92400e'], 'PHYS' => ['#dbeafe', '#1e40af']];
 
     /**
-     * Badge for the Science Core / Elective cell: which subject the student actually took. Recognised from the subject
-     * name (not the column label, which an admin can rename).
+     * Short badge for the Science Core / Elective cell: which subject the student actually took. Recognised from the
+     * subject name (not the column label, which an admin can rename). Colours are added later by colourTags().
      *
-     * @return array{code:string,bg:string,fg:string}|null
+     * @param  array<string,string>  $codes  subject name => Subjects.code
+     * @return array{code:string,name:string,group:string}|null
      */
-    private static function subjectTag(?string $subject): ?array
+    private static function subjectTag(?string $subject, array $codes = []): ?array
     {
         $subject = trim((string) $subject);
         if ($subject === '') {
@@ -305,21 +307,80 @@ class ScmDocumentTables
         }
         if (preg_match('/^(Biology|Chemistry|Physics)\s+(\d+)\s+Level\s+2/i', $subject, $m)) {
             $short = ScmSubjectSync::ABBREVIATIONS[mb_strtoupper($m[1])];
-            [$bg, $fg] = self::SCIENCE_TONES[$short];
 
-            return ['code' => "{$short} {$m[2]}", 'bg' => $bg, 'fg' => $fg];
+            return ['code' => "{$short} {$m[2]}", 'name' => "{$m[1]} {$m[2]}", 'group' => 'Science Core'];
         }
         if (stripos($subject, 'Elective:') === 0) {
-            $code = mb_strtoupper(trim(substr($subject, 9)));
-            foreach (ScmSubjectSync::ABBREVIATIONS as $long => $short) {
-                $code = str_replace($long, $short, $code);
-            }
-            [$bg, $fg] = self::ELECTIVE_TONES[crc32($code) % count(self::ELECTIVE_TONES)];
+            $name = trim(substr($subject, 9));
+            $stored = $codes[$subject] ?? null;
+            $code = $stored ? preg_replace(['/^EL-/i', '/-G\d+$/i'], '', $stored) : self::initials($name);
 
-            return ['code' => $code, 'bg' => $bg, 'fg' => $fg];
+            return ['code' => mb_strtoupper($code), 'name' => $name, 'group' => 'Elective'];
         }
 
         return null;
+    }
+
+    /** "Design and Make Technology" → DMT, "Computer Science 5" → CS5 (fallback when the Subjects table has no code). */
+    private static function initials(string $name): string
+    {
+        $name = trim(preg_replace('/\(.*?\)/', '', $name));
+        $words = array_values(array_filter(preg_split('/[\s:]+/', $name)));
+        if (count($words) === 1) {
+            return mb_substr($words[0], 0, 4);
+        }
+        $out = '';
+        foreach ($words as $w) {
+            if (in_array(mb_strtolower($w), ['and', 'of', 'the', 'in', 'for'], true)) {
+                continue;
+            }
+            $out .= ctype_digit($w) ? $w : mb_strtoupper(mb_substr($w, 0, 1));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Give every tag its tint and build the legend. Electives take the palette in code order, so each elective on
+     * the sheet gets its own colour (up to 8) — the legend is what makes the colours readable.
+     *
+     * @return array{0:array,1:list<array{group:string,items:list<array{code:string,name:string,bg:string,fg:string}>}>}
+     */
+    private static function colourTags(array $rows): array
+    {
+        $found = [];
+        foreach ($rows as $r) {
+            foreach ($r['_tags'] ?? [] as $t) {
+                $found[$t['group']][$t['code']] = $t['name'];
+            }
+        }
+        $tones = [];
+        foreach (['Science Core', 'Elective'] as $group) {
+            $codes = array_keys($found[$group] ?? []);
+            sort($codes);
+            foreach ($codes as $i => $code) {
+                $tones[$group][$code] = $group === 'Science Core'
+                    ? self::SCIENCE_TONES[strtok($code, ' ')]
+                    : self::ELECTIVE_TONES[$i % count(self::ELECTIVE_TONES)];
+            }
+        }
+        foreach ($rows as &$r) {
+            foreach ($r['_tags'] ?? [] as $k => $t) {
+                [$bg, $fg] = $tones[$t['group']][$t['code']];
+                $r['_tags'][$k] = ['code' => $t['code'], 'bg' => $bg, 'fg' => $fg];
+            }
+        }
+        unset($r);
+
+        $legend = [];
+        foreach ($tones as $group => $byCode) {
+            $legend[] = ['group' => $group, 'items' => array_map(
+                fn ($code) => ['code' => $code, 'name' => $found[$group][$code], 'bg' => $byCode[$code][0], 'fg' => $byCode[$code][1]],
+                array_keys($byCode),
+            )];
+        }
+
+        return [$rows, $legend];
     }
 
     private static function directorsList(array $doc): array

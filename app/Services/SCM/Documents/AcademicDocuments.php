@@ -2,6 +2,7 @@
 
 namespace App\Services\SCM\Documents;
 
+use App\Models\FacultyLoading\Subject;
 use App\Services\SCM\ScmComputeService;
 use App\Services\SCM\ScmRules;
 
@@ -27,8 +28,21 @@ class AcademicDocuments
             ];
         }
 
+        $names = [];
+        foreach ($rows as $sexRows) {
+            foreach ($sexRows as $r) {
+                foreach ($r['cells'] as $c) {
+                    if (stripos((string) $c['subject'], 'Elective:') === 0) {
+                        $names[$c['subject']] = true;
+                    }
+                }
+            }
+        }
+        $codes = $names ? Subject::whereIn('name', array_keys($names))->orderBy('school_year_id')->pluck('code', 'name')->all() : [];
+
         return [
             'columns' => $columns,
+            'subject_codes' => $codes,
             'units' => array_column($data['subjects'], 'weight', 'label'),
             'smct_labels' => array_values(array_column(array_filter($data['subjects'], fn ($x) => $x['in_smct']), 'label')),
             'males' => $rows['M'], 'females' => $rows['F'],
