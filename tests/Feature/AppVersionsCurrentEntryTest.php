@@ -10,17 +10,17 @@ class AppVersionsCurrentEntryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_current_production_version_is_2_133_193(): void
+    public function test_the_current_production_version_is_2_133_195(): void
     {
         $row = DB::table('app_versions')->where('is_current', true)->first();
 
         $this->assertNotNull($row);
-        $this->assertSame('2.133.193', $row->version);
+        $this->assertSame('2.133.195', $row->version);
 
         $changes = json_decode($row->changes, true);
-        $this->assertCount(3, $changes['features']);
-        $this->assertCount(1, $changes['fixes']);
-        $this->assertCount(0, $changes['improvements']);
+        $this->assertCount(0, $changes['features']);
+        $this->assertCount(0, $changes['fixes']);
+        $this->assertCount(2, $changes['improvements']);
     }
 
     public function test_the_meetings_release_keeps_its_preview_notice(): void
@@ -45,6 +45,6 @@ class AppVersionsCurrentEntryTest extends TestCase
     public function test_composer_json_matches_the_current_version(): void
     {
         $composer = json_decode(file_get_contents(base_path('composer.json')), true);
-        $this->assertSame('2.133.193', $composer['version']);
+        $this->assertSame('2.133.195', $composer['version']);
     }
 }
