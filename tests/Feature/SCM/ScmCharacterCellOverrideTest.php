@@ -190,22 +190,58 @@ class ScmCharacterCellOverrideTest extends TestCase
         ], $o));
     }
 
-    public function test_fill_empty_cells_fills_blank_teacher_columns_and_keeps_what_is_set(): void
+    public function test_fill_empty_cells_never_overrides_a_teacher_who_is_still_rating(): void
     {
         [$s1] = $this->teacher('Math 1', 'E');
-        [$s2] = $this->teacher('English', null);
+        [$draft] = $this->teacher('Science', 'E', complete: false);   // draft sheet with real ratings (ERR-2026-0180)
+        [$none] = $this->teacher('English', null);                     // never started
         $this->setCell($s1, 'NI')->assertOk();
 
-        $this->fillBlank()->assertOk()->assertJson(['ok' => true, 'count' => 7]);
+        $this->fillBlank()->assertOk()->assertJson(['ok' => true, 'count' => 0]);
 
-        $row = $this->row();
-        $this->assertCount(2, $row['traits']['A']['cells'], 'the blank English column was filled on the teacher\'s behalf');
+        $this->assertSame(1, \App\Models\SCM\ScmCharacterCellOverride::count(), 'only the adviser\'s own earlier override exists');
         $this->assertSame('NI', \App\Models\SCM\ScmCharacterCellOverride::where('trait', 'A')->where('rater_id', explode(':', $s1)[1])->value('rating'), 'the adviser\'s earlier override is kept');
-        $this->assertSame('VG', \App\Models\SCM\ScmCharacterCellOverride::where('trait', 'A')->where('rater_id', explode(':', $s2)[1])->value('rating'));
-        $this->assertSame('E', Rating::orderBy('id')->value('trait_a'), "the teachers' own sheets are untouched");
-        $this->assertDatabaseHas('audit_logs', ['action' => 'scm.adjustments.character_fill_blank', 'auditable_id' => $this->packet->id]);
+        $this->assertSame(0, \App\Models\SCM\ScmCharacterCellOverride::whereIn('rater_id', [explode(':', $draft)[1], explode(':', $none)[1]])->count());
+        $this->assertSame(['E', 'E'], Rating::orderBy('id')->pluck('trait_a')->all(), "the teachers' own sheets are untouched");
+    }
 
-        $this->fillBlank()->assertOk()->assertJson(['count' => 0]);
+    public function test_fill_empty_cells_fills_a_completed_teachers_blank_cell_and_keeps_what_is_set(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'E');
+        [$s2] = $this->teacher('English', 'E');
+        // Student B joins after both teachers completed: B's cells in both columns are blank.
+        $b = $this->makeScmStudent('BRAVO', 'Bo', 'M');
+        $this->enrollScm($b);
+        foreach ([$s1, $s2] as $slot) {
+            ClassRecordStudent::create(['class_record_quarter_id' => (int) explode(':', $slot)[0], 'student_id' => $b, 'family_name' => 'B', 'given_name' => 'Bo', 'sequence_number' => 2, 'is_active' => true]);
+        }
+        $crsB = ClassRecordStudent::where('class_record_quarter_id', (int) explode(':', $s1)[0])->where('student_id', $b)->first();
+        Rating::create(['class_record_quarter_id' => $crsB->class_record_quarter_id, 'class_record_student_id' => $crsB->id, 'rater_id' => (int) explode(':', $s1)[1]]
+            + array_fill_keys(['trait_a', 'trait_b', 'trait_c', 'trait_d', 'trait_e', 'trait_f', 'trait_g'], 'E'));   // only Math rated B; English's cell is blank
+        $this->setCell($s1, 'NI')->assertOk();   // ALPHA's cell, adviser override
+
+        $this->fillBlank(['student_ids' => [$b]])->assertOk();
+        $this->assertSame('VG', \App\Models\SCM\ScmCharacterCellOverride::where('student_id', $b)->where('trait', 'A')->where('rater_id', explode(':', $s2)[1])->value('rating'));
+        $this->assertSame('NI', \App\Models\SCM\ScmCharacterCellOverride::where('student_id', $this->a)->where('trait', 'A')->value('rating'));
+        $this->assertSame('E', Rating::orderBy('id')->value('trait_a'));
+        $this->assertSame(0, \App\Models\SCM\ScmCharacterCellOverride::where('student_id', $b)->where('rater_id', explode(':', $s1)[1])->count(), 'rated cells are not overridden');
+        $this->fillBlank(['student_ids' => [$b]])->assertOk()->assertJson(['count' => 0]);
+    }
+
+    public function test_fill_empty_cells_skips_teachers_whose_record_does_not_include_the_student(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'E');
+        // a second class record (e.g. another level's pooled subject) that this student is not on
+        [$other, $otherTeacher] = $this->teacher('English', 'E');
+        $c = $this->makeScmStudent('CHARLIE', 'Ch', 'M');
+        $this->enrollScm($c);
+        $crq = (int) explode(':', $s1)[0];
+        $crs = ClassRecordStudent::create(['class_record_quarter_id' => $crq, 'student_id' => $c, 'family_name' => 'C', 'given_name' => 'Ch', 'sequence_number' => 3, 'is_active' => true]);
+        Rating::create(['class_record_quarter_id' => $crq, 'class_record_student_id' => $crs->id, 'rater_id' => (int) explode(':', $s1)[1]]
+            + array_fill_keys(['trait_a', 'trait_b', 'trait_c', 'trait_d', 'trait_e', 'trait_f', 'trait_g'], 'E'));
+
+        $this->fillBlank(['student_ids' => [$c]])->assertOk()->assertJson(['count' => 0]);
+        $this->assertSame(0, \App\Models\SCM\ScmCharacterCellOverride::where('student_id', $c)->count(), 'CHARLIE is not in the English record, so no VG is written under that teacher');
     }
 
     public function test_fill_empty_cells_with_an_empty_student_list_is_not_an_error(): void

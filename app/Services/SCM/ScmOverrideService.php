@@ -395,8 +395,9 @@ class ScmOverrideService
     /** @return list<string> YYYY-MM from the school year's first quarter start through the packet quarter's end */
     /**
      * "Fill empty cells": every blank Character Rating cell of the given students gets $rating. A trait some subject
-     * teacher has rated is filled per blank teacher column through a cell override (the teacher's sheet is never touched
-     * and existing overrides are kept); a trait no teacher has rated is filled in the adviser's manual grid.
+     * teacher has rated is filled per blank column of teachers who have COMPLETED their sheet, through a cell override
+     * (the teacher's sheet is never touched and existing overrides are kept); teachers still rating are left alone. A
+     * trait no teacher has rated is filled in the adviser's manual grid.
      *
      * @param  list<int>  $studentIds  already checked to be on the section roster
      * @param  bool  $includeTeacherCells  false when the user may edit the manual grid but not override teachers' cells
@@ -405,7 +406,9 @@ class ScmOverrideService
     public function fillBlankCharacterCells(ScmPacket $p, array $studentIds, string $rating, string $reason, int $userId, bool $includeTeacherCells = true): array
     {
         $source = $this->characterSource->forSection($p->section_id, $p->school_year_id, $p->quarter, $studentIds);
-        $slots = array_column($source['board'], 'slot');
+        // Only a teacher whose sheet is Complete can have a genuinely blank cell (e.g. a student added afterwards), and only for a teacher whose record includes that student. A draft or
+        // unstarted sheet is not "blank" — the teacher is still rating, and an override would overwrite what they enter.
+        $slots = array_column(array_filter($source['board'], fn ($b) => $b['status'] === 'complete'), 'slot');
         $now = now();
         $manual = [];
         $teacher = [];
@@ -421,7 +424,9 @@ class ScmOverrideService
 
                     continue;
                 }
-                foreach ($includeTeacherCells ? array_diff($slots, $rated) : [] as $slot) {
+                // only columns of teachers who teach this student (a pooled/leveled record may not include them)
+                $applicable = array_filter($slots, fn ($slot) => isset($source['roster'][$sid][$slot]));
+                foreach ($includeTeacherCells ? array_diff($applicable, $rated) : [] as $slot) {
                     [$crqId, $raterId] = array_map('intval', explode(':', $slot));
                     $teacher[] = ['school_year_id' => $p->school_year_id, 'quarter' => $p->quarter, 'student_id' => $sid, 'trait' => $t['code'],
                         'class_record_quarter_id' => $crqId, 'rater_id' => $raterId, 'rating' => $rating, 'reason' => $reason,
