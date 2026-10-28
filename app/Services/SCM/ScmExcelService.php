@@ -116,7 +116,11 @@ class ScmExcelService
             $block = Coordinate::stringFromColumnIndex(1).$first.':'.Coordinate::stringFromColumnIndex(count($cols)).($row - 1);
             $sheet->getStyle($block)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
-            foreach ($t['notes'] ?? [] as $note) {
+            $notes = $t['notes'] ?? [];
+            foreach ($t['legend'] ?? [] as $g) {
+                $notes[] = $g['group'].': '.implode('; ', array_map(fn ($i) => "{$i['code']} = {$i['name']}", $g['items']));
+            }
+            foreach ($notes as $note) {
                 $this->text($sheet, [1, $row], $note);
                 $sheet->getStyle([1, $row])->getFont()->setItalic(true)->setSize(9);
                 $row++;

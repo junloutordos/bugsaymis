@@ -42,6 +42,14 @@ function fmt(type, v) {
           </tbody>
         </table>
       </div>
+      <div v-if="t.legend?.length" class="space-y-1.5 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+        <div v-for="g in t.legend" :key="g.group" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span class="font-semibold text-slate-600">{{ g.group }}</span>
+          <span v-for="i in g.items" :key="i.code" class="inline-flex items-center gap-1.5">
+            <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none tracking-wide" :style="{ backgroundColor: i.bg, color: i.fg }">{{ i.code }}</span>{{ i.name }}
+          </span>
+        </div>
+      </div>
       <ul v-if="t.notes?.length" class="space-y-0.5 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
         <li v-for="(n, ni) in t.notes" :key="ni">{{ n }}</li>
       </ul>
