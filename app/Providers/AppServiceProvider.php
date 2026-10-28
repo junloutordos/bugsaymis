@@ -195,7 +195,8 @@ class AppServiceProvider extends ServiceProvider
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceLog)
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceDevice)
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskOperator)
-                && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskAccessLog)) {
+                && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskAccessLog)
+                && ! ($model instanceof \App\Models\StudentAuditLog)) {
                 AuditLogger::logModelEvent($model, 'created');
             }
         });
@@ -207,7 +208,8 @@ class AppServiceProvider extends ServiceProvider
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceLog)
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceDevice)
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskOperator)
-                && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskAccessLog)) {
+                && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskAccessLog)
+                && ! ($model instanceof \App\Models\StudentAuditLog)) {
                 AuditLogger::logModelEvent($model, 'updated');
             }
         });
@@ -219,7 +221,8 @@ class AppServiceProvider extends ServiceProvider
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceLog)
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceDevice)
                 && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskOperator)
-                && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskAccessLog)) {
+                && ! ($model instanceof \App\Models\StudentAttendance\StudentAttendanceKioskAccessLog)
+                && ! ($model instanceof \App\Models\StudentAuditLog)) {
                 AuditLogger::logModelEvent($model, 'deleted');
             }
         });
