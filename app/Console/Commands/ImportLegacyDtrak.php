@@ -100,7 +100,7 @@ class ImportLegacyDtrak extends Command
             // Attachment: only a Google Drive link survives; a bare token is the old upload key
             $sender = trim($r->sender);
             $driveId = null;
-            if (preg_match('#drive\.google\.com/file/d/([\w-]+)#', $sender, $m)) {
+            if (preg_match('#^https://drive\.google\.com/file/d/([\w-]+)#', $sender, $m)) {
                 $driveId = $m[1];
                 $driveIds[$r->route_id] = $m[1];
                 $this->stats['drive_links']++;
@@ -171,7 +171,7 @@ class ImportLegacyDtrak extends Command
                         'file_name'      => 'Legacy scan (Google Drive)',
                         'file_path'      => null,
                         'gdrive_file_id' => $driveId,
-                        'gdrive_link'    => $sender,
+                        'gdrive_link'    => "https://drive.google.com/file/d/{$driveId}/view",
                         'kind'           => 'scan',
                         'uploaded_by'    => $records->id,
                         'created_at'     => $createdAt ?? $now,
