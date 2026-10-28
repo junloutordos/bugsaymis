@@ -119,6 +119,34 @@ class StudentAuditLogTest extends TestCase
         $this->assertDatabaseHas('student_audit_logs', ['action' => 'auth.logout', 'actor_type' => 'student', 'pisaysystem_id' => '13-2023-031']);
     }
 
+    public function test_student_audit_rows_are_not_duplicated_into_the_main_audit_log(): void
+    {
+        $this->parent();
+
+        $this->postJson(route('mobile.login'), ['email' => 'maria@example.com', 'password' => 'password123', 'device_name' => 'Pixel 8'])->assertOk();
+
+        $this->assertSame(1, StudentAuditLog::count());
+        $this->assertSame(0, DB::table('audit_logs')->where('auditable_type', StudentAuditLog::class)->count());
+    }
+
+    public function test_models_created_by_a_student_or_parent_are_not_attributed_to_an_employee(): void
+    {
+        $employee = User::factory()->create();
+        $parent = ParentContact::create([
+            'id' => $employee->id, 'name' => 'Maria Santos', 'email' => 'maria@example.com', 'password' => Hash::make('password123'), 'status' => 'active',
+        ]);
+        Sanctum::actingAs($parent);
+
+        \App\Services\AuditLogger::log(['action' => 'probe']);
+
+        $this->assertNull(DB::table('audit_logs')->where('action', 'probe')->value('user_id'));
+
+        $this->actingAs($employee);
+        \App\Services\AuditLogger::log(['action' => 'probe_employee']);
+
+        $this->assertSame($employee->id, (int) DB::table('audit_logs')->where('action', 'probe_employee')->value('user_id'));
+    }
+
     public function test_rows_cannot_be_edited_or_deleted(): void
     {
         $log = StudentAuditLog::create(['actor_type' => 'guest', 'channel' => 'portal', 'category' => 'auth', 'action' => 'auth.login']);
