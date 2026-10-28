@@ -228,6 +228,22 @@ class ScmCharacterCellOverrideTest extends TestCase
         $this->fillBlank(['student_ids' => [$b]])->assertOk()->assertJson(['count' => 0]);
     }
 
+    public function test_fill_empty_cells_skips_teachers_whose_record_does_not_include_the_student(): void
+    {
+        [$s1] = $this->teacher('Math 1', 'E');
+        // a second class record (e.g. another level's pooled subject) that this student is not on
+        [$other, $otherTeacher] = $this->teacher('English', 'E');
+        $c = $this->makeScmStudent('CHARLIE', 'Ch', 'M');
+        $this->enrollScm($c);
+        $crq = (int) explode(':', $s1)[0];
+        $crs = ClassRecordStudent::create(['class_record_quarter_id' => $crq, 'student_id' => $c, 'family_name' => 'C', 'given_name' => 'Ch', 'sequence_number' => 3, 'is_active' => true]);
+        Rating::create(['class_record_quarter_id' => $crq, 'class_record_student_id' => $crs->id, 'rater_id' => (int) explode(':', $s1)[1]]
+            + array_fill_keys(['trait_a', 'trait_b', 'trait_c', 'trait_d', 'trait_e', 'trait_f', 'trait_g'], 'E'));
+
+        $this->fillBlank(['student_ids' => [$c]])->assertOk()->assertJson(['count' => 0]);
+        $this->assertSame(0, \App\Models\SCM\ScmCharacterCellOverride::where('student_id', $c)->count(), 'CHARLIE is not in the English record, so no VG is written under that teacher');
+    }
+
     public function test_fill_empty_cells_with_an_empty_student_list_is_not_an_error(): void
     {
         $this->fillBlank(['student_ids' => []])->assertOk()->assertJson(['count' => 0]);

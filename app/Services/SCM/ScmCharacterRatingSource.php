@@ -26,6 +26,7 @@ class ScmCharacterRatingSource
      *   by: array<int,array<string,list<string>>>,
      *   cells: array<int,array<string,list<array{slot:string,by:string,teacher:?string,override:?array}>>>,
      *   raters: array<int,int>,
+     *   roster: array<int,array<string,true>>  student → slots of the teachers who actually teach them (active on that record),
      *   board: list<array{slot:string,record_id:int,subject:string,rater_id:int,rater:string,status:string,rated:int,total:int}>
      * }
      * `ratings`/`by` are the EFFECTIVE values — the adviser's cell overrides (ScmCharacterCellOverride) already applied;
@@ -34,7 +35,7 @@ class ScmCharacterRatingSource
      */
     public function forSection(int $sectionId, int $schoolYearId, int $quarter, array $studentIds): array
     {
-        $empty = ['ratings' => [], 'by' => [], 'cells' => [], 'raters' => [], 'board' => []];
+        $empty = ['ratings' => [], 'by' => [], 'cells' => [], 'raters' => [], 'board' => [], 'roster' => []];
         if ($studentIds === []) {
             return $empty;
         }
@@ -80,6 +81,9 @@ class ScmCharacterRatingSource
             }
             $total = $rosterByQuarter[$q->id]->count();
             foreach ($record->allTeacherIds() as $raterId) {
+                foreach ($rosterByQuarter[$q->id] as $member) {
+                    $out['roster'][(int) $member->student_id]["{$q->id}:{$raterId}"] = true;   // this teacher's column applies to this student
+                }
                 $mine = $ratingRows->where('class_record_quarter_id', $q->id)->where('rater_id', $raterId);
                 $full = $mine->filter(fn (Rating $r) => ! in_array(null, $r->traitMap(), true))->count();
                 $isComplete = isset($complete["{$q->id}:{$raterId}"]);
