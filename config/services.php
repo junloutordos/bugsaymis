@@ -50,8 +50,12 @@ return [
     'google_drive' => [
         'credentials'  => env('GOOGLE_DRIVE_CREDENTIALS'),
         'folder_id'    => env('GOOGLE_DRIVE_FOLDER_ID'),
-        // DTS documents folder — falls back to the backup folder until a dedicated one is configured
-        'dts_folder_id' => env('GOOGLE_DRIVE_DTS_FOLDER_ID', env('GOOGLE_DRIVE_FOLDER_ID')),
+        // DTS documents: the Records "External Communications" shared drive in production (a Drive ID is
+        // not a secret — access is by membership). Elsewhere it follows the backup folder so dev never
+        // writes into the real Records drive. GOOGLE_DRIVE_DTS_FOLDER_ID overrides both.
+        'dts_folder_id' => env('GOOGLE_DRIVE_DTS_FOLDER_ID', env('APP_ENV') === 'production'
+            ? '0ALkiEWHqgzuqUk9PVA'
+            : env('GOOGLE_DRIVE_FOLDER_ID')),
         // Atlas Sentinel device document backups — same fallback pattern
         'ict_backup_folder_id' => env('GOOGLE_DRIVE_ICT_BACKUP_FOLDER_ID', env('GOOGLE_DRIVE_FOLDER_ID')),
     ],

@@ -7,6 +7,7 @@ use Google\Service\Drive;
 use Google\Service\Drive\DriveFile;
 use Google\Service\Drive\Permission;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Google Drive file upload service — uses a Shared Drive folder.
@@ -70,7 +71,7 @@ class GoogleDriveService
      *
      * @return array{ file_id: string, link: string }
      */
-    public function uploadRaw(string $bytes, string $fileName, string $mimeType, ?string $folderId = null): array
+    public function uploadRaw(string $bytes, string $fileName, string $mimeType, ?string $folderId = null, bool $public = true): array
     {
         $folder = $folderId ?? $this->folderId;
 
@@ -89,16 +90,41 @@ class GoogleDriveService
 
         $fileId = $uploaded->id;
 
-        $this->getDrive()->permissions->create(
-            $fileId,
-            new Permission(['type' => 'anyone', 'role' => 'reader']),
-            ['supportsAllDrives' => true]
-        );
+        if ($public) {
+            $this->getDrive()->permissions->create(
+                $fileId,
+                new Permission(['type' => 'anyone', 'role' => 'reader']),
+                ['supportsAllDrives' => true]
+            );
+        }
 
         return [
             'file_id' => $fileId,
             'link'    => "https://drive.google.com/file/d/{$fileId}/view",
         ];
+    }
+
+    /**
+     * Year/month subfolder (e.g. 2026/10) under a root folder, created on first use.
+     * Folder IDs are cached; if Drive refuses, uploads fall back to the root so a scan is never lost.
+     */
+    public function ensureDatedFolder(?string $rootId, ?\DateTimeInterface $at = null): ?string
+    {
+        if (! $rootId) {
+            return $rootId;
+        }
+        $at ??= now();
+
+        try {
+            $year = Cache::remember("gdrive.folder.{$rootId}.{$at->format('Y')}", now()->addDays(7),
+                fn () => $this->ensureFolder($at->format('Y'), $rootId));
+
+            return Cache::remember("gdrive.folder.{$year}.{$at->format('m')}", now()->addDays(7),
+                fn () => $this->ensureFolder($at->format('m'), $year));
+        } catch (\Throwable $e) {
+            logger()->warning('GoogleDriveService: dated folder unavailable, using root', ['error' => $e->getMessage()]);
+            return $rootId;
+        }
     }
 
     /**

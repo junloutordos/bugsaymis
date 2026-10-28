@@ -30,7 +30,7 @@ class RoutingSlipService
 
     private function folder(): ?string
     {
-        return config('services.google_drive.dts_folder_id');
+        return $this->drive->ensureDatedFolder(config('services.google_drive.dts_folder_id'));
     }
 
     public function latestSlip(Document $document): ?DocumentRoutingSlip
@@ -114,7 +114,7 @@ class RoutingSlipService
 
         $uploaded = [];
         foreach ($decoded as [$bytes, $mime, $name]) {
-            $res        = $this->drive->uploadRaw($bytes, $document->tracking_no . '_slip_' . $name, $mime, $this->folder());
+            $res        = $this->drive->uploadRaw($bytes, $document->tracking_no . '_slip_' . $name, $mime, $this->folder(), public: false);
             $uploaded[] = [$res, $bytes, $mime, $name];
         }
 
@@ -168,7 +168,7 @@ class RoutingSlipService
 
             $merged = $this->mergeToPdf($files, $document->tracking_no);
 
-            $res = $this->drive->uploadRaw($merged, $document->tracking_no . '_routing_packet.pdf', 'application/pdf', $this->folder());
+            $res = $this->drive->uploadRaw($merged, $document->tracking_no . '_routing_packet.pdf', 'application/pdf', $this->folder(), public: false);
 
             $old = $document->attachments()->where('kind', 'packet')->get();
             DocumentAttachment::create([

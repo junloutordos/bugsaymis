@@ -195,9 +195,9 @@ class DocumentTrackingController extends Controller
             : $all->values();
     }
 
-    private function dtsFolder(): string
+    private function dtsFolder(): ?string
     {
-        return config('services.google_drive.dts_folder_id');
+        return $this->drive->ensureDatedFolder(config('services.google_drive.dts_folder_id'));
     }
 
     // ── Index ─────────────────────────────────────────────────────────────────
@@ -526,7 +526,7 @@ class DocumentTrackingController extends Controller
                 $raw      = base64_decode(preg_replace('/^data:[^;]+;base64,/', '', $data['scan_base64']));
                 $fileName = ($data['scan_filename'] ?? $document->tracking_no) . '_scan';
                 $mime     = $data['scan_mime'] ?? 'application/pdf';
-                $result   = $this->drive->uploadRaw($raw, $fileName, $mime, $this->dtsFolder());
+                $result   = $this->drive->uploadRaw($raw, $fileName, $mime, $this->dtsFolder(), public: false);
 
                 DocumentAttachment::create([
                     'document_id'   => $document->id,
