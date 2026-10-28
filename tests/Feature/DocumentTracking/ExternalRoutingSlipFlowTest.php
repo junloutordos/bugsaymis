@@ -23,6 +23,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
         parent::setUp();
 
         $drive = Mockery::mock(GoogleDriveService::class);
+        $drive->shouldReceive('ensureDatedFolder')->andReturnArg(0);
         $drive->shouldReceive('uploadRaw')->andReturnUsing(function () {
             $id = 'gd' . (++$this->driveSeq);
             return ['file_id' => $id, 'link' => "https://drive.example/$id"];
