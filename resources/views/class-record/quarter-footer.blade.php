@@ -32,7 +32,7 @@
                                         'imgHeight' => '15mm',
                                         'imgWidth'  => '34mm',
                                     ])
-                                    <div style="font-weight:bold; text-transform:uppercase;">{{ $t['name'] ?: ' ' }}</div>
+                                    <div style="font-weight:bold;">{{ $t['name'] ?: ' ' }}</div>
                                     <div>{{ $t['position'] }}</div>
                                 </td>
                             @endforeach
@@ -46,7 +46,7 @@
                             'imgHeight' => '15mm',
                             'imgWidth'  => '34mm',
                         ])
-                        <div style="font-weight:bold; text-transform:uppercase;">{{ $s['name'] ?: ' ' }}</div>
+                        <div style="font-weight:bold;">{{ $s['name'] ?: ' ' }}</div>
                         <div>{{ $s['position'] }}</div>
                     @endif
                     @if (! $s['signed'] && ! empty($s['pending']))

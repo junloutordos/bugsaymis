@@ -11,6 +11,7 @@ use App\Models\FacultyLoading\AcademicTerm;
 use App\Models\FacultyLoading\Section;
 use App\Models\User;
 use App\Services\DigitalSignatureService;
+use App\Services\PersonNameFormatter;
 use App\Services\Rbac\DelegationService;
 use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 use Carbon\Carbon;
@@ -46,6 +47,7 @@ class WatReviewService
         private readonly ClassRecordSignoffService $signoff,
         private readonly AdvisoryScheduleScopeService $advisory,
         private readonly WatNotifier $notifier,
+        private readonly PersonNameFormatter $names,
     ) {}
 
     // ── Lookups ───────────────────────────────────────────────────────────────
@@ -570,7 +572,7 @@ class WatReviewService
             }
             $out[$sig->metadata['stage']] = [
                 'uri' => $sig->signer ? $this->signatures->getSignatureDataUri($sig->signer) : null,
-                'name' => $sig->signer?->name,
+                'name' => $sig->signer ? $this->names->formal($sig->signer) : null,
                 'position' => $sig->signer?->position,
                 'signed_at' => $sig->signed_at?->toIso8601String(),
                 'token' => $sig->verification_token,
@@ -579,6 +581,11 @@ class WatReviewService
         }
 
         return $out;
+    }
+
+    private function formalName(?User $user): ?string
+    {
+        return $user ? $this->names->formal($user) : null;
     }
 
     /** Three-step route for the stepper / Inbox drawer (shape of ApprovalTimeline steps). */
@@ -594,15 +601,15 @@ class WatReviewService
 
         return [
             ['key' => 'coordinator', 'label' => 'Consolidated by', 'position' => 'Homeroom Coordinator',
-                'name' => ($r->coordinatorBy ?? $r->coordinatorUser)?->name, 'at' => $r->coordinator_at?->toISOString(),
+                'name' => $this->formalName($r->coordinatorBy ?? $r->coordinatorUser), 'at' => $r->coordinator_at?->toISOString(),
                 'state' => $state(true, $r->coordinator_at, $open),
                 'note' => $r->coordinator_user_id ? null : 'No coordinator assigned', 'verify_token' => $sigs[WatReview::STAGE_COORDINATOR]['token'] ?? null],
             ['key' => 'acidaa', 'label' => 'Reviewed by', 'position' => 'Assistant CID Chief for Academic Affairs',
-                'name' => ($r->acidaaBy ?? $r->acidaaUser)?->name, 'at' => $r->acidaa_at?->toISOString(),
+                'name' => $this->formalName($r->acidaaBy ?? $r->acidaaUser), 'at' => $r->acidaa_at?->toISOString(),
                 'state' => $state($acidaaRequired, $r->acidaa_at, $r->status === WatReview::STATUS_COORDINATOR_REVIEWED),
                 'note' => $acidaaRequired ? null : 'Not required', 'verify_token' => $sigs[WatReview::STAGE_ACIDAA]['token'] ?? null],
             ['key' => 'cid', 'label' => 'Approved by', 'position' => 'Curriculum and Instruction Division Chief',
-                'name' => ($r->cidBy ?? $this->cidChiefFor($r->school_year_id))?->name, 'at' => $r->cid_at?->toISOString(),
+                'name' => $this->formalName($r->cidBy ?? $this->cidChiefFor($r->school_year_id)), 'at' => $r->cid_at?->toISOString(),
                 'state' => $state(true, $r->cid_at, $r->status === WatReview::STATUS_ACIDAA_REVIEWED),
                 'note' => null, 'verify_token' => $sigs[WatReview::STAGE_CID]['token'] ?? null],
         ];
