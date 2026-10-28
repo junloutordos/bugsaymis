@@ -52,7 +52,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
 
     private function logExternal(User $records): Document
     {
-        $type = DocumentType::create(['name' => 'Letter', 'code' => 'LTR', 'lead_time_hours' => 24]);
+        $type = DocumentType::firstOrCreate(['code' => 'LTR'], ['name' => 'Letter', 'lead_time_hours' => 24]);
 
         $this->actingAs($records)->post(route('document-tracking.store'), [
             'origin_type'      => 'external',
@@ -79,6 +79,21 @@ class ExternalRoutingSlipFlowTest extends TestCase
     private function ocdRouting(Document $doc, User $ocd): DocumentRouting
     {
         return $doc->routings()->where('receiver_id', $ocd->id)->where('stage', 'ocd_review')->firstOrFail();
+    }
+
+    public function test_logged_external_documents_get_consecutive_legacy_style_numbers(): void
+    {
+        $records = $this->userWithRole('Records');
+
+        $first  = $this->logExternal($records);
+        $second = $this->logExternal($records);
+
+        $prefix = now('Asia/Manila')->format('Y-m');
+        $this->assertMatchesRegularExpression('/^' . $prefix . '-\d{4}$/', $first->tracking_no);
+        $this->assertSame(
+            (int) substr($first->tracking_no, -4) + 1,
+            (int) substr($second->tracking_no, -4)
+        );
     }
 
     public function test_external_log_routes_to_every_ocd_user_at_ocd_review_stage(): void

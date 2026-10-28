@@ -42,8 +42,12 @@ class Document extends Model
 
     protected static function booted(): void
     {
-        // Auto-generate tracking_no after creation
+        // Internal documents get DOC-YYYY-NNNNN after creation; external ones are numbered up front by DocumentNumberService
         static::created(function (Document $document) {
+            if ($document->tracking_no !== 'TEMP') {
+                return;
+            }
+
             $document->tracking_no = 'DOC-' . now()->year . '-' . str_pad($document->id, 5, '0', STR_PAD_LEFT);
             $document->saveQuietly();
         });
