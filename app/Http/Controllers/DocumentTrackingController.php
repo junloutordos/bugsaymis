@@ -222,7 +222,8 @@ class DocumentTrackingController extends Controller
 
         if ($user->hasRole('Records')) {
             // Records sees all docs they are involved in (including external)
-            return $query->where($inRoute);
+            // …and the imported legacy DTRAK archive, which belongs to the Records office as a whole
+            return $query->where(fn ($q) => $q->where($inRoute)->orWhereNotNull('legacy_route_id'));
         }
 
         // All other roles: internal docs only; external docs accessed via notification link
@@ -695,6 +696,7 @@ class DocumentTrackingController extends Controller
         if (! $isAdmin) {
             $uid       = $user->id;
             $hasAccess = $this->isFilerOrCo($document, $uid)
+                || ($document->legacy_route_id && $user->hasRole('Records'))
                 || $document->routings()->where('sender_id', $uid)->orWhere('receiver_id', $uid)->exists();
             abort_if(! $hasAccess, 403);
         }
