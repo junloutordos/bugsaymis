@@ -697,7 +697,7 @@ class DocumentTrackingController extends Controller
             $uid       = $user->id;
             $hasAccess = $this->isFilerOrCo($document, $uid)
                 || ($document->legacy_route_id && $user->hasRole('Records'))
-                || $document->routings()->where('sender_id', $uid)->orWhere('receiver_id', $uid)->exists();
+                || $document->routings()->where(fn ($r) => $r->where('sender_id', $uid)->orWhere('receiver_id', $uid))->exists();
             abort_if(! $hasAccess, 403);
         }
 
@@ -1465,7 +1465,7 @@ class DocumentTrackingController extends Controller
         if (! $isAdmin) {
             $uid       = $user->id;
             $hasAccess = $this->isFilerOrCo($document, $uid)
-                || $document->routings()->where('sender_id', $uid)->orWhere('receiver_id', $uid)->exists();
+                || $document->routings()->where(fn ($r) => $r->where('sender_id', $uid)->orWhere('receiver_id', $uid))->exists();
             abort_if(! $hasAccess, 403);
         }
 
