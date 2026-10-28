@@ -68,9 +68,8 @@ body {
 .wat-signatory-caption {
   font-size: 7.5pt; color: #334155; margin-bottom: 3mm;
 }
-/* Blank space for the wet signature, with the sign-line as its
-   border-bottom — sits ABOVE the printed name, not under it. */
-.wat-signature-line { height: 11mm; border-bottom: 1px solid #0f172a; }
+/* Blank space for the wet signature; no rule, like the class-record footer. */
+.wat-signature-line { height: 11mm; }
 /* No text-transform: uppercase here — PersonNameFormatter::assemble()
    already uppercases the base name in PHP; forcing it in CSS would also
    uppercase any pre-/post-nominal title, which must keep its original

@@ -30,7 +30,7 @@
     table.sigs td.sigs-lbl { text-align: left; font-size: 7pt; font-weight: bold; color: #1f4e79; text-transform: uppercase; letter-spacing: 0.9pt; border-left: 1.4pt solid #1f4e79; padding: 0.6mm 0 0.6mm 2mm; }
     table.sigs tr.sigs-gap td { height: 4mm; font-size: 1pt; }
     table.sigs td.sigs-line { border-top: 0.6pt solid #0b2545; padding-top: 1.2mm; }
-    .sigs-name { font-weight: bold; font-size: 8.2pt; color: #0b2545; text-transform: uppercase; }
+    .sigs-name { font-weight: bold; font-size: 8.2pt; color: #0b2545; }
     .sigs-role { font-size: 7pt; color: #52657a; margin-top: 0.4mm; }
     .box { border: 0.3pt solid #aebccc; border-left: 1.2pt solid #1f4e79; background-color: #f8fafc; padding: 1.6mm 2.2mm; margin-top: 1.8mm; font-size: 7.5pt; }
     .box b { font-size: 7pt; text-transform: uppercase; color: #0b2545; }
