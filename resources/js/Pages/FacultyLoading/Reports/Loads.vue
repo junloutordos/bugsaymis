@@ -31,7 +31,7 @@
           </AppSelect>
         </div>
         <div class="flex-1 min-w-[180px]">
-          <AppInput v-model="filters.search" label="Search Faculty" placeholder="Name..." @input="debouncedApply" />
+          <SearchInput v-model="filters.search" placeholder="Search faculty name..." @search="applyFilters" />
         </div>
         <template #actions>
           <AppButton v-if="hasActiveFilter" size="sm" variant="secondary" @click="clearFilters">Clear</AppButton>
@@ -163,6 +163,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { ArrowDownTrayIcon, CheckCircleIcon, TableCellsIcon, UserGroupIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   loads:       { type: Array,  default: () => [] },
@@ -198,12 +199,6 @@ function applyFilters() {
     status:  filters.value.status  || undefined,
     search:  filters.value.search  || undefined,
   }, { preserveState: true, replace: true })
-}
-
-let debounceTimer = null
-function debouncedApply() {
-  clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(applyFilters, 400)
 }
 
 function clearFilters() {

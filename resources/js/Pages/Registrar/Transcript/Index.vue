@@ -21,6 +21,7 @@ import {
   CheckCircleIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   rows: Array,
@@ -195,16 +196,7 @@ const GRADE_LABELS = { 7:'Grade 7',8:'Grade 8',9:'Grade 9',10:'Grade 10',11:'Gra
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="relative w-full sm:w-72">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            v-model="searchQ"
-            @keyup.enter="applyFilters"
-            type="text"
-            placeholder="Search by name or PISAY ID…"
-            class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
+        <SearchInput v-model="searchQ" placeholder="Search by name or PISAY ID…" @search="applyFilters" />
 
         <select
           v-model="gradeFilter"

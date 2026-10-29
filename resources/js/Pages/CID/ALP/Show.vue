@@ -19,6 +19,7 @@ import ControlledFormEditor from './Partials/ControlledFormEditor.vue'
 import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const { showError } = useErrorHandler()
 
@@ -252,7 +253,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         <div class="space-y-5">
         <AppCard v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" title="Add enrolled scholars" subtitle="Search the current school-year enrollment by name or PSHS ID.">
           <div class="flex gap-2">
-            <AppInput v-model="search" placeholder="Search name or PSHS ID" class="min-w-0 flex-1" @keyup.enter="findStudents" />
+            <SearchInput v-model="search" placeholder="Search name or PSHS ID" @search="findStudents" />
             <AppButton :loading="searching" aria-label="Search scholars" @click="findStudents"><MagnifyingGlassIcon class="h-5 w-5" /></AppButton>
           </div>
           <div v-if="searchResults.length" class="mt-3 max-h-56 overflow-auto rounded-xl ring-1 ring-slate-200/70">

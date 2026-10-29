@@ -9,6 +9,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { ArrowDownTrayIcon, ArchiveBoxArrowDownIcon, ArrowUturnLeftIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({ view: String, q: String, records: Object, counts: Object })
 
@@ -63,11 +64,7 @@ const exportUrl = computed(() => route('library.records.export', { view: props.v
           <button role="tab" :aria-selected="view === 'closed'" class="rounded-md px-3 py-1.5 font-medium" :class="view === 'closed' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'" @click="go('closed')">Ready to archive <span class="ml-1 text-xs text-slate-400">{{ counts.closed }}</span></button>
           <button role="tab" :aria-selected="view === 'archived'" class="rounded-md px-3 py-1.5 font-medium" :class="view === 'archived' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'" @click="go('archived')">Archived <span class="ml-1 text-xs text-slate-400">{{ counts.archived }}</span></button>
         </div>
-        <div class="relative w-full sm:w-72">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input v-model="q" type="text" placeholder="Search by accession #, title, call #" @keydown.enter="go()"
-                 class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+        <SearchInput v-model="q" placeholder="Search by accession #, title, call #" @search="go()" />
       </div>
 
       <div class="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">

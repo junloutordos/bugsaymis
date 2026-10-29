@@ -8,6 +8,7 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import SlideOver from '@/Components/Access/SlideOver.vue'
 import RoleAccessPicker from '@/Components/Access/RoleAccessPicker.vue'
 import { MagnifyingGlassIcon, UserCircleIcon, ShieldExclamationIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({ initialNoRole: { type: Boolean, default: false } })
 const emit = defineEmits(['changed'])
@@ -20,7 +21,6 @@ const search = ref('')
 const roleFilter = ref('')
 const noRole = ref(props.initialNoRole)
 const statusFilter = ref('active')
-let timer = null
 
 const panel = ref(false)
 const target = ref(null)
@@ -56,7 +56,6 @@ async function load(page = 1) {
 }
 
 watch([roleFilter, noRole, statusFilter], () => load(1))
-watch(search, () => { clearTimeout(timer); timer = setTimeout(() => load(1), 300) })
 
 function openUser(u) {
   target.value = u
@@ -114,10 +113,7 @@ onMounted(async () => { await loadRoles(); await load() })
   <div class="space-y-4">
     <!-- Filters -->
     <div class="flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
-      <div class="relative min-w-[14rem] flex-1">
-        <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <input v-model="search" type="search" placeholder="Search name, email or position…" class="app-input pl-9" aria-label="Search users" />
-      </div>
+      <SearchInput v-model="search" placeholder="Search name, email or position…" aria-label="Search users" @search="load(1)" />
       <select v-model="roleFilter" class="app-input w-auto" aria-label="Filter by role">
         <option value="">All roles</option>
         <option v-for="r in roles" :key="r.id" :value="r.name">{{ r.name }}</option>

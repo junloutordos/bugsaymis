@@ -70,8 +70,7 @@
           <option value="medium">Medium</option>
           <option value="low">Low</option>
         </select>
-        <input v-model="filters.search" type="search" placeholder="Search reports…" @keyup.enter="applyFilters"
-          class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 w-52 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+        <SearchInput v-model="filters.search" placeholder="Search reports…" @search="applyFilters" />
 
         <template #actions>
           <AppButton size="sm" @click="applyFilters">Filter</AppButton>
@@ -208,6 +207,7 @@
 </template>
 
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { computed, reactive, ref } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'

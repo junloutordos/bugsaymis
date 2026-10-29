@@ -13,6 +13,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   programs: { type: Object, required: true },
@@ -48,7 +49,6 @@ const applyFilters = (immediate = true) => {
   else debounceTimer = setTimeout(go, 400)
 }
 
-watch(search, () => applyFilters(false))
 watch([type, status, year], () => applyFilters(true))
 
 const goToPage = (p) => {
@@ -184,11 +184,7 @@ const yearOptions = computed(() => {
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="relative w-56">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input v-model="search" type="text" placeholder="Search title / provider..."
-            class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+        <SearchInput v-model="search" placeholder="Search title / provider..." :loading="isLoading" @search="applyFilters(true)" />
         <select v-model="type"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option value="">All Types</option>

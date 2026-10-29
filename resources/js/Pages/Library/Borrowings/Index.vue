@@ -14,24 +14,7 @@
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="relative w-full sm:w-72">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            v-model="q"
-            type="text"
-            placeholder="Search by accession #, title, call #, borrower..."
-            class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400"
-          />
-          <AppIconButton
-            v-if="q"
-            label="Clear search"
-            size="sm"
-            class="absolute right-1 top-1/2 -translate-y-1/2"
-            @click="clearSearch"
-          >
-            <XMarkIcon class="h-4 w-4" />
-          </AppIconButton>
-        </div>
+        <SearchInput v-model="q" placeholder="Search by accession #, title, call #, borrower..." @search="doSearch" />
       </AppFilterBar>
 
       <!-- Table -->
@@ -266,6 +249,7 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import { CheckCircleIcon, PencilSquareIcon, PlusIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 import { useSubmit } from '@/Composables/useSubmit'
 import { confirmAction } from '@/Composables/useConfirm.js'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const page = usePage()
 const borrowings = page.props.borrowings || { data: [], current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null }
@@ -292,19 +276,8 @@ const collectionRef = ref(null)
 const borrowerRef = ref(null)
 const employeesRef = ref(null)
 const q = ref(page.props.q || '')
-let qTimeout = null
-
-watch(q, (val) => {
-  if (qTimeout) clearTimeout(qTimeout)
-  qTimeout = setTimeout(() => {
-    router.get(route('library.borrowings.index'), { q: val }, { replace: true, preserveState: false })
-  }, 400)
-})
-
-function clearSearch() {
-  q.value = ''
-  if (qTimeout) { clearTimeout(qTimeout); qTimeout = null }
-  router.get(route('library.borrowings.index'), { q: '' }, { replace: true, preserveState: false })
+function doSearch() {
+  router.get(route('library.borrowings.index'), { q: q.value }, { replace: true, preserveState: false })
 }
 
 async function openCreate(){

@@ -15,6 +15,7 @@ import { confirmAction } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
 import { TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const { showError } = useErrorHandler()
 
@@ -55,7 +56,6 @@ const applyFilters = (immediate = true) => {
   else debounceTimer = setTimeout(go, 400)
 }
 
-watch(search, () => applyFilters(false))
 watch([typeId, status], () => applyFilters(true))
 
 const goToPage = (p) => {
@@ -346,11 +346,7 @@ const regenerateArtCard = (item) => {
 
       <!-- Filter bar -->
       <AppFilterBar>
-        <div class="relative flex-1 min-w-[180px] sm:max-w-xs">
-          <input v-model="search" type="text" placeholder="Search position…"
-                 class="app-input placeholder-slate-400" />
-          <span v-if="isLoading" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">…</span>
-        </div>
+        <SearchInput v-model="search" placeholder="Search position…" :loading="isLoading" @search="applyFilters(true)" />
         <select v-model="typeId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">All Types</option>
           <option v-for="t in recruitmentTypes" :key="t.id" :value="t.id">{{ t.name }}</option>

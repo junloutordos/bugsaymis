@@ -17,6 +17,7 @@ import AppInput from '@/Components/AppInput.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({ consultations: Object, physicianSchedules: Array });
 const page = usePage();
@@ -424,16 +425,9 @@ const currentPage = computed(() => pager.value?.current_page ?? null);
 const lastPage = computed(() => pager.value?.last_page ?? null);
 
 const searchQuery = ref(page.props.q ?? '');
-let searchTimer = null;
 const doSearch = (val) => {
   router.get(route('consultations.index'), { q: val }, { replace: true, preserveState: false });
 };
-watch(searchQuery, (val) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    doSearch(val);
-  }, 300);
-});
 
 onMounted(() => {
   // noop; keeps parity with other pages if needed
@@ -458,7 +452,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
       </AppPageHeader>
 
       <AppFilterBar>
-        <AppInput v-model="searchQuery" @keydown.enter.prevent="doSearch(searchQuery)" type="text" placeholder="Search by name or Pisay ID" class="w-full sm:w-72" />
+        <SearchInput v-model="searchQuery" placeholder="Search by name or Pisay ID" @search="doSearch(searchQuery)" />
       </AppFilterBar>
 
       <!-- Appointment Modal (copy of kiosk fields, simplified) -->

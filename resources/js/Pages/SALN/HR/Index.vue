@@ -19,9 +19,7 @@
 
       <!-- Filters -->
       <AppFilterBar>
-        <input v-model="filters.search" type="text" placeholder="Search employee…"
-          @input="applyFilters"
-          class="app-input sm:w-72" />
+        <SearchInput v-model="filters.search" placeholder="Search employee…" @search="applyFilters" />
         <select v-model="filters.year" @change="applyFilters"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option value="">All Years</option>
@@ -160,6 +158,7 @@
 </template>
 
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { ref, reactive } from 'vue'
 import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -190,12 +189,8 @@ const filters = reactive({
 
 const yearOptions = Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i)
 
-let debounceTimer = null
 function applyFilters() {
-  clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => {
-    router.get(route('saln.hr.index'), filters, { preserveState: true, replace: true })
-  }, 400)
+  router.get(route('saln.hr.index'), filters, { preserveState: true, replace: true })
 }
 
 const showFile = ref(null)

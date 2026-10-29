@@ -11,6 +11,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import Swal from 'sweetalert2'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const { showError } = useErrorHandler()
 
@@ -50,7 +51,6 @@ const applyFilters = (immediate = true) => {
   else debounceTimer = setTimeout(go, 400)
 }
 
-watch(search, () => applyFilters(false))
 watch([stage, typeId], () => applyFilters(true))
 
 const goToPage = (p) => {
@@ -131,11 +131,7 @@ const terminalStages = ['rejected', 'withdrawn', 'placement']
 
       <!-- Filter bar -->
       <AppFilterBar>
-        <div class="relative flex-1 min-w-[180px] sm:max-w-xs">
-          <input v-model="search" type="text" placeholder="Search applicant name…"
-                 class="app-input placeholder-slate-400" />
-          <span v-if="isLoading" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">…</span>
-        </div>
+        <SearchInput v-model="search" placeholder="Search applicant name…" :loading="isLoading" @search="applyFilters(true)" />
         <select v-model="stage" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">All Stages</option>
           <option v-for="s in stages" :key="s" :value="s" class="capitalize">{{ s }}</option>

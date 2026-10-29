@@ -1,4 +1,5 @@
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { computed, reactive, ref, watch, onBeforeUnmount } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -39,7 +40,6 @@ const url = () => route('hr.leave-credits.ledger', props.employee.id)
 // ── Filters ──────────────────────────────────────────────────────────────────
 const f = reactive({ ...props.filters, year: props.year })
 const loading = ref(false)
-const searchEl = ref(null)
 const activeTab = ref('transactions')
 
 const visit = (extra = {}) => {
@@ -65,18 +65,10 @@ const resetFilters = () => {
   visit()
 }
 
-let searchTimer = null
-watch(() => f.q, (value) => {
-  if (value === props.filters.q) return
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => { if (f.q !== props.filters.q) apply() }, 350)
-})
-const applyNow = () => { clearTimeout(searchTimer); apply() }
-onBeforeUnmount(() => clearTimeout(searchTimer))
+const applyNow = () => apply()
 
 watch(() => props.filters, (server) => {
-  const typing = document.activeElement === searchEl.value
-  Object.assign(f, server, typing ? { q: f.q } : {})
+  Object.assign(f, server)
 }, { deep: true })
 
 // Tapping a balance card narrows the ledger to that leave type.
@@ -228,11 +220,7 @@ const subtitle = computed(() => [props.employee?.badge_id, props.employee?.posit
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div class="lg:col-span-2">
               <label class="mb-1 block text-xs font-medium text-slate-600" for="ledger-search">Search remarks</label>
-              <div class="relative">
-                <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input id="ledger-search" ref="searchEl" v-model="f.q" type="search" autocomplete="off" placeholder="e.g. monthly accrual, sick…"
-                       class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
-              </div>
+              <SearchInput id="ledger-search" v-model="f.q" class="sm:!max-w-none" placeholder="e.g. monthly accrual, sick…" @search="apply" />
             </div>
             <AppSelect v-model="f.leave_type_id" label="Leave type" placeholder="All leave types">
               <option v-for="lt in leaveTypes" :key="lt.id" :value="lt.id">{{ lt.code }} — {{ lt.name }}</option>

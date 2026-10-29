@@ -4,6 +4,7 @@ import { Head, useForm, router, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, PencilIcon, TrashIcon, MagnifyingGlassIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   equipment: Array, labRooms: Array, endUsers: Array, statuses: Array, frequencies: Array, filters: Object,
@@ -54,10 +55,7 @@ function remove(e) {
   <AdminLayout title="Equipment Registry">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2">
-        <div class="relative">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input v-model="search" @keyup.enter="applyFilters" placeholder="Search property no / description…" class="w-72 rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm focus:ring-2 focus:ring-indigo-500" />
-        </div>
+        <SearchInput v-model="search" placeholder="Search property no / description…" @search="applyFilters" />
         <select v-model="statusFilter" @change="applyFilters" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
           <option value="">All statuses</option>
           <option v-for="s in statuses" :key="s" :value="s">{{ statusLabels[s] }}</option>

@@ -106,13 +106,7 @@
       <AppFilterBar>
         <div class="flex-1 min-w-[160px]">
           <label class="app-label">Search Device ID</label>
-          <input
-            v-model="filters.search"
-            type="text"
-            placeholder="Search…"
-            class="app-input"
-            @change="applyFilters"
-          />
+          <SearchInput v-model="filters.search" placeholder="Search…" @search="applyFilters" />
         </div>
         <div>
           <label class="app-label">Status</label>
@@ -241,6 +235,7 @@
 </template>
 
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'

@@ -4,6 +4,7 @@ import axios from 'axios'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { ClockIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const rows = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
@@ -11,7 +12,6 @@ const loading = ref(true)
 const q = ref('')
 const action = ref('')
 const open = ref(new Set())
-let timer = null
 
 const ACTIONS = {
   'rbac.roles_changed': { label: 'User roles', tone: 'indigo' },
@@ -37,7 +37,6 @@ async function load(page = 1) {
 }
 
 watch(action, () => load(1))
-watch(q, () => { clearTimeout(timer); timer = setTimeout(() => load(1), 300) })
 
 function summary(r) {
   const n = r.new ?? {}
@@ -68,10 +67,7 @@ onMounted(() => load())
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
-      <div class="relative min-w-[14rem] flex-1">
-        <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <input v-model="q" type="search" placeholder="Search who, whom or what…" class="app-input pl-9" aria-label="Search audit log" />
-      </div>
+      <SearchInput v-model="q" placeholder="Search who, whom or what…" aria-label="Search audit log" @search="load(1)" />
       <select v-model="action" class="app-input w-auto" aria-label="Filter by event type">
         <option value="">All events</option>
         <option v-for="(a, key) in ACTIONS" :key="key" :value="key">{{ a.label }}</option>

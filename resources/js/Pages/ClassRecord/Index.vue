@@ -48,8 +48,7 @@
 
       <!-- Search -->
       <AppFilterBar>
-        <input v-model="searchQuery" type="text" data-help="cr-search" placeholder="Search by subject, section, teacher, or school year…" @input="onSearchInput"
-          class="app-input sm:w-80 placeholder-slate-400" />
+        <SearchInput v-model="searchQuery" data-help="cr-search" class="sm:!max-w-md" placeholder="Search by subject, section, teacher, or school year…" @search="applyFilters()" />
         <select v-model="gradeFilter" @change="onGradeChange" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option value="">All grade levels</option>
           <option v-for="g in filterOptions.grades" :key="g" :value="String(g)">Grade {{ g }}</option>
@@ -562,6 +561,7 @@ import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
 import { PlusIcon, ArrowRightIcon, Cog6ToothIcon, TrashIcon, ArrowUturnLeftIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const { showError } = useErrorHandler()
 
@@ -625,12 +625,6 @@ function onGradeChange() {
   applyFilters()
 }
 
-let searchTimer = null
-function onSearchInput() {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => applyFilters(), 300)
-}
-onBeforeUnmount(() => clearTimeout(searchTimer))
 
 function goToPage(page) {
   applyFilters(Number(page) || 1)

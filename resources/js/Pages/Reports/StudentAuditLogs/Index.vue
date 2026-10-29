@@ -11,6 +11,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import SlideOver from '@/Components/Access/SlideOver.vue'
 import { ArrowDownTrayIcon, ChevronRightIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   entries: { type: Array, default: () => [] },
@@ -40,10 +41,7 @@ const params = () => {
 
 const apply = () => router.get(route('reports.student_audit_logs'), params(), { preserveState: true, preserveScroll: true, replace: true })
 
-let timer = null
-watch(() => f.q, () => { clearTimeout(timer); timer = setTimeout(apply, 400) })
 watch(() => [f.actor_type, f.channel, f.category, f.outcome, f.from, f.to, f.sort, f.per_page], apply)
-onBeforeUnmount(() => clearTimeout(timer))
 
 const isFiltered = computed(() => f.q || f.actor_type || f.channel || f.category || f.outcome || f.from || f.to)
 const clearAll = () => Object.assign(f, { q: '', actor_type: '', channel: '', category: '', outcome: '', from: '', to: '' })
@@ -88,7 +86,8 @@ const detailRows = (e) => Object.entries(e.details || {}).map(([k, v]) => ({
 
     <AppFilterBar :result-label="pagination.total !== undefined ? `${count(pagination.total)} entries` : null">
       <div class="min-w-[220px] flex-1">
-        <AppInput v-model="f.q" label="Search" type="text" placeholder="Name, email, PISAY ID, action, IP…" />
+        <span class="mb-1.5 block text-xs font-medium text-slate-600">Search</span>
+        <SearchInput v-model="f.q" class="sm:!max-w-none" placeholder="Name, email, PISAY ID, action, IP…" @search="apply" />
       </div>
       <AppSelect v-model="f.actor_type" label="Who" placeholder="Anyone" class="w-36">
         <option value="student">Student</option>

@@ -13,6 +13,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, MagnifyingGlassIcon, CheckIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   needs:     { type: Object, required: true },
@@ -53,7 +54,6 @@ const applyFilters = (immediate = true) => {
   else debounceTimer = setTimeout(go, 400)
 }
 
-watch(search, () => applyFilters(false))
 watch([employeeId, year, priority, status, source], () => applyFilters(true))
 
 const goToPage = (p) => {
@@ -211,11 +211,7 @@ const deleteNeed = async (n) => {
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="relative w-52">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input v-model="search" type="text" placeholder="Search competency / training…"
-            class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+        <SearchInput v-model="search" placeholder="Search competency / training…" :loading="isLoading" @search="applyFilters(true)" />
         <select v-model="employeeId"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[160px]">
           <option value="">All Employees</option>
