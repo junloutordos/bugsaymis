@@ -34,6 +34,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
         });
         $drive->shouldReceive('download')->andReturn(['content' => $this->pngBytes(), 'mimeType' => 'image/png']);
         $drive->shouldReceive('delete')->andReturnNull();
+        $drive->shouldReceive('shareWithUser')->andReturnNull();
         $this->app->instance(GoogleDriveService::class, $drive);
     }
 

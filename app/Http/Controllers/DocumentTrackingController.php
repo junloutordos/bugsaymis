@@ -21,6 +21,8 @@ use App\Services\DocumentTracking\ApprovalFlowService;
 use App\Services\DocumentTracking\ApprovalRoutingService;
 use App\Services\DocumentNumberService;
 use App\Services\GoogleDriveService;
+use App\Services\DocumentTracking\DocumentDriveAccess;
+use App\Jobs\GrantDocumentDriveAccess;
 use App\Services\Planning\CalendarProposalService;
 use App\Services\DocumentTracking\RoutingSlipService;
 use App\Services\NotificationService;
@@ -33,7 +35,7 @@ use Inertia\Inertia;
 
 class DocumentTrackingController extends Controller
 {
-    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar, private ApprovalRoutingService $approval, private ApprovalFlowService $flow) {}
+    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar, private ApprovalRoutingService $approval, private ApprovalFlowService $flow, private DocumentDriveAccess $driveAccess) {}
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -139,7 +141,15 @@ class DocumentTrackingController extends Controller
     /** The filer (main proponent) or one of the document's co-proponents. */
     private function isFilerOrCo(Document $doc, int $uid): bool
     {
-        return $doc->created_by === $uid || $doc->coProponents()->where('users.id', $uid)->exists();
+        return $this->driveAccess->isFilerOrCo($doc, $uid);
+    }
+
+    /** Queues the Drive reader grant for a routed user (external documents only; internal ones have no Drive files). */
+    private function grantDriveAccess(Document $doc, ?int $userId): void
+    {
+        if ($userId && $doc->origin_type === 'external') {
+            try { GrantDocumentDriveAccess::dispatch($doc->id, $userId); } catch (\Throwable $e) { report($e); }
+        }
     }
 
     private function canCompleteAndFile(Document $document, User $user): bool
@@ -173,30 +183,14 @@ class DocumentTrackingController extends Controller
             ->exists();
     }
 
-    /**
-     * A person who only holds a "recipient" step (and is not the creator / admin / OCD / Records)
-     * receives the merged Routing Packet instead of the individual source scans.
-     */
     private function restrictedToPacket(Document $doc, ?User $user): bool
     {
-        if (! $user || $this->isFilerOrCo($doc, $user->id)
-            || $user->hasPermission('documents.approve')
-            || $user->hasAnyRole(['OCD', 'Records', 'Administrator'])) {
-            return false;
-        }
-        $mine = $doc->routings()->where('receiver_id', $user->id)->pluck('stage');
-        if ($mine->isEmpty() || $mine->contains(fn($st) => $st !== 'recipient')) {
-            return false;
-        }
-        return $doc->attachments()->where('kind', 'packet')->exists();
+        return $this->driveAccess->restrictedToPacket($doc, $user);
     }
 
     private function visibleAttachments(Document $doc, ?User $user)
     {
-        $all = $doc->attachments;
-        return $this->restrictedToPacket($doc, $user)
-            ? $all->where('kind', 'packet')->values()
-            : $all->values();
+        return $this->driveAccess->visibleAttachments($doc, $user);
     }
 
     private function dtsFolder(): ?string
@@ -1119,6 +1113,7 @@ class DocumentTrackingController extends Controller
             'overall_status'    => 'Returned',
         ]);
 
+        $this->grantDriveAccess($doc, (int) $targetId);
         $newRouting->load(['sender', 'receiver', 'document']);
         $target = User::find($targetId);
         if ($target) {
@@ -1153,6 +1148,7 @@ class DocumentTrackingController extends Controller
         ]);
 
         $doc->update(['current_holder_id' => $data['forward_to']]);
+        $this->grantDriveAccess($doc, (int) $data['forward_to']);
 
         $newRouting->load(['document.documentType', 'sender', 'receiver']);
         if ($newRouting->receiver) {
@@ -1259,9 +1255,10 @@ class DocumentTrackingController extends Controller
         }
 
         foreach ($created as $new) {
+            $this->grantDriveAccess($doc, $new->receiver_id);
             $new->load(['sender', 'receiver']);
             if ($new->receiver) {
-                $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentDispatchedMail($doc, $new->receiver->name, $user->name)));
+                $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentDispatchedMail($doc, $new->receiver->name, $user->name, recipientId: $new->receiver_id)));
                 $this->notify($new->receiver, 'Document Tracking', $doc->tracking_no, 'Document forwarded to you', route('document-tracking.show', $doc->id));
             }
         }
@@ -1598,6 +1595,7 @@ class DocumentTrackingController extends Controller
         ]);
 
         $doc->update(['current_holder_id' => $data['receiver_id']]);
+        $this->grantDriveAccess($doc, (int) $data['receiver_id']);
 
         $newRouting->load(['document.documentType', 'sender', 'receiver']);
         if ($newRouting->receiver) {

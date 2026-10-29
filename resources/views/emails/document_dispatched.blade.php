@@ -46,6 +46,12 @@
     @endif
 @else
 <p style="font-size:13px;color:#64748b;margin-top:12px;">Log in to Atlas to view the document, record your action, and mark it complete.</p>
+@if($driveFiles->isNotEmpty())
+<p style="font-size:13px;color:#64748b;margin-top:12px;">You can also open the file in Google Drive with your official @crc.pshs.edu.ph account:</p>
+@foreach($driveFiles as $f)
+<p style="font-size:13px;margin:4px 0;"><a href="{{ $f->gdrive_link }}">{{ $f->file_name }}</a></p>
+@endforeach
+@endif
 @endif
 @endsection
 @section('actions')
