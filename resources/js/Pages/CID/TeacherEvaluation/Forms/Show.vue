@@ -4,7 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { TrashIcon, PlusIcon } from '@heroicons/vue/24/outline'
-import { confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ form: Object, sections: Array })
 const editable = computed(() => props.form.status === 'draft')
@@ -23,7 +23,7 @@ const addItem = (s) => call(async () => {
   await axios.post(route('cid.teacher-evaluation-forms.item.add', [props.form.id, s.id]), { text: adding.value[s.id] })
   adding.value[s.id] = ''
 })
-const publish = () => call(() => axios.post(route('cid.teacher-evaluation-forms.publish', props.form.id)))
+const publish = async () => (await confirmAction({ title: 'Publish this form?', text: 'Once published, the form can no longer be edited.', confirmText: 'Publish' })) && call(() => axios.post(route('cid.teacher-evaluation-forms.publish', props.form.id)))
 </script>
 
 <template>

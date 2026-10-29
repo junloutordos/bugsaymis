@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   myNominations: { type: Array, default: () => [] },
@@ -15,7 +16,8 @@ function fmtDate(d) {
   return d ? new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
 }
 
-function approve(substitution) {
+async function approve(substitution) {
+  if (!(await confirmAction({ title: 'Approve this nomination?', text: 'The substitute will be notified.', confirmText: 'Approve' }))) return
   router.post(route('hr.substitutions.approve', substitution.id), {}, { preserveScroll: true })
 }
 

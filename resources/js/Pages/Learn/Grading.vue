@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ assignment: Object, roster: Array })
 
@@ -80,7 +81,8 @@ function linkAssessment() {
   }, { preserveScroll: true })
 }
 
-function pushToClassRecord() {
+async function pushToClassRecord() {
+  if (!(await confirmAction({ title: 'Push grades to the class record?', text: 'Scores from this assignment will be written to the linked class record assessment.', confirmText: 'Push grades' }))) return
   router.post(route('learn.assignments.push', props.assignment.id), {}, { preserveScroll: true })
 }
 </script>

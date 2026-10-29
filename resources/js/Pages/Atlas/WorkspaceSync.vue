@@ -8,6 +8,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { ArrowPathIcon, CheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   proposals: Object,
@@ -33,7 +34,8 @@ function runScan() {
   })
 }
 
-function approve(proposal) {
+async function approve(proposal) {
+  if (!(await confirmAction({ title: 'Approve this proposal?', text: 'The proposed workspace change will be applied.', confirmText: 'Approve' }))) return
   actingId.value = proposal.id
   router.post(route('atlas.workspace-sync.approve', proposal.id), {}, {
     preserveScroll: true,

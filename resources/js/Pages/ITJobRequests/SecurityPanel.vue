@@ -5,6 +5,7 @@ import Swal from "sweetalert2"
 import { ShieldExclamationIcon, ShieldCheckIcon } from "@heroicons/vue/24/outline"
 import AppBadge from "@/Components/AppBadge.vue"
 import AppButton from "@/Components/AppButton.vue"
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ equipmentId: { type: Number, required: true } })
 
@@ -41,6 +42,7 @@ async function releaseNow() {
 }
 
 async function confirmIncident(incidentId) {
+  if (!(await confirmAction({ title: 'Confirm this incident?', text: 'It will be recorded as a confirmed security incident.', confirmText: 'Confirm', icon: 'warning' }))) return
   await axios.post(`/ict-equipments/${props.equipmentId}/security-incidents/${incidentId}/confirm`)
   await load()
 }

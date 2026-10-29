@@ -6,13 +6,15 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { CheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ requests: Array })
 
 const rejecting = ref(null)
 const rejectNotes = ref('')
 
-function approve(req) {
+async function approve(req) {
+  if (!(await confirmAction({ title: 'Approve this change request?', text: 'The student record will be updated with the requested changes.', confirmText: 'Approve' }))) return
   router.post(route('students.change-requests.approve', req.id), {}, { preserveScroll: true })
 }
 

@@ -20,7 +20,7 @@ import {
   TrashIcon,
   XCircleIcon,
 } from '@heroicons/vue/24/outline'
-import { confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   travel: Object,
@@ -150,19 +150,19 @@ const saveItinerary = () => {
   itineraryForm.post(route('travel.itinerary.save', props.travel.id), { preserveScroll: true })
 }
 const saveLinks = () => linksForm.post(route('travel.links.save', props.travel.id), { preserveScroll: true })
-const submitTravel = () => router.post(route('travel.submit', props.travel.id), {}, { preserveScroll: true })
-const approveDivision = () => router.post(route('travel.division-approve', props.travel.id), {}, { preserveScroll: true })
-const reviewFad = () => router.post(route('travel.fad-review', props.travel.id), {}, { preserveScroll: true })
-const approveOcd = () => router.post(route('travel.ocd-approve', props.travel.id), {}, { preserveScroll: true })
+const submitTravel = async () => (await confirmAction({ title: 'Submit this travel request?', text: 'It will be sent for approval.', confirmText: 'Submit' })) && router.post(route('travel.submit', props.travel.id), {}, { preserveScroll: true })
+const approveDivision = async () => (await confirmAction({ title: 'Approve this travel request?', text: 'It will move to the next reviewer.', confirmText: 'Approve' })) && router.post(route('travel.division-approve', props.travel.id), {}, { preserveScroll: true })
+const reviewFad = async () => (await confirmAction({ title: 'Mark as reviewed?', text: 'It will move to the next reviewer.', confirmText: 'Mark reviewed' })) && router.post(route('travel.fad-review', props.travel.id), {}, { preserveScroll: true })
+const approveOcd = async () => (await confirmAction({ title: 'Approve this travel request?', text: 'This is the final approval.', confirmText: 'Approve' })) && router.post(route('travel.ocd-approve', props.travel.id), {}, { preserveScroll: true })
 const returnTravel = () => returnForm.post(route('travel.return', props.travel.id), { preserveScroll: true, onSuccess: () => { returnForm.reset() } })
-const completeTravel = () => router.post(route('travel.complete', props.travel.id), {}, { preserveScroll: true })
+const completeTravel = async () => (await confirmAction({ title: 'Mark travel as completed?', text: 'The request will be closed.', confirmText: 'Complete' })) && router.post(route('travel.complete', props.travel.id), {}, { preserveScroll: true })
 const liquidateTravel = () => liquidationForm.post(route('travel.liquidate', props.travel.id), { preserveScroll: true })
 
 const saveFlight = (submit = false) => {
   flightForm.submit = submit
   flightForm.post(route('travel.flight-authority.save', props.travel.id), { preserveScroll: true })
 }
-const approveFlight = () => router.post(route('travel.flight-authority.approve', props.travel.id), {}, { preserveScroll: true })
+const approveFlight = async () => (await confirmAction({ title: 'Approve flight authority?', text: 'The flight authority will be approved.', confirmText: 'Approve' })) && router.post(route('travel.flight-authority.approve', props.travel.id), {}, { preserveScroll: true })
 
 const onFile = (event) => {
   const file = event.target.files?.[0]

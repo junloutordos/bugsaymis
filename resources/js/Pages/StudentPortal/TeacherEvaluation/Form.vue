@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ task: Object, period: Object, form: Object, scale: Array, draft: Object })
 
@@ -98,6 +99,7 @@ watch([answers, strengths, suggestions], () => {
 
 async function submit() {
   if (!allDone.value || submitting.value) return
+  if (!(await confirmAction({ title: 'Submit this evaluation?', text: 'Your answers are final and cannot be changed after submitting.', confirmText: 'Submit', icon: 'warning' }))) return
   submitting.value = true
   error.value = ''
   try {

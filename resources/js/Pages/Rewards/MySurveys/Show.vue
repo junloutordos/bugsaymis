@@ -1,6 +1,7 @@
 <script setup>
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ roster: Object, questions: Array })
 
@@ -9,7 +10,8 @@ const form = useForm({
   remarks: '',
 })
 
-function submit() {
+async function submit() {
+  if (!(await confirmAction({ title: 'Submit your responses?', text: 'You will not be able to change them after submitting.', confirmText: 'Submit' }))) return
   form.post(route('rewards.my-surveys.submit', props.roster.id))
 }
 </script>

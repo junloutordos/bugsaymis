@@ -1,6 +1,7 @@
 <script setup>
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ nomination: Object })
 
@@ -15,7 +16,8 @@ function fileAppeal(scope) {
   appealForm.scope = scope
   appealForm.post(route('rewards.appeals.store', props.nomination.id), { preserveScroll: true })
 }
-function forwardToSystem() {
+async function forwardToSystem() {
+  if (!(await confirmAction({ title: 'Forward to the system?', text: 'This nomination will be forwarded and the next reviewers notified.', confirmText: 'Forward' }))) return
   router.post(route('rewards.system-forwards.store', props.nomination.id), {}, { preserveScroll: true })
 }
 </script>

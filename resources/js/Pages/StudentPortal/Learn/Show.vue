@@ -5,6 +5,7 @@ import DOMPurify from 'dompurify'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import CourseCover from '@/Components/CourseCover.vue'
 import { DocumentIcon, PaperClipIcon, AcademicCapIcon, ChatBubbleLeftRightIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ course: Object })
 const subjectInitials = computed(() => (props.course.subject_name || '').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase())
@@ -55,12 +56,14 @@ async function pickFile(item, event) {
   form.title = file.name
 }
 
-function submitAssignment(item) {
+async function submitAssignment(item) {
+  if (!(await confirmAction({ title: 'Submit this assignment?', text: 'Your teacher will receive it as your final submission.', confirmText: 'Submit' }))) return
   const form = submissionForm(item)
   form.post(route('student-portal.learn.assignments.submit', item.assignment.id), { preserveScroll: true })
 }
 
-function startAttempt(quizId) {
+async function startAttempt(quizId) {
+  if (!(await confirmAction({ title: 'Start the quiz?', text: 'The attempt starts now and may be timed.', confirmText: 'Start' }))) return
   router.post(route('student-portal.learn.quiz-attempts.start', quizId))
 }
 function continueAttempt(attemptId) {

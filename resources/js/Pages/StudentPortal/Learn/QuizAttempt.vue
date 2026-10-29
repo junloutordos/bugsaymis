@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import MathContent from '@/Components/MathContent.vue'
 import DOMPurify from 'dompurify'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ attempt: Object })
 
@@ -39,7 +40,8 @@ function toggleOption(question, optionId) {
   }, { preserveScroll: true, preserveState: true })
 }
 
-function submitQuiz() {
+async function submitQuiz() {
+  if (!(await confirmAction({ title: 'Submit your quiz?', text: 'You will not be able to change your answers after submitting.', confirmText: 'Submit', icon: 'warning' }))) return
   router.post(route('student-portal.learn.quiz-attempts.submit', props.attempt.id))
 }
 

@@ -450,6 +450,7 @@ import {
   ClipboardDocumentListIcon, BoltIcon, LockOpenIcon,
   CheckCircleIcon,
 } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   employee:       Object,
@@ -525,7 +526,8 @@ function cosChecklistUrl() {
 const unlocking = ref(false)
 const approving = ref(false)
 
-function unlockPenned() {
+async function unlockPenned() {
+  if (!(await confirmAction({ title: 'Unlock penned DTR?', text: `The penned DTR for ${currentMonth.value} will be unlocked for editing.`, confirmText: 'Unlock' }))) return
   unlocking.value = true
   router.post(route('hr.dtr.unlock-penned', props.employee.id), { month: currentMonth.value }, {
     preserveScroll: true,
@@ -533,7 +535,8 @@ function unlockPenned() {
   })
 }
 
-function approvePenned() {
+async function approvePenned() {
+  if (!(await confirmAction({ title: 'Approve penned DTR?', text: `The penned DTR for ${currentMonth.value} will be approved and locked.`, confirmText: 'Approve' }))) return
   approving.value = true
   router.post(route('hr.dtr.approve-penned', props.employee.id), { month: currentMonth.value }, {
     preserveScroll: true,

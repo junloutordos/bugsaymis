@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { PlusIcon, TrashIcon, ArrowUpIcon, ArrowDownIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
-import { confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   schoolYears: Array, schoolYear: Object, groups: Array, strands: Array, rules: Object, signatories: Array,
@@ -62,7 +62,8 @@ async function removeGroup(g) {
 function syncLevel() {
   router.post(route('scm.settings.groups.sync'), { school_year_id: props.schoolYear.id, level_id: level.value }, { preserveScroll: true })
 }
-function syncAll() {
+async function syncAll() {
+  if (!(await confirmAction({ title: 'Sync all levels?', text: 'Columns for every level will be rebuilt from the Subjects module.', confirmText: 'Sync all' }))) return
   router.post(route('scm.settings.groups.sync'), { school_year_id: props.schoolYear.id }, { preserveScroll: true })
 }
 function equalWeights() {
