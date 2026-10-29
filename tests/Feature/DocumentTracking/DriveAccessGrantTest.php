@@ -146,6 +146,24 @@ class DriveAccessGrantTest extends TestCase
         $this->assertSame([], $this->shared);
     }
 
+    public function test_only_active_official_accounts_are_ever_shared_with(): void
+    {
+        [$doc] = $this->atDispatch();
+        $access = app(\App\Services\DocumentTracking\DocumentDriveAccess::class);
+
+        $outside  = $this->userWithRole('Faculty');
+        $outside->forceFill(['email' => 'someone@gmail.com'])->save();
+        $pending  = $this->userWithRole('Faculty');
+        $pending->forceFill(['email' => 'pending-abc@crc.pshs.edu.ph'])->save();
+        $inactive = $this->userWithRole('Faculty');
+        $inactive->forceFill(['email' => 'gone@crc.pshs.edu.ph', 'status' => 'inactive'])->save();
+
+        foreach ([$outside, $pending, $inactive] as $u) {
+            $this->assertSame(0, $access->grant($doc, $u));
+        }
+        $this->assertSame([], $this->shared);
+    }
+
     public function test_dispatch_email_carries_a_drive_link_to_the_packet(): void
     {
         Mail::fake();

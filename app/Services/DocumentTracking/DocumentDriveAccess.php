@@ -58,18 +58,25 @@ class DocumentDriveAccess
     /**
      * Gives the user reader (view + download) access to their files, via their official email.
      * Legacy DTRAK imports are skipped: those are public links owned by other people.
+     * Inactive users and non-@crc.pshs.edu.ph addresses are skipped too.
      *
      * @return int number of files shared
      */
     public function grant(Document $doc, User $user): int
     {
-        if ($doc->legacy_route_id || ! filled($user->email)) {
+        if ($doc->legacy_route_id || $user->status === 'inactive') {
+            return 0;
+        }
+
+        // Only official Google accounts; never an externally typed address or a "pending-…" placeholder.
+        $email = strtolower((string) $user->email);
+        if (! str_ends_with($email, '@crc.pshs.edu.ph') || str_starts_with($email, 'pending-')) {
             return 0;
         }
 
         $shared = 0;
         foreach ($this->shareableFor($doc, $user) as $att) {
-            $this->drive->shareWithUser($att->gdrive_file_id, $user->email);
+            $this->drive->shareWithUser($att->gdrive_file_id, $email);
             $shared++;
         }
         return $shared;
