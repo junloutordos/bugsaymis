@@ -7,6 +7,7 @@ import AppButton from "@/Components/AppButton.vue"
 import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
 import { ref, computed } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ records: Array })
 const { isSubmitting, submit } = useSubmit()
@@ -14,7 +15,8 @@ const selected = ref([])
 
 const submittedIds = computed(() => props.records.filter(r => r.status === "Submitted to HR").map(r => r.id))
 
-function batchSubmit() {
+async function batchSubmit() {
+  if (!(await confirmAction({ title: 'Submit selected IPCRs to the PMT?', text: `${selected.value.length} IPCR(s) will be sent to the Performance Management Team.`, confirmText: 'Submit' }))) return
   submit((opts) => router.post(route("hr-ipcr-v2.batchSubmitToPMT"), { ids: selected.value }, opts), {
     onSuccess: () => { selected.value = [] },
   })

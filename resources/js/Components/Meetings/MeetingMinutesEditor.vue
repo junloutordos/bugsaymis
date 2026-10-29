@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
 import { ExclamationTriangleIcon, CheckBadgeIcon, PlusIcon, TrashIcon, SparklesIcon, ArrowUturnLeftIcon, PlayIcon, PrinterIcon, DocumentArrowDownIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   meeting: { type: Object, required: true },
@@ -87,8 +88,8 @@ async function save() {
 
 const post = (name) => axios.post(route(name, props.meeting.id)).then(() => router.reload({ preserveScroll: true })).catch((e) => { error.value = e.response?.data?.message || 'Request failed.' })
 const level = ref('detailed')
-const regenerate = () => {
-  if (!confirm('Regenerate the minutes from the transcript? Your edits to this draft will be replaced.')) return
+const regenerate = async () => {
+  if (!(await confirmAction({ title: 'Regenerate minutes?', text: 'Your edits to this draft will be replaced.', confirmText: 'Regenerate', icon: 'warning' }))) return
   axios.post(route('meetings.minutes.regenerate', props.meeting.id), { level: level.value })
     .then(() => router.reload({ preserveScroll: true }))
     .catch((e) => { error.value = e.response?.data?.message || 'Request failed.' })
@@ -96,7 +97,7 @@ const regenerate = () => {
 const redrafting = ref(null)
 async function redraft(i) {
   if (dirty.value && !(await save())) return
-  if (!confirm('Redraft this section from its part of the transcript? Your edits to this section will be replaced.')) return
+  if (!(await confirmAction({ title: 'Redraft this section?', text: 'Your edits to this section will be replaced by a new draft from its part of the transcript.', confirmText: 'Redraft', icon: 'warning' }))) return
   redrafting.value = i; error.value = ''
   try {
     await axios.post(route('meetings.minutes.items.regenerate', [props.meeting.id, i]), { level: level.value })
@@ -105,7 +106,7 @@ async function redraft(i) {
   } catch (e) { error.value = e.response?.data?.message || 'Could not redraft this section.' }
   finally { redrafting.value = null }
 }
-const approve = async () => { if (dirty.value && !(await save())) return; if (confirm('Approve these minutes? They will be locked. You can start a new revision later.')) post('meetings.minutes.approve') }
+const approve = async () => { if (dirty.value && !(await save())) return; if (await confirmAction({ title: 'Approve these minutes?', text: 'They will be locked. You can start a new revision later.', confirmText: 'Approve' })) post('meetings.minutes.approve') }
 const revise = () => post('meetings.minutes.revise')
 // Update the checkbox from the response — reloading the minutes prop would overwrite unsaved edits.
 const toggle = (a) => axios.patch(route('meetings.action-items.toggle', [props.meeting.id, a.id])).then(({ data }) => { a.done = data.done })

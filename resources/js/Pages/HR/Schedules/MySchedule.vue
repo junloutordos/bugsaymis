@@ -323,7 +323,8 @@ function copyFirstToAll() {
   submitForm.daily_schedules = updated
 }
 
-function submitSchedule() {
+async function submitSchedule() {
+  if (!(await confirmAction({ title: 'Submit your schedule?', text: 'It will be sent for review and approval.', confirmText: 'Submit' }))) return
   submitForm.post(route('hr.schedules.submit'))
 }
 

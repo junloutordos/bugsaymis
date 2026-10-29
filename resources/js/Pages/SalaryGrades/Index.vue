@@ -160,6 +160,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, CheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   rows: Array,
@@ -201,7 +202,8 @@ function changeTranche() {
   router.get(route('salary-grades.index'), { tranche: selectedTranche.value }, { preserveState: true })
 }
 
-function setActive() {
+async function setActive() {
+  if (!(await confirmAction({ title: 'Change the active tranche?', text: 'Payroll will use this tranche from now on.', confirmText: 'Set active', icon: 'warning' }))) return
   router.post(route('salary-grades.tranche.activate'), { tranche: selectedTranche.value })
 }
 

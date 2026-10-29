@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { XMarkIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ periodId: Number, teacherId: Number, name: String })
 const emit = defineEmits(['close', 'changed'])
@@ -36,7 +37,7 @@ async function call(label, fn) {
 
 const addAction = () => call('add', async () => { await axios.post(u('plan.actions.store'), draft.value); draft.value = { focus: '', action: '', timeline: '', due_date: '' } })
 const suggest = (s) => { draft.value.focus = s.title }
-const remove = (a) => call('remove', () => axios.delete(u('plan.actions.destroy', [a.id])))
+const remove = async (a) => (await confirmDelete('This follow-up action will be removed from the plan.', { title: 'Remove action?', confirmText: 'Remove' })) && call('remove', () => axios.delete(u('plan.actions.destroy', [a.id])))
 const send = () => call('send', () => axios.post(u('plan.send')))
 const confirm = () => call('confirm', () => axios.post(u('plan.confirm')))
 const returnPlan = () => call('return', async () => { await axios.post(u('plan.return'), { note: returnNote.value }); returnNote.value = '' })

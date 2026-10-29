@@ -20,6 +20,7 @@ import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const { showError } = useErrorHandler()
 
@@ -78,7 +79,7 @@ const findStudents = async () => {
   try { searchResults.value = (await axios.get(route('alp.students.search', props.cycle.id), { params: { search: search.value } })).data } finally { searching.value = false }
 }
 const addMembers = () => postAction(route('alp.members.store', props.cycle.id), { student_ids: selectedStudents.value })
-const removeMember = (member) => confirm(`Remove ${member.student?.full_name || 'this member'}?`) && router.delete(route('alp.members.destroy', [props.cycle.id, member.id]), { preserveScroll: true })
+const removeMember = async (member) => (await confirmDelete(`Remove ${member.student?.full_name || 'this member'} from this cycle?`, { title: 'Remove member?', confirmText: 'Remove' })) && router.delete(route('alp.members.destroy', [props.cycle.id, member.id]), { preserveScroll: true })
 const consentUploadingId = ref(null)
 const patchMembership = (membershipId, fields) => {
   const member = props.cycle.memberships.find(m => m.id === membershipId)

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 import ResultDrawer from './ResultDrawer.vue'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ period: Object })
 const PER_PAGE = 15
@@ -44,6 +45,7 @@ function toggleAll() {
 }
 
 async function release() {
+  if (!(await confirmAction({ title: 'Release selected results?', text: `${selectedIds.value.length} result(s) will be released to the teachers.`, confirmText: 'Release' }))) return
   releasing.value = true
   try {
     const { data } = await axios.post(route('cid.teacher-evaluations.release', props.period.id), { result_ids: selectedIds.value })

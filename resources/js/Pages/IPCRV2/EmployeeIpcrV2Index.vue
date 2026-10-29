@@ -15,6 +15,7 @@ import PaginationControl from "@/Components/PaginationControl.vue"
 import { EyeIcon, TrashIcon, PlusIcon } from "@heroicons/vue/24/outline"
 import { useSubmit } from "@/Composables/useSubmit"
 import Swal from "sweetalert2"
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   records: Array,
@@ -63,7 +64,8 @@ function statusBadgeColor(status) {
   return map[status] ?? "slate"
 }
 
-function generateTargets() {
+async function generateTargets() {
+  if (!(await confirmAction({ title: 'Generate targets?', text: 'Targets will be generated for the selected rating period.', confirmText: 'Generate' }))) return
   submit((opts) => router.post(route("employee-ipcr-v2.generateTargets"), { rating_period_id: selectedPeriod.value }, opts))
 }
 

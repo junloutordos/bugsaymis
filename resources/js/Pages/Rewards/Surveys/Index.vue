@@ -1,6 +1,7 @@
 <script setup>
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ nomination: Object, criteria: Array, school_year_resolved: Boolean })
 
@@ -26,7 +27,8 @@ function addSuggested(criterionId, studentId, raterSource) {
   )
 }
 
-function removeRespondent(rosterId) {
+async function removeRespondent(rosterId) {
+  if (!(await confirmDelete('This person will be removed from the survey roster.', { title: 'Remove respondent?', confirmText: 'Remove' }))) return
   router.delete(route('rewards.survey-rosters.destroy', rosterId), { preserveScroll: true })
 }
 </script>

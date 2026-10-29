@@ -10,6 +10,7 @@ import {
   CheckBadgeIcon, ArrowUturnLeftIcon, ExclamationTriangleIcon, InboxArrowDownIcon, Square3Stack3DIcon,
   SparklesIcon, ShieldCheckIcon, ArrowPathIcon,
 } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   workflow:     { type: Object, required: true },
@@ -122,8 +123,9 @@ const deciding = ref(null)
 const rejecting = ref(null)
 const rejectReason = ref('')
 
-function accept(r) {
+async function accept(r) {
   if (deciding.value) return
+  if (!(await confirmAction({ title: 'Accept this reschedule?', text: 'The assessment will move to the new date and the teacher will be notified.', confirmText: 'Accept' }))) return
   deciding.value = r.id
   router.post(route('class-records.wat.reschedules.accept', r.id), {}, { preserveScroll: true, onFinish: () => { deciding.value = null } })
 }

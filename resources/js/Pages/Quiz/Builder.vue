@@ -21,6 +21,7 @@ import {
   CheckCircleIcon,
 } from '@heroicons/vue/24/outline'
 import { CheckCircleIcon as CheckCircleSolid } from '@heroicons/vue/24/solid'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   quiz: { type: Object, default: null },
@@ -230,8 +231,8 @@ function saveQuestion() {
   })
 }
 
-function deleteQuestion(question) {
-  if (!confirm('Delete this question?')) return
+async function deleteQuestion(question) {
+  if (!(await confirmDelete(`Delete "${question.question_text || 'this question'}"? This cannot be undone.`))) return
   router.delete(route('quiz.questions.destroy', [props.quiz.id, question.id]), {
     preserveScroll: true,
     onSuccess: () => {

@@ -12,6 +12,7 @@ import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import DigitalSignatureImage from '@/Components/DigitalSignatureImage.vue'
 import { PencilSquareIcon, PrinterIcon, PaperAirplaneIcon, CheckBadgeIcon, ArrowUturnLeftIcon, XMarkIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import { planStatus, fmtDate, fmtTime } from './statusBadge'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   plan:       { type: Object, required: true },
@@ -89,8 +90,8 @@ function sendReturn () {
   })
 }
 
-function cancelPlan () {
-  if (!window.confirm('Cancel this plan? Substitutes will be told they no longer need to cover.')) return
+async function cancelPlan () {
+  if (!(await confirmDelete('Substitutes will be told they no longer need to cover.', { title: 'Cancel this plan?', confirmText: 'Cancel plan' }))) return
   router.post(route('work-substitution-plans.cancel', props.plan.id), {}, { preserveScroll: true })
 }
 

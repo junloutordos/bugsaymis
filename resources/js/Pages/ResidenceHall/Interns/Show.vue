@@ -88,7 +88,8 @@ async function removeAppliance(id) {
   router.delete(route('rh.appliances.destroy', id), { preserveScroll: true })
 }
 
-function approveAppliance(id) {
+async function approveAppliance(id) {
+  if (!(await confirmAction({ title: 'Approve this appliance?', text: 'The intern will be allowed to use it in the hall.', confirmText: 'Approve' }))) return
   router.post(route('rh.appliances.approve', id), {}, { preserveScroll: true })
 }
 

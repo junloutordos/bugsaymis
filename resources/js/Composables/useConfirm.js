@@ -20,13 +20,13 @@ export async function confirmAction({ title, text, confirmText = 'Confirm', icon
   return result.isConfirmed
 }
 
-export async function confirmDelete(text = 'This action cannot be undone.') {
+export async function confirmDelete(text = 'This action cannot be undone.', { title = 'Are you sure?', confirmText = 'Delete' } = {}) {
   const result = await Swal.fire({
-    title: 'Are you sure?',
+    title,
     text,
     icon: 'warning',
     showCancelButton: true,
-    confirmButtonText: 'Delete',
+    confirmButtonText: confirmText,
     cancelButtonText: 'Cancel',
     confirmButtonColor: DANGER,
     reverseButtons: true,
@@ -34,6 +34,18 @@ export async function confirmDelete(text = 'This action cannot be undone.') {
   return result.isConfirmed
 }
 
+/**
+ * Ask first, then run `fn` — `fn` is never called if the user cancels.
+ * Pass `destructive: true` for delete/remove/cancel/revoke actions (red confirm button).
+ * Name the record in `text`, e.g. `Delete "${quiz.title}"? This cannot be undone.`
+ */
+export async function confirmThen({ title, text, confirmText, destructive = false } = {}, fn) {
+  const ok = destructive
+    ? await confirmDelete(text, { title, confirmText })
+    : await confirmAction({ title, text, confirmText })
+  if (ok) return fn()
+}
+
 export function useConfirm() {
-  return { confirmAction, confirmDelete }
+  return { confirmAction, confirmDelete, confirmThen }
 }

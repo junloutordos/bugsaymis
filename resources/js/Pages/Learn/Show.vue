@@ -22,6 +22,7 @@ import {
   PlusIcon, TrashIcon, EyeIcon, EyeSlashIcon,
   ArrowUpIcon, ArrowDownIcon, DocumentIcon, PaperClipIcon, AcademicCapIcon, ChatBubbleLeftRightIcon,
 } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ course: Object, rubric_templates: Array, quiz_question_bank: Array })
 
@@ -83,7 +84,8 @@ function addModule() {
 function toggleModulePublish(moduleId) {
   router.patch(route('learn.modules.publish', moduleId), {}, { preserveScroll: true })
 }
-function deleteModule(moduleId) {
+async function deleteModule(moduleId) {
+  if (!(await confirmDelete('The module and everything inside it will be removed.', { title: 'Delete module?' }))) return
   router.delete(route('learn.modules.destroy', moduleId), { preserveScroll: true })
 }
 function moveModule(index, direction) {
@@ -174,7 +176,8 @@ function saveTemplateRename(template) {
     onSuccess: () => { delete renameTemplateDrafts.value[template.id] },
   })
 }
-function deleteTemplate(template) {
+async function deleteTemplate(template) {
+  if (!(await confirmDelete(`Delete the rubric template "${template.name ?? template.title ?? 'this template'}"? This cannot be undone.`, { title: 'Delete template?' }))) return
   router.delete(route('learn.rubric-templates.destroy', template.id), { preserveScroll: true })
 }
 
@@ -271,7 +274,8 @@ function submitNewQuestion(quizId) {
     onSuccess: () => { newQuestionForms.value[quizId] = null },
   })
 }
-function deleteQuizQuestion(questionId) {
+async function deleteQuizQuestion(questionId) {
+  if (!(await confirmDelete('This question will be removed from the quiz.', { title: 'Delete question?' }))) return
   router.delete(route('learn.quiz-questions.destroy', questionId), { preserveScroll: true })
 }
 
@@ -287,14 +291,16 @@ function saveBankItemRename(item) {
     onSuccess: () => { delete renameBankItemDrafts.value[item.id] },
   })
 }
-function deleteBankItem(item) {
+async function deleteBankItem(item) {
+  if (!(await confirmDelete('This question will be removed from the question bank.', { title: 'Delete question?' }))) return
   router.delete(route('learn.quiz-question-bank.destroy', item.id), { preserveScroll: true })
 }
 
 function toggleItemPublish(itemId) {
   router.patch(route('learn.items.publish', itemId), {}, { preserveScroll: true })
 }
-function deleteItem(itemId) {
+async function deleteItem(itemId) {
+  if (!(await confirmDelete('This item will be removed from the module.', { title: 'Delete item?' }))) return
   router.delete(route('learn.items.destroy', itemId), { preserveScroll: true })
 }
 function moveItem(module, index, direction) {
@@ -313,7 +319,8 @@ function postAnnouncement() {
     onSuccess: () => announcementForm.reset(),
   })
 }
-function deleteAnnouncement(id) {
+async function deleteAnnouncement(id) {
+  if (!(await confirmDelete('This announcement will be removed.', { title: 'Delete announcement?' }))) return
   router.delete(route('learn.announcements.destroy', id), { preserveScroll: true })
 }
 

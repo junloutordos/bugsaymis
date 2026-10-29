@@ -8,6 +8,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import RescheduleModal from './components/RescheduleModal.vue'
 import { ChevronLeftIcon, ChevronRightIcon, ExclamationTriangleIcon, CalendarDaysIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { WAT_LIMITS } from '@/Utils/ClassRecord/watUtils.js'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   weekStart:   { type: String, required: true },
@@ -33,7 +34,8 @@ function onSubmitted() {
   rescheduleItem.value = null
   router.reload({ only: ['tracker', 'reschedules'], preserveScroll: true })
 }
-function withdraw(r) {
+async function withdraw(r) {
+  if (!(await confirmDelete('The reschedule request will be withdrawn and the reviewers notified of the change.', { title: 'Withdraw this request?', confirmText: 'Withdraw' }))) return
   router.post(route('class-records.wat.reschedules.cancel', r.id), {}, { preserveScroll: true })
 }
 

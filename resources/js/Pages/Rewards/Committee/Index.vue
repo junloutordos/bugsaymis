@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ members: Array, employees: Array })
 
@@ -29,8 +30,8 @@ function submit() {
   })
 }
 
-function remove(member) {
-  if (confirm(`Remove ${member.user.name} from the ${member.seat} seat?`)) {
+async function remove(member) {
+  if (await confirmDelete(`Remove ${member.user.name} from the ${member.seat} seat?`, { title: 'Remove member?', confirmText: 'Remove' })) {
     useForm({}).delete(route('rewards.committee.destroy', member.id), { preserveScroll: true })
   }
 }

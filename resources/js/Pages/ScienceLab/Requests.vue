@@ -9,6 +9,7 @@ import {
   PlusIcon, PencilSquareIcon, PrinterIcon, CheckBadgeIcon, XCircleIcon,
   ChevronDownIcon, ChevronUpIcon, TrashIcon, BeakerIcon,
 } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   bundles: Array, labRooms: Array, equipment: Array, reagents: Array, endorsers: Array,
@@ -121,7 +122,8 @@ function submitReason() {
     preserveScroll: true, onSuccess: () => (reasonTarget.value = null),
   })
 }
-function complete(b) { router.post(route('science-lab.requests.complete', b.id), {}, { preserveScroll: true }) }
+async function complete(b) {
+  if (!(await confirmAction({ title: 'Mark as completed?', text: 'The request will be closed.', confirmText: 'Complete' }))) return router.post(route('science-lab.requests.complete', b.id), {}, { preserveScroll: true }) }
 function openIssue(b) {
   issueTarget.value = b
   issueForm.items = b.equipment_request.items.map(i => ({ id: i.id, issued_condition: '' }))

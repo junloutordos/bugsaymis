@@ -14,6 +14,7 @@ import { ArrowPathIcon, PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons
 import { computed, ref } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { TH, TD, TR, TD_END } from "@/Composables/useTableClasses.js"
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   employee:               Object,
@@ -33,7 +34,8 @@ function syncFromFacultyLoading() {
   submit((opts) => router.post(route("employee-functions.sync", props.employee.id), {}, opts))
 }
 
-function removeFunction(fn) {
+async function removeFunction(fn) {
+  if (!(await confirmDelete(`Remove "${fn.label ?? 'this function'}" from ${props.employee.name}? This cannot be undone.`, { title: 'Remove function?', confirmText: 'Remove' }))) return
   submit((opts) => router.delete(route("employee-functions.destroy", [props.employee.id, fn.id]), opts))
 }
 

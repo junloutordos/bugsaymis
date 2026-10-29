@@ -14,6 +14,7 @@ import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
 import { useSubmit } from "@/Composables/useSubmit"
 import { usePinConfirm } from "@/Composables/usePinConfirm"
 import Swal from "sweetalert2"
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   ipcr: Object,
@@ -45,7 +46,8 @@ async function disapproveTargets() {
   submit((opts) => router.post(route("division-chief-ipcr-v2.disapproveTargets", props.ipcr.id), { remarks }, opts))
 }
 
-function submitToPMT() {
+async function submitToPMT() {
+  if (!(await confirmAction({ title: 'Submit to the PMT?', text: 'This IPCR will be sent to the Performance Management Team for review.', confirmText: 'Submit' }))) return
   submit((opts) => router.post(route("division-chief-ipcr-v2.submitToPMT", props.ipcr.id), {}, opts))
 }
 

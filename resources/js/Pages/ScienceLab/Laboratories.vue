@@ -4,6 +4,7 @@ import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, PencilIcon, TrashIcon, DocumentTextIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024
 
@@ -98,8 +99,8 @@ function submit() {
   if (editing.value) form.put(route('science-lab.laboratories.update', editing.value.id), opts)
   else form.post(route('science-lab.laboratories.store'), opts)
 }
-function remove(p) {
-  if (confirm(`Remove ${p.room} from the laboratories?`)) {
+async function remove(p) {
+  if (await confirmDelete(`Remove ${p.room} from the laboratories?`, { title: 'Remove laboratory?', confirmText: 'Remove' })) {
     router.delete(route('science-lab.laboratories.destroy', p.id), { preserveScroll: true })
   }
 }

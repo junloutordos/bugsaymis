@@ -8,6 +8,7 @@ import {
     CheckCircleIcon, XCircleIcon, XMarkIcon, DocumentTextIcon,
     ArrowDownTrayIcon, PaperClipIcon,
 } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
     needs_slip: Array,
@@ -82,6 +83,7 @@ async function submit() {
 }
 
 async function cancel(r) {
+    if (!(await confirmDelete('This slip request will be cancelled.', { title: 'Cancel this request?', confirmText: 'Cancel request' }))) return
     try {
         await axios.delete(route('student-portal.admission-slips.destroy', r.id))
         message.value = { type: 'success', text: 'Request cancelled.' }

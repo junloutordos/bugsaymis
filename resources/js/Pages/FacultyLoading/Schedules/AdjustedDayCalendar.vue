@@ -211,6 +211,7 @@ import { computed, ref } from 'vue'
 import axios from 'axios'
 import AppModal from '@/Components/AppModal.vue'
 import AppButton from '@/Components/AppButton.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   preview: { type: Object, required: true },
@@ -573,6 +574,7 @@ async function saveOverride() {
 }
 
 async function removeOverride() {
+  if (!(await confirmDelete('The schedule goes back to the generated one for this slot.', { title: 'Remove this override?', confirmText: 'Remove' }))) return
   const { data } = editingEntry.value
     ? await axios.delete(route('faculty-loading.schedules.day-adjustments.overrides.destroy', [props.adjustment.id, editingEntry.value.id]))
     : await axios.delete(route('faculty-loading.schedules.day-adjustments.band-overrides.destroy', [props.adjustment.id, editingBand.value.section.id, editingBand.value.band.type]))

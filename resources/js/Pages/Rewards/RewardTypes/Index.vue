@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { PlusIcon, TrashIcon, PencilIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ awardTypes: Array })
 
@@ -66,8 +67,8 @@ function submit() {
   }
 }
 
-function destroy(type) {
-  if (confirm(`Delete "${type.name}"? This cannot be undone.`)) {
+async function destroy(type) {
+  if (await confirmDelete(`Delete "${type.name}"? This cannot be undone.`)) {
     useForm({}).delete(route('rewards.types.destroy', type.id), { preserveScroll: true })
   }
 }

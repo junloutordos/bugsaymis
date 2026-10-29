@@ -11,6 +11,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { BanknotesIcon, MagnifyingGlassIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   fees:    Array,
@@ -54,7 +55,8 @@ function markPaid(fee) {
   router.post(route('rh.fees.mark-paid', fee.id), {}, { preserveScroll: true })
 }
 
-function generate() {
+async function generate() {
+  if (!(await confirmAction({ title: 'Generate fees?', text: `Fees for ${genMonth.value}/${genYear.value} will be generated for all residents.`, confirmText: 'Generate' }))) return
   router.post(route('rh.fees.generate'), { month: genMonth.value, year: genYear.value }, {
     preserveScroll: true,
     onSuccess: () => { showGenerate.value = false },
