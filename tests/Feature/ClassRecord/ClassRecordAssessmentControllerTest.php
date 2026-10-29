@@ -382,6 +382,144 @@ class ClassRecordAssessmentControllerTest extends TestCase
         ]);
     }
 
+    public function test_calendar_plot_is_rejected_entirely_when_a_sibling_section_cannot_take_it(): void
+    {
+        $admin = $this->admin();
+        $subject = $this->makeSubject();
+        $sourceQuarter = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $openQuarter = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $blockedQuarter = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $blockedQuarter->update(['is_locked' => true]);
+
+        $response = $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.plot', [
+                'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
+            ]), [
+                'grading_category_id' => $this->category->id,
+                'title' => 'All Sections Quiz',
+                'max_score' => 20,
+                'is_graded' => true,
+                'activity_date' => '2026-09-07',
+            ])
+            ->assertStatus(422);
+
+        $this->assertStringContainsString($blockedQuarter->classRecord->year_level_section, $response->json('errors.assessment.0'));
+        $this->assertDatabaseMissing('class_record_assessments', ['title' => 'All Sections Quiz']);
+    }
+
+    public function test_calendar_plot_links_every_section_copy_with_one_plot_group(): void
+    {
+        $admin = $this->admin();
+        $subject = $this->makeSubject();
+        $sourceQuarter = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+
+        $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.plot', [
+                'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
+            ]), [
+                'grading_category_id' => $this->category->id,
+                'title' => 'Linked Quiz',
+                'max_score' => 20,
+                'is_graded' => true,
+                'activity_date' => '2026-09-07',
+            ])
+            ->assertCreated()
+            ->assertJsonCount(2, 'created');
+
+        $groups = ClassRecordAssessment::where('title', 'Linked Quiz')->pluck('plot_group_id');
+        $this->assertCount(2, $groups);
+        $this->assertNotNull($groups->first());
+        $this->assertCount(1, $groups->unique());
+    }
+
+    private function plotLinkedQuiz(User $admin, ClassRecordQuarter $source): void
+    {
+        $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.plot', [
+                'classRecord' => $source->class_record_id, 'q' => 1,
+            ]), [
+                'grading_category_id' => $this->category->id,
+                'title' => 'Linked Quiz',
+                'max_score' => 20,
+                'is_graded' => true,
+                'activity_date' => '2026-09-07',
+            ])
+            ->assertCreated();
+    }
+
+    private function upsertPayloadFor(ClassRecordAssessment $a, array $over = []): array
+    {
+        return ['assessments' => [array_merge([
+            'id' => $a->id, 'grading_category_id' => $a->grading_category_id,
+            'assessment_number' => $a->assessment_number, 'title' => $a->title, 'is_graded' => true,
+            'activity_date' => '2026-09-07', 'max_score' => 20,
+        ], $over)]];
+    }
+
+    public function test_editing_a_linked_assessment_updates_the_copy_in_every_other_section(): void
+    {
+        $admin = $this->admin();
+        $subject = $this->makeSubject();
+        $source = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $other = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $this->plotLinkedQuiz($admin, $source);
+
+        $sourceRow = ClassRecordAssessment::where('class_record_quarter_id', $source->id)->firstOrFail();
+        $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.upsert', ['classRecord' => $source->class_record_id, 'q' => 1]),
+                $this->upsertPayloadFor($sourceRow, ['title' => 'Renamed Quiz', 'max_score' => 30, 'activity_date' => '2026-09-08']))
+            ->assertOk();
+
+        $copy = ClassRecordAssessment::where('class_record_quarter_id', $other->id)->firstOrFail();
+        $this->assertSame('Renamed Quiz', $copy->title);
+        $this->assertEquals(30, (float) $copy->max_score);
+        $this->assertSame('2026-09-08', $copy->activity_date->toDateString());
+    }
+
+    public function test_editing_a_linked_assessment_is_refused_when_another_section_is_locked(): void
+    {
+        $admin = $this->admin();
+        $subject = $this->makeSubject();
+        $source = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $other = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $this->plotLinkedQuiz($admin, $source);
+        $other->update(['is_locked' => true]);
+
+        $sourceRow = ClassRecordAssessment::where('class_record_quarter_id', $source->id)->firstOrFail();
+        $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.upsert', ['classRecord' => $source->class_record_id, 'q' => 1]),
+                $this->upsertPayloadFor($sourceRow, ['title' => 'Renamed Quiz']))
+            ->assertStatus(422);
+
+        $this->assertSame('Linked Quiz', $sourceRow->fresh()->title);
+    }
+
+    public function test_parity_service_flags_a_section_missing_a_sibling_assessment_and_ignores_legacy_weeks(): void
+    {
+        $admin = $this->admin();
+        $subject = $this->makeSubject();
+        $source = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $other = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+
+        $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.plot', ['classRecord' => $source->class_record_id, 'q' => 1]), [
+                'grading_category_id' => $this->category->id, 'title' => 'Parity Quiz', 'max_score' => 20,
+                'is_graded' => true, 'activity_date' => '2026-11-04',
+            ])->assertCreated();
+        $parity = app(\App\Services\ClassRecord\WatSiblingParityService::class);
+        $sourceSection = (int) $source->classRecord->section_id;
+
+        $this->assertSame([], $parity->gaps($sourceSection, $this->sy->id, '2026-11-02'));
+
+        ClassRecordAssessment::where('class_record_quarter_id', $other->id)->delete();
+        $gaps = $parity->gaps($sourceSection, $this->sy->id, '2026-11-02');
+        $this->assertCount(1, $gaps);
+        $this->assertStringContainsString($other->classRecord->year_level_section, $gaps[0]);
+
+        $this->assertSame([], $parity->gaps($sourceSection, $this->sy->id, '2026-09-07'));
+    }
+
     public function test_assessment_chronological_order_uses_earliest_date_then_number(): void
     {
         $teacher = User::factory()->create();
@@ -422,11 +560,9 @@ class ClassRecordAssessmentControllerTest extends TestCase
                 'is_graded' => true,
                 'activity_date' => '2026-09-07',
                 'activity_dates' => ['2026-09-07', '2026-09-09'],
-                'target_class_record_ids' => [$targetQuarter->class_record_id],
             ])
             ->assertCreated()
-            ->assertJsonCount(2, 'created')
-            ->assertJsonCount(0, 'skipped');
+            ->assertJsonCount(2, 'created');
 
         $this->assertDatabaseHas('class_record_assessments', ['id' => $sourceExisting->id]);
         $this->assertDatabaseHas('class_record_assessments', ['id' => $targetExisting->id]);

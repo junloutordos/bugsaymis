@@ -33,6 +33,7 @@ class ClassRecordAssessment extends Model
         'plotted_at',
         'max_score',
         'sort_order',
+        'plot_group_id',
     ];
 
     protected $casts = [

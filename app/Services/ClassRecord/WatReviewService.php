@@ -280,6 +280,12 @@ class WatReviewService
         $review = $this->ensure($sectionId, $schoolYearId, $weekStart);
         abort_if(! in_array($review->status, [WatReview::STATUS_OPEN, WatReview::STATUS_IN_REVIEW, WatReview::STATUS_LEGACY, WatReview::STATUS_AMENDED], true), 409, 'This WAT was just updated by someone else. Refresh the page.');
 
+        // Same assessment, same day, every section the teacher handles for the subject. Administrators may override.
+        if (! $user->hasPermission('class-records.admin')) {
+            $gaps = app(WatSiblingParityService::class)->gaps($sectionId, $schoolYearId, $weekStart);
+            abort_if($gaps !== [], 422, 'This week cannot be signed yet. A teacher\'s assessments must be the same in every section they handle — '.implode('; ', array_slice($gaps, 0, 5)).(count($gaps) > 5 ? '; and '.(count($gaps) - 5).' more' : '').'.');
+        }
+
         $acting = $user->isSuperAdmin() && (int) $this->coordinatorFor($sectionId, $schoolYearId)?->id !== (int) $user->id;
         $acidaaId = (int) ($review->acidaa_user_id ?: 0);
         $needsAcidaa = $acidaaId > 0 && $acidaaId !== (int) $user->id;

@@ -20,7 +20,7 @@ const props = defineProps({
   // and get the original browse-only behaviour.
   editable:      { type: Boolean, default: false },
   pendingRows:   { type: Array, default: () => [] }, // [{ key, label, catId, openRow }]
-  sameSubjectRecords: { type: Array, default: () => [] },
+  siblingLabels: { type: Array, default: () => [] },
   disabledDates: { type: Function, default: null },  // (dateStr) => { ok: boolean, reason: ?string } — schedule-day / deadline check
 
   // Compliance-mode grading options (e.g. Values Education) have no
@@ -108,7 +108,6 @@ const pickerCatKey   = ref(null)
 const pickerTitle    = ref('')
 const pickerIsGraded = ref(true)
 const pickerMaxScore = ref('')
-const pickerTargetIds = ref([])
 const pickerWarning  = ref(null)
 
 function scheduleFeasibility(date) {
@@ -140,7 +139,6 @@ function selectDay(cell) {
     pickerTitle.value   = props.pendingRows[0]?.openRow?.title ?? ''
     pickerIsGraded.value = props.isComplianceMode ? true : (props.pendingRows[0]?.openRow?.is_graded ?? true)
     pickerMaxScore.value = props.isComplianceMode ? 1 : (props.pendingRows[0]?.openRow?.max_score ?? '')
-    pickerTargetIds.value = []
     pickerWarning.value = null
     showPicker.value    = true
   }
@@ -209,7 +207,6 @@ function confirmSchedule() {
     maxScore: pickerIsGraded.value ? Number(pickerMaxScore.value) : null,
     date: pickerDates.value[0],
     dates: pickerDates.value,
-    targetRecordIds: pickerTargetIds.value,
   })
   showPicker.value = false
 }
@@ -410,17 +407,9 @@ function close() {
             {{ pickerIsGraded ? 'One assessment and score column will be used across all selected dates.' : 'This activity will appear in Setup and WAT, but not in Scores & Grades.' }}
           </p>
         </div>
-        <div v-if="sameSubjectRecords.length" class="rounded-lg border border-slate-200 p-3">
-          <p class="text-xs font-semibold text-slate-700">Also apply to other sections</p>
-          <p class="mb-2 text-[11px] text-slate-400">Each selected section will be checked against its own Setup and WAT limits.</p>
-          <div class="space-y-1.5">
-            <label v-for="record in sameSubjectRecords" :key="record.id" class="flex items-center gap-2 text-xs text-slate-600">
-              <input v-model="pickerTargetIds" type="checkbox" :value="record.id"
-                class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-              {{ record.year_level_section }}
-            </label>
-          </div>
-        </div>
+        <p v-if="siblingLabels.length" class="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+          Also saved to {{ siblingLabels.join(', ') }}. Every section you handle for this subject gets the same assessment on the same day.
+        </p>
         <p v-if="!pickerFeasibility.ok" class="text-xs text-danger-600">{{ pickerFeasibility.reason }}</p>
         <p v-if="pickerWarning" class="text-xs text-danger-600">{{ pickerWarning }}</p>
       </div>
