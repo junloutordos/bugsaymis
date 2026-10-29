@@ -184,17 +184,19 @@ function toggleSelectAll() {
   }
 }
 
-function resendBulk(ids, label) {
+function resendBulk(ids, label, onlyUnsent = false) {
   if (!ids.length) return
   Swal.fire({
     icon: 'question',
-    title: 'Resend issuance email?',
-    text: `${props.issuance.display_number} will be re-sent to ${ids.length} recipient(s)${label ? ` (${label})` : ''}.`,
+    title: onlyUnsent ? 'Send to those not yet emailed?' : 'Resend issuance email?',
+    text: onlyUnsent
+      ? `${props.issuance.display_number} will be sent to ${ids.length} recipient(s) who have not received the email yet.`
+      : `${props.issuance.display_number} will be re-sent to ${ids.length} recipient(s)${label ? ` (${label})` : ''}.`,
     showCancelButton: true,
-    confirmButtonText: 'Resend',
+    confirmButtonText: onlyUnsent ? 'Send' : 'Resend',
   }).then((res) => {
     if (!res.isConfirmed) return
-    router.post(route('issuances.recipients.resendBulk', props.issuance.id), { recipient_ids: ids }, {
+    router.post(route('issuances.recipients.resendBulk', props.issuance.id), { recipient_ids: ids, only_unsent: onlyUnsent }, {
       preserveScroll: true,
       onSuccess: () => { selectedRecipientIds.value = [] },
     })
@@ -203,6 +205,14 @@ function resendBulk(ids, label) {
 
 function resendAll() {
   resendBulk((props.recipients ?? []).map(r => r.id), 'all recipients')
+}
+
+const unsentIds = computed(() => (props.recipients ?? [])
+  .filter(r => r.email_status === 'pending' || r.email_status === 'failed')
+  .map(r => r.id))
+
+function resendUnsent() {
+  resendBulk(unsentIds.value, null, true)
 }
 
 function resendSelected() {
@@ -433,6 +443,9 @@ function deleteDraft() {
                   </AppButton>
                   <AppButton v-if="selectedRecipientIds.length" size="sm" variant="secondary" @click="resendSelected">
                     <ArrowPathIcon class="h-3.5 w-3.5" /> Resend Selected ({{ selectedRecipientIds.length }})
+                  </AppButton>
+                  <AppButton v-if="unsentIds.length" size="sm" variant="primary" @click="resendUnsent">
+                    <ArrowPathIcon class="h-3.5 w-3.5" /> Send to Unsent ({{ unsentIds.length }})
                   </AppButton>
                   <AppButton v-if="totalCount" size="sm" variant="secondary" @click="resendAll">
                     <ArrowPathIcon class="h-3.5 w-3.5" /> Resend All

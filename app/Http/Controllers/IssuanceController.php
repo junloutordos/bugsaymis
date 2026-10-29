@@ -757,12 +757,19 @@ class IssuanceController extends Controller
         $request->validate([
             'recipient_ids'   => 'required|array|min:1',
             'recipient_ids.*' => 'integer',
+            'only_unsent'     => 'sometimes|boolean',
         ]);
 
-        $ids = $issuance->recipients()->whereIn('id', $request->recipient_ids)->pluck('id')->all();
-        abort_if(empty($ids), 422, 'No valid recipients selected.');
+        // only_unsent = catch-up for recipients who never got it; skips anyone already emailed.
+        $onlyUnsent = $request->boolean('only_unsent');
+        $query = $issuance->recipients()->whereIn('id', $request->recipient_ids);
+        if ($onlyUnsent) {
+            $query->whereIn('email_status', ['pending', 'failed']);
+        }
+        $ids = $query->pluck('id')->all();
+        abort_if(empty($ids), 422, $onlyUnsent ? 'Everyone has already been emailed.' : 'No valid recipients selected.');
 
-        ResendIssuanceEmails::dispatch($issuance->id, $ids);
+        ResendIssuanceEmails::dispatch($issuance->id, $ids, ! $onlyUnsent);
 
         return back()->with('success', 'Resending to ' . count($ids) . ' recipient(s) — statuses will update shortly.');
     }

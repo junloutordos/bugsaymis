@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Models\Issuance;
-use App\Services\IssuanceService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -13,22 +12,19 @@ class ResendIssuanceEmails implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
-    // Mirrors ProcessIssuanceRelease — stay below the queue connection
-    // retry_after so the job is never re-released to another worker mid-flight.
+    // Only queues one SendIssuanceRecipientEmail per recipient, so this is quick.
     public int $timeout = 600;
 
-    // Single attempt — re-running a batch resend on a flaky failure would
-    // double-send emails to recipients who already succeeded.
+    // Single attempt — a re-run would queue every recipient again.
     public int $tries = 1;
 
-    public function __construct(public int $issuanceId, public array $recipientIds)
+    public function __construct(public int $issuanceId, public array $recipientIds, public bool $force = true)
     {
-        // Loops over every recipient synchronously — keep off 'default'
-        // so it never blocks fast single-unit jobs.
+        // Keep off 'default' so a large resend never blocks fast single-unit jobs.
         $this->onQueue('bulk');
     }
 
-    public function handle(IssuanceService $svc): void
+    public function handle(): void
     {
         $issuance = Issuance::find($this->issuanceId);
 
@@ -39,26 +35,16 @@ class ResendIssuanceEmails implements ShouldQueue
             return;
         }
 
-        $recipients = $issuance->recipients()->whereIn('id', $this->recipientIds)->with(['user', 'student'])->get();
-        $sent       = 0;
-        $skipped    = 0;
-        $failed     = 0;
-
-        foreach ($recipients as $recipient) {
-            $status = $svc->deliverRecipientEmail($recipient, $issuance);
-            match ($status) {
-                'sent'    => $sent++,
-                'skipped' => $skipped++,
-                'failed'  => $failed++,
-            };
+        // force: an explicit Resend re-emails even recipients already marked sent.
+        $ids = $issuance->recipients()->whereIn('id', $this->recipientIds)->pluck('id');
+        foreach ($ids as $recipientId) {
+            SendIssuanceRecipientEmail::dispatch($issuance->id, $recipientId, $this->force);
         }
 
-        logger()->info('ResendIssuanceEmails: complete', [
+        logger()->info('ResendIssuanceEmails: recipient emails queued', [
             'issuance_id' => $issuance->id,
             'requested'   => count($this->recipientIds),
-            'sent'        => $sent,
-            'skipped'     => $skipped,
-            'failed'      => $failed,
+            'queued'      => $ids->count(),
         ]);
     }
 

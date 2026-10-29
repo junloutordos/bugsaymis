@@ -4,7 +4,6 @@ namespace App\Jobs;
 
 use App\Models\Issuance;
 use App\Services\IssuanceService;
-use App\Services\NotificationService;
 use App\Jobs\ExtractDocumentTextJob;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -20,8 +19,8 @@ class ProcessIssuanceRelease implements ShouldQueue
     // job is never re-released to another worker mid-flight.
     public int $timeout = 600;
 
-    // Single attempt — re-running PDF stamp + 300+ emails on a flaky
-    // failure would double-send notifications. Surface the failure instead.
+    // Single attempt — re-running would re-stamp the PDF and re-queue every
+    // recipient email. Per-recipient retries live in SendIssuanceRecipientEmail.
     public int $tries = 1;
 
     // Pass the primitive ID, not the Eloquent model. This avoids the
@@ -31,7 +30,7 @@ class ProcessIssuanceRelease implements ShouldQueue
     // had not autoloaded yet). We re-fetch fresh on handle().
     public function __construct(public int $issuanceId)
     {
-        // Long-running (PDF stamp + up to 300+ emails) — keep off the
+        // Long-running (PDF stamp + queueing every recipient) — keep off the
         // 'default' lane so it never head-of-line-blocks fast jobs like
         // bell notifications or single-recipient sends.
         $this->onQueue('bulk');
@@ -79,45 +78,17 @@ class ProcessIssuanceRelease implements ShouldQueue
             ]);
         }
 
-        // 3. Notify all recipients (email + bell + push)
-        $recipients = $issuance->recipients()->with(['user', 'student'])->get();
-        $sent       = 0;
-        $skipped    = 0;
-        $failed     = 0;
+        // 3. Fan out one email job per recipient (email + bell + push). Each send is
+        // isolated, so one slow/failed send can no longer strand the rest of the list.
+        $count = 0;
+        $issuance->recipients()->pluck('id')->each(function ($recipientId) use ($issuance, &$count) {
+            SendIssuanceRecipientEmail::dispatch($issuance->id, $recipientId);
+            $count++;
+        });
 
-        foreach ($recipients as $recipient) {
-            $status = $svc->deliverRecipientEmail($recipient, $issuance);
-            match ($status) {
-                'sent'    => $sent++,
-                'skipped' => $skipped++,
-                'failed'  => $failed++,
-            };
-
-            if ($status === 'sent' && ! $recipient->student_id) {
-                try {
-                    NotificationService::notifyUser(
-                        $recipient->user,
-                        'Issuance',
-                        $issuance->display_number,
-                        ($issuance->isSupplement() ? $issuance->document_kind_label : $issuance->type_label) . ": {$issuance->title}",
-                        route('issuances.show', $issuance->id),
-                    );
-                } catch (\Throwable $e) {
-                    logger()->warning('ProcessIssuanceRelease: bell/push failed', [
-                        'issuance_id' => $issuance->id,
-                        'recipient_id'=> $recipient->id,
-                        'error'       => $e->getMessage(),
-                    ]);
-                }
-            }
-        }
-
-        logger()->info('ProcessIssuanceRelease: complete', [
+        logger()->info('ProcessIssuanceRelease: recipient emails queued', [
             'issuance_id' => $issuance->id,
-            'recipients'  => $recipients->count(),
-            'sent'        => $sent,
-            'skipped'     => $skipped,
-            'failed'      => $failed,
+            'recipients'  => $count,
         ]);
     }
 
