@@ -303,7 +303,7 @@ class ClassRecordPehmCoTeachingTest extends TestCase
                 'assessment_type' => 'alternative',
                 'is_graded' => true,
                 'is_major' => false,
-                'activity_date' => '2026-09-07',
+                'activity_date' => '2026-12-07',
                 'max_score' => 20,
                 'sort_order' => 1,
             ]);
@@ -338,7 +338,7 @@ class ClassRecordPehmCoTeachingTest extends TestCase
             'assessment_type' => 'alternative',
             'is_graded' => true,
             'is_major' => false,
-            'activity_date' => '2026-09-08',
+            'activity_date' => '2026-12-08',
             'max_score' => 20,
             'sort_order' => 1,
         ]);
