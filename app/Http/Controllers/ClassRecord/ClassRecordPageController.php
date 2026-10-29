@@ -418,6 +418,7 @@ class ClassRecordPageController extends Controller
             'scheduledDays' => $scheduledDays,
             'scheduledDaysBySubject' => $scheduledDaysBySubject,
             'siblingSchedules' => $siblingSchedules,
+            'siblingPlotExempt' => \App\Services\ClassRecord\SiblingPlotExemption::subjectId($classRecord->subject_id),
             // Reviewed (locked) weeks and coordinator-opened revision windows of this section's WAT —
             // lets the date pickers grey out / unblock dates; the server re-checks every write.
             'watWeeks' => app(\App\Services\ClassRecord\WatLockService::class)

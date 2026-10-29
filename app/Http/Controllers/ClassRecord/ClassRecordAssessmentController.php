@@ -977,6 +977,7 @@ class ClassRecordAssessmentController extends Controller
 
         $targetIds = app(\App\Services\ClassRecord\AssessmentPlottingService::class)
             ->siblingRecords($classRecord)->pluck('id')->all();
+        abort_if(\App\Services\ClassRecord\SiblingPlotExemption::subjectId($classRecord->subject_id), 422, 'Grade 11 and 12 Research is set up per section, so a Setup cannot be applied to other sections.');
         abort_if($targetIds === [], 422, 'You do not handle this subject in any other section.');
 
         $sourceAssessments = ClassRecordAssessment::with(['gradingCategory', 'dates'])

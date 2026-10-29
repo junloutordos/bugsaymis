@@ -83,7 +83,7 @@ class AssessmentPlottingService
      */
     public function siblingRecords(ClassRecord $source): \Illuminate\Support\Collection
     {
-        if (! $source->section_id || ! $source->teacher_id) {
+        if (! $source->section_id || ! $source->teacher_id || SiblingPlotExemption::subjectId($source->subject_id)) {
             return collect();
         }
 

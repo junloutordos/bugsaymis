@@ -433,6 +433,74 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $this->assertCount(1, $groups->unique());
     }
 
+    private function researchSubject(string $code): Subject
+    {
+        return Subject::create([
+            'school_year_id' => $this->sy->id, 'code' => $code, 'name' => 'STEM Research',
+            'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture',
+            'grade_level' => 11, 'sessions_per_week' => 5, 'minutes_per_session' => 60, 'is_active' => true,
+        ]);
+    }
+
+    public function test_grade_11_and_12_research_plots_only_in_the_edited_section(): void
+    {
+        foreach (['STEMR2-G11', 'STEMR3-G12'] as $code) {
+            $admin = $this->admin();
+            $subject = $this->researchSubject($code);
+            $source = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+            $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+
+            $this->actingAs($admin)
+                ->postJson(route('class-records.assessments.plot', [
+                    'classRecord' => $source->class_record_id, 'q' => 1,
+                ]), [
+                    'grading_category_id' => $this->category->id,
+                    'title' => "Research {$code}",
+                    'max_score' => 20,
+                    'is_graded' => true,
+                    'activity_date' => '2026-09-07',
+                ])
+                ->assertCreated()
+                ->assertJsonCount(1, 'created');
+
+            $this->assertSame(1, ClassRecordAssessment::where('title', "Research {$code}")->count());
+        }
+    }
+
+    public function test_grade_10_research_is_still_plotted_in_every_section(): void
+    {
+        $admin = $this->admin();
+        $subject = $this->researchSubject('STEMR1-G10');
+        $source = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+
+        $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.plot', [
+                'classRecord' => $source->class_record_id, 'q' => 1,
+            ]), [
+                'grading_category_id' => $this->category->id,
+                'title' => 'Research G10',
+                'max_score' => 20,
+                'is_graded' => true,
+                'activity_date' => '2026-09-07',
+            ])
+            ->assertCreated()
+            ->assertJsonCount(2, 'created');
+    }
+
+    public function test_apply_to_sections_is_refused_for_grade_11_research(): void
+    {
+        $admin = $this->admin();
+        $subject = $this->researchSubject('STEMR2-G11');
+        $source = $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $this->makeRecordAndQuarter($admin, $this->makeSection(), $subject);
+        $this->makeAssessment($source, 1, 'Seed');
+
+        $this->actingAs($admin)
+            ->postJson(route('class-records.assessments.apply-to-sections', ['classRecord' => $source->class_record_id, 'q' => 1]))
+            ->assertStatus(422);
+    }
+
     private function plotLinkedQuiz(User $admin, ClassRecordQuarter $source): void
     {
         $this->actingAs($admin)

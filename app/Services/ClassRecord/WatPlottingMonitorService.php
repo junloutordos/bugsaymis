@@ -270,6 +270,7 @@ class WatPlottingMonitorService
             ->map(fn (Collection $rows) => [
                 'teacher_id' => (int) $rows->first()->teacher_id,
                 'subject' => (string) $rows->first()->subject_name,
+                'subject_id' => $rows->first()->subject_id ? (int) $rows->first()->subject_id : null,
                 'sections' => $rows->mapWithKeys(fn ($r) => [(int) $r->section_id => "G{$r->levelid} {$r->sectionname}"])->all(),
             ]);
     }
@@ -342,7 +343,7 @@ class WatPlottingMonitorService
             $missing = collect($sectionIds)->diff($plotted)->map(fn ($id) => $group['sections'][$id])->values()->all();
 
             $gaps = [];
-            if (count($sectionIds) > 1) {
+            if (count($sectionIds) > 1 && ! SiblingPlotExemption::subjectId($group['subject_id'])) {
                 foreach ($rows->groupBy(fn ($r) => $r->quarter.'|'.$r->code.'|'.substr((string) $r->activity_date, 0, 10)) as $slot => $hits) {
                     $have = $hits->pluck('section_id')->map(fn ($id) => (int) $id)->unique();
                     $absent = collect($sectionIds)->diff($have);
