@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:js": "node --test tests/js/*.test.mjs"
+    "test:js": "node --test tests/js/*.test.mjs",
+    "check:confirms": "node scripts/check-confirms.mjs"
   },
   "devDependencies": {
     "@inertiajs/vue3": "^2.0.0",

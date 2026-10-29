@@ -1,0 +1,16 @@
+[
+  "Components/Planning/ProposalWizard.vue::delete::planning.proposals.discard",
+  "Pages/CID/ALP/Show.vue::native::const activityAction = (activity, action) => postAction(route('alp.act",
+  "Pages/CID/ALP/Show.vue::native::const certify = (officer, status) => postAction(route('alp.officers.ce",
+  "Pages/CID/ALP/Show.vue::native::const setAccountability = (member) => { const accountability = window.",
+  "Pages/ClassRecord/Index.vue::delete::class-records.destroy",
+  "Pages/HR/Documents/Index.vue::delete::hr.employees.documents.destroy",
+  "Pages/HR/Holidays/Index.vue::delete::hr.holidays.destroy",
+  "Pages/HR/OrgStructure/Index.vue::delete::hr.org.units.destroy",
+  "Pages/HR/Substitutions/Index.vue::native::const reason = window.prompt('Reason for rejecting this nomination:')",
+  "Pages/HR/Substitutions/Index.vue::native::const reason = window.prompt('Reason for revoking this substitution (o",
+  "Pages/ITJobRequests/DeviceBackups.vue::delete::atlas-sentinel.backups.destroy",
+  "Pages/Library/Categories/Index.vue::delete::library.collection-categories.destroy",
+  "Pages/Library/Collections/Index.vue::delete::library.collections.destroy",
+  "Pages/Profile/Partials/DeleteUserForm.vue::delete::profile.destroy"
+]
