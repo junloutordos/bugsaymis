@@ -25,7 +25,9 @@ import {
 const props = defineProps({
   documents:       Object,   // Laravel paginator: { data, current_page, last_page, total }
   filters:         Object,
-  myActionCount:   Number,
+  counts:          Object,   // { mine, open, completed, closed } for the current scope
+  switchMine:      Object,   // { internal, external } documents awaiting me, for the scope switch badges
+  stageCounts:     Object,   // external only: { ocd, dispatch, recipient }
   documentTypes:   Array,
   users:           Array,
   canLogExternal:  Boolean,
@@ -33,44 +35,89 @@ const props = defineProps({
   isAdmin:         Boolean,
 })
 
-// ── Tabs ───────────────────────────────────────────────────────────────────
-const activeTab = ref(props.filters?.tab ?? 'all')
-const tabs = computed(() => [
-  { key: 'all',       label: 'All' },
-  { key: 'mine',      label: 'For My Action' },
-  ...(props.canSeeExternal ? [{ key: 'external', label: 'External Incoming' }] : []),
-  { key: 'internal',  label: 'Internal' },
-  { key: 'completed', label: 'Completed' },
+// ── Scope (Internal | External) and status tabs ─────────────────────────────
+// The two kinds of documents never share a list: the scope switch decides which register is shown.
+const scope = ref(props.filters?.scope ?? 'internal')
+const tab   = ref(props.filters?.tab ?? 'open')
+const stage = ref(props.filters?.stage ?? '')
+const isExternalScope = computed(() => scope.value === 'external')
+
+const scopes = computed(() => [
+  { key: 'internal', label: 'Internal' },
+  ...(props.canSeeExternal ? [{ key: 'external', label: 'External' }] : []),
 ])
+const tabs = computed(() => [
+  { key: 'mine',      label: 'For My Action', count: props.counts?.mine ?? 0, alert: true },
+  { key: 'open',      label: isExternalScope.value ? 'Pending' : 'In Progress', count: props.counts?.open ?? 0 },
+  { key: 'completed', label: 'Completed', count: props.counts?.completed ?? 0 },
+  ...(isExternalScope.value ? [] : [{ key: 'closed', label: 'Closed', count: props.counts?.closed ?? 0, title: 'Rejected or cancelled' }]),
+])
+const stageChips = computed(() => [
+  { key: '',          label: 'All pending' },
+  { key: 'ocd',       label: 'With OCD',       count: props.stageCounts?.ocd },
+  { key: 'dispatch',  label: 'For dispatch',   count: props.stageCounts?.dispatch },
+  { key: 'recipient', label: 'With recipients', count: props.stageCounts?.recipient },
+])
+
+function setScope(next) {
+  if (next === scope.value) return
+  scope.value = next
+  tab.value = 'open'
+  stage.value = ''
+  filterTypeId.value = ''
+  dateFrom.value = ''
+  dateTo.value = ''
+  load()
+}
+function setTab(next) {
+  tab.value = next
+  if (next !== 'open') stage.value = ''
+  load()
+}
+function setStage(next) { stage.value = next; load() }
 
 // ── Filters (applied server-side; the list is paginated there) ──────────────
 const search          = ref(props.filters?.search ?? '')
 const filterTypeId    = ref(props.filters?.type_id ?? '')
 const filterPriority  = ref(props.filters?.priority ?? '')
+const dateFrom        = ref(props.filters?.from ?? '')
+const dateTo          = ref(props.filters?.to ?? '')
 
 const displayed   = computed(() => props.documents?.data ?? [])
 const currentPage = computed(() => props.documents?.current_page ?? 1)
 const totalPages  = computed(() => props.documents?.last_page ?? 1)
 const totalDocs   = computed(() => props.documents?.total ?? 0)
 
+// The Type filter only lists types that belong to the scope being viewed.
+const emptyTitle = computed(() => {
+  const what = isExternalScope.value ? 'external documents' : 'internal documents'
+  return { mine: `No ${what} are waiting for your action`, open: `No pending ${what}`, completed: `No completed ${what}`, closed: `No rejected or cancelled ${what}` }[tab.value] ?? 'No documents found'
+})
+
+const filterTypes = computed(() => (props.documentTypes ?? []).filter(t => t.applicable_to === scope.value || t.applicable_to === 'both'))
+
 function load(page = 1) {
   router.get(route('document-tracking.index'), {
-    tab:      activeTab.value === 'all' ? undefined : activeTab.value,
+    scope:    scope.value,
+    tab:      tab.value === 'open' ? undefined : tab.value,
+    stage:    stage.value || undefined,
     search:   search.value.trim() || undefined,
     type_id:  filterTypeId.value || undefined,
     priority: filterPriority.value || undefined,
+    from:     isExternalScope.value ? dateFrom.value || undefined : undefined,
+    to:       isExternalScope.value ? dateTo.value || undefined : undefined,
     page:     page > 1 ? page : undefined,
   }, {
     preserveState: true,
     preserveScroll: true,
     replace: true,
-    only: ['documents', 'filters', 'myActionCount'],
+    only: ['documents', 'filters', 'counts', 'switchMine', 'stageCounts'],
   })
 }
 
 let searchTimer
 watch(search, () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 300) })
-watch([filterTypeId, filterPriority, activeTab], () => load())
+watch([filterTypeId, filterPriority, dateFrom, dateTo], () => load())
 
 // ── Status helpers ─────────────────────────────────────────────────────────
 // Returns an AppBadge color key (not a raw Tailwind class).
@@ -88,14 +135,27 @@ function overallLabel(doc) {
   if (doc.has_pending) return 'Pending Action'
   return doc.overall_status
 }
+// External documents are described by where they sit in the OCD → Records → recipients flow.
+function stageBadge(doc) {
+  if (doc.overall_status === 'Completed') return ['green', 'Completed']
+  if (doc.overall_status === 'Returned')  return ['red', 'Returned']
+  if (doc.stage === 'ocd')       return ['amber', 'With OCD']
+  if (doc.stage === 'dispatch')  return ['blue', 'For dispatch']
+  if (doc.stage === 'recipient') return ['indigo', `With recipients · ${doc.recipients_done} of ${doc.recipients_total} done`]
+  return [overallBadge(doc), overallLabel(doc)]
+}
+function ageLabel(days) {
+  if (days === null || days === undefined) return '—'
+  return days === 0 ? 'Today' : `${days} day${days === 1 ? '' : 's'}`
+}
+function ageClass(days) {
+  if (days === null || days === undefined) return 'text-slate-400'
+  return days >= 7 ? 'text-red-600 font-medium' : days >= 3 ? 'text-amber-600' : 'text-slate-600'
+}
 function priorityColor(priority) {
   const map = { Rush: 'red', Urgent: 'amber', Normal: 'slate' }
   return map[priority] ?? 'slate'
 }
-function originColor(originType) {
-  return originType === 'external' ? 'green' : 'indigo'
-}
-
 function fmtDate(d) {
   if (!d) return '—'
   return new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
@@ -224,13 +284,13 @@ const needsManualReceiver = computed(() =>
             <Cog6ToothIcon class="h-4 w-4" />
             Document Types
           </AppButton>
-          <AppButton data-help="new-document" @click="openModal('internal')">
+          <AppButton v-if="!isExternalScope" data-help="new-document" @click="openModal('internal')">
             <PlusIcon class="h-4 w-4" />
-            Internal
+            Create Internal Document
           </AppButton>
-          <AppButton v-if="canLogExternal" variant="success" @click="openModal('external')">
+          <AppButton v-else-if="canLogExternal" variant="success" @click="openModal('external')">
             <ArrowUpTrayIcon class="h-4 w-4" />
-            Log External
+            Log External Document
           </AppButton>
         </template>
       </AppPageHeader>
@@ -243,16 +303,40 @@ const needsManualReceiver = computed(() =>
         {{ $page.props.flash.error }}
       </div>
 
-      <!-- Tabs -->
-      <div data-help="tabs" class="flex gap-0 border-b border-slate-200 overflow-x-auto">
-        <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key"
-          class="px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2"
-          :class="activeTab === tab.key ? 'text-indigo-600 border-indigo-600' : 'text-slate-500 border-transparent hover:text-slate-700'">
-          {{ tab.label }}
-          <span v-if="tab.key === 'mine' && myActionCount > 0"
-            class="ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-            {{ myActionCount > 9 ? '9+' : myActionCount }}
+      <!-- Scope: internal and external documents are separate registers -->
+      <div v-if="scopes.length > 1" data-help="scope-switch" class="inline-flex rounded-lg bg-slate-100 p-1" role="tablist">
+        <button v-for="sc in scopes" :key="sc.key" type="button" role="tab" :aria-selected="scope === sc.key"
+          class="inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-sm font-medium transition-colors"
+          :class="scope === sc.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+          @click="setScope(sc.key)">
+          {{ sc.label }}
+          <span v-if="(switchMine?.[sc.key] ?? 0) > 0 && scope !== sc.key"
+            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+            {{ switchMine[sc.key] > 9 ? '9+' : switchMine[sc.key] }}
           </span>
+        </button>
+      </div>
+
+      <!-- Status tabs -->
+      <div data-help="tabs" class="flex gap-0 border-b border-slate-200 overflow-x-auto">
+        <button v-for="t in tabs" :key="t.key" type="button" :title="t.title" @click="setTab(t.key)"
+          class="px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2"
+          :class="tab === t.key ? 'text-indigo-600 border-indigo-600' : 'text-slate-500 border-transparent hover:text-slate-700'">
+          {{ t.label }}
+          <span v-if="t.alert && t.count > 0"
+            class="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+            {{ t.count > 9 ? '9+' : t.count }}
+          </span>
+          <span v-else-if="!t.alert" class="ml-1.5 text-xs font-normal text-slate-400">{{ t.count.toLocaleString('en-PH') }}</span>
+        </button>
+      </div>
+
+      <!-- External pending: where each letter currently sits -->
+      <div v-if="isExternalScope && tab === 'open'" class="flex flex-wrap gap-2" data-help="stage-chips">
+        <button v-for="c in stageChips" :key="c.key" type="button" @click="setStage(c.key)"
+          class="rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+          :class="stage === c.key ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'">
+          {{ c.label }}<span v-if="c.count !== undefined" class="ml-1 text-slate-400">{{ c.count }}</span>
         </button>
       </div>
 
@@ -262,25 +346,43 @@ const needsManualReceiver = computed(() =>
           <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <AppInput
             v-model="search"
-            placeholder="Tracking no., subject, source office, sender..."
+            :placeholder="isExternalScope ? 'Tracking no., subject, source office, sender, ref. no...' : 'Tracking no., subject, type...'"
             class="[&_input]:pl-9"
           />
         </div>
         <AppSelect v-model="filterTypeId" placeholder="All Types" class="min-w-[160px]">
-          <option v-for="t in availableTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
+          <option v-for="t in filterTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
         </AppSelect>
         <AppSelect v-model="filterPriority" placeholder="All Priorities" class="min-w-[150px]">
           <option>Normal</option><option>Urgent</option><option>Rush</option>
         </AppSelect>
+        <template v-if="isExternalScope">
+          <label class="flex items-center gap-2 text-xs text-slate-500">Received
+            <input type="date" v-model="dateFrom" class="app-input sm:w-auto" aria-label="Received from" />
+            <span>to</span>
+            <input type="date" v-model="dateTo" class="app-input sm:w-auto" aria-label="Received to" />
+          </label>
+        </template>
       </AppFilterBar>
 
       <!-- Table -->
       <AppTable data-help="document-list" :is-empty="displayed.length === 0" :skeleton-cols="8">
         <template #head>
-          <tr>
+          <tr v-if="isExternalScope">
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tracking No.</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject / Source</th>
+            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sender</th>
+            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Received</th>
+            <th v-if="tab !== 'completed'" class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Age</th>
+            <th v-else class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Completed</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{{ tab === 'completed' ? 'Status' : 'Stage' }}</th>
+            <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Holder</th>
+            <th class="px-3 py-3"></th>
+          </tr>
+          <tr v-else>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tracking No.</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject</th>
-            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Origin / Type</th>
+            <th class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
             <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Priority</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Holder</th>
@@ -293,32 +395,41 @@ const needsManualReceiver = computed(() =>
           @click="router.visit(route('document-tracking.show', doc.id))">
           <td class="px-4 py-3">
             <span class="font-mono text-xs font-bold text-indigo-600">{{ doc.tracking_no }}</span>
-            <div v-if="doc.document_number" class="text-[11px] text-slate-400">Ref: {{ doc.document_number }}</div>
+            <div v-if="!isExternalScope && doc.document_number" class="text-[11px] text-slate-400">Ref: {{ doc.document_number }}</div>
           </td>
-          <td class="px-4 py-3 max-w-[220px]">
-            <div class="flex items-center gap-1">
+          <td class="px-4 py-3 max-w-[260px]">
+            <div class="flex items-center gap-1.5">
               <LockClosedIcon v-if="doc.is_confidential" class="h-3.5 w-3.5 text-purple-500 shrink-0" />
               <ExclamationTriangleIcon v-if="doc.has_overdue" class="h-3.5 w-3.5 text-red-500 shrink-0" />
               <span class="font-medium text-slate-800 truncate text-xs">{{ doc.subject }}</span>
             </div>
-            <div v-if="doc.source_office" class="text-[11px] text-emerald-600 mt-0.5">{{ doc.source_office }}</div>
+            <div v-if="isExternalScope && doc.source_office" class="text-[11px] text-emerald-600 mt-0.5 truncate">{{ doc.source_office }}</div>
           </td>
-          <td class="hidden md:table-cell px-4 py-3">
-            <AppBadge :color="originColor(doc.origin_type)" class="mr-1">
-              {{ doc.origin_type === 'external' ? 'Ext' : 'Int' }}
-            </AppBadge>
-            <span class="text-xs text-slate-500">{{ doc.document_type?.name ?? '—' }}</span>
-          </td>
-          <td class="hidden lg:table-cell px-4 py-3">
-            <AppBadge :color="priorityColor(doc.priority)">{{ doc.priority }}</AppBadge>
-          </td>
-          <td class="px-4 py-3">
-            <AppBadge :color="overallBadge(doc)">{{ overallLabel(doc) }}</AppBadge>
-          </td>
-          <td class="hidden lg:table-cell px-4 py-3 text-xs text-slate-600">{{ doc.current_holder?.name ?? '—' }}</td>
-          <td class="hidden md:table-cell px-4 py-3 text-xs text-slate-500">
-            {{ fmtDate(doc.date_received ?? doc.created_at) }}
-          </td>
+
+          <template v-if="isExternalScope">
+            <td class="hidden md:table-cell px-4 py-3 text-xs text-slate-600">
+              {{ doc.sender_name ?? '—' }}
+              <div v-if="doc.document_number" class="text-[11px] text-slate-400">Ref: {{ doc.document_number }}</div>
+            </td>
+            <td class="hidden md:table-cell px-4 py-3 text-xs text-slate-500">{{ fmtDate(doc.date_received ?? doc.created_at) }}</td>
+            <td v-if="tab !== 'completed'" class="hidden lg:table-cell px-4 py-3 text-xs" :class="ageClass(doc.age_days)">{{ ageLabel(doc.age_days) }}</td>
+            <td v-else class="hidden lg:table-cell px-4 py-3 text-xs text-slate-500">{{ fmtDate(doc.completed_at) }}</td>
+            <td class="px-4 py-3">
+              <AppBadge :color="stageBadge(doc)[0]">{{ stageBadge(doc)[1] }}</AppBadge>
+            </td>
+            <td class="hidden lg:table-cell px-4 py-3 text-xs text-slate-600">{{ doc.current_holder?.name ?? '—' }}</td>
+          </template>
+          <template v-else>
+            <td class="hidden md:table-cell px-4 py-3 text-xs text-slate-500">{{ doc.document_type?.name ?? '—' }}</td>
+            <td class="hidden lg:table-cell px-4 py-3">
+              <AppBadge :color="priorityColor(doc.priority)">{{ doc.priority }}</AppBadge>
+            </td>
+            <td class="px-4 py-3">
+              <AppBadge :color="overallBadge(doc)">{{ overallLabel(doc) }}</AppBadge>
+            </td>
+            <td class="hidden lg:table-cell px-4 py-3 text-xs text-slate-600">{{ doc.current_holder?.name ?? '—' }}</td>
+            <td class="hidden md:table-cell px-4 py-3 text-xs text-slate-500">{{ fmtDate(doc.date_received ?? doc.created_at) }}</td>
+          </template>
           <td class="px-3 py-3 text-right">
             <span class="text-indigo-600 text-xs font-medium">View →</span>
           </td>
@@ -335,24 +446,27 @@ const needsManualReceiver = computed(() =>
                   <ExclamationTriangleIcon v-if="doc.has_overdue" class="h-3.5 w-3.5 text-red-500 shrink-0" />
                   <p class="font-medium text-slate-800 text-sm truncate">{{ doc.subject }}</p>
                 </div>
-                <p v-if="doc.source_office" class="text-[11px] text-emerald-600 mt-0.5">{{ doc.source_office }}</p>
+                <p v-if="isExternalScope && doc.source_office" class="text-[11px] text-emerald-600 mt-0.5">{{ doc.source_office }}</p>
               </div>
-              <AppBadge :color="overallBadge(doc)">{{ overallLabel(doc) }}</AppBadge>
+              <AppBadge v-if="isExternalScope" :color="stageBadge(doc)[0]">{{ stageBadge(doc)[1] }}</AppBadge>
+              <AppBadge v-else :color="overallBadge(doc)">{{ overallLabel(doc) }}</AppBadge>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <AppBadge :color="originColor(doc.origin_type)">{{ doc.origin_type === 'external' ? 'Ext' : 'Int' }}</AppBadge>
+            <div v-if="!isExternalScope" class="flex flex-wrap items-center gap-1.5">
               <span class="text-xs text-slate-500">{{ doc.document_type?.name ?? '—' }}</span>
               <AppBadge :color="priorityColor(doc.priority)">{{ doc.priority }}</AppBadge>
             </div>
             <div class="flex items-center justify-between pt-1 text-xs text-slate-500">
-              <span>{{ doc.current_holder?.name ?? '—' }} &middot; {{ fmtDate(doc.date_received ?? doc.created_at) }}</span>
+              <span>
+                {{ doc.current_holder?.name ?? '—' }} &middot; {{ fmtDate(doc.date_received ?? doc.created_at) }}
+                <template v-if="isExternalScope && tab !== 'completed' && doc.age_days !== null"> &middot; <span :class="ageClass(doc.age_days)">{{ ageLabel(doc.age_days) }}</span></template>
+              </span>
               <span class="text-indigo-600 font-medium">View →</span>
             </div>
           </div>
         </template>
 
         <template #empty>
-          <EmptyState title="No documents found" subtitle="Try adjusting your filters." />
+          <EmptyState :title="emptyTitle" subtitle="Try adjusting your filters." />
         </template>
 
         <template #footer>

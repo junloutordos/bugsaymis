@@ -205,7 +205,7 @@ class DocumentTrackingController extends Controller
 
     private const INDEX_PER_PAGE = 15;
 
-    /** Documents the user may see in the list (before tab / search filters). */
+    /** Documents the user may see in the list (before scope / tab / search filters). */
     private function visibleDocumentsQuery(User $user)
     {
         $query = Document::query();
@@ -227,8 +227,9 @@ class DocumentTrackingController extends Controller
             return $query->where(fn ($q) => $q->where($inRoute)->orWhereNotNull('legacy_route_id'));
         }
 
-        // All other roles: internal docs only; external docs accessed via notification link
-        return $query->where('origin_type', 'internal')->where($inRoute);
+        // Everyone else: only documents they are part of. That includes external documents that were
+        // dispatched to them (or sent to OCD for review), never the rest of the external register.
+        return $query->where($inRoute);
     }
 
     private function awaitingMyActionScope($query, int $uid)
@@ -238,36 +239,118 @@ class DocumentTrackingController extends Controller
         );
     }
 
+    private const CLOSED_STATUSES = ['Rejected', 'Cancelled'];
+
+    /** Where an external document currently sits, for the stage chips. */
+    private const EXTERNAL_STAGES = ['ocd' => 'ocd_review', 'dispatch' => 'records_dispatch', 'recipient' => 'recipient'];
+
+    private function inStage($query, string $stage)
+    {
+        return $query->whereHas('routings', fn($r) =>
+            $r->where('stage', $stage)->whereIn('status', ['Pending', 'Received'])
+        );
+    }
+
+    /** Old links used tab=all|mine|external|internal|completed; map them onto scope + tab. */
+    private function resolveIndexView(Request $request, bool $canSeeExternal, string $defaultScope): array
+    {
+        $scope = (string) $request->query('scope', '');
+        $tab   = (string) $request->query('tab', '');
+
+        if ($scope === '') {
+            $scope = match ($tab) {
+                'external' => 'external',
+                'internal' => 'internal',
+                default    => $defaultScope,
+            };
+        }
+        if ($scope !== 'external' && $scope !== 'internal') {
+            $scope = $defaultScope;
+        }
+        if ($scope === 'external' && ! $canSeeExternal) {
+            $scope = 'internal';
+        }
+
+        $allowed = $scope === 'external' ? ['mine', 'open', 'completed'] : ['mine', 'open', 'completed', 'closed'];
+        if (! in_array($tab, $allowed, true)) {
+            $tab = 'open';
+        }
+
+        return [$scope, $tab];
+    }
+
     public function index(Request $request)
     {
         $user      = Auth::user();
+        $uid       = $user->id;
         $isAdmin   = $user->hasPermission('documents.approve');
         $isRecords = $user->hasRole('Records');
-        $canSeeExternal = $isAdmin || $isRecords;
 
-        $tab      = (string) $request->query('tab', 'all');
+        $visible = $this->visibleDocumentsQuery($user);
+
+        $canSeeExternal = $isAdmin || $isRecords
+            || (clone $visible)->where('origin_type', 'external')->exists();
+        $defaultScope = ($isRecords || $user->hasRole('OCD')) && $canSeeExternal ? 'external' : 'internal';
+
+        [$scope, $tab] = $this->resolveIndexView($request, $canSeeExternal, $defaultScope);
+
         $search   = trim((string) $request->query('search', ''));
         $typeId   = $request->query('type_id');
         $priority = (string) $request->query('priority', '');
+        $stage    = (string) $request->query('stage', '');
+        $from     = $this->dateParam($request->query('from'));
+        $to       = $this->dateParam($request->query('to'));
+        $isExternal = $scope === 'external';
 
-        $query = $this->visibleDocumentsQuery($user);
+        // Everything below is one origin only: internal and external documents never share a list.
+        $scoped = (clone $visible)->where('origin_type', $scope);
 
-        // Counted before the tab filter so the "For My Action" badge is stable across tabs.
-        $myActionCount = $this->awaitingMyActionScope(clone $query, $user->id)->count();
+        // Counts are taken before the tab / filters so the badges stay stable while filtering.
+        $counts = (array) (clone $scoped)->toBase()->selectRaw(
+            "COALESCE(SUM(overall_status NOT IN ('Completed','Rejected','Cancelled')), 0) as open,
+             COALESCE(SUM(overall_status = 'Completed'), 0) as completed,
+             COALESCE(SUM(overall_status IN ('Rejected','Cancelled')), 0) as closed"
+        )->first();
+        $counts = array_map('intval', $counts);
+        $counts['mine'] = $this->awaitingMyActionScope(clone $scoped, $uid)->count();
 
+        $otherScope = $isExternal ? 'internal' : 'external';
+        $otherMine  = $this->awaitingMyActionScope((clone $visible)->where('origin_type', $otherScope), $uid)->count();
+        $switchMine = $isExternal
+            ? ['external' => $counts['mine'], 'internal' => $otherMine]
+            : ['internal' => $counts['mine'], 'external' => $otherMine];
+
+        $stageCounts = null;
+        if ($isExternal) {
+            $openBase    = (clone $scoped)->whereNotIn('overall_status', ['Completed', ...self::CLOSED_STATUSES]);
+            $stageCounts = [];
+            foreach (self::EXTERNAL_STAGES as $key => $stageName) {
+                $stageCounts[$key] = $this->inStage(clone $openBase, $stageName)->count();
+            }
+        }
+
+        $query = clone $scoped;
         match ($tab) {
-            'external'  => $query->where('origin_type', 'external'),
-            'internal'  => $query->where('origin_type', 'internal'),
+            'mine'      => $this->awaitingMyActionScope($query, $uid),
             'completed' => $query->where('overall_status', 'Completed'),
-            'mine'      => $this->awaitingMyActionScope($query, $user->id),
-            default     => null,
+            'closed'    => $query->whereIn('overall_status', self::CLOSED_STATUSES),
+            default     => $query->whereNotIn('overall_status', ['Completed', ...self::CLOSED_STATUSES]),
         };
 
+        if ($isExternal && $tab === 'open' && isset(self::EXTERNAL_STAGES[$stage])) {
+            $this->inStage($query, self::EXTERNAL_STAGES[$stage]);
+        } else {
+            $stage = '';
+        }
         if ($typeId !== null && $typeId !== '') {
             $query->where('document_type_id', (int) $typeId);
         }
         if (in_array($priority, ['Normal', 'Urgent', 'Rush'], true)) {
             $query->where('priority', $priority);
+        }
+        if ($isExternal) {
+            $from && $query->whereDate('date_received', '>=', $from);
+            $to && $query->whereDate('date_received', '<=', $to);
         }
         if ($search !== '') {
             $like = '%' . addcslashes($search, '\\%_') . '%';
@@ -279,35 +362,61 @@ class DocumentTrackingController extends Controller
                 ->orWhereHas('documentType', fn($t) => $t->where('name', 'like', $like)));
         }
 
+        // Pending letters: oldest first so the ones waiting longest are on top.
+        $isExternalOpen = $isExternal && in_array($tab, ['open', 'mine'], true);
+        $isExternalOpen ? $query->orderBy('date_received')->orderBy('id') : $query->latest();
+
         $page = $query->with([
             'documentType:id,name,code',
             'currentHolder:id,name',
-            'routings:id,document_id,status,due_at',
-        ])->latest()->paginate(self::INDEX_PER_PAGE)->withQueryString();
+            'routings:id,document_id,status,due_at,stage',
+        ])->paginate(self::INDEX_PER_PAGE)->withQueryString();
+
+        $today = now()->startOfDay();
 
         // Only the visible page is serialised; the full routing/attachment trees live on Show.
-        $page->through(fn(Document $d) => [
-            'id'              => $d->id,
-            'tracking_no'     => $d->tracking_no,
-            'subject'         => $d->subject,
-            'origin_type'     => $d->origin_type,
-            'source_office'   => $d->source_office,
-            'document_number' => $d->document_number,
-            'priority'        => $d->priority,
-            'is_confidential' => $d->is_confidential,
-            'overall_status'  => $d->overall_status,
-            'date_received'   => $d->date_received?->toDateString(),
-            'created_at'      => $d->created_at?->toISOString(),
-            'document_type'   => $d->documentType?->only('id', 'name'),
-            'current_holder'  => $d->currentHolder?->only('id', 'name'),
-            'has_overdue'     => $d->routings->contains(fn($r) => $r->is_overdue),
-            'has_pending'     => $d->routings->contains(fn($r) => $r->status === 'Pending'),
-        ]);
+        $page->through(function (Document $d) use ($today) {
+            $active    = $d->routings->whereIn('status', ['Pending', 'Received']);
+            $recipient = $d->routings->where('stage', 'recipient');
+            $stageKey  = $d->origin_type !== 'external' ? null : match (true) {
+                $active->contains('stage', 'ocd_review')       => 'ocd',
+                $active->contains('stage', 'records_dispatch') => 'dispatch',
+                $active->contains('stage', 'recipient')        => 'recipient',
+                default                                        => null,
+            };
+            $open = ! in_array($d->overall_status, ['Completed', ...self::CLOSED_STATUSES], true);
+
+            return [
+                'id'              => $d->id,
+                'tracking_no'     => $d->tracking_no,
+                'subject'         => $d->subject,
+                'origin_type'     => $d->origin_type,
+                'source_office'   => $d->source_office,
+                'sender_name'     => $d->sender_name,
+                'document_number' => $d->document_number,
+                'priority'        => $d->priority,
+                'is_confidential' => $d->is_confidential,
+                'overall_status'  => $d->overall_status,
+                'date_received'   => $d->date_received?->toDateString(),
+                'created_at'      => $d->created_at?->toISOString(),
+                'completed_at'    => $d->completed_at?->toISOString(),
+                'document_type'   => $d->documentType?->only('id', 'name'),
+                'current_holder'  => $d->currentHolder?->only('id', 'name'),
+                'has_overdue'     => $d->routings->contains(fn($r) => $r->is_overdue),
+                'has_pending'     => $d->routings->contains(fn($r) => $r->status === 'Pending'),
+                'stage'           => $stageKey,
+                'recipients_total' => $recipient->count(),
+                'recipients_done'  => $recipient->where('status', 'Action Taken')->count(),
+                'age_days'        => $open && $d->date_received ? (int) $d->date_received->copy()->startOfDay()->diffInDays($today, true) : null,
+            ];
+        });
 
         return Inertia::render('DocumentTracking/Index', [
             'documents'       => $page,
-            'filters'         => ['tab' => $tab, 'search' => $search, 'type_id' => $typeId ?? '', 'priority' => $priority],
-            'myActionCount'   => $myActionCount,
+            'filters'         => ['scope' => $scope, 'tab' => $tab, 'stage' => $stage, 'search' => $search, 'type_id' => $typeId ?? '', 'priority' => $priority, 'from' => $from ?? '', 'to' => $to ?? ''],
+            'counts'          => $counts,
+            'switchMine'      => $switchMine,
+            'stageCounts'     => $stageCounts,
             'documentTypes'   => fn() => DocumentType::where('is_active', true)->orderBy('name')
                                     ->with(['routingSteps.office', 'routingSteps.assignedUser'])
                                     ->get(['id', 'name', 'code', 'routing_type', 'applicable_to', 'lead_time_hours', 'requires_calendar']),
@@ -316,6 +425,14 @@ class DocumentTrackingController extends Controller
             'canSeeExternal'  => $canSeeExternal,
             'isAdmin'         => $isAdmin,
         ]);
+    }
+
+    private function dateParam(mixed $value): ?string
+    {
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        return $value;
     }
 
     // ── Store ─────────────────────────────────────────────────────────────────
