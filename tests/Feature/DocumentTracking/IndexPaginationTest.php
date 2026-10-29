@@ -52,7 +52,7 @@ class IndexPaginationTest extends TestCase
                 ->component('DocumentTracking/Index')
                 ->has('documents.data', 15)
                 ->where('documents.total', 21)
-                ->where('myActionCount', 1)
+                ->where('counts.mine', 1)
                 ->missing('documents.data.0.routings')
                 ->missing('documents.data.0.attachments'));
 
@@ -66,7 +66,7 @@ class IndexPaginationTest extends TestCase
             ->assertInertia(fn (Assert $p) => $p->where('documents.total', 1));
 
         $this->actingAs($admin)->get(route('document-tracking.index', ['tab' => 'mine']))
-            ->assertInertia(fn (Assert $p) => $p->where('documents.total', 1)->where('myActionCount', 1));
+            ->assertInertia(fn (Assert $p) => $p->where('documents.total', 1)->where('counts.mine', 1));
     }
 
     public function test_plain_user_only_sees_own_internal_documents(): void
