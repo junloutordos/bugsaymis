@@ -64,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Per-request cache of "who covers whom" — flushed on create/end; a new app instance starts empty.
         $this->app->singleton(\App\Services\Rbac\DelegationService::class);
+        $this->app->singleton(\App\Services\ClassRecord\CoordinatorScopeService::class);
 
         // DynaToolRegistry takes an array of DynaTool instances — the container can't
         // auto-wire an array constructor param by type-hint alone, so it needs an

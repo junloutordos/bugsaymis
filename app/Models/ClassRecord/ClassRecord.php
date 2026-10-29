@@ -248,6 +248,22 @@ class ClassRecord extends Model
         return array_intersect($user->coveredUserIds($module), $teacherIds) !== [];
     }
 
+    /**
+     * Setup-tab writes: everyone who canEdit(), plus the Homeroom Coordinator of the record's section
+     * (grade-wide COORD-*, resolved as WAT does; a section's own adviser is read-only). Scores, attendance, roster and quarter locking stay on canEdit().
+     */
+    public function canEditSetup(User $user, ?int $subjectId = null, string $module = 'class_records'): bool
+    {
+        return $this->canEdit($user, $subjectId, $module) || $this->isCoordinatorOnly($user);
+    }
+
+    /** True when $user may work on this record ONLY as the section's Homeroom Coordinator (not a teacher on it, not admin). */
+    public function isCoordinatorOnly(User $user): bool
+    {
+        return ! $this->canEdit($user)
+            && app(\App\Services\ClassRecord\CoordinatorScopeService::class)->canWriteSetupOf($user, $this);
+    }
+
     /** Read-only access follows the same teacher set as canEdit(), subject-agnostic. */
     public function canView(User $user, string $module = 'class_records'): bool
     {

@@ -7,7 +7,7 @@ use App\Models\Office;
 use App\Models\User;
 
 /**
- * Read-only monitoring access for CID Chief and Academic Unit Heads — they can
+ * Read-only monitoring access for CID Chief, Academic Unit Heads and section Homeroom Coordinators — they can
  * view class record activity/status but never write to one. CID Chief sees
  * campus-wide; an AUH is scoped to their own unit via Office.unit_head ->
  * User.office_id, the same mechanism already used by
@@ -17,7 +17,10 @@ use App\Models\User;
  */
 class ClassRecordMonitorScopeService
 {
-    public function __construct(private readonly ClassRecordSignoffService $signoff) {}
+    public function __construct(
+        private readonly ClassRecordSignoffService $signoff,
+        private readonly CoordinatorScopeService $coordinators,
+    ) {}
 
     public function isCidChiefOrAdmin(User $user): bool
     {
@@ -75,6 +78,11 @@ class ClassRecordMonitorScopeService
         $approvals = \App\Models\ClassRecord\ClassRecordQuarterApproval::where('class_record_id', $classRecord->id);
         if ((clone $approvals)->where(fn ($q) => $q->where('auh_user_id', $user->id)->orWhere('acidaa_user_id', $user->id))->exists()
             || ($user->hasRole('CID Chief') && $approvals->exists())) {
+            return true;
+        }
+
+        // The Homeroom Coordinator reads every record of the sections they manage (writes only Setup).
+        if ($this->coordinators->isCoordinatorOf($user, $classRecord)) {
             return true;
         }
 

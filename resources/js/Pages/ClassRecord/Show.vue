@@ -60,6 +60,7 @@ const props = defineProps({
   isAdmin:            { type: Boolean, default: false },
   coveringFor:        { type: String, default: null },
   isMonitorView:      { type: Boolean, default: false },
+  canEditSetup:       { type: Boolean, default: false },
   hasPin:             { type: Boolean, default: false },
   panel:              { type: Object,  default: () => ({ has_pin: false, signature_uri: null, quarters: {} }) },
   gradingOptions:     { type: Array, default: () => [] },
@@ -164,7 +165,7 @@ const currentLeafCategories = computed(() => leavesOf(currentGradingOption.value
  * teacher owns that subject. Admins always pass.
  */
 function canEditCategory(cat) {
-  if (props.isAdmin) return true
+  if (props.isAdmin || props.canEditSetup) return true
   if (!cat.subject_id) return true
   return ownedSubjectIds.value.includes(cat.subject_id)
 }
@@ -174,6 +175,11 @@ const isLocked   = computed(() => currentQuarterData.value?.is_locked ?? false)
 // both render every tab fully read-only (no new write surface, no separate
 // component needed — every edit affordance in this page already checks this).
 const isReadOnly = computed(() => !props.isCurrentSY || props.isMonitorView)
+// A Homeroom Coordinator views as a monitor (everything read-only) but may write the Setup tab, so the
+// Setup tab keys off this flag instead. Teacher-only helpers (copy / apply to sections) still use isReadOnly.
+// Admins and the Homeroom Coordinator may plot past the Wednesday deadline (the server mirrors this).
+const skipsPlottingDeadline = computed(() => props.isAdmin || props.canEditSetup)
+const isSetupReadOnly = computed(() => !props.isCurrentSY || (props.isMonitorView && !props.canEditSetup))
 
 // Sub-tab bar (Setup / Scores / Attendance / ILA / Live Quiz)
 // ILA only applies to subjects that reserve an Independent Learning Period.
@@ -754,7 +760,7 @@ function onDateChange(row) {
   } else if (countsAsGraded && isMajorRow(row) && counts.major >= WAT.dailyMajor) {
     row._dateWarning  = `Section already has ${WAT.dailyMajor} major assessments on ${date} — pick another date.`
     row._dateInput = ''
-  } else if (!props.isAdmin && pastPlottingDeadline(date)) {
+  } else if (!skipsPlottingDeadline.value && pastPlottingDeadline(date)) {
     const deadline = plottingDeadline(date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
     row._dateWarning  = `Plotting deadline passed — assessments must be plotted by 12:00 NN of the Wednesday before their week (${deadline}).`
     row._dateInput = ''
@@ -798,7 +804,7 @@ const pendingAssessmentCategories = computed(() => {
   const cats = []
   for (const cat of currentLeafCategories.value) {
     if (!canEditCategory(cat)) continue
-    if (isLocked.value || isReadOnly.value) continue
+    if (isLocked.value || isSetupReadOnly.value) continue
     const rows = assessmentDraft.value[cat.id] ?? []
     // An undated row is the natural target for a new date. A row that
     // already has a date but was never saved (_db_id is null) is a leftover
@@ -845,7 +851,7 @@ function calendarDateFeasibility(dateStr, subjectId = null) {
       return { ok: false, reason: `${off.label} has no ${props.classRecord.subject_name ?? 'class'} on ${weekday}s. The same assessment must be plotted in every section you handle.` }
     }
   }
-  if (!props.isAdmin && pastPlottingDeadline(dateStr)) {
+  if (!skipsPlottingDeadline.value && pastPlottingDeadline(dateStr)) {
     const deadline = plottingDeadline(dateStr).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
     return { ok: false, reason: `Plotting deadline passed — must be plotted by 12:00 NN of the Wednesday before (${deadline}).` }
   }
@@ -1058,7 +1064,7 @@ function openApplyToSectionsModal() {
 const sourceApplyCategoryIds = computed(() => {
   const ids = (currentQuarterData.value?.assessments ?? [])
     .filter(assessment => {
-      if (props.isAdmin || !(props.classRecord.co_teachers?.length)) return true
+      if (props.isAdmin || props.canEditSetup || !(props.classRecord.co_teachers?.length)) return true
       const category = currentLeafCategories.value.find(cat => cat.id === assessment.grading_category_id)
       return category ? canEditCategory(category) : false
     })
@@ -1084,7 +1090,7 @@ function applyTargetStatus(record) {
     return { ok: false, reason: 'You do not have access to the matching category on this section.' }
   }
 
-  const categoryScoped = !props.isAdmin && (props.classRecord.co_teachers?.length ?? 0) > 0
+  const categoryScoped = !props.isAdmin && !props.canEditSetup && (props.classRecord.co_teachers?.length ?? 0) > 0
   if (categoryScoped) {
     const existingIds = new Set((quarter.assessment_category_ids ?? []).map(Number))
     if (sourceApplyCategoryIds.value.some(id => existingIds.has(id))) {
@@ -1466,7 +1472,12 @@ async function saveQuarterOption() {
       <div v-if="isReadOnly"
         class="flex items-start gap-3 rounded-xl border border-warning-100 bg-warning-50 px-4 py-3 text-sm text-warning-700">
         <LockClosedIcon class="h-4 w-4 mt-0.5 shrink-0 text-warning-500" />
-        <span v-if="isMonitorView">
+        <span v-if="canEditSetup">
+          You're viewing this class record as the <strong>Homeroom Coordinator</strong>. You can edit the
+          <strong>Setup</strong> tab (assessments and dates, including after the plotting deadline); scores, grades and
+          attendance are <strong>read-only</strong>. The teacher is notified of your changes.
+        </span>
+        <span v-else-if="isMonitorView">
           You're viewing this class record in <strong>read-only monitoring mode</strong>. You can review activity and
           status here, but only the teacher or an administrator can make changes.
         </span>
@@ -1597,7 +1608,7 @@ async function saveQuarterOption() {
               {{ currentGradingOption?.name ?? '—' }}
               <span class="text-slate-400">· weights total {{ Math.round(currentLeafCategories.reduce((s, c) => s + Number(c.weight || 0), 0) * 100) }}%</span>
             </div>
-            <AppButton v-if="!isLocked && !isReadOnly" variant="secondary" size="sm"
+            <AppButton v-if="!isLocked && !isSetupReadOnly" variant="secondary" size="sm"
               :disabled="currentHasPlottedAssessments"
               :title="currentHasPlottedAssessments ? 'Clear this quarter\'s assessments before changing its grading option' : ''"
               @click="openQuarterOptionModal">
@@ -1634,7 +1645,7 @@ async function saveQuarterOption() {
           </div>
 
           <!-- WAT plotting rules reminder -->
-          <div v-if="!isLocked && !isReadOnly"
+          <div v-if="!isLocked && !isSetupReadOnly"
             class="mb-4 bg-slate-50 border border-slate-100 text-slate-500 rounded-lg px-3 py-2 text-[11px]">
             <span class="font-semibold text-slate-600">WAT rules:</span>
             plot assessments no later than the Wednesday before their week (same-week plotting is not allowed)
@@ -1675,7 +1686,7 @@ async function saveQuarterOption() {
                         <template v-if="isSetupComplianceMode">Compliance</template>
                         <template v-else>Max Score <span class="text-slate-400">(graded only)</span></template>
                       </th>
-                      <th v-if="!isLocked && !isReadOnly && canEditCategory(cat)" class="px-2 py-2 w-8"></th>
+                      <th v-if="!isLocked && !isSetupReadOnly && canEditCategory(cat)" class="px-2 py-2 w-8"></th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
@@ -1686,14 +1697,14 @@ async function saveQuarterOption() {
                       </td>
                       <td class="px-4 py-3">
                         <input v-model="row.title" type="text"
-                          :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
+                          :disabled="isLocked || isSetupReadOnly || !canEditCategory(cat)"
                           :placeholder="`${cat.code}${assessmentDisplayNumber(cat, row)} title…`"
                           class="w-full rounded border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400" />
                       </td>
                       <td class="px-4 py-3">
                         <span v-if="isSetupComplianceMode" class="text-xs italic text-slate-400">Checkbox item</span>
                         <select v-else v-model="row.is_graded"
-                          :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
+                          :disabled="isLocked || isSetupReadOnly || !canEditCategory(cat)"
                           @change="onAssessmentGradingChange(row)"
                           class="w-full rounded border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400">
                           <option :value="true">Graded</option>
@@ -1714,12 +1725,12 @@ async function saveQuarterOption() {
                               :title="`Move to ${pendingMove(row, date).to_date} is waiting for the Homeroom Coordinator`">
                               <ClockIcon class="h-3 w-3" /> → {{ pendingMove(row, date).to_date }}
                             </span>
-                            <button v-else-if="row._db_id && date >= todayIso && !isLocked && !isReadOnly && canEditCategory(cat) && !isSetupComplianceMode" type="button"
+                            <button v-else-if="row._db_id && date >= todayIso && !isLocked && !isSetupReadOnly && canEditCategory(cat) && !isSetupComplianceMode" type="button"
                               class="text-indigo-400 hover:text-indigo-700" title="Reschedule this date (needs the Homeroom Coordinator's approval)"
                               @click="openReschedule(row, date)">
                               <ArrowPathIcon class="h-3 w-3" />
                             </button>
-                            <button v-if="!isLocked && !isReadOnly && canEditCategory(cat)" type="button"
+                            <button v-if="!isLocked && !isSetupReadOnly && canEditCategory(cat)" type="button"
                               class="text-indigo-400 hover:text-red-500" title="Remove this date"
                               @click="removeActivityDate(row, date)">
                               <XMarkIcon class="h-3 w-3" />
@@ -1727,7 +1738,7 @@ async function saveQuarterOption() {
                           </span>
                         </div>
                         <AppDatePicker v-model="row._dateInput"
-                          :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
+                          :disabled="isLocked || isSetupReadOnly || !canEditCategory(cat)"
                           :disabled-weekdays="disabledWeekdaysForCategory(cat)"
                           @change="onDateChange(row)" />
                         <p class="mt-1 text-[11px] text-slate-400">Choose another date to add it to the same assessment.</p>
@@ -1736,12 +1747,12 @@ async function saveQuarterOption() {
                       <td class="px-4 py-3">
                         <span v-if="isSetupComplianceMode" class="text-xs italic text-slate-400">Complied / not complied</span>
                         <input v-else-if="row.is_graded" v-model.number="row.max_score" type="number" min="0.01" step="0.5" @wheel="$event.target.blur()"
-                          :disabled="isLocked || isReadOnly || !canEditCategory(cat)"
+                          :disabled="isLocked || isSetupReadOnly || !canEditCategory(cat)"
                           placeholder="e.g. 30"
                           class="w-full rounded border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 disabled:bg-slate-50 disabled:text-slate-400" />
                         <span v-else class="text-xs italic text-slate-400">Not applicable</span>
                       </td>
-                      <td v-if="!isLocked && !isReadOnly && canEditCategory(cat)" class="px-2 py-2 text-center">
+                      <td v-if="!isLocked && !isSetupReadOnly && canEditCategory(cat)" class="px-2 py-2 text-center">
                         <span v-if="row._pendingDeletion"
                           class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap cursor-pointer"
                           title="Awaiting Assistant CID Chief for Academic Affairs approval"
@@ -1763,7 +1774,7 @@ async function saveQuarterOption() {
                 </table>
               </div>
               <!-- Add row button per category -->
-              <div v-if="!isLocked && !isReadOnly && canEditCategory(cat)" class="mt-1.5">
+              <div v-if="!isLocked && !isSetupReadOnly && canEditCategory(cat)" class="mt-1.5">
                 <button @click="addAssessmentRow(cat.id)"
                   class="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-700 text-xs font-medium">
                   <PlusIcon class="h-3.5 w-3.5" /> Add {{ cat.code }} Row
@@ -1777,7 +1788,7 @@ async function saveQuarterOption() {
 
           <!-- Save setup button -->
           <div class="mt-5 flex justify-end">
-            <AppButton v-if="!isLocked && !isReadOnly" :loading="savingSetup" @click="saveSetup">
+            <AppButton v-if="!isLocked && !isSetupReadOnly" :loading="savingSetup" @click="saveSetup">
               {{ savingSetup ? 'Saving…' : 'Save Setup' }}
             </AppButton>
           </div>

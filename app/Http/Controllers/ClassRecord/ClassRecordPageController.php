@@ -11,6 +11,7 @@ use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Quiz\Quiz;
 use App\Services\ClassRecord\ClassRecordMonitorScopeService;
 use App\Services\ClassRecord\ClassRecordSignoffService;
+use App\Services\ClassRecord\CoordinatorScopeService;
 use App\Services\ClassRecord\GradingOptionScopeService;
 use App\Services\ClassRecord\WatRuleService;
 use App\Services\DigitalSignatureService;
@@ -24,6 +25,7 @@ class ClassRecordPageController extends Controller
         private readonly GradingOptionScopeService $optionScope,
         private readonly ClassRecordMonitorScopeService $monitorScope,
         private readonly ClassRecordSignoffService $signoff,
+        private readonly CoordinatorScopeService $coordinators,
     ) {
     }
 
@@ -43,9 +45,12 @@ class ClassRecordPageController extends Controller
         if (! $this->isAdmin()) {
             // Own records plus those of any teacher this user currently covers (Access Control → Delegations).
             $userIds = Auth::user()->actingIds('class_records');
-            $query->where(function ($q) use ($userIds) {
+            // A Homeroom Coordinator also sees every record of the sections they manage (read-only, Setup editable).
+            $coordinatedSectionIds = $this->coordinators->sectionIds(Auth::user());
+            $query->where(function ($q) use ($userIds, $coordinatedSectionIds) {
                 $q->whereIn('teacher_id', $userIds)
-                    ->orWhereHas('coTeachers', fn ($ctq) => $ctq->whereIn('user_id', $userIds));
+                    ->orWhereHas('coTeachers', fn ($ctq) => $ctq->whereIn('user_id', $userIds))
+                    ->when($coordinatedSectionIds !== [], fn ($q2) => $q2->orWhereIn('section_id', $coordinatedSectionIds));
             });
         }
 
@@ -160,6 +165,7 @@ class ClassRecordPageController extends Controller
             'isAdmin' => $isAdmin,
             // Teachers this user covers — drives the "Covering for …" teacher column and the create wizard.
             'coveredTeacherIds' => $isAdmin ? [] : $user->coveredUserIds('class_records'),
+            'isCoordinator' => ! $isAdmin && $this->coordinators->isCoordinator($user),
             'canManageGradingOptions' => $this->optionScope->canManage($user),
             'filters' => $request->only(['school_year', 'status', 'grade', 'section_id', 'unit', 'search']),
             'currentSchoolYear' => $currentSY ? $currentSY->name : null,
@@ -400,6 +406,8 @@ class ClassRecordPageController extends Controller
             'isAdmin' => $this->isAdmin(),
             'coveringFor' => $coveringFor,
             'isMonitorView' => $isMonitorView,
+            // Homeroom Coordinator: read-only everywhere except the Setup tab.
+            'canEditSetup' => $isMonitorView && $classRecord->isCoordinatorOnly($user),
             'hasPin' => ! empty($user->signature_pin),
             'panel' => app(\App\Services\ClassRecord\QuarterApprovalService::class)->panel($classRecord, $user),
             'gradingOptions' => $classRecord->subject

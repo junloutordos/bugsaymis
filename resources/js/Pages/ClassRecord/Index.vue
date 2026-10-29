@@ -574,6 +574,7 @@ const props = defineProps({
   gradingOptionUnits:    { type: Array, default: () => [] },
   sharedGroupSubjects:   { type: Array, default: () => [] },
   isAdmin:           { type: Boolean, default: false },
+  isCoordinator:     { type: Boolean, default: false },
   // Teachers this user currently covers (Access Control → Delegations) — their records are listed too.
   coveredTeacherIds: { type: Array, default: () => [] },
   canManageGradingOptions: { type: Boolean, default: false },
@@ -857,7 +858,7 @@ const attemptedSave     = ref(false)  // true once a save was tried — drives r
 // Admins choose any unit (or campus-wide); an AUH managing more than one unit
 // picks among their own; an AUH with exactly one unit gets it auto-assigned.
 // Show whose record each row is when the list can contain more than the viewer's own.
-const showTeacher = computed(() => props.isAdmin || props.coveredTeacherIds.length > 0)
+const showTeacher = computed(() => props.isAdmin || props.isCoordinator || props.coveredTeacherIds.length > 0)
 const showUnitPicker = computed(() => props.isAdmin || props.gradingOptionUnits.length > 1)
 
 /** Build the nested editor model (parents with children) from flat categories. */
