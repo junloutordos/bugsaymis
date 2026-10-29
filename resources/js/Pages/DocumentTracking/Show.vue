@@ -285,9 +285,14 @@ const slipOpen       = ref(false)
 const slipSubmitting = ref(false)
 const slipErrors     = ref({})
 const slipForm       = ref({ actions: [], instructions: '', due_date: '', files: [] })
+// 'scan' = upload the signed slip (OCD / Records re-scan); 'annotations' = Records types what the slip says
+const slipMode       = ref('scan')
 
-function openSlipModal() {
-  slipForm.value  = { actions: [], instructions: '', due_date: '', files: [] }
+function openSlipModal(mode = 'scan') {
+  slipMode.value = mode
+  slipForm.value = mode === 'annotations'
+    ? { actions: [...(props.routingSlip?.actions ?? [])], instructions: props.routingSlip?.instructions ?? '', due_date: props.routingSlip?.due_date ?? '', files: [] }
+    : { actions: [], instructions: '', due_date: '', files: [] }
   slipErrors.value = {}
   slipOpen.value  = true
 }
@@ -315,10 +320,12 @@ async function onSlipFiles(e) {
 function submitSlip() {
   slipSubmitting.value = true
   slipErrors.value     = {}
-  router.post(route('document-tracking.routing-slip.store', props.document.id), {
+  const annotating = slipMode.value === 'annotations'
+  router.post(route(annotating ? 'document-tracking.routing-slip.annotations' : 'document-tracking.routing-slip.store', props.document.id), annotating ? {
     actions:      slipForm.value.actions,
     instructions: slipForm.value.instructions || null,
     due_date:     slipForm.value.due_date || null,
+  } : {
     scans:        slipForm.value.files.map(f => ({ base64: f.base64, filename: f.filename })),
   }, {
     preserveScroll: true,
@@ -581,14 +588,22 @@ const overallBadgeCls = computed(() => {
               <PencilSquareIcon class="h-4 w-4" /> Add Note
             </AppButton>
 
-            <!-- Record the hand-written Routing Slip — OCD review / Records dispatch steps -->
+            <!-- Routing Slip — OCD uploads the signed scan; Records also encodes what it says -->
             <AppButton
               v-if="slipStage"
               variant="secondary"
               :disabled="isPending"
               :title="isPending ? 'Acknowledge receipt first' : ''"
-              @click="!isPending && openSlipModal()">
-              <ClipboardDocumentListIcon class="h-4 w-4" /> {{ routingSlip ? 'Re-record Routing Slip' : 'Record Routing Slip' }}
+              @click="!isPending && openSlipModal('scan')">
+              <ClipboardDocumentListIcon class="h-4 w-4" /> {{ routingSlip?.scan_count ? 'Add Slip Scan' : 'Upload Signed Routing Slip' }}
+            </AppButton>
+            <AppButton
+              v-if="myStage === 'records_dispatch'"
+              variant="secondary"
+              :disabled="isPending || !routingSlip?.scan_count"
+              :title="isPending ? 'Acknowledge receipt first' : !routingSlip?.scan_count ? 'The signed slip scan must be uploaded first' : ''"
+              @click="!isPending && routingSlip?.scan_count && openSlipModal('annotations')">
+              <PencilSquareIcon class="h-4 w-4" /> {{ routingSlip?.has_annotations ? 'Edit Slip Annotations' : 'Encode Slip Annotations' }}
             </AppButton>
           </div>
 
@@ -681,10 +696,12 @@ const overallBadgeCls = computed(() => {
           <p v-if="routingSlip.instructions" class="text-slate-700 whitespace-pre-line">{{ routingSlip.instructions }}</p>
           <p class="text-xs text-slate-400">
             <template v-if="routingSlip.due_date">Due {{ new Date(routingSlip.due_date).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }} · </template>
-            Recorded by {{ routingSlip.recorded_by }} · {{ routingSlip.scan_count }} scan{{ routingSlip.scan_count === 1 ? '' : 's' }}
+            Scan uploaded by {{ routingSlip.recorded_by }} · {{ routingSlip.scan_count }} scan{{ routingSlip.scan_count === 1 ? '' : 's' }}
+            <template v-if="routingSlip.encoded_by"> · Annotations encoded by {{ routingSlip.encoded_by }}</template>
           </p>
+          <p v-if="!routingSlip.has_annotations" class="text-xs text-amber-600">Annotations not encoded yet. Records types them from the signed slip before dispatching.</p>
         </div>
-        <p v-else class="text-sm text-slate-500">No routing slip recorded yet. Print the blank slip for the OCD to write on, then record it here with its scan.</p>
+        <p v-else class="text-sm text-slate-500">No routing slip yet. Records prints the blank slip for the OCD to write on; the OCD scans and uploads it, then Records encodes the annotations.</p>
       </AppCard>
 
       <!-- ── Attachments / Scans ──────────────────────────────────────────── -->
@@ -881,18 +898,21 @@ const overallBadgeCls = computed(() => {
         <!-- Forward tab: OCD → Records -->
         <template v-if="reviewTab === 'forward' && myStage === 'ocd_review'">
           <div v-if="routingSlip" class="p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-sm text-emerald-800">
-            Routing slip recorded by {{ routingSlip.recorded_by }} ({{ routingSlip.scan_count }} scan{{ routingSlip.scan_count === 1 ? '' : 's' }}). This returns the document to Records for dispatch.
+            Signed routing slip uploaded by {{ routingSlip.recorded_by }} ({{ routingSlip.scan_count }} scan{{ routingSlip.scan_count === 1 ? '' : 's' }}). This returns the document to Records, who will encode the annotations and dispatch.
           </div>
           <div v-else class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
-            Record the Routing Slip (actions and signed scan) before returning this to Records.
+            Upload the signed Routing Slip scan before returning this to Records.
           </div>
           <p v-if="reviewErrors.forward_to" class="text-xs text-red-500">{{ reviewErrors.forward_to }}</p>
         </template>
 
         <!-- Forward tab: Records → recipients (multiple) -->
         <template v-else-if="reviewTab === 'forward' && myStage === 'records_dispatch'">
-          <div v-if="!routingSlip" class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
-            No routing slip is recorded yet. Record it (with its scan) before dispatching.
+          <div v-if="!routingSlip?.scan_count" class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
+            No signed routing slip scan yet. Upload it before dispatching.
+          </div>
+          <div v-else-if="!routingSlip.has_annotations" class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
+            Encode the actions and instructions written on the slip (Encode Slip Annotations) before dispatching.
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">
@@ -984,24 +1004,26 @@ const overallBadgeCls = computed(() => {
       </template>
     </AppModal>
 
-    <!-- ── Record Routing Slip Modal ──────────────────────────────────────── -->
-    <AppModal :show="slipOpen" title="Record Routing Slip" subtitle="PSHS-00-F-RMU-01" size="lg" body-class="px-6 py-5 space-y-4" @close="slipOpen = false">
-      <div>
-        <p class="text-sm font-medium text-slate-700 mb-2">Actions ticked on the slip</p>
-        <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
-          <label v-for="a in slipActions" :key="a" class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-            <input type="checkbox" :value="a" v-model="slipForm.actions" class="rounded border-slate-300" /> {{ a }}
-          </label>
+    <!-- ── Routing Slip Modal: signed scan upload, or Records encoding the annotations ───────── -->
+    <AppModal :show="slipOpen" :title="slipMode === 'annotations' ? 'Encode Slip Annotations' : 'Upload Signed Routing Slip'" subtitle="PSHS-00-F-RMU-01" size="lg" body-class="px-6 py-5 space-y-4" @close="slipOpen = false">
+      <template v-if="slipMode === 'annotations'">
+        <div>
+          <p class="text-sm font-medium text-slate-700 mb-2">Actions ticked on the slip</p>
+          <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <label v-for="a in slipActions" :key="a" class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" :value="a" v-model="slipForm.actions" class="rounded border-slate-300" /> {{ a }}
+            </label>
+          </div>
+          <p v-if="slipErrors.actions" class="text-xs text-red-500 mt-1">{{ slipErrors.actions }}</p>
         </div>
-        <p v-if="slipErrors.actions" class="text-xs text-red-500 mt-1">{{ slipErrors.actions }}</p>
-      </div>
-      <AppTextarea v-model="slipForm.instructions" :rows="3" label="Other instructions" placeholder="As written on the slip…" />
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Due date</label>
-        <input type="date" v-model="slipForm.due_date"
-          class="app-input sm:w-auto" />
-      </div>
-      <div>
+        <AppTextarea v-model="slipForm.instructions" :rows="3" label="Other instructions" placeholder="As written on the slip…" />
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Due date</label>
+          <input type="date" v-model="slipForm.due_date" class="app-input sm:w-auto" />
+        </div>
+        <p v-if="slipErrors.scans" class="text-xs text-red-500">{{ slipErrors.scans }}</p>
+      </template>
+      <div v-else>
         <label class="block text-sm font-medium text-slate-700 mb-1">Scanned slip <span class="text-red-500">*</span></label>
         <input type="file" multiple accept="application/pdf,image/jpeg,image/png" @change="onSlipFiles"
           class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-slate-200" />
@@ -1011,12 +1033,12 @@ const overallBadgeCls = computed(() => {
             <button type="button" class="text-xs text-red-500 hover:underline shrink-0 ml-3" @click="slipForm.files.splice(i, 1)">Remove</button>
           </li>
         </ul>
-        <p class="text-xs text-slate-400 mt-1">PDF, JPG or PNG · up to 6 files · 8 MB each</p>
+        <p class="text-xs text-slate-400 mt-1">PDF, JPG or PNG · up to 6 files · 8 MB each. The scan is added after the document in the Routing Packet.</p>
         <p v-if="slipErrors.scans" class="text-xs text-red-500 mt-1">{{ slipErrors.scans }}</p>
       </div>
       <template #footer>
         <AppButton variant="secondary" @click="slipOpen = false">Cancel</AppButton>
-        <AppButton :loading="slipSubmitting" :disabled="slipSubmitting || !slipForm.files.length" @click="submitSlip()">Save Routing Slip</AppButton>
+        <AppButton :loading="slipSubmitting" :disabled="slipSubmitting || (slipMode === 'scan' && !slipForm.files.length)" @click="submitSlip()">{{ slipMode === 'annotations' ? 'Save Annotations' : 'Upload Scan' }}</AppButton>
       </template>
     </AppModal>
 

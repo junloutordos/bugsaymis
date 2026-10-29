@@ -44,6 +44,11 @@ class RoutingSlipService
         return $slip && $slip->attachments()->exists();
     }
 
+    public function latestSlipHasAnnotations(Document $document): bool
+    {
+        return (bool) $this->latestSlip($document)?->hasAnnotations();
+    }
+
     /** Default instruction text for recipients, built from the latest slip. */
     public function instructionText(Document $document): ?string
     {
@@ -88,27 +93,25 @@ class RoutingSlipService
     }
 
     /**
-     * Record the hand-written slip. Append-only: a newer record supersedes the earlier one,
-     * which stays in the table as the audit trail.
+     * Upload the signed, hand-annotated slip (OCD at review, or Records re-scanning at dispatch).
+     * Scans only: the actions / instructions are typed in later by Records (see encode()). Scans are
+     * appended to the document's current slip so they stay in the Routing Packet.
      *
-     * @param array{actions?: array, instructions?: ?string, due_date?: ?string, scans: array} $data
+     * @param array{scans: array} $data
      */
     public function record(Document $document, User $user, array $data): DocumentRoutingSlip
     {
-        $actions = array_values(array_intersect(self::ACTIONS, $data['actions'] ?? []));
-        if (! $actions && ! filled($data['instructions'] ?? null)) {
-            throw ValidationException::withMessages(['actions' => 'Tick at least one action or write instructions.']);
-        }
-        $scans = $data['scans'] ?? [];
-        if (count($scans) < 1 || count($scans) > self::MAX_SCANS) {
-            throw ValidationException::withMessages(['scans' => 'Upload 1 to ' . self::MAX_SCANS . ' scans of the signed routing slip.']);
+        $scans    = $data['scans'] ?? [];
+        $existing = ($slip = $this->latestSlip($document)) ? $slip->attachments()->count() : 0;
+        if (count($scans) < 1 || $existing + count($scans) > self::MAX_SCANS) {
+            throw ValidationException::withMessages(['scans' => 'Upload 1 to ' . self::MAX_SCANS . ' scans of the signed routing slip in total.']);
         }
 
         // Decode everything before touching Drive or the DB.
         $decoded = [];
         foreach ($scans as $i => $scan) {
             [$bytes, $mime, $ext] = $this->decodeScan($scan['base64'] ?? '', "scans.$i");
-            $name = trim(preg_replace('/[^\w.\- ]+/u', '_', $scan['filename'] ?? '')) ?: "routing-slip-" . ($i + 1) . ".$ext";
+            $name = trim(preg_replace('/[^\w.\- ]+/u', '_', $scan['filename'] ?? '')) ?: "routing-slip-" . ($existing + $i + 1) . ".$ext";
             $decoded[] = [$bytes, $mime, $name];
         }
 
@@ -118,13 +121,10 @@ class RoutingSlipService
             $uploaded[] = [$res, $bytes, $mime, $name];
         }
 
-        return DB::transaction(function () use ($document, $user, $data, $actions, $uploaded) {
-            $slip = DocumentRoutingSlip::create([
-                'document_id'  => $document->id,
-                'recorded_by'  => $user->id,
-                'actions'      => $actions,
-                'instructions' => $data['instructions'] ?? null,
-                'due_date'     => $data['due_date'] ?? null,
+        return DB::transaction(function () use ($document, $user, $slip, $uploaded) {
+            $slip ??= DocumentRoutingSlip::create([
+                'document_id' => $document->id,
+                'recorded_by' => $user->id,
             ]);
             foreach ($uploaded as [$res, $bytes, $mime, $name]) {
                 DocumentAttachment::create([
@@ -141,6 +141,35 @@ class RoutingSlipService
             }
             return $slip;
         });
+    }
+
+    /**
+     * Records types what the OCD wrote on the scanned slip. Updates the current slip in place
+     * (its scans stay attached); it is locked once Records dispatches.
+     *
+     * @param array{actions?: array, instructions?: ?string, due_date?: ?string} $data
+     */
+    public function encode(Document $document, User $user, array $data): DocumentRoutingSlip
+    {
+        $slip = $this->latestSlip($document);
+        if (! $slip || ! $slip->attachments()->exists()) {
+            throw ValidationException::withMessages(['scans' => 'The OCD must upload the signed routing slip scan first.']);
+        }
+
+        $actions = array_values(array_intersect(self::ACTIONS, $data['actions'] ?? []));
+        if (! $actions && ! filled($data['instructions'] ?? null)) {
+            throw ValidationException::withMessages(['actions' => 'Tick at least one action or write instructions.']);
+        }
+
+        $slip->update([
+            'actions'      => $actions,
+            'instructions' => $data['instructions'] ?? null,
+            'due_date'     => $data['due_date'] ?? null,
+            'encoded_by'   => $user->id,
+            'encoded_at'   => now(),
+        ]);
+
+        return $slip;
     }
 
     // ── Routing Packet (original scan + slip scans → one PDF) ─────────────────

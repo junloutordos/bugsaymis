@@ -66,13 +66,21 @@ class ExternalRoutingSlipFlowTest extends TestCase
         return Document::latest('id')->firstOrFail();
     }
 
+    /** OCD only uploads the signed scan. */
     private function slipPayload(array $over = []): array
+    {
+        return array_merge([
+            'scans' => [['base64' => $this->pngUri(), 'filename' => 'slip.png']],
+        ], $over);
+    }
+
+    /** Records types what the OCD wrote on the slip. */
+    private function annotationPayload(array $over = []): array
     {
         return array_merge([
             'actions'      => ['Action', 'Review'],
             'instructions' => 'Submit report by Friday.',
             'due_date'     => '2026-10-30',
-            'scans'        => [['base64' => $this->pngUri(), 'filename' => 'slip.png']],
         ], $over);
     }
 
@@ -185,6 +193,15 @@ class ExternalRoutingSlipFlowTest extends TestCase
 
         $dispatch = $doc->routings()->where('stage', 'records_dispatch')->firstOrFail();
 
+        // the OCD's scan alone is not enough: Records must encode the annotations first
+        $this->actingAs($records)->post(route('document-tracking.review', $dispatch->id), [
+            'decision' => 'forward', 'forward_to_ids' => [$a->id],
+        ])->assertSessionHasErrors('forward_to');
+        $this->assertSame(0, $doc->routings()->where('stage', 'recipient')->count());
+
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload())
+            ->assertSessionHasNoErrors();
+
         // must pick at least one recipient
         $this->actingAs($records)->post(route('document-tracking.review', $dispatch->id), ['decision' => 'forward'])
             ->assertSessionHasErrors('forward_to_ids');
@@ -224,6 +241,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
         $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload());
         $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward']);
         $dispatch = $doc->routings()->where('stage', 'records_dispatch')->firstOrFail();
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload());
         $this->actingAs($records)->post(route('document-tracking.review', $dispatch->id), [
             'decision' => 'forward', 'forward_to_ids' => [$a->id],
         ]);
@@ -238,19 +256,89 @@ class ExternalRoutingSlipFlowTest extends TestCase
         $this->actingAs($a)->get(route('document-tracking.scan', [$doc->id, $slipAtt->id]))->assertForbidden();
     }
 
-    public function test_records_can_record_a_newer_slip_and_it_supersedes_the_ocd_one(): void
+    public function test_ocd_uploads_the_scan_only_and_records_encodes_onto_the_same_slip(): void
     {
         $records = $this->userWithRole('Records');
         $ocd     = $this->userWithRole('OCD');
         $doc     = $this->logExternal($records);
 
-        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload(['instructions' => 'OCD version']));
-        $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward']);
-        $this->actingAs($records)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload(['instructions' => 'Records encoded']))
+        // OCD needs no actions or instructions
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload())
+            ->assertSessionHasNoErrors();
+        $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward'])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame(2, $doc->routingSlips()->count());
-        $this->assertSame('Records encoded', app(\App\Services\DocumentTracking\RoutingSlipService::class)->latestSlip($doc)->instructions);
+        // OCD can no longer encode (the dispatch step belongs to Records)
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload())
+            ->assertForbidden();
+
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload(['instructions' => 'Records encoded']))
+            ->assertSessionHasNoErrors();
+
+        $slip = app(\App\Services\DocumentTracking\RoutingSlipService::class)->latestSlip($doc);
+        $this->assertSame(1, $doc->routingSlips()->count());
+        $this->assertSame($ocd->id, $slip->recorded_by);
+        $this->assertSame($records->id, $slip->encoded_by);
+        $this->assertSame('Records encoded', $slip->instructions);
+        $this->assertSame(1, $slip->attachments()->count());
+    }
+
+    public function test_annotations_need_a_scan_and_some_content(): void
+    {
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $doc     = $this->logExternal($records);
+
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload());
+        $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward']);
+
+        $this->actingAs($records)->postJson(route('document-tracking.routing-slip.annotations', $doc->id), ['actions' => [], 'instructions' => ''])
+            ->assertStatus(422)->assertJsonValidationErrors('actions');
+    }
+
+    public function test_records_cannot_encode_while_the_ocd_review_is_still_pending(): void
+    {
+        $records = $this->userWithRole('Records');
+        $this->userWithRole('OCD');
+        $doc     = $this->logExternal($records);
+
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload())
+            ->assertForbidden();
+    }
+
+    public function test_records_extra_scan_is_added_to_the_same_slip_and_the_packet(): void
+    {
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $a       = $this->userWithRole('Faculty');
+        $doc     = $this->logExternal($records);
+
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload());
+        $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward']);
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $doc->routingSlips()->count());
+        $this->assertSame(2, $doc->routingSlips()->first()->attachments()->count());
+    }
+
+    public function test_a_slip_already_typed_by_ocd_before_this_change_can_still_be_dispatched(): void
+    {
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $a       = $this->userWithRole('Faculty');
+        $doc     = $this->logExternal($records);
+
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload());
+        $doc->routingSlips()->first()->update(['actions' => ['Review'], 'instructions' => 'Typed by OCD']);
+        $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward']);
+
+        $dispatch = $doc->routings()->where('stage', 'records_dispatch')->firstOrFail();
+        $this->actingAs($records)->post(route('document-tracking.review', $dispatch->id), [
+            'decision' => 'forward', 'forward_to_ids' => [$a->id],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $doc->routings()->where('stage', 'recipient')->count());
     }
 
     public function test_blank_routing_slip_form_renders_as_pdf(): void
