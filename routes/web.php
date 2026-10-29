@@ -2866,6 +2866,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/class-records/wat',         [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'index'])->name('class-records.wat.index');
     Route::get('/class-records/wat/my-tracker', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'myTracker'])->name('class-records.wat.my-tracker');
     Route::get('/class-records/wat/print',   [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'printForm'])->name('class-records.wat.print');
+    Route::get('/class-records/wat/monitoring', [\App\Http\Controllers\ClassRecord\WatPlottingMonitorController::class, 'index'])->name('class-records.wat.monitoring');
+    Route::get('/class-records/wat/monitoring/teacher/{teacher}', [\App\Http\Controllers\ClassRecord\WatPlottingMonitorController::class, 'teacher'])->name('class-records.wat.monitoring.teacher');
+    Route::get('/class-records/wat/monitoring/pdf', [\App\Http\Controllers\ClassRecord\WatPlottingMonitorController::class, 'pdf'])->name('class-records.wat.monitoring.pdf');
+    Route::get('/class-records/wat/monitoring/xlsx', [\App\Http\Controllers\ClassRecord\WatPlottingMonitorController::class, 'xlsx'])->name('class-records.wat.monitoring.xlsx');
     Route::get('/class-records/wat/review',  [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'review'])->name('class-records.wat.review');
     Route::post('/class-records/wat/review', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'storeReview'])->name('class-records.wat.review.store');
     Route::post('/class-records/wat/comment', [\App\Http\Controllers\ClassRecord\WeeklyAssessmentTrackerController::class, 'comment'])->name('class-records.wat.comment');

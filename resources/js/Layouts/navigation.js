@@ -1571,6 +1571,13 @@ export const menuItems = [
         roles: ["Administrator", "Faculty", "CID Chief", "OCD"],
       },
       {
+        label: "Plotting Monitoring",
+        routeName: "class-records.wat.monitoring",
+        href: route("class-records.wat.monitoring"),
+        icon: ClockIcon,
+        roles: ["Administrator", "Faculty", "CID Chief", "OCD"],
+      },
+      {
         label: "ILA Compliance Summary",
         routeName: "class-records.ila-summary.index",
         href: route("class-records.ila-summary.index"),
