@@ -168,6 +168,8 @@ class ClassRecordAssessment extends Model
             $this->dates()->create([
                 'activity_date' => $date,
                 'plotted_at' => now(),
+                'plotted_by_id' => \Illuminate\Support\Facades\Auth::id(),
+                'plotted_override' => $this->plotIsOverride($date),
                 'is_primary' => $index === 0,
             ]);
         }
@@ -183,6 +185,27 @@ class ClassRecordAssessment extends Model
         ]);
 
         $this->setRelation('dates', $this->dates()->get());
+    }
+
+    /**
+     * True when this plot is exempt from the Wednesday deadline: an administrator entry, or one made while the
+     * Homeroom Coordinator's revision window is open. Null outside a request (jobs, seeders) — unknown.
+     */
+    private function plotIsOverride(string $date): ?bool
+    {
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (! $user) {
+            return null;
+        }
+        if ($user->hasPermission('class-records.admin')) {
+            return true;
+        }
+        $record = $this->quarter?->classRecord;
+
+        return $record
+            ? app(\App\Services\ClassRecord\WatLockService::class)
+                ->revisionWindowOpen($record->section_id, (int) $record->school_year_id, $date)
+            : false;
     }
 
     public function deletionRequests(): HasMany

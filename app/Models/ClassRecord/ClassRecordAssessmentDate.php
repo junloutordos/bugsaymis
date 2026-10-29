@@ -11,6 +11,8 @@ class ClassRecordAssessmentDate extends Model
         'class_record_assessment_id',
         'activity_date',
         'plotted_at',
+        'plotted_by_id',
+        'plotted_override',
         'is_primary',
     ];
 
@@ -18,6 +20,7 @@ class ClassRecordAssessmentDate extends Model
         'activity_date' => 'date:Y-m-d',
         'plotted_at' => 'datetime',
         'is_primary' => 'boolean',
+        'plotted_override' => 'boolean',
     ];
 
     public function assessment(): BelongsTo
