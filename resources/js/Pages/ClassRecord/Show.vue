@@ -35,6 +35,7 @@ import {
   ExclamationTriangleIcon,
   PrinterIcon,
   UserGroupIcon,
+  ChevronDownIcon,
 } from '@heroicons/vue/24/outline'
 import AppDatePicker from '@/Components/AppDatePicker.vue'
 import ScoreGrid from './components/ScoreGrid.vue'
@@ -646,17 +647,18 @@ function onRescheduleSubmitted() {
 
 const siblingWatNotices = computed(() => {
   const fmt = d => new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
-  const notices = []
-  for (const sib of props.siblingSchedules) {
-    for (const w of sib.wat?.locked ?? []) {
-      notices.push(`${sib.label}: week of ${fmt(w)} is signed and locked. Ask its Homeroom Coordinator to return it before changing that week here.`)
-    }
-    for (const w of sib.wat?.revision ?? []) {
-      notices.push(`${sib.label}: week of ${fmt(w)} is open for revision.`)
-    }
-  }
-  return notices
+  return props.siblingSchedules
+    .map(sib => ({
+      label: sib.label,
+      locked: (sib.wat?.locked ?? []).map(fmt),
+      revision: (sib.wat?.revision ?? []).map(fmt),
+    }))
+    .filter(n => n.locked.length || n.revision.length)
 })
+const siblingNoticeOpen = ref(false)
+const SIBLING_INLINE_MAX = 2
+const siblingNoticeExpanded = computed(() => siblingWatNotices.value.length <= SIBLING_INLINE_MAX || siblingNoticeOpen.value)
+const siblingHasLocked = computed(() => siblingWatNotices.value.some(n => n.locked.length))
 
 const isWatLocked = dateStr => !props.canOverrideWatLock && (props.watWeeks?.locked ?? []).includes(mondayKey(dateStr))
 const inRevisionWindow = dateStr => (props.watWeeks?.revision ?? []).includes(mondayKey(dateStr))
@@ -1407,11 +1409,34 @@ async function saveQuarterOption() {
       </AppPageHeader>
 
       <!-- Other sections of this subject: a change here has to be accepted by all of them -->
-      <div v-if="siblingWatNotices.length" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-        <p class="font-semibold">You also handle {{ classRecord.subject_name }} in other sections. Every change must apply to all of them.</p>
-        <ul class="mt-1 list-disc space-y-0.5 pl-4">
-          <li v-for="n in siblingWatNotices" :key="n">{{ n }}</li>
-        </ul>
+      <div v-if="siblingWatNotices.length" class="rounded-lg border border-slate-200 border-l-2 border-l-slate-400 bg-white px-4 py-2.5 text-xs">
+        <component :is="siblingWatNotices.length > SIBLING_INLINE_MAX ? 'button' : 'div'"
+          :type="siblingWatNotices.length > SIBLING_INLINE_MAX ? 'button' : undefined"
+          class="flex w-full items-center justify-between gap-3 text-left text-slate-500"
+          @click="siblingWatNotices.length > SIBLING_INLINE_MAX && (siblingNoticeOpen = !siblingNoticeOpen)">
+          <span>
+            Also handled in other sections — changes apply to all of them.
+            <span v-if="siblingWatNotices.length > SIBLING_INLINE_MAX && !siblingNoticeOpen" class="text-slate-700">
+              {{ siblingWatNotices.length }} sections have week notices.
+            </span>
+          </span>
+          <ChevronDownIcon v-if="siblingWatNotices.length > SIBLING_INLINE_MAX"
+            class="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform" :class="siblingNoticeOpen ? 'rotate-180' : ''" aria-hidden="true" />
+        </component>
+        <div v-if="siblingNoticeExpanded" class="mt-2 space-y-1.5">
+          <div v-for="n in siblingWatNotices" :key="n.label" class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="font-medium text-slate-700">{{ n.label }}</span>
+            <template v-if="n.locked.length">
+              <span class="text-amber-700">Locked</span>
+              <span v-for="d in n.locked" :key="'l' + d" class="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{{ d }}</span>
+            </template>
+            <template v-if="n.revision.length">
+              <span class="text-slate-400">Open for revision</span>
+              <span v-for="d in n.revision" :key="'r' + d" class="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{{ d }}</span>
+            </template>
+          </div>
+          <p v-if="siblingHasLocked" class="pt-0.5 text-slate-400">Ask the Homeroom Coordinator to return a locked week before changing it here.</p>
+        </div>
       </div>
 
       <!-- Co-teacher roster: only shown for a shared (e.g. PEHM) record -->
