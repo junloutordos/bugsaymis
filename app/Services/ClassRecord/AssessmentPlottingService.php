@@ -10,6 +10,7 @@ use App\Models\ClassRecord\GradingOption;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -24,68 +25,84 @@ class AssessmentPlottingService
     public function __construct(private readonly WatLockService $watLock) {}
 
     /**
-     * Plot one assessment on the source record, then independently attempt the
-     * same assessment on the requested same-subject target records.
+     * Plot one assessment on the source record and, atomically, on every other section the same teacher
+     * handles for the same subject this school year. The rule is "same assessment, same day, every section":
+     * if any sibling cannot take it, nothing is saved and every blocking section is reported.
      *
-     * @return array{created: array, skipped: array}
+     * @return array{created: array}
      */
     public function plot(
         ClassRecord $source,
         int $quarterNumber,
         int $sourceCategoryId,
         array $attributes,
-        array $targetRecordIds,
         User $user,
     ): array {
         $sourceCategory = $this->sourceCategory($source, $quarterNumber, $sourceCategoryId, $user);
+        $groupId = (string) Str::uuid();
         $created = [];
-        $skipped = [];
+        $blocked = [];
 
-        $assessment = $this->createForRecord(
-            $source,
-            $quarterNumber,
-            $sourceCategory,
-            $attributes,
-            $user,
-        );
-        $created[] = $this->resultRow($source, $assessment);
+        DB::transaction(function () use (
+            $source, $quarterNumber, $sourceCategory, $attributes, $user, $groupId, &$created, &$blocked
+        ) {
+            $assessment = $this->createForRecord($source, $quarterNumber, $sourceCategory, $attributes, $user, $groupId);
+            $created[] = $this->resultRow($source, $assessment);
 
-        foreach (collect($targetRecordIds)->map(fn ($id) => (int) $id)->unique() as $targetId) {
-            if ($targetId === (int) $source->id) {
-                continue;
+            foreach ($this->siblingRecords($source) as $target) {
+                $label = $target->year_level_section ?: "Class Record #{$target->id}";
+
+                try {
+                    $this->assertRecordEditable($target, $user);
+                    $targetCategory = $this->matchingTargetCategory($target, $quarterNumber, $sourceCategory, $user);
+                    $copy = $this->createForRecord(
+                        $target, $quarterNumber, $targetCategory, $attributes, $user, $groupId,
+                    );
+                    $created[] = $this->resultRow($target, $copy);
+                } catch (ValidationException $exception) {
+                    $blocked[] = $label.': '.(collect($exception->errors())->flatten()->first()
+                        ?? 'This assessment could not be plotted.');
+                }
             }
 
-            $target = ClassRecord::with(['section:id,levelid,sectionname', 'coTeachers'])
-                ->find($targetId);
-            $label = $target?->year_level_section ?: "Class Record #{$targetId}";
-
-            try {
-                $this->assertSameSubjectTarget($source, $target, $user);
-                $targetCategory = $this->matchingTargetCategory(
-                    $target,
-                    $quarterNumber,
-                    $sourceCategory,
-                    $user,
-                );
-                $targetAssessment = $this->createForRecord(
-                    $target,
-                    $quarterNumber,
-                    $targetCategory,
-                    $attributes,
-                    $user,
-                );
-                $created[] = $this->resultRow($target, $targetAssessment);
-            } catch (ValidationException $exception) {
-                $skipped[] = [
-                    'class_record_id' => $targetId,
-                    'label' => $label,
-                    'reason' => collect($exception->errors())->flatten()->first()
-                        ?? 'This assessment could not be plotted.',
-                ];
+            if ($blocked !== []) {
+                throw ValidationException::withMessages([
+                    'assessment' => 'Not saved. Every section you handle for this subject must get the same assessment on the same day, and '
+                        .count($blocked).' section(s) cannot take it — '.implode(' | ', $blocked),
+                ]);
             }
+        });
+
+        return compact('created');
+    }
+
+    /**
+     * The other real homerooms this teacher handles the same subject in this school year.
+     *
+     * @return \Illuminate\Support\Collection<int, ClassRecord>
+     */
+    public function siblingRecords(ClassRecord $source): \Illuminate\Support\Collection
+    {
+        if (! $source->section_id || ! $source->teacher_id) {
+            return collect();
         }
 
-        return compact('created', 'skipped');
+        return ClassRecord::with(['section:id,levelid,sectionname', 'coTeachers'])
+            ->where('teacher_id', $source->teacher_id)
+            ->where('school_year_id', $source->school_year_id)
+            ->where('status', '<>', 'archived')
+            ->whereNotNull('section_id')
+            ->where('section_id', '<>', $source->section_id)
+            ->when(
+                $source->subject_id,
+                fn ($q) => $q->where('subject_id', $source->subject_id),
+                fn ($q) => $q->whereRaw('LOWER(subject_name) = LOWER(?)', [$source->subject_name]),
+            )
+            ->get()
+            ->reject(fn (ClassRecord $record) => $record->section
+                && (str_starts_with((string) $record->section->sectionname, 'SCI-')
+                    || str_starts_with((string) $record->section->sectionname, 'ELEC-')))
+            ->values();
     }
 
     private function sourceCategory(
@@ -143,6 +160,7 @@ class AssessmentPlottingService
         GradingCategory $category,
         array $attributes,
         User $user,
+        string $groupId,
     ): ClassRecordAssessment {
         $this->assertRecordEditable($record, $user);
         $quarter = $this->quarter($record, $quarterNumber);
@@ -180,7 +198,8 @@ class AssessmentPlottingService
             $attributes,
             $date,
             $dates,
-            $isAdmin
+            $isAdmin,
+            $groupId
         ) {
             // Serialize category numbering on this quarter so two calendar
             // clicks cannot claim the same (category, assessment_number).
@@ -306,6 +325,7 @@ class AssessmentPlottingService
                 'plotted_at' => now(),
                 'max_score' => $isGraded ? (float) $attributes['max_score'] : 0,
                 'sort_order' => $nextSort,
+                'plot_group_id' => $groupId,
             ]);
             $assessment->syncActivityDates($dates->all());
 

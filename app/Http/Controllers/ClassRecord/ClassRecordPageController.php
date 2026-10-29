@@ -286,6 +286,19 @@ class ClassRecordPageController extends Controller
                 && (int) $record->section_id !== (int) $classRecord->section_id)
             ->values();
 
+        // Same teacher + subject in other homerooms: a plot lands in all of them, so their class days gate the picker too.
+        $siblingSchedules = app(\App\Services\ClassRecord\AssessmentPlottingService::class)
+            ->siblingRecords($classRecord)
+            ->map(fn (ClassRecord $record) => [
+                'label' => $record->year_level_section,
+                'wat' => app(\App\Services\ClassRecord\WatLockService::class)->weekFlags($record->section_id, (int) $record->school_year_id),
+                'days' => ClassSchedule::where('section_id', $record->section_id)
+                    ->where('subject_id', $record->subject_id)
+                    ->where('school_year_id', $record->school_year_id)
+                    ->distinct()->pluck('day_of_week')->values()->all(),
+            ])
+            ->values();
+
         $isAdmin = $this->isAdmin();
         $isCategoryScoped = ! $isAdmin && $classRecord->coTeachers->isNotEmpty();
         $sourceQuarters = $classRecord->quarters->keyBy('quarter');
@@ -404,6 +417,7 @@ class ClassRecordPageController extends Controller
             'siblings' => $siblings,
             'scheduledDays' => $scheduledDays,
             'scheduledDaysBySubject' => $scheduledDaysBySubject,
+            'siblingSchedules' => $siblingSchedules,
             // Reviewed (locked) weeks and coordinator-opened revision windows of this section's WAT —
             // lets the date pickers grey out / unblock dates; the server re-checks every write.
             'watWeeks' => app(\App\Services\ClassRecord\WatLockService::class)

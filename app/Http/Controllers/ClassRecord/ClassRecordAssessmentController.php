@@ -658,6 +658,16 @@ class ClassRecordAssessmentController extends Controller
             }
         }
 
+        // Linked copies in the teacher's other sections must follow this change or the whole save is refused.
+        $plotGroups = app(\App\Services\ClassRecord\PlotGroupSyncService::class);
+        $groupOps = [];
+        foreach ($items->filter(fn ($item) => $item['_existing']?->plot_group_id) as $item) {
+            $groupOps = array_merge($groupOps, $plotGroups->planEdit($item['_existing'], $item, Auth::user()));
+        }
+        foreach ($existingById->only($toDeleteIds->all())->filter(fn ($removed) => $removed->plot_group_id) as $removed) {
+            $groupOps = array_merge($groupOps, $plotGroups->planRemoval($removed, Auth::user()));
+        }
+
         $becomingNonGradedIds = $items
             ->filter(fn ($item) => $item['_existing']?->is_graded && ! $item['is_graded'])
             ->pluck('_existing')
@@ -676,7 +686,9 @@ class ClassRecordAssessmentController extends Controller
         }
 
         $upserted = [];
-        DB::transaction(function () use ($items, $quarter, $toDeleteIds, $becomingNonGradedIds, &$upserted) {
+        $signedSiblingEdits = [];
+        DB::transaction(function () use ($items, $quarter, $toDeleteIds, $becomingNonGradedIds, &$upserted, $plotGroups, $groupOps, &$signedSiblingEdits) {
+            $signedSiblingEdits = $plotGroups->apply($groupOps);
             if ($toDeleteIds->isNotEmpty()) {
                 ClassRecordAssessment::whereIn('id', $toDeleteIds)->delete();
             }
@@ -724,6 +736,10 @@ class ClassRecordAssessmentController extends Controller
             app(\App\Services\ClassRecord\WatReviewService::class)
                 ->recordPostReviewEdits($classRecord, $signedWeekEdits->all(), Auth::user());
         }
+        foreach ($signedSiblingEdits as $signed) {
+            app(\App\Services\ClassRecord\WatReviewService::class)
+                ->recordPostReviewEdits($signed['record'], $signed['edits'], Auth::user());
+        }
 
         // Only an Administrator can re-date a week students were already told about (everyone else is locked
         // out of it). Queue a delayed comparison so a burst of saves yields one notice about what moved.
@@ -760,8 +776,6 @@ class ClassRecordAssessmentController extends Controller
             'activity_dates' => 'sometimes|array|min:1',
             'activity_dates.*' => 'required|date|distinct',
             'max_score' => 'nullable|numeric|min:0',
-            'target_class_record_ids' => 'sometimes|array',
-            'target_class_record_ids.*' => 'integer|distinct|exists:class_records,id',
         ]);
 
         // Compliance-mode categories (e.g. Values Education) have no
@@ -791,7 +805,6 @@ class ClassRecordAssessmentController extends Controller
                 'activity_dates' => $validated['activity_dates'] ?? [$validated['activity_date']],
                 'max_score' => $maxScore,
             ],
-            $validated['target_class_record_ids'] ?? [],
             Auth::user(),
         );
 
@@ -1425,6 +1438,15 @@ class ClassRecordAssessmentController extends Controller
                 abort(422, $lockMessage.' Return the WAT for revision first, then approve this request.');
             }
         }
+
+        // The same date / assessment goes from the teacher's other sections too, or not at all.
+        $groupOps = $assessment
+            ? app(\App\Services\ClassRecord\PlotGroupSyncService::class)->planRemoval(
+                $assessment, Auth::user(),
+                $deletionRequest->class_record_assessment_date_id ? [$deletionRequest->activity_date->toDateString()] : null,
+            )
+            : [];
+        app(\App\Services\ClassRecord\PlotGroupSyncService::class)->apply($groupOps);
 
         if ($assessment && $deletionRequest->assessmentDate) {
             $remainingDates = $assessment->activityDateStrings()

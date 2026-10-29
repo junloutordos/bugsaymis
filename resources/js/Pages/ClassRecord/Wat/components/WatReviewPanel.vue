@@ -309,13 +309,19 @@ const showReturned = computed(() => wf.value.returned && wf.value.status === 'in
           <p class="text-sm leading-relaxed text-slate-600">
             Happy with this week's plot? Sign it as <strong class="text-slate-800">reviewed</strong>. Your e-signature goes on the printed WAT, teachers are locked out, and it moves to the ACIDAA.
           </p>
-          <button type="button"
-            class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99]"
+          <div v-if="wf.parity_gaps?.length" class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+            <p class="font-semibold">Cannot sign yet: the same assessment must fall on the same day in every section the teacher handles.</p>
+            <ul class="mt-1 list-disc space-y-0.5 pl-4">
+              <li v-for="gap in wf.parity_gaps" :key="gap">{{ gap }}</li>
+            </ul>
+          </div>
+          <button type="button" :disabled="wf.parity_gaps?.length > 0"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             @click="signMode = 'one'">
             <CheckBadgeIcon class="h-5 w-5" /> Mark reviewed &amp; sign
           </button>
-          <button v-if="wf.batch.count > 1" type="button"
-            class="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 active:scale-[0.99]"
+          <button v-if="wf.batch.count > 1" type="button" :disabled="wf.parity_gaps?.length > 0"
+            class="disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 active:scale-[0.99]"
             @click="signMode = 'all'">
             <Square3Stack3DIcon class="h-4 w-4" /> Review &amp; sign all {{ wf.batch.count }} of my sections
           </button>

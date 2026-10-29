@@ -71,6 +71,7 @@ const props = defineProps({
   quizzes:            { type: Array, default: () => [] },
   scheduledDays:      { type: Array, default: () => [] },
   scheduledDaysBySubject: { type: Object, default: () => ({}) },
+  siblingSchedules: { type: Array, default: () => [] },
   // Reviewed (locked) weeks and coordinator-opened revision windows of this section's Weekly Assessment Tracker
   watWeeks:           { type: Object, default: () => ({ locked: [], revision: [] }) },
   canOverrideWatLock: { type: Boolean, default: false },
@@ -642,6 +643,20 @@ function onRescheduleSubmitted() {
   router.reload({ only: ['watReschedules'], preserveScroll: true })
 }
 
+const siblingWatNotices = computed(() => {
+  const fmt = d => new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
+  const notices = []
+  for (const sib of props.siblingSchedules) {
+    for (const w of sib.wat?.locked ?? []) {
+      notices.push(`${sib.label}: week of ${fmt(w)} is signed and locked. Ask its Homeroom Coordinator to return it before changing that week here.`)
+    }
+    for (const w of sib.wat?.revision ?? []) {
+      notices.push(`${sib.label}: week of ${fmt(w)} is open for revision.`)
+    }
+  }
+  return notices
+})
+
 const isWatLocked = dateStr => !props.canOverrideWatLock && (props.watWeeks?.locked ?? []).includes(mondayKey(dateStr))
 const inRevisionWindow = dateStr => (props.watWeeks?.revision ?? []).includes(mondayKey(dateStr))
 const WAT_LOCK_REASON = 'This week\'s Weekly Assessment Tracker is already reviewed and signed by the Homeroom Coordinator, so its dates and assessments are locked (you can still correct an assessment\'s title or max score).'
@@ -820,6 +835,12 @@ function calendarDateFeasibility(dateStr, subjectId = null) {
         return { ok: false, reason: `${props.classRecord.subject_name ?? 'This subject'} has no scheduled class with this section on ${weekday}s.` }
       }
     }
+    // The assessment is plotted in every section this teacher handles for the subject, so each must meet that day.
+    const weekday = WEEKDAY_ORDER[(new Date(`${dateStr}T00:00:00`).getDay() + 6) % 7]
+    const off = props.siblingSchedules.find(s => s.days.length && !s.days.includes(weekday))
+    if (off) {
+      return { ok: false, reason: `${off.label} has no ${props.classRecord.subject_name ?? 'class'} on ${weekday}s. The same assessment must be plotted in every section you handle.` }
+    }
   }
   if (!props.isAdmin && pastPlottingDeadline(dateStr)) {
     const deadline = plottingDeadline(dateStr).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -845,7 +866,7 @@ function calendarCellFeasibility(dateStr) {
   return lastResult
 }
 
-async function onCalendarSchedule({ catId, title, isGraded, maxScore, date, dates, targetRecordIds }) {
+async function onCalendarSchedule({ catId, title, isGraded, maxScore, date, dates }) {
   try {
     const { data } = await axios.post(
       route('class-records.assessments.plot', {
@@ -859,21 +880,13 @@ async function onCalendarSchedule({ catId, title, isGraded, maxScore, date, date
         is_graded: isGraded,
         activity_date: date,
         activity_dates: dates ?? [date],
-        target_class_record_ids: targetRecordIds,
       },
     )
 
     await loadSectionCalendar()
     router.reload({ only: ['classRecord'] })
 
-    if (data.skipped?.length) {
-      await Swal.fire({
-        icon: 'warning',
-        title: 'Assessment saved',
-        html: `Saved directly to ${data.created.length} Class Record Setup(s).<br><br>` +
-          data.skipped.map(row => `<div class="text-left text-xs"><strong>${row.label}</strong>: ${row.reason}</div>`).join(''),
-      })
-    } else {
+    {
       await Swal.fire({
         icon: 'success',
         title: 'Assessment saved to Setup',
@@ -1391,6 +1404,14 @@ async function saveQuarterOption() {
           </AppButton>
         </template>
       </AppPageHeader>
+
+      <!-- Other sections of this subject: a change here has to be accepted by all of them -->
+      <div v-if="siblingWatNotices.length" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <p class="font-semibold">You also handle {{ classRecord.subject_name }} in other sections. Every change must apply to all of them.</p>
+        <ul class="mt-1 list-disc space-y-0.5 pl-4">
+          <li v-for="n in siblingWatNotices" :key="n">{{ n }}</li>
+        </ul>
+      </div>
 
       <!-- Co-teacher roster: only shown for a shared (e.g. PEHM) record -->
       <div v-if="classRecord.co_teachers?.length || isAdmin" class="flex flex-wrap items-center gap-2 text-sm">
@@ -2064,7 +2085,7 @@ async function saveQuarterOption() {
     :days="calendarDaysWithPending"
     :editable="pendingAssessmentCategories.length > 0"
     :pending-rows="pendingAssessmentCategories"
-    :same-subject-records="applyEligibleRecords"
+    :sibling-labels="siblingSchedules.map(s => s.label)"
     :disabled-dates="calendarCellFeasibility"
     :is-compliance-mode="isSetupComplianceMode"
     @close="showSectionCalendar = false"

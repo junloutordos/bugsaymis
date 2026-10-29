@@ -630,6 +630,9 @@ class WeeklyAssessmentTrackerController extends Controller
             'status' => $model->status,
             'status_label' => \App\Services\ClassRecord\WatReviewService::statusLabel($review?->status),
             'cycle' => (int) $model->cycle,
+            'parity_gaps' => $stage === \App\Services\ClassRecord\WatReviewService::COORDINATOR && ! $locked && ! $user->hasPermission('class-records.admin')
+                ? app(\App\Services\ClassRecord\WatSiblingParityService::class)->gaps($sectionId, $sy->id, $weekStart)
+                : [],
             'locked' => $locked,
             'revision_window' => $model->status === WatReview::STATUS_IN_REVIEW,
             'stage' => $stage,
