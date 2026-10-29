@@ -49,6 +49,18 @@ class RoutingSlipService
         return (bool) $this->latestSlip($document)?->hasAnnotations();
     }
 
+    /**
+     * Email subject for a dispatched document, taken from what Records ticked on the routing slip:
+     * "FOR ACTION - <document subject>", "FOR REVIEW, COMMENT - <document subject>". Falls back to FOR ACTION.
+     */
+    public function dispatchSubject(Document $document): string
+    {
+        $actions = $this->latestSlip($document)?->actions ?? [];
+        $label   = $actions ? 'FOR ' . mb_strtoupper(implode(', ', $actions)) : 'FOR ACTION';
+
+        return $label . ' - ' . \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', (string) $document->subject)), 120);
+    }
+
     /** Default instruction text for recipients, built from the latest slip. */
     public function instructionText(Document $document): ?string
     {
@@ -97,12 +109,16 @@ class RoutingSlipService
      * Scans only: the actions / instructions are typed in later by Records (see encode()). Scans are
      * appended to the document's current slip so they stay in the Routing Packet.
      *
-     * @param array{scans: array} $data
+     * With 'replace' the earlier scans are swapped for the new ones (to correct a wrong or unreadable upload).
+     *
+     * @param array{scans: array, replace?: bool} $data
      */
     public function record(Document $document, User $user, array $data): DocumentRoutingSlip
     {
         $scans    = $data['scans'] ?? [];
-        $existing = ($slip = $this->latestSlip($document)) ? $slip->attachments()->count() : 0;
+        $replace  = ! empty($data['replace']);
+        $slip     = $this->latestSlip($document);
+        $existing = ($slip && ! $replace) ? $slip->attachments()->count() : 0;
         if (count($scans) < 1 || $existing + count($scans) > self::MAX_SCANS) {
             throw ValidationException::withMessages(['scans' => 'Upload 1 to ' . self::MAX_SCANS . ' scans of the signed routing slip in total.']);
         }
@@ -121,7 +137,13 @@ class RoutingSlipService
             $uploaded[] = [$res, $bytes, $mime, $name];
         }
 
-        return DB::transaction(function () use ($document, $user, $slip, $uploaded) {
+        $replaced = collect();
+        $slip = DB::transaction(function () use ($document, $user, $slip, $uploaded, $replace, &$replaced) {
+            if ($slip && $replace) {
+                $replaced = $slip->attachments()->get();
+                $slip->attachments()->delete();
+                $slip->update(['recorded_by' => $user->id]);
+            }
             $slip ??= DocumentRoutingSlip::create([
                 'document_id' => $document->id,
                 'recorded_by' => $user->id,
@@ -141,6 +163,13 @@ class RoutingSlipService
             }
             return $slip;
         });
+
+        // The replaced scans are gone from the record; tidy the Drive copies afterwards (best effort).
+        foreach ($replaced as $old) {
+            try { $old->gdrive_file_id && $this->drive->delete($old->gdrive_file_id); } catch (\Throwable) {}
+        }
+
+        return $slip;
     }
 
     /**

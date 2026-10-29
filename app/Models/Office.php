@@ -16,6 +16,7 @@ class Office extends Model
         'description',
         'division_id',
         'unit_head',
+        'email',
         'qr_survey_token',
         'qr_survey_enabled',
     ];

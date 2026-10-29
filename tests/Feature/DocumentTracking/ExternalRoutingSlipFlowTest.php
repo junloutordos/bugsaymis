@@ -4,11 +4,15 @@ namespace Tests\Feature\DocumentTracking;
 
 use App\Models\Document;
 use App\Models\DocumentRouting;
+use App\Mail\DocumentDispatchedMail;
+use App\Models\DocumentOfficeDispatch;
 use App\Models\DocumentType;
+use App\Models\Office;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\GoogleDriveService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Tests\TestCase;
 
@@ -367,5 +371,237 @@ class ExternalRoutingSlipFlowTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertSame(1, $doc->routings()->where('receiver_id', $emp->id)->count());
+    }
+
+    // ── Dispatch to offices (email only) and the slip-derived email subject ─────
+
+    private function atDispatch(User $records, User $ocd, ?Document $doc = null): Document
+    {
+        $doc ??= $this->logExternal($records);
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload());
+        $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward']);
+        return $doc;
+    }
+
+    private function dispatchRouting(Document $doc): DocumentRouting
+    {
+        return $doc->routings()->where('stage', 'records_dispatch')->firstOrFail();
+    }
+
+    private function slipFields(array $over = []): array
+    {
+        return array_merge(['slip_actions' => ['Action'], 'slip_instructions' => 'Submit report by Friday.', 'slip_due_date' => '2026-10-30'], $over);
+    }
+
+    public function test_email_subject_is_the_ticked_actions_then_the_document_subject(): void
+    {
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $doc     = $this->atDispatch($records, $ocd);
+        $slips   = app(\App\Services\DocumentTracking\RoutingSlipService::class);
+
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload(['actions' => ['Action']]));
+        $this->assertSame('FOR ACTION - Request for endorsement', $slips->dispatchSubject($doc));
+
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload(['actions' => ['Review', 'Comment']]));
+        $this->assertSame('FOR COMMENT, REVIEW - Request for endorsement', $slips->dispatchSubject($doc));
+
+        // only instructions typed: falls back to FOR ACTION
+        $this->actingAs($records)->post(route('document-tracking.routing-slip.annotations', $doc->id), $this->annotationPayload(['actions' => [], 'instructions' => 'See me']));
+        $this->assertSame('FOR ACTION - Request for endorsement', $slips->dispatchSubject($doc));
+    }
+
+    public function test_dispatch_form_saves_the_annotations_and_emails_employees_with_the_slip_subject(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $a       = $this->userWithRole('Faculty');
+        $doc     = $this->atDispatch($records, $ocd);
+
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_ids' => [$a->id],
+        ], $this->slipFields(['slip_actions' => ['Review', 'Comment']])))->assertSessionHasNoErrors();
+
+        $slip = $doc->routingSlips()->first();
+        $this->assertSame(['Comment', 'Review'], $slip->actions);   // stored in the slip's own order
+        $this->assertSame($records->id, $slip->encoded_by);
+
+        Mail::assertQueued(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) use ($a) {
+            $m->build();
+            return $m->hasTo($a->email) && $m->subject === 'FOR COMMENT, REVIEW - Request for endorsement';
+        });
+    }
+
+    public function test_dispatch_to_offices_only_emails_the_office_with_the_packet_and_closes_the_document(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $library = Office::create(['name' => 'Library Unit', 'email' => 'library@pshs.test']);
+        $doc     = $this->atDispatch($records, $ocd);
+
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_office_ids' => [$library->id],
+        ], $this->slipFields()))->assertSessionHasNoErrors();
+
+        $doc->refresh();
+        $this->assertSame('Completed', $doc->overall_status);
+        $this->assertNull($doc->current_holder_id);
+        $this->assertSame(0, $doc->routings()->where('stage', 'recipient')->count());
+        $this->assertSame(1, $doc->attachments()->where('kind', 'packet')->count());
+
+        $log = DocumentOfficeDispatch::where('document_id', $doc->id)->firstOrFail();
+        $this->assertSame('Library Unit', $log->office_name);
+        $this->assertSame('library@pshs.test', $log->email);
+        $this->assertSame($records->id, $log->sent_by);
+
+        Mail::assertQueued(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) {
+            $m->build();
+            return $m->hasTo('library@pshs.test')
+                && $m->subject === 'FOR ACTION - Request for endorsement'
+                && count($m->rawAttachments) === 1
+                && $m->rawAttachments[0]['name'] === $this->packetName($m->document);
+        });
+    }
+
+    private function packetName(Document $doc): string
+    {
+        return $doc->tracking_no . ' Routing Packet.pdf';
+    }
+
+    public function test_confidential_documents_are_not_attached_to_the_office_email(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $library = Office::create(['name' => 'Library Unit', 'email' => 'library@pshs.test']);
+        $doc     = $this->atDispatch($records, $ocd);
+        $doc->update(['is_confidential' => true]);
+
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_office_ids' => [$library->id],
+        ], $this->slipFields()))->assertSessionHasNoErrors();
+
+        Mail::assertQueued(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) {
+            $html = $m->render();
+            return count($m->rawAttachments) === 0 && str_contains($html, 'Confidential document');
+        });
+    }
+
+    public function test_an_office_without_an_email_cannot_be_picked(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $nomail  = Office::create(['name' => 'Silent Unit']);
+        $doc     = $this->atDispatch($records, $ocd);
+
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_office_ids' => [$nomail->id],
+        ], $this->slipFields()))->assertSessionHasErrors('forward_to_office_ids');
+
+        $this->assertSame('In-Transit', $doc->fresh()->overall_status);
+        $this->assertSame(0, DocumentOfficeDispatch::count());
+        Mail::assertNotQueued(DocumentDispatchedMail::class);
+    }
+
+    public function test_mixed_dispatch_keeps_the_document_open_for_the_employee_and_logs_the_office(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $a       = $this->userWithRole('Faculty');
+        $library = Office::create(['name' => 'Library Unit', 'email' => 'library@pshs.test']);
+        $doc     = $this->atDispatch($records, $ocd);
+
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_ids' => [$a->id], 'forward_to_office_ids' => [$library->id],
+        ], $this->slipFields()))->assertSessionHasNoErrors();
+
+        $this->assertSame('In-Transit', $doc->fresh()->overall_status);
+        $this->assertSame(1, $doc->routings()->where('stage', 'recipient')->count());
+        $this->assertSame(1, DocumentOfficeDispatch::where('document_id', $doc->id)->count());
+        Mail::assertQueued(DocumentDispatchedMail::class, 2);
+    }
+
+    public function test_records_can_resend_an_office_email_using_the_corrected_address(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $library = Office::create(['name' => 'Library Unit', 'email' => 'old@pshs.test']);
+        $doc     = $this->atDispatch($records, $ocd);
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_office_ids' => [$library->id],
+        ], $this->slipFields()));
+        $log = DocumentOfficeDispatch::firstOrFail();
+
+        $library->update(['email' => 'new@pshs.test']);
+        $this->actingAs($records)->post(route('document-tracking.office-dispatch.resend', [$doc->id, $log->id]))->assertSessionHasNoErrors();
+
+        $this->assertSame(2, DocumentOfficeDispatch::count());
+        Mail::assertQueued(DocumentDispatchedMail::class, fn (DocumentDispatchedMail $m) => $m->hasTo('new@pshs.test'));
+
+        $this->actingAs($this->userWithRole('Faculty'))->post(route('document-tracking.office-dispatch.resend', [$doc->id, $log->id]))->assertForbidden();
+    }
+
+    public function test_administrator_can_save_an_office_email_and_it_must_be_valid(): void
+    {
+        $admin    = $this->userWithRole('Administrator');
+        $division = \App\Models\Division::factory()->create();
+        $office   = Office::create(['name' => 'Library Unit', 'division_id' => $division->id]);
+        $payload  = ['name' => 'Library Unit', 'division_id' => $division->id];
+
+        $this->actingAs($admin)->put(route('offices.update', $office->id), $payload + ['email' => 'not-an-email'])
+            ->assertSessionHasErrors('email');
+
+        $this->actingAs($admin)->put(route('offices.update', $office->id), $payload + ['email' => 'library@pshs.test'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('library@pshs.test', $office->fresh()->email);
+
+        $this->actingAs($admin)->put(route('offices.update', $office->id), $payload + ['email' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($office->fresh()->email);
+    }
+
+    // ── OCD can correct the uploaded scan ───────────────────────────────────────
+
+    public function test_ocd_can_replace_the_scan_before_returning_and_even_after_until_dispatch(): void
+    {
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $a       = $this->userWithRole('Faculty');
+        $doc     = $this->logExternal($records);
+
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload(['scans' => [
+            ['base64' => $this->pngUri(), 'filename' => 'wrong-1.png'], ['base64' => $this->pngUri(), 'filename' => 'wrong-2.png'],
+        ]]))->assertSessionHasNoErrors();
+        $this->assertSame(2, $doc->routingSlips()->first()->attachments()->count());
+
+        // replace swaps the earlier files for the new one on the same slip
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload(['replace' => true, 'scans' => [
+            ['base64' => $this->pngUri(), 'filename' => 'right.png'],
+        ]]))->assertSessionHasNoErrors();
+        $this->assertSame(1, $doc->routingSlips()->count());
+        $this->assertSame(['right.png'], $doc->routingSlips()->first()->attachments()->pluck('file_name')->all());
+
+        // OCD returns it to Records, then notices another mistake: still allowed until Records dispatches
+        $this->actingAs($ocd)->post(route('document-tracking.review', $this->ocdRouting($doc, $ocd)->id), ['decision' => 'forward']);
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload(['replace' => true, 'scans' => [
+            ['base64' => $this->pngUri(), 'filename' => 'final.png'],
+        ]]))->assertSessionHasNoErrors();
+        $this->assertSame(['final.png'], $doc->routingSlips()->first()->attachments()->pluck('file_name')->all());
+
+        $this->actingAs($ocd)->get(route('document-tracking.show', $doc->id))
+            ->assertInertia(fn ($p) => $p->where('canReplaceSlipScan', true));
+
+        // an unrelated user cannot
+        $this->actingAs($this->userWithRole('Faculty'))->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload(['replace' => true]))->assertForbidden();
+
+        // once Records dispatches, the scan is locked for the OCD
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_ids' => [$a->id],
+        ], $this->slipFields()))->assertSessionHasNoErrors();
+        $this->actingAs($ocd)->post(route('document-tracking.routing-slip.store', $doc->id), $this->slipPayload(['replace' => true]))->assertForbidden();
     }
 }

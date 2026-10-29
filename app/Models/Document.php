@@ -88,6 +88,11 @@ class Document extends Model
         return $this->hasMany(DocumentRouting::class)->orderBy('sequence');
     }
 
+    public function officeDispatches()
+    {
+        return $this->hasMany(DocumentOfficeDispatch::class)->orderBy('id');
+    }
+
     public function routingSlips()
     {
         return $this->hasMany(DocumentRoutingSlip::class)->orderBy('id');

@@ -15,7 +15,7 @@ import { PencilSquareIcon, TrashIcon, QrCodeIcon } from '@heroicons/vue/24/outli
 const props = defineProps({ offices: Array, divisions: Array, users: Array });
 const officesList = ref(props.offices || []);
 const usersList = ref(props.users || []);
-const form = useForm({ id: null, name: '', division_id: null, unit_head: null });
+const form = useForm({ id: null, name: '', division_id: null, unit_head: null, email: '' });
 const showModal = ref(false);
 
 // Search & pagination (client-side, mirror Users template)
@@ -65,6 +65,7 @@ const openModal = (office = null) => {
     form.name = office.name;
     form.division_id = office.division_id ?? null;
     form.unit_head = office.unit_head ?? null;
+    form.email = office.email ?? '';
   } else {
     form.reset();
   }
@@ -187,13 +188,14 @@ const toggleQrSurvey = () => {
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="!filteredOffices.length" :skeleton-cols="5">
+      <AppTable :is-empty="!filteredOffices.length" :skeleton-cols="6">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Name</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Division</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Unit Head</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Email</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
@@ -203,6 +205,7 @@ const toggleQrSurvey = () => {
           <td class="px-4 py-3 text-sm text-slate-700 font-medium">{{ o.name }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ o.division?.division_name ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ o.unitHeadUser?.name ?? o.unit_head_user?.name ?? '—' }}</td>
+          <td class="px-4 py-3 text-sm"><span v-if="o.email" class="text-slate-700">{{ o.email }}</span><span v-else class="text-slate-400">No email</span></td>
           <td class="px-4 py-3">
             <div class="flex items-center gap-1">
               <AppIconButton label="QR Survey" @click.prevent="openQrModal(o)">
@@ -226,6 +229,7 @@ const toggleQrSurvey = () => {
                 <div class="text-sm font-semibold text-slate-800">{{ o.name }}</div>
                 <div class="text-xs text-slate-500 mt-1">Division: {{ o.division?.division_name ?? '—' }}</div>
                 <div class="text-xs text-slate-500">Unit Head: {{ o.unitHeadUser?.name ?? o.unit_head_user?.name ?? '—' }}</div>
+                <div class="text-xs text-slate-500">Email: {{ o.email ?? 'No email' }}</div>
               </div>
               <div class="flex flex-col items-end gap-2">
                 <AppButton size="sm" @click.prevent="openQrModal(o)">QR Survey</AppButton>
@@ -277,6 +281,13 @@ const toggleQrSurvey = () => {
               <option v-for="u in usersList" :key="u.id" :value="u.id">{{ u.name }}</option>
             </select>
             <p v-if="form.errors.unit_head" class="text-danger-600 text-xs mt-1">{{ form.errors.unit_head }}</p>
+          </div>
+          <div>
+            <label class="app-label">Office email</label>
+            <input v-model="form.email" type="email" placeholder="office@example.com"
+              class="app-input placeholder-slate-400" />
+            <p class="text-xs text-slate-400 mt-1">Documents dispatched to this office through Document Tracking are emailed here.</p>
+            <p v-if="form.errors.email" class="text-danger-600 text-xs mt-1">{{ form.errors.email }}</p>
           </div>
           <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <AppButton type="button" variant="secondary" @click.prevent="closeModal">Cancel</AppButton>

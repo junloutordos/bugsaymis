@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Mail\DocumentCompletedMail;
 use App\Mail\DocumentCreatedMail;
+use App\Mail\DocumentDispatchedMail;
 use App\Mail\DocumentReceivedMail;
 use App\Mail\DocumentReturnedMail;
 use App\Mail\DocumentRoutedMail;
 use App\Models\Document;
+use App\Models\DocumentOfficeDispatch;
+use App\Models\Office;
 use App\Models\DocumentAttachment;
 use App\Models\DocumentRouting;
 use App\Models\DocumentType;
@@ -883,6 +886,16 @@ class DocumentTrackingController extends Controller
                 'has_annotations' => $slip->hasAnnotations(),
                 'scan_count'   => $slip->attachments()->count(),
             ] : null,
+            'officeDispatches'      => $document->officeDispatches()->with('sender:id,name')->get()->map(fn ($o) => [
+                'id'          => $o->id,
+                'office_name' => $o->office_name,
+                'email'       => $o->email,
+                'sent_by'     => $o->sender?->name,
+                'sent_at'     => $o->sent_at?->toISOString(),
+            ]),
+            'offices'               => Office::orderBy('name')->get(['id', 'name', 'email']),
+            'canReplaceSlipScan'    => $this->canCorrectSlipScan($document, $user),
+            'canResendOffice'       => $isAdmin || $user->hasRole('Records'),
             'canPrintSlip'          => $document->origin_type === 'external' && (
                 $isAdmin || $document->created_by === $user->id || $user->hasAnyRole(['OCD', 'Records']) || (bool) $this->activeSlipRouting($document, $user)
             ),
@@ -991,6 +1004,13 @@ class DocumentTrackingController extends Controller
             'forward_to'               => ($slipStage ? 'nullable' : 'required_if:decision,forward|nullable') . '|exists:users,id',
             'forward_to_ids'           => 'nullable|array|max:50',
             'forward_to_ids.*'         => 'integer|exists:users,id',
+            'forward_to_office_ids'    => 'nullable|array|max:50',
+            'forward_to_office_ids.*'  => 'integer|exists:offices,id',
+            // Dispatch form: the routing slip annotations may be typed in the same step
+            'slip_actions'             => 'nullable|array',
+            'slip_actions.*'           => 'string|max:60',
+            'slip_instructions'        => 'nullable|string|max:2000',
+            'slip_due_date'            => 'nullable|date',
             'instructions'             => 'nullable|string|max:2000',
             'completion_notes'         => 'nullable|string|max:2000',
         ]);
@@ -1014,11 +1034,24 @@ class DocumentTrackingController extends Controller
                 throw ValidationException::withMessages(['forward_to' => 'Upload the signed Routing Slip scan before forwarding.']);
             }
             if ($stage === 'records_dispatch') {
-                if (! $this->slips->latestSlipHasAnnotations($doc)) {
-                    throw ValidationException::withMessages(['forward_to' => 'Encode the actions and instructions written on the Routing Slip before dispatching.']);
+                // Annotations typed on the dispatch form are saved onto the slip first.
+                if (! empty($data['slip_actions']) || filled($data['slip_instructions'] ?? null)) {
+                    $this->slips->encode($doc, $user, [
+                        'actions'      => $data['slip_actions'] ?? [],
+                        'instructions' => $data['slip_instructions'] ?? null,
+                        'due_date'     => $data['slip_due_date'] ?? null,
+                    ]);
                 }
-                if (empty($data['forward_to_ids'])) {
+                if (! $this->slips->latestSlipHasAnnotations($doc)) {
+                    throw ValidationException::withMessages(['forward_to' => 'Tick the actions or write the instructions from the Routing Slip before dispatching.']);
+                }
+                if (empty($data['forward_to_ids']) && empty($data['forward_to_office_ids'])) {
                     throw ValidationException::withMessages(['forward_to_ids' => 'Select at least one recipient.']);
+                }
+                foreach (Office::whereIn('id', $data['forward_to_office_ids'] ?? [])->get() as $office) {
+                    if (! filled($office->email)) {
+                        throw ValidationException::withMessages(['forward_to_office_ids' => "{$office->name} has no email set. An administrator can add it under Data Management → Offices."]);
+                    }
                 }
                 $packet = $this->slips->buildPacket($doc, $user);
             }
@@ -1176,20 +1209,25 @@ class DocumentTrackingController extends Controller
         }
     }
 
-    /** Records → one or more recipients (parallel, each can complete their own step). */
+    /** Records → employees (parallel steps, each completes their own) and/or office mailboxes (email only). */
     private function execDispatch(array $data, DocumentRouting $routing, Document $doc, User $user): void
     {
-        $recipients = User::whereIn('id', array_unique($data['forward_to_ids']))
+        $recipients = User::whereIn('id', array_unique($data['forward_to_ids'] ?? []))
             ->where('status', '<>', 'inactive')->get();
-        if ($recipients->isEmpty()) {
-            throw ValidationException::withMessages(['forward_to_ids' => 'Select at least one active recipient.']);
+        $offices    = Office::whereIn('id', array_unique($data['forward_to_office_ids'] ?? []))->get();
+        if ($recipients->isEmpty() && $offices->isEmpty()) {
+            throw ValidationException::withMessages(['forward_to_ids' => 'Select at least one active recipient or an office.']);
         }
+
+        $officeOnly = $recipients->isEmpty();
 
         $routing->update([
             'status'       => 'Forwarded',
             'forwarded_at' => now(),
             'reviewed_at'  => now(),
-            'action_taken' => $data['action_taken'] ?? null,
+            'action_taken' => $officeOnly
+                ? 'Dispatched by email to ' . $offices->pluck('name')->implode(', ') . '.'
+                : ($data['action_taken'] ?? null),
             'remarks'      => $data['remarks'] ?? null,
             'received_at'  => $routing->received_at ?? now(),
         ]);
@@ -1213,15 +1251,52 @@ class DocumentTrackingController extends Controller
             ]);
         }
 
-        $doc->update(['current_holder_id' => $recipients->first()->id, 'overall_status' => 'In-Transit']);
+        if ($officeOnly) {
+            // Offices have no login, so nobody in the system can act on it: the dispatch itself closes the document.
+            $doc->update(['overall_status' => 'Completed', 'completed_at' => now(), 'current_holder_id' => null]);
+        } else {
+            $doc->update(['current_holder_id' => $recipients->first()->id, 'overall_status' => 'In-Transit']);
+        }
 
         foreach ($created as $new) {
-            $new->load(['document.documentType', 'sender', 'receiver']);
+            $new->load(['sender', 'receiver']);
             if ($new->receiver) {
-                $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentRoutedMail($new, 'forwarded')));
+                $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentDispatchedMail($doc, $new->receiver->name, $user->name)));
                 $this->notify($new->receiver, 'Document Tracking', $doc->tracking_no, 'Document forwarded to you', route('document-tracking.show', $doc->id));
             }
         }
+
+        foreach ($offices as $office) {
+            $this->emailOffice($doc, $office->id, $office->name, $office->email, $user);
+        }
+    }
+
+    /** Logs the email to an office mailbox and queues it (the Routing Packet travels as an attachment). */
+    private function emailOffice(Document $doc, ?int $officeId, string $officeName, string $email, User $user): void
+    {
+        DocumentOfficeDispatch::create([
+            'document_id' => $doc->id,
+            'office_id'   => $officeId,
+            'office_name' => $officeName,
+            'email'       => $email,
+            'sent_by'     => $user->id,
+            'sent_at'     => now(),
+        ]);
+        $this->sendMail(fn() => Mail::to($email)->queue(new DocumentDispatchedMail($doc, $officeName, $user->name, $officeName, attachPacket: true)));
+    }
+
+    /** Records re-sends the dispatch email to an office (bounced or corrected address). */
+    public function resendOfficeDispatch(Document $document, DocumentOfficeDispatch $dispatch)
+    {
+        $user = Auth::user();
+        abort_if($dispatch->document_id !== $document->id, 404);
+        abort_if(! ($user->hasPermission('documents.approve') || $user->hasRole('Records')), 403);
+
+        // Use the office's current address when it has been corrected since.
+        $email = $dispatch->office?->email ?: $dispatch->email;
+        $this->emailOffice($document, $dispatch->office_id, $dispatch->office_name, $email, $user);
+
+        return back()->with('success', "Dispatch email sent again to {$dispatch->office_name}.");
     }
 
     private function execComplete(array $data, DocumentRouting $routing, Document $doc, User $user): void
@@ -1358,6 +1433,18 @@ class DocumentTrackingController extends Controller
             ->first();
     }
 
+    /**
+     * An OCD reviewer may correct their uploaded scan after returning the document to Records,
+     * for as long as Records has not dispatched it yet.
+     */
+    private function canCorrectSlipScan(Document $document, User $user): bool
+    {
+        return $document->origin_type === 'external'
+            && $document->routings()->where('stage', 'records_dispatch')->whereIn('status', ['Pending', 'Received'])->exists()
+            && $document->routings()->where('stage', 'ocd_review')->where('receiver_id', $user->id)->exists()
+            && $this->slips->latestSlipHasScan($document);
+    }
+
     /** Printable blank routing slip form, pre-filled with date + subject. */
     public function routingSlipPdf(Document $document)
     {
@@ -1382,9 +1469,10 @@ class DocumentTrackingController extends Controller
     public function recordSlip(Request $request, Document $document)
     {
         $user = Auth::user();
-        abort_if(! $this->activeSlipRouting($document, $user), 403);
+        abort_if(! $this->activeSlipRouting($document, $user) && ! $this->canCorrectSlipScan($document, $user), 403);
 
         $data = $request->validate([
+            'replace'          => 'nullable|boolean',
             'scans'            => 'required|array|min:1|max:' . RoutingSlipService::MAX_SCANS,
             'scans.*.base64'   => 'required|string',
             'scans.*.filename' => 'nullable|string|max:255',

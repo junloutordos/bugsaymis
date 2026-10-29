@@ -23,7 +23,7 @@ class OfficeController extends Controller
     {
         // Eager-load division and unit head user to avoid N+1 queries.
         $offices = Office::with(['division', 'unitHeadUser'])
-            ->select('id', 'name', 'division_id', 'unit_head', 'qr_survey_token', 'qr_survey_enabled')
+            ->select('id', 'name', 'division_id', 'unit_head', 'email', 'qr_survey_token', 'qr_survey_enabled')
             ->orderBy('name')
             ->get()
             ->map(function (Office $office) {
@@ -42,6 +42,7 @@ class OfficeController extends Controller
             'description' => 'nullable|string',
             'division_id' => 'required|exists:divisions,id',
             'unit_head' => 'nullable|exists:users,id',
+            'email' => 'nullable|email|max:191',
         ]);
 
         $office = Office::create($data);
@@ -56,6 +57,7 @@ class OfficeController extends Controller
             'description' => 'nullable|string',
             'division_id' => 'required|exists:divisions,id',
             'unit_head' => 'nullable|exists:users,id',
+            'email' => 'nullable|email|max:191',
         ]);
 
         $office->update($data);

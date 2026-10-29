@@ -19,7 +19,7 @@ import { badgeBase, statusBadgeClass, priorityBadgeClass, originBadgeClass, rout
 import {
   LockClosedIcon, ExclamationTriangleIcon,
   CheckCircleIcon, ClockIcon, ArrowRightIcon,
-  PaperClipIcon, PencilSquareIcon, EyeIcon, DocumentCheckIcon,
+  PaperClipIcon, PencilSquareIcon, EnvelopeIcon, EyeIcon, DocumentCheckIcon,
   UserIcon, ArrowTopRightOnSquareIcon, MagnifyingGlassIcon,
   ClipboardDocumentListIcon, PrinterIcon,
 } from '@heroicons/vue/24/outline'
@@ -38,6 +38,10 @@ const props = defineProps({
   slipActions:           { type: Array, default: () => [] },
   routingSlip:           { type: Object, default: null },
   canPrintSlip:          Boolean,
+  officeDispatches:      { type: Array, default: () => [] },
+  offices:               { type: Array, default: () => [] },
+  canResendOffice:       Boolean,
+  canReplaceSlipScan:    Boolean,
   calendar:              { type: Object, default: null },
 })
 
@@ -190,6 +194,10 @@ const reviewForm       = ref({
   return_reason:             '',
   forward_to:                null,
   forward_to_ids:            [],
+  forward_to_office_ids:     [],
+  slip_actions:              [],
+  slip_instructions:         '',
+  slip_due_date:             '',
   instructions:              '',
   completion_notes:          '',
 })
@@ -203,6 +211,13 @@ const reviewTabs = computed(() => {
     { key: 'return',  label: 'Return to Sender' },
     ...(props.canCompleteAsReceiver ? [{ key: 'complete', label: 'Complete' }] : []),
   ]
+})
+
+// Office search for the dispatch form (offices are emailed; only those with an address can be picked)
+const officeSearch = ref('')
+const filteredOffices = computed(() => {
+  const q = officeSearch.value.toLowerCase()
+  return (props.offices ?? []).filter(o => !q || o.name.toLowerCase().includes(q))
 })
 
 // User search for forward-to field
@@ -226,10 +241,15 @@ function openReviewModal() {
     return_reason:            '',
     forward_to:               null,
     forward_to_ids:           [],
+    forward_to_office_ids:    [],
+    slip_actions:             [...(props.routingSlip?.actions ?? [])],
+    slip_instructions:        props.routingSlip?.instructions ?? '',
+    slip_due_date:            props.routingSlip?.due_date ?? '',
     instructions:             '',
     completion_notes:         '',
   }
   forwardSearch.value = ''
+  officeSearch.value  = ''
   reviewErrors.value  = {}
 }
 
@@ -263,7 +283,13 @@ async function doReview() {
     }
     payload.return_reason = reviewForm.value.return_reason
   } else if (reviewTab.value === 'forward') {
-    if (myStage.value === 'records_dispatch') payload.forward_to_ids = reviewForm.value.forward_to_ids
+    if (myStage.value === 'records_dispatch') {
+      payload.forward_to_ids        = reviewForm.value.forward_to_ids
+      payload.forward_to_office_ids = reviewForm.value.forward_to_office_ids
+      payload.slip_actions          = reviewForm.value.slip_actions
+      payload.slip_instructions     = reviewForm.value.slip_instructions || null
+      payload.slip_due_date         = reviewForm.value.slip_due_date || null
+    }
     else if (myStage.value !== 'ocd_review')  payload.forward_to     = reviewForm.value.forward_to
     payload.instructions = reviewForm.value.instructions
   } else {
@@ -285,7 +311,8 @@ const slipOpen       = ref(false)
 const slipSubmitting = ref(false)
 const slipErrors     = ref({})
 const slipForm       = ref({ actions: [], instructions: '', due_date: '', files: [] })
-// 'scan' = upload the signed slip (OCD / Records re-scan); 'annotations' = Records types what the slip says
+// 'scan' = add pages to the signed slip; 'replace' = swap the uploaded scan for a corrected one;
+// 'annotations' = Records types what the slip says
 const slipMode       = ref('scan')
 
 function openSlipModal(mode = 'scan') {
@@ -326,6 +353,7 @@ function submitSlip() {
     instructions: slipForm.value.instructions || null,
     due_date:     slipForm.value.due_date || null,
   } : {
+    replace:      slipMode.value === 'replace',
     scans:        slipForm.value.files.map(f => ({ base64: f.base64, filename: f.filename })),
   }, {
     preserveScroll: true,
@@ -333,6 +361,10 @@ function submitSlip() {
     onError:   e  => { slipErrors.value = e },
     onFinish:  () => { slipSubmitting.value = false },
   })
+}
+
+function resendOffice(o) {
+  router.post(route('document-tracking.office-dispatch.resend', { document: props.document.id, dispatch: o.id }), {}, { preserveScroll: true })
 }
 
 const attachmentLabel = att => ({ routing_slip: 'Routing Slip scan', packet: 'Routing Packet (original + slip)' })[att.kind] ?? null
@@ -594,8 +626,15 @@ const overallBadgeCls = computed(() => {
               variant="secondary"
               :disabled="isPending"
               :title="isPending ? 'Acknowledge receipt first' : ''"
+              @click="!isPending && openSlipModal(routingSlip?.scan_count ? 'replace' : 'scan')">
+              <ClipboardDocumentListIcon class="h-4 w-4" /> {{ routingSlip?.scan_count ? 'Replace Slip Scan' : 'Upload Signed Routing Slip' }}
+            </AppButton>
+            <AppButton
+              v-if="slipStage && routingSlip?.scan_count"
+              variant="secondary"
+              :disabled="isPending"
               @click="!isPending && openSlipModal('scan')">
-              <ClipboardDocumentListIcon class="h-4 w-4" /> {{ routingSlip?.scan_count ? 'Add Slip Scan' : 'Upload Signed Routing Slip' }}
+              <ClipboardDocumentListIcon class="h-4 w-4" /> Add Page
             </AppButton>
             <AppButton
               v-if="myStage === 'records_dispatch'"
@@ -686,7 +725,10 @@ const overallBadgeCls = computed(() => {
             <ClipboardDocumentListIcon class="h-4 w-4 text-slate-400" /> Routing Slip
           </h2>
           <AppButton v-if="canPrintSlip" as="a" :href="route('document-tracking.routing-slip.pdf', document.id)" target="_blank" variant="secondary" size="sm">
-            <PrinterIcon class="h-3.5 w-3.5" /> Print Blank Slip
+            <PrinterIcon class="h-3.5 w-3.5" /> Print Routing Slip
+          </AppButton>
+          <AppButton v-if="canReplaceSlipScan && !slipStage" variant="secondary" size="sm" @click="openSlipModal('replace')">
+            Replace Scan
           </AppButton>
         </div>
         <div v-if="routingSlip" class="text-sm space-y-2">
@@ -701,7 +743,23 @@ const overallBadgeCls = computed(() => {
           </p>
           <p v-if="!routingSlip.has_annotations" class="text-xs text-amber-600">Annotations not encoded yet. Records types them from the signed slip before dispatching.</p>
         </div>
-        <p v-else class="text-sm text-slate-500">No routing slip yet. Records prints the blank slip for the OCD to write on; the OCD scans and uploads it, then Records encodes the annotations.</p>
+        <p v-else class="text-sm text-slate-500">No routing slip yet. Records prints the routing slip for the OCD to write on; the OCD scans and uploads it, then Records encodes the annotations.</p>
+      </AppCard>
+
+      <!-- ── Emailed to offices ───────────────────────────────────────────── -->
+      <AppCard v-if="officeDispatches.length">
+        <h2 class="font-heading text-sm font-semibold text-slate-900 mb-3 flex items-center gap-1.5">
+          <EnvelopeIcon class="h-4 w-4 text-slate-400" /> Emailed to offices
+        </h2>
+        <ul class="divide-y divide-slate-100">
+          <li v-for="o in officeDispatches" :key="o.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
+            <div class="min-w-0">
+              <p class="font-medium text-slate-800">{{ o.office_name }}</p>
+              <p class="text-xs text-slate-500 truncate">{{ o.email }} · {{ o.sent_by }} · {{ new Date(o.sent_at).toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }}</p>
+            </div>
+            <AppButton v-if="canResendOffice" variant="secondary" size="sm" @click="resendOffice(o)">Send again</AppButton>
+          </li>
+        </ul>
       </AppCard>
 
       <!-- ── Attachments / Scans ──────────────────────────────────────────── -->
@@ -906,35 +964,69 @@ const overallBadgeCls = computed(() => {
           <p v-if="reviewErrors.forward_to" class="text-xs text-red-500">{{ reviewErrors.forward_to }}</p>
         </template>
 
-        <!-- Forward tab: Records → recipients (multiple) -->
+        <!-- Forward tab: Records → recipients and offices (one form: slip annotations + who gets it) -->
         <template v-else-if="reviewTab === 'forward' && myStage === 'records_dispatch'">
           <div v-if="!routingSlip?.scan_count" class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
             No signed routing slip scan yet. Upload it before dispatching.
           </div>
-          <div v-else-if="!routingSlip.has_annotations" class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
-            Encode the actions and instructions written on the slip (Encode Slip Annotations) before dispatching.
+
+          <div>
+            <p class="text-sm font-medium text-slate-700 mb-2">Actions ticked on the routing slip</p>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+              <label v-for="a in slipActions" :key="a" class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" :value="a" v-model="reviewForm.slip_actions" class="rounded border-slate-300" /> {{ a }}
+              </label>
+            </div>
+            <p v-if="reviewErrors.actions" class="text-xs text-red-500 mt-1">{{ reviewErrors.actions }}</p>
           </div>
+          <AppTextarea v-model="reviewForm.slip_instructions" :rows="3" label="Other instructions" placeholder="As written on the slip…" />
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Due date</label>
+            <input type="date" v-model="reviewForm.slip_due_date" class="app-input sm:w-auto" />
+          </div>
+          <p class="text-xs text-slate-400">The email subject follows the ticked actions, e.g. <span class="font-mono">FOR ACTION - {{ document.subject }}</span>.</p>
+
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">
-              Dispatch To <span class="text-red-500">*</span>
+              Employees
               <span class="text-xs font-normal text-slate-400 ml-1">{{ reviewForm.forward_to_ids.length }} selected</span>
             </label>
             <div class="relative mb-1">
               <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none z-10" />
               <AppInput v-model="forwardSearch" placeholder="Search name…" class="[&_input]:pl-9" />
             </div>
-            <div class="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+            <div class="max-h-48 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
               <label v-for="u in filteredUsers" :key="u.id" class="flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
                 <input type="checkbox" :value="u.id" v-model="reviewForm.forward_to_ids" class="rounded border-slate-300" />
                 {{ userDisplayName(u, users) }}
               </label>
             </div>
             <p v-if="reviewErrors.forward_to_ids" class="text-xs text-red-500 mt-1">{{ reviewErrors.forward_to_ids }}</p>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">
+              Offices <span class="text-xs font-normal text-slate-400">(emailed with the document attached)</span>
+              <span class="text-xs font-normal text-slate-400 ml-1">{{ reviewForm.forward_to_office_ids.length }} selected</span>
+            </label>
+            <AppInput v-model="officeSearch" placeholder="Search office…" class="mb-1" />
+            <div class="max-h-48 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+              <label v-for="o in filteredOffices" :key="o.id" class="flex items-center gap-2.5 px-3 py-2 text-sm"
+                :class="o.email ? 'cursor-pointer hover:bg-slate-50' : 'cursor-not-allowed opacity-50'">
+                <input type="checkbox" :value="o.id" v-model="reviewForm.forward_to_office_ids" :disabled="!o.email" class="rounded border-slate-300" />
+                <span class="min-w-0">
+                  {{ o.name }}
+                  <span class="block text-xs text-slate-400 truncate">{{ o.email ?? 'No email set' }}</span>
+                </span>
+              </label>
+            </div>
+            <p v-if="reviewErrors.forward_to_office_ids" class="text-xs text-red-500 mt-1">{{ reviewErrors.forward_to_office_ids }}</p>
             <p v-if="reviewErrors.forward_to" class="text-xs text-red-500 mt-1">{{ reviewErrors.forward_to }}</p>
           </div>
-          <AppTextarea v-model="reviewForm.instructions" :rows="2" label="Additional instructions (optional)"
+
+          <AppTextarea v-model="reviewForm.instructions" :rows="2" label="Additional instructions to employees (optional)"
             placeholder="Leave blank to send the routing slip's actions and instructions." />
-          <p class="text-xs text-slate-400">Recipients receive one merged PDF: the original scan followed by the routing slip.</p>
+          <p class="text-xs text-slate-400">Employees receive one merged PDF in the system: the original scan followed by the routing slip. Offices get the same PDF by email (not for confidential documents). If you pick only offices, the document is closed once it is emailed.</p>
         </template>
 
         <!-- Forward tab -->
@@ -1005,7 +1097,7 @@ const overallBadgeCls = computed(() => {
     </AppModal>
 
     <!-- ── Routing Slip Modal: signed scan upload, or Records encoding the annotations ───────── -->
-    <AppModal :show="slipOpen" :title="slipMode === 'annotations' ? 'Encode Slip Annotations' : 'Upload Signed Routing Slip'" subtitle="PSHS-00-F-RMU-01" size="lg" body-class="px-6 py-5 space-y-4" @close="slipOpen = false">
+    <AppModal :show="slipOpen" :title="slipMode === 'annotations' ? 'Encode Slip Annotations' : slipMode === 'replace' ? 'Replace Signed Routing Slip' : 'Upload Signed Routing Slip'" subtitle="PSHS-00-F-RMU-01" size="lg" body-class="px-6 py-5 space-y-4" @close="slipOpen = false">
       <template v-if="slipMode === 'annotations'">
         <div>
           <p class="text-sm font-medium text-slate-700 mb-2">Actions ticked on the slip</p>
@@ -1024,6 +1116,9 @@ const overallBadgeCls = computed(() => {
         <p v-if="slipErrors.scans" class="text-xs text-red-500">{{ slipErrors.scans }}</p>
       </template>
       <div v-else>
+        <p v-if="slipMode === 'replace'" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          The scan already uploaded ({{ routingSlip?.scan_count }} file{{ routingSlip?.scan_count === 1 ? '' : 's' }}) will be replaced by the files you choose below.
+        </p>
         <label class="block text-sm font-medium text-slate-700 mb-1">Scanned slip <span class="text-red-500">*</span></label>
         <input type="file" multiple accept="application/pdf,image/jpeg,image/png" @change="onSlipFiles"
           class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium hover:file:bg-slate-200" />
@@ -1038,7 +1133,7 @@ const overallBadgeCls = computed(() => {
       </div>
       <template #footer>
         <AppButton variant="secondary" @click="slipOpen = false">Cancel</AppButton>
-        <AppButton :loading="slipSubmitting" :disabled="slipSubmitting || (slipMode === 'scan' && !slipForm.files.length)" @click="submitSlip()">{{ slipMode === 'annotations' ? 'Save Annotations' : 'Upload Scan' }}</AppButton>
+        <AppButton :loading="slipSubmitting" :disabled="slipSubmitting || (slipMode === 'scan' && !slipForm.files.length)" @click="submitSlip()">{{ slipMode === 'annotations' ? 'Save Annotations' : slipMode === 'replace' ? 'Replace Scan' : 'Upload Scan' }}</AppButton>
       </template>
     </AppModal>
 

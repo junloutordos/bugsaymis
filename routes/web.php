@@ -1036,6 +1036,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::get('/{document}/routing-slip',       [\App\Http\Controllers\DocumentTrackingController::class, 'routingSlipPdf'])->name('routing-slip.pdf');
         Route::post('/{document}/routing-slip',      [\App\Http\Controllers\DocumentTrackingController::class, 'recordSlip'])->name('routing-slip.store');
         Route::post('/{document}/routing-slip/annotations', [\App\Http\Controllers\DocumentTrackingController::class, 'encodeSlip'])->name('routing-slip.annotations');
+        Route::post('/{document}/office-dispatches/{dispatch}/resend', [\App\Http\Controllers\DocumentTrackingController::class, 'resendOfficeDispatch'])->name('office-dispatch.resend')->whereNumber('dispatch');
     });
 
     // Messengerial CRUD routes (any authenticated user may create; controller enforces edit/delete rules)
