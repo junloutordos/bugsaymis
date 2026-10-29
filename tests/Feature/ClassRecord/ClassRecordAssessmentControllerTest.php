@@ -791,7 +791,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $subject = $this->makeSubject();
         $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $assessment = $this->makeAssessment($sourceQuarter, 1, 'Quiz 1');
-        $assessment->syncActivityDates(['2026-09-07', '2026-09-09']);
+        $assessment->syncActivityDates(['2026-12-07', '2026-12-09']);
 
         $targetQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
 
@@ -806,14 +806,14 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $this->assertDatabaseHas('class_record_assessments', [
             'class_record_quarter_id' => $targetQuarter->id,
             'title'                   => 'Quiz 1',
-            'activity_date'           => '2026-09-07',
+            'activity_date'           => '2026-12-07',
         ]);
         $targetAssessmentId = ClassRecordAssessment::where('class_record_quarter_id', $targetQuarter->id)
             ->where('title', 'Quiz 1')
             ->value('id');
         $this->assertDatabaseHas('class_record_assessment_dates', [
             'class_record_assessment_id' => $targetAssessmentId,
-            'activity_date' => '2026-09-09',
+            'activity_date' => '2026-12-09',
         ]);
     }
 
@@ -823,7 +823,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $subject = $this->makeSubject();
         $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $assessment = $this->makeAssessment($sourceQuarter, 1, 'Quiz 1');
-        $assessment->update(['activity_date' => '2026-09-07']);
+        $assessment->update(['activity_date' => '2026-12-07']);
 
         $otherOption = GradingOption::create(['name' => 'Other', 'is_active' => true]);
         $targetQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
@@ -833,7 +833,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
             ]), ['target_class_record_ids' => [$targetQuarter->class_record_id]])
-            ->assertOk()
+            ->assertStatus(422)
             ->assertJsonCount(0, 'applied')
             ->assertJsonCount(1, 'skipped');
 
@@ -846,7 +846,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $subject = $this->makeSubject();
         $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $assessment = $this->makeAssessment($sourceQuarter, 1, 'Quiz 1');
-        $assessment->update(['activity_date' => '2026-09-07']);
+        $assessment->update(['activity_date' => '2026-12-07']);
 
         $targetQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $this->makeAssessment($targetQuarter, 1, 'Existing');
@@ -855,7 +855,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
             ]), ['target_class_record_ids' => [$targetQuarter->class_record_id]])
-            ->assertOk()
+            ->assertStatus(422)
             ->assertJsonCount(0, 'applied')
             ->assertJsonCount(1, 'skipped');
 
@@ -868,7 +868,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $subject = $this->makeSubject();
         $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $assessment = $this->makeAssessment($sourceQuarter, 1, 'Monday Quiz');
-        $assessment->update(['activity_date' => '2026-09-07']); // Monday
+        $assessment->update(['activity_date' => '2026-12-07']); // Monday
 
         $targetSection = $this->makeSection();
         $targetQuarter = $this->makeRecordAndQuarter($teacher, $targetSection, $subject);
@@ -888,7 +888,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
             ]), ['target_class_record_ids' => [$targetQuarter->class_record_id]])
-            ->assertOk()
+            ->assertStatus(422)
             ->assertJsonCount(0, 'applied')
             ->assertJsonCount(1, 'skipped');
 
@@ -938,15 +938,14 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $this->makeAssessment($sourceQuarter, 1, 'Quiz 1');
         $targetQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $differentSubject);
 
-        $response = $this->actingAs($teacher)
+        $this->actingAs($teacher)
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
             ]), ['target_class_record_ids' => [$targetQuarter->class_record_id]])
-            ->assertOk()
-            ->assertJsonCount(0, 'applied')
-            ->assertJsonCount(1, 'skipped');
+            ->assertStatus(422)
+            ->assertSeeText('do not handle this subject in any other section');
 
-        $this->assertSame('Different subject.', $response->json('skipped.0.reason'));
+        $this->assertDatabaseMissing('class_record_assessments', ['class_record_quarter_id' => $targetQuarter->id]);
     }
 
     // ── Resubmitting unchanged rows must not double-count toward the cap ─────
@@ -964,7 +963,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $subject = $this->makeSubject();
         $section = $this->makeSection();
 
-        // Fill the grade's pooled daily cap for 2026-09-07 entirely from an
+        // Fill the grade's pooled daily cap for 2026-12-07 entirely from an
         // UNRELATED subject/record — same section, different subject, same
         // day. This is the "other subjects already maxed out this day"
         // scenario reported in production (English 6 / Del Mundo, Jul 30).
@@ -976,7 +975,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $busyQuarter = $this->makeRecordAndQuarter($teacher, $section, $otherSubject);
         for ($i = 1; $i <= 3; $i++) {
             $a = $this->makeAssessment($busyQuarter, $i, "Other Subject {$i}");
-            $a->update(['activity_date' => '2026-09-07']);
+            $a->update(['activity_date' => '2026-12-07']);
         }
 
         // This class record already has ONE assessment saved on that same
@@ -985,7 +984,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         // DIFFERENT, uncrowded day.
         $quarter = $this->makeRecordAndQuarter($teacher, $section, $subject);
         $existing = $this->makeAssessment($quarter, 1, 'Existing Quiz');
-        $existing->update(['activity_date' => '2026-09-07']);
+        $existing->update(['activity_date' => '2026-12-07']);
 
         $response = $this->actingAs($teacher)
             ->postJson(route('class-records.assessments.upsert', ['classRecord' => $quarter->class_record_id, 'q' => 1]), [
@@ -998,7 +997,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
                         'assessment_number'   => 2,
                         'title'                => 'New Quiz',
                         'is_graded'            => true,
-                        'activity_date'        => '2026-09-08',
+                        'activity_date'        => '2026-12-08',
                         'max_score'            => 20,
                     ],
                 ],
@@ -1006,12 +1005,12 @@ class ClassRecordAssessmentControllerTest extends TestCase
 
         $response->assertOk();
         $this->assertDatabaseHas('class_record_assessments', [
-            'class_record_quarter_id' => $quarter->id, 'title' => 'New Quiz', 'activity_date' => '2026-09-08',
+            'class_record_quarter_id' => $quarter->id, 'title' => 'New Quiz', 'activity_date' => '2026-12-08',
         ]);
         // The unchanged row on the over-cap day is untouched, not duplicated
         // or altered — its date/title/id all remain exactly as before.
         $this->assertDatabaseHas('class_record_assessments', [
-            'id' => $existing->id, 'activity_date' => '2026-09-07', 'title' => 'Existing Quiz',
+            'id' => $existing->id, 'activity_date' => '2026-12-07', 'title' => 'Existing Quiz',
         ]);
     }
 
@@ -1021,7 +1020,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $subject = $this->makeSubject();
         $section = $this->makeSection();
 
-        // Fill the grade's pooled daily cap for 2026-09-07 from another subject.
+        // Fill the grade's pooled daily cap for 2026-12-07 from another subject.
         $otherSubject = Subject::create([
             'school_year_id' => $this->sy->id, 'code' => 'SUBJ2', 'name' => 'Subject 2',
             'credit_units' => 3, 'lecture_hours' => 3, 'load_units' => 3, 'subject_type' => 'lecture',
@@ -1030,7 +1029,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $busyQuarter = $this->makeRecordAndQuarter($teacher, $section, $otherSubject);
         for ($i = 1; $i <= 3; $i++) {
             $a = $this->makeAssessment($busyQuarter, $i, "Other Subject {$i}");
-            $a->update(['activity_date' => '2026-09-07']);
+            $a->update(['activity_date' => '2026-12-07']);
         }
 
         $quarter = $this->makeRecordAndQuarter($teacher, $section, $subject);
@@ -1045,7 +1044,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
                     'assessment_number'   => 1,
                     'title'                => 'New Quiz',
                     'is_graded'            => true,
-                    'activity_date'        => '2026-09-07',
+                    'activity_date'        => '2026-12-07',
                     'max_score'            => 20,
                 ]],
             ]);
@@ -1071,7 +1070,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $busyQuarter = $this->makeRecordAndQuarter($teacher, $section, $otherSubject);
         for ($i = 1; $i <= 3; $i++) {
             $a = $this->makeAssessment($busyQuarter, $i, "Other Subject {$i}");
-            $a->update(['activity_date' => '2026-09-07']);
+            $a->update(['activity_date' => '2026-12-07']);
         }
 
         $quarter = $this->makeRecordAndQuarter($teacher, $section, $subject);
@@ -1081,7 +1080,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
         // MOVING an existing row's date onto the over-cap day is a real
         // change (_date_changed = true) and must still be blocked.
         $payload = $this->payloadFor($existing);
-        $payload['activity_date'] = '2026-09-07';
+        $payload['activity_date'] = '2026-12-07';
 
         $response = $this->actingAs($teacher)
             ->postJson(route('class-records.assessments.upsert', ['classRecord' => $quarter->class_record_id, 'q' => 1]), [
@@ -1111,12 +1110,12 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $busyQuarter = $this->makeRecordAndQuarter($teacher, $targetSection, $otherSubject);
         for ($i = 1; $i <= 3; $i++) {
             $a = $this->makeAssessment($busyQuarter, $i, "Existing {$i}");
-            $a->update(['activity_date' => '2026-09-07']);
+            $a->update(['activity_date' => '2026-12-07']);
         }
 
         $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $srcAssessment = $this->makeAssessment($sourceQuarter, 1, 'New Quiz');
-        $srcAssessment->update(['activity_date' => '2026-09-07']);
+        $srcAssessment->update(['activity_date' => '2026-12-07']);
 
         $targetQuarter = $this->makeRecordAndQuarter($teacher, $targetSection, $subject);
 
@@ -1124,7 +1123,7 @@ class ClassRecordAssessmentControllerTest extends TestCase
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
             ]), ['target_class_record_ids' => [$targetQuarter->class_record_id]])
-            ->assertOk()
+            ->assertStatus(422)
             ->assertJsonCount(0, 'applied')
             ->assertJsonCount(1, 'skipped');
 
@@ -1146,14 +1145,14 @@ class ClassRecordAssessmentControllerTest extends TestCase
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
             ]), ['target_class_record_ids' => [$targetQuarter->class_record_id]])
-            ->assertOk()
+            ->assertStatus(422)
             ->assertJsonCount(0, 'applied')
             ->assertJsonCount(1, 'skipped');
 
         $this->assertStringContainsString('plotting deadline', $response->json('skipped.0.reason'));
     }
 
-    public function test_apply_to_sections_skips_target_belonging_to_a_different_teacher(): void
+    public function test_apply_to_sections_ignores_sections_belonging_to_a_different_teacher(): void
     {
         $teacher = User::factory()->create();
         $otherTeacher = User::factory()->create();
@@ -1161,19 +1160,18 @@ class ClassRecordAssessmentControllerTest extends TestCase
 
         $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $assessment = $this->makeAssessment($sourceQuarter, 1, 'Quiz 1');
-        $assessment->update(['activity_date' => '2026-09-07']);
+        $assessment->update(['activity_date' => '2026-12-07']);
 
-        $targetQuarter = $this->makeRecordAndQuarter($otherTeacher, $this->makeSection(), $subject);
+        $otherQuarter = $this->makeRecordAndQuarter($otherTeacher, $this->makeSection(), $subject);
 
-        $response = $this->actingAs($teacher)
+        $this->actingAs($teacher)
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
-            ]), ['target_class_record_ids' => [$targetQuarter->class_record_id]])
-            ->assertOk()
-            ->assertJsonCount(0, 'applied')
-            ->assertJsonCount(1, 'skipped');
+            ]), [])
+            ->assertStatus(422)
+            ->assertSeeText('do not handle this subject in any other section');
 
-        $this->assertSame('You do not have access to that class record.', $response->json('skipped.0.reason'));
+        $this->assertDatabaseMissing('class_record_assessments', ['class_record_quarter_id' => $otherQuarter->id]);
     }
 
     // ── Plotting more assessments than a category's configured cap allows ────
@@ -1218,14 +1216,14 @@ class ClassRecordAssessmentControllerTest extends TestCase
         );
     }
 
-    public function test_apply_to_sections_applies_valid_targets_and_skips_invalid_ones_in_the_same_batch(): void
+    public function test_apply_to_sections_copies_to_none_when_any_section_cannot_take_it(): void
     {
         $teacher = User::factory()->create();
         $subject = $this->makeSubject();
 
         $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
         $assessment = $this->makeAssessment($sourceQuarter, 1, 'Quiz 1');
-        $assessment->update(['activity_date' => '2026-09-07']);
+        $assessment->update(['activity_date' => '2026-12-07']);
 
         $goodTargetQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
 
@@ -1235,16 +1233,34 @@ class ClassRecordAssessmentControllerTest extends TestCase
         $this->actingAs($teacher)
             ->postJson(route('class-records.assessments.apply-to-sections', [
                 'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
-            ]), ['target_class_record_ids' => [
-                $goodTargetQuarter->class_record_id, $busyTargetQuarter->class_record_id,
-            ]])
-            ->assertOk()
-            ->assertJsonCount(1, 'applied')
+            ]), [])
+            ->assertStatus(422)
+            ->assertJsonCount(0, 'applied')
             ->assertJsonCount(1, 'skipped');
 
-        $this->assertDatabaseHas('class_record_assessments', [
+        $this->assertDatabaseMissing('class_record_assessments', [
             'class_record_quarter_id' => $goodTargetQuarter->id,
             'title'                   => 'Quiz 1',
         ]);
+    }
+
+    public function test_apply_to_sections_links_the_copies_to_the_source_assessment(): void
+    {
+        $teacher = User::factory()->create();
+        $subject = $this->makeSubject();
+        $sourceQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
+        $this->makeAssessment($sourceQuarter, 1, 'Quiz 1')->syncActivityDates(['2026-12-07']);
+        $targetQuarter = $this->makeRecordAndQuarter($teacher, $this->makeSection(), $subject);
+
+        $this->actingAs($teacher)
+            ->postJson(route('class-records.assessments.apply-to-sections', [
+                'classRecord' => $sourceQuarter->class_record_id, 'q' => 1,
+            ]), [])
+            ->assertOk();
+
+        $source = ClassRecordAssessment::where('class_record_quarter_id', $sourceQuarter->id)->firstOrFail();
+        $copy = ClassRecordAssessment::where('class_record_quarter_id', $targetQuarter->id)->firstOrFail();
+        $this->assertNotNull($source->plot_group_id);
+        $this->assertSame($source->plot_group_id, $copy->plot_group_id);
     }
 }

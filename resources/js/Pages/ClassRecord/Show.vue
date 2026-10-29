@@ -1033,7 +1033,6 @@ async function submitAddCoTeacher() {
 // ── Apply this setup to other sections (push direction) ───────────────────────
 
 const showApplyToSectionsModal = ref(false)
-const applyToSectionIds         = ref([])
 const applyingToSections        = ref(false)
 
 const applyEligibleRecords = computed(() =>
@@ -1043,12 +1042,13 @@ const applyPastYearRecords = computed(() =>
   sameSubjectRecords.value.filter(r => r.school_year !== props.currentSYName)
 )
 
+const applyBlockedCount = computed(() => applyEligibleRecords.value.filter(r => !applyTargetStatus(r).ok).length)
+
 function openApplyToSectionsModal() {
   if (setupDirty.value) {
     Swal.fire('Save Setup First', 'Save your current Setup changes before applying them to other sections.', 'warning')
     return
   }
-  applyToSectionIds.value = []
   showApplyToSectionsModal.value = true
 }
 
@@ -1102,12 +1102,12 @@ function applyTargetStatus(record) {
 }
 
 async function applyToSections() {
-  if (!applyToSectionIds.value.length) return
+  if (!applyEligibleRecords.value.length || applyBlockedCount.value) return
   applyingToSections.value = true
   try {
     const { data } = await axios.post(
       route('class-records.assessments.apply-to-sections', { classRecord: props.classRecord.id, q: activeQuarter.value }),
-      { target_class_record_ids: applyToSectionIds.value }
+      {}
     )
     showApplyToSectionsModal.value = false
 
@@ -1885,23 +1885,20 @@ async function saveQuarterOption() {
 
   <!-- Apply-to-sections modal -->
   <AppModal :show="showApplyToSectionsModal" title="Apply This Setup to Other Sections"
-    subtitle="Pushes this quarter's assessments (titles, dates, weights) to the sections you pick — each one is checked against its own grading option and WAT limits; anything ineligible is skipped and reported below."
+    subtitle="Copies this quarter's assessments (titles, dates, weights) to every section you handle for this subject. All sections get the same Setup or none do: if any section below cannot take it, nothing is copied."
     size="md" @close="showApplyToSectionsModal = false">
     <div class="space-y-3">
       <div v-if="applyEligibleRecords.length" class="space-y-1.5 max-h-64 overflow-y-auto">
-        <label v-for="r in applyEligibleRecords" :key="r.id"
+        <div v-for="r in applyEligibleRecords" :key="r.id"
           :class="['flex items-start gap-2 rounded-lg border px-3 py-2 text-sm',
-            applyTargetStatus(r).ok ? 'border-slate-200 hover:bg-slate-50 cursor-pointer' : 'border-slate-100 bg-slate-50 cursor-not-allowed opacity-70']">
-          <input type="checkbox" :value="r.id" v-model="applyToSectionIds"
-            :disabled="!applyTargetStatus(r).ok"
-            class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+            applyTargetStatus(r).ok ? 'border-slate-200' : 'border-amber-200 bg-amber-50']">
           <span class="min-w-0">
             <span class="block">{{ r.year_level_section }} <span class="text-slate-400">({{ r.school_year }})</span></span>
             <span :class="['block text-[11px]', applyTargetStatus(r).ok ? 'text-emerald-600' : 'text-slate-400']">
               {{ applyTargetStatus(r).reason }}
             </span>
           </span>
-        </label>
+        </div>
       </div>
       <p v-else class="text-sm text-slate-400">No other current-school-year sections found for this subject.</p>
       <p v-if="applyPastYearRecords.length" class="text-xs text-slate-400">
@@ -1910,8 +1907,8 @@ async function saveQuarterOption() {
     </div>
     <template #footer>
       <AppButton variant="secondary" @click="showApplyToSectionsModal = false">Cancel</AppButton>
-      <AppButton :loading="applyingToSections" :disabled="!applyToSectionIds.length || applyingToSections" @click="applyToSections">
-        {{ applyingToSections ? 'Applying…' : `Apply to ${applyToSectionIds.length || ''} Section(s)` }}
+      <AppButton :loading="applyingToSections" :disabled="!applyEligibleRecords.length || applyBlockedCount > 0 || applyingToSections" @click="applyToSections">
+        {{ applyingToSections ? 'Applying…' : `Apply to ${applyEligibleRecords.length || ''} Section(s)` }}
       </AppButton>
     </template>
   </AppModal>

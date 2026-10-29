@@ -956,12 +956,14 @@ class ClassRecordAssessmentController extends Controller
     // ── POST /class-records/{cr}/quarters/{q}/assessments/apply-to-sections ──
 
     /**
-     * Push this quarter's assessment setup (including dates) out to other
-     * sections the same teacher has for this subject. Unlike copyFrom/
+     * Push this quarter's assessment setup (including dates) out to EVERY
+     * other section the same teacher has for this subject. Unlike copyFrom/
      * copyFromRecord (which strip dates so nothing can violate WAT), this
-     * carries dates over and validates each target independently against
-     * WatRuleService — an ineligible or WAT-violating target is skipped with
-     * a reason rather than aborting the whole batch.
+     * carries dates over and validates each target against WatRuleService.
+     * All-or-nothing: the same assessment must exist on the same day in every
+     * section, so if any section cannot take the Setup nothing is copied and
+     * each blocking section is reported. Copies are linked through
+     * plot_group_id so later edits and deletes follow.
      */
     public function applyToSections(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
@@ -973,10 +975,9 @@ class ClassRecordAssessmentController extends Controller
         $sourceQuarter = $this->resolveQuarter($classRecord, $q);
         abort_if($sourceQuarter->is_locked, 422, 'Unlock this quarter before applying its Setup.');
 
-        $validated = $request->validate([
-            'target_class_record_ids' => 'required|array|min:1',
-            'target_class_record_ids.*' => 'integer|distinct|exists:class_records,id',
-        ]);
+        $targetIds = app(\App\Services\ClassRecord\AssessmentPlottingService::class)
+            ->siblingRecords($classRecord)->pluck('id')->all();
+        abort_if($targetIds === [], 422, 'You do not handle this subject in any other section.');
 
         $sourceAssessments = ClassRecordAssessment::with(['gradingCategory', 'dates'])
             ->where('class_record_quarter_id', $sourceQuarter->id)
@@ -1003,7 +1004,17 @@ class ClassRecordAssessmentController extends Controller
         $applied = [];
         $skipped = [];
 
-        foreach ($validated['target_class_record_ids'] as $targetId) {
+        DB::beginTransaction();
+        try {
+        $groupIds = [];
+        foreach ($sourceAssessments as $src) {
+            if (! $src->plot_group_id) {
+                $src->update(['plot_group_id' => (string) \Illuminate\Support\Str::uuid()]);
+            }
+            $groupIds[$src->id] = $src->plot_group_id;
+        }
+
+        foreach ($targetIds as $targetId) {
             if ((int) $targetId === $classRecord->id) {
                 continue;
             }
@@ -1073,7 +1084,8 @@ class ClassRecordAssessmentController extends Controller
                     $sourceAssessments,
                     $sourceOptionId,
                     $sourceCategoryIds,
-                    $isCategoryScoped
+                    $isCategoryScoped,
+                    $groupIds
                 ) {
                     $lockedQuarter = ClassRecordQuarter::whereKey($targetQuarter->id)->lockForUpdate()->firstOrFail();
                     if ($lockedQuarter->is_locked) {
@@ -1116,6 +1128,7 @@ class ClassRecordAssessmentController extends Controller
                             'plotted_at' => $src->activity_date ? now() : null,
                             'max_score' => $src->max_score,
                             'sort_order' => $src->sort_order,
+                            'plot_group_id' => $groupIds[$src->id],
                         ]);
                         $assessment->syncActivityDates($src->activityDateStrings()->all());
                     }
@@ -1143,9 +1156,26 @@ class ClassRecordAssessmentController extends Controller
             ];
         }
 
+        if ($skipped !== []) {
+            DB::rollBack();
+
+            return response()->json([
+                'message' => 'Not copied. Every section you handle for this subject must get the same Setup, and '
+                    .count($skipped).' section(s) cannot take it — '
+                    .collect($skipped)->map(fn ($row) => "{$row['label']}: {$row['reason']}")->implode(' | '),
+                'applied' => [],
+                'skipped' => $skipped,
+            ], 422);
+        }
+        DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
+        }
+
         return response()->json([
             'applied' => $applied,
-            'skipped' => $skipped,
+            'skipped' => [],
         ]);
     }
 
