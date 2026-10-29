@@ -1,4 +1,5 @@
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { computed, reactive, ref, watch, onBeforeUnmount } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -44,7 +45,6 @@ const ROUTE = 'hr.reports.leave-credits.ledger'
 // Local copy of the server-echoed filters; Apply pushes it to the URL.
 const f = reactive({ ...props.filters })
 const loading = ref(false)
-const searchEl = ref(null)
 
 const buildParams = (tab, extra = {}) => {
   const common = { tab: tab === 'employees' ? undefined : tab, q: f.q, year: f.year, leave_type_id: f.leave_type_id }
@@ -92,21 +92,12 @@ const changeYear = (y) => {
   visit()
 }
 
-// Search: apply after a short pause, or immediately on Enter.
-let searchTimer = null
-watch(() => f.q, (value) => {
-  if (value === props.filters.q) return
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => { if (f.q !== props.filters.q) apply() }, 350)
-})
-const applyNow = () => { clearTimeout(searchTimer); apply() }
-onBeforeUnmount(() => clearTimeout(searchTimer))
+const applyNow = () => apply()
 
 // Keep the form in step with the URL (back/forward, chip removal) without
 // clobbering a query the user is still typing.
 watch(() => props.filters, (server) => {
-  const typing = document.activeElement === searchEl.value
-  Object.assign(f, server, typing ? { q: f.q } : {})
+  Object.assign(f, server)
 }, { deep: true })
 
 // ── Sorting ──────────────────────────────────────────────────────────────────
@@ -249,12 +240,7 @@ const totalTx = computed(() => props.transactions?.total ?? 0)
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div class="sm:col-span-2">
               <label class="mb-1 block text-xs font-medium text-slate-600" for="ledger-search">Search</label>
-              <div class="relative">
-                <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input id="ledger-search" ref="searchEl" v-model="f.q" type="search" autocomplete="off"
-                       :placeholder="tab === 'employees' ? 'Name, badge ID or position…' : 'Employee, badge ID or remarks…'"
-                       class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
-              </div>
+              <SearchInput id="ledger-search" v-model="f.q" class="sm:!max-w-none" :placeholder="tab === 'employees' ? 'Name, badge ID or position…' : 'Employee, badge ID or remarks…'" @search="apply" />
             </div>
 
             <AppSelect v-model="f.leave_type_id" label="Leave type" placeholder="All leave types">

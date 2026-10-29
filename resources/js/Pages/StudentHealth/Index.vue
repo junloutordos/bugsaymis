@@ -11,6 +11,7 @@ import AppInput from '@/Components/AppInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { MagnifyingGlassIcon, UserIcon, HeartIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
     students: Array,
@@ -22,14 +23,10 @@ const search = ref(props.filters.search ?? '')
 const PER_PAGE = 15
 const currentPage = ref(1)
 
-let searchTimeout = null
-watch(search, () => {
-    clearTimeout(searchTimeout)
-    searchTimeout = setTimeout(() => {
-        currentPage.value = 1
-        router.get(route('students.health.index'), { search: search.value }, { preserveState: true, replace: true })
-    }, 350)
-})
+const doSearch = () => {
+    currentPage.value = 1
+    router.get(route('students.health.index'), { search: search.value }, { preserveState: true, replace: true })
+}
 
 const totalPages = computed(() => Math.max(1, Math.ceil(props.students.length / PER_PAGE)))
 const displayed = computed(() => {
@@ -50,10 +47,7 @@ const displayed = computed(() => {
             </AppPageHeader>
 
             <AppFilterBar>
-                <div class="relative w-full max-w-md">
-                    <MagnifyingGlassIcon class="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                    <AppInput v-model="search" type="text" placeholder="Search by name or student ID…" class="pl-9" />
-                </div>
+                <SearchInput v-model="search" placeholder="Search by name or student ID…" @search="doSearch" />
             </AppFilterBar>
 
             <AppTable :is-empty="displayed.length === 0" :skeleton-cols="5">

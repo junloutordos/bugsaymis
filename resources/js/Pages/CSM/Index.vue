@@ -9,6 +9,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { ArrowDownTrayIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   responses:    Object,
@@ -80,9 +81,7 @@ const moduleOptions = Object.entries(props.moduleLabels).map(([value, label]) =>
 
       <!-- Filters -->
       <AppFilterBar>
-        <input v-model="search" type="text" placeholder="Search…"
-          @keydown.enter="applyFilters"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <SearchInput v-model="search" placeholder="Search…" @search="applyFilters" />
 
         <select v-model="module" @change="applyFilters"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">

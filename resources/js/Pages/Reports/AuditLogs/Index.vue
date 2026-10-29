@@ -11,6 +11,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import SlideOver from '@/Components/Access/SlideOver.vue'
 import { ArrowDownTrayIcon, ChevronRightIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   entries: { type: Array, default: () => [] },
@@ -63,10 +64,7 @@ const params = () => {
 
 const apply = () => router.get(route('reports.audit_logs'), params(), { preserveState: true, preserveScroll: true, replace: true })
 
-let timer = null
-watch(() => f.q, () => { clearTimeout(timer); timer = setTimeout(apply, 400) })
 watch(() => [f.who, f.category, f.module, f.user_id, f.from, f.to, f.sort, f.per_page, f.show_routine, f.guard_activity, f.guard_id, f.kiosk_device_id], apply)
-onBeforeUnmount(() => clearTimeout(timer))
 
 const isFiltered = computed(() =>
   f.q || f.who !== 'people' || f.category || f.module || f.user_id || f.from || f.to || f.show_routine || f.guard_activity || f.guard_id || f.kiosk_device_id)
@@ -121,7 +119,8 @@ const changeLine = (c) => (c.before !== null && c.before !== undefined ? `${c.fi
 
     <AppFilterBar :result-label="pagination.total !== undefined ? `${peopleCount(pagination.total)} activities` : null">
       <div class="min-w-[220px] flex-1">
-        <AppInput v-model="f.q" label="Search" type="text" placeholder="Name, action, or record…" />
+        <span class="mb-1.5 block text-xs font-medium text-slate-600">Search</span>
+        <SearchInput v-model="f.q" class="sm:!max-w-none" placeholder="Name, action, or record…" @search="apply" />
       </div>
       <div>
         <span class="mb-1.5 block text-xs font-medium text-slate-600">Show activity by</span>

@@ -11,6 +11,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { MagnifyingGlassIcon, UserIcon, AcademicCapIcon, HeartIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
     students: Array,
@@ -23,17 +24,14 @@ const statusFilter = ref(props.filters.status ?? '')
 const PER_PAGE = 15
 const currentPage = ref(1)
 
-let searchTimeout = null
-watch([search, statusFilter], () => {
-    clearTimeout(searchTimeout)
-    searchTimeout = setTimeout(() => {
-        currentPage.value = 1
-        router.get(route('guidance.cumulative.index'), {
-            search: search.value,
-            status: statusFilter.value,
-        }, { preserveState: true, replace: true })
-    }, 350)
-})
+const applyFilters = () => {
+    currentPage.value = 1
+    router.get(route('guidance.cumulative.index'), {
+        search: search.value,
+        status: statusFilter.value,
+    }, { preserveState: true, replace: true })
+}
+watch(statusFilter, applyFilters)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(props.students.length / PER_PAGE)))
 const displayed = computed(() => {
@@ -82,15 +80,7 @@ function statusBadge(status) {
 
             <!-- Filters -->
             <AppFilterBar>
-                <div class="relative flex-1">
-                    <MagnifyingGlassIcon class="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                    <input
-                        v-model="search"
-                        type="text"
-                        placeholder="Search by name, ID, or LRN…"
-                        class="app-input pl-9"
-                    />
-                </div>
+                <SearchInput v-model="search" placeholder="Search by name, ID, or LRN…" @search="applyFilters" />
                 <select
                     v-model="statusFilter"
                     class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"

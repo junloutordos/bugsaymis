@@ -27,11 +27,7 @@
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="relative flex-1 min-w-[200px]">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input v-model="search" type="text" placeholder="Search title, reference no., description…"
-            class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+        <SearchInput v-model="search" placeholder="Search title, reference no., description…" @search="doSearch" />
         <select v-model="filterCategory"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option value="">All Categories</option>
@@ -201,6 +197,7 @@
 </template>
 
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { ref, computed, watch } from 'vue'
 import { Head, router, usePage, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -236,19 +233,15 @@ const PER_PAGE       = 15
 
 watch([filterCategory, filterYear], () => { currentPage.value = 1 })
 
-// Text search is server-side (searches content_text too) — debounced Inertia reload
-let searchTimer = null
-watch(search, (val) => {
+// Text search is server-side (searches content_text too) — runs on Enter / Search click
+const doSearch = () => {
   currentPage.value = 1
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    router.get(
-      route('km.index'),
-      val ? { search: val } : {},
-      { preserveState: true, preserveScroll: true, replace: true }
-    )
-  }, 400)
-})
+  router.get(
+    route('km.index'),
+    search.value ? { search: search.value } : {},
+    { preserveState: true, preserveScroll: true, replace: true }
+  )
+}
 
 const categoryBadgeColors = {
   MEMO:  'purple',

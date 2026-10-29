@@ -1,4 +1,5 @@
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { ref, computed, watch } from 'vue'
 import { Head, router, usePage, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -38,19 +39,15 @@ const PER_PAGE    = 15
 
 watch([filterType, filterYear, activeTab], () => { currentPage.value = 1 })
 
-// Text search is server-side (searches content_text too) — debounced Inertia reload
-let searchTimer = null
-watch(search, (val) => {
+// Text search is server-side (searches content_text too) — runs on Enter / Search click
+const doSearch = () => {
   currentPage.value = 1
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    router.get(
-      route('issuances.index'),
-      val ? { search: val } : {},
-      { preserveState: true, preserveScroll: true, replace: true }
-    )
-  }, 400)
-})
+  router.get(
+    route('issuances.index'),
+    search.value ? { search: search.value } : {},
+    { preserveState: true, preserveScroll: true, replace: true }
+  )
+}
 
 const pendingCount = computed(() =>
   (props.issuances ?? []).filter(i => !i.archived_at && !i.my_acknowledged_at && i.status === 'released').length
@@ -162,11 +159,7 @@ const showSettings = ref(false)
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="relative w-full sm:w-96">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input v-model="search" type="text" placeholder="Search control number, title, issued by…"
-            class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+        <SearchInput v-model="search" class="sm:!max-w-md" placeholder="Search control number, title, issued by…" @search="doSearch" />
         <select v-model="filterType"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option value="">All Types</option>

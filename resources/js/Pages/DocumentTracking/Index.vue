@@ -1,4 +1,5 @@
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { ref, computed, watch } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
@@ -115,8 +116,6 @@ function load(page = 1) {
   })
 }
 
-let searchTimer
-watch(search, () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 300) })
 watch([filterTypeId, filterPriority, dateFrom, dateTo], () => load())
 
 // ── Status helpers ─────────────────────────────────────────────────────────
@@ -342,14 +341,7 @@ const needsManualReceiver = computed(() =>
 
       <!-- Filters -->
       <AppFilterBar data-help="filters">
-        <div class="relative min-w-[220px] flex-1">
-          <MagnifyingGlassIcon class="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <AppInput
-            v-model="search"
-            :placeholder="isExternalScope ? 'Tracking no., subject, source office, sender, ref. no...' : 'Tracking no., subject, type...'"
-            class="[&_input]:pl-9"
-          />
-        </div>
+        <SearchInput v-model="search" :placeholder="isExternalScope ? 'Tracking no., subject, source office, sender, ref. no...' : 'Tracking no., subject, type...'" @search="load()" />
         <AppSelect v-model="filterTypeId" placeholder="All Types" class="min-w-[160px]">
           <option v-for="t in filterTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
         </AppSelect>

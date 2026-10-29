@@ -34,8 +34,7 @@
           <option value="atlas">Atlas (In-App)</option>
           <option value="kiosk">Public Kiosk</option>
         </select>
-        <input v-model="filters.search" @keyup.enter="applyFilters" placeholder="Search nominee, nominator, ref no…"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 w-64" />
+        <SearchInput v-model="filters.search" placeholder="Search nominee, nominator, ref no…" @search="applyFilters" />
       </AppFilterBar>
 
       <!-- Table -->
@@ -112,6 +111,7 @@ import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import AppCard from '@/Components/AppCard.vue'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   nominations: Object,

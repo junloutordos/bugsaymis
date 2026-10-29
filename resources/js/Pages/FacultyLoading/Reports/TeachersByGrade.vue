@@ -28,7 +28,7 @@
           </AppSelect>
         </div>
         <div class="flex-1 min-w-[180px]">
-          <AppInput v-model="filters.search" label="Search Teacher" placeholder="Name..." @input="debouncedApply" />
+          <SearchInput v-model="filters.search" placeholder="Search teacher name..." @search="applyFilters" />
         </div>
       </AppFilterBar>
 
@@ -69,6 +69,7 @@ import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppCard from '@/Components/AppCard.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { ArrowDownTrayIcon, DocumentTextIcon, TableCellsIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   groups:      { type: Array,  default: () => [] },
@@ -97,11 +98,5 @@ function exportUrl(kind) {
 
 function applyFilters() {
   router.get(route('faculty-loading.reports.teachers-by-grade'), query(), { preserveState: true, replace: true })
-}
-
-let debounceTimer = null
-function debouncedApply() {
-  clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(applyFilters, 400)
 }
 </script>

@@ -4,6 +4,7 @@ import { Head, useForm, router, Link } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, PencilIcon, EyeIcon, ArrowDownTrayIcon, ScaleIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({ consumables: Array, labRooms: Array, endUsers: Array, types: Array, filters: Object })
 
@@ -34,7 +35,7 @@ function submitAdjust() { adjustForm.post(route('science-lab.inventory.adjust', 
   <AdminLayout title="Non-Equipment Items, Reagents & Consumables">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2">
-        <input v-model="search" @keyup.enter="applyFilters" placeholder="Search…" class="w-64 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500" />
+        <SearchInput v-model="search" placeholder="Search…" @search="applyFilters" />
         <select v-model="typeFilter" @change="applyFilters" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
           <option value="">All types</option><option v-for="t in types" :key="t" :value="t" class="capitalize">{{ t }}</option>
         </select>

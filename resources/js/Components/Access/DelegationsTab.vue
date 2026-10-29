@@ -8,6 +8,7 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import SlideOver from '@/Components/Access/SlideOver.vue'
 import PersonPicker from '@/Components/Access/PersonPicker.vue'
 import { MagnifyingGlassIcon, PlusIcon, UsersIcon, ArrowRightIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   modules:     { type: Array, default: () => [] },     // [{ key, label }]
@@ -20,7 +21,6 @@ const meta = ref({ current_page: 1, last_page: 1, total: 0 })
 const loading = ref(true)
 const status = ref('current')
 const q = ref('')
-let timer = null
 
 const STATUS_TABS = [
   { key: 'current', label: 'Current' },
@@ -43,7 +43,6 @@ async function load(page = 1) {
   } finally { loading.value = false }
 }
 watch(status, () => load(1))
-watch(q, () => { clearTimeout(timer); timer = setTimeout(() => load(1), 300) })
 onMounted(() => load())
 
 const fmtDate = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : null)
@@ -135,10 +134,7 @@ async function endIt(d) {
           @click="status = t.key"
         >{{ t.label }}</button>
       </div>
-      <div class="relative min-w-[14rem] flex-1">
-        <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <input v-model="q" type="search" placeholder="Search by name…" class="app-input pl-9" aria-label="Search delegations" />
-      </div>
+      <SearchInput v-model="q" placeholder="Search by name…" aria-label="Search delegations" @search="load(1)" />
       <span class="text-xs text-slate-500">{{ meta.total }} delegation{{ meta.total === 1 ? '' : 's' }}</span>
       <AppButton v-if="canDelegate" size="sm" @click="openCreate"><PlusIcon class="h-4 w-4" aria-hidden="true" /> New delegation</AppButton>
     </div>

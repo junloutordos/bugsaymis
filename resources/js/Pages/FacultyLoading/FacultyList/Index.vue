@@ -14,9 +14,7 @@
 
       <!-- Filters -->
       <AppFilterBar>
-        <div class="w-72">
-          <AppInput v-model="search" type="search" placeholder="Search name, badge ID, position, specialization..." />
-        </div>
+        <SearchInput v-model="search" placeholder="Search name, badge ID, position, specialization..." @search="applyFilters" />
         <select v-model="divisionFilter" @change="applyFilters"
           class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
           <option value="">All Divisions</option>
@@ -221,6 +219,7 @@ import {
   PencilSquareIcon,
 } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const { showError } = useErrorHandler()
 
@@ -238,12 +237,6 @@ const categoryFilter = ref(props.filters.emp_category  ?? '')
 const currentPage    = ref(1)
 const perPage        = 15
 
-let searchTimer = null
-function onSearch() {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(applyFilters, 350)
-}
-
 function applyFilters() {
   currentPage.value = 1
   router.get(
@@ -256,8 +249,6 @@ function applyFilters() {
     { preserveState: true, replace: true }
   )
 }
-
-watch(search, onSearch)
 
 // ── Pagination ────────────────────────────────────────────────────────────────
 const totalPages = computed(() => Math.max(1, Math.ceil(props.faculty.length / perPage)))

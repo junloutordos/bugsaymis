@@ -6,6 +6,7 @@ import { storageUrl } from "@/Composables/useStorage.js"
 import PaginationControl from '@/Components/PaginationControl.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   vacancies:          { type: Object, required: true },
@@ -136,9 +137,7 @@ const fileLabel = (file) => file ? file.name : 'Choose file…'
 
       <!-- Search / filter bar -->
       <div class="bg-white/95 backdrop-blur rounded-xl shadow-lg p-4 mb-4 flex flex-col sm:flex-row gap-3">
-        <input v-model="search" @keyup.enter="doSearch"
-               type="text" placeholder="Search position title…"
-               class="flex-1 rounded-lg border-gray-300 shadow-sm text-sm" />
+        <SearchInput v-model="search" placeholder="Search position title…" @search="doSearch" />
         <select v-model="typeId" @change="doSearch"
                 class="rounded-lg border-gray-300 shadow-sm text-sm min-w-[200px]">
           <option value="">All Engagement Types</option>

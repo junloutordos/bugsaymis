@@ -14,6 +14,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { PlusIcon, EyeIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   travels: Object,
@@ -43,9 +44,9 @@ const form = useForm({
   cash_advance_amount: 0,
 })
 
-watch(search, (value) => {
-  router.get(route('travel.index'), { search: value }, { preserveState: true, replace: true })
-})
+const doSearch = () => {
+  router.get(route('travel.index'), { search: search.value }, { preserveState: true, replace: true })
+}
 
 const canCreate = computed(() => props.currentUser?.permissions?.canCreate)
 const rows = computed(() => props.travels?.data ?? [])
@@ -96,11 +97,7 @@ const typeLabel = (type) => type === 'campus_initiated' ? 'Campus Initiated' : '
       </AppPageHeader>
 
       <AppFilterBar>
-        <div class="relative w-full sm:w-96">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input v-model="search" type="search" placeholder="Search control no, traveler, destination, purpose..."
-            class="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+        <SearchInput v-model="search" placeholder="Search control no, traveler, destination, purpose..." @search="doSearch" />
       </AppFilterBar>
 
       <AppTable :is-empty="!rows.length" :skeleton-cols="7">

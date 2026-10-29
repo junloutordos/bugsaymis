@@ -31,8 +31,7 @@
             {{ sy.name }}{{ sy.is_current ? ' (current)' : '' }}
           </option>
         </select>
-        <input v-model="filters.search" @input="applyFilters" type="search" placeholder="Search name, code, building..."
-          class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 w-56 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+        <SearchInput v-model="filters.search" class="sm:!max-w-xs" placeholder="Search name, code, building..." @search="applyFilters" />
         <select v-model="filters.classroom_type" @change="applyFilters"
           class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
           <option value="all">All Types</option>
@@ -208,6 +207,7 @@
 </template>
 
 <script setup>
+import SearchInput from '@/Components/SearchInput.vue'
 import { reactive, ref } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'

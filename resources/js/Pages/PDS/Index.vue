@@ -31,9 +31,7 @@
 
       <!-- Filters -->
       <AppFilterBar>
-        <input v-model="filters.search" type="text" placeholder="Search name or email…"
-          @input="applyFilters"
-          class="app-input sm:w-72" />
+        <SearchInput v-model="filters.search" placeholder="Search name or email…" @search="applyFilters" />
         <select v-model="filters.status" @change="applyFilters"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
           <option value="">All Statuses</option>
@@ -111,6 +109,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import SearchInput from '@/Components/SearchInput.vue'
 
 const props = defineProps({
   employees: Object, // paginated
@@ -123,12 +122,8 @@ const filters = reactive({
   status: props.filters?.status ?? '',
 })
 
-let debounceTimer = null
 function applyFilters() {
-  clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => {
-    router.get(route('pds.index'), filters, { preserveState: true, replace: true })
-  }, 400)
+  router.get(route('pds.index'), filters, { preserveState: true, replace: true })
 }
 
 function pdsStatus(emp) {
