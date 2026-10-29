@@ -193,6 +193,19 @@ class GoogleDriveService
     }
 
     /**
+     * Give one Google account reader (view + download) access to a single file, without Google's own
+     * notification email (our email already carries the link). Idempotent: re-granting is harmless.
+     */
+    public function shareWithUser(string $fileId, string $email, string $role = 'reader'): void
+    {
+        $this->getDrive()->permissions->create(
+            $fileId,
+            new Permission(['type' => 'user', 'role' => $role, 'emailAddress' => $email]),
+            ['supportsAllDrives' => true, 'sendNotificationEmail' => false]
+        );
+    }
+
+    /**
      * Find a child folder by name under a parent, creating it if missing.
      * Returns the folder ID. Used by device backups to mirror local paths —
      * no public permission is ever added to these folders.

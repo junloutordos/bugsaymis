@@ -3,6 +3,8 @@
 namespace App\Mail;
 
 use App\Models\Document;
+use App\Models\User;
+use App\Services\DocumentTracking\DocumentDriveAccess;
 use App\Services\DocumentTracking\RoutingSlipService;
 use App\Services\GoogleDriveService;
 use Illuminate\Bus\Queueable;
@@ -25,6 +27,7 @@ class DocumentDispatchedMail extends Mailable
         public string   $senderName,
         public ?string  $officeName = null,
         public bool     $attachPacket = false,
+        public ?int     $recipientId = null,
     ) {}
 
     public function build(): static
@@ -45,6 +48,12 @@ class DocumentDispatchedMail extends Mailable
             }
         }
 
+        // Employees also get a direct Drive link; the grant job shares the files with their official email.
+        $driveFiles = collect();
+        if (! $this->officeName && $this->recipientId && ($user = User::find($this->recipientId)) && ! $this->document->legacy_route_id) {
+            $driveFiles = app(DocumentDriveAccess::class)->shareableFor($this->document, $user)->filter(fn($a) => $a->gdrive_link);
+        }
+
         return $this->subject($slips->dispatchSubject($this->document))
             ->view('emails.document_dispatched')
             ->with([
@@ -54,6 +63,7 @@ class DocumentDispatchedMail extends Mailable
                 'officeName'    => $this->officeName,
                 'slip'          => $slip,
                 'attached'      => $attached,
+                'driveFiles'    => $driveFiles,
                 'viewUrl'       => $this->officeName ? null : route('document-tracking.show', $this->document->id),
             ]);
     }
