@@ -15,6 +15,7 @@ import AppModal from '@/Components/AppModal.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   employee: Object,
@@ -131,6 +132,9 @@ function uploadEvidence() {
   })
 }
 
+async function removeAction(action) {
+  if (await confirmDelete('This HR action will be removed from the service record.', { title: 'Remove HR action?', confirmText: 'Remove' })) router.delete(route('hr.service-records.actions.destroy', action.id), { preserveScroll: true })
+}
 async function removeEvidence(evidence) {
   const result = await Swal.fire({ icon: 'warning', title: 'Remove supporting document?', showCancelButton: true, confirmButtonText: 'Remove', confirmButtonColor: '#dc2626' })
   if (result.isConfirmed) router.delete(route('hr.service-records.evidence.destroy', evidence.id), { preserveScroll: true })
@@ -199,7 +203,7 @@ function badgeColor(status) { return ({ verified: 'green', draft: 'amber', super
 
       <div v-else-if="activeTab === 'actions'" class="space-y-4">
         <div class="flex justify-end"><AppButton v-if="permissions.manage" @click="showActionModal = true"><PlusIcon class="h-4 w-4" /> Add HR Action</AppButton></div>
-        <AppCard v-for="action in actions" :key="action.id"><div class="flex items-start justify-between gap-4"><div class="flex gap-3"><div class="rounded-xl bg-indigo-50 p-2.5 text-indigo-600"><ClockIcon class="h-5 w-5" /></div><div><div class="flex items-center gap-2"><p class="font-semibold text-slate-900">{{ label(action.action_type) }}</p><AppBadge color="indigo">Office-order action</AppBadge></div><p class="mt-1 text-sm text-slate-600">{{ formatDate(action.effective_from) }} to {{ formatDate(action.effective_to) }}</p><p class="mt-1 text-xs text-slate-500">{{ action.office_order_no || 'No order number' }} · {{ [action.station_place, action.branch_division].filter(Boolean).join(' · ') || 'Station not specified' }}</p><p v-if="action.remarks" class="mt-2 text-sm text-slate-600">{{ action.remarks }}</p></div></div><button v-if="permissions.manage" class="text-sm text-rose-600" @click="router.delete(route('hr.service-records.actions.destroy', action.id), { preserveScroll: true })">Remove</button></div></AppCard>
+        <AppCard v-for="action in actions" :key="action.id"><div class="flex items-start justify-between gap-4"><div class="flex gap-3"><div class="rounded-xl bg-indigo-50 p-2.5 text-indigo-600"><ClockIcon class="h-5 w-5" /></div><div><div class="flex items-center gap-2"><p class="font-semibold text-slate-900">{{ label(action.action_type) }}</p><AppBadge color="indigo">Office-order action</AppBadge></div><p class="mt-1 text-sm text-slate-600">{{ formatDate(action.effective_from) }} to {{ formatDate(action.effective_to) }}</p><p class="mt-1 text-xs text-slate-500">{{ action.office_order_no || 'No order number' }} · {{ [action.station_place, action.branch_division].filter(Boolean).join(' · ') || 'Station not specified' }}</p><p v-if="action.remarks" class="mt-2 text-sm text-slate-600">{{ action.remarks }}</p></div></div><button v-if="permissions.manage" class="text-sm text-rose-600" @click="removeAction(action)">Remove</button></div></AppCard>
         <AppCard v-if="actions.length === 0"><p class="py-8 text-center text-sm text-slate-500">No reassignment, detail, designation, or secondment annotations recorded.</p></AppCard>
       </div>
 

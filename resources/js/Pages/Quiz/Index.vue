@@ -8,6 +8,7 @@ import AppInput from '@/Components/AppInput.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import FlashMessage from '@/Components/FlashMessage.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 import {
   PlusIcon,
   QuestionMarkCircleIcon,
@@ -56,8 +57,8 @@ function duplicateQuiz(quiz) {
   router.post(route('quiz.duplicate', quiz.id))
 }
 
-function deleteQuiz(quiz) {
-  if (confirm(`Delete "${quiz.title}"? This cannot be undone.`)) {
+async function deleteQuiz(quiz) {
+  if (await confirmDelete(`Delete "${quiz.title}"? This cannot be undone.`)) {
     router.delete(route('quiz.destroy', quiz.id), { preserveScroll: true })
   }
 }

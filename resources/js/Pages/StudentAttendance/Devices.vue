@@ -8,6 +8,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import AppModal from '@/Components/AppModal.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 defineProps({
   devices: { type: Array, default: () => [] },
@@ -37,8 +38,8 @@ function toggleGuard(guard) {
   }, { preserveScroll: true })
 }
 
-function revoke(device) {
-  if (!window.confirm(`Revoke attendance scanning access for ${device.name}?`)) return
+async function revoke(device) {
+  if (!(await confirmDelete(`Revoke attendance scanning access for ${device.name}?`, { title: 'Revoke access?', confirmText: 'Revoke' }))) return
   router.post(route('student-attendance.devices.revoke', device.id), {}, { preserveScroll: true })
 }
 

@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/vue3'
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { AdjustmentsHorizontalIcon, PhoneIcon, DevicePhoneMobileIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   tiers: Array,
@@ -23,7 +24,8 @@ function submitTier() {
   tierForm.post(route('sos.settings.tiers.store'), { preserveScroll: true, onSuccess: () => tierForm.reset() })
 }
 
-function removeTier(tier) {
+async function removeTier(tier) {
+  if (!(await confirmDelete(`Delete the "${tier.role?.name ?? 'this'}" escalation tier? This cannot be undone.`, { title: 'Delete tier?' }))) return
   tierForm.delete(route('sos.settings.tiers.destroy', tier.id), { preserveScroll: true })
 }
 
@@ -35,7 +37,8 @@ function submitContact() {
   contactForm.post(route('sos.settings.external-contacts.store'), { preserveScroll: true, onSuccess: () => contactForm.reset() })
 }
 
-function removeContact(contact) {
+async function removeContact(contact) {
+  if (!(await confirmDelete(`Delete ${contact.name}${contact.org ? ' (' + contact.org + ')' : ''} from the external contacts?`, { title: 'Delete contact?' }))) return
   contactForm.delete(route('sos.settings.external-contacts.destroy', contact.id), { preserveScroll: true })
 }
 

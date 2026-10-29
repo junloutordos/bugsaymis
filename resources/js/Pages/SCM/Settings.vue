@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { PlusIcon, TrashIcon, ArrowUpIcon, ArrowDownIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   schoolYears: Array, schoolYear: Object, groups: Array, strands: Array, rules: Object, signatories: Array,
@@ -53,8 +54,8 @@ function saveGroup() {
   if (g.id) router.put(route('scm.settings.groups.update', g.id), payload, opts)
   else router.post(route('scm.settings.groups.store'), { ...payload, school_year_id: props.schoolYear.id }, opts)
 }
-function removeGroup(g) {
-  if (confirm(`Remove "${g.label}"? Existing frozen packets are not affected.`))
+async function removeGroup(g) {
+  if (await confirmDelete(`Remove "${g.label}"? Existing frozen packets are not affected.`, { title: 'Remove group?', confirmText: 'Remove' }))
     router.delete(route('scm.settings.groups.destroy', g.id), { preserveScroll: true })
 }
 // Columns come from the Subjects module (Faculty Loading): sync builds them, the admin only reviews weights/SMCT.

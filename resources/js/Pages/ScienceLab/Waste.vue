@@ -4,6 +4,7 @@ import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ logs: Array, labRooms: Array, types: Array, filters: Object })
 
@@ -14,7 +15,7 @@ const typeTone = { chemical: 'bg-rose-50 text-rose-600', biological: 'bg-amber-5
 
 function applyFilter() { router.get(route('science-lab.waste.index'), { waste_type: typeFilter.value }, { preserveState: true, replace: true }) }
 function submit() { form.post(route('science-lab.waste.store'), { preserveScroll: true, onSuccess: () => { showModal.value = false; form.reset() } }) }
-function remove(l) { if (confirm('Remove this waste log?')) router.delete(route('science-lab.waste.destroy', l.id), { preserveScroll: true }) }
+async function remove(l) { if (await confirmDelete('Remove this waste log? This cannot be undone.', { title: 'Remove waste log?', confirmText: 'Remove' })) router.delete(route('science-lab.waste.destroy', l.id), { preserveScroll: true }) }
 </script>
 
 <template>

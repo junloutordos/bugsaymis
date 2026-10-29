@@ -13,6 +13,7 @@ import {
   DocumentChartBarIcon, ArrowPathIcon, CheckIcon,
 } from '@heroicons/vue/24/outline'
 import { BoltIcon } from '@heroicons/vue/24/solid'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   session: Object,
@@ -162,12 +163,12 @@ function endSession() {
   router.post(route('quiz.sessions.end', props.session.id))
 }
 
-function exitEarly() {
-  if (confirm('End this session now?')) endSession()
+async function exitEarly() {
+  if (await confirmDelete('Players will be disconnected and the game will stop.', { title: 'End this session now?', confirmText: 'End session' })) endSession()
 }
 
 async function kickPlayer(p) {
-  if (!confirm(`Remove ${p.nickname} from the game?`)) return
+  if (!(await confirmDelete(`Remove ${p.nickname} from the game?`, { title: 'Remove player?', confirmText: 'Remove' }))) return
   await axios.delete(route('quiz.sessions.players.kick', [props.session.id, p.id]))
 }
 

@@ -9,6 +9,7 @@ import AppSelect from "@/Components/AppSelect.vue"
 import AppTextarea from "@/Components/AppTextarea.vue"
 import EmptyState from "@/Components/EmptyState.vue"
 import { useSubmit } from "@/Composables/useSubmit"
+import { confirmDelete } from '@/Composables/useConfirm.js'
 import {
   PlusIcon, TrashIcon, PencilSquareIcon, ChatBubbleLeftRightIcon,
   Squares2X2Icon, TableCellsIcon, CalendarDaysIcon, UserCircleIcon, CheckCircleIcon,
@@ -173,8 +174,8 @@ const saveTask = () => {
     ? submit.put(route("committee-tasks.update", editingTask.value.id), payload, opts)
     : submit.post(route("committee-tasks.store", props.committee.id), payload, opts)
 }
-const deleteTask = (task) => {
-  if (!confirm(`Remove "${task.title}" from the board?`)) return
+const deleteTask = async (task) => {
+  if (!(await confirmDelete(`Remove "${task.title}" from the board?`, { title: 'Remove task?', confirmText: 'Remove' }))) return
   submit.delete(route("committee-tasks.destroy", task.id), { preserveScroll: true, resetOnSuccess: true, onSuccess: () => { showDrawer.value = false } })
 }
 

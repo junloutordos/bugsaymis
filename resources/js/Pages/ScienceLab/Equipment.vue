@@ -5,6 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, PencilIcon, TrashIcon, MagnifyingGlassIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   equipment: Array, labRooms: Array, endUsers: Array, statuses: Array, frequencies: Array, filters: Object,
@@ -45,8 +46,8 @@ function submit() {
   editing.value ? form.put(route('science-lab.equipment.update', editing.value.id), opts)
                 : form.post(route('science-lab.equipment.store'), opts)
 }
-function remove(e) {
-  if (confirm(`Remove ${e.description} from the registry?`)) router.delete(route('science-lab.equipment.destroy', e.id), { preserveScroll: true })
+async function remove(e) {
+  if (await confirmDelete(`Remove ${e.description} from the registry?`, { title: 'Remove equipment?', confirmText: 'Remove' })) router.delete(route('science-lab.equipment.destroy', e.id), { preserveScroll: true })
 }
 </script>
 

@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/vue3'
 import StudentPortalLayout from '@/Layouts/StudentPortalLayout.vue'
 import DiscussionPostNode from '@/Components/DiscussionPostNode.vue'
 import DOMPurify from 'dompurify'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ discussion: Object, posts: Array, current_student_id: Number })
 
@@ -26,7 +27,8 @@ function handleReply(parentPostId, body) {
 function handleEdit(postId, body) {
   router.put(route('student-portal.learn.discussion-posts.update', postId), { body }, { preserveScroll: true })
 }
-function handleDelete(postId) {
+async function handleDelete(postId) {
+  if (!(await confirmDelete('This post will be removed from the discussion.', { title: 'Delete post?' }))) return
   router.delete(route('student-portal.learn.discussion-posts.destroy', postId), { preserveScroll: true })
 }
 </script>

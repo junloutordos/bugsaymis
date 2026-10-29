@@ -12,6 +12,7 @@ import PerformanceFormSection from './../components/PerformanceFormSection.vue'
 import CharacterGrid from './../components/CharacterGrid.vue'
 import AdjustmentsPanel from './../components/AdjustmentsPanel.vue'
 import { AdjustmentsHorizontalIcon, ArrowLeftIcon, ArrowDownTrayIcon, ChevronDownIcon, ExclamationTriangleIcon, InformationCircleIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   packet: Object, viewModel: Object, blocked: String, abilities: Object, docOrder: Array, docTitles: Object, tables: Object,
@@ -77,8 +78,8 @@ async function sendReason() {
   } catch (e) { reasonError.value = e.response?.data?.errors?.reason?.[0] || e.response?.data?.message || 'Failed.' }
 }
 
-function releaseGrades() {
-  if (!window.confirm('Release these grades to the students and notify them and their parents by push and email?')) return
+async function releaseGrades() {
+  if (!(await confirmAction({ title: 'Release grades?', text: 'Release these grades to the students and notify them and their parents by push and email?', confirmText: 'Release' }))) return
   act('release')
 }
 function act(name) {

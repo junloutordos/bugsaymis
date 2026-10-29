@@ -4,6 +4,7 @@ import axios from 'axios'
 import { Head, Link, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { Cog6ToothIcon } from '@heroicons/vue/24/outline'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ schoolYears: Array, schoolYear: Object, quarter: Number, sections: Array, canManage: Boolean, canSummary: Boolean })
 
@@ -18,8 +19,8 @@ const chip = {
 }
 const chipKey = (s) => (s.packet?.released ? 'released' : s.packet?.status ?? null)
 const releasableCount = computed(() => props.sections.filter((s) => s.packet?.can_release).length)
-function releaseAll() {
-  if (!window.confirm(`Release ${releasableCount.value} locked packet(s) for Quarter ${props.quarter} to students and notify them and their parents?`)) return
+async function releaseAll() {
+  if (!(await confirmAction({ title: 'Release grades?', text: `Release ${releasableCount.value} locked packet(s) for Quarter ${props.quarter} to students and notify them and their parents?`, confirmText: 'Release' }))) return
   router.post(route('scm.release-bulk'), { school_year_id: props.schoolYear.id, quarter: props.quarter }, { preserveScroll: true })
 }
 const groups = computed(() => {

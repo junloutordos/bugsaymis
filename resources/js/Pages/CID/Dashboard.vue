@@ -24,6 +24,7 @@ import {
 import { Bar, Line, Doughnut } from 'vue-chartjs'
 import { BRAND, STATUS, gradientFill } from '@/Utils/chartTheme'
 import { useCountUp } from '@/Composables/useCountUp.js'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 import {
   Chart as ChartJS,
   CategoryScale, LinearScale, BarElement, LineElement,
@@ -223,7 +224,7 @@ async function saveSchedule() {
 // ── Delete ───────────────────────────────────────────────────────────────────
 
 async function deleteSchedule(event) {
-  if (!confirm(`Delete "${event.title}"?`)) return
+  if (!(await confirmDelete(`Delete "${event.title}"? This cannot be undone.`))) return
   await axios.delete(route('cid.dashboard.destroy', event.id))
   events.value = events.value.filter(e => e.id !== event.id)
 }

@@ -13,6 +13,7 @@ import {
   ClipboardDocumentCheckIcon, ExclamationTriangleIcon, AcademicCapIcon, Cog6ToothIcon,
 } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const { showError } = useErrorHandler()
 
@@ -111,6 +112,7 @@ async function saveQuarterCal(row) {
 }
 
 async function clearQuarterCal(row) {
+  if (!(await confirmDelete(`Clear the Q${row.quarter} start and end dates?`, { title: 'Clear quarter dates?', confirmText: 'Clear' }))) return
   savingQuarterCal.value = row.quarter
   try {
     await axios.delete(route('school-year-quarters.destroy', row.id))

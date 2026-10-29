@@ -6,6 +6,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import { XMarkIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const { showError } = useErrorHandler()
 
@@ -70,6 +71,7 @@ async function excuse() {
 }
 
 async function restore(w) {
+  if (!(await confirmDelete('The excuse will be removed and the teacher counted again for that day.', { title: 'Remove this excuse?', confirmText: 'Remove' }))) return
   try {
     await axios.delete(route('homeroom-attendance.monitor.unwaive', w.id))
     emit('changed')

@@ -2,6 +2,7 @@
 import { reactive, watch, computed } from 'vue'
 import axios from 'axios'
 import { router } from '@inertiajs/vue3'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ packetId: Number, doc: Object, editable: Boolean, overridable: Boolean })
 
@@ -93,7 +94,7 @@ async function save(sid) {
 // Blank cells in a trait the subject teachers rated are filled on their behalf (a cell override); the rest go to the manual grid.
 const fillNote = reactive({ message: '' })
 async function fillBlankVG() {
-  if (!window.confirm('Fill every empty cell for all students with VG? Existing ratings are not changed, and teachers who have not finished their sheet are left to rate their own cells.')) return
+  if (!(await confirmAction({ title: 'Fill empty cells with VG?', text: 'Existing ratings are not changed, and teachers who have not finished their sheet are left to rate their own cells.', confirmText: 'Fill with VG' }))) return
   fillNote.message = ''
   try {
     const { data } = await axios.post(route('scm.packets.ratings.fill', props.packetId), {

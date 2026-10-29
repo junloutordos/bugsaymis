@@ -20,6 +20,7 @@ import {
   TrashIcon,
   XCircleIcon,
 } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   travel: Object,
@@ -182,7 +183,7 @@ const uploadAttachment = () => uploadForm.post(route('travel.attachments.store',
     uploadForm.type = 'oed_travel_order'
   },
 })
-const deleteAttachment = (attachment) => router.delete(route('travel.attachments.destroy', [props.travel.id, attachment.id]), { preserveScroll: true })
+const deleteAttachment = async (attachment) => (await confirmDelete(`Delete "${attachment.file_name ?? 'this attachment'}"? This cannot be undone.`, { title: 'Delete attachment?' })) && router.delete(route('travel.attachments.destroy', [props.travel.id, attachment.id]), { preserveScroll: true })
 </script>
 
 <template>

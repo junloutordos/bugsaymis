@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 import { AdjustmentsHorizontalIcon, ChevronDownIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   packetId: Number,
@@ -187,7 +188,7 @@ async function saveCase() {
   if (ok) clearForm()
 }
 async function removeCase(c) {
-  if (!window.confirm(`Delete the case "${c.offense}" for ${c.name}?`)) return
+  if (!(await confirmDelete(`Delete the case "${c.offense}" for ${c.name}?`))) return
   await send('delete', 'scm.packets.adjustments.cases.destroy', [props.packetId, c.id])
 }
 </script>

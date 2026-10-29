@@ -4,6 +4,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
 import { BarcodeFormat, BrowserMultiFormatReader } from '@zxing/browser'
 import StudentSelfScan from '@/Components/StudentAttendance/StudentSelfScan.vue'
+import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   gateLocations: { type: Object, default: () => ({}) },
@@ -363,7 +364,7 @@ async function openDirectoryRecord(record) {
 
 async function revealParentContacts() {
   if (!directoryDetail.value || contactsRevealed.value) return
-  if (!window.confirm('Confirm that you verified the inquirer’s identity. Revealing contact information will be recorded in the audit log.')) return
+  if (!(await confirmAction({ title: 'Reveal contact information?', text: 'Confirm that you verified the inquirer’s identity. Revealing contact information will be recorded in the audit log.', confirmText: 'Reveal', icon: 'warning' }))) return
 
   directoryLoading.value = true
   try {
