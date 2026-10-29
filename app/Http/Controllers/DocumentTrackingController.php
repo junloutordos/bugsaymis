@@ -435,7 +435,7 @@ class DocumentTrackingController extends Controller
                             'sender_id'    => $user->id,
                             'receiver_id'  => $ocd->id,
                             'status'       => 'Pending',
-                            'instructions' => 'Please review and write your action/instructions on the Routing Slip (PSHS-00-F-RMU-01). Record it in the system with the scanned slip and return to Records.',
+                            'instructions' => 'Please write your action/instructions on the printed Routing Slip (PSHS-00-F-RMU-01), then scan and upload the signed slip here and return to Records. Records will encode the annotations.',
                             'due_at'       => now()->addHours($docType->lead_time_hours),
                             'is_terminal'  => false,
                             'stage'        => 'ocd_review',
@@ -761,6 +761,9 @@ class DocumentTrackingController extends Controller
                 'due_date'     => $slip->due_date?->toDateString(),
                 'recorded_by'  => $slip->recorder?->name,
                 'recorded_at'  => $slip->created_at?->toISOString(),
+                'encoded_by'   => $slip->encoder?->name,
+                'encoded_at'   => $slip->encoded_at?->toISOString(),
+                'has_annotations' => $slip->hasAnnotations(),
                 'scan_count'   => $slip->attachments()->count(),
             ] : null,
             'canPrintSlip'          => $document->origin_type === 'external' && (
@@ -891,9 +894,12 @@ class DocumentTrackingController extends Controller
         $packet = null;
         if ($data['decision'] === 'forward' && $slipStage) {
             if (! $this->slips->latestSlipHasScan($doc)) {
-                throw ValidationException::withMessages(['forward_to' => 'Record the Routing Slip (actions and signed scan) before forwarding.']);
+                throw ValidationException::withMessages(['forward_to' => 'Upload the signed Routing Slip scan before forwarding.']);
             }
             if ($stage === 'records_dispatch') {
+                if (! $this->slips->latestSlipHasAnnotations($doc)) {
+                    throw ValidationException::withMessages(['forward_to' => 'Encode the actions and instructions written on the Routing Slip before dispatching.']);
+                }
                 if (empty($data['forward_to_ids'])) {
                     throw ValidationException::withMessages(['forward_to_ids' => 'Select at least one recipient.']);
                 }
@@ -1255,17 +1261,13 @@ class DocumentTrackingController extends Controller
         ]);
     }
 
-    /** OCD or Records records the hand-written slip + its scans (base64 JSON, Cloudflare-safe). */
+    /** OCD (review step) or Records (dispatch step) uploads the signed slip scan (base64 JSON, Cloudflare-safe). */
     public function recordSlip(Request $request, Document $document)
     {
         $user = Auth::user();
         abort_if(! $this->activeSlipRouting($document, $user), 403);
 
         $data = $request->validate([
-            'actions'          => 'nullable|array',
-            'actions.*'        => 'string|max:60',
-            'instructions'     => 'nullable|string|max:2000',
-            'due_date'         => 'nullable|date',
             'scans'            => 'required|array|min:1|max:' . RoutingSlipService::MAX_SCANS,
             'scans.*.base64'   => 'required|string',
             'scans.*.filename' => 'nullable|string|max:255',
@@ -1273,7 +1275,26 @@ class DocumentTrackingController extends Controller
 
         $this->slips->record($document, $user, $data);
 
-        return back()->with('success', 'Routing slip recorded.');
+        return back()->with('success', 'Routing slip scan uploaded.');
+    }
+
+    /** Records types the actions / instructions the OCD wrote on the scanned slip. Locked once dispatched. */
+    public function encodeSlip(Request $request, Document $document)
+    {
+        $user = Auth::user();
+        $step = $this->activeSlipRouting($document, $user);
+        abort_if(! $step || $step->stage !== 'records_dispatch', 403);
+
+        $data = $request->validate([
+            'actions'      => 'nullable|array',
+            'actions.*'    => 'string|max:60',
+            'instructions' => 'nullable|string|max:2000',
+            'due_date'     => 'nullable|date',
+        ]);
+
+        $this->slips->encode($document, $user, $data);
+
+        return back()->with('success', 'Routing slip annotations saved.');
     }
 
     // ── Act ───────────────────────────────────────────────────────────────────
