@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\FacultyLoading\SchoolYear;
+use App\Services\ClassRecord\SiblingPlotExemption;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,7 @@ class WatSiblingGapReport extends Command
             ->whereNotNull('r.section_id')
             ->where('s.sectionname', 'not like', 'SCI-%')
             ->where('s.sectionname', 'not like', 'ELEC-%')
+            ->whereNotIn('r.subject_id', SiblingPlotExemption::subjectIds() ?: [0])
             ->get([
                 'r.teacher_id', 'r.subject_id', 'r.subject_name', 'r.section_id', 's.sectionname',
                 'q.quarter', 'c.code', 'd.activity_date', 'a.title',
@@ -41,6 +43,7 @@ class WatSiblingGapReport extends Command
             ->leftJoin('sections as s', 's.id', '=', 'r.section_id')
             ->where('r.school_year_id', $syId)->where('r.status', '<>', 'archived')->whereNotNull('r.section_id')
             ->where('s.sectionname', 'not like', 'SCI-%')->where('s.sectionname', 'not like', 'ELEC-%')
+            ->whereNotIn('r.subject_id', SiblingPlotExemption::subjectIds() ?: [0])
             ->get(['r.teacher_id', 'r.subject_id', 'r.section_id'])
             ->groupBy(fn ($r) => $r->teacher_id.'|'.$r->subject_id)
             ->map(fn ($g) => $g->pluck('section_id')->unique()->values());

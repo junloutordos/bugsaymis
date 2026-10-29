@@ -38,7 +38,11 @@ class WatSiblingParityService
             ->whereNotNull('teacher_id')->get(['id', 'teacher_id', 'subject_id', 'subject_name']);
 
         $out = [];
+        $exempt = SiblingPlotExemption::subjectIds();
         foreach ($mine as $record) {
+            if (in_array((int) $record->subject_id, $exempt, true)) {
+                continue;
+            }
             $family = DB::table('class_records as r')
                 ->leftJoin('sections as s', 's.id', '=', 'r.section_id')
                 ->where('r.teacher_id', $record->teacher_id)->where('r.subject_id', $record->subject_id)

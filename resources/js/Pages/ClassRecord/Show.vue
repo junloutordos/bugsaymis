@@ -72,6 +72,7 @@ const props = defineProps({
   scheduledDays:      { type: Array, default: () => [] },
   scheduledDaysBySubject: { type: Object, default: () => ({}) },
   siblingSchedules: { type: Array, default: () => [] },
+  siblingPlotExempt: { type: Boolean, default: false },
   // Reviewed (locked) weeks and coordinator-opened revision windows of this section's Weekly Assessment Tracker
   watWeeks:           { type: Object, default: () => ({ locked: [], revision: [] }) },
   canOverrideWatLock: { type: Boolean, default: false },
@@ -1595,7 +1596,7 @@ async function saveQuarterOption() {
           </div>
 
           <!-- Apply-to-sections banner (shown once this quarter has assessments) -->
-          <div v-if="!isLocked && !isReadOnly && currentHasAssessments && sameSubjectRecords.length"
+          <div v-if="!isLocked && !isReadOnly && !siblingPlotExempt && currentHasAssessments && sameSubjectRecords.length"
             class="mb-4 flex flex-wrap items-center gap-2 p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-xs">
             <DocumentDuplicateIcon class="h-4 w-4 text-indigo-400 shrink-0" />
             <span class="text-slate-600">Teach other sections of {{ classRecord.subject_name }}?</span>
