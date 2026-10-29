@@ -84,7 +84,7 @@ class PlotGroupSyncService
 
                     continue;
                 }
-                if ($reason = $this->dateProblem($record, $sibling, $siblingDates, $newDates, $isAdmin)) {
+                if ($reason = $this->dateProblem($record, $sibling, $siblingDates, $newDates, $isAdmin, $isAdmin || $record->isCoordinatorOnly($user))) {
                     $blocked[] = "{$label}: {$reason}";
 
                     continue;
@@ -234,7 +234,7 @@ class PlotGroupSyncService
         if ($sibling->quarter?->is_locked) {
             return 'the quarter is locked.';
         }
-        if (! $record->canEdit($user)) {
+        if (! $record->canEditSetup($user)) {
             return 'you do not have edit access to it.';
         }
 
@@ -242,7 +242,7 @@ class PlotGroupSyncService
     }
 
     /** Deadline, class-day and WAT-cap checks for the dates a linked copy is about to gain. */
-    private function dateProblem(ClassRecord $record, ClassRecordAssessment $sibling, array $oldDates, array $newDates, bool $isAdmin): ?string
+    private function dateProblem(ClassRecord $record, ClassRecordAssessment $sibling, array $oldDates, array $newDates, bool $isAdmin, bool $deadlineExempt = false): ?string
     {
         $added = array_values(array_diff($newDates, $oldDates));
         $quarterNumber = (int) $sibling->quarter?->quarter;
@@ -254,7 +254,7 @@ class PlotGroupSyncService
             }
 
             foreach ($added as $date) {
-                if ($this->watLock->plottingDeadlineViolated($record->section_id, $record->school_year_id, $date)) {
+                if (! $deadlineExempt && $this->watLock->plottingDeadlineViolated($record->section_id, $record->school_year_id, $date)) {
                     return Carbon::parse($date)->format('M d, Y').' missed the plotting deadline for that week.';
                 }
                 if (! WatRuleService::isExamExempt($sibling->assessment_type, $record->school_year_id, $quarterNumber, $date)

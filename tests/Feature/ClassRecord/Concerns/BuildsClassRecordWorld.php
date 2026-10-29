@@ -165,6 +165,35 @@ trait BuildsClassRecordWorld
         return $user->fresh();
     }
 
+    /**
+     * Seats $user (or a new user) as the grade-wide Homeroom Coordinator (COORD-HRG7&8) for the current term —
+     * a section-less designation covering every Grade 7 and 8 section, which is what may WRITE the Setup tab.
+     */
+    protected function makeGradeCoordinator(?User $user = null): User
+    {
+        $user ??= User::factory()->create();
+        $category = \App\Models\FacultyLoading\DesignationCategory::firstOrCreate(
+            ['code' => 'HR_COORD'],
+            ['name' => 'HR_COORD', 'is_active' => true],
+        );
+        $designation = \App\Models\FacultyLoading\Designation::create([
+            'designation_category_id' => $category->id, 'section_id' => null,
+            'code' => 'COORD-HRG7&8', 'name' => 'Homeroom Coordinator G7&8', 'load_units' => 3,
+            'assignment_type' => 'admin', 'is_active' => true,
+        ]);
+        $term = \App\Models\FacultyLoading\AcademicTerm::where('school_year_id', $this->sy->id)->first();
+        $load = \App\Models\FacultyLoading\FacultyLoad::firstOrCreate([
+            'user_id' => $user->id, 'school_year_id' => $this->sy->id, 'academic_term_id' => $term->id,
+        ]);
+        \App\Models\FacultyLoading\LoadAssignment::create([
+            'faculty_load_id' => $load->id, 'user_id' => $user->id, 'school_year_id' => $this->sy->id,
+            'academic_term_id' => $term->id, 'assignment_type' => 'admin',
+            'load_units' => 3, 'description' => 'Homeroom Coordinator', 'designation_id' => $designation->id,
+        ]);
+
+        return $user->fresh();
+    }
+
     protected function adminUser(): User
     {
         $permission = Permission::firstOrCreate(

@@ -40,6 +40,7 @@ class AuditLogPresenter
         'approve' => 'Approved',
         'decline' => 'Declined',
         'report.exported' => 'Exported a report',
+        'class_record.setup_coordinator_edit' => 'Changed a class record Setup as Homeroom Coordinator',
         'rbac.role_created' => 'Created a role',
         'rbac.role_updated' => 'Updated a role',
         'rbac.role_deleted' => 'Deleted a role',

@@ -93,7 +93,7 @@ class ClassRecordQuarterController extends Controller
 
     public function setGradingOption(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEditSetup(Auth::user()), 403);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
         $data = $request->validate([
@@ -133,6 +133,12 @@ class ClassRecordQuarterController extends Controller
             $quarter->update(['grading_option_id' => $option->id]);
         });
 
+        if ($classRecord->isCoordinatorOnly(Auth::user())) {
+            app(\App\Services\ClassRecord\CoordinatorSetupAudit::class)->record(
+                $classRecord, Auth::user(), "Q{$q}: grading option changed to \"{$option->name}\"", $q,
+            );
+        }
+
         return response()->json([
             'message' => "Quarter {$q} grading option updated.",
             'data' => $quarter->fresh()->load('gradingOption.categories'),
@@ -143,7 +149,7 @@ class ClassRecordQuarterController extends Controller
 
     public function grades(ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($this->canView($classRecord), 403);
         abort_unless(in_array($q, [1, 2, 3, 4]), 422, 'Quarter must be 1-4.');
 
         return response()->json($this->quarterGrades->compute($classRecord, $q));

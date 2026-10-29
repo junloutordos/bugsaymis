@@ -118,7 +118,7 @@ class AssessmentPlottingService
 
         $this->failUnless($category, 'The selected assessment category is not part of this quarter\'s grading option.');
         $this->failUnless(
-            $category->canEditOn($record, $user),
+            $record->canEditSetup($user, $category->subject_id),
             "You do not have edit access to \"{$category->name}\" on this class record.",
         );
 
@@ -147,7 +147,7 @@ class AssessmentPlottingService
             "Its Q{$quarterNumber} grading option has no matching {$sourceCategory->code} category.",
         );
         $this->failUnless(
-            $category->canEditOn($target, $user),
+            $target->canEditSetup($user, $category->subject_id),
             "You do not have edit access to \"{$category->name}\" on this class record.",
         );
 
@@ -179,7 +179,8 @@ class AssessmentPlottingService
             throw ValidationException::withMessages(['activity_dates' => $lockMessage]);
         }
 
-        if (! $isAdmin) {
+        // The Homeroom Coordinator may fix plots past the Wednesday deadline (that is what the access is for).
+        if (! $isAdmin && ! $record->isCoordinatorOnly($user)) {
             foreach ($dates as $occurrenceDate) {
                 if ($this->watLock->plottingDeadlineViolated($record->section_id, $record->school_year_id, $occurrenceDate)) {
                     $deadline = WatRuleService::plottingDeadline($occurrenceDate)->format('D, M d, Y \a\t 12:00 NN');
@@ -351,7 +352,7 @@ class AssessmentPlottingService
 
     private function assertRecordEditable(ClassRecord $record, User $user): void
     {
-        $this->failUnless($record->canEdit($user), 'You do not have edit access to that class record.');
+        $this->failUnless($record->canEditSetup($user), 'You do not have edit access to that class record.');
         $this->failUnless(! $record->isArchived(), 'That class record has been archived.');
         $this->failUnless(
             $record->isCurrentSchoolYear(),

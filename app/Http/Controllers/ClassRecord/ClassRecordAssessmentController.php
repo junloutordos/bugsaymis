@@ -21,6 +21,7 @@ use App\Jobs\NotifyWatScheduleChangedStudentsJob;
 use App\Services\ClassRecord\WatRuleService;
 use App\Services\NotificationService;
 use App\Services\PersonNameFormatter;
+use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -188,7 +189,9 @@ class ClassRecordAssessmentController extends Controller
 
     public function upsert(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEditSetup(Auth::user()), 403);
+        // A Homeroom Coordinator (not a teacher on the record) edits every category and may plot past the Wednesday deadline.
+        $coordinatorOnly = $classRecord->isCoordinatorOnly(Auth::user());
 
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
         $quarter = $this->resolveQuarter($classRecord, $q);
@@ -259,7 +262,7 @@ class ClassRecordAssessmentController extends Controller
         // plotted (the normal case). So instead: silently drop rows outside
         // the requester's own subject(s) from the write-set — they're a
         // no-op either way — rather than rejecting the batch.
-        $isCoTeacherScoped = ! $isAdminUser && $classRecord->coTeachers()->exists();
+        $isCoTeacherScoped = ! $isAdminUser && ! $coordinatorOnly && $classRecord->coTeachers()->exists();
         $editableCategoryIds = $isCoTeacherScoped
             ? $categories->filter(fn ($category) => $classRecord->canEdit(Auth::user(), $category->subject_id))->keys()->all()
             : $leafIds;
@@ -341,8 +344,8 @@ class ClassRecordAssessmentController extends Controller
 
         // WAT rule: plot no later than 12:00 NN Wednesday preceding the week of
         // implementation — leaves Wednesday afternoon onward for coordinator/CID
-        // Chief review (admins may correct entries past the deadline)
-        if (! $this->isAdmin()) {
+        // Chief review (admins and the Homeroom Coordinator may correct entries past the deadline)
+        if (! $this->isAdmin() && ! $coordinatorOnly) {
             foreach ($items as $item) {
                 foreach ($item['_added_dates'] as $date) {
                     if ($this->watLock->plottingDeadlineViolated($classRecord->section_id, $classRecord->school_year_id, $date)) {
@@ -750,6 +753,17 @@ class ClassRecordAssessmentController extends Controller
                 ->each(fn ($review) => NotifyWatScheduleChangedStudentsJob::dispatch((int) $review->id)->delay(now()->addMinutes(10)));
         }
 
+        if ($coordinatorOnly) {
+            $added = $items->filter(fn ($item) => ! $item['_existing'])->count();
+            $redated = $items->filter(fn ($item) => $item['_existing'] && $item['_date_changed'])->count();
+            $removed = $toDeleteIds->count();
+            if ($added + $redated + $removed > 0) {
+                app(\App\Services\ClassRecord\CoordinatorSetupAudit::class)->record(
+                    $classRecord, Auth::user(), "Q{$q}: {$added} added, {$redated} re-dated, {$removed} removed", $q,
+                );
+            }
+        }
+
         return response()->json([
             'message' => count($upserted).' assessment(s) saved.',
             'warnings' => $warnings,
@@ -766,7 +780,7 @@ class ClassRecordAssessmentController extends Controller
      */
     public function plot(Request $request, ClassRecord $classRecord, int $q): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEditSetup(Auth::user()), 403);
 
         $validated = $request->validate([
             'grading_category_id' => 'required|integer|exists:grading_categories,id',
@@ -807,6 +821,12 @@ class ClassRecordAssessmentController extends Controller
             ],
             Auth::user(),
         );
+
+        if ($classRecord->isCoordinatorOnly(Auth::user())) {
+            app(\App\Services\ClassRecord\CoordinatorSetupAudit::class)->record(
+                $classRecord, Auth::user(), 'Q'.$q.': plotted "'.$validated['title'].'" on '.Carbon::parse($validated['activity_date'])->format('M d, Y'), $q,
+            );
+        }
 
         return response()->json([
             'message' => count($result['created']).' assessment placement(s) saved.',
@@ -1333,7 +1353,7 @@ class ClassRecordAssessmentController extends Controller
      */
     public function requestDeletion(Request $request, ClassRecord $classRecord, int $q, ClassRecordAssessment $assessment): JsonResponse
     {
-        abort_unless($classRecord->canEdit(Auth::user()), 403);
+        abort_unless($classRecord->canEditSetup(Auth::user()), 403);
         abort_if(! $classRecord->isCurrentSchoolYear(), 403, 'This class record is from a past school year and is read-only.');
 
         $quarter = $this->resolveQuarter($classRecord, $q);
@@ -1440,6 +1460,15 @@ class ClassRecordAssessmentController extends Controller
                     "\"{$assessment->title}\" on your shared class record — requested by ".Auth::user()->name,
                 );
             }
+        }
+
+        if ($classRecord->isCoordinatorOnly(Auth::user())) {
+            AuditLogger::log([
+                'action' => 'class_record.setup_coordinator_edit',
+                'auditable_type' => ClassRecord::class,
+                'auditable_id' => $classRecord->id,
+                'new_values' => ['quarter' => $q, 'change' => "Q{$q}: requested deletion of \"{$assessment->title}\"", 'by' => Auth::user()->name],
+            ]);
         }
 
         return response()->json([
