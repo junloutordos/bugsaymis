@@ -64,6 +64,6 @@ class SesWebhookController extends Controller
             return;
         }
         EmailSuppression::suppress($email, $reason, $detail ? mb_substr($detail, 0, 250) : null);
-        Log::warning('SES suppression added', ['email' => $email, 'reason' => $reason]);
+        Log::warning('SES suppression added', ['email_hash' => substr(hash('sha256', mb_strtolower($email)), 0, 12), 'reason' => $reason]);
     }
 }

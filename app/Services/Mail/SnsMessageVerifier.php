@@ -49,13 +49,23 @@ class SnsMessageVerifier
         return openssl_verify($this->stringToSign($message, $type), $signature, $key, $algo) === 1;
     }
 
+    /**
+     * Only the SNS regional host of the configured topic may serve the signing
+     * cert, and only at its fixed SimpleNotificationService-<hex>.pem path.
+     */
     public function isTrustedCertUrl(string $url): bool
     {
+        $region = explode(':', (string) config('services.ses.sns_topic_arn'))[3] ?? '';
+        if (preg_match('/^[a-z0-9-]+$/', $region) !== 1) {
+            return false;
+        }
+
         $parts = parse_url($url);
 
         return ($parts['scheme'] ?? '') === 'https'
-            && preg_match('/^sns\.[a-z0-9-]+\.amazonaws\.com$/', $parts['host'] ?? '') === 1
-            && str_ends_with($parts['path'] ?? '', '.pem');
+            && ($parts['host'] ?? '') === "sns.{$region}.amazonaws.com"
+            && array_intersect_key($parts, array_flip(['port', 'user', 'pass', 'query', 'fragment'])) === []
+            && preg_match('#^/SimpleNotificationService-[0-9a-f]+\.pem$#', $parts['path'] ?? '') === 1;
     }
 
     private function stringToSign(array $message, string $type): string

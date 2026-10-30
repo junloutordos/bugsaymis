@@ -81,13 +81,21 @@ class SesSuppressionTest extends TestCase
         $this->assertDatabaseCount('email_suppressions', 0);
     }
 
-    public function test_cert_url_must_be_an_https_sns_host(): void
+    public function test_cert_url_must_be_the_topics_regional_sns_pem(): void
     {
+        config(['services.ses.sns_topic_arn' => self::TOPIC]);
         $v = new SnsMessageVerifier();
-        $this->assertTrue($v->isTrustedCertUrl('https://sns.ap-southeast-1.amazonaws.com/SimpleNotificationService-abc.pem'));
-        $this->assertFalse($v->isTrustedCertUrl('http://sns.ap-southeast-1.amazonaws.com/a.pem'));
-        $this->assertFalse($v->isTrustedCertUrl('https://sns.ap-southeast-1.amazonaws.com.evil.com/a.pem'));
-        $this->assertFalse($v->isTrustedCertUrl('https://evil.com/sns.ap-southeast-1.amazonaws.com/a.pem'));
+        $ok = 'https://sns.ap-southeast-1.amazonaws.com/SimpleNotificationService-0a1b2c.pem';
+
+        $this->assertTrue($v->isTrustedCertUrl($ok));
+        $this->assertFalse($v->isTrustedCertUrl(str_replace('https', 'http', $ok)));
+        $this->assertFalse($v->isTrustedCertUrl('https://sns.us-east-1.amazonaws.com/SimpleNotificationService-0a1b2c.pem'));
+        $this->assertFalse($v->isTrustedCertUrl('https://sns.ap-southeast-1.amazonaws.com.evil.com/SimpleNotificationService-0a1b2c.pem'));
+        $this->assertFalse($v->isTrustedCertUrl('https://sns.ap-southeast-1.amazonaws.com/other.pem'));
+        $this->assertFalse($v->isTrustedCertUrl($ok.'?x=1'));
+
+        config(['services.ses.sns_topic_arn' => null]);
+        $this->assertFalse($v->isTrustedCertUrl($ok));
     }
 
     public function test_suppressed_recipients_are_dropped_before_sending(): void
