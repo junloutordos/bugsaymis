@@ -194,4 +194,38 @@ class ClassRecordCoordinatorSetupTest extends TestCase
             ->putJson(route('class-records.quarters.grading-option', ['classRecord' => $record->id, 'q' => 1]), ['grading_option_id' => $this->option->id])
             ->assertForbidden();
     }
+
+    public function test_coordinator_cannot_change_graded_or_max_score_of_a_scored_assessment(): void
+    {
+        [$teacher, , $record, $coordinator] = $this->world();
+        $quarter = $record->quarters()->first();
+        $assessment = ClassRecordAssessment::create([
+            'class_record_quarter_id' => $quarter->id, 'grading_category_id' => $this->category->id,
+            'assessment_number' => 1, 'title' => 'FA1', 'assessment_type' => 'formative',
+            'is_graded' => true, 'is_major' => false, 'max_score' => 20, 'sort_order' => 1,
+            'activity_date' => '2027-02-02',
+        ]);
+        $student = \App\Models\ClassRecord\ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'sequence_number' => 1, 'family_name' => 'Doe', 'given_name' => 'Jane', 'sex' => 'F', 'is_active' => true,
+        ]);
+        \App\Models\ClassRecord\ClassRecordScore::create([
+            'class_record_assessment_id' => $assessment->id, 'class_record_student_id' => $student->id, 'score' => 15,
+        ]);
+        $payload = fn (array $over) => ['assessments' => [array_merge([
+            'id' => $assessment->id, 'grading_category_id' => $this->category->id, 'assessment_number' => 1,
+            'title' => 'FA1', 'is_graded' => true, 'activity_date' => '2027-02-02', 'max_score' => 20,
+        ], $over)], 'confirm_non_graded_score_removal' => true];
+        $url = route('class-records.assessments.upsert', ['classRecord' => $record->id, 'q' => 1]);
+
+        $this->actingAs($coordinator)->postJson($url, $payload(['is_graded' => false]))->assertForbidden();
+        $this->actingAs($coordinator)->postJson($url, $payload(['max_score' => 50]))->assertForbidden();
+        $this->assertDatabaseHas('class_record_scores', ['class_record_assessment_id' => $assessment->id, 'score' => 15]);
+
+        // A title-only fix is still allowed, and audited.
+        $this->actingAs($coordinator)->postJson($url, $payload(['title' => 'FA1 revised', 'confirm_non_graded_score_removal' => null]))->assertOk();
+        $this->assertTrue(AuditLog::where('action', 'class_record.setup_coordinator_edit')->where('new_values', 'like', '%1 edited%')->exists());
+
+        // The teacher can still do it (with the existing confirmation).
+        $this->actingAs($teacher)->postJson($url, $payload(['is_graded' => false, 'max_score' => 0, 'title' => 'FA1 revised']))->assertOk();
+    }
 }

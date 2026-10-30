@@ -95,6 +95,11 @@ class PlotGroupSyncService
             if (! $datesChanged && ($titleChanged || $maxChanged)) {
                 if ($maxChanged && $sibling->is_graded) {
                     $highest = ClassRecordScore::where('class_record_assessment_id', $sibling->id)->whereNotNull('score')->max('score');
+                    if ($highest !== null && $record->isCoordinatorOnly($user)) {
+                        $blocked[] = "{$label}: it already has scores, and scores are read-only for the Homeroom Coordinator.";
+
+                        continue;
+                    }
                     if ($highest !== null && (float) $item['max_score'] < (float) $highest) {
                         $blocked[] = "{$label}: a student already has a score of ".(float) $highest.', above the new Max Score.';
 

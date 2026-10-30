@@ -671,6 +671,21 @@ class ClassRecordAssessmentController extends Controller
             $groupOps = array_merge($groupOps, $plotGroups->planRemoval($removed, Auth::user()));
         }
 
+        // Scores and grades are read-only for the Homeroom Coordinator: they may not change whether an assessment is
+        // graded or its Max Score once it has scores (both rewrite or delete the teacher's scores / computed grades).
+        if ($coordinatorOnly) {
+            $changedGrading = $items->filter(fn ($item) => $item['_existing']
+                && ((bool) $item['_existing']->is_graded !== (bool) $item['is_graded']
+                    || abs((float) $item['_existing']->max_score - (float) $item['max_score']) > 0.0001));
+            $scoredIds = $changedGrading->isEmpty() ? collect() : ClassRecordScore::whereIn('class_record_assessment_id', $changedGrading->pluck('_existing.id'))
+                ->whereNotNull('score')->distinct()->pluck('class_record_assessment_id');
+            if ($scoredIds->isNotEmpty()) {
+                $title = $changedGrading->first(fn ($item) => $scoredIds->contains($item['_existing']->id))['title'];
+                abort(403, 'Scores and grades are read-only for the Homeroom Coordinator. "'.$title
+                    .'" already has scores, so its graded setting and Max Score can only be changed by the teacher.');
+            }
+        }
+
         $becomingNonGradedIds = $items
             ->filter(fn ($item) => $item['_existing']?->is_graded && ! $item['is_graded'])
             ->pluck('_existing')
@@ -687,6 +702,12 @@ class ClassRecordAssessmentController extends Controller
                 'score_count' => $scoresToRemove,
             ], 409);
         }
+
+        // Counted before the save: the update below mutates the same models this compares against.
+        $editedCount = $coordinatorOnly ? $items->filter(fn ($item) => $item['_existing'] && ! $item['_date_changed']
+            && ($item['_existing']->title !== $item['title']
+                || (bool) $item['_existing']->is_graded !== (bool) $item['is_graded']
+                || abs((float) $item['_existing']->max_score - (float) $item['max_score']) > 0.0001))->count() : 0;
 
         $upserted = [];
         $signedSiblingEdits = [];
@@ -757,9 +778,9 @@ class ClassRecordAssessmentController extends Controller
             $added = $items->filter(fn ($item) => ! $item['_existing'])->count();
             $redated = $items->filter(fn ($item) => $item['_existing'] && $item['_date_changed'])->count();
             $removed = $toDeleteIds->count();
-            if ($added + $redated + $removed > 0) {
+            if ($added + $redated + $removed + $editedCount > 0) {
                 app(\App\Services\ClassRecord\CoordinatorSetupAudit::class)->record(
-                    $classRecord, Auth::user(), "Q{$q}: {$added} added, {$redated} re-dated, {$removed} removed", $q,
+                    $classRecord, Auth::user(), "Q{$q}: {$added} added, {$redated} re-dated, {$editedCount} edited, {$removed} removed", $q,
                 );
             }
         }
