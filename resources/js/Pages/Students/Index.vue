@@ -1,8 +1,8 @@
 <script setup>
-import { Head, usePage, router, useForm } from "@inertiajs/vue3"
+import { Head, Link, usePage, router, useForm } from "@inertiajs/vue3"
 import StudentSortToggle from '@/Components/StudentSortToggle.vue'
 import AdminLayout from "@/Layouts/AdminLayout.vue"
-import { ref, onMounted, computed, nextTick, watch } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { EyeIcon, PencilSquareIcon, ArrowDownTrayIcon, UserMinusIcon } from "@heroicons/vue/24/outline"
 import { storageUrl } from "@/Composables/useStorage.js"
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -42,8 +42,6 @@ const form = ref({})
 const originalForm = ref({})
 const formError = ref('')
 const editing = ref(props.editing ?? null)
-const showViewModal = ref(false)
-const viewStudent = ref(null)
 const page = usePage()
 const csrfToken = ref(page.props.csrf_token ?? page.props.csrfToken ?? null)
 
@@ -199,7 +197,6 @@ const submitEdit = () => {
     onSuccess: () => {
       const index = students.value.findIndex(student => student.id === editing.value)
       if (index !== -1) students.value[index] = { ...students.value[index], ...changes }
-      if (viewStudent.value?.id === editing.value) viewStudent.value = { ...viewStudent.value, ...changes }
       originalForm.value = { ...form.value }
       showModal.value = false
       formError.value = ''
@@ -233,7 +230,6 @@ if (editing.value && students.value.length > 0) {
 
 const openCreate = () => { editing.value = null; initForm(); showModal.value = true }
 const openEdit = (student) => { editing.value = student.id; initForm(student); showModal.value = true }
-const openView = (student) => { viewStudent.value = student; showViewModal.value = true }
 
 const REASON_OPTIONS = [
   { value: 'transferred', label: 'Transferred to another school' },
@@ -267,15 +263,13 @@ function submitWithdraw() {
     onSuccess: () => { withdrawStudent.value = null },
   })
 }
-const closeView = () => { viewStudent.value = null; showViewModal.value = false }
 
 // Only show these student fields in the table
 const visibleFields = computed(() => [
-  { label: 'PISAYSYSTEMID', keys: ['pisaysystemid','pisaysystemID','pisaysystem_id','pisay_system_id','pisay_id'] },
-  { label: 'Name', keys: [], type: 'name' },
+  { label: 'Student', keys: [], type: 'name' },
   { label: 'Official Email', keys: ['student_email','email'], type: 'email' },
-  { label: 'AGE', keys: ['birthday','birthdate','dob'], type: 'age' },
-  { label: 'Sex', keys: ['sex','gender'] },
+  { label: 'Age', keys: ['birthday','birthdate','dob'], type: 'age' },
+  { label: 'Sex', keys: ['sex','gender'], type: 'sex' },
   ...(activeTab.value === 'active'
     ? [{ label: 'Grade & Section', keys: [], type: 'section' }]
     : [{ label: 'Status', keys: [], type: 'enrollment_status' }]),
@@ -376,158 +370,24 @@ const prevUrl = computed(() => pager.value?.prev_page_url ?? null)
 const nextUrl = computed(() => pager.value?.next_page_url ?? null)
 const currentPage = computed(() => pager.value?.current_page ?? null)
 const lastPage = computed(() => pager.value?.last_page ?? null)
+const from = computed(() => pager.value?.from ?? (filteredStudents.value.length ? 1 : 0))
+const to = computed(() => pager.value?.to ?? filteredStudents.value.length)
 
+const openView = (student) => router.visit(route('students.show', student.id))
+const pisayId = (student) => getFieldValue(student, ['pisaysystemid','pisaysystemID','pisaysystem_id','pisay_system_id','pisay_id'])
+const initialsOf = (student) => `${(student?.firstname ?? '')[0] ?? ''}${(student?.lastname ?? '')[0] ?? ''}`.toUpperCase()
+const sexLabel = (student) => ({ M: 'Male', F: 'Female' }[getFieldValue(student, ['sex','gender'])] ?? getFieldValue(student, ['sex','gender']))
 const goTo = (url) => { if (!url) return; window.location.href = url }
-
-// Photo versions keyed by student id — bumped after a successful upload to cache-bust the proxy URL
-const photoVersions = ref({})
 
 const profilePic = (student) => {
   if (!student?.img) return null
   const img = student.img
   // New uploads are stored as S3 keys containing '/'; legacy filenames have no '/'
   if (img.includes('/')) {
-    const v = photoVersions.value[student.id]
-    return route('students.photo', { id: student.id }) + (v ? `?v=${v}` : '')
+    return route('students.photo', { id: student.id })
   }
   return storageUrl(`students_profile_picture/${encodeURIComponent(img)}`)
 }
-
-// ── Photo crop modal ──────────────────────────────────────────────
-const FRAME = 240        // fixed crop square size in px
-const CONTAINER_H = 320  // crop container height in px
-
-const showPhotoModal = ref(false)
-const photoStudent = ref(null)
-const photoPreviewSrc = ref(null)
-const cropImg = ref(null)
-const cropContainerRef = ref(null)
-const photoUploading = ref(false)
-const photoError = ref(null)
-
-// Zoom & pan state
-const imgScale  = ref(1)    // user zoom multiplier (1 = just covers frame)
-const minScale  = ref(1)    // base: image just covers frame at this value
-const panX      = ref(0)    // image-center offset from container-center, px
-const panY      = ref(0)
-const containerW = ref(400)
-const isDragging = ref(false)
-const dragStart  = ref({ x: 0, y: 0, px: 0, py: 0 })
-
-const effectiveScale = computed(() => minScale.value * imgScale.value)
-const imgDispW = computed(() => cropImg.value ? Math.round(cropImg.value.naturalWidth * effectiveScale.value) : 0)
-const imgDispH = computed(() => {
-  if (!cropImg.value || !imgDispW.value) return 0
-  const { naturalWidth, naturalHeight } = cropImg.value
-  return naturalWidth > 0 ? Math.round(imgDispW.value * naturalHeight / naturalWidth) : 0
-})
-const imgLeft  = computed(() => Math.round(containerW.value / 2 + panX.value - imgDispW.value / 2))
-const imgTop   = computed(() => Math.round(CONTAINER_H      / 2 + panY.value - imgDispH.value / 2))
-const frameLeft = computed(() => Math.round((containerW.value - FRAME) / 2))
-const frameTop  = computed(() => Math.round((CONTAINER_H     - FRAME) / 2))
-const maxPanX  = computed(() => Math.max(0, (imgDispW.value - FRAME) / 2))
-const maxPanY  = computed(() => Math.max(0, (imgDispH.value - FRAME) / 2))
-
-const clampPan = () => {
-  panX.value = Math.max(-maxPanX.value, Math.min(maxPanX.value, panX.value))
-  panY.value = Math.max(-maxPanY.value, Math.min(maxPanY.value, panY.value))
-}
-
-const openPhotoModal = (student) => {
-  photoStudent.value = student
-  photoPreviewSrc.value = null
-  photoError.value = null
-  imgScale.value = 1
-  panX.value = 0
-  panY.value = 0
-  showPhotoModal.value = true
-}
-
-const onFileSelect = (e) => {
-  const file = e.target.files[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = (ev) => { photoPreviewSrc.value = ev.target.result }
-  reader.readAsDataURL(file)
-}
-
-const onImgLoad = () => {
-  nextTick(() => {
-    const container = cropContainerRef.value
-    const img = cropImg.value
-    if (!container || !img) return
-    containerW.value = container.clientWidth
-    minScale.value = Math.max(FRAME / img.naturalWidth, FRAME / img.naturalHeight)
-    imgScale.value = 1
-    panX.value = 0
-    panY.value = 0
-  })
-}
-
-// ── Pan (drag image within the fixed frame) ───────────────────────
-const onPan = (e) => {
-  if (!isDragging.value) return
-  if (e.cancelable) e.preventDefault()
-  const clientX = e.touches?.[0]?.clientX ?? e.clientX
-  const clientY = e.touches?.[0]?.clientY ?? e.clientY
-  panX.value = Math.max(-maxPanX.value, Math.min(maxPanX.value, dragStart.value.px + clientX - dragStart.value.x))
-  panY.value = Math.max(-maxPanY.value, Math.min(maxPanY.value, dragStart.value.py + clientY - dragStart.value.y))
-}
-
-const endPan = () => {
-  isDragging.value = false
-  window.removeEventListener('mousemove', onPan)
-  window.removeEventListener('mouseup', endPan)
-  window.removeEventListener('touchmove', onPan)
-  window.removeEventListener('touchend', endPan)
-}
-
-const startPan = (e) => {
-  e.preventDefault()
-  isDragging.value = true
-  const clientX = e.touches?.[0]?.clientX ?? e.clientX
-  const clientY = e.touches?.[0]?.clientY ?? e.clientY
-  dragStart.value = { x: clientX, y: clientY, px: panX.value, py: panY.value }
-  window.addEventListener('mousemove', onPan)
-  window.addEventListener('mouseup', endPan)
-  window.addEventListener('touchmove', onPan, { passive: false })
-  window.addEventListener('touchend', endPan)
-}
-
-const confirmCrop = async () => {
-  if (!cropImg.value || !photoPreviewSrc.value || !photoStudent.value) return
-  photoUploading.value = true
-  photoError.value = null
-  try {
-    const img = cropImg.value
-    const eff  = effectiveScale.value
-    // Frame center in natural-image coordinates
-    const natCX   = img.naturalWidth  / 2 - panX.value / eff
-    const natCY   = img.naturalHeight / 2 - panY.value / eff
-    const natSize = FRAME / eff
-    const canvas  = document.createElement('canvas')
-    canvas.width  = 400
-    canvas.height = 400
-    canvas.getContext('2d').drawImage(img, natCX - natSize / 2, natCY - natSize / 2, natSize, natSize, 0, 0, 400, 400)
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
-
-    const { data } = await axios.post(route('students.photo.update', { id: photoStudent.value.id }), { photo_base64: dataUrl })
-
-    photoVersions.value[photoStudent.value.id] = Date.now()
-    if (viewStudent.value?.id === photoStudent.value.id) {
-      viewStudent.value = { ...viewStudent.value, img: data.img }
-    }
-    const idx = students.value.findIndex(s => s.id === photoStudent.value.id)
-    if (idx !== -1) students.value[idx] = { ...students.value[idx], img: data.img }
-
-    showPhotoModal.value = false
-  } catch {
-    photoError.value = 'Failed to upload photo. Please try again.'
-  } finally {
-    photoUploading.value = false
-  }
-}
-
 </script>
 
 <template>
@@ -569,17 +429,23 @@ const confirmCrop = async () => {
       <AppTable :is-empty="filteredStudents.length === 0" :skeleton-cols="visibleFields.length + 2">
         <template #head>
           <tr>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">#</th>
             <th v-for="vf in visibleFields" :key="vf.label" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">{{ vf.label }}</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
-        <tr v-for="student in filteredStudents" :key="student.id" class="hover:bg-indigo-50/40">
-          <td class="px-4 py-3 text-sm text-slate-700">{{ student.id }}</td>
+        <tr v-for="student in filteredStudents" :key="student.id" class="group cursor-pointer hover:bg-indigo-50/40" @click="openView(student)">
           <td v-for="vf in visibleFields" :key="vf.label" class="px-4 py-3 text-sm text-slate-700">
             <span v-if="vf.type === 'age'">{{ getAge(student, vf.keys) }}</span>
-            <span v-else-if="vf.type === 'name'" class="font-medium text-slate-800">{{ formatName(student) }}</span>
+            <div v-else-if="vf.type === 'name'" class="flex items-center gap-3">
+              <img v-if="profilePic(student)" :src="profilePic(student)" alt="" loading="lazy" class="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200" />
+              <div v-else class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">{{ initialsOf(student) }}</div>
+              <div class="min-w-0">
+                <Link :href="route('students.show', student.id)" class="block truncate font-medium text-indigo-900 hover:text-indigo-600" @click.stop>{{ formatName(student) }}</Link>
+                <div class="text-xs text-slate-500">{{ pisayId(student) }}</div>
+              </div>
+            </div>
+            <span v-else-if="vf.type === 'sex'">{{ sexLabel(student) }}</span>
             <span v-else-if="vf.type === 'section'">{{ sectionLabel(student) }}</span>
             <span v-else-if="vf.type === 'enrollment_status'">
               <AppBadge :color="inactiveStatusColor(student)">{{ inactiveStatusLabel(student) }}</AppBadge>
@@ -591,7 +457,7 @@ const confirmCrop = async () => {
             </span>
             <span v-else>{{ getFieldValue(student, vf.keys) }}</span>
           </td>
-          <td class="px-4 py-3">
+          <td class="px-4 py-3" @click.stop>
             <div class="flex items-center gap-1">
               <AppIconButton label="View" @click="openView(student)">
                 <EyeIcon class="w-4 h-4" />
@@ -607,30 +473,22 @@ const confirmCrop = async () => {
         </tr>
 
         <template #mobileCard>
-          <div v-for="student in filteredStudents" :key="student.id" class="p-4">
-            <div class="flex items-start justify-between">
-              <div>
-                <div class="text-xs text-slate-500">ID: {{ student.id }}</div>
-                <div class="font-medium text-slate-800 mt-0.5">{{ formatName(student) }}</div>
-                <div class="text-xs text-slate-500 mt-1">PISAY ID: {{ getFieldValue(student, ['pisaysystemid','pisaysystemID','pisaysystem_id','pisay_system_id','pisay_id']) }}</div>
-                <div class="text-xs mt-0.5" :class="!emailOf(student) ? 'text-slate-400' : (isOfficialEmail(student) ? 'text-slate-500' : 'text-warning-600')">{{ emailOf(student) ?? 'No email' }}</div>
-                <div class="text-xs text-slate-500">Age: {{ getAge(student, ['birthday','birthdate','dob']) }} · Sex: {{ getFieldValue(student, ['sex','gender']) }}</div>
-                <div v-if="activeTab === 'active'" class="text-xs text-slate-500">{{ sectionLabel(student) }}</div>
-                <div v-else class="mt-1">
-                  <AppBadge :color="inactiveStatusColor(student)">{{ inactiveStatusLabel(student) }}</AppBadge>
-                </div>
-              </div>
-              <div class="flex items-center gap-1">
-                <AppIconButton label="View" @click="openView(student)">
-                  <EyeIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton v-if="can_manage_students" label="Edit" @click="openEdit(student)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton v-if="can_withdraw_students && activeTab === 'active'" label="Withdraw" @click="openWithdraw(student)">
-                  <UserMinusIcon class="w-4 h-4 text-red-500" />
-                </AppIconButton>
-              </div>
+          <div v-for="student in filteredStudents" :key="student.id" class="flex items-center gap-3 p-4" @click="openView(student)">
+            <img v-if="profilePic(student)" :src="profilePic(student)" alt="" loading="lazy" class="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-slate-200" />
+            <div v-else class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700">{{ initialsOf(student) }}</div>
+            <div class="min-w-0 flex-1">
+              <Link :href="route('students.show', student.id)" class="block break-words font-medium text-indigo-900" @click.stop>{{ formatName(student) }}</Link>
+              <div class="text-xs text-slate-500">{{ pisayId(student) }}<template v-if="activeTab === 'active' && sectionLabel(student) !== '—'"> · {{ sectionLabel(student) }}</template></div>
+              <div v-if="activeTab !== 'active'" class="mt-1"><AppBadge :color="inactiveStatusColor(student)">{{ inactiveStatusLabel(student) }}</AppBadge></div>
+              <div v-if="emailOf(student) && !isOfficialEmail(student)" class="mt-0.5 truncate text-xs text-warning-600">{{ emailOf(student) }}</div>
+            </div>
+            <div class="flex items-center gap-1" @click.stop>
+              <AppIconButton v-if="can_manage_students" label="Edit" @click="openEdit(student)">
+                <PencilSquareIcon class="w-4 h-4" />
+              </AppIconButton>
+              <AppIconButton v-if="can_withdraw_students && activeTab === 'active'" label="Withdraw" @click="openWithdraw(student)">
+                <UserMinusIcon class="w-4 h-4 text-red-500" />
+              </AppIconButton>
             </div>
           </div>
         </template>
@@ -641,8 +499,9 @@ const confirmCrop = async () => {
 
         <template #footer>
           <div class="flex items-center justify-between px-4 py-3 text-sm text-slate-600">
-            <span>Page {{ currentPage }} of {{ lastPage }}</span>
-            <div class="flex gap-2">
+            <span>Showing {{ from }}–{{ to }} of {{ students_total }}</span>
+            <div class="flex items-center gap-3">
+              <span class="hidden text-xs text-slate-500 sm:inline">Page {{ currentPage }} of {{ lastPage }}</span>
               <AppButton size="sm" variant="secondary" :disabled="!prevUrl" @click.prevent="goTo(prevUrl)">Prev</AppButton>
               <AppButton size="sm" variant="secondary" :disabled="!nextUrl" @click.prevent="goTo(nextUrl)">Next</AppButton>
             </div>
@@ -669,40 +528,6 @@ const confirmCrop = async () => {
         <template #footer>
           <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>
           <AppButton :loading="isSaving" @click="submitEdit">Save Changes</AppButton>
-        </template>
-      </AppModal>
-
-      <!-- View Modal -->
-      <AppModal :show="showViewModal" title="Student Details" size="2xl" @close="closeView">
-        <div class="mb-5 flex items-center gap-4">
-          <div class="flex flex-col items-center gap-1.5">
-            <div v-if="profilePic(viewStudent)">
-              <img :src="profilePic(viewStudent)" alt="Profile" class="w-24 h-24 object-cover rounded-xl border border-slate-200" />
-            </div>
-            <div v-else class="w-24 h-24 bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-center text-xs text-slate-500">No photo</div>
-            <button v-if="props.can_manage_students" @click="openPhotoModal(viewStudent)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors">Change Photo</button>
-          </div>
-          <div class="flex-1">
-            <div class="text-sm font-semibold text-slate-800">{{ viewStudent ? ((viewStudent.last_name ?? viewStudent.lastname ?? viewStudent.lname ?? '') + ', ' + (viewStudent.first_name ?? viewStudent.firstname ?? viewStudent.fname ?? '') + (viewStudent.middle_name ? ' ' + (viewStudent.middle_name ?? viewStudent.middlename ?? viewStudent.mname) : '')) : '—' }}</div>
-            <div class="text-xs text-slate-500 mt-1">PISAY ID: {{ viewStudent ? (viewStudent.pisaysystemID ?? viewStudent.pisay_system_id ?? viewStudent.pisay_id ?? viewStudent.pisayid ?? '—') : '—' }}</div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div v-for="col in columns" :key="'view-'+col.Field">
-            <label class="app-label">{{ col.Field }}</label>
-            <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              {{ viewStudent ? (viewStudent[col.Field] ?? '—') : '—' }}
-            </div>
-          </div>
-        </div>
-
-        <template #footer>
-          <AppButton v-if="can_manage_students && viewStudent" variant="secondary" @click="openEdit(viewStudent); closeView()">
-            <PencilSquareIcon class="w-4 h-4" /> Edit
-          </AppButton>
-          <AppButton v-if="viewStudent" as="a" :href="route('students.id-card', viewStudent.id)" target="_blank" @click="closeView">Print ID Card</AppButton>
-          <AppButton variant="secondary" @click="closeView">Close</AppButton>
         </template>
       </AppModal>
 
@@ -780,91 +605,6 @@ const confirmCrop = async () => {
         </template>
       </AppModal>
 
-      <!-- Photo Crop Modal -->
-      <AppModal :show="showPhotoModal" title="Update Photo" size="sm" @close="showPhotoModal = false">
-        <!-- File picker -->
-        <div v-if="!photoPreviewSrc" class="flex flex-col items-center gap-4 py-6">
-          <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-          </div>
-          <label class="cursor-pointer">
-            <span class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm">Choose Photo</span>
-            <input type="file" accept="image/*" @change="onFileSelect" class="sr-only" />
-          </label>
-          <p class="text-xs text-slate-500 text-center">JPG, PNG, or WebP.</p>
-        </div>
-
-        <!-- Crop UI -->
-        <div v-else>
-          <!-- Crop container: image pans freely under the fixed square frame -->
-          <div
-            ref="cropContainerRef"
-            class="relative overflow-hidden rounded-lg bg-slate-900 select-none"
-            :class="isDragging ? 'cursor-grabbing' : 'cursor-grab'"
-            :style="{ height: CONTAINER_H + 'px' }"
-            @mousedown.prevent="startPan"
-            @touchstart.prevent="startPan"
-          >
-            <img
-              ref="cropImg"
-              :src="photoPreviewSrc"
-              @load="onImgLoad"
-              class="absolute pointer-events-none"
-              :style="{
-                width: imgDispW + 'px',
-                maxWidth: 'none',
-                left: imgLeft + 'px',
-                top: imgTop + 'px',
-              }"
-              alt=""
-            />
-            <!-- Fixed square frame: box-shadow darkens everything outside it -->
-            <div
-              class="absolute pointer-events-none"
-              :style="{
-                top: frameTop + 'px',
-                left: frameLeft + 'px',
-                width: FRAME + 'px',
-                height: FRAME + 'px',
-                boxShadow: '0 0 0 9999px rgba(0,0,0,0.55)',
-                border: '2px solid rgba(255,255,255,0.75)',
-              }"
-            ></div>
-          </div>
-
-          <!-- Zoom slider -->
-          <div class="mt-3 flex items-center gap-3 px-1">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="6"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
-            </svg>
-            <input
-              type="range"
-              v-model.number="imgScale"
-              :min="1"
-              :max="3"
-              step="0.001"
-              @input="clampPan"
-              class="w-full h-1.5 accent-indigo-600 cursor-pointer"
-            />
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="6"/><path stroke-linecap="round" d="M21 21l-4.35-4.35M11 8v6M8 11h6"/>
-            </svg>
-          </div>
-          <p class="text-xs text-slate-500 mt-1.5 text-center">Drag to reposition · slider to zoom</p>
-          <div v-if="photoError" class="mt-2 text-xs text-danger-600 text-center">{{ photoError }}</div>
-        </div>
-
-        <template #footer>
-          <div class="flex w-full items-center justify-between gap-2">
-            <AppButton v-if="photoPreviewSrc" variant="secondary" @click="photoPreviewSrc = null">Change Image</AppButton>
-            <div v-else></div>
-            <div class="flex gap-2">
-              <AppButton variant="secondary" @click="showPhotoModal = false">Cancel</AppButton>
-              <AppButton v-if="photoPreviewSrc" :loading="photoUploading" @click="confirmCrop">Upload Photo</AppButton>
-            </div>
-          </div>
-        </template>
-      </AppModal>
 
       <AppModal :show="!!withdrawStudent" title="Withdraw Student" :subtitle="withdrawStudent ? formatName(withdrawStudent) : ''" size="md" @close="withdrawStudent = null">
         <div class="space-y-4">

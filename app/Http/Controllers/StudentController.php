@@ -132,6 +132,35 @@ class StudentController extends Controller
         ]);
     }
 
+    public function show(int $id)
+    {
+        $student = DB::table('students')->where('id', $id)->first();
+        abort_if(! $student, 404);
+
+        // Signature scans are image blobs/paths, not profile data.
+        $record = collect((array) $student)->except(['signature', 'fathersign', 'mothersign'])->all();
+
+        $enrollments = DB::table('student_enrollments as se')
+            ->leftJoin('school_years as sy', 'sy.id', '=', 'se.school_year_id')
+            ->leftJoin('sections as sec', 'sec.id', '=', 'se.section_id')
+            ->where('se.student_id', $id)
+            ->orderByDesc('sy.is_current')
+            ->orderByDesc('se.school_year_id')
+            ->get([
+                'se.id', 'se.grade_level', 'se.status', 'se.enrollment_type', 'se.enrollment_date', 'se.notes',
+                'sy.name as school_year', 'sy.is_current', 'sec.sectionname as section',
+            ]);
+
+        $columns = collect(DB::select('SHOW COLUMNS FROM students'))->map(fn ($c) => (array) $c)->all();
+
+        return Inertia::render('Students/Show', [
+            'student' => $record,
+            'enrollments' => $enrollments,
+            'writable_columns' => $this->studentProfileService->writableColumns(collect($columns)->pluck('Field')->all()),
+            'can_manage_students' => auth()->user()->hasPermission('manage-students') || auth()->user()->isSuperAdmin(),
+        ]);
+    }
+
     public function export(Request $request)
     {
         $filters = $this->parseExportFilters($request);
