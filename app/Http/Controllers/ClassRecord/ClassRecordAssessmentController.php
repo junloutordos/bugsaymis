@@ -676,6 +676,7 @@ class ClassRecordAssessmentController extends Controller
         if ($coordinatorOnly) {
             $changedGrading = $items->filter(fn ($item) => $item['_existing']
                 && ((bool) $item['_existing']->is_graded !== (bool) $item['is_graded']
+                    || (int) $item['_existing']->grading_category_id !== (int) $item['grading_category_id']
                     || abs((float) $item['_existing']->max_score - (float) $item['max_score']) > 0.0001));
             $scoredIds = $changedGrading->isEmpty() ? collect() : ClassRecordScore::whereIn('class_record_assessment_id', $changedGrading->pluck('_existing.id'))
                 ->whereNotNull('score')->distinct()->pluck('class_record_assessment_id');
@@ -707,6 +708,7 @@ class ClassRecordAssessmentController extends Controller
         $editedCount = $coordinatorOnly ? $items->filter(fn ($item) => $item['_existing'] && ! $item['_date_changed']
             && ($item['_existing']->title !== $item['title']
                 || (bool) $item['_existing']->is_graded !== (bool) $item['is_graded']
+                || (int) $item['_existing']->grading_category_id !== (int) $item['grading_category_id']
                 || abs((float) $item['_existing']->max_score - (float) $item['max_score']) > 0.0001))->count() : 0;
 
         $upserted = [];
