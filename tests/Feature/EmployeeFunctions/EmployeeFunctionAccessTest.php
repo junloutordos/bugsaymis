@@ -164,4 +164,26 @@ class EmployeeFunctionAccessTest extends TestCase
 
         $this->assertFalse($this->access->employeeIdsFor($chief)->contains($inactive->id));
     }
+
+    public function test_inactive_division_or_academic_unit_gives_no_scope(): void
+    {
+        $chief = User::factory()->create();
+        $division = $this->division($chief);
+        $division->update(['status' => 'not_active']);
+        $inDivision = User::factory()->create(['division_id' => $division->id]);
+
+        $head = User::factory()->create();
+        $unit = $this->academicUnit($head);
+        $unit->update(['is_active' => false]);
+        $inUnit = User::factory()->create(['academic_unit_id' => $unit->id]);
+
+        foreach ([$chief, $head] as $actor) {
+            $this->assertFalse($this->access->isHead($actor));
+            $this->assertFalse($this->access->canAccessPage($actor));
+            $this->assertFalse($this->access->canUseCatalogue($actor));
+            $this->assertCount(0, $this->access->employeeIdsFor($actor));
+        }
+        $this->assertFalse($this->access->canManage($chief, $inDivision));
+        $this->assertFalse($this->access->canManage($head, $inUnit));
+    }
 }

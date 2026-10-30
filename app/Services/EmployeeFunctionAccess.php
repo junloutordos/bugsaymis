@@ -25,9 +25,9 @@ class EmployeeFunctionAccess
 
     public function isHead(User $actor): bool
     {
-        return Division::where('division_chief_id', $actor->id)->exists()
-            || Office::where('unit_head', $actor->id)->exists()
-            || AcademicUnit::where('head_user_id', $actor->id)->exists();
+        return $this->divisionIds($actor)->isNotEmpty()
+            || $this->officeIds($actor)->isNotEmpty()
+            || $this->unitIds($actor)->isNotEmpty();
     }
 
     /** Whether the caller may open the Employee Functions page at all. */
@@ -40,8 +40,8 @@ class EmployeeFunctionAccess
     public function canUseCatalogue(User $actor): bool
     {
         return $this->isUnrestricted($actor)
-            || Division::where('division_chief_id', $actor->id)->exists()
-            || Office::where('unit_head', $actor->id)->exists();
+            || $this->divisionIds($actor)->isNotEmpty()
+            || $this->officeIds($actor)->isNotEmpty();
     }
 
     /** Employee ids the caller may reach; null means unrestricted. */
@@ -81,9 +81,9 @@ class EmployeeFunctionAccess
 
     private function headScopeQuery(User $actor): Builder
     {
-        $divisionIds = Division::where('division_chief_id', $actor->id)->pluck('id');
-        $officeIds = Office::where('unit_head', $actor->id)->pluck('id');
-        $unitIds = AcademicUnit::where('head_user_id', $actor->id)->pluck('id');
+        $divisionIds = $this->divisionIds($actor);
+        $officeIds = $this->officeIds($actor);
+        $unitIds = $this->unitIds($actor);
 
         return User::employees()
             ->where('status', '<>', 'inactive')
@@ -94,5 +94,21 @@ class EmployeeFunctionAccess
                     ->when($officeIds->isNotEmpty(), fn ($q) => $q->orWhereIn('office_id', $officeIds))
                     ->when($unitIds->isNotEmpty(), fn ($q) => $q->orWhereIn('academic_unit_id', $unitIds));
             });
+    }
+
+    // Only active divisions / academic units count, matching the isAUH shared prop.
+    private function divisionIds(User $actor): Collection
+    {
+        return Division::where('division_chief_id', $actor->id)->where('status', 'active')->pluck('id');
+    }
+
+    private function officeIds(User $actor): Collection
+    {
+        return Office::where('unit_head', $actor->id)->pluck('id');
+    }
+
+    private function unitIds(User $actor): Collection
+    {
+        return AcademicUnit::where('head_user_id', $actor->id)->where('is_active', true)->pluck('id');
     }
 }
