@@ -323,3 +323,8 @@ body {
 .driver-popover.atlas-tour .driver-popover-footer .driver-popover-next-btn:hover {
   background: rgb(67 56 202);
 }
+
+/* Inertia top-bar progress: thicker than the 2px default (injected CSS loads later, hence !important) */
+#nprogress .bar {
+  height: 4px !important;
+}
