@@ -63,6 +63,10 @@ class HazardReportService
         $users = User::employees()
             ->where('status', 'active')
             ->whereIn('emp_category', ['Plantilla Teaching', 'Plantilla Non-Teaching'])
+            // Office/secondary accounts have no biometric badge; staff on study leave are tagged in Faculty List.
+            ->whereNotNull('badge_id')
+            ->where('badge_id', '<>', '')
+            ->where(fn ($q) => $q->where('on_study_leave', false)->orWhereNull('on_study_leave'))
             ->orderBy('name')
             ->get(['id', 'name', 'position', 'emp_category']);
 
