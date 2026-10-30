@@ -17,6 +17,8 @@ import { TH, TD, TR, TD_END } from "@/Composables/useTableClasses.js"
 import { confirmDelete } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
+  routePrefix:            { type: String, default: 'employee-functions' },
+  backUrl:                { type: String, default: null },
   employee:               Object,
   functions:              Array,
   isFaculty:              Boolean,
@@ -31,12 +33,12 @@ const coreFunctions = computed(() => props.functions.filter(f => f.function_type
 const supportFunctions = computed(() => props.functions.filter(f => f.function_type === "support"))
 
 function syncFromFacultyLoading() {
-  submit((opts) => router.post(route("employee-functions.sync", props.employee.id), {}, opts))
+  submit((opts) => router.post(route(`${props.routePrefix}.sync`, props.employee.id), {}, opts))
 }
 
 async function removeFunction(fn) {
   if (!(await confirmDelete(`Remove "${fn.label ?? 'this function'}" from ${props.employee.name}? This cannot be undone.`, { title: 'Remove function?', confirmText: 'Remove' }))) return
-  submit((opts) => router.delete(route("employee-functions.destroy", [props.employee.id, fn.id]), opts))
+  submit((opts) => router.delete(route(`${props.routePrefix}.destroy`, [props.employee.id, fn.id]), opts))
 }
 
 const showFormModal = ref(false)
@@ -95,7 +97,7 @@ function scopePayload() {
 async function loadPreview() {
   previewLoading.value = true
   try {
-    const { data } = await axios.post(route("employee-functions.preview-scope"), scopePayload())
+    const { data } = await axios.post(route(`${props.routePrefix}.preview-scope`), scopePayload())
     scopePreview.value = data
   } finally {
     previewLoading.value = false
@@ -135,7 +137,7 @@ function saveForm() {
   const isBulk = !editingFunction.value && form.value.function_type === "support" && scope.value !== "this_only"
   if (isBulk) {
     const payload = { ...scopePayload(), label: form.value.label, output_outcome: form.value.output_outcome, work_distribution_plan_ids: form.value.work_distribution_plan_ids }
-    submit((o) => router.post(route("employee-functions.bulk-store"), payload, o), opts)
+    submit((o) => router.post(route(`${props.routePrefix}.bulk-store`), payload, o), opts)
     return
   }
 
@@ -148,9 +150,9 @@ function saveForm() {
   }
 
   if (editingFunction.value) {
-    submit((o) => router.put(route("employee-functions.update", [props.employee.id, editingFunction.value.id]), payload, o), opts)
+    submit((o) => router.put(route(`${props.routePrefix}.update`, [props.employee.id, editingFunction.value.id]), payload, o), opts)
   } else {
-    submit((o) => router.post(route("employee-functions.store", props.employee.id), payload, o), opts)
+    submit((o) => router.post(route(`${props.routePrefix}.store`, props.employee.id), payload, o), opts)
   }
 }
 </script>

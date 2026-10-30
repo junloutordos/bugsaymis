@@ -1294,6 +1294,31 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::get('/settings', fn () => Inertia::render('Settings/Index'))->name('settings');
     });
 
+    // Performance Management — Employee Functions. Reachable by HR and by anyone who heads a
+    // division / office / academic unit; EmployeeFunctionAccess (in the controllers) enforces scope.
+    Route::prefix('performance-management/employee-functions')->name('pm-employee-functions.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\PerformanceManagement\EmployeeFunctionOverviewController::class, 'index'])->name('index');
+        Route::post('/preview-scope', [EmployeeFunctionController::class, 'previewScope'])->name('preview-scope');
+        Route::post('/bulk', [EmployeeFunctionController::class, 'bulkStore'])->name('bulk-store');
+        Route::get('/{user}', [EmployeeFunctionController::class, 'index'])->name('show');
+        Route::post('/{user}', [EmployeeFunctionController::class, 'store'])->name('store');
+        Route::put('/{user}/{employeeFunction}', [EmployeeFunctionController::class, 'update'])->name('update');
+        Route::delete('/{user}/{employeeFunction}', [EmployeeFunctionController::class, 'destroy'])->name('destroy');
+        Route::post('/{user}/sync', [EmployeeFunctionController::class, 'sync'])->name('sync');
+    });
+
+    // Non-Teaching function catalogue. Manage = HR permission; preview/apply are scope-checked in the controller.
+    Route::prefix('performance-management/function-catalog')->name('pm-function-catalog.')->group(function () {
+        $c = \App\Http\Controllers\PerformanceManagement\FunctionCatalogController::class;
+        Route::middleware('permission:pm.function_catalog.manage')->group(function () use ($c) {
+            Route::post('/', [$c, 'store'])->name('store');
+            Route::put('/{catalog}', [$c, 'update'])->name('update');
+            Route::delete('/{catalog}', [$c, 'destroy'])->name('destroy');
+        });
+        Route::post('/{catalog}/preview', [$c, 'preview'])->name('preview');
+        Route::post('/{catalog}/apply', [$c, 'apply'])->name('apply');
+    });
+
     Route::middleware('permission:employee_functions.manage')->group(function () {
         Route::get('/users/{user}/functions', [EmployeeFunctionController::class, 'index'])->name('employee-functions.index');
         Route::post('/users/{user}/functions', [EmployeeFunctionController::class, 'store'])->name('employee-functions.store');

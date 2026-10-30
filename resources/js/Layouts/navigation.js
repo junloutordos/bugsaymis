@@ -707,6 +707,7 @@ export const menuItems = [
     label: "Performance Mngmt",
     icon: UserGroupIcon,
     roles: ["Administrator", "Faculty", "Staff", "HR", "DivisionChief", "OCD", "PMT", "PMRater"],
+    orRoles: ["FunctionHead"],
     children: [
       {
         label: "DOST Strategic Plan",
@@ -742,6 +743,14 @@ export const menuItems = [
         href: route("workdistribution.index"),
         icon: ClipboardDocumentListIcon,
         permissions: ["ipcr.view"],
+      },
+      {
+        label: "Employee Functions",
+        routeName: "pm-employee-functions.index",
+        href: route("pm-employee-functions.index"),
+        icon: ClipboardDocumentListIcon,
+        permissions: ["employee_functions.manage"],
+        orRoles: ["FunctionHead"],
       },
       {
         label: "IPCR V2",
