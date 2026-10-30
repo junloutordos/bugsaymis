@@ -375,6 +375,16 @@ class HandleInertiaRequests extends Middleware
                     return false;
                 }
             },
+            // Division Chief / Unit Head / Academic Unit Head by data (not role) — shows the
+            // Performance Mngmt > Employee Functions entry; EmployeeFunctionAccess gates the page.
+            'isFunctionHead' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) {
+                    return false;
+                }
+
+                return Cache::remember('badge.fn_head.u'.$user->id, 300, fn () => app(\App\Services\EmployeeFunctionAccess::class)->isHead($user));
+            },
             'isPMRater' => function () use ($request) {
                 $user = $request->user();
                 if (! $user) {

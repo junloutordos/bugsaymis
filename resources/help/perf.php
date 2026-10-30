@@ -24,7 +24,7 @@ return [
                 'who'   => 'Employees',
                 'steps' => [
                     'Open IPCR V2 and choose Generate Targets for the current rating period. If a record exists, use View Existing Record.',
-                    'Open the record. If your functions changed, use Sync from Employee Functions to refresh the Core rows before you submit.',
+                    'Open the record. If your functions changed, use Sync from Employee Functions to refresh the Core rows before you submit. Non-Teaching functions come from the Employee Functions page and its Non-Teaching catalogue; see Employee Functions.',
                     'Check each function’s target and success indicator, then choose Submit for Review. Your supervisor reviews the targets next.',
                 ],
                 'tip' => 'Targets are copied into the record when you generate it. Changing your functions later does not change a record already generated, so sync first.',
@@ -176,6 +176,94 @@ return [
         'updated' => '2026-10-24',
     ],
     [
+        'slug'     => 'employee-functions',
+        'title'    => 'Employee Functions',
+        'group'    => 'perf',
+        'icon'     => 'ClipboardDocumentListIcon',
+        'summary'  => 'Assign Core and Support Functions to employees, check core weights, and apply the Non-Teaching catalogue.',
+        'keywords' => ['employee functions', 'core function', 'support function', 'weight', 'catalogue', 'catalog', 'non-teaching', 'bulk assign', 'unit head', 'division chief', 'faculty loading sync', 'wdp'],
+        'access'   => [],
+        'route'    => 'pm-employee-functions.index',
+        'audience' => ['HR', 'Division Chiefs', 'Unit Heads', 'Academic Unit Heads'],
+        'overview' => [
+            'Each employee’s IPCR is built from their Core and Support Functions. Core Functions carry a percentage weight that should total 100% for the employee; Support Functions have no weight. Teaching staff get their functions from Faculty Loading and Designations. Non-Teaching staff get theirs from this page, either one by one or from the Non-Teaching catalogue.',
+            'HR sees every employee. A Division Chief sees the employees of the division they chair, a Unit Head sees their office, and an Academic Unit Head sees their academic unit. You cannot edit your own functions. If you head more than one, you see all of them.',
+        ],
+        'tasks' => [
+            [
+                'id'    => 'review-functions',
+                'title' => 'Review who has functions',
+                'who'   => 'HR, Division Chiefs, Unit Heads, Academic Unit Heads',
+                'steps' => [
+                    'Open Employee Functions under Performance Mngmt. The table lists the employees you may manage with their Core and Support counts.',
+                    'The Core weight badge is green at exactly 100%, amber for any other total, and grey when the employee has no Core Function yet. Fix amber rows before the employee generates their IPCR.',
+                    'Use the filters for office, division or category, or tick No functions yet to find who still needs setting up.',
+                ],
+            ],
+            [
+                'id'    => 'edit-functions',
+                'title' => 'Add or change an employee’s functions',
+                'who'   => 'HR, Division Chiefs, Unit Heads, Academic Unit Heads',
+                'steps' => [
+                    'Choose Manage on the employee’s row.',
+                    'Choose Add Core Function or Add Support Function. Enter the label and output/outcome statement; a Core Function also needs a weight. Link Work Distribution Plans if they apply.',
+                    'To give one Support Function to many people, choose Add Support Function and pick All employees, Selected employees or Filtered group. Only people in your scope are included, and anyone who already has the same label is skipped.',
+                    'For a faculty member, Sync from Faculty Loading rebuilds their loading-based functions. A function you remove from a synced row stays removed.',
+                ],
+                'tip' => 'Changing functions does not change an IPCR that was already generated. Ask the employee to sync from Employee Functions before they submit.',
+            ],
+            [
+                'id'    => 'use-catalogue',
+                'title' => 'Apply the Non-Teaching catalogue',
+                'who'   => 'HR, Division Chiefs, Unit Heads',
+                'steps' => [
+                    'Open the Non-Teaching catalogue tab. Each entry is a standard Core or Support Function with the people it applies to.',
+                    'Choose Preview & apply. The preview shows how many employees will be added, refreshed or skipped, and lists anyone blocked because their Core weight would go over 100%.',
+                    'Choose Apply. Employees who already have the function, or whose removed copy was dismissed, are skipped. Re-applying refreshes the label, outcome and linked plans of rows already given from the entry; weights are never changed.',
+                ],
+                'tip' => 'Teaching staff are never included. Their functions come from Designations.',
+            ],
+            [
+                'id'    => 'manage-catalogue',
+                'title' => 'Create catalogue entries',
+                'who'   => 'HR',
+                'steps' => [
+                    'On the Non-Teaching catalogue tab, choose Add entry.',
+                    'Pick Core or Support, enter the label and outcome, and for Core a default weight. Choose categories, offices, divisions or positions to limit who it applies to; leave them empty to reach all Non-Teaching staff.',
+                    'Use Retire to switch an entry off. Functions already given to employees stay.',
+                ],
+            ],
+        ],
+        'problems' => [
+            ['q' => 'The core weight is not 100%.', 'a' => 'Open the employee with Manage and adjust the weights of their Core Functions so they add up to 100. A catalogue entry that would push the total over 100% is blocked and listed in the preview.'],
+            ['q' => 'I cannot see an employee.', 'a' => 'You only see employees under what you head: your division, your office or your academic unit. Ask HR if someone is missing from your scope.'],
+            ['q' => 'A function I deleted came back.', 'a' => 'Manually added functions stay deleted. Functions from Faculty Loading or the catalogue are remembered as removed and are not recreated, so if one reappears ask HR to check it was not added by hand.'],
+            ['q' => 'A Teaching employee was skipped by the catalogue.', 'a' => 'The catalogue is for Non-Teaching staff only. Faculty and academic unit members get their functions from Faculty Loading and Designations.'],
+        ],
+        'related' => ['ipcr', 'opcr-and-strategic-plan'],
+        'routes' => ['pm-employee-functions.*', 'pm-function-catalog.*', 'employee-functions.*'],
+        'page_tasks' => [
+            'pm-employee-functions.index' => 'review-functions',
+            'pm-employee-functions.show' => 'edit-functions',
+            'employee-functions.index' => 'edit-functions',
+        ],
+        'tours' => [
+            [
+                'id'      => 'employee-functions',
+                'title'   => 'Tour: Employee Functions',
+                'summary' => 'See who has functions and what to fix.',
+                'routes'  => ['pm-employee-functions.index'],
+                'steps'   => [
+                    ['target' => null, 'title' => 'Employee Functions', 'body' => 'Core and Support Functions feed each employee’s IPCR. You see the employees under what you head.'],
+                    ['target' => 'pmef-scope-filter', 'title' => 'Find people', 'body' => 'Search, filter by office, division or category, or show only employees with no functions yet.'],
+                    ['target' => 'pmef-weight-badge', 'title' => 'Core weight', 'body' => 'Green means the Core weights total 100%. Amber needs fixing before the IPCR is generated.'],
+                    ['target' => 'pmef-catalogue-tab', 'title' => 'Non-Teaching catalogue', 'body' => 'Apply a standard function to all the Non-Teaching staff it covers, after a preview.'],
+                ],
+            ],
+        ],
+        'updated' => '2026-10-30',
+    ],
+    [
         'slug'     => 'committees-and-assignments',
         'title'    => 'Committees, assignments and accomplishments',
         'group'    => 'perf',
@@ -229,7 +317,7 @@ return [
             ],
         ],
         'problems' => [],
-        'related' => ['ipcr', 'opcr-and-strategic-plan'],
+        'related' => ['ipcr', 'opcr-and-strategic-plan', 'employee-functions'],
         'routes' => ['pm-committees.*', 'pm-special-assignments.*', 'my-accomplishments.*'],
         'page_tasks' => [
             'pm-committees.my' => 'work-committee',

@@ -9,6 +9,7 @@ use App\Models\Office;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WorkDistributionPlan;
+use App\Services\EmployeeFunctionAccess;
 use App\Services\EmployeeFunctionScopeResolver;
 use App\Services\EmployeeFunctionSyncService;
 use Illuminate\Http\Request;
@@ -17,11 +18,41 @@ use Inertia\Inertia;
 
 class EmployeeFunctionController extends Controller
 {
-    public function index(User $user)
+    public function __construct(private EmployeeFunctionAccess $access) {}
+
+    /** 403 unless the caller may manage this employee's functions (HR: anyone; heads: own scope, never self). */
+    private function authorizeTarget(Request $request, User $user): void
     {
+        abort_unless($this->access->canManage($request->user(), $user), 403, 'This employee is outside your scope.');
+    }
+
+    /** Route-name prefix for the page: PM routes for heads, legacy HR routes otherwise. */
+    private function routePrefix(Request $request): string
+    {
+        return str_starts_with((string) $request->route()?->getName(), 'pm-employee-functions.')
+            ? 'pm-employee-functions'
+            : 'employee-functions';
+    }
+
+    /** Restrict a resolved employee collection to the caller's scope. */
+    private function inScope(Request $request, $employees)
+    {
+        $ids = $this->access->employeeIdsFor($request->user());
+
+        return $ids === null ? $employees : $employees->whereIn('id', $ids->all())->values();
+    }
+
+    public function index(Request $request, User $user)
+    {
+        $this->authorizeTarget($request, $user);
+
         $currentYear = IPCRRatingPeriod::current()->value('year') ?? (int) now()->format('Y');
 
+        $prefix = $this->routePrefix($request);
+
         return Inertia::render('Users/EmployeeFunctions', [
+            'routePrefix' => $prefix,
+            'backUrl' => $prefix === 'pm-employee-functions' ? route('pm-employee-functions.index') : route('users.index'),
             'employee' => $user->only('id', 'name', 'position'),
             'functions' => $user->employeeFunctions()->with('workDistributionPlans:id,success_indicator')->get(),
             'isFaculty' => $user->hasRole('Faculty') || (bool) $user->academic_unit_id,
@@ -37,14 +68,16 @@ class EmployeeFunctionController extends Controller
                     ->whereNotNull('position')->where('position', '<>', '')
                     ->distinct()->orderBy('position')->pluck('position'),
                 'empCategories' => ['Plantilla Teaching', 'Plantilla Non-Teaching', 'COS Teaching', 'COS Non Teaching'],
-                'allEmployees' => User::employees()->where('status', '<>', 'inactive')
-                    ->select('id', 'name', 'position')->orderBy('name')->get(),
+                'allEmployees' => $this->access->scopedQuery($request->user())
+                    ->select('users.id', 'users.name', 'users.position')->orderBy('users.name')->get(),
             ],
         ]);
     }
 
     public function store(Request $request, User $user)
     {
+        $this->authorizeTarget($request, $user);
+
         $data = $request->validate([
             'function_type' => 'required|in:core,support',
             'work_distribution_plan_ids' => 'nullable|array',
@@ -73,6 +106,8 @@ class EmployeeFunctionController extends Controller
 
     public function update(Request $request, User $user, EmployeeFunction $employeeFunction)
     {
+        $this->authorizeTarget($request, $user);
+
         abort_if($employeeFunction->user_id !== $user->id, 404);
 
         $data = $request->validate([
@@ -103,8 +138,10 @@ class EmployeeFunctionController extends Controller
         return back()->with('success', 'Function updated.');
     }
 
-    public function destroy(User $user, EmployeeFunction $employeeFunction)
+    public function destroy(Request $request, User $user, EmployeeFunction $employeeFunction)
     {
+        $this->authorizeTarget($request, $user);
+
         abort_if($employeeFunction->user_id !== $user->id, 404);
 
         // If this row was auto-synced from Faculty Loading, remember that
@@ -122,6 +159,15 @@ class EmployeeFunctionController extends Controller
             ]);
         }
 
+        // Same idea for a row applied from the Non-Teaching catalogue: re-applying the entry
+        // must not resurrect a function that was deliberately removed.
+        if ($employeeFunction->catalog_id) {
+            \App\Models\EmployeeFunctionSyncDismissal::firstOrCreate([
+                'user_id' => $user->id,
+                'sync_source_key' => \App\Services\FunctionCatalogService::dismissalKey($employeeFunction->catalog_id),
+            ]);
+        }
+
         // Pruning any orphaned IPCR V2 item this function had already
         // materialized is handled centrally by EmployeeFunction's own
         // `deleted` model event — see EmployeeFunction::booted().
@@ -130,8 +176,10 @@ class EmployeeFunctionController extends Controller
         return back()->with('success', 'Function removed.');
     }
 
-    public function sync(User $user, EmployeeFunctionSyncService $service)
+    public function sync(Request $request, User $user, EmployeeFunctionSyncService $service)
     {
+        $this->authorizeTarget($request, $user);
+
         abort_unless($user->hasRole('Faculty') || (bool) $user->academic_unit_id, 422, 'Sync from Faculty Loading only applies to faculty employees.');
 
         $service->syncFromFacultyLoading($user);
@@ -143,7 +191,7 @@ class EmployeeFunctionController extends Controller
     {
         $data = $this->validateScope($request);
 
-        $employees = $resolver->resolve($data['scope'], $data['user_ids'] ?? [], $data['filters'] ?? []);
+        $employees = $this->inScope($request, $resolver->resolve($data['scope'], $data['user_ids'] ?? [], $data['filters'] ?? []));
 
         if ($data['scope'] === 'all') {
             return response()->json(['count' => $employees->count()]);
@@ -172,7 +220,8 @@ class EmployeeFunctionController extends Controller
             'work_distribution_plan_ids.*' => 'exists:work_distribution_plans,id',
         ]);
 
-        $employees = $resolver->resolve($scope['scope'], $scope['user_ids'] ?? [], $scope['filters'] ?? []);
+        $employees = $this->inScope($request, $resolver->resolve($scope['scope'], $scope['user_ids'] ?? [], $scope['filters'] ?? []))
+            ->reject(fn (User $u) => $u->id === $request->user()->id && ! $this->access->isUnrestricted($request->user()));
         $planIds = $data['work_distribution_plan_ids'] ?? [];
 
         $created = 0;

@@ -886,6 +886,7 @@ return [
         'audience' => ['HR'],
         'overview' => [
             'Employees is the working list of employee records for HR. 201 Files holds each employee’s documents in folders based on CSC Memorandum Circular No. 3, s. 2001 (the PRIME-HRM 201 file folder reference).',
+            'Each employee’s Core and Support Functions, which feed their IPCR, are managed under Performance Mngmt > Employee Functions (the icon on each row of the user list opens the same editor).',
         ],
         'tasks' => [
             [

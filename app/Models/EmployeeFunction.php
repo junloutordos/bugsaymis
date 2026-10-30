@@ -19,7 +19,7 @@ class EmployeeFunction extends Model
 
     protected $fillable = [
         'user_id', 'function_type', 'source_type',
-        'load_assignment_id', 'sync_source_key',
+        'load_assignment_id', 'sync_source_key', 'catalog_id',
         'label', 'output_outcome', 'weight_percent', 'academic_term_id', 'created_by',
     ];
 
@@ -92,6 +92,11 @@ class EmployeeFunction extends Model
         return $this->belongsTo(LoadAssignment::class);
     }
 
+    public function catalog()
+    {
+        return $this->belongsTo(EmployeeFunctionCatalog::class, 'catalog_id');
+    }
+
     public function workDistributionPlans()
     {
         return $this->belongsToMany(
@@ -145,6 +150,10 @@ class EmployeeFunction extends Model
      */
     public function getSourceLabelAttribute(): string
     {
+        if ($this->catalog_id) {
+            return 'From catalogue';
+        }
+
         if ($this->source_type !== self::SOURCE_LOAD_ASSIGNMENT || ! $this->sync_source_key) {
             return match ($this->source_type) {
                 self::SOURCE_WDP => 'Work Distribution Plan',
