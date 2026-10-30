@@ -169,6 +169,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(AttendanceScanEvent::class, NotifyParentsOnScan::class);
 
         // ── Mail: inline <style> rules so Gmail/Outlook render the Atlas layout ─
+        Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Mail\Support\SkipSuppressedRecipients::class);
         Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Mail\Support\EmbedAtlasLogo::class);
         Event::listen(\Illuminate\Mail\Events\MessageSending::class, \App\Mail\Support\InlineEmailCss::class);
 

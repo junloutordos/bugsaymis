@@ -25,7 +25,9 @@ return [
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
-        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+        'region' => env('AWS_DEFAULT_REGION', 'ap-southeast-1'),
+        // SNS topic that receives SES bounce/complaint events (webhook rejects any other topic).
+        'sns_topic_arn' => env('SES_SNS_TOPIC_ARN'),
     ],
 
     'slack' => [

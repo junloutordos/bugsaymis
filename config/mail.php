@@ -52,6 +52,10 @@ return [
 
         'ses' => [
             'transport' => 'ses',
+            // Routes bounce/complaint events to the SNS topic behind /api/webhooks/ses.
+            'options' => array_filter([
+                'ConfigurationSetName' => env('SES_CONFIGURATION_SET'),
+            ]),
         ],
 
         'postmark' => [

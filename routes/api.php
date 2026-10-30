@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\SesWebhookController;
 use App\Http\Controllers\StudentAttendance\Api\AdmissionSlipApiController;
 use App\Http\Controllers\StudentAttendance\Api\AttendanceApiController;
 use App\Http\Controllers\StudentAttendance\Api\AuthController;
@@ -35,6 +36,9 @@ use Illuminate\Support\Facades\Route;
 | Attendance:    GET  /api/mobile/attendance
 | FCM token:     PUT  /api/mobile/fcm-token
 */
+
+// SNS → SES bounce/complaint events. Authenticated by SNS signature + topic ARN, not a session.
+Route::post('webhooks/ses', SesWebhookController::class)->name('webhooks.ses')->middleware('throttle:60,1');
 
 Route::prefix('mobile')->name('mobile.')->group(function () {
 
