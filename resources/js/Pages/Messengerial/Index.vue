@@ -36,6 +36,7 @@ const statusOptions = [
   { value: 'Pending Division Chief Approval', label: 'Pending DC Approval' },
   { value: 'Approved', label: 'Approved' },
   { value: 'Completed', label: 'Completed' },
+  { value: 'Rated', label: 'Rated' },
   { value: 'Declined', label: 'Declined' },
 ]
 
@@ -292,14 +293,7 @@ const submitProof = () => {
               <AppIconButton v-if="canModify(r)" label="Edit request" @click.prevent="openModal(r)"><PencilSquareIcon class="w-4 h-4"/></AppIconButton>
               <AppIconButton v-if="canModify(r)" label="Delete request" variant="danger" @click.prevent="destroy(r)"><TrashIcon class="w-4 h-4"/></AppIconButton>
               <AppIconButton v-if="(userRole === 'Administrator' || userRole === 'Records') && ((r.status ?? '').toString().toLowerCase().includes('approved') && !r.proof_of_delivery || r.proof_missing)" label="Upload proof of delivery" @click.prevent="openUpload(r)"><ArrowUpTrayIcon class="w-4 h-4"/></AppIconButton>
-              <a v-if="r.proof_of_delivery && !r.proof_missing && (
-                  userRole === 'Administrator' ||
-                  userRole === 'Records' ||
-                  (['completed', 'rated'].includes((r.status ?? '').toString().toLowerCase()) && (
-                    [r.email, r.requestor_email, r.requester_email, r.user_email].includes(userEmail) ||
-                    ((r.requestor || '') && (r.requestor.toString().toLowerCase() === (page.props.auth?.user?.name ?? '').toString().toLowerCase()))
-                  ))
-                )" :href="route('messengerial.proof', r.id)" target="_blank" aria-label="View proof of delivery" title="View proof of delivery" class="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors"><EyeIcon class="w-4 h-4"/></a>
+              <a v-if="r.can_view_proof" :href="route('messengerial.proof', r.id)" target="_blank" aria-label="View proof of delivery" title="View proof of delivery" class="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors"><EyeIcon class="w-4 h-4"/></a>
               <a v-if="(
                   /approved|completed|rated/.test((r.status ?? '').toString().toLowerCase()) && (
                     userRole === 'Administrator' ||
@@ -343,7 +337,7 @@ const submitProof = () => {
               <AppButton v-if="canModify(r)" size="sm" @click.prevent="openModal(r)"><PencilSquareIcon class="w-3.5 h-3.5"/> Edit</AppButton>
               <AppButton v-if="canModify(r)" size="sm" variant="danger" @click.prevent="destroy(r)"><TrashIcon class="w-3.5 h-3.5"/></AppButton>
               <AppButton v-if="(userRole === 'Administrator' || userRole === 'Records') && ((r.status ?? '').toString().toLowerCase().includes('approved') && !r.proof_of_delivery || r.proof_missing)" size="sm" variant="secondary" @click.prevent="openUpload(r)"><ArrowUpTrayIcon class="w-3.5 h-3.5"/></AppButton>
-              <a v-if="r.proof_of_delivery && !r.proof_missing" :href="route('messengerial.proof', r.id)" target="_blank" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"><EyeIcon class="w-3.5 h-3.5"/></a>
+              <a v-if="r.can_view_proof" :href="route('messengerial.proof', r.id)" target="_blank" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"><EyeIcon class="w-3.5 h-3.5"/></a>
               <a v-if="/approved|completed|rated/.test((r.status ?? '').toString().toLowerCase())" :href="route('messengerial.print', r.id)" target="_blank" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"><PrinterIcon class="w-3.5 h-3.5"/></a>
               <AppButton v-if="r.status === 'Completed' && r.email === userEmail" size="sm" variant="success" @click.prevent="openCsmModal(r)">Confirm &amp; Rate</AppButton>
             </div>
