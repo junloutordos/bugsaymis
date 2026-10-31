@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { isGloballyShown } from './Utils/errors/normalizeError';
 import { useErrorHandler } from './Composables/useErrorHandler';
+import { reportNetworkFailure } from './Composables/useConnectionStatus';
 window.axios = axios;
 
 // An XHR aborted by navigation/unload reaches the interceptor as status 0 — not a real outage.
@@ -59,6 +60,7 @@ window.axios.interceptors.response.use(
 		const isInertia = !!(cfg.headers?.['X-Inertia'] ?? cfg.headers?.get?.('X-Inertia'));
 		const isMutation = ['post', 'put', 'patch', 'delete'].includes(String(cfg.method ?? 'get').toLowerCase());
 		const leavingPage = status === 0 && (pageUnloading || document.visibilityState === 'hidden');
+		if (status === 0 && !axios.isCancel(error) && !leavingPage) reportNetworkFailure();
 		if (cfg.skipGlobalError !== true && !axios.isCancel(error) && !isInertia && isMutation && !leavingPage && isGloballyShown(status)) {
 			useErrorHandler().showError(error);
 		}
