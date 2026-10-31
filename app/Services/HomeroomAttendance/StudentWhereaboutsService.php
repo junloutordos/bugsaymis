@@ -118,7 +118,7 @@ class StudentWhereaboutsService
             ->leftJoin('subjects as s', 's.id', '=', DB::raw('COALESCE(cad.subject_id, cr.subject_id)'))
             ->leftJoin('users as u', 'u.id', '=', 'cr.teacher_id')
             ->where('cr.school_year_id', $schoolYearId)->where('cad.date', $date)->whereIn('crs.student_id', $ids)
-            ->get(['crs.student_id', 'car.status', 'car.excused_status', 'car.clinic_consultation_id', 'car.admission_slip_id',
+            ->get(['crs.student_id', 'car.status', 'car.excused_status', 'car.clinic_consultation_id', 'car.admission_slip_id', 'car.admission_slip_closure_id',
                 'car.remarks', 'cr.section_id', 'cr.subject_id as cr_subject', 'cad.subject_id as cad_subject', 's.name as subject', 'u.name as teacher']);
 
         $day = Carbon::parse($date)->format('l');
@@ -144,7 +144,7 @@ class StudentWhereaboutsService
                 'status_label' => self::SUBJECT_LABEL[$r->status] ?? ucfirst(str_replace('_', ' ', (string) $r->status)),
                 'excused' => $r->excused_status,
                 'via_clinic' => $r->clinic_consultation_id !== null,
-                'via_slip' => $r->admission_slip_id !== null,
+                'via_slip' => $r->admission_slip_id !== null || $r->admission_slip_closure_id !== null,
                 'remarks' => $r->remarks,
             ];
         }

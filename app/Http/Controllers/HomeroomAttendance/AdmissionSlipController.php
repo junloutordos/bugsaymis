@@ -6,17 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Models\FacultyLoading\Section;
 use App\Models\DigitalSignature;
 use App\Models\User;
+use App\Jobs\HomeroomAttendance\CloseAdmissionSlipItems;
 use App\Models\HomeroomAttendance\AdmissionSlip;
+use App\Models\HomeroomAttendance\AdmissionSlipClosure;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Services\HomeroomAttendance\AdmissionSlipDocumentStore;
 use App\Services\HomeroomAttendance\AdmissionSlipPdfService;
 use App\Services\HomeroomAttendance\AdmissionSlipRequestService;
 use App\Services\HomeroomAttendance\AdmissionSlipService;
 use App\Services\HomeroomAttendance\AdmissionSlipSigningService;
+use App\Services\HomeroomAttendance\QuarterService;
 use App\Services\HomeroomAttendance\RosterService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -31,6 +36,7 @@ class AdmissionSlipController extends Controller
         private RosterService $roster,
         private AdmissionSlipRequestService $requestService,
         private AdmissionSlipSigningService $signing,
+        private QuarterService $quarters,
     ) {
     }
 
@@ -38,24 +44,46 @@ class AdmissionSlipController extends Controller
 
     public function index(Request $request)
     {
-        $sectionId = $request->query('section') ? (int) $request->query('section') : null;
         $sy = $this->roster->currentSchoolYear();
+        $sections = $this->homeroomSections($sy->id);
+        $sectionIds = $sections->pluck('id')->map(fn ($id) => (int) $id)->all();
 
-        $sections = Section::where('school_year_id', $sy->id)
-            ->where('is_active', true)
-            ->where('sectionname', 'not like', 'SCI-%')
-            ->where('sectionname', 'not like', 'ELEC-%')
-            ->orderBy('levelid')->orderBy('sectionname')
-            ->get(['id', 'sectionname', 'levelid']);
+        $requested = $request->query('section') ? (int) $request->query('section') : null;
+        $sectionId = $requested && in_array($requested, $sectionIds, true) ? $requested : null;
+        $inScope = fn (int $id) => $sectionId === null || $id === $sectionId;
 
-        $pending = $sectionId ? $this->slips->pending($sectionId) : collect();
+        // Every pending item of every homeroom section, bucketed into quarters by date (the Quarter Calendar).
+        $ranges = $this->quarters->ranges($sy->id);
+        $pendingAll = $this->slips->pendingForSections($sectionIds)
+            ->map(fn (array $item) => $item + ['quarter' => $this->quarters->bucket($ranges, $item['date'])]);
 
-        $issued = $sectionId
-            ? AdmissionSlip::where('section_id', $sectionId)
-                ->with('student')
-                ->latest('issued_at')
-                ->get()
-            : collect();
+        // Lightweight issued/closed rows: enough to count and bucket; full rows are loaded for the active quarter only.
+        $issuedLite = AdmissionSlip::whereIn('section_id', $sectionIds)->get(['id', 'section_id', 'infraction_date'])
+            ->map(fn ($s) => ['id' => $s->id, 'section_id' => (int) $s->section_id, 'quarter' => $this->quarters->bucket($ranges, $s->infraction_date->toDateString())]);
+        $closedLite = AdmissionSlipClosure::active()->whereIn('section_id', $sectionIds)->get(['id', 'section_id', 'infraction_date'])
+            ->map(fn ($c) => ['id' => $c->id, 'section_id' => (int) $c->section_id, 'quarter' => $this->quarters->bucket($ranges, $c->infraction_date->toDateString())]);
+
+        $dataBuckets = $pendingAll->pluck('quarter')->merge($issuedLite->pluck('quarter'))->merge($closedLite->pluck('quarter'))->unique()->values()->all();
+        $quarter = $this->quarters->requested($request->query('quarter'), $ranges, $dataBuckets);
+        $todayQuarter = $this->quarters->bucket($ranges, now()->toDateString());
+
+        $countIn = fn (Collection $rows, int $q) => $rows->where('quarter', $q)->filter(fn ($r) => $inScope((int) $r['section_id']))->count();
+        $tabs = collect($this->quarters->tabs($ranges, $dataBuckets))->map(fn (array $tab) => $tab + [
+            'is_current' => $tab['quarter'] !== QuarterService::UNASSIGNED && $tab['quarter'] === $todayQuarter,
+            'pending' => $countIn($pendingAll, $tab['quarter']),
+            'issued' => $countIn($issuedLite, $tab['quarter']),
+            'closed' => $countIn($closedLite, $tab['quarter']),
+        ])->values();
+
+        $pending = $pendingAll->where('quarter', $quarter)->filter(fn ($i) => $inScope((int) $i['section_id']))->values();
+        $issuedIds = $issuedLite->where('quarter', $quarter)->filter(fn ($r) => $inScope($r['section_id']))->pluck('id');
+        $closedIds = $closedLite->where('quarter', $quarter)->filter(fn ($r) => $inScope($r['section_id']))->pluck('id');
+
+        $issued = AdmissionSlip::whereIn('id', $issuedIds)->with('student')->latest('issued_at')->get();
+        $closed = AdmissionSlipClosure::whereIn('id', $closedIds)->with(['student', 'closedBy:id,name'])->latest('closed_at')->get();
+
+        // Per-section pending count for the active quarter (the section chips).
+        $pendingBySection = $pendingAll->where('quarter', $quarter)->countBy('section_id');
 
         // Registrar signature state per issued slip: 'signed' | 'awaiting' | 'legacy' (issued before digital signing — no signers on file).
         $me = Auth::user();
@@ -68,35 +96,48 @@ class AdmissionSlipController extends Controller
         $registrarHeadId = $this->signing->officeHeadId('registrar');
         $registrarHead = $registrarHeadId ? User::find($registrarHeadId, ['id', 'name']) : null;
 
-        $requests = $sectionId
-            ? AdmissionSlipRequest::pending()->where('section_id', $sectionId)->with('student')->oldest()->get()
-                ->map(fn (AdmissionSlipRequest $r) => [
-                    'id' => $r->id,
-                    'student_name' => $r->student ? trim("{$r->student->lastname}, {$r->student->firstname}") : 'Unknown Student',
-                    'reason' => $r->reason,
-                    'attachment_type' => $r->attachment_type,
-                    'attachment_type_label' => AdmissionSlip::ATTACHMENT_TYPE_LABELS[$r->attachment_type] ?? null,
-                    'document_url' => $r->supporting_document_path ? route('homeroom-attendance.admission-slip-requests.document', $r) : null,
-                    'created_at' => $r->created_at?->toDateString(),
-                    'items' => collect($r->items)->map(fn ($i) => [
-                        'date' => $i['date'],
-                        'label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$i['infraction_type']] ?? $i['infraction_type'],
-                    ])->values(),
-                    'runs' => $this->requestService->reviewRuns($r, AdmissionSlip::INFRACTION_TYPE_LABELS),
-                ])->values()
-            : collect();
+        $sectionLabels = $sections->mapWithKeys(fn ($s) => [(int) $s->id => "{$s->levelid} - {$s->sectionname}"]);
+
+        $requests = AdmissionSlipRequest::pending()
+            ->whereIn('section_id', $sectionId ? [$sectionId] : $sectionIds)
+            ->with('student')->oldest()->get()
+            ->map(fn (AdmissionSlipRequest $r) => [
+                'id' => $r->id,
+                'section_label' => $sectionLabels->get((int) $r->section_id),
+                'student_name' => $r->student ? trim("{$r->student->lastname}, {$r->student->firstname}") : 'Unknown Student',
+                'reason' => $r->reason,
+                'attachment_type' => $r->attachment_type,
+                'attachment_type_label' => AdmissionSlip::ATTACHMENT_TYPE_LABELS[$r->attachment_type] ?? null,
+                'document_url' => $r->supporting_document_path ? route('homeroom-attendance.admission-slip-requests.document', $r) : null,
+                'created_at' => $r->created_at?->toDateString(),
+                'items' => collect($r->items)->map(fn ($i) => [
+                    'date' => $i['date'],
+                    'label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$i['infraction_type']] ?? $i['infraction_type'],
+                ])->values(),
+                'runs' => $this->requestService->reviewRuns($r, AdmissionSlip::INFRACTION_TYPE_LABELS),
+            ])->values();
 
         return Inertia::render('HomeroomAttendance/AdmissionSlips/Index', [
-            'sections'  => $sections,
+            'sections'  => $sections->map(fn ($s) => [
+                'id' => (int) $s->id,
+                'levelid' => (int) $s->levelid,
+                'sectionname' => $s->sectionname,
+                'pending' => (int) $pendingBySection->get((int) $s->id, 0),
+            ])->values(),
+            'quarters'  => $tabs,
+            'quarter'   => $quarter,
             'requests'  => $requests,
             'sectionId' => $sectionId,
             'pending'   => $pending->map(fn ($item) => [
                 ...$item,
+                'section_label' => $sectionLabels->get((int) $item['section_id']),
                 'infraction_type_label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$item['infraction_type']] ?? ucfirst($item['infraction_type']),
                 'offense_unit_label' => AdmissionSlip::OFFENSE_UNIT_LABELS[$item['infraction_type']] ?? '',
             ])->values(),
             'issued'    => $issued->map(fn (AdmissionSlip $slip) => [
                 'id'                     => $slip->id,
+                'section_id'             => (int) $slip->section_id,
+                'section_label'          => $sectionLabels->get((int) $slip->section_id),
                 'student_name'           => trim("{$slip->student->lastname}, {$slip->student->firstname} {$slip->student->middlename}"),
                 'infraction_date'        => $slip->infraction_date->toDateString(),
                 'infraction_type'        => $slip->infraction_type,
@@ -104,6 +145,7 @@ class AdmissionSlipController extends Controller
                 'excused_status'         => $slip->excused_status,
                 'unexcused_reason_label' => $slip->unexcused_reason_label,
                 'attachment_type_label'  => $slip->attachment_type_label,
+                'issued_at'              => $slip->issued_at?->toIso8601String(),
                 'registrar_signature'    => match (true) {
                     ! $slip->signer_ids => 'legacy',
                     $registrarOf($slip) && in_array($registrarOf($slip), $registrarSigned->get($slip->id, []), true) => 'signed',
@@ -116,6 +158,19 @@ class AdmissionSlipController extends Controller
                     ? route('homeroom-attendance.admission-slips.document', $slip)
                     : null,
             ])->values(),
+            'closed'    => $closed->map(fn (AdmissionSlipClosure $c) => [
+                'id'                    => $c->id,
+                'section_label'         => $sectionLabels->get((int) $c->section_id),
+                'student_name'          => $c->student ? trim("{$c->student->lastname}, {$c->student->firstname} {$c->student->middlename}") : 'Unknown Student',
+                'infraction_date'       => $c->infraction_date->toDateString(),
+                'infraction_type_label' => AdmissionSlip::INFRACTION_TYPE_LABELS[$c->infraction_type] ?? ucfirst($c->infraction_type),
+                'excused_status'        => $c->excused_status,
+                'reason_label'          => $c->reason_label,
+                'remarks'               => $c->remarks,
+                'closed_by'             => $c->closedBy?->name,
+                'closed_at'             => $c->closed_at?->toIso8601String(),
+            ])->values(),
+            'closeReasons' => AdmissionSlipClosure::REASON_LABELS,
             // Who signs as Registrar, and whether the current user can do it at issue time.
             'registrarSigner' => [
                 'name'              => $registrarHead?->name,
@@ -124,6 +179,113 @@ class AdmissionSlipController extends Controller
                 'hasSignatureImage' => ! empty($me->electronic_signature),
             ],
         ]);
+    }
+
+    /** Active homeroom sections of the school year (Science Core / Elective synthetic sections excluded). */
+    private function homeroomSections(int $schoolYearId)
+    {
+        return Section::where('school_year_id', $schoolYearId)
+            ->where('is_active', true)
+            ->where('sectionname', 'not like', 'SCI-%')
+            ->where('sectionname', 'not like', 'ELEC-%')
+            ->orderBy('levelid')->orderBy('sectionname')
+            ->get(['id', 'sectionname', 'levelid']);
+    }
+
+    // ── POST /homeroom-attendance/admission-slips/close ────────────────────────
+
+    /** Close the selected pending items without issuing slips (e.g. already issued manually on paper). */
+    public function close(Request $request)
+    {
+        $data = $request->validate([
+            'items'                    => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.student_id'       => ['required', 'integer'],
+            'items.*.section_id'       => ['required', 'integer'],
+            'items.*.infraction_date'  => ['required', 'date_format:Y-m-d'],
+            'items.*.infraction_type'  => ['required', 'in:'.self::CLOSABLE_TYPES],
+            'items.*.excused_status'   => ['nullable', 'in:excused,unexcused'],
+            ...$this->closeRules(),
+        ]);
+
+        $result = $this->slips->closeMany(
+            $data['items'],
+            $this->closeDefaults($data),
+            Auth::id(),
+            (string) Str::uuid(),
+        );
+
+        if ($result['closed'] === 0) {
+            return back()->with('error', 'Nothing was closed: the selected item(s) were already resolved. Refresh the page.');
+        }
+
+        $message = $result['closed'].' item(s) closed without a slip.';
+        if ($result['skipped']) {
+            $message .= ' '.$result['skipped'].' already resolved and skipped.';
+        }
+
+        return back()->with('success', $message);
+    }
+
+    // ── POST /homeroom-attendance/admission-slips/close-quarter ────────────────
+
+    /** Close EVERY still-pending item of a quarter (one section, or the whole campus) in the background. */
+    public function closeQuarter(Request $request)
+    {
+        $data = $request->validate([
+            'quarter'    => ['required', 'integer', 'between:0,4'],
+            'section_id' => ['nullable', 'integer'],
+            ...$this->closeRules(),
+        ]);
+
+        $sy = $this->roster->currentSchoolYear();
+        $sectionIds = $this->homeroomSections($sy->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        if (! empty($data['section_id'])) {
+            abort_unless(in_array((int) $data['section_id'], $sectionIds, true), 422, 'Unknown section.');
+            $sectionIds = [(int) $data['section_id']];
+        }
+
+        CloseAdmissionSlipItems::dispatch(
+            $sectionIds,
+            $sy->id,
+            (int) $data['quarter'],
+            $this->closeDefaults($data),
+            Auth::id(),
+            (string) Str::uuid(),
+        );
+
+        return back()->with('success', 'Closing the remaining items in the background. You will get a notification when it is done.');
+    }
+
+    // ── POST /homeroom-attendance/admission-slip-closures/{closure}/reopen ─────
+
+    public function reopen(AdmissionSlipClosure $admissionSlipClosure)
+    {
+        $this->slips->reopen($admissionSlipClosure, Auth::id());
+
+        return back()->with('success', 'Reopened. The item is back in the pending list.');
+    }
+
+    private const CLOSABLE_TYPES = 'absence,tardy,cut_class,cutting_suspected,subject_absence,subject_tardy,flag_ceremony_absence,flag_ceremony_tardy,flag_retreat_absence,flag_retreat_tardy';
+
+    private function closeRules(): array
+    {
+        return [
+            'excused_status' => ['required', 'in:excused,unexcused'],
+            'reason_code'    => ['required', 'in:'.implode(',', array_keys(AdmissionSlipClosure::REASON_LABELS))],
+            'reason_other'   => ['required_if:reason_code,others', 'nullable', 'string', 'max:255'],
+            'remarks'        => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    private function closeDefaults(array $data): array
+    {
+        return [
+            'excused_status' => $data['excused_status'],
+            'reason_code'    => $data['reason_code'],
+            'reason_other'   => $data['reason_other'] ?? null,
+            'remarks'        => $data['remarks'] ?? null,
+        ];
     }
 
     // ── POST /homeroom-attendance/admission-slips ──────────────────────────────

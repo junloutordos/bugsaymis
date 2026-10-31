@@ -121,6 +121,7 @@ class ClassRecordAttendanceController extends Controller
             'status',
             'excused_status',
             'admission_slip_id',
+            'admission_slip_closure_id',
             'clinic_consultation_id',
             'excused_by',
             'excused_at',
@@ -136,7 +137,7 @@ class ClassRecordAttendanceController extends Controller
                 'excused' => $r->excused_status,
                 'resolution_source' => $r->clinic_consultation_id
                     ? 'clinic'
-                    : ($r->admission_slip_id ? 'registrar' : null),
+                    : ($r->admission_slip_id || $r->admission_slip_closure_id ? 'registrar' : null),
                 'clinic_reference' => $r->clinic_consultation_id
                     ? 'CS-'.str_pad((string) $r->clinic_consultation_id, 6, '0', STR_PAD_LEFT)
                     : null,

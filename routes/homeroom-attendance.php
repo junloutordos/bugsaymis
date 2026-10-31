@@ -122,6 +122,9 @@ Route::middleware(['auth', 'permission:homeroom-attendance.admission-slip.issue'
     ->group(function () {
         Route::get('/admission-slips', [AdmissionSlipController::class, 'index'])->name('admission-slips.index');
         Route::post('/admission-slips', [AdmissionSlipController::class, 'store'])->name('admission-slips.store');
+        Route::post('/admission-slips/close', [AdmissionSlipController::class, 'close'])->name('admission-slips.close');
+        Route::post('/admission-slips/close-quarter', [AdmissionSlipController::class, 'closeQuarter'])->name('admission-slips.close-quarter');
+        Route::post('/admission-slip-closures/{admissionSlipClosure}/reopen', [AdmissionSlipController::class, 'reopen'])->name('admission-slip-closures.reopen');
         Route::post('/admission-slip-requests/{slipRequest}/approve', [AdmissionSlipRequestController::class, 'approve'])->name('admission-slip-requests.approve');
         Route::post('/admission-slip-requests/{slipRequest}/reject', [AdmissionSlipRequestController::class, 'reject'])->name('admission-slip-requests.reject');
         Route::get('/admission-slip-requests/{slipRequest}/document', [AdmissionSlipRequestController::class, 'document'])->name('admission-slip-requests.document');

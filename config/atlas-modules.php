@@ -898,7 +898,7 @@ return [
             'activity_col'  => 'created_at',
             'maturity'      => 4,
             'queue_names'   => [],
-            'job_classes'   => ['App\\Mail\\SubjectAttendanceReminderMail'],
+            'job_classes'   => ['App\\Mail\\SubjectAttendanceReminderMail', 'App\\Jobs\\HomeroomAttendance\\'],
             'dependencies'  => ['sis', 'faculty_loading', 'employees'],
             'integrations'  => ['smtp'],
             'notes'         => '',
