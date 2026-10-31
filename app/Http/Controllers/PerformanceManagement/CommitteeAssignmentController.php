@@ -419,13 +419,8 @@ class CommitteeAssignmentController extends Controller
 
         $committee->update(['revoked_at' => now(), 'revoked_by' => $byUserId, 'revocation_reason' => $reason]);
 
-        $currentTerm = AcademicTerm::where('is_current', true)->first();
-        if ($currentTerm) {
-            FacultyCommitteeAssignment::where('committee_id', $committee->id)
-                ->where('academic_term_id', $currentTerm->id)
-                ->where('status', 'active')
-                ->update(['status' => 'inactive']);
-        }
+        // Through the roster service so each seat's load row is removed and the member's IPCR items are re-synced.
+        $this->roster->deactivateCommitteeSeats($committee);
 
         return $affectedMembers;
     }
@@ -564,13 +559,7 @@ class CommitteeAssignmentController extends Controller
             'revocation_reason' => 'Amended into committee #' . $newCommittee->id,
         ]);
 
-        $currentTerm = AcademicTerm::where('is_current', true)->first();
-        if ($currentTerm) {
-            FacultyCommitteeAssignment::where('committee_id', $committee->id)
-                ->where('academic_term_id', $currentTerm->id)
-                ->where('status', 'active')
-                ->update(['status' => 'inactive']);
-        }
+        $this->roster->deactivateCommitteeSeats($committee);
 
         $this->roster->reconcileCurrentTerm($newCommittee);
         $this->ipcrSync->syncForCommittee($newCommittee->id);
@@ -917,21 +906,8 @@ class CommitteeAssignmentController extends Controller
         $canManage = $this->access->isAdmin($authUser);
         $gc        = GlobalCommittee::findOrFail($committee->id);
 
-        // Own assignments for this committee
-        $isChairperson = $assignments
-            ->where('user_id', $authUser->id)
-            ->whereIn('role', ['chairperson', 'co_chair'])
-            ->isNotEmpty();
-
-        // Main committee chairperson can also view/rate their sub-committees
-        if (! $isChairperson && $committee->parent_committee_id) {
-            $isChairperson = FacultyCommitteeAssignment::where('committee_id', $committee->parent_committee_id)
-                ->where('academic_term_id', $termId)
-                ->where('user_id', $authUser->id)
-                ->whereIn('role', ['chairperson', 'co_chair'])
-                ->where('status', 'active')
-                ->exists();
-        }
+        // Chair authority comes from CommitteeAccess (head / roster role / term assignment, parent covers sub-committees).
+        $isChairperson = $this->access->isChair($authUser, $gc);
 
         // Membership gate (route is open to view_own holders): admins,
         // chairpersons, this committee's assignees, and heads always pass.
@@ -951,7 +927,7 @@ class CommitteeAssignmentController extends Controller
         // (it prefers the assignment's OWN tagged plans, falling back to
         // the committee's only when the assignment has none of its own).
         $ratingMap = $this->ipcrRating->resolveSupportItemsBatch($assignments);
-        $members = $assignments->map(function ($a) use ($ratingMap) {
+        $members = $assignments->map(function ($a) use ($ratingMap, $authUser) {
             $items = $ratingMap->get($a->id, collect())->map(fn ($item) => [
                 'id'                    => $item->id,
                 'label'                 => $item->label,
@@ -964,6 +940,8 @@ class CommitteeAssignmentController extends Controller
                 'timeliness_rating'     => $item->timeliness_rating,
                 'row_average'           => $item->row_average,
                 'ipcr_status'           => $item->ipcr->status,
+                'chair_remarks'         => $item->chair_remarks,
+                'chair_rated_at'        => $item->chair_rated_at?->toIso8601String(),
             ])->values();
 
             return [
@@ -973,6 +951,7 @@ class CommitteeAssignmentController extends Controller
                 'user_position'  => $a->faculty->position,
                 'role'           => $a->role,
                 'is_chairperson' => $a->isChairperson(),
+                'can_rate'       => $this->access->canRateAssignment($authUser, $a),
                 'items'          => $items,
             ];
         });
@@ -1231,9 +1210,6 @@ class CommitteeAssignmentController extends Controller
                 if ($request->missing('load_units')) {
                     $data['load_units'] = $committee->loadUnitsFor($data['role']);
                 }
-                // Sync tagged WDP plans
-                $committee->workDistributionPlans()->sync($data['plan_ids'] ?? []);
-                $this->ipcrSync->syncForCommittee($committee->id);
                 // Promote to committee head when chairperson
                 if (in_array($data['role'], ['chairperson', 'co_chair'])) {
                     $committee->update(['head_id' => $data['user_id']]);
@@ -1264,10 +1240,15 @@ class CommitteeAssignmentController extends Controller
             ])
             : null;
 
-        FacultyCommitteeAssignment::create(array_merge(
-            $data,
+        $created = FacultyCommitteeAssignment::create(array_merge(
+            collect($data)->except('plan_ids')->all(),
             ['load_assignment_id' => $assignment?->id, 'status' => 'active']
         ));
+        // The plans picked on this form belong to THIS member's seat. They no longer overwrite the committee-wide tag,
+        // which every other member of the committee also inherits.
+        if (! empty($data['plan_ids'])) {
+            $created->workDistributionPlans()->sync($data['plan_ids']);
+        }
 
         $this->loads->syncLoad($load);
         $this->ipcrSync->syncForUser(User::find($data['user_id']));
@@ -1297,13 +1278,14 @@ class CommitteeAssignmentController extends Controller
             'plan_ids.*' => 'exists:work_distribution_plans,id',
         ]);
 
-        $committeeAssignment->update($data);
+        $committeeAssignment->update(collect($data)->except('plan_ids')->all());
+        if (array_key_exists('plan_ids', $data)) {
+            $committeeAssignment->workDistributionPlans()->sync($data['plan_ids'] ?? []);
+        }
 
         if ($committeeAssignment->committee_id) {
             $committee = Committee::find($committeeAssignment->committee_id);
             if ($committee) {
-                $committee->workDistributionPlans()->sync($data['plan_ids'] ?? []);
-                $this->ipcrSync->syncForCommittee($committee->id);
                 if (in_array($data['role'], ['chairperson', 'co_chair'])) {
                     $committee->update(['head_id' => $committeeAssignment->user_id]);
                 }
@@ -1377,41 +1359,22 @@ class CommitteeAssignmentController extends Controller
     }
 
     // ── Rate a member (chairperson / admin only) — writes IPCR V2 ────────────
+    // The chair records ratings + chair_remarks; the member's own accomplishment text and MOV are never overwritten.
 
     public function rateAssignment(Request $request, FacultyCommitteeAssignment $committeeAssignment): RedirectResponse
     {
         $user = auth()->user();
 
-        if (! $user->hasPermission('faculty_loading.manage')) {
-            $targetCommittee   = Committee::find($committeeAssignment->committee_id);
-            $isSubCommittee    = $targetCommittee && $targetCommittee->parent_committee_id !== null;
-            $targetIsChairRole = in_array($committeeAssignment->role, ['chairperson', 'co_chair']);
-
-            if ($isSubCommittee && $targetIsChairRole) {
-                // Rating a sub-committee chair → must be the main committee's chairperson
-                $isChairperson = FacultyCommitteeAssignment::where('committee_id', $targetCommittee->parent_committee_id)
-                    ->where('academic_term_id', $committeeAssignment->academic_term_id)
-                    ->where('user_id', $user->id)
-                    ->whereIn('role', ['chairperson', 'co_chair'])
-                    ->where('status', 'active')
-                    ->exists();
-            } else {
-                // Rating a member of the same committee (simple, main, or sub-committee member)
-                $isChairperson = FacultyCommitteeAssignment::where('committee_id', $committeeAssignment->committee_id)
-                    ->where('academic_term_id', $committeeAssignment->academic_term_id)
-                    ->where('user_id', $user->id)
-                    ->whereIn('role', ['chairperson', 'co_chair'])
-                    ->where('status', 'active')
-                    ->exists();
-            }
-
-            abort_if(! $isChairperson, 403, 'Only the committee chairperson or an administrator can rate members.');
-        }
+        abort_unless($committeeAssignment->status === 'active', 422, 'Only an active committee seat can be rated.');
+        abort_unless(
+            $this->access->canRateAssignment($user, $committeeAssignment),
+            403,
+            'Only the committee chairperson or an administrator can rate members, and nobody can rate their own seat.'
+        );
 
         $data = $request->validate([
             'support_item_id'   => 'required|integer|exists:ipcr_v2_support_items,id',
-            'accomplishment'    => 'nullable|string|max:1000',
-            'mov_link'          => 'nullable|string|max:500',
+            'remarks'           => 'nullable|string|max:1000',
             'quality_rating'    => 'required|integer|min:1|max:5',
             'efficiency_rating' => 'required|integer|min:1|max:5',
             'timeliness_rating' => 'required|integer|min:1|max:5',
@@ -1421,7 +1384,7 @@ class CommitteeAssignmentController extends Controller
         abort_unless($validItemIds->contains((int) $data['support_item_id']), 404, 'This item does not belong to this committee assignment.');
 
         $item = \App\Models\IPCRV2\IpcrV2SupportItem::findOrFail($data['support_item_id']);
-        $rated = $this->ipcrRating->rate($item, $data);
+        $rated = $this->ipcrRating->rate($item, $data, $user->id);
 
         if ($committeeAssignment->committee_id && $rated->row_average !== null) {
             $globalCommittee = GlobalCommittee::find($committeeAssignment->committee_id);
@@ -1431,6 +1394,27 @@ class CommitteeAssignmentController extends Controller
         }
 
         return back()->with('success', 'Rating saved.');
+    }
+
+    /** Evidence for the rating dialog: the member's own IPCR text/MOV, their board accomplishment posts and linked diary entries. */
+    public function assignmentEvidence(Request $request, FacultyCommitteeAssignment $committeeAssignment): JsonResponse
+    {
+        $user = auth()->user();
+        abort_unless(
+            $this->access->canRateAssignment($user, $committeeAssignment) || $committeeAssignment->user_id === $user->id,
+            403
+        );
+
+        $items = $this->ipcrRating->resolveSupportItems($committeeAssignment);
+        $item  = $request->filled('support_item_id') ? $items->firstWhere('id', (int) $request->input('support_item_id')) : $items->first();
+
+        return response()->json($this->ipcrRating->evidenceFor($committeeAssignment, $item) + [
+            'item' => $item ? [
+                'id' => $item->id, 'label' => $item->label, 'success_indicator' => $item->success_indicator, 'target' => $item->target,
+                'actual_accomplishment' => $item->actual_accomplishment, 'mov_link' => $item->mov_link,
+                'chair_remarks' => $item->chair_remarks,
+            ] : null,
+        ]);
     }
 
     // ── Link / replace this assignment's own Work Distribution Plans ─────────

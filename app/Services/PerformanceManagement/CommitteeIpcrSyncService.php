@@ -9,6 +9,7 @@ use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\User;
 use App\Services\EmployeeFunctionSyncService;
 use App\Services\IPCRV2\IpcrV2GenerationService;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Keeps a member's committee-sourced Employee Function / IPCR V2 Support
@@ -39,7 +40,18 @@ class CommitteeIpcrSyncService
             ->first();
 
         if ($record) {
-            $this->generation->syncNewFunctions($record);
+            // The roster / load rows are already saved by the time this runs. A weights problem on the member's IPCR
+            // (Core weights not totalling 100%) must not turn that into a failed request: report it and carry on.
+            try {
+                $this->generation->syncNewFunctions($record);
+            } catch (ValidationException $e) {
+                $message = $user->name . ': ' . collect($e->errors())->flatten()->first();
+                logger()->warning('Committee IPCR sync skipped (IPCR V2 weights)', ['user_id' => $user->id, 'error' => $message]);
+                if (app()->bound('session.store') && session()->isStarted()) {
+                    $existing = (string) session('warning', '');
+                    session()->flash('warning', trim($existing . ' IPCR not updated — ' . $message));
+                }
+            }
         }
     }
 

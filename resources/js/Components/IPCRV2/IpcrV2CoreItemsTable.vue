@@ -2,6 +2,8 @@
 import AppTextarea from "@/Components/AppTextarea.vue"
 import AppModal from "@/Components/AppModal.vue"
 import AppButton from "@/Components/AppButton.vue"
+import IpcrV2EvidenceList from "@/Components/IPCRV2/IpcrV2EvidenceList.vue"
+import { PaperClipIcon } from "@heroicons/vue/24/outline"
 import { TD } from "@/Composables/useTableClasses.js"
 import { router } from "@inertiajs/vue3"
 import { computed, ref } from "vue"
@@ -16,6 +18,7 @@ const props = defineProps({
   isMutable: Boolean,
   canRate: { type: Boolean, default: false },
   ipcrStatus: { type: String, default: null },
+  evidence: { type: Object, default: () => ({}) },
 })
 
 const { submit } = useSubmit()
@@ -148,6 +151,8 @@ function selfRowAverage(item) {
         <td :class="TD" class="border border-slate-200 align-top">
           <span :class="isOwner && isMutable && showAccomplishment ? 'text-indigo-600 hover:underline' : ''">{{ row.item.actual_accomplishment || (isOwner && isMutable && showAccomplishment ? "+ Add accomplishment" : "—") }}</span>
           <small v-if="row.item.mov_link" class="block text-slate-400 mt-1">MOV: {{ row.item.mov_link }}</small>
+          <span v-if="(evidence[row.item.id] ?? []).length" class="inline-flex items-center gap-0.5 mt-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700" title="Linked evidence from My Accomplishments"><PaperClipIcon class="h-3 w-3" />{{ evidence[row.item.id].length }}</span>
+          <IpcrV2EvidenceList v-if="!canOpenModal" compact class="mt-2" :entries="evidence[row.item.id] ?? []" />
         </td>
         <td class="border border-slate-200 px-4 py-3 text-center text-sm">
           <div class="text-xs text-slate-400">Self: {{ row.item.self_quality_rating ?? "—" }}</div>
@@ -185,6 +190,8 @@ function selfRowAverage(item) {
           <td v-if="idx === 0" rowspan="4" :class="TD" class="border border-slate-200 align-top">
             <span :class="isOwner && isMutable && showAccomplishment ? 'text-indigo-600 hover:underline' : ''">{{ row.item.actual_accomplishment || (isOwner && isMutable && showAccomplishment ? "+ Add accomplishment" : "—") }}</span>
             <small v-if="row.item.mov_link" class="block text-slate-400 mt-1">MOV: {{ row.item.mov_link }}</small>
+            <span v-if="(evidence[row.item.id] ?? []).length" class="inline-flex items-center gap-0.5 mt-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700" title="Linked evidence from My Accomplishments"><PaperClipIcon class="h-3 w-3" />{{ evidence[row.item.id].length }}</span>
+            <IpcrV2EvidenceList v-if="!canOpenModal" compact class="mt-2" :entries="evidence[row.item.id] ?? []" />
           </td>
           <td class="border border-slate-200 px-4 py-3 text-center text-sm text-slate-300">—</td>
           <td class="border border-slate-200 px-4 py-3 text-center text-sm text-slate-300">—</td>
@@ -247,6 +254,7 @@ function selfRowAverage(item) {
             </div>
           </div>
           <AppButton v-if="isOwner && isMutable" size="sm" class="mt-3" @click="saveEmployeeFields(activeItem)">Save Accomplishment</AppButton>
+          <IpcrV2EvidenceList class="mt-3" :entries="evidence[activeItem.id] ?? []" />
         </div>
 
         <!-- Self-Rating -->

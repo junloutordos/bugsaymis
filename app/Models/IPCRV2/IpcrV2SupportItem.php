@@ -13,12 +13,14 @@ class IpcrV2SupportItem extends Model
         'ipcr_v2_id', 'employee_function_id', 'label', 'output_outcome', 'success_indicator', 'target',
         'actual_accomplishment', 'mov_link',
         'quality_rating', 'efficiency_rating', 'timeliness_rating', 'row_average', 'remarks',
+        'chair_remarks', 'chair_rated_by', 'chair_rated_at',
         'self_quality_rating', 'self_efficiency_rating', 'self_timeliness_rating', 'self_row_average',
     ];
 
     protected $casts = [
         'row_average' => 'decimal:2',
         'self_row_average' => 'decimal:2',
+        'chair_rated_at' => 'datetime',
     ];
 
     public function ipcr()

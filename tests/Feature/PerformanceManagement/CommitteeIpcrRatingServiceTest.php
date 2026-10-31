@@ -80,18 +80,23 @@ class CommitteeIpcrRatingServiceTest extends TestCase
         $record->update(['status' => \App\Services\IPCRV2\IpcrV2WorkflowService::STATUS_FOR_RATING]);
         (new CommitteeIpcrSyncService())->syncForUser($assignment->faculty);
         $item = (new CommitteeIpcrRatingService())->resolveSupportItems($assignment)->first();
+        $item->update(['actual_accomplishment' => 'Member wrote this.', 'mov_link' => 'https://example.com/member-proof']);
 
         $rated = (new CommitteeIpcrRatingService())->rate($item, [
             'quality_rating' => 5, 'efficiency_rating' => 4, 'timeliness_rating' => 3,
-            'accomplishment' => 'Organized the annual meet.', 'mov_link' => 'https://example.com/photos',
-        ]);
+            'remarks' => 'Solid work this semester.',
+        ], 99);
 
         $this->assertSame(5, $rated->quality_rating);
         $this->assertSame(4, $rated->efficiency_rating);
         $this->assertSame(3, $rated->timeliness_rating);
         $this->assertEqualsWithDelta(4.0, (float) $rated->row_average, 0.01);
-        $this->assertSame('Organized the annual meet.', $rated->actual_accomplishment);
-        $this->assertSame('https://example.com/photos', $rated->mov_link);
+        // The member's own text and proof are untouched; the chair's words are stored separately.
+        $this->assertSame('Member wrote this.', $rated->actual_accomplishment);
+        $this->assertSame('https://example.com/member-proof', $rated->mov_link);
+        $this->assertSame('Solid work this semester.', $rated->chair_remarks);
+        $this->assertSame(99, (int) $rated->chair_rated_by);
+        $this->assertNotNull($rated->chair_rated_at);
     }
 
     public function test_rate_rejects_when_targets_not_yet_approved(): void

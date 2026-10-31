@@ -486,7 +486,8 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
           <p class="text-slate-600">{{ acc.description || "—" }}</p>
           <div v-if="acc.photos?.length" class="mt-2 flex flex-wrap gap-2">
             <a v-for="photo in acc.photos" :key="photo.id" :href="photo.url" target="_blank">
-              <img :src="photo.url" class="h-16 w-16 object-cover rounded-lg border border-slate-200" />
+              <img v-if="!/\.(pdf)$/i.test(photo.file_name || '')" :src="photo.url" class="h-16 w-16 object-cover rounded-lg border border-slate-200" />
+              <span v-else class="text-xs text-indigo-600 underline">{{ photo.file_name }}</span>
             </a>
           </div>
         </div>

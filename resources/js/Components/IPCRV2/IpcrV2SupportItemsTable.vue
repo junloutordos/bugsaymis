@@ -3,6 +3,8 @@ import AppTextarea from "@/Components/AppTextarea.vue"
 import AppModal from "@/Components/AppModal.vue"
 import AppButton from "@/Components/AppButton.vue"
 import AppBadge from "@/Components/AppBadge.vue"
+import IpcrV2EvidenceList from "@/Components/IPCRV2/IpcrV2EvidenceList.vue"
+import { PaperClipIcon } from "@heroicons/vue/24/outline"
 import { TD } from "@/Composables/useTableClasses.js"
 import { router } from "@inertiajs/vue3"
 import { computed, ref } from "vue"
@@ -17,9 +19,16 @@ const props = defineProps({
   isMutable: Boolean,
   canRate: { type: Boolean, default: false },
   ipcrStatus: { type: String, default: null },
+  evidence: { type: Object, default: () => ({}) },
 })
 
 const { submit } = useSubmit()
+
+function fmtDate(d) {
+  if (!d) return ""
+  const dt = new Date(d)
+  return isNaN(dt) ? "" : dt.toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })
+}
 
 const rows = computed(() => groupConsecutiveByFunction(props.items))
 
@@ -113,6 +122,8 @@ function rateSelf(item) {
       <td :class="TD" class="border border-slate-200 align-top">
         <span :class="isOwner && isMutable && showAccomplishment ? 'text-indigo-600 hover:underline' : ''">{{ row.item.actual_accomplishment || (isOwner && isMutable && showAccomplishment ? "+ Add accomplishment" : "—") }}</span>
         <small v-if="row.item.mov_link" class="block text-slate-400 mt-1">MOV: {{ row.item.mov_link }}</small>
+        <span v-if="(evidence[row.item.id] ?? []).length" class="inline-flex items-center gap-0.5 mt-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700" title="Linked evidence from My Accomplishments"><PaperClipIcon class="h-3 w-3" />{{ evidence[row.item.id].length }}</span>
+        <IpcrV2EvidenceList v-if="!canOpenModal" compact class="mt-2" :entries="evidence[row.item.id] ?? []" />
       </td>
       <td class="border border-slate-200 px-4 py-3 text-center text-sm">
         <div class="text-xs text-slate-400">Self: {{ row.item.self_quality_rating ?? "—" }}</div>
@@ -132,6 +143,9 @@ function rateSelf(item) {
       </td>
       <td :class="TD" class="border border-slate-200 align-top">
         {{ row.item.remarks ?? "—" }}
+        <p v-if="row.item.chair_remarks" class="mt-1 text-xs italic text-slate-500">
+          Committee chair's remarks: {{ row.item.chair_remarks }}<span v-if="row.item.chair_rated_at"> ({{ fmtDate(row.item.chair_rated_at) }})</span>
+        </p>
       </td>
     </tr>
     <tr v-if="!items.length">
@@ -172,6 +186,7 @@ function rateSelf(item) {
             </div>
           </div>
           <AppButton v-if="isOwner && isMutable" size="sm" class="mt-3" @click="saveEmployeeFields(activeItem)">Save Accomplishment</AppButton>
+          <IpcrV2EvidenceList class="mt-3" :entries="evidence[activeItem.id] ?? []" />
         </div>
 
         <!-- Self-Rating -->
@@ -227,6 +242,10 @@ function rateSelf(item) {
             <label class="text-xs font-medium text-slate-500">Remarks</label>
             <input v-if="canRateActiveItem" v-model="activeItem.remarks" class="app-input mt-1" />
             <p v-else class="text-sm text-slate-700 mt-1">{{ activeItem.remarks ?? "—" }}</p>
+          </div>
+          <div v-if="activeItem.chair_remarks" class="mt-3">
+            <label class="text-xs font-medium text-slate-500">Committee chair's remarks</label>
+            <p class="text-sm italic text-slate-700 mt-1">{{ activeItem.chair_remarks }}<span v-if="activeItem.chair_rated_at" class="text-xs text-slate-400 not-italic"> — {{ fmtDate(activeItem.chair_rated_at) }}</span></p>
           </div>
 
           <AppButton v-if="canRateActiveItem" size="sm" class="mt-3" @click="rate(activeItem)">Save Rating</AppButton>

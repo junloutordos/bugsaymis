@@ -135,6 +135,33 @@ class Committee extends Model
         return $this->revoked_at !== null;
     }
 
+    /**
+     * Whether this committee should hold member seats in the given academic term: not revoked, a seasonal committee
+     * only inside its season, a school-year committee only in its own school year.
+     */
+    public function holdsSeatsIn(\App\Models\FacultyLoading\AcademicTerm $term): bool
+    {
+        if ($this->isRevoked()) {
+            return false;
+        }
+
+        if ($this->scope_type === self::SCOPE_SEASONAL) {
+            $today = now()->startOfDay();
+            if ($this->season_starts_at && $this->season_starts_at->gt($today)) {
+                return false;
+            }
+            if ($this->season_ends_at && $this->season_ends_at->lt($today)) {
+                return false;
+            }
+        }
+
+        if ($this->scope_type === self::SCOPE_SCHOOL_YEAR && $this->school_year_id && (int) $this->school_year_id !== (int) $term->school_year_id) {
+            return false;
+        }
+
+        return true;
+    }
+
     /** True when a seasonal committee's window has fully elapsed. */
     public function isSeasonEnded(): bool
     {

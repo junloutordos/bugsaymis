@@ -64,6 +64,7 @@ class EmployeeIpcrV2Controller extends Controller
         $ocdUser = \App\Models\User::havingRole('OCD')->first();
 
         return Inertia::render('IPCRV2/EmployeeIpcrV2Show', [
+            'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'ipcr' => $record,
             'strategicIndicators' => $this->strategic->currentIndicators(),
             'supervisor' => $supervisor ? [...$supervisor->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($supervisor)] : null,

@@ -1443,6 +1443,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
             Route::get('/search-issuances',              [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'searchIssuances'])->name('search-issuances')->middleware('permission:committees.manage');
             Route::get('/catalog/{committee}/export/pdf',   [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'exportRosterPdf'])->name('catalog.export.pdf');
             Route::get('/catalog/{committee}/export/excel', [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'exportRosterExcel'])->name('catalog.export.excel');
+            Route::get('/assignments/{committeeAssignment}/evidence', [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'assignmentEvidence'])->name('assignments.evidence');
             Route::post('/{committeeAssignment}/rate',  [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'rateAssignment'])->name('rate');
             Route::post('/{committee}/members',            [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'addMember'])->name('members.store');
             Route::delete('/{committee}/members/{user}',   [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'removeMember'])->name('members.destroy');
@@ -1502,6 +1503,10 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::post('/performance-management/my-accomplishments/{accomplishment}/photos', [\App\Http\Controllers\AccomplishmentController::class, 'uploadPhoto'])->name('my-accomplishments.upload-photo');
     Route::delete('/performance-management/my-accomplishments/photos/{photo}', [\App\Http\Controllers\AccomplishmentController::class, 'deletePhoto'])->name('my-accomplishments.delete-photo');
     Route::get('/performance-management/my-accomplishments/monthly-report', [\App\Http\Controllers\AccomplishmentController::class, 'monthlyReport'])->name('my-accomplishments.monthly-report');
+    Route::get('/performance-management/my-accomplishments/photos/{photo}/file', [\App\Http\Controllers\AccomplishmentController::class, 'proofFile'])->name('my-accomplishments.photos.file');
+    Route::post('/performance-management/my-accomplishments/pull-into-ipcr', [\App\Http\Controllers\AccomplishmentController::class, 'pullIntoIpcr'])->name('my-accomplishments.pull-into-ipcr');
+    Route::post('/performance-management/my-accomplishments/committee-updates/import-all', [\App\Http\Controllers\AccomplishmentController::class, 'importAllCommitteeUpdates'])->name('my-accomplishments.committee-updates.import-all');
+    Route::post('/performance-management/my-accomplishments/committee-updates/{update}/import', [\App\Http\Controllers\AccomplishmentController::class, 'importCommitteeUpdate'])->name('my-accomplishments.committee-updates.import');
 
     // My Unit (Unit Head IPCR review)
     Route::get('/performance-management/my-unit', [\App\Http\Controllers\MyUnitIPCRController::class, 'index'])->name('my-unit-ipcr.index');

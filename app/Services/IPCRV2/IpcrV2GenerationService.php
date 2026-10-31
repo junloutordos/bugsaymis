@@ -20,8 +20,8 @@ class IpcrV2GenerationService
         $this->workflow->assertPeriodAcceptsNewTargets($period);
         $this->workflow->assertNoDuplicateForPeriod($user->id, $period->id);
 
-        $coreFunctions = EmployeeFunction::where('user_id', $user->id)->core()->with('workDistributionPlans:id,success_indicator')->get();
-        $supportFunctions = EmployeeFunction::where('user_id', $user->id)->support()->with('workDistributionPlans:id,success_indicator')->get();
+        $coreFunctions = $this->functionsForPeriod($user->id, $period)->core()->with('workDistributionPlans:id,success_indicator')->get();
+        $supportFunctions = $this->functionsForPeriod($user->id, $period)->support()->with('workDistributionPlans:id,success_indicator')->get();
 
         if ($coreFunctions->isEmpty() && $supportFunctions->isEmpty()) {
             throw ValidationException::withMessages([
@@ -78,13 +78,23 @@ class IpcrV2GenerationService
         $existingCoreFunctionIds = $record->coreItems->pluck('employee_function_id')->all();
         $existingSupportFunctionIds = $record->supportItems->pluck('employee_function_id')->all();
 
-        $newCoreFunctions = EmployeeFunction::where('user_id', $record->user_id)->core()
+        $record->loadMissing('period');
+        $newCoreFunctions = $this->functionsForPeriod($record->user_id, $record->period)->core()
             ->whereNotIn('id', $existingCoreFunctionIds)->with('workDistributionPlans:id,success_indicator')->get();
-        $newSupportFunctions = EmployeeFunction::where('user_id', $record->user_id)->support()
+        $newSupportFunctions = $this->functionsForPeriod($record->user_id, $record->period)->support()
             ->whereNotIn('id', $existingSupportFunctionIds)->with('workDistributionPlans:id,success_indicator')->get();
 
+        // Work-distribution plans tagged AFTER an item was created get their own item (never removes or edits one).
+        $addedPlanItems = $record->isMutable() ? $this->addItemsForNewlyTaggedPlans($record) : 0;
+
         if ($newCoreFunctions->isEmpty() && $newSupportFunctions->isEmpty()) {
-            return $pruned;
+            // Core weights are a snapshot. While the supervisor has not yet approved the targets the weights are still
+            // being negotiated, so keep them in step with the live Employee Functions; after approval they stay frozen.
+            if ($record->isMutable() && in_array($record->status, self::TARGET_EDITABLE_STATUSES, true)) {
+                $this->refreshCoreWeights($record);
+            }
+
+            return $pruned + $addedPlanItems;
         }
 
         // Existing core items' weight_percent is a snapshot taken at
@@ -145,6 +155,89 @@ class IpcrV2GenerationService
 
             return $pruned + $newCoreFunctions->count() + $newSupportFunctions->count();
         });
+    }
+
+    private const TARGET_EDITABLE_STATUSES = ['New Target', 'For Review', 'Returned for Revision'];
+
+    /** The employee's functions that belong to this rating period (evergreen/manual ones + those of its academic terms). */
+    private function functionsForPeriod(int $userId, ?\App\Models\IPCRRatingPeriod $period)
+    {
+        $query = EmployeeFunction::where('user_id', $userId);
+        $termIds = $period ? $period->termIds() : [];
+
+        // No dates / no overlapping term: keep the old behaviour rather than hide everything.
+        if ($termIds) {
+            $query->where(fn ($q) => $q->whereNull('academic_term_id')->orWhereIn('academic_term_id', $termIds));
+        }
+
+        return $query;
+    }
+
+    /** Re-applies each Core function's live weight (split across its plan items) to the materialized core items. */
+    private function refreshCoreWeights(IpcrV2Record $record): void
+    {
+        if ($record->coreItems->isEmpty()) {
+            return;
+        }
+
+        $live = EmployeeFunction::whereIn('id', $record->coreItems->pluck('employee_function_id')->filter())->pluck('weight_percent', 'id');
+        foreach ($record->coreItems->groupBy('employee_function_id') as $functionId => $items) {
+            $weight = $live->get($functionId);
+            if ($weight === null) {
+                continue;
+            }
+            $split = round((float) $weight / $items->count(), 2);
+            foreach ($items as $item) {
+                if ((float) $split !== (float) $item->weight_percent) {
+                    $item->update(['weight_percent' => $split]);
+                }
+            }
+        }
+        $record->unsetRelation('coreItems');
+    }
+
+    /** One item per plan tagged on a function that already has items but not yet one for that plan. */
+    private function addItemsForNewlyTaggedPlans(IpcrV2Record $record): int
+    {
+        $added = 0;
+        foreach (['core' => $record->coreItems, 'support' => $record->supportItems] as $kind => $items) {
+            $byFunction = $items->whereNotNull('employee_function_id')->groupBy('employee_function_id');
+            if ($byFunction->isEmpty()) {
+                continue;
+            }
+            $functions = EmployeeFunction::with('workDistributionPlans:id,success_indicator')->whereIn('id', $byFunction->keys())->get()->keyBy('id');
+            foreach ($byFunction as $functionId => $existing) {
+                $function = $functions->get($functionId);
+                // Only when the function now has MORE plans than items — matching by indicator text alone would add
+                // duplicates whenever a plan's wording was merely edited.
+                if (! $function || $function->workDistributionPlans->count() <= $existing->count()) {
+                    continue;
+                }
+                // A function with a single plan-less item keeps it (its target may already be approved); only add for plans
+                // that have no item of their own.
+                $have = $existing->pluck('success_indicator')->filter()->all();
+                foreach ($function->workDistributionPlans as $plan) {
+                    if (in_array($plan->success_indicator, $have, true)) {
+                        continue;
+                    }
+                    if ($existing->count() === 1 && $existing->first()->success_indicator === null && $function->workDistributionPlans->count() === 1) {
+                        continue;
+                    }
+                    $attrs = ['employee_function_id' => $function->id, 'label' => $function->label, 'output_outcome' => $function->output_outcome, 'success_indicator' => $plan->success_indicator];
+                    $kind === 'core'
+                        ? $record->coreItems()->create($attrs + ['weight_percent' => null])
+                        : $record->supportItems()->create($attrs);
+                    $added++;
+                }
+            }
+        }
+        if ($added) {
+            $record->unsetRelation('coreItems');
+            $record->unsetRelation('supportItems');
+            $record->load(['coreItems', 'supportItems']);
+        }
+
+        return $added;
     }
 
     /**

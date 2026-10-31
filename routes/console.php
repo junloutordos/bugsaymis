@@ -92,6 +92,9 @@ Schedule::command('committees:cadence-reminders')->dailyAt('08:00')->withoutOver
 // ── Committees: remind members of meetings starting within the reminder window ───
 Schedule::command('committees:meeting-reminders')->hourly()->withoutOverlapping();
 
+// ── Committees: end seats past their term/season end and sync the members' IPCR items ──
+Schedule::command('committees:expire-seats')->dailyAt('01:30')->withoutOverlapping();
+
 // Atlas Sentinel stale-device bell notifications removed 2026-07-17 (offline /
 // not-reporting devices were spamming IT staff). The command still exists for
 // manual runs: php artisan atlas-sentinel:notify-stale-devices

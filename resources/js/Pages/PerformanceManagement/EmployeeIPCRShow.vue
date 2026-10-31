@@ -1335,7 +1335,7 @@ const pullFLAccomplishments = () => {
         <p class="text-sm text-slate-700 whitespace-pre-wrap">{{ acc.description }}</p>
         <div v-if="acc.photos?.length" class="mt-1.5 flex flex-wrap gap-2">
           <a v-for="photo in acc.photos" :key="photo.id"
-            :href="photo.google_drive_link" target="_blank"
+            :href="photo.url" target="_blank"
             class="text-xs text-indigo-600 hover:underline flex items-center gap-1">
             {{ photo.file_name || 'Photo' }}
           </a>

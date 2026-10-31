@@ -35,6 +35,41 @@ class IPCRRatingPeriod extends Model
         return $query->where('is_current', true);
     }
 
+    /**
+     * The rating period an academic term belongs to: the one whose dates overlap the term's (the current one wins a
+     * tie), falling back to the current period when the dates don't settle it.
+     */
+    public static function forTerm(?\App\Models\FacultyLoading\AcademicTerm $term): ?self
+    {
+        if ($term && $term->start_date && $term->end_date) {
+            $overlap = static::query()
+                ->whereNotNull('start_date')->whereNotNull('end_date')
+                ->where('start_date', '<=', $term->end_date)
+                ->where('end_date', '>=', $term->start_date)
+                ->orderByDesc('is_current')->orderByDesc('start_date')
+                ->first();
+            if ($overlap) {
+                return $overlap;
+            }
+        }
+
+        return static::current()->first();
+    }
+
+    /** Ids of the academic terms that fall inside this period (empty when dates are missing or nothing overlaps). */
+    public function termIds(): array
+    {
+        if (! $this->start_date || ! $this->end_date) {
+            return [];
+        }
+
+        return \App\Models\FacultyLoading\AcademicTerm::query()
+            ->whereNotNull('start_date')->whereNotNull('end_date')
+            ->where('start_date', '<=', $this->end_date)
+            ->where('end_date', '>=', $this->start_date)
+            ->pluck('id')->all();
+    }
+
     public function isOpen(): bool
     {
         return $this->status === self::STATUS_OPEN;

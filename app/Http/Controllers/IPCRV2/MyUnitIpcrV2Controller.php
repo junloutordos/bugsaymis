@@ -82,6 +82,7 @@ class MyUnitIpcrV2Controller extends Controller
         $ocdUser = User::havingRole('OCD')->first();
 
         return Inertia::render('IPCRV2/MyUnitIpcrV2Show', [
+            'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
             'ipcr' => $record,
             'strategicIndicators' => $this->strategic->currentIndicators(),
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
