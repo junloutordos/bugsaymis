@@ -9,12 +9,17 @@ class Accomplishment extends Model
     protected $fillable = [
         'user_id',
         'ipcr_plan_id',
+        'ipcr_v2_core_item_id',
+        'ipcr_v2_support_item_id',
+        'committee_task_update_id',
         'accomplishment_date',
         'description',
+        'pulled_at',
     ];
 
     protected $casts = [
         'accomplishment_date' => 'date:Y-m-d',
+        'pulled_at' => 'datetime',
     ];
 
     public function user()
@@ -25,6 +30,27 @@ class Accomplishment extends Model
     public function ipcrPlan()
     {
         return $this->belongsTo(EmployeeIPCRPlan::class, 'ipcr_plan_id');
+    }
+
+    public function coreItem()
+    {
+        return $this->belongsTo(\App\Models\IPCRV2\IpcrV2CoreItem::class, 'ipcr_v2_core_item_id');
+    }
+
+    public function supportItem()
+    {
+        return $this->belongsTo(\App\Models\IPCRV2\IpcrV2SupportItem::class, 'ipcr_v2_support_item_id');
+    }
+
+    public function taskUpdate()
+    {
+        return $this->belongsTo(CommitteeTaskUpdate::class, 'committee_task_update_id');
+    }
+
+    /** The linked V2 item, whichever kind. */
+    public function v2Item()
+    {
+        return $this->ipcr_v2_core_item_id ? $this->coreItem : $this->supportItem;
     }
 
     public function photos()

@@ -71,6 +71,16 @@ class EmployeeFunctionSyncService
                 ->where('status', 'active')
                 ->get();
 
+            // A committee seat is represented by its FacultyCommitteeAssignment row (committee_assignment:<id>). The
+            // LoadAssignment that mirrors it on the load sheet must not ALSO feed a "Committee Load" Core row or the unit
+            // total, or the same units are counted twice. Match on every seat of the term (active or ended), so a leftover
+            // load row of an ended seat cannot resurface either.
+            $seatLoadIds = FacultyCommitteeAssignment::where('user_id', $user->id)
+                ->where('academic_term_id', $term->id)
+                ->whereNotNull('load_assignment_id')
+                ->pluck('load_assignment_id');
+            $assignments = $assignments->reject(fn ($a) => $a->assignment_type === 'committee' && $seatLoadIds->contains($a->id))->values();
+
             $personnelPlanIds = DB::table('plan_user')->where('user_id', $user->id)->pluck('work_distribution_plan_id');
             $personnelPlans = WorkDistributionPlan::whereIn('id', $personnelPlanIds)
                 ->with('performanceIndicator.agencyOutcome')

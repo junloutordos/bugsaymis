@@ -61,18 +61,57 @@ class CommitteeRosterService
         $this->reconcileCommitteeRoster($committee, $currentTerm->school_year_id, $currentTerm->id);
     }
 
+    /**
+     * Ends every active seat of a committee for the current term (revoke / amend / carry-over): the assignment goes
+     * inactive, its load row is removed and each member's Employee Function + IPCR items are re-synced. History is
+     * kept (nothing is deleted). Works even when a member's load is locked: the seat still ends; only the locked load
+     * sheet is left untouched.
+     */
+    public function deactivateCommitteeSeats(Committee $committee): int
+    {
+        $term = AcademicTerm::where('is_current', true)->first();
+        if (! $term) {
+            return 0;
+        }
+
+        $count = 0;
+        FacultyCommitteeAssignment::where('committee_id', $committee->id)
+            ->where('academic_term_id', $term->id)
+            ->where('status', 'active')
+            ->get()
+            ->each(function (FacultyCommitteeAssignment $assignment) use (&$count) {
+                $this->deactivate($assignment, respectLock: true);
+                $count++;
+            });
+
+        return $count;
+    }
+
     private function reconcileOne(Committee $committee, int $schoolYearId, int $termId, array &$result): void
     {
-        $rosterUserIds = $committee->members->pluck('id')->all();
-        if ($committee->head_id) {
+        $term = AcademicTerm::find($termId);
+
+        // A revoked committee, a seasonal one outside its season, or a school-year one from another school year holds
+        // no seats: everyone is deactivated below and nobody is created. Likewise a member whose term dates don't cover
+        // today is not on the roster for now (dates are kept, so they come back on their start date).
+        $holdsSeats = ! $term || $committee->holdsSeatsIn($term);
+        $today      = now()->toDateString();
+        $activeMembers = $holdsSeats
+            ? $committee->members->filter(fn ($m) => ($m->pivot->term_starts_at === null || substr((string) $m->pivot->term_starts_at, 0, 10) <= $today)
+                && ($m->pivot->term_ends_at === null || substr((string) $m->pivot->term_ends_at, 0, 10) >= $today))->values()
+            : collect();
+        $headSeated = $holdsSeats && $committee->head_id;
+
+        $rosterUserIds = $activeMembers->pluck('id')->all();
+        if ($headSeated) {
             $rosterUserIds[] = $committee->head_id;
         }
         $rosterUserIds = array_values(array_unique($rosterUserIds));
 
-        if ($committee->head_id) {
+        if ($headSeated) {
             $this->createIfMissing($committee, $committee->head_id, 'chairperson', $schoolYearId, $termId, $result);
         }
-        foreach ($committee->members as $member) {
+        foreach ($activeMembers as $member) {
             if ($member->id === $committee->head_id) continue;
             $memberRole = in_array($member->pivot->role ?? 'member', ['secretary', 'co_chair'], true)
                 ? $member->pivot->role
@@ -239,7 +278,7 @@ class CommitteeRosterService
         $result['role_updated']++;
     }
 
-    private function deactivate(FacultyCommitteeAssignment $assignment): void
+    private function deactivate(FacultyCommitteeAssignment $assignment, bool $respectLock = false): void
     {
         $laId   = $assignment->load_assignment_id;
         $userId = $assignment->user_id;
@@ -247,12 +286,13 @@ class CommitteeRosterService
 
         $assignment->update(['status' => 'inactive']);
 
-        if ($laId) {
+        $locked = $respectLock && $this->isLocked($userId, $termId);
+        if ($laId && ! $locked) {
             LoadAssignment::destroy($laId);
         }
 
         $load = FacultyLoad::where('user_id', $userId)->where('academic_term_id', $termId)->first();
-        if ($load) {
+        if ($load && ! $locked) {
             $this->loads->syncLoad($load);
         }
         $this->ipcrSync->syncForUser(\App\Models\User::findOrFail($userId));

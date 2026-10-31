@@ -2,6 +2,8 @@
 
 namespace App\Services\PerformanceManagement;
 
+use App\Models\Accomplishment;
+use App\Models\CommitteeTaskUpdate;
 use App\Models\EmployeeFunction;
 use App\Models\FacultyLoading\FacultyCommitteeAssignment;
 use App\Models\IPCRRatingPeriod;
@@ -21,7 +23,7 @@ class CommitteeIpcrRatingService
 {
     public function resolveSupportItems(FacultyCommitteeAssignment $assignment): Collection
     {
-        $period = IPCRRatingPeriod::current()->first();
+        $period = IPCRRatingPeriod::forTerm($assignment->academicTerm);
         if (! $period) {
             return collect();
         }
@@ -33,7 +35,9 @@ class CommitteeIpcrRatingService
             return collect();
         }
 
-        $function = EmployeeFunction::where('sync_source_key', 'committee_assignment:' . $assignment->id)->first();
+        $function = EmployeeFunction::where('sync_source_key', 'committee_assignment:' . $assignment->id)
+            ->where('user_id', $assignment->user_id)
+            ->first();
         if (! $function) {
             return collect();
         }
@@ -53,26 +57,37 @@ class CommitteeIpcrRatingService
     public function resolveSupportItemsBatch(Collection $assignments): Collection
     {
         $empty = $assignments->mapWithKeys(fn ($a) => [$a->id => collect()]);
-        $period = IPCRRatingPeriod::current()->first();
-        if (! $period || $assignments->isEmpty()) {
+        if ($assignments->isEmpty()) {
             return $empty;
         }
 
-        $recordByUser = IpcrV2Record::whereIn('user_id', $assignments->pluck('user_id')->unique())
-            ->where('rating_period_id', $period->id)->get()->keyBy('user_id');
+        // Each seat is rated in the period its academic term belongs to (not blindly the current one).
+        $assignments->loadMissing('academicTerm');
+        $periodByTerm = $assignments->pluck('academicTerm')->filter()->unique('id')
+            ->mapWithKeys(fn ($t) => [$t->id => IPCRRatingPeriod::forTerm($t)?->id]);
+        $periodIds = $periodByTerm->filter()->unique()->values();
+        if ($periodIds->isEmpty()) {
+            return $empty;
+        }
+
+        $records = IpcrV2Record::whereIn('user_id', $assignments->pluck('user_id')->unique())
+            ->whereIn('rating_period_id', $periodIds)->get();
+        $recordFor = fn ($a) => $records->first(fn ($r) => $r->user_id === $a->user_id && $r->rating_period_id === $periodByTerm->get($a->academic_term_id));
+        $recordByUser = $records->keyBy('user_id');
         $functionByKey = EmployeeFunction::whereIn('sync_source_key', $assignments->map(fn ($a) => 'committee_assignment:' . $a->id))
+            ->whereIn('user_id', $assignments->pluck('user_id')->unique())
             ->get()->keyBy('sync_source_key');
-        if ($recordByUser->isEmpty() || $functionByKey->isEmpty()) {
+        if ($records->isEmpty() || $functionByKey->isEmpty()) {
             return $empty;
         }
 
         $items = IpcrV2SupportItem::with('ipcr')
-            ->whereIn('ipcr_v2_id', $recordByUser->pluck('id'))
+            ->whereIn('ipcr_v2_id', $records->pluck('id'))
             ->whereIn('employee_function_id', $functionByKey->pluck('id'))
             ->get();
 
-        return $assignments->mapWithKeys(function ($a) use ($recordByUser, $functionByKey, $items) {
-            $record   = $recordByUser->get($a->user_id);
+        return $assignments->mapWithKeys(function ($a) use ($recordFor, $functionByKey, $items) {
+            $record   = $recordFor($a);
             $function = $functionByKey->get('committee_assignment:' . $a->id);
 
             return [$a->id => ($record && $function)
@@ -88,20 +103,28 @@ class CommitteeIpcrRatingService
         return $sourceKey !== null && str_starts_with($sourceKey, 'committee_assignment:');
     }
 
-    private const NOT_YET_RATABLE_STATUSES = [
-        IpcrV2WorkflowService::STATUS_NEW_TARGET,
-        IpcrV2WorkflowService::STATUS_FOR_REVIEW,
-        IpcrV2WorkflowService::STATUS_RETURNED,
+    /**
+     * A committee chair rates while the member's targets are approved or the IPCR is awaiting rating. Once the
+     * supervisor has rated it (or it is with HR / PMT / the Director) the chair's input is closed.
+     */
+    private const RATABLE_STATUSES = [
+        IpcrV2WorkflowService::STATUS_TARGETS_APPROVED,
+        IpcrV2WorkflowService::STATUS_FOR_RATING,
     ];
 
-    public function rate(IpcrV2SupportItem $item, array $data): IpcrV2SupportItem
+    /**
+     * Records the chair's three ratings and comments. The member's own actual_accomplishment and mov_link are NEVER
+     * touched here; the chair's words go in chair_remarks.
+     */
+    public function rate(IpcrV2SupportItem $item, array $data, ?int $raterId = null): IpcrV2SupportItem
     {
         $record = $item->ipcr()->firstOrFail();
 
-        if (in_array($record->status, self::NOT_YET_RATABLE_STATUSES, true)) {
-            throw ValidationException::withMessages([
-                'status' => 'This member\'s IPCR V2 targets are not yet approved — rating is not available until then.',
-            ]);
+        if (! in_array($record->status, self::RATABLE_STATUSES, true)) {
+            $notYet = in_array($record->status, [IpcrV2WorkflowService::STATUS_NEW_TARGET, IpcrV2WorkflowService::STATUS_FOR_REVIEW, IpcrV2WorkflowService::STATUS_RETURNED], true);
+            throw ValidationException::withMessages(['status' => $notYet
+                ? "This member's IPCR V2 targets are not yet approved — rating is not available until then."
+                : "This member's IPCR V2 has already been rated and moved on to review, so the chair can no longer change the rating."]);
         }
 
         if (! $record->isMutable()) {
@@ -117,10 +140,41 @@ class CommitteeIpcrRatingService
             'efficiency_rating' => $data['efficiency_rating'],
             'timeliness_rating' => $data['timeliness_rating'],
             'row_average' => $rowAverage,
-            'actual_accomplishment' => $data['accomplishment'] ?? $item->actual_accomplishment,
-            'mov_link' => $data['mov_link'] ?? $item->mov_link,
+            'chair_remarks' => $data['remarks'] ?? $item->chair_remarks,
+            'chair_rated_by' => $raterId,
+            'chair_rated_at' => now(),
         ]);
 
         return $item->fresh();
+    }
+
+    /**
+     * Everything the chair should look at before rating one committee seat: the member's committee board
+     * accomplishment posts for the rating period and the diary entries linked to the item. Read-only.
+     */
+    public function evidenceFor(FacultyCommitteeAssignment $assignment, ?IpcrV2SupportItem $item = null): array
+    {
+        $period = IPCRRatingPeriod::current()->first();
+
+        $updates = CommitteeTaskUpdate::query()
+            ->where('user_id', $assignment->user_id)
+            ->where('is_accomplishment', true)
+            ->whereHas('task', fn ($q) => $q->where('committee_id', $assignment->committee_id))
+            ->when($period?->start_date, fn ($q, $d) => $q->where('created_at', '>=', $d->copy()->startOfDay()))
+            ->when($period?->end_date, fn ($q, $d) => $q->where('created_at', '<=', $d->copy()->endOfDay()))
+            ->with('task:id,title')
+            ->orderByDesc('created_at')
+            ->limit(30)
+            ->get()
+            ->map(fn ($u) => ['id' => $u->id, 'task' => $u->task?->title, 'body' => $u->body, 'mov_link' => $u->mov_link, 'at' => $u->created_at->toIso8601String()]);
+
+        $diary = $item
+            ? Accomplishment::with('photos')->where('user_id', $assignment->user_id)->where('ipcr_v2_support_item_id', $item->id)
+                ->orderByDesc('accomplishment_date')->limit(30)->get()
+                ->map(fn ($a) => ['id' => $a->id, 'date' => $a->accomplishment_date->toDateString(), 'description' => $a->description,
+                    'proofs' => $a->photos->map(fn ($p) => ['name' => $p->file_name, 'url' => $p->url])->values()])
+            : collect();
+
+        return ['board_updates' => $updates->values(), 'diary' => $diary->values()];
     }
 }

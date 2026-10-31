@@ -160,14 +160,25 @@ class CommitteeTaskController extends Controller
             'mov_link'          => 'nullable|required_if:is_accomplishment,true|string|max:500',
         ]);
 
-        $task->updates()->create([
+        $update = $task->updates()->create([
             'user_id'           => $user->id,
             'body'              => $data['body'],
             'is_accomplishment' => $data['is_accomplishment'] ?? false,
             'mov_link'          => $data['mov_link'] ?? null,
         ]);
 
-        return back()->with('success', ($data['is_accomplishment'] ?? false) ? 'Accomplishment submitted.' : 'Update posted.');
+        if (! $update->is_accomplishment) {
+            return back()->with('success', 'Update posted.');
+        }
+
+        // The poster's private diary gets a copy so it is ready to pull into their IPCR. It is not pushed to the IPCR.
+        try {
+            app(\App\Services\PerformanceManagement\CommitteeAccomplishmentDiary::class)->import($user, $update);
+        } catch (\Throwable $e) {
+            logger()->warning('Committee accomplishment diary copy failed', ['update_id' => $update->id, 'error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Accomplishment submitted and added to My Accomplishments.');
     }
 
     public function destroy(CommitteeTask $task): RedirectResponse

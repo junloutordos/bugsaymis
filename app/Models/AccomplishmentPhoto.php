@@ -14,6 +14,19 @@ class AccomplishmentPhoto extends Model
         'local_path',
     ];
 
+    protected $appends = ['url'];
+
+    /**
+     * Where a viewer opens the proof: uploaded files stream through an authorized route (the S3 bucket is private);
+     * legacy Google Drive proofs keep their Drive link.
+     */
+    public function getUrlAttribute(): ?string
+    {
+        return $this->local_path
+            ? route('my-accomplishments.photos.file', $this->id)
+            : $this->google_drive_link;
+    }
+
     public function accomplishment()
     {
         return $this->belongsTo(Accomplishment::class);

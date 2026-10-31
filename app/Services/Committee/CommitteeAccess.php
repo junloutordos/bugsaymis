@@ -108,6 +108,35 @@ class CommitteeAccess
         return $this->isAdmin($user) || (! $committee->isRevoked() && $this->isMember($user, $committee));
     }
 
+    /**
+     * Who may rate a member's committee work on their IPCR. Nobody rates themselves. Catalog / faculty-loading
+     * admins may rate anyone; otherwise it is the chair or co-chair of the member's committee (or its parent),
+     * and a sub-committee's own chair is rated only by the PARENT committee's chair.
+     */
+    public function canRateAssignment(User $rater, FacultyCommitteeAssignment $assignment): bool
+    {
+        if ($rater->id === $assignment->user_id) {
+            return false;
+        }
+        if ($this->isAdmin($rater)) {
+            return true;
+        }
+
+        $committee = Committee::find($assignment->committee_id);
+        if (! $committee) {
+            return false;
+        }
+
+        $targetIsChair = in_array($assignment->role, ['chairperson', 'co_chair'], true);
+        if ($committee->parent_committee_id && $targetIsChair) {
+            $parent = Committee::find($committee->parent_committee_id);
+
+            return $parent && $this->isChair($rater, $parent);
+        }
+
+        return $this->isChair($rater, $committee);
+    }
+
     /** Draft (and edit drafts of) committee issuances: chair, co-chair, secretary, or catalog admin. */
     public function canDraftIssuance(User $user, Committee $committee): bool
     {
