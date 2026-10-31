@@ -795,6 +795,13 @@ export const menuItems = [
         permissions: ["ipcr.v2.view"],
       },
       {
+        label: "Submission Ratings",
+        routeName: "submission-rating.index",
+        href: route("submission-rating.index"),
+        icon: DocumentCheckIcon,
+        permissions: ["submission-rating.view"],
+      },
+      {
         label: "My Division (V2)",
         routeName: "division-chief-ipcr-v2.index",
         href: route("division-chief-ipcr-v2.index"),

@@ -86,6 +86,8 @@ class MyUnitIpcrV2Controller extends Controller
             'strategicIndicators' => $this->strategic->currentIndicators(),
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,
             'summary' => $this->summaryService->buildRows($record),
+            // Read-only Submission Rating evidence (SWR-2026-0009); the office-head check above already limits who gets here.
+            'submissionEvidence' => app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)->evidenceForIpcr($record),
         ]);
     }
 }

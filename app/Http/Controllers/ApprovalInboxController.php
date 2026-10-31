@@ -57,6 +57,7 @@ class ApprovalInboxController extends Controller
         'class_record_unlock_requests',
         'wat_reviews',
         'ila_compliance_summaries',
+        'submission_rating_reports',
         'work_substitution_plans',
         'hr_document_requests',
         'coa_requests',
@@ -654,6 +655,14 @@ class ApprovalInboxController extends Controller
 
                 return [\App\Models\ClassRecord\IlaComplianceSummary::class, $record];
 
+            case 'submission_rating_reports':
+                $record = \App\Models\SubmissionRating\SubmissionRatingReport::find($id);
+                if (! $record) {
+                    abort(404);
+                }
+
+                return [\App\Models\SubmissionRating\SubmissionRatingReport::class, $record];
+
             case 'work_substitution_plans':
                 $record = \App\Models\WorkSubstitution\WorkSubstitutionPlan::find($id);
                 if (! $record) {
@@ -868,6 +877,14 @@ class ApprovalInboxController extends Controller
                 }
                 abort(403);
 
+            case 'submission_rating_reports':
+                // A finished item falls through so checkPending() answers 409 "already acted upon".
+                if (! $record->isOpen()
+                    || app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)->actingStage($record, $user) !== null) {
+                    break;
+                }
+                abort(403);
+
             case 'work_substitution_plans':
                 // A finished item falls through so checkPending() answers 409 "already acted upon".
                 if ($record->status !== \App\Models\WorkSubstitution\WorkSubstitutionPlan::STATUS_SUBMITTED
@@ -912,6 +929,7 @@ class ApprovalInboxController extends Controller
             'class_record_unlock_requests' => ClassRecordQuarterApproval::OPEN_STATUSES,
             'wat_reviews' => \App\Models\ClassRecord\WatReview::OPEN_STATUSES,
             'ila_compliance_summaries' => \App\Models\ClassRecord\IlaComplianceSummary::OPEN_STATUSES,
+            'submission_rating_reports' => \App\Models\SubmissionRating\SubmissionRatingReport::OPEN_STATUSES,
             'work_substitution_plans' => ['submitted'],
             'hr_document_requests' => ['pending_ocd_approval'],
             'coa_requests' => ['requested'],
@@ -1076,6 +1094,14 @@ class ApprovalInboxController extends Controller
                     ? 'Summary of ILA Compliance noted and signed.'
                     : 'Noted and forwarded to the Campus Director.');
 
+            case 'submission_rating_reports':
+                $acked = app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)
+                    ->approve($record, $user, $request->input('pin'));
+
+                return back()->with('success', $acked->status === \App\Models\SubmissionRating\SubmissionRatingReport::STATUS_ACKNOWLEDGED
+                    ? 'Submission Rating Report acknowledged and signed.'
+                    : 'Reviewed and forwarded to the CID Chief.');
+
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
                     ->approve($record, $user, $request->input('pin'));
@@ -1238,6 +1264,12 @@ class ApprovalInboxController extends Controller
                     ->returnReview($record, $user, (string) $request->input('reason'));
 
                 return back()->with('success', 'Returned to the ACIDAA.');
+
+            case 'submission_rating_reports':
+                app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)
+                    ->returnReview($record, $user, (string) $request->input('reason'));
+
+                return back()->with('success', 'Returned to the unit head.');
 
             case 'work_substitution_plans':
                 app(\App\Services\WorkSubstitution\WorkSubstitutionPlanService::class)
