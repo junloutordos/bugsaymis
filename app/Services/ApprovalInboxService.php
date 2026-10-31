@@ -442,6 +442,21 @@ class ApprovalInboxService
             $this->addTab($tabs, 'wat_reviews', 'Weekly Assessment Trackers', $watItems);
         }
 
+        // ── Submission Rating Reports: ACIDAA reviews, then the CID Chief acknowledges ──
+        if ($isAcidaa || $isCidChief) {
+            $srService = app(\App\Services\SubmissionRating\SubmissionRatingReportService::class);
+            $srStatuses = array_values(array_filter([
+                $isAcidaa ? \App\Models\SubmissionRating\SubmissionRatingReport::STATUS_AWAITING_ACIDAA : null,
+                $isCidChief ? \App\Models\SubmissionRating\SubmissionRatingReport::STATUS_AWAITING_CID : null,
+            ]));
+            $srItems = \App\Models\SubmissionRating\SubmissionRatingReport::whereIn('status', $srStatuses)
+                ->with(['academicUnit:id,name,code', 'documentType:id,name', 'preparedBy:id,name', 'acidaaBy:id,name'])
+                ->orderBy('prepared_at')->get()
+                ->filter(fn ($r) => $isAdmin || $srService->actingStage($r, $user) !== null)
+                ->map(fn ($r) => $this->normaliseSubmissionRatingReport($r))->values()->all();
+            $this->addTab($tabs, 'submission_rating_reports', 'Submission Rating Reports', $srItems);
+        }
+
         // ── Summary of ILA Compliance: CID Chief notes, then the Campus Director ──
         if ($isCidChief || $isOCD) {
             $ilaService = app(\App\Services\ClassRecord\IlaComplianceSummaryService::class);
@@ -1139,6 +1154,43 @@ class ApprovalInboxService
                     $isDirector ? ['label' => 'Noted by (CID Chief)', 'value' => $r->cidBy?->name ?? '—'] : null,
                     isset($totals['students']) ? ['label' => 'Scholars', 'value' => (string) $totals['students']] : null,
                     isset($totals['noncompliant']) ? ['label' => 'Noncompliant', 'value' => (string) $totals['noncompliant']] : null,
+                    $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
+                ])),
+            ]],
+        ];
+    }
+
+    private function normaliseSubmissionRatingReport(\App\Models\SubmissionRating\SubmissionRatingReport $r): array
+    {
+        $isCid = $r->status === \App\Models\SubmissionRating\SubmissionRatingReport::STATUS_AWAITING_CID;
+        $since = $isCid ? ($r->acidaa_at ?? $r->prepared_at) : $r->prepared_at;
+        $data = $r->snapshot ?? [];
+        $totals = $data['totals'] ?? [];
+        $unit = $r->academicUnit?->name ?? 'Unit';
+        $doc = $r->documentType?->name ?? 'Document';
+
+        return [
+            'id' => $r->id,
+            'type' => 'submission_rating_reports',
+            'reference_no' => "Submission Rating · {$unit}",
+            'requester_name' => $r->preparedBy?->name ?? '—',
+            'filed_at' => $since?->toISOString(),
+            'status' => $isCid ? 'Awaiting CID Chief' : 'Awaiting ACIDAA review',
+            'summary' => "{$unit} · {$doc} · Q{$r->quarter}",
+            'view_url' => route('submission-rating.pdf', $r->id),
+            'overdue' => $since !== null && $since->lt(now()->subDays(3)),
+            'sections' => [[
+                'title' => 'Submission Rating Report',
+                'fields' => array_values(array_filter([
+                    ['label' => 'Academic Unit', 'value' => $unit],
+                    ['label' => 'Document', 'value' => $doc],
+                    ['label' => 'Quarter', 'value' => "Q{$r->quarter}"],
+                    ['label' => 'Prepared by (Unit Head)', 'value' => $r->preparedBy?->name ?? '—'],
+                    ['label' => 'Signed at', 'value' => $r->prepared_at?->format('M d, Y h:i A') ?? '—'],
+                    $isCid ? ['label' => 'Reviewed by (ACIDAA)', 'value' => $r->acidaaBy?->name ?? 'Not routed through the ACIDAA'] : null,
+                    isset($totals['entries']) ? ['label' => 'Submissions rated', 'value' => (string) $totals['entries']] : null,
+                    isset($totals['avg_quality']) ? ['label' => 'Average Q / E / T', 'value' => ($totals['avg_quality'] ?? '—').' / '.($totals['avg_efficiency'] ?? '—').' / '.($totals['avg_timeliness'] ?? '—')] : null,
+                    $r->missing_acknowledged ? ['label' => 'No submission from', 'value' => $r->missing_acknowledged] : null,
                     $r->cycle > 1 ? ['label' => 'Review round', 'value' => (string) $r->cycle] : null,
                 ])),
             ]],
