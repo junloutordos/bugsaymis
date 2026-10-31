@@ -59,11 +59,15 @@ class MessengerialController extends Controller
         $requests = $query->latest()
             ->paginate(15)
             ->withQueryString()
-            ->through(function ($r) use ($canViewAll) {
+            ->through(function ($r) use ($canViewAll, $user) {
                 // Flag missing files so the UI can show re-upload button
                 $r->proof_missing = $canViewAll
                     && $r->proof_of_delivery
                     && ! Storage::disk('s3')->exists($r->proof_of_delivery);
+                // Received copy stays viewable to the requester/staff in every status (incl. Rated)
+                $r->can_view_proof = (bool) $r->proof_of_delivery
+                    && ! $r->proof_missing
+                    && $this->canAccessProof($user, $r);
                 return $r;
             });
 
@@ -673,14 +677,19 @@ class MessengerialController extends Controller
         return redirect()->route('messengerial.index')->with('success', 'Proof uploaded and request marked completed.');
     }
 
+    /** Requester (by user id or case-insensitive email) or messengerial staff; independent of request status. */
+    private function canAccessProof(User $user, MessengerialRequest $r): bool
+    {
+        $isOwner = ($r->user_id && $r->user_id === $user->id)
+            || ($r->email && $user->email && strcasecmp($r->email, $user->email) === 0);
+
+        return $isOwner
+            || $user->hasAnyPermission(['messengerial.manage', 'messengerial.dc-approve', 'messengerial.ocd-approve']);
+    }
+
     public function viewProof(Request $request, MessengerialRequest $messengerialRequest)
     {
-        $user = $request->user();
-        $isOwner   = $messengerialRequest->user_id === $user->id
-                  || $messengerialRequest->email   === $user->email;
-        $isStaff   = $user->hasAnyPermission(['messengerial.manage', 'messengerial.dc-approve', 'messengerial.ocd-approve']);
-
-        if (! $isOwner && ! $isStaff) {
+        if (! $this->canAccessProof($request->user(), $messengerialRequest)) {
             abort(403);
         }
 

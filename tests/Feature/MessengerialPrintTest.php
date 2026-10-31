@@ -80,6 +80,20 @@ class MessengerialPrintTest extends TestCase
         $this->actingAs($this->requester)->get(route('messengerial.proof', $r))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
+    public function test_index_flags_the_received_copy_viewable_for_a_rated_request_even_with_email_case_difference(): void
+    {
+        Storage::fake('s3');
+        Storage::disk('s3')->put('messengerial_proofs/p.pdf', '%PDF-1.4 proof');
+        $r = $this->request('Rated', ['proof_of_delivery' => 'messengerial_proofs/p.pdf', 'user_id' => null, 'email' => 'REQ@crc.pshs.edu.ph']);
+
+        $this->actingAs($this->requester)->get(route('messengerial.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('requests.data.0.can_view_proof', true));
+        $this->actingAs($this->requester)->get(route('messengerial.proof', $r))->assertOk();
+
+        $other = User::factory()->create();
+        $this->actingAs($other)->get(route('messengerial.proof', $r))->assertForbidden();
+    }
+
     public function test_an_unrelated_user_cannot_print_but_records_can(): void
     {
         $r = $this->request();
