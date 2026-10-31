@@ -10,6 +10,7 @@ use App\Models\EmployeeIPCRPlan;
 use App\Models\IPCRV2\IpcrV2CoreItem;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRV2\IpcrV2SupportItem;
+use App\Models\Office;
 use App\Models\User;
 use App\Services\GoogleDriveService;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
@@ -501,21 +502,32 @@ class AccomplishmentController extends Controller
     }
 
     /**
-     * Who may open a proof: the owner, the employee's SPMS supervisor chain, or someone with an IPCR review/monitor
-     * permission (HR, PMT, ACIDAA / CID Chief, admin).
+     * Who may open a proof: the owner, org-wide IPCR administrators and monitors (HR, PMT), or the people in the
+     * owner's own supervisor chain (immediate supervisor, division chief, office unit head). Holding an approve
+     * permission alone does not open another unit's proofs.
      */
     private function canViewProof(User $viewer, Accomplishment $a): bool
     {
         if ($viewer->id === $a->user_id || $viewer->isSuperAdmin()) {
             return true;
         }
-        if ($viewer->hasAnyPermission(['ipcr.approve', 'ipcr.monitor', 'ipcr.admin', 'ipcr.v2.approve', 'ipcr.v2.monitor'])) {
+        if ($viewer->hasAnyPermission(['ipcr.admin', 'ipcr.monitor', 'ipcr.v2.monitor'])) {
             return true;
         }
 
         $owner = $a->user;
+        if (! $owner) {
+            return false;
+        }
 
-        return $owner && $this->workflow->immediateSupervisorFor($owner)?->id === $viewer->id;
+        if ($this->workflow->immediateSupervisorFor($owner)?->id === $viewer->id) {
+            return true;
+        }
+        if ($owner->division_id && Division::where('id', $owner->division_id)->where('division_chief_id', $viewer->id)->exists()) {
+            return true;
+        }
+
+        return $owner->office_id && Office::where('id', $owner->office_id)->where('unit_head', $viewer->id)->exists();
     }
 
     private function deleteStoredFile(AccomplishmentPhoto $photo): void

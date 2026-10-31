@@ -10,6 +10,7 @@ use App\Models\IPCRRatingPeriod;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\Division;
 use App\Models\User;
 use App\Services\IPCRV2\IpcrV2WorkflowService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -138,6 +139,29 @@ class AccomplishmentIpcrTest extends TestCase
         $hr = $this->employee();
         $hr->roles()->attach($role->id);
         $this->actingAs($hr)->get(route('my-accomplishments.photos.file', $photo->id))->assertOk();
+    }
+
+    public function test_an_approver_outside_the_owners_chain_cannot_open_the_proof_but_the_chain_can(): void
+    {
+        Storage::fake('s3');
+        $me = $this->employee();
+        $a = $this->entry($me);
+        $this->upload($me, $a, 'image/png', 'png-bytes')->assertStatus(302);
+        $photo = AccomplishmentPhoto::firstOrFail();
+        $url = route('my-accomplishments.photos.file', $photo->id);
+
+        $perm = Permission::firstOrCreate(['name' => 'ipcr.v2.approve'], ['module' => 'IPCR', 'description' => 'x']);
+        $role = Role::create(['name' => 'Approver']);
+        $role->permissions()->attach($perm->id);
+        $approver = $this->employee();
+        $approver->roles()->attach($role->id);
+        $this->actingAs($approver)->get($url)->assertForbidden();
+
+        $chief = $this->employee();
+        $division = Division::create(['name' => 'Chain Division', 'division_chief_id' => $chief->id, 'status' => 'active']);
+        $me->forceFill(['division_id' => $division->id])->save();
+        $this->actingAs($chief)->get($url)->assertOk();
+        $this->actingAs($approver)->get($url)->assertForbidden();
     }
 
     public function test_pdf_proofs_are_accepted_and_oversize_or_bad_types_are_rejected(): void
