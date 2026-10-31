@@ -31,6 +31,10 @@ return [
         // IT job requests
         'it.requests.view',
         'it.requests.create',
+        // Submission Rating Report: members log their own documents and see their own ratings.
+        // Rating/signing is by identity (unit head / ACIDAA / CID Chief), never by this permission.
+        'submission-rating.view',
+        'submission-rating.submit',
     ],
 
     'role_priority' => [

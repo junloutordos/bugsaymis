@@ -62,6 +62,11 @@ class DivisionChiefIpcrV2Controller extends Controller
             'isMutable' => $record->isMutable(),
             'hasPin' => ! empty($request->user()->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($request->user()),
+            // Read-only Submission Rating evidence (SWR-2026-0009). Shown only to the employee's rater;
+            // it never fills in or changes a rating.
+            'submissionEvidence' => ($this->workflow->canManage($request->user(), $record) || $request->user()->isSuperAdmin())
+                ? app(\App\Services\SubmissionRating\SubmissionRatingReportService::class)->evidenceForIpcr($record)
+                : null,
         ]);
     }
 

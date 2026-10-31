@@ -8,6 +8,7 @@ import IpcrV2CoreItemsTable from "@/Components/IPCRV2/IpcrV2CoreItemsTable.vue"
 import IpcrV2SupportItemsTable from "@/Components/IPCRV2/IpcrV2SupportItemsTable.vue"
 import IpcrV2SummarySection from "@/Components/IPCRV2/IpcrV2SummarySection.vue"
 import IpcrV2StatusTimeline from "@/Components/IPCRV2/IpcrV2StatusTimeline.vue"
+import IpcrV2SubmissionEvidence from "@/Components/IPCRV2/IpcrV2SubmissionEvidence.vue"
 import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
 import { ipcrAdjectivalRating } from "@/Composables/ipcrAdjectivalRating"
 
@@ -16,6 +17,7 @@ const props = defineProps({
   strategicIndicators: Array,
   ocdUser: Object,
   summary: Object,
+  submissionEvidence: { type: Object, default: null },
 })
 </script>
 
@@ -60,6 +62,8 @@ const props = defineProps({
         </table>
       </div>
     </div>
+
+    <IpcrV2SubmissionEvidence :evidence="submissionEvidence" />
 
     <IpcrV2SummarySection
       :summary="summary"

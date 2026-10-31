@@ -52,6 +52,7 @@ return [
         'Class Record' => 'academic',
         'Weekly Assessment Tracker' => 'academic',
         'Summary of ILA Compliance' => 'academic',
+        'Submission Rating Report' => 'academic',
         'Work Substitution Plan' => 'academic',
         'Research Requirement' => 'academic',
         'Improvement Plan' => 'academic',
