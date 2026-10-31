@@ -31,7 +31,8 @@ class CommitteeExtrasControllerTest extends TestCase
     {
         $role = Role::create(['name' => 'TestRole_' . uniqid()]);
         $perm = Permission::firstOrCreate(['name' => 'faculty_loading.manage'], ['module' => 'FacultyLoading', 'description' => 'faculty_loading.manage']);
-        $role->permissions()->attach($perm->id);
+        $manage = Permission::firstOrCreate(['name' => 'committees.manage'], ['module' => 'Committees', 'description' => 'committees.manage']);
+        $role->permissions()->attach([$perm->id, $manage->id]);
         $admin = User::factory()->create(['email_verified_at' => now()]);
         $admin->roles()->attach($role->id);
 
@@ -63,9 +64,10 @@ class CommitteeExtrasControllerTest extends TestCase
 
         $this->actingAs($me)->get(route('pm-committees.my'))->assertInertia(fn ($page) => $page
             ->component('PerformanceManagement/Committees/MyCommittees')
-            ->has('assignments', 1)
-            ->where('assignments.0.committee_name', 'Grievance Committee')
-            ->where('assignments.0.is_chairperson', true)
+            ->has('current', 1)
+            ->where('current.0.name', 'Grievance Committee')
+            ->where('current.0.role', 'chairperson')
+            ->where('current.0.is_chair', true)
         );
     }
 

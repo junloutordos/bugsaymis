@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Mail\IssuanceReleasedMail;
+use App\Models\FacultyLoading\GradeLevel;
+use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\Issuance;
 use App\Models\IssuanceRecipient;
@@ -23,8 +25,37 @@ class IssuanceService
 {
     // ── Control number generation ─────────────────────────────────────────────
 
-    public function nextControlNumber(string $type, int $year, int $month): array
+    /**
+     * Next control number. OCD issuances: TYPE-YYYY-MM-NNN, one global series per type and year (committee-issued
+     * rows are excluded so they never consume OCD numbers). Committee issuances: CODE-TYPE-YYYY-MM-NNN, with their
+     * own series per committee, type and year. A committee-owned type is stored as "CODE.TYPE", so the code is not
+     * repeated in the number.
+     *
+     * @return array{0:string,1:int} [control number, series no]
+     */
+    public function nextControlNumber(string $type, int $year, int $month, ?\App\Models\Committee $committee = null): array
     {
+        $padding = DB::table('issuance_types')->where('code', $type)->value('series_padding') ?? 3;
+        $mm      = str_pad($month, 2, '0', STR_PAD_LEFT);
+
+        if ($committee) {
+            abort_if(empty($committee->issuance_code), 422, 'Set the committee issuance code before issuing.');
+
+            $max = DB::table('issuances')
+                ->where('issuer_committee_id', $committee->id)
+                ->where('type', $type)
+                ->where('year', $year)
+                ->lockForUpdate()
+                ->max('series_no') ?? 0;
+            $seriesNo = $max + 1;
+            $short    = str_contains($type, '.') ? substr($type, strpos($type, '.') + 1) : $type;
+
+            return [
+                strtoupper($committee->issuance_code . '-' . $short) . '-' . $year . '-' . $mm . '-' . str_pad($seriesNo, $padding, '0', STR_PAD_LEFT),
+                $seriesNo,
+            ];
+        }
+
         $offset = DB::table('issuance_series_settings')
             ->where('type_code', $type)
             ->where('year', $year)
@@ -33,18 +64,106 @@ class IssuanceService
         $max = DB::table('issuances')
             ->where('type', $type)
             ->where('year', $year)
+            ->whereNull('issuer_committee_id')
             ->lockForUpdate()
             ->max('series_no') ?? 0;
 
         $seriesNo = max($offset, $max) + 1;
 
-        $padding = DB::table('issuance_types')
-            ->where('code', $type)
-            ->value('series_padding') ?? 3;
+        return [strtoupper($type) . '-' . $year . '-' . $mm . '-' . str_pad($seriesNo, $padding, '0', STR_PAD_LEFT), $seriesNo];
+    }
 
-        $controlNumber = strtoupper($type) . '-' . $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT) . '-' . str_pad($seriesNo, $padding, '0', STR_PAD_LEFT);
+    /**
+     * The state change of releasing an issuance: hash, status, released_at and the recipient fan-out, in one
+     * transaction. Callers sign and dispatch ProcessIssuanceRelease afterwards. Shared by OCD and committee releases.
+     */
+    public function publish(Issuance $issuance, array $recipientData): void
+    {
+        DB::transaction(function () use ($issuance, $recipientData) {
+            $issuance->content_hash = $this->computeHash($issuance);
+            $issuance->status       = 'released';
+            $issuance->released_at  = now();
 
-        return [$controlNumber, $seriesNo];
+            if ($issuance->isSupplement()) {
+                $issuance->recipient_type = $issuance->parentIssuance->recipient_type;
+                $issuance->save();
+                $rows = $issuance->parentIssuance->recipients()->get(['user_id', 'office_id', 'student_id'])->map(fn ($recipient) => [
+                    'issuance_id' => $issuance->id,
+                    'user_id'     => $recipient->user_id,
+                    'office_id'   => $recipient->office_id,
+                    'student_id'  => $recipient->student_id,
+                    'created_at'  => now(),
+                    'updated_at'  => now(),
+                ])->all();
+                if ($rows) IssuanceRecipient::insert($rows);
+            } else {
+                $issuance->save();
+                $this->buildRecipients($issuance, $recipientData);
+            }
+            $issuance->recipients()->update(['notified_at' => now()]);
+        });
+    }
+
+    /** @return array{sections: \Illuminate\Support\Collection, gradeLevels: \Illuminate\Support\Collection, students: \Illuminate\Support\Collection} */
+    public function recipientTargetingOptions(): array
+    {
+        $currentSY = SchoolYear::where('is_current', true)->first();
+
+        $sections = $currentSY
+            ? Section::where('school_year_id', $currentSY->id)->where('is_active', true)
+                ->orderBy('levelid')->orderBy('sectionname')->get(['id', 'sectionname', 'levelid'])
+            : collect();
+
+        $gradeLevels = GradeLevel::orderBy('sort_order')->get(['grade', 'label']);
+
+        $students = $currentSY
+            ? StudentEnrollment::active()->forSchoolYear($currentSY->id)
+                ->with('student:id,lastname,firstname,middlename')
+                ->get()
+                ->map(fn ($e) => [
+                    'id'          => $e->student_id,
+                    'full_name'   => $e->student?->full_name,
+                    'grade_level' => $e->grade_level,
+                    'section_id'  => $e->section_id,
+                ])
+                ->filter(fn ($s) => $s['full_name'])
+                ->values()
+            : collect();
+
+        return compact('sections', 'gradeLevels', 'students');
+    }
+
+    public function assertHasRecipientSelection(array $data): void
+    {
+        $hasAny = ($data['all_staff'] ?? false) || ($data['all_students'] ?? false)
+            || ! empty($data['office_ids']) || ! empty($data['division_ids']) || ! empty($data['user_ids'])
+            || ! empty($data['section_ids']) || ! empty($data['grade_levels']) || ! empty($data['student_ids']);
+
+        if (! $hasAny) {
+            throw ValidationException::withMessages([
+                'recipients' => 'Select at least one recipient.',
+            ]);
+        }
+    }
+
+    public function recipientTargetingRules(): array
+    {
+        return [
+            'all_staff'      => 'nullable|boolean',
+            'office_ids'     => 'nullable|array',
+            'office_ids.*'   => 'exists:offices,id',
+            'division_ids'   => 'nullable|array',
+            'division_ids.*' => 'exists:divisions,id',
+            'user_ids'       => 'nullable|array',
+            'user_ids.*'     => 'exists:users,id',
+            'all_students'   => 'nullable|boolean',
+            'section_ids'    => 'nullable|array',
+            'section_ids.*'  => 'exists:sections,id',
+            'grade_levels'   => 'nullable|array',
+            'grade_levels.*' => 'exists:grade_levels,grade',
+            'student_ids'    => 'nullable|array',
+            'student_ids.*'  => 'exists:students,id',
+        ];
     }
 
     // ── Content hash (tamper detection) ──────────────────────────────────────
@@ -350,10 +469,27 @@ class IssuanceService
     private function generateContentPdf(Issuance $issuance): string
     {
         $sig     = $issuance->signature;
-        $sigUri  = $sig?->signer ? app(DigitalSignatureService::class)->getSignatureDataUri($sig->signer) : null;
+        $sigSvc  = app(DigitalSignatureService::class);
+        $approvalSig = $approvalUri = $approvalUser = $issuerLine = $committeeName = null;
+
+        if ($issuance->isCommitteeIssued()) {
+            // Committee issuance: the chair's signature (submit / direct release) is the issuer; OCD's 'approve'
+            // signature, when present, is shown as the approval.
+            $all         = \App\Models\DigitalSignature::where('signable_type', Issuance::class)
+                ->where('signable_id', $issuance->id)->orderBy('signed_at')->with('signer')->get();
+            $stageOf     = fn ($x) => $x->metadata['stage'] ?? null;
+            $sig         = $all->first(fn ($x) => in_array($stageOf($x), ['submit', 'release'], true)) ?? $sig;
+            $approvalSig = $all->first(fn ($x) => $stageOf($x) === 'approve');
+            $approvalUser = $approvalSig?->signer;
+            $approvalUri  = $approvalUser ? $sigSvc->getSignatureDataUri($approvalUser) : null;
+            $committeeName = $issuance->issuerCommittee?->name;
+            $issuerLine    = $committeeName ? 'Chairperson, ' . $committeeName : null;
+        }
+
+        $sigUri  = $sig?->signer ? $sigSvc->getSignatureDataUri($sig->signer) : null;
         $ocdUser = $sig?->signer ?? $issuance->creator;
 
-        $html = view('issuances.pdf', compact('issuance', 'sig', 'sigUri', 'ocdUser'))->render();
+        $html = view('issuances.pdf', compact('issuance', 'sig', 'sigUri', 'ocdUser', 'approvalSig', 'approvalUri', 'approvalUser', 'issuerLine', 'committeeName'))->render();
 
         $headerImg = public_path('images/report_header.jpeg');
         $footerImg = public_path('images/report_footer.jpeg');

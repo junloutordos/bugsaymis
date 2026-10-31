@@ -16,4 +16,13 @@ return [
      * alert command.
      */
     'vacancy_alert_enabled' => env('COMMITTEE_VACANCY_ALERTS_ENABLED', true),
+
+    /*
+     * Meeting Recorder integration for committee meetings (recording + transcription are billed per minute).
+     * Keep false until the budget/quotas are agreed; see App\Services\Committee\MeetingRecorderBridge.
+     */
+    'meeting_recorder_enabled' => (bool) env('COMMITTEE_MEETING_RECORDER_ENABLED', false),
+
+    // Send a reminder this many hours before a scheduled committee meeting.
+    'meeting_reminder_hours' => (int) env('COMMITTEE_MEETING_REMINDER_HOURS', 24),
 ];

@@ -43,6 +43,44 @@ class CommitteeIpcrRatingService
             ->get();
     }
 
+    /**
+     * Set-based version of resolveSupportItems() for list pages (My Committees, Show): 4 queries total instead of
+     * 4 per assignment. Returns a map of assignment id => Collection of IpcrV2SupportItem (with ipcr eager loaded).
+     *
+     * @param  \Illuminate\Support\Collection<int, FacultyCommitteeAssignment>  $assignments
+     * @return \Illuminate\Support\Collection<int, Collection>
+     */
+    public function resolveSupportItemsBatch(Collection $assignments): Collection
+    {
+        $empty = $assignments->mapWithKeys(fn ($a) => [$a->id => collect()]);
+        $period = IPCRRatingPeriod::current()->first();
+        if (! $period || $assignments->isEmpty()) {
+            return $empty;
+        }
+
+        $recordByUser = IpcrV2Record::whereIn('user_id', $assignments->pluck('user_id')->unique())
+            ->where('rating_period_id', $period->id)->get()->keyBy('user_id');
+        $functionByKey = EmployeeFunction::whereIn('sync_source_key', $assignments->map(fn ($a) => 'committee_assignment:' . $a->id))
+            ->get()->keyBy('sync_source_key');
+        if ($recordByUser->isEmpty() || $functionByKey->isEmpty()) {
+            return $empty;
+        }
+
+        $items = IpcrV2SupportItem::with('ipcr')
+            ->whereIn('ipcr_v2_id', $recordByUser->pluck('id'))
+            ->whereIn('employee_function_id', $functionByKey->pluck('id'))
+            ->get();
+
+        return $assignments->mapWithKeys(function ($a) use ($recordByUser, $functionByKey, $items) {
+            $record   = $recordByUser->get($a->user_id);
+            $function = $functionByKey->get('committee_assignment:' . $a->id);
+
+            return [$a->id => ($record && $function)
+                ? $items->where('ipcr_v2_id', $record->id)->where('employee_function_id', $function->id)->values()
+                : collect()];
+        });
+    }
+
     public function isCommitteeSourced(IpcrV2SupportItem $item): bool
     {
         $sourceKey = $item->employeeFunction?->sync_source_key;

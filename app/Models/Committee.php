@@ -13,7 +13,7 @@ class Committee extends Model
         'name', 'head_id', 'description', 'parent_committee_id', 'fiscal_year',
         'scope_type', 'school_year_id', 'season_starts_at', 'season_ends_at',
         'revoked_at', 'revoked_by', 'revocation_reason', 'amended_from_committee_id',
-        'so_number', 'issuance_id', 'max_members',
+        'so_number', 'issuance_id', 'issuance_code', 'max_members',
         'chairperson_load_units', 'member_load_units', 'default_submission_frequency',
     ];
 
@@ -54,7 +54,7 @@ class Committee extends Model
 
     public function members()
     {
-        return $this->belongsToMany(User::class, 'committee_user')->withPivot(['task', 'role', 'load_units_override']);
+        return $this->belongsToMany(User::class, 'committee_user')->withPivot(['task', 'role', 'load_units_override', 'term_starts_at', 'term_ends_at']);
     }
 
     public function workDistributionPlans()
@@ -75,6 +75,28 @@ class Committee extends Model
     public function tasks()
     {
         return $this->hasMany(CommitteeTask::class);
+    }
+
+    public function meetings()
+    {
+        return $this->hasMany(CommitteeMeeting::class);
+    }
+
+    public function documents()
+    {
+        return $this->hasMany(CommitteeDocument::class);
+    }
+
+    /** Issuances this committee has issued (distinct from issuance(), the order that created the committee). */
+    public function issuedIssuances()
+    {
+        return $this->hasMany(Issuance::class, 'issuer_committee_id');
+    }
+
+    /** Issuance types owned by this committee. */
+    public function issuanceTypes()
+    {
+        return $this->hasMany(IssuanceType::class, 'committee_id');
     }
 
     public function schoolYear()

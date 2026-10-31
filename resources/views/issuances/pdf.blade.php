@@ -51,6 +51,7 @@ body { font-family:Arial, sans-serif; font-size:10pt; color:#1e293b; line-height
 
 {{-- Issuance type header --}}
 <div class="issuance-header">
+  @if(!empty($committeeName))<div class="subject-line" style="text-transform:uppercase;letter-spacing:.5px;color:#475569;">{{ $committeeName }}</div>@endif
   <div class="issuance-type">{{ $issuance->isSupplement() ? $issuance->document_kind_label : $issuance->type_label }}</div>
   <div class="control-no">
     {{ $issuance->isSupplement() ? $issuance->display_number : 'No. '.$issuance->series_no.', S. '.$issuance->year }}
@@ -74,15 +75,28 @@ body { font-family:Arial, sans-serif; font-size:10pt; color:#1e293b; line-height
     @include('partials.signature.block', [
         'image'    => $sigUri,
         'name'     => $ocdUser?->name ?? 'Campus Director',
-        'position' => $ocdUser?->position ?? 'Campus Director, PSHS-CRC',
+        'position' => $issuerLine ?? $ocdUser?->position ?? 'Campus Director, PSHS-CRC',
         'signedAt' => $sig->signed_at,
     ])
   @else
     <div style="height:50px;"></div>
     <div class="sig-name">{{ $ocdUser?->name ?? 'Campus Director' }}</div>
-    <div class="sig-pos">{{ $ocdUser?->position ?? 'Campus Director, PSHS-CRC' }}</div>
+    <div class="sig-pos">{{ $issuerLine ?? $ocdUser?->position ?? 'Campus Director, PSHS-CRC' }}</div>
   @endif
 </div>
+
+@if(!empty($approvalSig))
+<div class="sig-block" style="margin-top:22px;">
+  <div class="signed-by">Approved:</div>
+  @if(empty($approvalUri))<div style="height:50px;"></div>@endif
+  @include('partials.signature.block', [
+      'image'    => $approvalUri,
+      'name'     => $approvalUser?->name ?? 'Campus Director',
+      'position' => $approvalUser?->position ?? 'Campus Director, PSHS-CRC',
+      'signedAt' => $approvalSig->signed_at,
+  ])
+</div>
+@endif
 
 </body>
 </html>

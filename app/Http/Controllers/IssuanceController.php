@@ -17,6 +17,7 @@ use App\Models\IssuanceType;
 use App\Models\Office;
 use App\Models\Registrar\StudentEnrollment;
 use App\Models\User;
+use App\Services\Committee\CommitteeAccess;
 use App\Services\DigitalSignatureService;
 use App\Services\IssuanceService;
 use App\Services\NotificationService;
@@ -37,6 +38,7 @@ class IssuanceController extends Controller
     public function __construct(
         private IssuanceService        $svc,
         private DigitalSignatureService $sigService,
+        private CommitteeAccess        $committeeAccess,
     ) {}
 
     // ── Index ─────────────────────────────────────────────────────────────────
@@ -47,8 +49,10 @@ class IssuanceController extends Controller
         $isAdmin = $user->hasPermission('issuances.manage');
         $search  = trim($request->input('search', ''));
 
+        $myCommitteeIds = $isAdmin ? [] : $this->committeeAccess->issuingCommitteeIds($user);
+
         $query = Issuance::whereNull('parent_issuance_id')
-            ->with(['creator:id,name,position'])
+            ->with(['creator:id,name,position', 'issuerCommittee:id,name,issuance_code'])
             ->withCount([
                 'recipients',
                 'supplements',
@@ -56,9 +60,17 @@ class IssuanceController extends Controller
             ]);
 
         if (! $isAdmin) {
-            // Staff: only see released issuances addressed to them
-            $query->where('status', 'released')
-                ->whereHas('recipients', fn($q) => $q->where('user_id', $user->id));
+            // Staff: released issuances addressed to them, plus every issuance of the committees they draft for.
+            $query->where(function ($q) use ($user, $myCommitteeIds) {
+                $q->where(fn ($r) => $r->where('status', 'released')
+                    ->whereHas('recipients', fn ($x) => $x->where('user_id', $user->id)));
+                if ($myCommitteeIds) {
+                    $q->orWhereIn('issuer_committee_id', $myCommitteeIds);
+                }
+            });
+        } else {
+            // OCD: committee drafts stay with the committee until submitted (returned ones are drafts again).
+            $query->where(fn ($q) => $q->whereNull('issuer_committee_id')->orWhere('status', '<>', 'draft'));
         }
 
         if ($search !== '') {
@@ -90,6 +102,8 @@ class IssuanceController extends Controller
             'released_at'      => $i->released_at?->toISOString(),
             'created_at'       => $i->created_at?->toISOString(),
             'creator'          => $i->creator?->only('id', 'name', 'position'),
+            'committee'        => $i->issuerCommittee ? ['id' => $i->issuerCommittee->id, 'name' => $i->issuerCommittee->name] : null,
+            'return_reason'    => $i->return_reason,
             'my_acknowledged_at' => $isAdmin ? null : $i->recipients
                 ->where('user_id', $user->id)->first()?->acknowledged_at?->toISOString(),
         ]);
@@ -99,6 +113,7 @@ class IssuanceController extends Controller
             'isAdmin'    => $isAdmin,
             'typeLabels' => Issuance::typeLabels(),
             'filters'    => ['search' => $search],
+            'myCommittees' => $myCommitteeIds ? \App\Models\Committee::whereIn('id', $myCommitteeIds)->orderBy('name')->get(['id', 'name']) : [],
         ]);
     }
 
@@ -107,30 +122,7 @@ class IssuanceController extends Controller
     /** @return array{sections: \Illuminate\Support\Collection, gradeLevels: \Illuminate\Support\Collection, students: \Illuminate\Support\Collection} */
     private function recipientTargetingOptions(): array
     {
-        $currentSY = SchoolYear::where('is_current', true)->first();
-
-        $sections = $currentSY
-            ? Section::where('school_year_id', $currentSY->id)->where('is_active', true)
-                ->orderBy('levelid')->orderBy('sectionname')->get(['id', 'sectionname', 'levelid'])
-            : collect();
-
-        $gradeLevels = GradeLevel::orderBy('sort_order')->get(['grade', 'label']);
-
-        $students = $currentSY
-            ? StudentEnrollment::active()->forSchoolYear($currentSY->id)
-                ->with('student:id,lastname,firstname,middlename')
-                ->get()
-                ->map(fn ($e) => [
-                    'id'          => $e->student_id,
-                    'full_name'   => $e->student?->full_name,
-                    'grade_level' => $e->grade_level,
-                    'section_id'  => $e->section_id,
-                ])
-                ->filter(fn ($s) => $s['full_name'])
-                ->values()
-            : collect();
-
-        return compact('sections', 'gradeLevels', 'students');
+        return $this->svc->recipientTargetingOptions();
     }
 
     public function create()
@@ -313,29 +305,7 @@ class IssuanceController extends Controller
     {
         $this->assertSigningPin($request, $data);
 
-        DB::transaction(function () use ($issuance, $data) {
-            $issuance->content_hash = $this->svc->computeHash($issuance);
-            $issuance->status       = 'released';
-            $issuance->released_at  = now();
-
-            if ($issuance->isSupplement()) {
-                $issuance->recipient_type = $issuance->parentIssuance->recipient_type;
-                $issuance->save();
-                $rows = $issuance->parentIssuance->recipients()->get(['user_id', 'office_id', 'student_id'])->map(fn ($recipient) => [
-                    'issuance_id' => $issuance->id,
-                    'user_id' => $recipient->user_id,
-                    'office_id' => $recipient->office_id,
-                    'student_id' => $recipient->student_id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ])->all();
-                if ($rows) IssuanceRecipient::insert($rows);
-            } else {
-                $issuance->save();
-                $this->svc->buildRecipients($issuance, $data);
-            }
-            $issuance->recipients()->update(['notified_at' => now()]);
-        });
+        $this->svc->publish($issuance, $data);
 
         AuditLogger::log([
             'action' => $issuance->isSupplement() ? 'issuance_supplement_released' : 'issuance_released',
@@ -392,35 +362,12 @@ class IssuanceController extends Controller
 
     private function assertHasRecipientSelection(array $data): void
     {
-        $hasAny = ($data['all_staff'] ?? false) || ($data['all_students'] ?? false)
-            || ! empty($data['office_ids']) || ! empty($data['division_ids']) || ! empty($data['user_ids'])
-            || ! empty($data['section_ids']) || ! empty($data['grade_levels']) || ! empty($data['student_ids']);
-
-        if (! $hasAny) {
-            throw ValidationException::withMessages([
-                'recipients' => 'Select at least one recipient.',
-            ]);
-        }
+        $this->svc->assertHasRecipientSelection($data);
     }
 
     private function recipientTargetingRules(): array
     {
-        return [
-            'all_staff'      => 'nullable|boolean',
-            'office_ids'     => 'nullable|array',
-            'office_ids.*'   => 'exists:offices,id',
-            'division_ids'   => 'nullable|array',
-            'division_ids.*' => 'exists:divisions,id',
-            'user_ids'       => 'nullable|array',
-            'user_ids.*'     => 'exists:users,id',
-            'all_students'   => 'nullable|boolean',
-            'section_ids'    => 'nullable|array',
-            'section_ids.*'  => 'exists:sections,id',
-            'grade_levels'   => 'nullable|array',
-            'grade_levels.*' => 'exists:grade_levels,grade',
-            'student_ids'    => 'nullable|array',
-            'student_ids.*'  => 'exists:students,id',
-        ];
+        return $this->svc->recipientTargetingRules();
     }
 
     // ── Show ──────────────────────────────────────────────────────────────────
@@ -430,14 +377,16 @@ class IssuanceController extends Controller
         $user    = $request->user();
         $isAdmin = $user->hasPermission('issuances.manage');
 
-        // Staff can only view released issuances addressed to them
-        if (! $isAdmin) {
+        // Staff can only view released issuances addressed to them (or their own committee's issuances)
+        $committee    = $issuance->issuer_committee_id ? \App\Models\Committee::find($issuance->issuer_committee_id) : null;
+        $isIssuerSide = $committee && $this->committeeAccess->canDraftIssuance($user, $committee);
+        if (! $isAdmin && ! $isIssuerSide) {
             $isRecipient = $issuance->recipients()->where('user_id', $user->id)->exists();
             abort_if(! $isRecipient || $issuance->status !== 'released', 403);
         }
 
         $issuance->load([
-            'creator:id,name,position', 'signature.signer:id,name,position,electronic_signature',
+            'creator:id,name,position', 'submitter:id,name,position', 'signature.signer:id,name,position,electronic_signature',
             'parentIssuance:id,control_number,title,status,archived_at',
         ]);
 
@@ -474,7 +423,16 @@ class IssuanceController extends Controller
                 'is_me'           => $r->user_id === $user->id,
             ]);
 
-        $sig    = $issuance->signature;
+        $sig         = $issuance->signature;
+        $approvalSig = null;
+        if ($committee) {
+            // Committee issuance: the chair's signature is the issuer's; OCD's countersignature is the approval.
+            $all         = \App\Models\DigitalSignature::where('signable_type', Issuance::class)->where('signable_id', $issuance->id)
+                ->with('signer:id,name,position,electronic_signature')->orderBy('signed_at')->get();
+            $stageOf     = fn ($x) => $x->metadata['stage'] ?? null;
+            $sig         = $all->first(fn ($x) => in_array($stageOf($x), ['submit', 'release'], true)) ?? $sig;
+            $approvalSig = $all->first(fn ($x) => $stageOf($x) === 'approve');
+        }
         $sigUri = $sig?->signer ? $this->sigService->getSignatureDataUri($sig->signer) : null;
         $qrSvg  = $issuance->isReleased() ? $this->svc->generateQrSvg($issuance) : null;
 
@@ -526,6 +484,21 @@ class IssuanceController extends Controller
                     'sig_uri'   => $sigUri,
                 ] : null,
             ],
+            'committeeIssuance' => $committee ? [
+                'committee'     => ['id' => $committee->id, 'name' => $committee->name],
+                'approval_mode' => $issuance->approval_mode,
+                'submitted_by'  => $issuance->submitter?->only('id', 'name', 'position'),
+                'submitted_at'  => $issuance->submitted_at?->toISOString(),
+                'approved_by'   => $approvalSig?->signer?->only('id', 'name', 'position'),
+                'approved_at'   => $approvalSig?->signed_at?->toISOString(),
+                'return_reason' => $issuance->return_reason,
+                'returned_at'   => $issuance->returned_at?->toISOString(),
+                'pending_summary' => $issuance->isPendingApproval() || $issuance->isEditable()
+                    ? $this->svc->summarizeSelectedTypes($issuance->pending_recipients ?? []) : null,
+                'can_edit'      => $isIssuerSide && $issuance->isEditable(),
+                'can_sign'      => $isIssuerSide && $issuance->isEditable() && $this->committeeAccess->canSignIssuance($user, $committee),
+                'can_approve'   => $isAdmin && $issuance->isPendingApproval(),
+            ] : null,
             'recipients'  => $recipients,
             'supplements' => $supplements,
             'isAdmin'     => $isAdmin,
@@ -561,6 +534,73 @@ class IssuanceController extends Controller
         $this->doRelease($request, $issuance, $validated);
 
         return back()->with('success', "{$issuance->display_number} released to recipients.");
+    }
+
+    // ── Committee issuances awaiting OCD ──────────────────────────────────────
+
+    /** OCD approves a committee issuance: countersigns, then releases it to the recipients the committee chose. */
+    public function approve(Request $request, Issuance $issuance)
+    {
+        abort_if(! $request->user()->hasPermission('issuances.manage'), 403);
+        abort_if(! $issuance->isCommitteeIssued() || ! $issuance->isPendingApproval(), 422, 'This issuance is not waiting for approval.');
+        $request->validate(['pin' => 'nullable|string']);
+        $this->assertSigningPin($request, $request->all());
+
+        $targeting = $issuance->pending_recipients ?? [];
+        $this->svc->assertHasRecipientSelection($targeting);
+
+        $issuance->forceFill(['approved_at' => now(), 'approved_by' => $request->user()->id])->save();
+        $this->svc->publish($issuance, $targeting);
+        $issuance->update(['pending_recipients' => null]);
+
+        AuditLogger::log([
+            'action' => 'committee_issuance_approved', 'auditable_type' => Issuance::class, 'auditable_id' => $issuance->id,
+            'new_values' => ['status' => 'released', 'committee_id' => $issuance->issuer_committee_id],
+        ]);
+
+        try {
+            $this->performSign($request, Issuance::class, $issuance->id, 'approve', "{$issuance->type_label}: {$issuance->title}", $issuance->content_hash);
+        } catch (\Throwable $e) {
+            logger()->error('Issuance approval sign failed', ['id' => $issuance->id, 'error' => $e->getMessage()]);
+        }
+
+        try {
+            ProcessIssuanceRelease::dispatch($issuance->id);
+        } catch (\Throwable $e) {
+            logger()->error('Issuance release job dispatch FAILED', ['issuance_id' => $issuance->id, 'error' => $e->getMessage()]);
+        }
+
+        $this->notifyIssuerSide($issuance, 'Approved by OCD and released');
+
+        return back()->with('success', "{$issuance->display_number} approved and released.");
+    }
+
+    /** OCD returns a committee issuance with a reason; it becomes an editable draft again for the committee. */
+    public function returnToCommittee(Request $request, Issuance $issuance)
+    {
+        abort_if(! $request->user()->hasPermission('issuances.manage'), 403);
+        abort_if(! $issuance->isCommitteeIssued() || ! $issuance->isPendingApproval(), 422, 'This issuance is not waiting for approval.');
+        $data = $request->validate(['reason' => 'required|string|max:1000']);
+
+        $issuance->update(['status' => 'draft', 'returned_at' => now(), 'return_reason' => $data['reason'], 'content_hash' => null]);
+
+        AuditLogger::log([
+            'action' => 'committee_issuance_returned', 'auditable_type' => Issuance::class, 'auditable_id' => $issuance->id,
+            'new_values' => ['reason' => $data['reason']],
+        ]);
+
+        $this->notifyIssuerSide($issuance, 'Returned by OCD for revision', $data['reason']);
+
+        return back()->with('success', "{$issuance->control_number} returned to the committee.");
+    }
+
+    private function notifyIssuerSide(Issuance $issuance, string $status, ?string $remarks = null): void
+    {
+        User::whereIn('id', array_filter([$issuance->submitted_by, $issuance->created_by]))->get()->unique('id')->each(function (User $u) use ($issuance, $status, $remarks) {
+            try {
+                NotificationService::notifyUser($u, 'Committee Issuance', $issuance->control_number, $status, route('issuances.show', $issuance->id), $remarks);
+            } catch (\Throwable) {}
+        });
     }
 
     public function archive(Request $request, Issuance $issuance)
@@ -652,6 +692,7 @@ class IssuanceController extends Controller
             $isRecipient = $issuance->recipients()->where('user_id', $user->id)->exists();
             abort_if(! $isRecipient || $issuance->status !== 'released', 403);
         }
+        abort_if($issuance->isCommitteeIssued() && ! $issuance->isReleased() && ! $isAdmin, 404);
 
         // Regenerate on demand if not on S3 yet
         $pdfPath = 'issuances/' . $issuance->control_number . '.pdf';
@@ -671,8 +712,10 @@ class IssuanceController extends Controller
         $isAdmin = $user->hasPermission('issuances.manage');
 
         if (! $isAdmin) {
-            $isRecipient = $issuance->recipients()->where('user_id', $user->id)->exists();
-            abort_if(! $isRecipient || $issuance->status !== 'released', 403);
+            $committee    = $issuance->issuer_committee_id ? \App\Models\Committee::find($issuance->issuer_committee_id) : null;
+            $isIssuerSide = $committee && $this->committeeAccess->canDraftIssuance($user, $committee);
+            $isRecipient  = $issuance->recipients()->where('user_id', $user->id)->exists();
+            abort_if(! $isIssuerSide && (! $isRecipient || $issuance->status !== 'released'), 403);
         }
 
         abort_if(! $issuance->attachment_path, 404);

@@ -348,6 +348,11 @@ class PermissionsSeeder extends Seeder
             ['module' => 'Issuances', 'name' => 'issuances.view',   'description' => 'View issuances addressed to the user or their office'],
             ['module' => 'Issuances', 'name' => 'issuances.manage', 'description' => 'Create, sign, release, and manage official issuances (OCD)'],
 
+            // ── Committees ────────────────────────────────────────────────────
+            ['module' => 'Committees', 'name' => 'committees.my',     'description' => 'View own committee seats (self-service baseline for every active employee)'],
+            ['module' => 'Committees', 'name' => 'committees.view',   'description' => 'View the full committee catalog, not just own committees'],
+            ['module' => 'Committees', 'name' => 'committees.manage', 'description' => 'Create, amend, revoke, carry over and delete committees'],
+
             // ── Knowledge Management (OED Issuances) ─────────────────────────
             ['module' => 'Knowledge Management', 'name' => 'km.view',   'description' => 'View and download OED issuances knowledge base'],
             ['module' => 'Knowledge Management', 'name' => 'km.manage', 'description' => 'Upload, edit, and manage OED issuances in the knowledge base'],

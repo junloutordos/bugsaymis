@@ -499,6 +499,11 @@ class RolePermissionSeeder extends Seeder
             $assign($r, ['org.view']);
         }
 
+        // ── Committees ────────────────────────────────────────────────────────
+        foreach (['DivisionChief', 'OCD', 'HR'] as $roleName) {
+            $assign($roleName, ['committees.view', 'committees.manage']);
+        }
+
         // ── Issuances (Special Orders, Memorandums, Travel Orders, etc.) ──────
         // OCD + Administrator can create, sign, and release
         $assign('OCD', ['issuances.view', 'issuances.manage']);

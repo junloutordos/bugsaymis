@@ -13,6 +13,7 @@ class Issuance extends Model
         'title', 'content', 'content_text', 'attachment_path', 'attachment_filename', 'attachment_mime',
         'recipient_type', 'status', 'content_hash', 'qr_token', 'released_at', 'created_by',
         'archived_at', 'archived_by', 'archive_reason',
+        'issuer_committee_id', 'approval_mode', 'pending_recipients', 'submitted_at', 'submitted_by', 'approved_at', 'approved_by', 'returned_at', 'return_reason',
     ];
 
     protected $casts = [
@@ -22,6 +23,10 @@ class Issuance extends Model
         'month'       => 'integer',
         'supplement_no' => 'integer',
         'archived_at' => 'datetime',
+        'pending_recipients' => 'array',
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'returned_at' => 'datetime',
     ];
 
     public static function typeLabels(): array
@@ -76,7 +81,7 @@ class Issuance extends Model
 
     public function getTypeLabelAttribute(): string
     {
-        return static::typeLabels()[$this->type] ?? $this->type;
+        return static::typeLabels()[$this->type] ?? (IssuanceType::allLabels()[$this->type] ?? $this->type);
     }
 
     public static function supplementKindLabels(): array
@@ -112,6 +117,31 @@ class Issuance extends Model
     public function isEditable(): bool
     {
         return $this->status === 'draft';
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->status === 'pending_approval';
+    }
+
+    public function isCommitteeIssued(): bool
+    {
+        return $this->issuer_committee_id !== null;
+    }
+
+    public function issuerCommittee()
+    {
+        return $this->belongsTo(Committee::class, 'issuer_committee_id');
+    }
+
+    public function submitter()
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     public function isReleased(): bool
