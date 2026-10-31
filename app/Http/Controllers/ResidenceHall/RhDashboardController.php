@@ -74,7 +74,24 @@ class RhDashboardController extends Controller
             ];
         }
 
+        $nightly = null;
+        if ($user->isSuperAdmin() || $user->hasAnyPermission([
+            'rh.nightly.submit', 'rh.nightly.view', 'rh.nightly.correct', 'rh.nightly.review', 'rh.nightly.export',
+        ])) {
+            $svc     = app(\App\Services\ResidenceHall\NightlyMonitoringService::class);
+            $night   = $svc->defaultNight();
+            $reviews = \App\Models\ResidenceHall\RhNightlyReview::with('records:id,rh_nightly_review_id,form_type')
+                ->where('night_date', $night)->whereIn('residence_hall', $svc->halls($user))->get();
+            $nightly = [
+                'night'          => $night,
+                'forms_done'     => $reviews->sum(fn ($r) => $r->records->count()),
+                'forms_expected' => count($svc->halls($user)) * 3,
+                'to_confirm'     => ($user->isSuperAdmin() || $user->hasPermission('rh.nightly.review')) ? $svc->pendingReviewCount($user) : null,
+            ];
+        }
+
         return Inertia::render('ResidenceHall/Dashboard', [
+            'nightly'            => $nightly,
             'clinicReferrals'    => $clinicReferrals,
             'stats'              => array_values($stats),
             'recentApplications' => $recentApplications,

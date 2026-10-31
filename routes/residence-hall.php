@@ -7,6 +7,7 @@ use App\Http\Controllers\ResidenceHall\RhDashboardController;
 use App\Http\Controllers\ResidenceHall\RhFeeController;
 use App\Http\Controllers\ResidenceHall\RhHousekeepingController;
 use App\Http\Controllers\ResidenceHall\RhIncidentController;
+use App\Http\Controllers\ResidenceHall\RhNightlyMonitoringController;
 use App\Http\Controllers\ResidenceHall\RhInternController;
 use App\Http\Controllers\ResidenceHall\RhLeavePassController;
 use App\Http\Controllers\ResidenceHall\RhRoomController;
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\Route;
 |   rh.fees.manage             — fee ledger and payment recording
 |   rh.reports.view            — monthly reports
 |   rh.clinic-referrals.*      — submit / view-own / view-all / acknowledge / concur / export / manage (SWR-2026-0017)
+|   rh.nightly.*               — submit / view / correct / review / export (SWR-2026-0016)
 |
 */
 
@@ -187,6 +189,49 @@ Route::middleware(['web', 'auth', 'verified'])
             Route::middleware('permission:rh.clinic-referrals.concur')
                 ->post('/{id}/concur', [RhClinicReferralController::class, 'concur'])
                 ->whereNumber('id')->name('concur');
+        });
+
+        // ── Dorm Nightly Monitoring (SWR-2026-0016) ───────────────────────────
+        // Hall scoping (own `rh_hall`, or both) is enforced in NightlyMonitoringService; the permission
+        // middleware only decides who may open the module at all.
+        Route::prefix('nightly')->name('nightly.')->group(function () {
+            $any = 'permission:rh.nightly.submit|rh.nightly.view|rh.nightly.correct|rh.nightly.review|rh.nightly.export';
+            $date = '[0-9]{4}-[0-9]{2}-[0-9]{2}';
+            $type = 'headcount|study_time|lights_off';
+
+            Route::middleware($any)->group(function () use ($date) {
+                Route::get('/', [RhNightlyMonitoringController::class, 'index'])->name('index');
+                Route::get('/night/{date}/{hall}', [RhNightlyMonitoringController::class, 'show'])
+                    ->where(['date' => $date, 'hall' => 'BRH|GRH'])->name('show');
+                Route::get('/records/{id}/photo/{index}', [RhNightlyMonitoringController::class, 'photo'])
+                    ->whereNumber('id')->whereNumber('index')->name('photo');
+            });
+
+            Route::middleware('permission:rh.nightly.submit')->group(function () use ($type) {
+                Route::get('/form/{type}', [RhNightlyMonitoringController::class, 'create'])->where('type', $type)->name('create');
+                Route::post('/form/{type}', [RhNightlyMonitoringController::class, 'store'])->where('type', $type)
+                    ->middleware('throttle:20,1')->name('store');
+            });
+
+            Route::middleware('permission:rh.nightly.submit|rh.nightly.correct')->group(function () {
+                Route::get('/records/{id}/edit', [RhNightlyMonitoringController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('/records/{id}', [RhNightlyMonitoringController::class, 'update'])->whereNumber('id')
+                    ->middleware('throttle:20,1')->name('update');
+            });
+
+            Route::middleware('permission:rh.nightly.submit|rh.nightly.correct|rh.nightly.review')
+                ->post('/night/{date}/{hall}/addendum', [RhNightlyMonitoringController::class, 'addendum'])
+                ->where(['date' => $date, 'hall' => 'BRH|GRH'])->name('addendum');
+
+            Route::middleware('permission:rh.nightly.review')
+                ->post('/night/{date}/{hall}/confirm', [RhNightlyMonitoringController::class, 'confirm'])
+                ->where(['date' => $date, 'hall' => 'BRH|GRH'])->name('confirm');
+
+            Route::middleware('permission:rh.nightly.export')->group(function () use ($date) {
+                Route::get('/register', [RhNightlyMonitoringController::class, 'register'])->name('register');
+                Route::get('/night/{date}/{hall}/pdf', [RhNightlyMonitoringController::class, 'pdf'])
+                    ->where(['date' => $date, 'hall' => 'BRH|GRH'])->name('pdf');
+            });
         });
 
         // ── Student search (shared across RH controllers) ─────────────────────

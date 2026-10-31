@@ -40,6 +40,9 @@ Schedule::command('class-records:send-character-rating-reminders')->dailyAt('06:
 // ── Residence Hall: 8:00 AM clinic referral notice to the Clinic Nurse (+ next-day reminder, day-3 escalation to the Dormitory Manager) ──
 Schedule::command('rh:send-clinic-referral-notices')->dailyAt('08:00')->withoutOverlapping();
 
+// ── Residence Hall: 8:00 AM notice to the SSD Chief about last night's Headcount, Study Time and Lights Off (SWR-2026-0016) ──
+Schedule::command('rh:send-nightly-summary')->dailyAt('08:00')->withoutOverlapping();
+
 // ── Weekly Assessment Tracker review reminders (bell + email): coordinators (Thursday 5PM review deadline), ACIDAA (Friday 12NN),
 //    teachers with requested revisions, ACIDAA/CID Chief waiting signatures. Weekdays 07:00, plus last calls
 //    Thursday 16:00 (coordinators) and Friday 11:00 (ACIDAA) — one hour before each deadline. ─────────────────────────────────────────────────────────
