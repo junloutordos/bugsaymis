@@ -57,5 +57,6 @@ return [
         'Research Requirement' => 'academic',
         'Improvement Plan' => 'academic',
         'Improvement Plan Reminder' => 'reminders',
+        'Clinic Referral Reminder' => 'reminders',
     ],
 ];

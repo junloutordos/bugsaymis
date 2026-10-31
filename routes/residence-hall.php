@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ResidenceHall\RhApplicationController;
+use App\Http\Controllers\ResidenceHall\RhClinicReferralController;
 use App\Http\Controllers\ResidenceHall\RhApplianceController;
 use App\Http\Controllers\ResidenceHall\RhDashboardController;
 use App\Http\Controllers\ResidenceHall\RhFeeController;
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\Route;
 |   rh.incidents.manage        — log and resolve incidents
 |   rh.fees.manage             — fee ledger and payment recording
 |   rh.reports.view            — monthly reports
+|   rh.clinic-referrals.*      — submit / view-own / view-all / acknowledge / concur / export / manage (SWR-2026-0017)
 |
 */
 
@@ -140,6 +142,51 @@ Route::middleware(['web', 'auth', 'verified'])
             Route::get('/fees', [RhFeeController::class, 'index'])->name('fees.index');
             Route::post('/fees/generate', [RhFeeController::class, 'generate'])->name('fees.generate');
             Route::post('/fees/{rhFeeLedger}/mark-paid', [RhFeeController::class, 'markPaid'])->name('fees.mark-paid');
+        });
+
+        // ── Dormers Clinic Referral (SWR-2026-0017) ───────────────────────────
+        // Health data: row-level access is enforced by RhClinicReferral::visibleTo(); the permission
+        // middleware only decides who may open the module at all.
+        Route::prefix('clinic-referrals')->name('clinic-referrals.')->group(function () {
+            $any = 'permission:rh.clinic-referrals.submit|rh.clinic-referrals.view-own|rh.clinic-referrals.view-all'
+                 . '|rh.clinic-referrals.acknowledge|rh.clinic-referrals.concur';
+
+            Route::middleware($any)->get('/', [RhClinicReferralController::class, 'index'])->name('index');
+
+            Route::middleware('permission:rh.clinic-referrals.submit')->group(function () {
+                Route::get('/create', [RhClinicReferralController::class, 'create'])->name('create');
+                Route::get('/dormers', [RhClinicReferralController::class, 'dormers'])->middleware('throttle:60,1')->name('dormers');
+                Route::post('/', [RhClinicReferralController::class, 'store'])->middleware('throttle:20,1')->name('store');
+            });
+
+            Route::middleware('permission:rh.clinic-referrals.export')->group(function () {
+                Route::get('/register', [RhClinicReferralController::class, 'register'])->name('register');
+                Route::get('/{id}/pdf', [RhClinicReferralController::class, 'pdf'])->whereNumber('id')->name('pdf');
+            });
+
+            Route::middleware('permission:rh.clinic-referrals.manage')->group(function () {
+                Route::post('/referrers', [RhClinicReferralController::class, 'referrerStore'])->name('referrers.store');
+                Route::put('/referrers/{referrer}', [RhClinicReferralController::class, 'referrerUpdate'])->name('referrers.update');
+            });
+
+            Route::middleware($any)->group(function () {
+                Route::get('/{id}', [RhClinicReferralController::class, 'show'])->whereNumber('id')->name('show');
+                Route::get('/{id}/photo/{index}', [RhClinicReferralController::class, 'photo'])
+                    ->whereNumber('id')->whereNumber('index')->name('photo');
+            });
+
+            Route::middleware('permission:rh.clinic-referrals.submit|rh.clinic-referrals.view-all')->group(function () {
+                Route::put('/{id}', [RhClinicReferralController::class, 'update'])->whereNumber('id')->name('update');
+                Route::post('/{id}/addendum', [RhClinicReferralController::class, 'addendum'])->whereNumber('id')->name('addendum');
+            });
+
+            Route::middleware('permission:rh.clinic-referrals.acknowledge')
+                ->post('/{id}/acknowledge', [RhClinicReferralController::class, 'acknowledge'])
+                ->whereNumber('id')->name('acknowledge');
+
+            Route::middleware('permission:rh.clinic-referrals.concur')
+                ->post('/{id}/concur', [RhClinicReferralController::class, 'concur'])
+                ->whereNumber('id')->name('concur');
         });
 
         // ── Student search (shared across RH controllers) ─────────────────────
