@@ -22,6 +22,7 @@ class CommitteeTask extends Model
 
     protected $fillable = [
         'committee_id',
+        'committee_meeting_id',
         'rating_period_id',
         'work_distribution_plan_id',
         'title',

@@ -9,6 +9,7 @@ use App\Models\FacultyLoading\Committee;
 use App\Models\FacultyLoading\FacultyCommitteeAssignment;
 use App\Models\FacultyLoading\FacultyLoad;
 use App\Models\FacultyLoading\LoadAssignment;
+use App\Models\CommitteeTask;
 use App\Models\User;
 use App\Models\WorkDistributionPlan;
 use App\Services\FacultyLoading\CommitteeRosterService;
@@ -29,6 +30,8 @@ class CommitteeAssignmentController extends Controller
         private readonly \App\Services\PerformanceManagement\CommitteeIpcrRatingService $ipcrRating,
         private readonly CommitteeRosterService $roster,
         private readonly \App\Services\PerformanceManagement\CommitteeNotificationService $notifications,
+        private readonly \App\Services\Committee\CommitteeAccess $access,
+        private readonly \App\Services\Committee\CommitteeMembershipLogger $membershipLog,
         private readonly \App\Services\PerformanceManagement\CommitteeTaskAutoSyncService $taskAutoSync = new \App\Services\PerformanceManagement\CommitteeTaskAutoSyncService(),
         private readonly \App\Services\PerformanceManagement\CommitteePdfService $pdfExport = new \App\Services\PerformanceManagement\CommitteePdfService(),
         private readonly \App\Services\PerformanceManagement\CommitteeExcelService $excelExport = new \App\Services\PerformanceManagement\CommitteeExcelService(),
@@ -80,7 +83,7 @@ class CommitteeAssignmentController extends Controller
             ->when($selectedFY !== 'all', fn ($q) => $q->forFiscalYear((int) $selectedFY))
             ->when(! $request->boolean('show_revoked'), fn ($q) => $q->notRevoked());
 
-        if (! $user->hasAnyRole(['Administrator', 'DivisionChief', 'OCD', 'HR'])) {
+        if (! $user->hasAnyPermission(['committees.view', 'committees.manage'])) {
             $catalogQuery->where(function ($q) use ($user) {
                 $q->where('head_id', $user->id)
                   ->orWhereHas('members', fn ($mq) => $mq->where('users.id', $user->id))
@@ -175,6 +178,7 @@ class CommitteeAssignmentController extends Controller
             'users'       => User::employees()->select('id', 'name', 'position')->orderBy('name')->get(),
             'authUser'    => $user->only('id', 'name'),
             'canManage'   => $canManage,
+            'canManageCatalog' => $user->hasPermission('committees.manage'),
             'fiscalYears' => \App\Models\IPCRRatingPeriod::query()->distinct()->orderByDesc('year')->pluck('year'),
             'selectedFiscalYear' => $selectedFY,
             'currentFiscalYear'  => $currentYear,
@@ -188,7 +192,7 @@ class CommitteeAssignmentController extends Controller
     public function storeCommittee(Request $request)
     {
         $user = auth()->user();
-        if (!$user->hasAnyRole(['Administrator', 'DivisionChief', 'OCD', 'HR'])) abort(403);
+        abort_unless($user->hasPermission('committees.manage'), 403);
 
         $validated = $this->validateCatalogPayload($request);
 
@@ -241,7 +245,7 @@ class CommitteeAssignmentController extends Controller
     public function updateCommittee(Request $request, GlobalCommittee $committee)
     {
         $user = auth()->user();
-        if (!$user->hasAnyRole(['Administrator', 'DivisionChief', 'OCD', 'HR'])) abort(403);
+        abort_unless($user->hasPermission('committees.manage'), 403);
 
         $validated = $this->validateCatalogPayload($request, $committee);
 
@@ -395,19 +399,25 @@ class CommitteeAssignmentController extends Controller
     public function revokeCommittee(Request $request, GlobalCommittee $committee)
     {
         $user = auth()->user();
-        if (!$user->hasAnyRole(['Administrator', 'DivisionChief', 'OCD', 'HR'])) abort(403);
+        abort_unless($user->hasPermission('committees.manage'), 403);
 
         $data = $request->validate([
             'revocation_reason' => 'nullable|string|max:1000',
         ]);
 
+        $affectedMembers = $this->performRevoke($committee, $user->id, $data['revocation_reason'] ?? null);
+
+        $this->notifications->revoked($committee, $data['revocation_reason'] ?? null, $affectedMembers);
+
+        return redirect()->back()->with('success', 'Committee revoked.');
+    }
+
+    /** Marks the committee revoked and deactivates this term's active assignments. Returns the members to notify. */
+    private function performRevoke(GlobalCommittee $committee, int $byUserId, ?string $reason)
+    {
         $affectedMembers = $committee->members()->get();
 
-        $committee->update([
-            'revoked_at'         => now(),
-            'revoked_by'         => $user->id,
-            'revocation_reason'  => $data['revocation_reason'] ?? null,
-        ]);
+        $committee->update(['revoked_at' => now(), 'revoked_by' => $byUserId, 'revocation_reason' => $reason]);
 
         $currentTerm = AcademicTerm::where('is_current', true)->first();
         if ($currentTerm) {
@@ -417,9 +427,98 @@ class CommitteeAssignmentController extends Controller
                 ->update(['status' => 'inactive']);
         }
 
-        $this->notifications->revoked($committee, $data['revocation_reason'] ?? null, $affectedMembers);
+        return $affectedMembers;
+    }
 
-        return redirect()->back()->with('success', 'Committee revoked.');
+    /**
+     * Carry a committee over to a new fiscal year / school year / season: copies the setup, the roster with roles
+     * and tasks (not term dates), the work-distribution plan links and the sub-committees. Optionally revokes the
+     * previous one so load is not counted twice. Issuance code is not copied (it is unique per committee).
+     */
+    public function carryOver(Request $request, GlobalCommittee $committee)
+    {
+        $user = auth()->user();
+        abort_unless($user->hasPermission('committees.manage'), 403);
+        abort_if($committee->isSubCommittee(), 422, 'Carry over the parent committee; its sub-committees come with it.');
+
+        $data = $request->validate([
+            'fiscal_year'       => 'nullable|integer|min:2000|max:2100',
+            'name'              => 'nullable|string|max:255',
+            'school_year_id'    => ['nullable', Rule::requiredIf($committee->scope_type === GlobalCommittee::SCOPE_SCHOOL_YEAR), 'exists:school_years,id'],
+            'season_starts_at'  => ['nullable', Rule::requiredIf($committee->scope_type === GlobalCommittee::SCOPE_SEASONAL), 'date'],
+            'season_ends_at'    => ['nullable', Rule::requiredIf($committee->scope_type === GlobalCommittee::SCOPE_SEASONAL), 'date', 'after_or_equal:season_starts_at'],
+            'copy_members'      => 'boolean',
+            'revoke_previous'   => 'boolean',
+        ]);
+
+        $copyMembers = $request->boolean('copy_members', true);
+
+        $clone = function (GlobalCommittee $src, ?int $parentId) use ($data, $copyMembers, &$clone) {
+            $new = GlobalCommittee::create([
+                'name'                   => $parentId ? $src->name : ($data['name'] ?? $src->name),
+                'head_id'                => $src->head_id,
+                'description'            => $src->description,
+                'fiscal_year'            => $data['fiscal_year'] ?? $src->fiscal_year,
+                'max_members'            => $src->max_members,
+                'parent_committee_id'    => $parentId,
+                'scope_type'             => $src->scope_type,
+                'school_year_id'         => $parentId ? $src->school_year_id : ($data['school_year_id'] ?? $src->school_year_id),
+                'season_starts_at'       => $parentId ? $src->season_starts_at : ($data['season_starts_at'] ?? $src->season_starts_at),
+                'season_ends_at'         => $parentId ? $src->season_ends_at : ($data['season_ends_at'] ?? $src->season_ends_at),
+                'chairperson_load_units' => $src->chairperson_load_units,
+                'member_load_units'      => $src->member_load_units,
+                'default_submission_frequency' => $src->default_submission_frequency,
+            ]);
+            $new->workDistributionPlans()->sync($src->workDistributionPlans()->pluck('work_distribution_plans.id'));
+            if ($copyMembers) {
+                $rows = $src->members()->get()->mapWithKeys(fn ($m) => [$m->id => [
+                    'task' => $m->pivot->task, 'role' => $m->pivot->role, 'load_units_override' => $m->pivot->load_units_override,
+                ]])->all();
+                $new->members()->sync($rows);
+                foreach ($rows as $uid => $row) {
+                    $this->membershipLog->record($new->id, (int) $uid, 'joined', $row['role'], null, 'Carried over from #' . $src->id);
+                }
+            }
+            foreach ($src->subCommittees as $sub) {
+                $clone($sub, $new->id);
+            }
+
+            return $new;
+        };
+
+        $committee->load(['subCommittees', 'workDistributionPlans']);
+        $new = \DB::transaction(fn () => $clone($committee, null));
+
+        if ($request->boolean('revoke_previous')) {
+            $affected = $this->performRevoke($committee, $user->id, 'Carried over to committee #' . $new->id);
+            $this->notifications->revoked($committee, 'Carried over to a new version of this committee.', $affected);
+        }
+
+        foreach ([$new, ...$new->subCommittees()->get()] as $c) {
+            $this->roster->reconcileCurrentTerm($c);
+            $this->ipcrSync->syncForCommittee($c->id);
+        }
+        \App\Services\AuditLogger::logModelEvent($new, 'created');
+
+        return redirect()->route('pm-committees.show', $new->id)->with('success', 'Committee carried over.');
+    }
+
+    /** Set a member's term dates (roster tab). */
+    public function updateMemberTerm(Request $request, Committee $committee, User $user): RedirectResponse
+    {
+        $gc = GlobalCommittee::findOrFail($committee->id);
+        abort_unless($this->access->canManageRoster(auth()->user(), $gc), 403, 'Only the committee chairperson or an administrator can manage members.');
+
+        $data = $request->validate([
+            'term_starts_at' => 'nullable|date',
+            'term_ends_at'   => 'nullable|date|after_or_equal:term_starts_at',
+        ]);
+        abort_unless($gc->members()->where('users.id', $user->id)->exists(), 404);
+
+        $gc->members()->updateExistingPivot($user->id, ['term_starts_at' => $data['term_starts_at'] ?? null, 'term_ends_at' => $data['term_ends_at'] ?? null]);
+        $this->membershipLog->record($gc->id, $user->id, 'term_updated', null, null, trim(($data['term_starts_at'] ?? '…') . ' → ' . ($data['term_ends_at'] ?? '…')));
+
+        return back()->with('success', 'Term dates updated.');
     }
 
     /**
@@ -432,7 +531,7 @@ class CommitteeAssignmentController extends Controller
     public function amendCommittee(Request $request, GlobalCommittee $committee)
     {
         $user = auth()->user();
-        if (!$user->hasAnyRole(['Administrator', 'DivisionChief', 'OCD', 'HR'])) abort(403);
+        abort_unless($user->hasPermission('committees.manage'), 403);
 
         $validated = $this->validateCatalogPayload($request, $committee);
 
@@ -483,7 +582,7 @@ class CommitteeAssignmentController extends Controller
     public function destroyCommittee(GlobalCommittee $committee)
     {
         $user = auth()->user();
-        if (!$user->hasAnyRole(['Administrator', 'DivisionChief', 'OCD', 'HR'])) abort(403);
+        abort_unless($user->hasPermission('committees.manage'), 403);
 
         // faculty_committee_assignments.committee_id has no FK — deleting
         // the committee alone leaves every assignment dangling, which in
@@ -544,43 +643,116 @@ class CommitteeAssignmentController extends Controller
     {
         $user = auth()->user();
 
+        // Seats come from the catalog (head / roster pivot) so a member appears as soon as they are added, even
+        // before the term assignment row has been materialized. Past terms come from the assignment history.
+        $seatCommittees = GlobalCommittee::with(['parentCommittee:id,name', 'head:id,name'])
+            ->where(function ($q) use ($user) {
+                $q->where('head_id', $user->id)
+                  ->orWhereHas('members', fn ($m) => $m->where('users.id', $user->id));
+            })
+            ->get();
+        $pivot = \DB::table('committee_user')->where('user_id', $user->id)->get()->keyBy('committee_id');
+
+        $currentTerm = AcademicTerm::where('is_current', true)->first();
         $assignments = FacultyCommitteeAssignment::with(['committee:id,name,code,parent_committee_id,scope_type,revoked_at', 'academicTerm.schoolYear'])
             ->where('user_id', $user->id)
             ->orderByDesc('academic_term_id')
             ->get();
+        $ratings = $this->ipcrRating->resolveSupportItemsBatch($assignments);
+        $currentAssignmentByCommittee = $assignments->where('academic_term_id', $currentTerm?->id)->keyBy('committee_id');
 
-        $items = $assignments->map(function ($a) {
-            $items = $this->ipcrRating->resolveSupportItems($a);
-            $latestItem = $items->first();
+        // Seats granted only through a current-term assignment (e.g. created directly by Faculty Loading) still count.
+        $assignmentOnlyIds = $currentAssignmentByCommittee->filter(fn ($a) => $a->status === 'active')->keys()->diff($seatCommittees->pluck('id'));
+        if ($assignmentOnlyIds->isNotEmpty()) {
+            $seatCommittees = $seatCommittees->concat(
+                GlobalCommittee::with(['parentCommittee:id,name', 'head:id,name'])->whereIn('id', $assignmentOnlyIds)->get()
+            );
+        }
+
+        $seatIds = $seatCommittees->pluck('id');
+
+        // Open tasks assigned to me, per committee (count + soonest due date + overdue count).
+        $taskRows = CommitteeTask::query()
+            ->whereIn('committee_id', $seatIds)
+            ->where('status', '<>', 'done')
+            ->whereHas('assignees', fn ($q) => $q->where('users.id', $user->id))
+            ->get(['id', 'committee_id', 'title', 'due_date'])
+            ->groupBy('committee_id');
+
+        $nextMeetings = \App\Models\CommitteeMeeting::upcoming()->whereIn('committee_id', $seatIds)
+            ->orderBy('scheduled_at')->get(['id', 'committee_id', 'title', 'scheduled_at'])->groupBy('committee_id');
+
+        $issuingIds = collect($this->access->issuingCommitteeIds($user));
+
+        $current = $seatCommittees->map(function (GlobalCommittee $c) use ($user, $pivot, $currentAssignmentByCommittee, $taskRows, $nextMeetings, $issuingIds) {
+            $p      = $pivot->get($c->id);
+            $assn   = $currentAssignmentByCommittee->get($c->id);
+            $isHead = $c->head_id === $user->id;
+            $role   = $isHead ? 'chairperson' : ($p->role ?? $assn?->role ?? 'member');
+            $tasks  = $taskRows->get($c->id, collect());
+            $due    = $tasks->whereNotNull('due_date')->sortBy('due_date')->first();
+            $next   = $nextMeetings->get($c->id)?->first();
 
             return [
-                'assignment_id'  => $a->id,
-                'committee_id'   => $a->committee_id,
-                'committee_name' => $a->committee_name,
-                'committee_code' => $a->committee?->code,
-                'is_revoked'     => $a->committee?->revoked_at !== null,
-                'scope_type'     => $a->committee?->scope_type,
-                'role'           => $a->role,
-                'is_chairperson' => $a->isChairperson(),
-                'load_units'     => (float) $a->load_units,
-                'status'         => $a->status,
-                'term'           => $a->academicTerm ? ['id' => $a->academicTerm->id, 'label' => $a->academicTerm->full_label] : null,
-                'rating_status'  => $latestItem ? [
-                    'row_average' => $latestItem->row_average,
-                    'ipcr_status' => $latestItem->ipcr->status ?? null,
-                ] : null,
+                'committee_id'   => $c->id,
+                'name'           => $c->name,
+                'parent_name'    => $c->parentCommittee?->name,
+                'head_name'      => $c->head?->name,
+                'scope_type'     => $c->scope_type,
+                'season_ends_at' => $c->season_ends_at?->toDateString(),
+                'is_revoked'     => $c->isRevoked(),
+                'role'           => $role,
+                'is_chair'       => $isHead || in_array($role, ['chairperson', 'co_chair'], true),
+                'load_units'     => (float) ($assn?->load_units ?? $p->load_units_override ?? $c->loadUnitsFor($role)),
+                'term_ends_at'   => $p->term_ends_at ?? null,
+                'open_tasks'     => $tasks->count(),
+                'overdue_tasks'  => $tasks->filter(fn ($t) => $t->due_date && $t->due_date->isPast())->count(),
+                'next_due'       => $due ? ['title' => $due->title, 'due_date' => $due->due_date->toDateString()] : null,
+                'next_meeting'   => $next ? ['id' => $next->id, 'title' => $next->title, 'scheduled_at' => $next->scheduled_at->toIso8601String()] : null,
+                'can_issue'      => $issuingIds->contains($c->id),
             ];
-        });
+        })->sortBy([['is_revoked', 'asc'], ['name', 'asc']])->values();
+
+        $currentIds = $seatCommittees->where('revoked_at', null)->pluck('id');
+        $past = $assignments
+            ->filter(fn ($a) => $a->academic_term_id !== $currentTerm?->id || ! $currentIds->contains($a->committee_id) || $a->status !== 'active')
+            ->map(function ($a) use ($ratings) {
+                $latest = $ratings->get($a->id)?->first();
+
+                return [
+                    'assignment_id'  => $a->id,
+                    'committee_id'   => $a->committee_id,
+                    'committee_name' => $a->committee?->name ?? $a->committee_name,
+                    'is_revoked'     => $a->committee?->revoked_at !== null,
+                    'role'           => $a->role,
+                    'load_units'     => (float) $a->load_units,
+                    'status'         => $a->status,
+                    'term'           => $a->academicTerm ? ['id' => $a->academicTerm->id, 'label' => $a->academicTerm->full_label] : null,
+                    'rating_status'  => $latest ? ['row_average' => $latest->row_average, 'ipcr_status' => $latest->ipcr->status ?? null] : null,
+                ];
+            })->values();
+
+        $active = $current->where('is_revoked', false);
 
         return Inertia::render('PerformanceManagement/Committees/MyCommittees', [
-            'assignments' => $items,
-            'authUser'    => $user->only('id', 'name'),
+            'current' => $current,
+            'past'    => $past,
+            'stats'   => [
+                'active_seats'  => $active->count(),
+                'chair_seats'   => $active->where('is_chair', true)->count(),
+                'open_tasks'    => $active->sum('open_tasks'),
+                'overdue_tasks' => $active->sum('overdue_tasks'),
+                'total_load'    => round($active->sum('load_units'), 2),
+                'upcoming_meetings' => $active->filter(fn ($c) => $c['next_meeting'])->count(),
+            ],
+            'currentTerm' => $currentTerm ? ['id' => $currentTerm->id, 'label' => $currentTerm->full_label] : null,
         ]);
     }
 
     private function syncCatalogMembers(GlobalCommittee $committee, array $memberIds, array $memberTasks, array $memberRoles = [], array $memberLoadOverrides = []): void
     {
-        $previousMemberIds = $committee->members()->pluck('users.id')->all();
+        $previous          = $committee->members()->get()->keyBy('id');
+        $previousMemberIds = $previous->keys()->all();
 
         $syncData = [];
         foreach ($memberIds as $userId) {
@@ -588,12 +760,27 @@ class CommitteeAssignmentController extends Controller
             $syncData[$userId] = [
                 'task'                => $memberTasks[$userId] ?? null,
                 'role'                => $role,
+                // Keep existing term dates: the catalog modal does not edit them, and sync() would otherwise null them.
+                'term_starts_at'      => $previous->get($userId)?->pivot->term_starts_at,
+                'term_ends_at'        => $previous->get($userId)?->pivot->term_ends_at,
                 'load_units_override' => isset($memberLoadOverrides[$userId]) && $memberLoadOverrides[$userId] !== ''
                     ? (float) $memberLoadOverrides[$userId]
                     : null,
             ];
         }
         $committee->members()->sync($syncData);
+
+        foreach ($syncData as $userId => $row) {
+            $before = $previous->get($userId);
+            if (! $before) {
+                $this->membershipLog->record($committee->id, (int) $userId, 'joined', $row['role']);
+            } elseif (($before->pivot->role ?? 'member') !== $row['role']) {
+                $this->membershipLog->record($committee->id, (int) $userId, 'role_changed', $row['role'], $before->pivot->role ?? 'member');
+            }
+        }
+        foreach (array_diff($previousMemberIds, array_map('intval', $memberIds)) as $removedId) {
+            $this->membershipLog->record($committee->id, (int) $removedId, 'left', null, $previous->get($removedId)?->pivot->role);
+        }
 
         // Materialize each member's roster "task" text into a real board
         // task (idempotent — safe on every save), and unassign anyone
@@ -614,38 +801,6 @@ class CommitteeAssignmentController extends Controller
         }
     }
 
-    /**
-     * True when the given user may manage (add/remove/edit) this
-     * committee's roster — same hierarchical rule already used by
-     * rateAssignment(): faculty_loading.manage always passes; otherwise
-     * the user must be an active chairperson/co-chair of THIS committee,
-     * or (when this is a sub-committee) of its parent.
-     */
-    private function canManageCommitteeRoster(Committee $committee, int $userId, int $termId): bool
-    {
-        if (auth()->user()->hasPermission('faculty_loading.manage')) {
-            return true;
-        }
-
-        $isChair = FacultyCommitteeAssignment::where('committee_id', $committee->id)
-            ->where('academic_term_id', $termId)
-            ->where('user_id', $userId)
-            ->whereIn('role', ['chairperson', 'co_chair'])
-            ->where('status', 'active')
-            ->exists();
-
-        if (! $isChair && $committee->parent_committee_id) {
-            $isChair = FacultyCommitteeAssignment::where('committee_id', $committee->parent_committee_id)
-                ->where('academic_term_id', $termId)
-                ->where('user_id', $userId)
-                ->whereIn('role', ['chairperson', 'co_chair'])
-                ->where('status', 'active')
-                ->exists();
-        }
-
-        return $isChair;
-    }
-
     // ── Add a single member to a committee's roster (from the Show page) ─────
     // Appends to the existing committee_user pivot (unlike the catalog
     // modal's syncCatalogMembers(), which replaces the WHOLE roster) —
@@ -657,8 +812,10 @@ class CommitteeAssignmentController extends Controller
         $currentTerm = AcademicTerm::where('is_current', true)->first();
         abort_if(! $currentTerm, 422, 'No current academic term is configured.');
 
+        $globalCommittee = GlobalCommittee::findOrFail($committee->id);
+
         abort_unless(
-            $this->canManageCommitteeRoster($committee, auth()->id(), $currentTerm->id),
+            $this->access->canManageRoster(auth()->user(), $globalCommittee),
             403,
             'Only the committee chairperson or an administrator can manage members.'
         );
@@ -668,18 +825,26 @@ class CommitteeAssignmentController extends Controller
             'role'               => ['required', Rule::in(['member', 'secretary', 'co_chair'])],
             'task'               => 'nullable|string|max:255',
             'load_units_override' => 'nullable|numeric|min:0|max:5',
+            'term_starts_at'     => 'nullable|date',
+            'term_ends_at'       => 'nullable|date|after_or_equal:term_starts_at',
         ]);
-
-        $globalCommittee = GlobalCommittee::findOrFail($committee->id);
 
         $alreadyMember = $globalCommittee->members()->where('users.id', $data['user_id'])->exists();
         abort_if($alreadyMember, 422, 'This user is already a member of this committee.');
+        abort_if(
+            $globalCommittee->max_members && $globalCommittee->members()->count() >= $globalCommittee->max_members,
+            422,
+            "This committee is full (maximum {$globalCommittee->max_members} members)."
+        );
 
         $globalCommittee->members()->attach($data['user_id'], [
             'task'                => $data['task'] ?? null,
             'role'                => $data['role'],
             'load_units_override' => $data['load_units_override'] ?? null,
+            'term_starts_at'      => $data['term_starts_at'] ?? null,
+            'term_ends_at'        => $data['term_ends_at'] ?? null,
         ]);
+        $this->membershipLog->record($globalCommittee->id, (int) $data['user_id'], 'joined', $data['role']);
 
         $this->roster->reconcileCurrentTerm($globalCommittee);
         $this->ipcrSync->syncForCommittee($committee->id);
@@ -703,17 +868,19 @@ class CommitteeAssignmentController extends Controller
         $currentTerm = AcademicTerm::where('is_current', true)->first();
         abort_if(! $currentTerm, 422, 'No current academic term is configured.');
 
+        $globalCommittee = GlobalCommittee::findOrFail($committee->id);
+
         abort_unless(
-            $this->canManageCommitteeRoster($committee, auth()->id(), $currentTerm->id),
+            $this->access->canManageRoster(auth()->user(), $globalCommittee),
             403,
             'Only the committee chairperson or an administrator can manage members.'
         );
 
-        $globalCommittee = GlobalCommittee::findOrFail($committee->id);
-
         abort_if($globalCommittee->head_id === $user->id, 422, 'This user is the committee head — change the Head field on the committee catalog first.');
 
+        $previousRole = $globalCommittee->members()->where('users.id', $user->id)->first()?->pivot->role;
         $globalCommittee->members()->detach($user->id);
+        $this->membershipLog->record($globalCommittee->id, $user->id, 'left', null, $previousRole);
 
         $this->roster->reconcileCurrentTerm($globalCommittee);
         $this->ipcrSync->syncForCommittee($committee->id);
@@ -747,7 +914,8 @@ class CommitteeAssignmentController extends Controller
             ->get();
 
         $authUser  = auth()->user();
-        $canManage = $authUser->hasPermission('faculty_loading.manage');
+        $canManage = $this->access->isAdmin($authUser);
+        $gc        = GlobalCommittee::findOrFail($committee->id);
 
         // Own assignments for this committee
         $isChairperson = $assignments
@@ -774,7 +942,7 @@ class CommitteeAssignmentController extends Controller
                 ->where('status', 'active')
                 ->exists();
 
-        abort_unless($canManage || $isChairperson || $isMember, 403, 'You are not a member of this committee.');
+        abort_unless($canManage || $isChairperson || $isMember || $this->access->canView($authUser, $gc), 403, 'You are not a member of this committee.');
 
         // Member-centric: each active assignment's own resolved IPCR V2
         // Support Item(s) for the current rating period — replaces the old
@@ -782,8 +950,9 @@ class CommitteeAssignmentController extends Controller
         // what EmployeeFunctionSyncService actually resolves per member
         // (it prefers the assignment's OWN tagged plans, falling back to
         // the committee's only when the assignment has none of its own).
-        $members = $assignments->map(function ($a) {
-            $items = $this->ipcrRating->resolveSupportItems($a)->map(fn ($item) => [
+        $ratingMap = $this->ipcrRating->resolveSupportItemsBatch($assignments);
+        $members = $assignments->map(function ($a) use ($ratingMap) {
+            $items = $ratingMap->get($a->id, collect())->map(fn ($item) => [
                 'id'                    => $item->id,
                 'label'                 => $item->label,
                 'success_indicator'     => $item->success_indicator,
@@ -808,7 +977,7 @@ class CommitteeAssignmentController extends Controller
             ];
         });
 
-        $globalCommittee = GlobalCommittee::with(['revokedBy:id,name', 'amendedFrom:id,name', 'amendedInto:id,name', 'issuance:id,title,control_number,reference_number', 'members'])
+        $globalCommittee = GlobalCommittee::with(['parentCommittee:id,name', 'revokedBy:id,name', 'amendedFrom:id,name', 'amendedInto:id,name', 'issuance:id,title,control_number,reference_number', 'members'])
             ->find($committee->id);
 
         // Roster tab: the authoritative catalog membership
@@ -829,6 +998,8 @@ class CommitteeAssignmentController extends Controller
             'task'                 => $m->pivot->task,
             'load_units_override'  => $m->pivot->load_units_override !== null ? (float) $m->pivot->load_units_override : null,
             'effective_load_units' => (float) ($m->pivot->load_units_override ?? $committee->loadUnitsFor($m->pivot->role ?? 'member')),
+            'term_starts_at'       => $m->pivot->term_starts_at,
+            'term_ends_at'         => $m->pivot->term_ends_at,
             'is_head'               => $globalCommittee->head_id === $m->id,
             'term_status'          => $assignmentStatusByUserId->get($m->id, 'inactive'),
         ])->values();
@@ -870,6 +1041,9 @@ class CommitteeAssignmentController extends Controller
                 'season_starts_at'       => $globalCommittee?->season_starts_at?->toDateString(),
                 'season_ends_at'         => $globalCommittee?->season_ends_at?->toDateString(),
                 'so_number'              => $globalCommittee?->so_number,
+                'fiscal_year'            => $globalCommittee?->fiscal_year,
+                'max_members'            => $globalCommittee?->max_members,
+                'parent'                 => $globalCommittee?->parentCommittee ? ['id' => $globalCommittee->parentCommittee->id, 'name' => $globalCommittee->parentCommittee->name] : null,
                 'issuance'               => $globalCommittee?->issuance ? ['id' => $globalCommittee->issuance->id, 'label' => $globalCommittee->issuance->display_number ?? $globalCommittee->issuance->title] : null,
                 'is_revoked'             => $globalCommittee?->isRevoked() ?? false,
                 'revoked_at'             => $globalCommittee?->revoked_at?->toIso8601String(),
@@ -880,7 +1054,7 @@ class CommitteeAssignmentController extends Controller
             ],
             'members'        => $members,
             'roster'         => $roster,
-            'canManageRoster' => $canManage || $isChairperson,
+            'canManageRoster' => $this->access->canManageRoster($authUser, $gc),
             'availableUsers' => User::employees()
                 ->whereNotIn('id', $roster->pluck('user_id'))
                 ->select('id', 'name', 'position')
@@ -914,7 +1088,7 @@ class CommitteeAssignmentController extends Controller
             'boardMembers'     => $assignments->map(fn ($a) => $a->faculty->only('id', 'name'))->unique('id')->values(),
             'canManageBoard'   => app(\App\Services\CommitteeBoardService::class)->canManageBoard($authUser, GlobalCommittee::find($committee->id)),
             'defaultSubmissionFrequency' => $globalCommittee?->default_submission_frequency,
-        ]);
+        ] + app(\App\Services\Committee\CommitteeHub::class)->extras($gc, $authUser));
     }
 
     // ── Check compliance status (JSON) ────────────────────────────────────────
@@ -938,6 +1112,8 @@ class CommitteeAssignmentController extends Controller
         $data = $request->validate(['q' => 'nullable|string|max:200']);
 
         $issuances = \App\Models\Issuance::query()
+            ->where('status', 'released')
+            ->whereNull('issuer_committee_id')
             ->when($data['q'] ?? null, fn ($q) => $q->where(function ($sub) use ($data) {
                 $sub->where('title', 'like', "%{$data['q']}%")
                     ->orWhere('control_number', 'like', "%{$data['q']}%")

@@ -469,6 +469,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
 
         Route::get('/{issuance}',             [\App\Http\Controllers\IssuanceController::class, 'show'])->name('show');
         Route::post('/{issuance}/release',    [\App\Http\Controllers\IssuanceController::class, 'release'])->name('release')->middleware('permission:issuances.manage');
+        Route::post('/{issuance}/approve',    [\App\Http\Controllers\IssuanceController::class, 'approve'])->name('approve')->middleware('permission:issuances.manage');
+        Route::post('/{issuance}/return',     [\App\Http\Controllers\IssuanceController::class, 'returnToCommittee'])->name('return')->middleware('permission:issuances.manage');
         Route::post('/{issuance}/archive',    [\App\Http\Controllers\IssuanceController::class, 'archive'])->name('archive')->middleware('permission:issuances.manage');
         Route::post('/{issuance}/unarchive',  [\App\Http\Controllers\IssuanceController::class, 'unarchive'])->name('unarchive')->middleware('permission:issuances.manage');
         Route::delete('/{issuance}',          [\App\Http\Controllers\IssuanceController::class, 'destroy'])->name('destroy')->middleware('permission:issuances.manage');
@@ -1412,16 +1414,19 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         // binds them to {committee} first and 404s on failed model lookup
         // (e.g. Committee::find('load-conflict-check')) before ever reaching
         // the intended handler.
-        Route::middleware('permission:faculty_loading.manage')->group(function () {
+        // Catalog lifecycle: committees.manage (permission, not role names).
+        Route::middleware('permission:committees.manage')->group(function () {
             Route::post('/catalog',                     [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'storeCommittee'])->name('catalog.store');
             Route::put('/catalog/{committee}',          [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'updateCommittee'])->name('catalog.update');
             Route::delete('/catalog/{committee}',       [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'destroyCommittee'])->name('catalog.destroy');
             Route::post('/catalog/{committee}/revoke',  [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'revokeCommittee'])->name('catalog.revoke');
             Route::post('/catalog/{committee}/amend',   [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'amendCommittee'])->name('catalog.amend');
-            Route::get('/catalog/{committee}/export/pdf',   [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'exportRosterPdf'])->name('catalog.export.pdf');
-            Route::get('/catalog/{committee}/export/excel', [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'exportRosterExcel'])->name('catalog.export.excel');
+            Route::post('/catalog/{committee}/carry-over', [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'carryOver'])->name('catalog.carry-over');
+        });
+
+        // Faculty-load side of committees: per-term assignments, compliance, load-conflict check.
+        Route::middleware('permission:faculty_loading.manage')->group(function () {
             Route::get('/compliance',                   [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'compliance'])->name('compliance');
-            Route::get('/search-issuances',              [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'searchIssuances'])->name('search-issuances');
             Route::get('/load-conflict-check',           [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'loadConflictCheck'])->name('load-conflict-check');
             Route::post('/',                            [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'store'])->name('store');
             Route::put('/{committeeAssignment}',        [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'update'])->name('update');
@@ -1429,23 +1434,46 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
             Route::put('/{committeeAssignment}/plans',  [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'syncPlans'])->name('plans.sync');
         });
 
-        // Read + rate: broader audience by design — index()/show() self-scope
-        // internally (canManage vs. own-committee visibility), and rate()
-        // must be reachable by a committee chairperson who typically does
-        // NOT hold faculty_loading.manage. The '/{committee}' wildcard show()
-        // route MUST be declared last in this whole pm-committees group —
-        // see the note above the previous group.
-        Route::middleware('permission:accomplishments.view|faculty_loading.manage')->group(function () {
+        // Read + chair actions: every active employee holds committees.my (self-service); the controller scopes
+        // what they see to their own committees unless they hold committees.view / committees.manage.
+        // The '/{committee}' wildcard show() route MUST be declared last (static GET segments above it).
+        Route::middleware('permission:committees.my|committees.view|committees.manage|accomplishments.view|faculty_loading.manage')->group(function () {
             Route::get('/',                             [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'index'])->name('index');
             Route::get('/my',                           [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'myCommittees'])->name('my');
+            Route::get('/search-issuances',              [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'searchIssuances'])->name('search-issuances')->middleware('permission:committees.manage');
+            Route::get('/catalog/{committee}/export/pdf',   [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'exportRosterPdf'])->name('catalog.export.pdf');
+            Route::get('/catalog/{committee}/export/excel', [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'exportRosterExcel'])->name('catalog.export.excel');
             Route::post('/{committeeAssignment}/rate',  [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'rateAssignment'])->name('rate');
-            // Members tab actions (Show page) — reachable by the committee's
-            // own chairperson too, not just faculty_loading.manage (the
-            // controller's own canManageCommitteeRoster() enforces that
-            // narrower rule); declared before the '/{committee}' wildcard
-            // show() route per the ordering note above.
             Route::post('/{committee}/members',            [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'addMember'])->name('members.store');
             Route::delete('/{committee}/members/{user}',   [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'removeMember'])->name('members.destroy');
+            Route::put('/{committee}/members/{user}/term', [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'updateMemberTerm'])->name('members.term');
+
+            // Meetings
+            Route::post('/{committee}/meetings',                          [\App\Http\Controllers\PerformanceManagement\CommitteeMeetingController::class, 'store'])->name('meetings.store');
+            Route::put('/{committee}/meetings/{meeting}',                 [\App\Http\Controllers\PerformanceManagement\CommitteeMeetingController::class, 'update'])->name('meetings.update');
+            Route::delete('/{committee}/meetings/{meeting}',              [\App\Http\Controllers\PerformanceManagement\CommitteeMeetingController::class, 'destroy'])->name('meetings.destroy');
+            Route::post('/{committee}/meetings/{meeting}/attendance',     [\App\Http\Controllers\PerformanceManagement\CommitteeMeetingController::class, 'attendance'])->name('meetings.attendance');
+            Route::post('/{committee}/meetings/{meeting}/minutes',        [\App\Http\Controllers\PerformanceManagement\CommitteeMeetingController::class, 'minutes'])->name('meetings.minutes');
+            Route::post('/{committee}/meetings/{meeting}/action-items',   [\App\Http\Controllers\PerformanceManagement\CommitteeMeetingController::class, 'actionItem'])->name('meetings.action-items');
+            Route::get('/{committee}/meetings/{meeting}/minutes-file',    [\App\Http\Controllers\PerformanceManagement\CommitteeMeetingController::class, 'minutesFile'])->name('meetings.minutes-file');
+
+            // Documents (base64 JSON upload; private S3 served through a proxy route)
+            Route::post('/{committee}/documents',                [\App\Http\Controllers\PerformanceManagement\CommitteeDocumentController::class, 'store'])->name('documents.store');
+            Route::get('/{committee}/documents/{document}',      [\App\Http\Controllers\PerformanceManagement\CommitteeDocumentController::class, 'show'])->name('documents.show');
+            Route::delete('/{committee}/documents/{document}',   [\App\Http\Controllers\PerformanceManagement\CommitteeDocumentController::class, 'destroy'])->name('documents.destroy');
+
+            // Committee-issued issuances + committee-owned issuance types
+            Route::get('/{committee}/issuances/create',           [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'create'])->name('issuances.create');
+            Route::post('/{committee}/issuances',                 [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'store'])->name('issuances.store');
+            Route::get('/{committee}/issuances/{issuance}/edit',  [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'edit'])->name('issuances.edit');
+            Route::put('/{committee}/issuances/{issuance}',       [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'update'])->name('issuances.update');
+            Route::post('/{committee}/issuances/{issuance}/submit',  [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'submit'])->name('issuances.submit');
+            Route::delete('/{committee}/issuances/{issuance}',    [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'destroy'])->name('issuances.destroy');
+            Route::post('/{committee}/issuance-types',            [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'storeType'])->name('issuance-types.store');
+            Route::put('/{committee}/issuance-types/{code}',      [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'updateType'])->name('issuance-types.update');
+            Route::delete('/{committee}/issuance-types/{code}',   [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'destroyType'])->name('issuance-types.destroy');
+            Route::put('/{committee}/issuance-code',              [\App\Http\Controllers\PerformanceManagement\CommitteeIssuanceController::class, 'updateCode'])->name('issuance-code.update');
+
             Route::get('/{committee}',                  [\App\Http\Controllers\PerformanceManagement\CommitteeAssignmentController::class, 'show'])->name('show');
         });
     });

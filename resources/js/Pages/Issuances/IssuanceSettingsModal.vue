@@ -29,7 +29,7 @@ const editError   = ref('')
 
 // Adding new type
 const showAddForm = ref(false)
-const newType     = ref({ code: '', label: '', description: '', series_padding: 3 })
+const newType     = ref({ code: '', label: '', description: '', series_padding: 3, committee_mode: null })
 const addSaving   = ref(false)
 const addError    = ref('')
 
@@ -53,7 +53,7 @@ watch(year, load)
 // ── Types tab ────────────────────────────────────────────────────────────────
 function startEdit(type) {
   editingCode.value = type.code
-  editForm.value    = { label: type.label, description: type.description ?? '', series_padding: type.series_padding }
+  editForm.value    = { label: type.label, description: type.description ?? '', series_padding: type.series_padding, committee_mode: type.committee_mode ?? null }
   editError.value   = ''
 }
 
@@ -66,7 +66,8 @@ async function saveEdit(code) {
   editSaving.value = true
   editError.value  = ''
   try {
-    await axios.put(route('issuances.settings.types.update', code), editForm.value)
+    const payload = { ...editForm.value, committee_mode: editForm.value.committee_mode || null }
+    await axios.put(route('issuances.settings.types.update', code), payload)
     editingCode.value = null
     await load()
   } catch (e) {
@@ -99,8 +100,8 @@ async function addType() {
   addError.value  = ''
   addSaving.value = true
   try {
-    await axios.post(route('issuances.settings.types.store'), newType.value)
-    newType.value   = { code: '', label: '', description: '', series_padding: 3 }
+    await axios.post(route('issuances.settings.types.store'), { ...newType.value, committee_mode: newType.value.committee_mode || null })
+    newType.value   = { code: '', label: '', description: '', series_padding: 3, committee_mode: null }
     showAddForm.value = false
     await load()
   } catch (e) {
@@ -110,6 +111,26 @@ async function addType() {
       : (e.response?.data?.message ?? 'Failed to add type.')
   } finally {
     addSaving.value = false
+  }
+}
+
+// Committee release mode — inline select on each row; saved immediately
+const MODE_OPTIONS = [
+  { value: '',       label: 'Not allowed' },
+  { value: 'direct', label: 'Chair releases directly' },
+  { value: 'ocd',    label: 'Needs OCD approval' },
+]
+const modeSaving = ref({})
+
+async function changeMode(type, value) {
+  modeSaving.value[type.code] = true
+  try {
+    await axios.put(route('issuances.settings.types.update', type.code), { committee_mode: value || null })
+    await load()
+  } catch (e) {
+    alert(e.response?.data?.message ?? 'Cannot update committee mode.')
+  } finally {
+    modeSaving.value[type.code] = false
   }
 }
 
@@ -158,11 +179,12 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
     <div v-else-if="activeTab === 'types'" class="space-y-3">
 
       <!-- Types table -->
-      <AppTable :is-empty="types.length === 0" :skeleton-cols="5">
+      <AppTable :is-empty="types.length === 0" :skeleton-cols="6">
         <template #head>
           <tr>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-20">Code</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Label / Description</th>
+            <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-44">Committees may issue</th>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16 text-center">Pad</th>
             <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-20 text-center">Active</th>
             <th class="px-3 py-2.5 w-24"></th>
@@ -178,7 +200,15 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
             </td>
             <td class="px-4 py-3">
               <p class="font-medium text-slate-800 text-sm">{{ type.label }}</p>
+              <span v-if="type.committee" class="mt-0.5 inline-block rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-medium text-purple-700">Committee: {{ type.committee.name }}</span>
               <p v-if="type.description" class="text-xs text-slate-400 mt-0.5 leading-snug">{{ type.description }}</p>
+            </td>
+            <td class="px-4 py-3">
+              <select :value="type.committee_mode ?? ''" :disabled="modeSaving[type.code]"
+                @change="changeMode(type, $event.target.value)"
+                class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option v-for="o in MODE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+              </select>
             </td>
             <td class="px-4 py-3 text-center text-xs text-slate-500">{{ type.series_padding }}</td>
             <td class="px-4 py-3 text-center">
@@ -195,7 +225,7 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
                 <AppIconButton label="Edit" @click="startEdit(type)">
                   <PencilIcon class="h-4 w-4" />
                 </AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click="deleteType(type)">
+                <AppIconButton v-if="!type.committee" label="Delete" variant="danger" @click="deleteType(type)">
                   <TrashIcon class="h-4 w-4" />
                 </AppIconButton>
               </div>
@@ -207,15 +237,25 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
             <td class="px-4 py-3">
               <span class="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">{{ type.code }}</span>
             </td>
-            <td class="px-4 py-3 space-y-1.5" colspan="2">
-              <input v-model="editForm.label" placeholder="Label" maxlength="100"
+            <td class="px-4 py-3 space-y-1.5" colspan="3">
+              <p v-if="type.committee" class="text-[11px] text-purple-700">Committee: {{ type.committee.name }} — label and description are managed by the committee.</p>
+              <input v-model="editForm.label" placeholder="Label" maxlength="100" :disabled="!!type.committee"
                 class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              <input v-model="editForm.description" placeholder="Description (optional)" maxlength="500"
+              <input v-model="editForm.description" placeholder="Description (optional)" maxlength="500" :disabled="!!type.committee"
                 class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               <div class="flex items-center gap-2">
                 <label class="text-xs text-slate-500">Series padding:</label>
-                <input v-model.number="editForm.series_padding" type="number" min="1" max="6"
+                <input v-model.number="editForm.series_padding" type="number" min="1" max="6" :disabled="!!type.committee"
                   class="w-14 rounded-lg border border-slate-200 px-2 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-xs text-slate-500">Committees may issue:</label>
+                <select v-model="editForm.committee_mode"
+                  class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option :value="null">Not allowed</option>
+                  <option value="direct">Chair releases directly</option>
+                  <option value="ocd">Needs OCD approval</option>
+                </select>
               </div>
               <p v-if="editError" class="text-xs text-danger-600">{{ editError }}</p>
             </td>
@@ -272,6 +312,15 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
           <input v-model.number="newType.series_padding" type="number" min="1" max="6"
             class="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           <span class="text-xs text-slate-400">→ e.g. {{ newType.code || 'RES' }}-{{ new Date().getFullYear() }}-{{ '1'.padStart(newType.series_padding, '0') }}</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <label class="text-xs text-slate-500">Committees may issue:</label>
+          <select v-model="newType.committee_mode"
+            class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option :value="null">Not allowed</option>
+            <option value="direct">Chair releases directly</option>
+            <option value="ocd">Needs OCD approval</option>
+          </select>
         </div>
         <p v-if="addError" class="text-xs text-danger-600">{{ addError }}</p>
         <div class="flex gap-2 pt-1">

@@ -16,7 +16,7 @@ import IssuanceSettingsModal from './IssuanceSettingsModal.vue'
 import {
   PlusIcon, MagnifyingGlassIcon, DocumentTextIcon,
   CheckCircleIcon, ClockIcon, ExclamationTriangleIcon,
-  Cog6ToothIcon,
+  Cog6ToothIcon, UserGroupIcon,
 } from '@heroicons/vue/24/outline'
 
 const page = usePage()
@@ -27,13 +27,14 @@ const props = defineProps({
   isAdmin:    Boolean,
   typeLabels: Object,
   filters:    Object,
+  myCommittees: { type: Array, default: () => [] },
 })
 
 // ── Filters ────────────────────────────────────────────────────────────────
 const search      = ref(props.filters?.search ?? '')
 const filterType  = ref('')
 const filterYear  = ref('')
-const activeTab   = ref('all') // all | pending | released
+const activeTab   = ref('all') // all | pending | released | draft | archived | approval
 const currentPage = ref(1)
 const PER_PAGE    = 15
 
@@ -53,6 +54,11 @@ const pendingCount = computed(() =>
   (props.issuances ?? []).filter(i => !i.archived_at && !i.my_acknowledged_at && i.status === 'released').length
 )
 
+const awaitingApprovalCount = computed(() =>
+  (props.issuances ?? []).filter(i => !i.archived_at && i.status === 'pending_approval').length
+)
+const showCommitteeMenu = ref(false)
+
 // Text search is handled server-side; only type/year/tab filter client-side here
 const filtered = computed(() => {
   return (props.issuances ?? []).filter(i => {
@@ -61,6 +67,7 @@ const filtered = computed(() => {
     if (activeTab.value === 'pending' && (i.my_acknowledged_at || i.status !== 'released')) return false
     if (activeTab.value === 'released' && i.status !== 'released') return false
     if (activeTab.value === 'draft' && i.status !== 'draft') return false
+    if (activeTab.value === 'approval' && i.status !== 'pending_approval') return false
     if (filterType.value && i.type !== filterType.value) return false
     if (filterYear.value && !i.control_number.includes(filterYear.value)) return false
     return true
@@ -85,12 +92,18 @@ function statusColor(status) {
   if (s === 'in progress') return 'orange'
   if (['approved', 'active', 'completed', 'released', 'forwarded', 'published'].includes(s)) return 'green'
   if (['submitted', 'for review', 'under review', 'scheduled'].includes(s)) return 'blue'
-  if (['pending', 'draft', 'filed', 'queued'].includes(s)) return 'amber'
+  if (['pending', 'pending_approval', 'draft', 'filed', 'queued'].includes(s)) return 'amber'
   if (['rejected', 'declined', 'cancelled', 'returned'].includes(s)) return 'red'
   return 'slate'
 }
 
+function statusLabel(status) {
+  if (status === 'pending_approval') return 'Pending approval'
+  return status
+}
+
 function typeColor(type) {
+  if (typeof type === 'string' && type.includes('.')) return 'indigo'
   const map = {
     SO:     'indigo',
     TO:     'blue',
@@ -131,6 +144,18 @@ const showSettings = ref(false)
               <PlusIcon class="h-4 w-4" /> New Issuance
             </AppButton>
           </template>
+          <div v-else-if="myCommittees.length" class="relative">
+            <AppButton variant="secondary" @click="showCommitteeMenu = !showCommitteeMenu">
+              <UserGroupIcon class="h-4 w-4" /> New committee issuance
+            </AppButton>
+            <div v-if="showCommitteeMenu"
+              class="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              <Link v-for="c in myCommittees" :key="c.id" :href="route('pm-committees.issuances.create', c.id)"
+                class="block px-3 py-2 text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">
+                {{ c.name }}
+              </Link>
+            </div>
+          </div>
         </template>
       </AppPageHeader>
 
@@ -154,6 +179,17 @@ const showSettings = ref(false)
             class="ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-danger-600 text-[10px] font-bold text-white">
             {{ pendingCount > 9 ? '9+' : pendingCount }}
           </span>
+        </button>
+      </div>
+
+      <!-- Admin quick filter -->
+      <div v-if="isAdmin && awaitingApprovalCount > 0" class="flex">
+        <button type="button" @click="activeTab = activeTab === 'approval' ? 'all' : 'approval'"
+          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+          :class="activeTab === 'approval'
+            ? 'border-warning-500 bg-warning-500 text-white'
+            : 'border-warning-100 bg-warning-50 text-warning-700 hover:bg-warning-100'">
+          <ClockIcon class="h-3.5 w-3.5" /> Awaiting my approval ({{ awaitingApprovalCount }})
         </button>
       </div>
 
@@ -188,13 +224,18 @@ const showSettings = ref(false)
         </template>
 
         <tr v-for="i in displayed" :key="i.id"
-          class="hover:bg-indigo-50/40 cursor-pointer"
+          class="cursor-pointer"
+          :class="isAdmin && i.status === 'pending_approval' ? 'bg-warning-50/60 hover:bg-warning-50' : 'hover:bg-indigo-50/40'"
           @click="router.visit(route('issuances.show', i.id))">
           <td class="px-4 py-3">
             <span class="font-mono text-xs font-bold text-indigo-700">{{ i.control_number }}</span>
           </td>
           <td class="px-4 py-3 max-w-[200px]">
             <p class="text-sm font-medium text-slate-800 truncate">{{ i.title }}</p>
+            <span v-if="i.committee" class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+              <UserGroupIcon class="h-3 w-3" /> {{ i.committee.name }}
+            </span>
+            <p v-if="i.status === 'draft' && i.return_reason" class="mt-0.5 text-[11px] text-danger-600 truncate" :title="i.return_reason">Returned: {{ i.return_reason }}</p>
             <p v-if="i.supplements_count" class="mt-0.5 text-[11px] font-medium text-indigo-600">{{ i.supplements_count }} related document(s)</p>
           </td>
           <td class="hidden md:table-cell px-4 py-3">
@@ -203,7 +244,7 @@ const showSettings = ref(false)
           <td class="hidden lg:table-cell px-4 py-3 text-xs text-slate-600">{{ i.creator?.name ?? '—' }}</td>
           <td class="hidden lg:table-cell px-4 py-3 text-xs text-slate-500">{{ fmtDate(i.released_at ?? i.created_at) }}</td>
           <td class="px-4 py-3">
-            <AppBadge :color="statusColor(i.status)" class="capitalize">{{ i.status }}</AppBadge>
+            <AppBadge :key="i.status" :color="statusColor(i.status)" class="capitalize">{{ statusLabel(i.status) }}</AppBadge>
             <AppBadge v-if="i.archived_at" color="slate" class="ml-1">Archived</AppBadge>
           </td>
           <td v-if="isAdmin" class="hidden md:table-cell px-4 py-3 text-xs text-slate-500">
@@ -223,9 +264,12 @@ const showSettings = ref(false)
               <div>
                 <p class="font-mono text-xs font-bold text-indigo-700">{{ i.control_number }}</p>
                 <p class="text-sm font-medium text-slate-800">{{ i.title }}</p>
+                <span v-if="i.committee" class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                  <UserGroupIcon class="h-3 w-3" /> {{ i.committee.name }}
+                </span>
                 <p v-if="i.supplements_count" class="text-[11px] font-medium text-indigo-600">{{ i.supplements_count }} related document(s)</p>
               </div>
-              <AppBadge :color="statusColor(i.status)" class="capitalize">{{ i.status }}</AppBadge>
+              <AppBadge :key="i.status" :color="statusColor(i.status)" class="capitalize">{{ statusLabel(i.status) }}</AppBadge>
               <AppBadge v-if="i.archived_at" color="slate">Archived</AppBadge>
             </div>
             <div class="flex items-center gap-2">

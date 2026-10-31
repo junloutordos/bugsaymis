@@ -193,7 +193,7 @@ class CommitteeNotificationService
         );
 
         try {
-            Mail::to($recipient->email)->send(new CommitteeAssignmentMail(
+            Mail::to($recipient->email)->queue(new CommitteeAssignmentMail(
                 committee: $committee,
                 recipientName: $recipient->name,
                 subjectLine: $subjectLine,

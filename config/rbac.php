@@ -35,6 +35,8 @@ return [
         // Rating/signing is by identity (unit head / ACIDAA / CID Chief), never by this permission.
         'submission-rating.view',
         'submission-rating.submit',
+        // Committees: every active employee can open My Committees (empty state when they hold no seat).
+        'committees.my',
     ],
 
     'role_priority' => [

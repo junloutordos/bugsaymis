@@ -89,6 +89,9 @@ Schedule::command('committees:vacancy-alerts')->dailyAt('07:45')->withoutOverlap
 // ── Committees: notify assignees/board managers of overdue recurring task accomplishments ───
 Schedule::command('committees:cadence-reminders')->dailyAt('08:00')->withoutOverlapping();
 
+// ── Committees: remind members of meetings starting within the reminder window ───
+Schedule::command('committees:meeting-reminders')->hourly()->withoutOverlapping();
+
 // Atlas Sentinel stale-device bell notifications removed 2026-07-17 (offline /
 // not-reporting devices were spamming IT staff). The command still exists for
 // manual runs: php artisan atlas-sentinel:notify-stale-devices

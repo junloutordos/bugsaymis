@@ -765,14 +765,14 @@ export const menuItems = [
         routeName: "pm-committees.index",
         href: route("pm-committees.index"),
         icon: UserGroupIcon,
-        permissions: ["accomplishments.view", "faculty_loading.manage"],
+        permissions: ["committees.view", "committees.manage", "faculty_loading.manage"],
       },
       {
         label: "My Committees",
         routeName: "pm-committees.my",
         href: route("pm-committees.my"),
         icon: UserGroupIcon,
-        permissions: ["accomplishments.view", "faculty_loading.manage"],
+        permissions: ["committees.my"],
       },
       {
         label: "Special Assignments",

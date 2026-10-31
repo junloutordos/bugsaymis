@@ -5,10 +5,10 @@
 
       <AppPageHeader title="Committees" subtitle="Committee catalog, per-term rosters, lifecycle, and ratings — all in one place.">
         <template #actions>
-          <AppButton v-if="canManage" variant="secondary" as="link" :href="route('pm-committees.my')">
+          <AppButton variant="secondary" as="link" :href="route('pm-committees.my')">
             <UserCircleIcon class="h-4 w-4" /> My Committees
           </AppButton>
-          <AppButton v-if="canManage" @click="openCatalogModal('create')">
+          <AppButton v-if="canManageCatalog" @click="openCatalogModal('create')">
             <PlusIcon class="w-4 h-4" /> New Committee
           </AppButton>
         </template>
@@ -25,8 +25,26 @@
       <!-- ── Committee Catalog (single view — Assign Committee modal retired;
            membership is managed exclusively via each committee's own
            New/Edit modal below) ─────────────────────────────────────────── -->
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Total committees" :value="catalogStats.total" :hint="catalogStats.subs ? `${catalogStats.subs} sub-committees` : null" :icon="UserGroupIcon" tone="indigo" />
+        <StatCard label="Active members" :value="catalogStats.members" hint="Distinct people incl. heads" :icon="UserCircleIcon" tone="green" />
+        <StatCard label="Vacancies" :value="catalogStats.vacancies" hint="Open seats vs. max members" :icon="ExclamationTriangleIcon" :tone="catalogStats.vacancies > 0 ? 'amber' : 'slate'" />
+        <StatCard label="Ending soon" :value="catalogStats.expiring" hint="Seasonal, within 30 days" :icon="CalendarDaysIcon" :tone="catalogStats.expiring > 0 ? 'red' : 'slate'" />
+      </div>
+
       <AppFilterBar>
         <AppInput v-model="catalogSearch" placeholder="Search committees..." class="w-full sm:w-72" />
+        <select v-model="scopeFilter"
+          class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
+          <option value="all">All lifecycles</option>
+          <option value="perpetual">Perpetual</option>
+          <option value="school_year">School Year</option>
+          <option value="seasonal">Seasonal</option>
+        </select>
+        <label class="flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer">
+          <input type="checkbox" v-model="vacancyOnly" class="rounded border-slate-300 text-indigo-600" />
+          Has vacancies
+        </label>
         <select v-model="fyFilter" @change="applyCatalogFilters"
           class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400">
           <option v-for="y in fiscalYears" :key="y" :value="String(y)">FY {{ y }}</option>
@@ -38,10 +56,11 @@
             {{ t.label }}{{ t.is_current ? ' (current)' : '' }}
           </option>
         </select>
-        <label v-if="canManage" class="flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer">
+        <label v-if="canManageCatalog" class="flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer">
           <input type="checkbox" v-model="showRevokedFilter" @change="applyCatalogFilters" class="rounded border-slate-300 text-indigo-600" />
           Show revoked/amended
         </label>
+        <span class="text-xs text-slate-500 sm:ml-auto">{{ filteredCatalog.length }} {{ filteredCatalog.length === 1 ? 'committee' : 'committees' }}</span>
       </AppFilterBar>
 
       <!-- card=false + manual shell: AppTable's own card wrapper is
@@ -67,8 +86,14 @@
         <template v-for="committee in paginatedCatalog" :key="committee.id">
           <tr class="hover:bg-indigo-50/40" :class="{ 'opacity-60': committee.is_revoked }">
             <td class="px-4 py-3">
-              <p class="font-medium text-slate-800">{{ committee.name }}</p>
-              <AppBadge v-if="committee.sub_committees?.length" color="slate" class="mt-1">Main ({{ committee.sub_committees.length }} sub)</AppBadge>
+              <Link :href="route('pm-committees.show', committee.id)" class="font-medium text-slate-800 hover:text-indigo-600">{{ committee.name }}</Link>
+              <div class="mt-1 flex flex-wrap items-center gap-1">
+                <AppBadge :color="scopeBadge(committee.scope_type)">{{ scopeLabel(committee.scope_type) }}</AppBadge>
+                <AppBadge :color="vacancyCount(committee) > 0 ? 'amber' : 'slate'">
+                  {{ memberCount(committee) }}{{ committee.max_members ? '/' + committee.max_members : '' }} members
+                </AppBadge>
+                <AppBadge v-if="committee.sub_committees?.length" color="slate">Main ({{ committee.sub_committees.length }} sub)</AppBadge>
+              </div>
             </td>
             <td class="px-4 py-3">
               <AppBadge :color="lifecycleBadge(committee)">{{ lifecycleLabel(committee) }}</AppBadge>
@@ -90,8 +115,8 @@
                   class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors">
                   <ArrowRightIcon class="w-4 h-4" />
                 </Link>
-                <AppIconButton v-if="canManage && !committee.is_revoked" label="Edit" @click="openCatalogModal('edit', committee)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                <AppIconButton v-if="canManage && !committee.is_revoked" label="More" @click="toggleMenu($event, committee)"><EllipsisVerticalIcon class="w-4 h-4" /></AppIconButton>
+                <AppIconButton v-if="canManageCatalog && !committee.is_revoked" label="Edit" @click="openCatalogModal('edit', committee)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
+                <AppIconButton v-if="canManageCatalog && !committee.is_revoked" label="More" @click="toggleMenu($event, committee)"><EllipsisVerticalIcon class="w-4 h-4" /></AppIconButton>
               </div>
             </td>
           </tr>
@@ -143,6 +168,7 @@
           class="fixed z-50 w-44 rounded-lg border border-slate-200 bg-white shadow-lg py-1 text-sm"
           :style="{ top: menuPosition.top + 'px', left: menuPosition.left + 'px' }">
           <button class="w-full text-left px-3 py-2 hover:bg-slate-50" @click="openExportMenu(openMenuCommittee); closeMenu()">Export Roster</button>
+          <button class="w-full text-left px-3 py-2 hover:bg-slate-50" @click="openCarryOverModal(openMenuCommittee); closeMenu()">Carry over</button>
           <button class="w-full text-left px-3 py-2 hover:bg-slate-50 text-amber-600" @click="openAmendModal(openMenuCommittee); closeMenu()">Amend</button>
           <button class="w-full text-left px-3 py-2 hover:bg-slate-50 text-danger-600" @click="openRevokeModal(openMenuCommittee); closeMenu()">Revoke</button>
           <button class="w-full text-left px-3 py-2 hover:bg-slate-50 text-danger-600" @click="deleteCatalogCommittee(openMenuCommittee); closeMenu()">Delete</button>
@@ -432,6 +458,37 @@
       </template>
     </AppModal>
 
+    <!-- Carry Over Modal -->
+    <AppModal :show="showCarryModal" title="Carry over committee" size="md" @close="showCarryModal = false">
+      <form v-if="carryTarget" @submit.prevent="submitCarryOver" class="space-y-4">
+        <p class="text-sm text-slate-600">Create a new version of <strong>{{ carryTarget.name }}</strong> for the next period.</p>
+        <AppInput v-model.number="carryForm.fiscal_year" type="number" label="Fiscal year" required />
+        <AppInput v-model="carryForm.name" label="New name (optional)" :placeholder="carryTarget.name" />
+        <AppSelect v-if="carryTarget.scope_type === 'school_year'" v-model="carryForm.school_year_id" label="School Year" placeholder="— Select —" required>
+          <option v-for="sy in schoolYears" :key="sy.id" :value="sy.id">{{ sy.name }}</option>
+        </AppSelect>
+        <div v-if="carryTarget.scope_type === 'seasonal'" class="grid grid-cols-2 gap-3">
+          <AppInput v-model="carryForm.season_starts_at" type="date" label="Season Start" required />
+          <AppInput v-model="carryForm.season_ends_at" type="date" label="Season End" required />
+        </div>
+        <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <input type="checkbox" v-model="carryForm.copy_members" class="rounded border-slate-300 text-indigo-600" />
+          Copy members
+        </label>
+        <div>
+          <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input type="checkbox" v-model="carryForm.revoke_previous" class="rounded border-slate-300 text-indigo-600" />
+            Revoke the previous committee
+          </label>
+          <p class="mt-1 pl-6 text-xs text-slate-400">Prevents the same people's load being counted twice.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <AppButton type="button" variant="secondary" @click="showCarryModal = false">Cancel</AppButton>
+          <AppButton type="submit" :loading="carrySubmitting" :disabled="carrySubmitting || !carryValid">Carry over</AppButton>
+        </div>
+      </form>
+    </AppModal>
+
     <!-- Export Menu Modal -->
     <AppModal :show="showExportModal" title="Export Roster" size="sm" @close="showExportModal = false">
       <div class="space-y-3">
@@ -466,11 +523,13 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import StatCard from '@/Components/Committee/StatCard.vue'
+import { scopeBadge, scopeLabel } from '@/Composables/useCommitteeUi.js'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { useSubmit } from '@/Composables/useSubmit'
 import axios from 'axios'
 import {
-  ArrowRightIcon, CheckCircleIcon, ChevronRightIcon, DocumentIcon,
+  ArrowRightIcon, CalendarDaysIcon, CheckCircleIcon, ChevronRightIcon, DocumentIcon,
   EllipsisVerticalIcon, ExclamationTriangleIcon, PencilSquareIcon,
   PlusIcon, StarIcon, TableCellsIcon, UserCircleIcon, UserGroupIcon,
 } from '@heroicons/vue/24/outline'
@@ -487,6 +546,7 @@ const props = defineProps({
   users:       { type: Array,  default: () => [] },
   authUser:    { type: Object, default: null },
   canManage:   { type: Boolean, default: false },
+  canManageCatalog: { type: Boolean, default: false },
   fiscalYears: { type: Array, default: () => [] },
   selectedFiscalYear: { type: [String, Number], default: "" },
   currentFiscalYear: { type: Number, default: null },
@@ -584,12 +644,95 @@ const applyCatalogFilters = () => {
 }
 
 const catalogSearch = ref("")
+const scopeFilter = ref('all')
+const vacancyOnly = ref(false)
 const catalogPage = ref(1)
 const CATALOG_PER_PAGE = 10
 
+watch([catalogSearch, scopeFilter, vacancyOnly], () => { catalogPage.value = 1 })
+
+// Distinct members of a committee including its head.
+function memberCount(c) {
+  const ids = new Set((c.members ?? []).map(m => m.id))
+  const headId = c.head_id ?? c.head?.id
+  if (headId) ids.add(headId)
+  return ids.size
+}
+function vacancyCount(c) {
+  if (c.is_revoked || !c.max_members || c.max_members <= 0) return 0
+  return Math.max(0, c.max_members - memberCount(c))
+}
+
+const catalogStats = computed(() => {
+  const active = props.catalog.filter(c => !c.is_revoked)
+  const now = new Date()
+  const limit = new Date(now.getTime() + 30 * 86400000)
+  return {
+    total: active.length,
+    subs: active.reduce((n, c) => n + (c.sub_committees?.length ?? 0), 0),
+    members: active.reduce((n, c) => n + memberCount(c), 0),
+    vacancies: active.reduce((n, c) => n + vacancyCount(c), 0),
+    expiring: active.filter(c => {
+      if (c.scope_type !== 'seasonal' || !c.season_ends_at) return false
+      const end = new Date(c.season_ends_at + 'T23:59:59')
+      return end >= now && end <= limit
+    }).length,
+  }
+})
+
+// ── Carry over ──────────────────────────────────────────────────────────
+const showCarryModal = ref(false)
+const carryTarget = ref(null)
+const carrySubmitting = ref(false)
+const carryForm = reactive({
+  fiscal_year: null, name: '', copy_members: true, revoke_previous: false,
+  school_year_id: null, season_starts_at: '', season_ends_at: '',
+})
+function openCarryOverModal(committee) {
+  const sel = Number(props.selectedFiscalYear)
+  carryTarget.value = committee
+  Object.assign(carryForm, {
+    fiscal_year: Number.isFinite(sel) && sel > 0 ? sel + 1 : (props.currentFiscalYear ?? new Date().getFullYear()) + 1,
+    name: '', copy_members: true, revoke_previous: false,
+    school_year_id: null, season_starts_at: '', season_ends_at: '',
+  })
+  showCarryModal.value = true
+}
+const carryValid = computed(() => {
+  if (!carryTarget.value || !carryForm.fiscal_year) return false
+  if (carryTarget.value.scope_type === 'school_year') return !!carryForm.school_year_id
+  if (carryTarget.value.scope_type === 'seasonal') return !!carryForm.season_starts_at && !!carryForm.season_ends_at
+  return true
+})
+function submitCarryOver() {
+  if (!carryValid.value) return
+  const scope = carryTarget.value.scope_type
+  const payload = {
+    fiscal_year: Number(carryForm.fiscal_year),
+    name: carryForm.name || null,
+    copy_members: carryForm.copy_members,
+    revoke_previous: carryForm.revoke_previous,
+  }
+  if (scope === 'school_year') payload.school_year_id = carryForm.school_year_id
+  if (scope === 'seasonal') {
+    payload.season_starts_at = carryForm.season_starts_at
+    payload.season_ends_at = carryForm.season_ends_at
+  }
+  carrySubmitting.value = true
+  router.post(route('pm-committees.catalog.carry-over', carryTarget.value.id), payload, {
+    onSuccess: () => { showCarryModal.value = false },
+    onFinish: () => { carrySubmitting.value = false },
+  })
+}
+
 const filteredCatalog = computed(() => {
   const q = catalogSearch.value.toLowerCase()
-  return props.catalog.filter(c => c.name?.toLowerCase().includes(q))
+  return props.catalog.filter(c => {
+    if (!c.name?.toLowerCase().includes(q)) return false
+    if (scopeFilter.value !== 'all' && c.scope_type !== scopeFilter.value) return false
+    if (vacancyOnly.value && (c.is_revoked || vacancyCount(c) <= 0)) return false
+    return true
+  })
 })
 const paginatedCatalog = computed(() => {
   const start = (catalogPage.value - 1) * CATALOG_PER_PAGE

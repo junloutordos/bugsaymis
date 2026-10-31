@@ -22,20 +22,36 @@ const props = defineProps({
   students:     Array,
   hasPin:       Boolean,
   signatureUri: String,
+  committee:    { type: Object, default: null },
+  typeModes:    { type: Object, default: () => ({}) },
+  canSign:      { type: Boolean, default: undefined },
+  editing:      { type: Object, default: null },
 })
+
+const isCommittee = computed(() => !!props.committee)
+const isEditing   = computed(() => !!props.editing)
+const backHref = computed(() => isCommittee.value
+  ? route('pm-committees.show', { committee: props.committee.id, tab: 'issuances' })
+  : route('issuances.index'))
+const backLabel = computed(() => isCommittee.value ? `Back to ${props.committee.name}` : 'Back to Issuances')
+const MODE_CHIP = {
+  direct: { label: 'Chair releases', cls: 'bg-success-50 text-success-700' },
+  ocd:    { label: 'Needs OCD approval', cls: 'bg-warning-50 text-warning-700' },
+}
 
 // ── Step tracking ──────────────────────────────────────────────────────────
 const step = ref(1) // 1=details, 2=content, 3=recipients+release
 
 // ── Step 1: Type + Title ───────────────────────────────────────────────────
-const type  = ref('MEMO')
-const title = ref('')
+const type  = ref(props.editing?.type ?? Object.keys(props.typeLabels ?? {})[0] ?? '')
+const title = ref(props.editing?.title ?? '')
 
 // ── Step 2: Content ────────────────────────────────────────────────────────
-const contentMode = ref('editor') // editor | upload
-const content     = ref('')
+const editingHasScan = !!props.editing?.has_scan
+const contentMode = ref(props.editing ? (props.editing.content ? 'editor' : 'upload') : 'editor') // editor | upload
+const content     = ref(props.editing?.content ?? '')
 const scanBase64  = ref(null)
-const scanFilename= ref('')
+const scanFilename= ref(props.editing?.has_scan && !props.editing?.content ? (props.editing.scan_filename ?? '') : '')
 const scanMime    = ref('')
 const scanReading = ref(false)
 
@@ -75,6 +91,7 @@ const scanIsImage = computed(() => (scanMime.value || '').startsWith('image/'))
 const targeting = ref({
   all_staff: false, office_ids: [], division_ids: [], user_ids: [],
   all_students: false, section_ids: [], grade_levels: [], student_ids: [],
+  ...(props.editing?.targeting ?? {}),
 })
 
 const targetingSummaryParts = computed(() => {
@@ -114,6 +131,7 @@ function canAdvance() {
       const plain = content.value.replace(/<[^>]*>/g, '').trim()
       return plain.length > 10
     }
+    if (editingHasScan && !scanBase64.value && !scanReading.value) return true
     return !!scanBase64.value && !scanReading.value
   }
   return true
@@ -122,22 +140,36 @@ function canAdvance() {
 function saveDraft() {
   errors.value = {}
   savingDraft.value = true
-  router.post(route('issuances.store'), buildPayload(), {
+  submitPayload(buildPayload(), {
     onSuccess: () => { savingDraft.value = false },
     onError: e => { errors.value = e; savingDraft.value = false },
   })
 }
 
+// Create (POST) or update an existing committee draft (PUT)
+function submitPayload(payload, options) {
+  if (isCommittee.value && isEditing.value) {
+    router.put(route('pm-committees.issuances.update', [props.committee.id, props.editing.id]), payload, options)
+  } else if (isCommittee.value) {
+    router.post(route('pm-committees.issuances.store', props.committee.id), payload, options)
+  } else {
+    router.post(route('issuances.store'), payload, options)
+  }
+}
+
 function buildPayload(pin = null) {
-  return {
+  const payload = {
     type: type.value, title: title.value,
-    content:      contentMode.value === 'editor' ? content.value : null,
-    scan_base64:  contentMode.value === 'upload'  ? scanBase64.value : null,
-    scan_filename:contentMode.value === 'upload'  ? scanFilename.value : null,
-    scan_mime:    contentMode.value === 'upload'  ? scanMime.value : null,
+    content: contentMode.value === 'editor' ? content.value : null,
     ...targeting.value,
     pin,
   }
+  if (contentMode.value === 'upload' && scanBase64.value) {
+    payload.scan_base64   = scanBase64.value
+    payload.scan_filename = scanFilename.value
+    payload.scan_mime     = scanMime.value
+  }
+  return payload
 }
 
 function openPinModal() {
@@ -151,7 +183,7 @@ function onPinConfirm(pin) {
   saving.value = true
   errors.value = {}
   // Store + release in one request (controller handles both when should_release=true)
-  router.post(route('issuances.store'), { ...buildPayload(pin), should_release: true }, {
+  submitPayload({ ...buildPayload(pin), should_release: true }, {
     onError:  e  => { errors.value = e; saving.value = false },
     onFinish: () => { saving.value = false },
   })
@@ -159,6 +191,15 @@ function onPinConfirm(pin) {
 
 // ── Preview / type meta ────────────────────────────────────────────────────
 const typeOptions = Object.entries(props.typeLabels ?? {}).map(([k, v]) => ({ code: k, label: v }))
+
+const selectedMode = computed(() => props.typeModes?.[type.value] ?? null)
+const signLabel = computed(() => {
+  if (!isCommittee.value) return 'Sign & Release'
+  return selectedMode.value === 'direct' ? 'Sign & Release' : 'Sign & Submit to OCD'
+})
+const isOcdPath = computed(() => isCommittee.value && selectedMode.value !== 'direct')
+const showSignButton = computed(() => !(isCommittee.value && props.canSign === false))
+const templateKey = (code) => (code ?? '').includes('.') ? code.split('.').pop() : code
 
 const editorTemplates = {
   SO:     '<p>GREETINGS:</p><p>This Special Order is hereby issued to ...</p><p>This Order is effective immediately.</p><p>All concerned are hereby notified.</p>',
@@ -172,22 +213,38 @@ const editorTemplates = {
 
 watch(type, (t) => {
   if (contentMode.value === 'editor' && !content.value.trim()) {
-    content.value = editorTemplates[t] ?? ''
+    content.value = editorTemplates[templateKey(t)] ?? ''
   }
 })
 </script>
 
 <template>
-  <Head title="New Issuance" />
-  <AdminLayout title="New Issuance">
+  <Head :title="isEditing ? 'Edit Issuance' : 'New Issuance'" />
+  <AdminLayout :title="isEditing ? 'Edit Issuance' : 'New Issuance'">
 
     <div class="mx-auto max-w-3xl">
 
       <!-- Back -->
-      <Link :href="route('issuances.index')"
+      <Link :href="backHref"
         class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 mb-5">
-        <ChevronLeftIcon class="h-4 w-4" /> Back to Issuances
+        <ChevronLeftIcon class="h-4 w-4" /> {{ backLabel }}
       </Link>
+
+      <!-- Committee banner -->
+      <div v-if="isCommittee" class="mb-5 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
+        <p>
+          Issuing on behalf of <strong>{{ committee.name }}</strong> · numbers will look like
+          <span class="font-mono font-semibold">{{ committee.issuance_code }}-{{ templateKey(type) || 'TYPE' }}-YYYY-MM-NNN</span>
+        </p>
+        <p v-if="isEditing && editing.control_number" class="mt-1 text-xs">
+          Control number: <span class="font-mono font-semibold">{{ editing.control_number }}</span>
+        </p>
+      </div>
+      <div v-if="isEditing && editing.return_reason"
+        class="mb-5 rounded-lg border-2 border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700">
+        <p class="font-semibold">Returned by OCD</p>
+        <p class="mt-0.5">{{ editing.return_reason }}</p>
+      </div>
 
       <!-- Step indicator -->
       <div class="flex items-center gap-2 mb-6">
@@ -211,14 +268,21 @@ watch(type, (t) => {
           <div>
             <label class="app-label">Issuance Type <span class="text-red-500">*</span></label>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button v-for="opt in typeOptions" :key="opt.code"
+              <button v-for="opt in typeOptions" :key="opt.code" type="button"
                 @click="type = opt.code"
-                class="px-3 py-2 rounded-lg border text-sm font-medium transition-colors text-left"
-                :class="type === opt.code
+                :disabled="isEditing"
+                class="px-3 py-2 rounded-lg border text-sm font-medium transition-colors text-left disabled:cursor-not-allowed"
+                :class="[type === opt.code
                   ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                  : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'">
-                <span class="block text-xs font-bold">{{ opt.code }}</span>
+                  : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50',
+                  isEditing && type !== opt.code ? 'opacity-50' : '']">
+                <span class="block text-xs font-bold">{{ templateKey(opt.code) }}</span>
                 <span class="block text-[11px] text-slate-500 leading-tight">{{ opt.label }}</span>
+                <span v-if="isCommittee && typeModes[opt.code]"
+                  class="mt-1 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                  :class="MODE_CHIP[typeModes[opt.code]]?.cls">
+                  {{ MODE_CHIP[typeModes[opt.code]]?.label }}
+                </span>
               </button>
             </div>
           </div>
@@ -274,6 +338,9 @@ watch(type, (t) => {
             <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm text-slate-600">
               Upload an already-signed or scanned issuance document. The system will attach a QR verification code.
             </div>
+            <p v-if="editingHasScan" class="text-xs text-slate-500">
+              Current file: <strong>{{ editing.scan_filename || 'attached scan' }}</strong>. Leave as is to keep the current file.
+            </p>
             <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="handleScan" :disabled="scanReading"
               class="w-full text-sm text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
             <p class="text-xs text-slate-400">PDF, JPG, PNG · Max 20 MB</p>
@@ -316,7 +383,7 @@ watch(type, (t) => {
 
           <!-- Summary -->
           <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm space-y-1">
-            <p><span class="text-slate-500">Type:</span> <strong>{{ typeLabels[type] }}</strong></p>
+            <p><span class="text-slate-500">Type:</span> <strong>{{ typeLabels?.[type] }}</strong></p>
             <p><span class="text-slate-500">Title:</span> <strong>{{ title }}</strong></p>
             <p><span class="text-slate-500">Content:</span> {{ contentMode === 'editor' ? content.length + ' characters typed' : scanFilename }}</p>
             <div v-if="contentMode === 'upload' && scanBase64" class="border border-slate-200 rounded-lg overflow-hidden bg-slate-100 mt-1">
@@ -327,8 +394,14 @@ watch(type, (t) => {
             <p v-if="!hasAnyRecipientSelected" class="text-xs text-red-600 mt-2">
               ⚠ Select at least one recipient before releasing or saving as draft.
             </p>
-            <p class="text-xs text-warning-700 mt-2">
+            <p v-if="isOcdPath" class="text-xs text-warning-700 mt-2">
+              ⚠ OCD will review, countersign and release it. You'll be notified if it's returned.
+            </p>
+            <p v-else class="text-xs text-warning-700 mt-2">
               ⚠ Releasing is permanent. The issuance will be signed with your digital signature and sent to all recipients.
+            </p>
+            <p v-if="isCommittee && canSign === false" class="text-xs text-slate-600 mt-2">
+              Only the committee chair or co-chair can sign. Save as draft and ask them to sign from the Issuances tab.
             </p>
           </div>
 
@@ -339,8 +412,8 @@ watch(type, (t) => {
                 {{ savingDraft ? 'Saving…' : 'Save as Draft' }}
               </AppButton>
             </div>
-            <AppButton @click="openPinModal" :disabled="scanReading || !hasAnyRecipientSelected">
-              Sign & Release
+            <AppButton v-if="showSignButton" @click="openPinModal" :disabled="scanReading || !hasAnyRecipientSelected">
+              {{ signLabel }}
             </AppButton>
           </div>
         </div>

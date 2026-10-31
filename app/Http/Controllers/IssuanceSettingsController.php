@@ -13,7 +13,7 @@ class IssuanceSettingsController extends Controller
     public function index(Request $request)
     {
         $year  = $request->integer('year', now()->year);
-        $types = IssuanceType::orderBy('label')->get();
+        $types = IssuanceType::with('committee:id,name')->orderBy('label')->get();
 
         $offsets = IssuanceSeriesSetting::where('year', $year)
             ->pluck('series_start', 'type_code');
@@ -24,6 +24,8 @@ class IssuanceSettingsController extends Controller
             'description'    => $t->description,
             'series_padding' => $t->series_padding,
             'is_active'      => $t->is_active,
+            'committee_mode' => $t->committee_mode,
+            'committee'      => $t->committee ? ['id' => $t->committee->id, 'name' => $t->committee->name] : null,
             'series_start'   => $offsets[$t->code] ?? 0,
         ]);
 
@@ -37,9 +39,10 @@ class IssuanceSettingsController extends Controller
             'label'          => 'required|string|max:100',
             'description'    => 'nullable|string|max:500',
             'series_padding' => 'required|integer|min:1|max:6',
+            'committee_mode' => ['nullable', Rule::in(['direct', 'ocd'])],
         ]);
 
-        $type = IssuanceType::create([...$validated, 'is_active' => true]);
+        $type = IssuanceType::create([...$validated, 'is_active' => true, 'created_by' => $request->user()->id]);
         IssuanceType::clearCache();
 
         return response()->json($type, 201);
@@ -54,6 +57,8 @@ class IssuanceSettingsController extends Controller
             'description'    => 'nullable|string|max:500',
             'series_padding' => 'sometimes|integer|min:1|max:6',
             'is_active'      => 'sometimes|boolean',
+            // null = committees cannot use this type; direct = chair releases; ocd = OCD approval needed.
+            'committee_mode' => ['nullable', Rule::in(['direct', 'ocd'])],
         ]);
 
         if (isset($validated['is_active']) && ! $validated['is_active']) {

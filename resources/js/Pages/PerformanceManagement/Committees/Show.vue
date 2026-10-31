@@ -1,11 +1,11 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { Head, Link, router } from '@inertiajs/vue3'
+import { Head } from '@inertiajs/vue3'
+import { router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
-import AppIconButton from '@/Components/AppIconButton.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
@@ -14,12 +14,23 @@ import AppTextarea from '@/Components/AppTextarea.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import AppTabs from '@/Components/AppTabs.vue'
 import TaskBoard from '@/Components/Committee/TaskBoard.vue'
-import { ArrowLeftIcon, ClipboardDocumentListIcon, ClockIcon, StarIcon, UsersIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import StatCard from '@/Components/Committee/StatCard.vue'
+import CommitteeHero from '@/Components/Committee/CommitteeHero.vue'
+import CommitteeOverviewTab from '@/Components/Committee/CommitteeOverviewTab.vue'
+import CommitteeMembersTab from '@/Components/Committee/CommitteeMembersTab.vue'
+import CommitteeTimeline from '@/Components/Committee/CommitteeTimeline.vue'
+import CommitteeMeetingsTab from '@/Components/Committee/CommitteeMeetingsTab.vue'
+import CommitteeDocumentsTab from '@/Components/Committee/CommitteeDocumentsTab.vue'
+import CommitteeIssuancesTab from '@/Components/Committee/CommitteeIssuancesTab.vue'
+import {
+  Squares2X2Icon, ClipboardDocumentListIcon, ClockIcon, StarIcon, UsersIcon,
+  CalendarDaysIcon, DocumentTextIcon, DocumentCheckIcon, CheckCircleIcon,
+} from '@heroicons/vue/24/outline'
 import { ipcrAdjectivalRating } from '@/Composables/ipcrAdjectivalRating'
 import { useSubmit } from '@/Composables/useSubmit'
-import { confirmDelete } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import { roleBadge, roleLabel, relativeDay } from '@/Composables/useCommitteeUi'
 
 const { showError } = useErrorHandler()
 
@@ -41,17 +52,40 @@ const props = defineProps({
   canManageBoard:   { type: Boolean, default: false },
   auditTrail:       { type: Array, default: () => [] },
   defaultSubmissionFrequency: { type: String, default: null },
+  can:              { type: Object, default: () => ({}) },
+  insights:         { type: Object, default: () => ({}) },
+  signing:          { type: Object, default: () => ({ has_pin: false, signature_uri: null }) },
+  meetings:         { type: Array, default: () => [] },
+  documents:        { type: Array, default: () => [] },
+  documentCategories: { type: Object, default: () => ({}) },
+  issuances:        { type: Array, default: () => [] },
+  issuanceTypes:    { type: Array, default: () => [] },
+  issuanceCode:     { type: String, default: null },
+  membershipLog:    { type: Array, default: () => [] },
+  subCommittees:    { type: Array, default: () => [] },
+  recorder:         { type: Object, default: () => ({ enabled: false }) },
 })
 
-const VALID_TABS = ['members', 'board', 'ratings', 'history']
+const VALID_TABS = ['overview', 'members', 'board', 'meetings', 'documents', 'issuances', 'ratings', 'history']
 const requestedTab = new URLSearchParams(window.location.search).get('tab')
-const activeTab = ref(VALID_TABS.includes(requestedTab) ? requestedTab : 'members')
-const boardTabs = [
-  { key: 'members', label: 'Members',                   icon: UsersIcon },
-  { key: 'board',   label: 'Task Board',                icon: ClipboardDocumentListIcon },
-  { key: 'ratings', label: 'Accomplishments & Ratings', icon: StarIcon },
-  { key: 'history', label: 'History',                   icon: ClockIcon },
-]
+const activeTab = ref(VALID_TABS.includes(requestedTab) ? requestedTab : 'overview')
+
+const boardTabs = computed(() => {
+  const i = props.insights ?? {}
+  const overdue = i.tasks?.overdue ?? 0
+  const pending = i.issuances?.pending ?? 0
+  return [
+    { key: 'overview',  label: 'Overview',                  icon: Squares2X2Icon },
+    { key: 'members',   label: 'Members',                   icon: UsersIcon, count: props.roster?.length ?? 0 },
+    { key: 'board',     label: 'Task Board',                icon: ClipboardDocumentListIcon, count: overdue > 0 ? overdue : undefined, countTone: 'amber' },
+    { key: 'meetings',  label: 'Meetings',                  icon: CalendarDaysIcon, count: i.meetings?.scheduled > 0 ? i.meetings.scheduled : undefined, countTone: 'indigo' },
+    { key: 'documents', label: 'Documents',                 icon: DocumentTextIcon, count: i.documents > 0 ? i.documents : undefined },
+    { key: 'issuances', label: 'Issuances',                 icon: DocumentCheckIcon, count: pending > 0 ? pending : undefined, countTone: 'amber' },
+    { key: 'ratings',   label: 'Accomplishments & Ratings', icon: StarIcon },
+    { key: 'history',   label: 'History',                   icon: ClockIcon },
+  ]
+})
+
 const boardPlans = computed(() => (props.members ?? [])
   .flatMap(m => m.items)
   .filter(i => i.success_indicator)
@@ -63,11 +97,31 @@ const { isSubmitting, submit } = useSubmit()
 // CommitteeIpcrRatingService::NOT_YET_RATABLE_STATUSES on the backend.
 const NOT_YET_RATABLE_STATUSES = ['New Target', 'For Review', 'Returned for Revision']
 
+// ── Stats strip ────────────────────────────────────────────────────────────
+const stats = computed(() => {
+  const i = props.insights ?? {}
+  const t = i.tasks ?? {}
+  const m = i.meetings ?? {}
+  const iss = i.issuances ?? {}
+  return {
+    members: i.max_members ? `${i.members} / ${i.max_members}` : String(i.members ?? props.roster.length),
+    membersHint: i.vacancies > 0 ? `${i.vacancies} vacanc${i.vacancies === 1 ? 'y' : 'ies'}` : (i.max_members ? 'Full' : null),
+    tasks: t.completion_rate !== null && t.completion_rate !== undefined ? `${t.completion_rate}%` : '—',
+    tasksHint: t.overdue > 0 ? `${t.overdue} overdue` : (t.total ? `${t.done} of ${t.total} done` : 'No tasks yet'),
+    held: m.held ?? 0,
+    heldHint: m.attendance_rate !== null && m.attendance_rate !== undefined ? `${m.attendance_rate}% attendance` : null,
+    next: m.next ? relativeDay(m.next.scheduled_at) : '—',
+    nextHint: m.next ? m.next.title : 'None scheduled',
+    released: iss.released ?? 0,
+    releasedHint: `${iss.pending ?? 0} pending · ${iss.drafts ?? 0} draft${iss.drafts === 1 ? '' : 's'}`,
+  }
+})
+
 // ── Term switching ─────────────────────────────────────────────────────────
 function switchTerm(termId) {
   router.get(
     route('pm-committees.show', props.committee.id),
-    { term_id: termId },
+    { term_id: termId, tab: activeTab.value },
     { preserveState: false }
   )
 }
@@ -136,41 +190,6 @@ function useLatestAccomplishment() {
   }
 }
 
-// ── Add / Remove Member (Members tab) ──────────────────────────────────────
-const { isSubmitting: isSubmittingMember, submit: submitMember } = useSubmit()
-
-const showAddMemberModal = ref(false)
-const memberSearch = ref('')
-const addMemberForm = ref({ user_id: '', role: 'member', task: '', load_units_override: '' })
-
-const filteredAvailableUsers = computed(() => {
-  const q = memberSearch.value.toLowerCase()
-  if (!q) return props.availableUsers
-  return props.availableUsers.filter(u => u.name.toLowerCase().includes(q))
-})
-
-function openAddMemberModal() {
-  addMemberForm.value = { user_id: '', role: 'member', task: '', load_units_override: '' }
-  memberSearch.value = ''
-  showAddMemberModal.value = true
-}
-function closeAddMemberModal() { showAddMemberModal.value = false }
-
-function submitAddMember() {
-  submitMember.post(route('pm-committees.members.store', props.committee.id), addMemberForm.value, {
-    onSuccess: () => { closeAddMemberModal(); Swal.fire({ icon: 'success', title: 'Member added', timer: 1200, showConfirmButton: false }) },
-    onError: (err) => showError({ errors: err }),
-  })
-}
-
-async function removeMember(member) {
-  const ok = await confirmDelete(`Remove ${member.name} from this committee?`)
-  if (!ok) return
-  router.delete(route('pm-committees.members.destroy', [props.committee.id, member.user_id]), {
-    onSuccess: () => Swal.fire({ icon: 'success', title: 'Member removed', timer: 1200, showConfirmButton: false }),
-  })
-}
-
 // ── Helpers ────────────────────────────────────────────────────────────────
 const adjectival = ipcrAdjectivalRating
 
@@ -182,37 +201,11 @@ const liveAvg = computed(() => {
   return (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)
 })
 
-function roleBadge(role) {
-  return {
-    chairperson: 'amber',
-    co_chair:    'amber',
-    secretary:   'blue',
-    member:      'slate',
-  }[role] ?? 'slate'
-}
-
-function roleLabel(role) {
-  return { chairperson: 'Chairperson', co_chair: 'Co-Chair', secretary: 'Secretary', member: 'Member' }[role] ?? role
-}
-
 function canRateItem(item) {
   return (props.isChairperson || props.canManage) && !NOT_YET_RATABLE_STATUSES.includes(item.ipcr_status)
 }
 
-const lifecycleBadge = computed(() => {
-  if (props.committee.is_revoked) return 'red'
-  return { perpetual: 'green', school_year: 'blue', seasonal: 'amber' }[props.committee.scope_type] ?? 'slate'
-})
-const lifecycleLabel = computed(() => {
-  if (props.committee.is_revoked) return props.committee.amended_into ? 'Amended' : 'Revoked'
-  return { perpetual: 'Perpetual', school_year: 'School Year', seasonal: 'Seasonal' }[props.committee.scope_type] ?? props.committee.scope_type
-})
-
-function formatDate(value) {
-  if (!value) return '—'
-  return new Date(value).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
-}
-
+// ── History / timeline ─────────────────────────────────────────────────────
 const AUDIT_ACTION_LABELS = {
   created: 'Committee created',
   updated: 'Committee edited',
@@ -221,8 +214,61 @@ const AUDIT_ACTION_LABELS = {
   committee_role_changed: 'Role changed',
   committee_revoked: 'Committee revoked',
   committee_amended: 'Committee amended',
+  committee_meeting_scheduled: 'Meeting scheduled',
+  committee_document_added: 'Document added',
+  committee_issuance_drafted: 'Issuance drafted',
+  committee_issuance_submitted: 'Issuance submitted to OCD',
+  committee_issuance_approved: 'Issuance approved by OCD',
+  committee_issuance_returned: 'Issuance returned by OCD',
+  issuance_released: 'Issuance released',
 }
 function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action }
+
+function auditTone(action = '') {
+  if (/revoked|removed|returned/.test(action)) return 'red'
+  if (/approved|released|added|created|drafted|scheduled/.test(action)) return 'green'
+  if (/submitted|amended|changed/.test(action)) return 'amber'
+  return 'indigo'
+}
+
+const membershipItems = computed(() => (props.membershipLog ?? []).map((l) => {
+  const who = l.user ?? 'A member'
+  let title
+  let tone = 'indigo'
+  let detail = null
+  if (l.action === 'joined') {
+    title = `${who} joined as ${roleLabel(l.role)}`
+    tone = 'green'
+  } else if (l.action === 'left') {
+    title = `${who} left the committee`
+    tone = 'red'
+  } else if (l.action === 'role_changed') {
+    title = `${who} role changed from ${roleLabel(l.from_role)} to ${roleLabel(l.role)}`
+    tone = 'amber'
+  } else if (l.action === 'term_updated') {
+    title = `${who} term dates updated`
+    detail = l.note || null
+  } else {
+    title = `${who}: ${l.action}`
+  }
+  if (l.action !== 'term_updated') detail = l.note || null
+  return { id: `m-${l.id}`, title, subtitle: l.by ? `by ${l.by}` : null, at: l.created_at, tone, detail }
+}))
+
+const auditItems = computed(() => (props.auditTrail ?? []).map((log) => ({
+  id: `a-${log.id}`,
+  title: auditLabel(log),
+  subtitle: log.user_name ?? null,
+  at: log.created_at,
+  tone: auditTone(log.action),
+  detail: log.new_values && typeof log.new_values === 'object'
+    ? Object.entries(log.new_values).map(([k, v]) => `${k}: ${v}`).join(' · ') || null
+    : null,
+})))
+
+const byTimeDesc = (a, b) => new Date(b.at ?? 0) - new Date(a.at ?? 0)
+const historyItems = computed(() => [...membershipItems.value, ...auditItems.value].sort(byTimeDesc))
+const recentActivity = computed(() => historyItems.value.slice(0, 5))
 </script>
 
 <template>
@@ -230,61 +276,20 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
   <AdminLayout :title="committee.name">
     <div class="space-y-6">
 
-      <!-- Header -->
-      <div class="flex items-center gap-3">
-        <Link :href="route('pm-committees.index')"
-          class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 transition-colors">
-          <ArrowLeftIcon class="w-4 h-4" /> Back to Committees
-        </Link>
+      <CommitteeHero :committee="committee" :can="can" />
+
+      <!-- Stats strip -->
+      <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <StatCard label="Members" :value="stats.members" :hint="stats.membersHint" :icon="UsersIcon" tone="indigo" />
+        <StatCard label="Task completion" :value="stats.tasks" :hint="stats.tasksHint" :icon="CheckCircleIcon"
+          :tone="insights?.tasks?.overdue > 0 ? 'red' : 'green'" />
+        <StatCard label="Meetings held" :value="stats.held" :hint="stats.heldHint" :icon="CalendarDaysIcon" tone="slate" />
+        <StatCard label="Next meeting" :value="stats.next" :hint="stats.nextHint" :icon="ClockIcon" tone="indigo" />
+        <StatCard label="Issuances released" :value="stats.released" :hint="stats.releasedHint" :icon="DocumentCheckIcon" tone="amber" />
       </div>
 
-      <!-- Committee Info Card -->
-      <AppCard>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <div>
-            <p class="text-slate-500 font-medium text-xs uppercase tracking-wide">Committee</p>
-            <p class="font-semibold text-slate-800 mt-0.5">{{ committee.name }}</p>
-            <span v-if="committee.code" class="font-mono text-xs text-indigo-600">{{ committee.code }}</span>
-            <div class="mt-1 flex flex-wrap gap-1">
-              <AppBadge :color="lifecycleBadge">{{ lifecycleLabel }}</AppBadge>
-              <AppBadge v-if="committee.is_revoked" color="red">Revoked</AppBadge>
-            </div>
-          </div>
-          <div>
-            <p class="text-slate-500 font-medium text-xs uppercase tracking-wide">Chairperson</p>
-            <p class="font-semibold text-slate-800 mt-0.5">{{ committee.head?.name ?? '—' }}</p>
-            <p v-if="committee.head?.position" class="text-xs text-slate-400">{{ committee.head.position }}</p>
-          </div>
-          <div>
-            <p class="text-slate-500 font-medium text-xs uppercase tracking-wide">Load Rates</p>
-            <p class="text-slate-700 mt-0.5">Chair: <strong>{{ committee.chairperson_load_units }}</strong> units</p>
-            <p class="text-slate-700">Member: <strong>{{ committee.member_load_units }}</strong> units</p>
-          </div>
-          <div>
-            <p class="text-slate-500 font-medium text-xs uppercase tracking-wide">SO / Issuance</p>
-            <p v-if="committee.issuance" class="text-slate-700 mt-0.5 text-xs">{{ committee.issuance.label }}</p>
-            <p v-else-if="committee.so_number" class="text-slate-700 mt-0.5 text-xs">SO {{ committee.so_number }}</p>
-            <p v-else class="text-slate-400 mt-0.5 text-xs">—</p>
-          </div>
-          <div v-if="committee.description" class="col-span-2">
-            <p class="text-slate-500 font-medium text-xs uppercase tracking-wide">Description</p>
-            <p class="text-slate-700 mt-0.5 text-xs leading-relaxed">{{ committee.description }}</p>
-          </div>
-          <div v-if="committee.is_revoked" class="col-span-2">
-            <p class="text-slate-500 font-medium text-xs uppercase tracking-wide">Revocation</p>
-            <p class="text-slate-700 mt-0.5 text-xs">
-              By {{ committee.revoked_by?.name ?? '—' }} on {{ formatDate(committee.revoked_at) }}
-              <span v-if="committee.revocation_reason">— {{ committee.revocation_reason }}</span>
-            </p>
-            <p v-if="committee.amended_into" class="text-xs text-indigo-600 mt-1">
-              Amended into: <Link :href="route('pm-committees.show', committee.amended_into.id)" class="hover:underline">{{ committee.amended_into.name }}</Link>
-            </p>
-          </div>
-        </div>
-      </AppCard>
-
       <!-- Term selector -->
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center justify-end gap-3">
         <span class="text-sm font-medium text-slate-600">Term:</span>
         <div class="w-64">
           <AppSelect :model-value="selectedTermId" :show-blank="false"
@@ -297,55 +302,25 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
       </div>
 
       <AppTabs v-model="activeTab" :tabs="boardTabs">
+        <template #tab-overview>
+          <CommitteeOverviewTab
+            :committee="committee"
+            :insights="insights"
+            :sub-committees="subCommittees"
+            :recent-activity="recentActivity"
+            @go-tab="activeTab = $event"
+          />
+        </template>
+
         <template #tab-members>
-          <AppCard :padded="false">
-            <div class="flex items-center justify-end p-3 border-b border-slate-100" v-if="canManageRoster">
-              <AppButton size="sm" @click="openAddMemberModal">
-                <PlusIcon class="w-4 h-4" /> Add Member
-              </AppButton>
-            </div>
-            <AppTable :is-empty="!roster?.length">
-              <template #head>
-                <tr>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Role</th>
-                  <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Task</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Load Units</th>
-                  <th class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider">This Term</th>
-                  <th v-if="canManageRoster" class="px-3 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider w-16">Action</th>
-                </tr>
-              </template>
-
-              <tr v-for="member in roster" :key="member.user_id" class="hover:bg-indigo-50/40">
-                <td class="px-4 py-3">
-                  <p class="font-medium text-slate-800">{{ member.name }}</p>
-                  <p v-if="member.position" class="text-xs text-slate-400">{{ member.position }}</p>
-                </td>
-                <td class="px-4 py-3">
-                  <AppBadge :color="roleBadge(member.is_head ? 'chairperson' : member.role)">
-                    {{ member.is_head ? 'Chairperson' : roleLabel(member.role) }}
-                  </AppBadge>
-                </td>
-                <td class="px-4 py-3 text-slate-700 text-xs">{{ member.task || '—' }}</td>
-                <td class="px-3 py-3 text-center text-sm text-slate-700">
-                  {{ member.effective_load_units }}
-                  <span v-if="member.load_units_override !== null" class="ml-1 text-xs text-indigo-500" title="Override">*</span>
-                </td>
-                <td class="px-3 py-3 text-center">
-                  <AppBadge :color="member.term_status === 'active' ? 'green' : 'slate'">{{ member.term_status }}</AppBadge>
-                </td>
-                <td v-if="canManageRoster" class="px-3 py-3 text-center">
-                  <AppIconButton v-if="!member.is_head" label="Remove" variant="danger" @click="removeMember(member)">
-                    <TrashIcon class="w-4 h-4" />
-                  </AppIconButton>
-                </td>
-              </tr>
-
-              <template #empty>
-                <EmptyState title="No members in this committee yet." :icon="UsersIcon" />
-              </template>
-            </AppTable>
-          </AppCard>
+          <CommitteeMembersTab
+            :committee="committee"
+            :roster="roster"
+            :can-manage-roster="canManageRoster"
+            :available-users="availableUsers"
+            :member-count="insights?.members ?? roster.length"
+            :history-items="membershipItems"
+          />
         </template>
 
         <template #tab-board>
@@ -362,8 +337,20 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
           />
         </template>
 
+        <template #tab-meetings>
+          <CommitteeMeetingsTab :committee="committee" :meetings="meetings" :roster="roster" :can-manage="can.manage_meetings" :recorder="recorder" />
+        </template>
+
+        <template #tab-documents>
+          <CommitteeDocumentsTab :committee="committee" :documents="documents" :categories="documentCategories" :can-upload="can.upload_documents" :can-delete-any="can.delete_documents_any" :current-user-id="authUser.id" />
+        </template>
+
+        <template #tab-issuances>
+          <CommitteeIssuancesTab :committee="committee" :issuances="issuances" :types="issuanceTypes" :issuance-code="issuanceCode" :can-draft="can.draft_issuance" :can-sign="can.sign_issuance" :can-manage-types="can.manage_types" :has-pin="signing?.has_pin ?? false" :signature-uri="signing?.signature_uri ?? null" />
+        </template>
+
         <template #tab-ratings>
-          <AppCard :padded="false">
+          <AppCard :padded="false" class="rounded-xl ring-1 ring-slate-200/70 shadow-sm">
             <AppTable :is-empty="!members?.length">
               <template #head>
                 <tr>
@@ -445,21 +432,9 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
         </template>
 
         <template #tab-history>
-          <AppCard>
-            <div v-if="!auditTrail.length" class="text-sm text-slate-400 italic py-6 text-center">
-              No history recorded for this committee yet.
-            </div>
-            <ol v-else class="relative border-l border-slate-200 ml-2 space-y-6">
-              <li v-for="log in auditTrail" :key="log.id" class="ml-4">
-                <span class="absolute -left-[7px] h-3 w-3 rounded-full bg-indigo-500 border-2 border-white"></span>
-                <p class="text-sm font-medium text-slate-800">{{ auditLabel(log) }}</p>
-                <p class="text-xs text-slate-400">{{ log.user_name }} — {{ formatDate(log.created_at) }}</p>
-                <div v-if="log.new_values" class="mt-1 text-xs text-slate-500 bg-slate-50 rounded px-2 py-1 inline-block">
-                  <span v-for="(v, k) in log.new_values" :key="k" class="mr-2">{{ k }}: {{ v }}</span>
-                </div>
-              </li>
-            </ol>
-          </AppCard>
+          <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+            <CommitteeTimeline :items="historyItems" empty-text="No history recorded for this committee yet." />
+          </section>
         </template>
       </AppTabs>
     </div>
@@ -498,42 +473,5 @@ function auditLabel(log) { return AUDIT_ACTION_LABELS[log.action] ?? log.action 
       </form>
     </AppModal>
 
-    <!-- Add Member Modal -->
-    <AppModal :show="showAddMemberModal" title="Add Member" :subtitle="committee.name" size="md" @close="closeAddMemberModal">
-      <form @submit.prevent="submitAddMember" class="space-y-4">
-        <div>
-          <label class="app-label">Member <span class="text-red-500">*</span></label>
-          <AppInput v-model="memberSearch" placeholder="Search users…" class="mb-2" />
-          <div class="border border-slate-200 rounded-lg max-h-48 overflow-y-auto">
-            <button v-for="u in filteredAvailableUsers" :key="u.id" type="button"
-              class="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between"
-              :class="{ 'bg-indigo-50': addMemberForm.user_id === u.id }"
-              @click="addMemberForm.user_id = u.id">
-              <span>{{ u.name }}<span v-if="u.position" class="text-slate-400"> ({{ u.position }})</span></span>
-              <span v-if="addMemberForm.user_id === u.id" class="text-indigo-600 text-xs font-medium">Selected</span>
-            </button>
-            <p v-if="!filteredAvailableUsers.length" class="text-slate-400 text-xs px-3 py-3">No users match.</p>
-          </div>
-        </div>
-
-        <AppSelect v-model="addMemberForm.role" label="Role">
-          <option value="member">Member</option>
-          <option value="secretary">Secretary</option>
-          <option value="co_chair">Co-Chairperson</option>
-        </AppSelect>
-
-        <AppInput v-model="addMemberForm.task" label="Task" placeholder="e.g. Documentation, Logistics…" />
-
-        <AppInput v-model.number="addMemberForm.load_units_override" type="number" step="0.25" min="0" max="5"
-          label="Load Units Override (optional)" placeholder="Uses committee default if left blank" />
-
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <AppButton type="button" variant="secondary" @click="closeAddMemberModal">Cancel</AppButton>
-          <AppButton type="submit" :loading="isSubmittingMember" :disabled="isSubmittingMember || !addMemberForm.user_id">
-            {{ isSubmittingMember ? 'Saving…' : 'Add Member' }}
-          </AppButton>
-        </div>
-      </form>
-    </AppModal>
   </AdminLayout>
 </template>
