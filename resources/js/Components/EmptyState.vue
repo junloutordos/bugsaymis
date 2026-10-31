@@ -4,7 +4,7 @@ import { InboxIcon } from '@heroicons/vue/24/outline'
 defineProps({
   title:    { type: String, default: 'No records found' },
   subtitle: { type: String, default: null },
-  icon:     { type: Object, default: null },
+  icon:     { type: [Object, Function], default: null },
 })
 </script>
 

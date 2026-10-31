@@ -1,6 +1,6 @@
 <script setup>
 defineProps({
-  tabs: { type: Array, required: true }, // [{ key, label, icon? }]
+  tabs: { type: Array, required: true }, // [{ key, label, icon?, count?, countTone? }]  countTone: slate (default) | amber | indigo
   modelValue: { type: String, required: true },
 })
 defineEmits(['update:modelValue'])
@@ -26,6 +26,15 @@ defineEmits(['update:modelValue'])
         >
           <component :is="tab.icon" v-if="tab.icon" class="h-4 w-4" />
           {{ tab.label }}
+          <span
+            v-if="tab.count !== undefined && tab.count !== null"
+            :class="[
+              'rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums',
+              tab.countTone === 'amber' ? 'bg-amber-100 text-amber-700'
+                : tab.countTone === 'indigo' ? 'bg-indigo-100 text-indigo-700'
+                : 'bg-slate-100 text-slate-500',
+            ]"
+          >{{ tab.count }}</span>
         </button>
       </nav>
     </div>

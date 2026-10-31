@@ -60,8 +60,10 @@ class PendingForStudentTest extends TestCase
         $this->assertCount(1, $items);
         $this->assertSame('subject_cutting:'.$car->id, $items[0]['item_key']);
         $this->assertSame('cut_class', $items[0]['infraction_type']);
-        // The section-wide Registrar queue never sees it (existing limitation).
-        $this->assertCount(0, app(AdmissionSlipService::class)->pending($this->section->id));
+        // The section-wide Registrar queue sees it too, attributed to the student's home section.
+        $section = app(AdmissionSlipService::class)->pending($this->section->id);
+        $this->assertCount(1, $section);
+        $this->assertSame($this->section->id, $section[0]['section_id']);
     }
 
     public function test_suspected_cutting_is_included(): void
