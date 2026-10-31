@@ -6,7 +6,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import {
   HomeModernIcon, UserGroupIcon, DocumentTextIcon,
-  ExclamationTriangleIcon, ClipboardDocumentListIcon, HeartIcon,
+  ExclamationTriangleIcon, ClipboardDocumentListIcon, HeartIcon, MoonIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -15,6 +15,7 @@ const props = defineProps({
   currentSy: String,
   myHall: String,
   clinicReferrals: { type: Object, default: null },
+  nightly: { type: Object, default: null },
 })
 
 const fmtDate = (d) => d
@@ -109,6 +110,24 @@ const hallColor = (h) => h === 'BRH' ? 'border-l-indigo-500' : 'border-l-pink-50
         <div class="flex items-center gap-2">
           <AppBadge :color="clinicReferrals.pending ? 'amber' : 'slate'">{{ clinicReferrals.pending }} pending</AppBadge>
           <AppBadge :color="clinicReferrals.acknowledged ? 'blue' : 'slate'">{{ clinicReferrals.acknowledged }} to concur</AppBadge>
+        </div>
+      </Link>
+
+      <!-- Nightly monitoring -->
+      <Link v-if="nightly" :href="route('rh.nightly.index')"
+            class="dash-section group flex items-center justify-between gap-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 transition hover:shadow-md" style="--stagger: 2">
+        <div class="flex items-center gap-4">
+          <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <MoonIcon class="h-6 w-6" />
+          </span>
+          <div>
+            <h3 class="font-heading text-sm font-semibold text-slate-900">Nightly Monitoring</h3>
+            <p class="text-xs text-slate-500">Headcount, Study Time and Lights Off</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <AppBadge :color="nightly.forms_done >= nightly.forms_expected ? 'green' : 'amber'">{{ nightly.forms_done }}/{{ nightly.forms_expected }} forms</AppBadge>
+          <AppBadge v-if="nightly.to_confirm !== null" :color="nightly.to_confirm ? 'blue' : 'slate'">{{ nightly.to_confirm }} to confirm</AppBadge>
         </div>
       </Link>
 
