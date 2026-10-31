@@ -2349,7 +2349,8 @@ export const menuItems = [
       "rh.applications.approve", "rh.interns.view", "rh.interns.manage",
       "rh.rooms.manage", "rh.leave-passes.view", "rh.leave-passes.approve",
       "rh.leave-passes.guard", "rh.housekeeping.manage", "rh.incidents.manage",
-      "rh.fees.manage",
+      "rh.fees.manage", "rh.clinic-referrals.submit", "rh.clinic-referrals.view-own",
+      "rh.clinic-referrals.view-all", "rh.clinic-referrals.acknowledge", "rh.clinic-referrals.concur",
     ],
     children: [
       {
@@ -2393,6 +2394,16 @@ export const menuItems = [
         href: "/rh/incidents",
         icon: HeartIcon,
         permissions: ["rh.incidents.manage"],
+      },
+      {
+        label: "Clinic Referrals",
+        routeName: "rh.clinic-referrals.index",
+        href: "/rh/clinic-referrals",
+        icon: ClipboardDocumentCheckIcon,
+        permissions: [
+          "rh.clinic-referrals.submit", "rh.clinic-referrals.view-own", "rh.clinic-referrals.view-all",
+          "rh.clinic-referrals.acknowledge", "rh.clinic-referrals.concur",
+        ],
       },
       {
         label: "Fee Ledger",

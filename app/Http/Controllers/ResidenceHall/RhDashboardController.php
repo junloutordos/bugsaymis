@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ResidenceHall;
 
 use App\Http\Controllers\Controller;
 use App\Models\ResidenceHall\RhApplication;
+use App\Models\ResidenceHall\RhClinicReferral;
 use App\Models\ResidenceHall\RhIntern;
 use App\Models\ResidenceHall\RhLeavePass;
 use App\Models\ResidenceHall\RhRoom;
@@ -60,7 +61,21 @@ class RhDashboardController extends Controller
             return $a;
         });
 
+        $clinicReferrals = null;
+        $user = $request->user();
+        if ($user->isSuperAdmin() || $user->hasAnyPermission([
+            'rh.clinic-referrals.submit', 'rh.clinic-referrals.view-own', 'rh.clinic-referrals.view-all',
+            'rh.clinic-referrals.acknowledge', 'rh.clinic-referrals.concur',
+        ])) {
+            $c = RhClinicReferral::visibleTo($user)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+            $clinicReferrals = [
+                'pending'      => (int) ($c[RhClinicReferral::PENDING] ?? 0),
+                'acknowledged' => (int) ($c[RhClinicReferral::ACKNOWLEDGED] ?? 0),
+            ];
+        }
+
         return Inertia::render('ResidenceHall/Dashboard', [
+            'clinicReferrals'    => $clinicReferrals,
             'stats'              => array_values($stats),
             'recentApplications' => $recentApplications,
             'currentSy'          => $currentSy?->name,
