@@ -16,6 +16,7 @@ import {
   DocumentTextIcon,
   ClipboardDocumentListIcon,
   ClipboardDocumentCheckIcon,
+  MoonIcon,
   DocumentCheckIcon,
   MapPinIcon,
   Cog6ToothIcon,
@@ -2351,6 +2352,7 @@ export const menuItems = [
       "rh.leave-passes.guard", "rh.housekeeping.manage", "rh.incidents.manage",
       "rh.fees.manage", "rh.clinic-referrals.submit", "rh.clinic-referrals.view-own",
       "rh.clinic-referrals.view-all", "rh.clinic-referrals.acknowledge", "rh.clinic-referrals.concur",
+      "rh.nightly.submit", "rh.nightly.view", "rh.nightly.correct", "rh.nightly.review", "rh.nightly.export",
     ],
     children: [
       {
@@ -2403,6 +2405,15 @@ export const menuItems = [
         permissions: [
           "rh.clinic-referrals.submit", "rh.clinic-referrals.view-own", "rh.clinic-referrals.view-all",
           "rh.clinic-referrals.acknowledge", "rh.clinic-referrals.concur",
+        ],
+      },
+      {
+        label: "Nightly Monitoring",
+        routeName: "rh.nightly.index",
+        href: "/rh/nightly",
+        icon: MoonIcon,
+        permissions: [
+          "rh.nightly.submit", "rh.nightly.view", "rh.nightly.correct", "rh.nightly.review", "rh.nightly.export",
         ],
       },
       {
