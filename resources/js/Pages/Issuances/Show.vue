@@ -11,12 +11,13 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import AppTextarea from '@/Components/AppTextarea.vue'
 import RecipientPicker from '@/Components/RecipientPicker.vue'
 import {
   ChevronLeftIcon, DocumentArrowDownIcon,
   CheckCircleIcon, UserGroupIcon, ClockIcon, ShieldCheckIcon,
   PencilSquareIcon, EyeIcon, ArrowPathIcon,
-  PlusIcon, ArchiveBoxIcon, ArrowUturnLeftIcon, TrashIcon,
+  PlusIcon, ArchiveBoxIcon, ArrowUturnLeftIcon, TrashIcon, FingerPrintIcon, XCircleIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -34,6 +35,79 @@ const props = defineProps({
   sections:         Array,
   gradeLevels:      Array,
   students:         Array,
+  committeeIssuance: { type: Object, default: null },
+})
+
+const ci = computed(() => props.committeeIssuance)
+const controlYear = computed(() => {
+  const parts = (props.issuance.control_number ?? '').split('-')
+  return parts.find(p => /^\d{4}$/.test(p)) ?? parts[1]
+})
+const isCommittee = computed(() => !!ci.value)
+const isPending = computed(() => props.issuance.status === 'pending_approval')
+// Release controls for non-committee drafts only
+const showAdminRelease = computed(() => props.isAdmin && !isCommittee.value)
+
+// ── Committee workflow ─────────────────────────────────────────────────────
+const committeePin = ref(null) // 'approve' | 'submit' | null
+const committeeBusy = ref(false)
+const showReturnModal = ref(false)
+const returnReason = ref('')
+const returnError = ref('')
+
+const submitLabel = computed(() => ci.value?.approval_mode === 'direct' ? 'Sign & Release' : 'Sign & Submit to OCD')
+
+function showErrors(title, e) {
+  Swal.fire({ icon: 'error', title, text: e?.pin ?? Object.values(e ?? {}).flat().join(' ') })
+}
+
+function onCommitteePin(pin) {
+  const action = committeePin.value
+  committeePin.value = null
+  committeeBusy.value = true
+  const opts = {
+    preserveScroll: true,
+    onError: e => showErrors('Could not sign', e),
+    onFinish: () => { committeeBusy.value = false },
+  }
+  if (action === 'approve') {
+    router.post(route('issuances.approve', props.issuance.id), { pin }, opts)
+  } else if (action === 'submit') {
+    router.post(route('pm-committees.issuances.submit', [ci.value.committee.id, props.issuance.id]), { pin }, opts)
+  }
+}
+
+function openReturn() {
+  returnReason.value = ''
+  returnError.value = ''
+  showReturnModal.value = true
+}
+
+function submitReturn() {
+  if (!returnReason.value.trim()) { returnError.value = 'A reason is required.'; return }
+  committeeBusy.value = true
+  router.post(route('issuances.return', props.issuance.id), { reason: returnReason.value.trim() }, {
+    preserveScroll: true,
+    onSuccess: () => { showReturnModal.value = false },
+    onError: e => { returnError.value = e?.reason ?? Object.values(e ?? {}).flat().join(' ') },
+    onFinish: () => { committeeBusy.value = false },
+  })
+}
+
+const timeline = computed(() => {
+  const c = ci.value
+  if (!c) return []
+  const st = props.issuance.status
+  const steps = [
+    { key: 'draft', label: 'Drafted', who: props.issuance.creator?.name, at: props.issuance.created_at, done: true },
+    { key: 'submit', label: c.approval_mode === 'direct' ? 'Signed by chair' : 'Signed by chair & submitted',
+      who: c.submitted_by?.name, at: c.submitted_at, done: !!c.submitted_at || st !== 'draft' },
+  ]
+  if (c.approval_mode !== 'direct') {
+    steps.push({ key: 'approve', label: 'OCD approved', who: c.approved_by?.name, at: c.approved_at, done: !!c.approved_at })
+  }
+  steps.push({ key: 'release', label: 'Released', who: null, at: props.issuance.released_at, done: st === 'released' })
+  return steps
 })
 
 // ── Release flow (for drafts) ──────────────────────────────────────────────
@@ -148,8 +222,10 @@ function typeColor(type) {
 }
 
 function statusColor(status) {
+  if (status === 'pending_approval') return 'amber'
   return status === 'released' ? 'green' : 'slate'
 }
+const statusText = (status) => status === 'pending_approval' ? 'Pending approval' : status
 
 const EMAIL_STATUS_COLOR = { sent: 'green', failed: 'red', pending: 'amber', skipped: 'slate' }
 const EMAIL_STATUS_LABEL = { sent: 'Emailed', failed: 'Email failed', pending: 'Email pending', skipped: 'No email on file' }
@@ -278,8 +354,12 @@ function deleteDraft() {
             <div class="flex flex-wrap items-center gap-2 mb-2">
               <span class="font-mono font-bold text-slate-800 text-base">{{ issuance.display_number }}</span>
               <AppBadge :color="typeColor(issuance.type)">{{ issuance.is_supplement ? issuance.document_kind_label : issuance.type_label }}</AppBadge>
-              <AppBadge :color="statusColor(issuance.status)" class="capitalize">{{ issuance.status }}</AppBadge>
+              <AppBadge :key="issuance.status" :color="statusColor(issuance.status)" class="capitalize">{{ statusText(issuance.status) }}</AppBadge>
               <AppBadge v-if="issuance.archived_at" color="slate">Archived</AppBadge>
+              <Link v-if="ci" :href="route('pm-committees.show', { committee: ci.committee.id, tab: 'issuances' })"
+                class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100">
+                <UserGroupIcon class="h-3.5 w-3.5" /> Issued by {{ ci.committee.name }}
+              </Link>
             </div>
             <h1 class="font-heading text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">{{ issuance.title }}</h1>
             <p class="text-xs text-slate-500 mt-1">
@@ -304,7 +384,19 @@ function deleteDraft() {
               </div>
 
               <!-- Release (admin, draft) -->
-              <AppButton v-if="isAdmin && issuance.status === 'draft'" @click="openRelease">
+              <!-- Committee workflow actions -->
+              <template v-if="ci">
+                <AppButton v-if="ci.can_edit && issuance.status === 'draft'" as="link" variant="secondary"
+                  :href="route('pm-committees.issuances.edit', [ci.committee.id, issuance.id])">
+                  <PencilSquareIcon class="h-4 w-4" /> Edit
+                </AppButton>
+                <AppButton v-if="ci.can_edit && ci.can_sign && issuance.status === 'draft'" :disabled="committeeBusy"
+                  @click="committeePin = 'submit'">
+                  <FingerPrintIcon class="h-4 w-4" /> {{ submitLabel }}
+                </AppButton>
+              </template>
+
+              <AppButton v-if="showAdminRelease && issuance.status === 'draft'" @click="openRelease">
                 Sign & Release
               </AppButton>
 
@@ -323,19 +415,66 @@ function deleteDraft() {
               <AppButton v-if="issuance.has_attachment" variant="secondary" @click="showScanModal = true">
                 <EyeIcon class="h-4 w-4" /> View Scan
               </AppButton>
-              <AppButton v-if="isAdmin && !issuance.archived_at" variant="secondary" @click="archiveRecord">
+              <AppButton v-if="isAdmin && !issuance.archived_at && (!isCommittee || issuance.status === 'released')" variant="secondary" @click="archiveRecord">
                 <ArchiveBoxIcon class="h-4 w-4" /> Archive
               </AppButton>
               <AppButton v-if="isAdmin && issuance.archived_at" variant="secondary" @click="unarchiveRecord">
                 <ArrowUturnLeftIcon class="h-4 w-4" /> Restore
               </AppButton>
-              <AppButton v-if="isAdmin && issuance.status === 'draft'" variant="danger" @click="deleteDraft">
+              <AppButton v-if="showAdminRelease && issuance.status === 'draft'" variant="danger" @click="deleteDraft">
                 <TrashIcon class="h-4 w-4" /> Delete
               </AppButton>
             </div>
           </div>
         </div>
       </div>
+
+      <!-- Returned notice -->
+      <div v-if="ci && ci.return_reason && issuance.status === 'draft'"
+        class="rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700">
+        <p class="font-semibold">Returned by OCD<span v-if="ci.returned_at" class="font-normal text-xs"> · {{ fmtDt(ci.returned_at) }}</span></p>
+        <p class="mt-0.5">{{ ci.return_reason }}</p>
+      </div>
+
+      <!-- Approval timeline -->
+      <AppCard v-if="ci" title="Approval workflow">
+        <ol class="grid gap-4 sm:grid-flow-col sm:auto-cols-fr">
+          <li v-for="(st, idx) in timeline" :key="st.key" class="flex items-start gap-3">
+            <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+              :class="st.done ? 'bg-success-500 text-white' : 'bg-slate-100 text-slate-400'">
+              <span v-if="st.done">✓</span><span v-else>{{ idx + 1 }}</span>
+            </span>
+            <div class="min-w-0">
+              <p class="text-sm font-medium" :class="st.done ? 'text-slate-800' : 'text-slate-400'">{{ st.label }}</p>
+              <p v-if="st.who" class="text-xs text-slate-500 truncate">{{ st.who }}</p>
+              <p v-if="st.at" class="text-[11px] text-slate-400">{{ fmtDt(st.at) }}</p>
+            </div>
+          </li>
+        </ol>
+      </AppCard>
+
+      <!-- OCD approval panel -->
+      <AppCard v-if="ci && ci.can_approve && isPending" title="Awaiting your approval">
+        <div class="space-y-3">
+          <p class="text-sm text-slate-600">
+            Submitted by <strong>{{ ci.submitted_by?.name ?? '—' }}</strong>
+            <span v-if="ci.submitted_by?.position"> ({{ ci.submitted_by.position }})</span>
+            <span v-if="ci.submitted_at"> on {{ fmtDt(ci.submitted_at) }}</span>.
+            Review the content below, then approve to countersign and release it, or return it to the committee.
+          </p>
+          <p v-if="ci.pending_summary" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <span class="text-slate-500">Recipients:</span> {{ ci.pending_summary }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <AppButton :disabled="committeeBusy" @click="committeePin = 'approve'">
+              <CheckCircleIcon class="h-4 w-4" /> Approve & Release
+            </AppButton>
+            <AppButton variant="danger" :disabled="committeeBusy" @click="openReturn">
+              <XCircleIcon class="h-4 w-4" /> Return to committee
+            </AppButton>
+          </div>
+        </div>
+      </AppCard>
 
       <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
@@ -353,7 +492,7 @@ function deleteDraft() {
               <div class="text-center mb-4">
                 <p class="text-sm font-bold uppercase tracking-widest text-slate-800">{{ issuance.is_supplement ? issuance.document_kind_label : issuance.type_label }}</p>
                 <p class="text-xs text-slate-500 mt-0.5">
-                  {{ issuance.is_supplement ? issuance.display_number : `No. ${issuance.control_number.split('-').slice(-1)[0]}, S. ${issuance.control_number.split('-')[1]}` }}
+                  {{ issuance.is_supplement ? issuance.display_number : `No. ${issuance.control_number.split('-').slice(-1)[0]}, S. ${controlYear}` }}
                 </p>
               </div>
               <div class="text-sm text-slate-700 leading-relaxed prose prose-sm max-w-none" v-html="DOMPurify.sanitize(issuance.content ?? '')"></div>
@@ -499,7 +638,7 @@ function deleteDraft() {
           </AppCard>
 
           <!-- Release panel (draft) -->
-          <AppCard v-if="isAdmin && issuance.status === 'draft' && showReleasePanel" title="Release Settings">
+          <AppCard v-if="showAdminRelease && issuance.status === 'draft' && showReleasePanel" title="Release Settings">
             <div class="space-y-3">
               <div v-if="releaseErrorMessages.length" class="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700 space-y-1">
                 <p v-for="(msg, i) in releaseErrorMessages" :key="i">{{ msg }}</p>
@@ -540,6 +679,29 @@ function deleteDraft() {
       @cancel="showPinModal = false"
       @confirm="onPinVerified"
     />
+
+    <!-- Committee PIN -->
+    <DigitalSignaturePin
+      v-if="committeePin"
+      :show="!!committeePin"
+      :has-pin="hasPin"
+      :signature-uri="signatureUri"
+      :confirm-label="committeePin === 'approve' ? 'Sign & Approve' : submitLabel"
+      @cancel="committeePin = null"
+      @confirm="onCommitteePin"
+    />
+
+    <!-- Return to committee -->
+    <AppModal :show="showReturnModal" title="Return to committee" size="md" @close="showReturnModal = false">
+      <AppTextarea v-model="returnReason" label="Reason" :required="true" :rows="4" :error="returnError"
+        placeholder="Tell the committee what needs to change" />
+      <template #footer>
+        <AppButton variant="secondary" @click="showReturnModal = false">Cancel</AppButton>
+        <AppButton variant="danger" :disabled="committeeBusy || !returnReason.trim()" :loading="committeeBusy" @click="submitReturn">
+          Return
+        </AppButton>
+      </template>
+    </AppModal>
 
     <!-- Add Recipient Modal -->
     <AppModal :show="showAddRecipientModal" title="Add Recipient" size="lg" @close="showAddRecipientModal = false">
