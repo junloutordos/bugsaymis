@@ -11,16 +11,21 @@ import AppIconButton from "@/Components/AppIconButton.vue"
 import AppTable from "@/Components/AppTable.vue"
 import AppModal from "@/Components/AppModal.vue"
 import EmptyState from "@/Components/EmptyState.vue"
-import { PlusIcon, PencilSquareIcon, TrashIcon, XMarkIcon } from "@heroicons/vue/24/outline"
+import AppBadge from "@/Components/AppBadge.vue"
+import {
+  PlusIcon, PencilSquareIcon, TrashIcon, XMarkIcon, DocumentTextIcon, PhotoIcon, LinkIcon,
+  ArrowUpTrayIcon, UsersIcon, InformationCircleIcon,
+} from "@heroicons/vue/24/outline"
 import Swal from "sweetalert2"
 import axios from "axios"
 import { useSubmit } from "@/Composables/useSubmit"
-import { storageUrl } from "@/Composables/useStorage.js"
 import { confirmDelete } from "@/Composables/useConfirm.js"
 
 const props = defineProps({
   accomplishments: Array,
-  ipcrPlans:       Array,
+  ipcrPlans:       { type: Array, default: () => [] },
+  v2Items:         { type: Array, default: () => [] },
+  committeeUpdates:{ type: Array, default: () => [] },
   months:          Array,
   selectedMonth:   String,
 })
@@ -43,12 +48,47 @@ function onMonthChange(val) {
 // ─── Add / Edit modal ────────────────────────────────────────────────────────
 const showModal    = ref(false)
 const editingId    = ref(null)
-const form         = ref({ ipcr_plan_id: "", accomplishment_date: "", description: "" })
+const form         = ref({ link: "", accomplishment_date: "", description: "" })
 const formErrors   = ref({})
+
+function linkKeyOf(acc) {
+  if (acc.ipcr_v2_core_item_id)    return "core:" + acc.ipcr_v2_core_item_id
+  if (acc.ipcr_v2_support_item_id) return "support:" + acc.ipcr_v2_support_item_id
+  if (acc.ipcr_plan_id)            return "plan:" + acc.ipcr_plan_id
+  return ""
+}
+
+function linkPayload(key) {
+  const out = { ipcr_plan_id: null, ipcr_v2_core_item_id: null, ipcr_v2_support_item_id: null }
+  const [type, id] = String(key || "").split(":")
+  if (!id) return out
+  if (type === "core")    out.ipcr_v2_core_item_id = Number(id)
+  if (type === "support") out.ipcr_v2_support_item_id = Number(id)
+  if (type === "plan")    out.ipcr_plan_id = Number(id)
+  return out
+}
+
+const coreItems    = computed(() => props.v2Items.filter(i => i.kind === "core"))
+const supportItems = computed(() => props.v2Items.filter(i => i.kind === "support"))
+
+const selectedV2Item = computed(() => props.v2Items.find(i => i.key === form.value.link) ?? null)
+
+const dateOutsidePeriod = computed(() => {
+  const it = selectedV2Item.value
+  const d  = form.value.accomplishment_date
+  if (!it || !d || !it.period_start || !it.period_end) return false
+  return d < it.period_start || d > it.period_end
+})
+
+const periodHint = computed(() => {
+  const it = selectedV2Item.value
+  if (!it) return null
+  return "Rating period: " + fmtDate(it.period_start) + " – " + fmtDate(it.period_end)
+})
 
 function openAdd() {
   editingId.value  = null
-  form.value       = { ipcr_plan_id: "", accomplishment_date: today(), description: "" }
+  form.value       = { link: "", accomplishment_date: today(), description: "" }
   formErrors.value = {}
   showModal.value  = true
 }
@@ -56,8 +96,8 @@ function openAdd() {
 function openEdit(acc) {
   editingId.value  = acc.id
   form.value       = {
-    ipcr_plan_id:        acc.ipcr_plan_id ?? "",
-    accomplishment_date: acc.accomplishment_date,
+    link:                linkKeyOf(acc),
+    accomplishment_date: String(acc.accomplishment_date).slice(0, 10),
     description:         acc.description,
   }
   formErrors.value = {}
@@ -67,6 +107,11 @@ function openEdit(acc) {
 function closeModal() { showModal.value = false }
 
 function submitForm() {
+  const payload = {
+    ...linkPayload(form.value.link),
+    accomplishment_date: form.value.accomplishment_date,
+    description:         form.value.description,
+  }
   const opts = {
     resetOnSuccess: true,
     onSuccess: () => { closeModal(); flash("Accomplishment saved.") },
@@ -74,9 +119,9 @@ function submitForm() {
   }
 
   if (editingId.value) {
-    submit.put(route("my-accomplishments.update", editingId.value), form.value, opts)
+    submit.put(route("my-accomplishments.update", editingId.value), payload, opts)
   } else {
-    submit.post(route("my-accomplishments.store"), form.value, opts)
+    submit.post(route("my-accomplishments.store"), payload, opts)
   }
 }
 
@@ -116,9 +161,27 @@ function readFileAsDataUrl(file) {
   })
 }
 
+const MAX_PROOF_BYTES = 5 * 1024 * 1024
+
+function onProofFileChange(e) {
+  const f = e.target.files[0] ?? null
+  photoErrors.value = {}
+  if (f && f.size > MAX_PROOF_BYTES) {
+    photoErrors.value = { photo: `File is ${(f.size / 1048576).toFixed(1)} MB. Maximum is 5 MB.` }
+    e.target.value = ""
+    photoFile.value = null
+    return
+  }
+  photoFile.value = f
+}
+
 async function submitPhoto() {
   if (!photoFile.value && !driveLink.value.trim()) {
     photoErrors.value = { proof: "Upload a file or paste a Drive link." }
+    return
+  }
+  if (photoFile.value && photoFile.value.size > MAX_PROOF_BYTES) {
+    photoErrors.value = { photo: "File is larger than 5 MB." }
     return
   }
 
@@ -137,7 +200,9 @@ async function submitPhoto() {
   } catch (err) {
     const errors = err.response?.data?.errors
     if (errors) {
-      photoErrors.value = Object.fromEntries(Object.entries(errors).map(([k, v]) => [k, v[0]]))
+      const flat = Object.fromEntries(Object.entries(errors).map(([k, v]) => [k, v[0]]))
+      if (flat.photo_base64 && !flat.photo) flat.photo = flat.photo_base64
+      photoErrors.value = flat
     } else {
       Swal.fire("Error", err.response?.data?.message || "Upload failed.", "error")
     }
@@ -146,20 +211,16 @@ async function submitPhoto() {
   }
 }
 
-function proofUrl(photo) {
-  if (photo.local_path) return storageUrl(photo.local_path)
-  return photo.google_drive_link
-}
+function proofUrl(photo) { return photo.url || null }
 
 function proofLabel(photo) {
-  if (photo.local_path) return photo.file_name || "File"
   if (photo.file_name && photo.file_name !== "Drive Link") return photo.file_name
-  return "Drive Link"
+  return photo.local_path ? "File" : "Drive Link"
 }
 
-function proofIcon(photo) {
-  if (photo.local_path) return "📄"
-  return "🔗"
+function proofKind(photo) {
+  if (!photo.local_path && photo.google_drive_link && !/\.(pdf|jpe?g|png|gif)$/i.test(photo.file_name || "")) return "link"
+  return /\.pdf$/i.test(photo.file_name || photo.local_path || "") ? "pdf" : "image"
 }
 
 async function deletePhoto(photoId) {
@@ -197,9 +258,130 @@ function today()        { return new Date().toISOString().slice(0, 10) }
 function currentMonth() { return new Date().toISOString().slice(0, 7) }
 function flash(msg)     { Swal.fire({ icon: "success", title: msg, timer: 1400, showConfirmButton: false }) }
 
-function planLabel(acc) {
-  if (!acc.ipcr_plan) return "—"
-  return (acc.ipcr_plan.ipcr?.rating_period ?? "—") + " — " + (acc.ipcr_plan.plan?.success_indicator ?? "—")
+function fmtDate(d, opts = { year: "numeric", month: "short", day: "numeric" }) {
+  if (!d) return "—"
+  return new Date(String(d).slice(0, 10) + "T00:00:00").toLocaleDateString("en-PH", opts)
+}
+
+// Unified "Linked IPCR item" info for a row (also used by report rows).
+function itemInfo(acc) {
+  if (acc.core_item)    return { kind: "Core",    label: acc.core_item.label, v2: true }
+  if (acc.support_item) return { kind: "Support", label: acc.support_item.label, v2: true }
+  if (acc.ipcr_plan) {
+    return {
+      kind: "Legacy",
+      label: (acc.ipcr_plan.ipcr?.rating_period ?? "—") + " — " + (acc.ipcr_plan.plan?.success_indicator ?? "—"),
+      v2: false,
+    }
+  }
+  return null
+}
+
+function itemLabel(acc) { return itemInfo(acc)?.label ?? "—" }
+
+function proofNames(acc) {
+  return (acc.photos ?? []).map(proofLabel).join(", ") || "—"
+}
+
+// ─── Stats ───────────────────────────────────────────────────────────────────
+const stats = computed(() => {
+  const rows = props.accomplishments
+  return [
+    { label: "Entries",           value: rows.length },
+    { label: "Linked to IPCR",    value: rows.filter(a => itemInfo(a)).length },
+    { label: "Pulled into IPCR",  value: rows.filter(a => a.pulled_at).length },
+    { label: "Missing proof",     value: rows.filter(a => !a.photos?.length).length, warn: true },
+  ]
+})
+
+// ─── Row selection / Pull into IPCR ──────────────────────────────────────────
+const selectedIds = ref([])
+
+function isSelectable(acc) { return !acc.ipcr_plan_id }
+
+const selectableRows = computed(() => props.accomplishments.filter(isSelectable))
+const allSelected = computed(() =>
+  selectableRows.value.length > 0 && selectableRows.value.every(a => selectedIds.value.includes(a.id))
+)
+
+function toggleRow(id) {
+  selectedIds.value = selectedIds.value.includes(id)
+    ? selectedIds.value.filter(x => x !== id)
+    : [...selectedIds.value, id]
+}
+
+function toggleAll() {
+  selectedIds.value = allSelected.value ? [] : selectableRows.value.map(a => a.id)
+}
+
+const selectedRows = computed(() =>
+  props.accomplishments
+    .filter(a => selectedIds.value.includes(a.id))
+    .sort((a, b) => String(a.accomplishment_date).localeCompare(String(b.accomplishment_date)) || a.id - b.id)
+)
+
+const pullableItems = computed(() => props.v2Items.filter(i => i.pullable))
+const showPull      = ref(false)
+const pullTarget    = ref("")
+const pullErrors    = ref({})
+const pulling       = ref(false)
+
+function rowItemKey(a) {
+  if (a.ipcr_v2_core_item_id)    return "core:" + a.ipcr_v2_core_item_id
+  if (a.ipcr_v2_support_item_id) return "support:" + a.ipcr_v2_support_item_id
+  return null
+}
+
+function openPull() {
+  const keys = new Set(selectedRows.value.map(rowItemKey).filter(Boolean))
+  const common = keys.size === 1 ? [...keys][0] : ""
+  pullTarget.value = pullableItems.value.some(i => i.key === common) ? common : ""
+  pullErrors.value = {}
+  showPull.value   = true
+}
+
+const pullPreview = computed(() =>
+  selectedRows.value
+    .map(a => "• " + fmtDate(a.accomplishment_date) + ": " + a.description)
+    .join("\n")
+)
+
+const PULL_LIMIT = 1000
+
+function submitPull() {
+  const [type, id] = pullTarget.value.split(":")
+  if (!id) { pullErrors.value = { item_id: "Select the IPCR item to pull into." }; return }
+  pulling.value = true
+  router.post(route("my-accomplishments.pull-into-ipcr"), {
+    item_type: type,
+    item_id: Number(id),
+    accomplishment_ids: selectedRows.value.map(a => a.id),
+  }, {
+    preserveScroll: true,
+    onSuccess: () => { showPull.value = false; selectedIds.value = []; flash("Pulled into IPCR.") },
+    onError:   (e) => { pullErrors.value = e },
+    onFinish:  () => { pulling.value = false },
+  })
+}
+
+// ─── Committee accomplishments ───────────────────────────────────────────────
+const committeeDismissed = ref(false)
+const importing = ref(false)
+
+function importUpdate(id) {
+  importing.value = true
+  router.post(route("my-accomplishments.committee-updates.import", id), {}, {
+    preserveScroll: true,
+    onFinish: () => { importing.value = false },
+  })
+}
+
+function importAll() {
+  importing.value = true
+  router.post(route("my-accomplishments.committee-updates.import-all"), {}, {
+    preserveScroll: true,
+    onFinish: () => { importing.value = false },
+  })
 }
 
 const monthLabel = computed(() => {
@@ -221,6 +403,10 @@ const monthLabel = computed(() => {
         </AppSelect>
 
         <template #actions>
+          <AppButton v-if="selectedIds.length" variant="secondary" @click="openPull">
+            <ArrowUpTrayIcon class="w-4 h-4" /> Pull into IPCR ({{ selectedIds.length }})
+          </AppButton>
+
           <AppButton @click="openAdd">
             <PlusIcon class="w-4 h-4" /> Add Accomplishment
           </AppButton>
@@ -234,44 +420,109 @@ const monthLabel = computed(() => {
         </template>
       </AppFilterBar>
 
+      <!-- ── Stats ───────────────────────────────────────────────────────── -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div v-for="st in stats" :key="st.label"
+          class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm px-4 py-3">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{{ st.label }}</p>
+          <p class="text-2xl font-semibold mt-0.5" :class="st.warn && st.value ? 'text-warning-600' : 'text-slate-800'">{{ st.value }}</p>
+        </div>
+      </div>
+
+      <!-- ── Committee accomplishments not yet in diary ──────────────────── -->
+      <div v-if="committeeUpdates.length && !committeeDismissed"
+        class="rounded-xl bg-purple-50/60 ring-1 ring-purple-200 p-4">
+        <div class="flex items-start gap-3">
+          <UsersIcon class="w-5 h-5 text-purple-700 shrink-0 mt-0.5" />
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-slate-800">
+              {{ committeeUpdates.length }} accomplishment{{ committeeUpdates.length === 1 ? "" : "s" }} you posted on committee task boards
+              {{ committeeUpdates.length === 1 ? "is" : "are" }} not in your diary yet
+            </p>
+            <ul class="mt-3 space-y-2">
+              <li v-for="u in committeeUpdates.slice(0, 5)" :key="u.id"
+                class="flex items-start gap-3 bg-white rounded-lg ring-1 ring-slate-200/70 px-3 py-2">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs text-slate-500">
+                    {{ fmtDate(u.date) }} · {{ u.committee }} — {{ u.task }}
+                  </p>
+                  <p class="text-sm text-slate-700 line-clamp-2 break-words">{{ u.body }}</p>
+                </div>
+                <AppButton size="sm" variant="secondary" :disabled="importing" @click="importUpdate(u.id)">Add</AppButton>
+              </li>
+            </ul>
+            <p v-if="committeeUpdates.length > 5" class="text-xs text-slate-500 mt-2">
+              and {{ committeeUpdates.length - 5 }} more…
+            </p>
+            <div class="mt-3">
+              <AppButton size="sm" :disabled="importing" @click="importAll">Add all ({{ committeeUpdates.length }})</AppButton>
+            </div>
+          </div>
+          <button type="button" class="text-slate-400 hover:text-slate-600" title="Dismiss" @click="committeeDismissed = true">
+            <XMarkIcon class="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
       <!-- ── Accomplishments table ────────────────────────────────────────── -->
-      <AppTable :is-empty="!accomplishments.length" :skeleton-cols="5">
+      <AppTable :is-empty="!accomplishments.length" :skeleton-cols="6">
         <template #head>
           <tr>
+            <th class="px-4 py-3 w-10">
+              <input type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                :checked="allSelected" :disabled="!selectableRows.length" aria-label="Select all" @change="toggleAll" />
+            </th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Description</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Linked IPCR Plan</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Photo Proofs</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Linked IPCR item</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Proofs</th>
             <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Actions</th>
           </tr>
         </template>
 
-        <tr v-for="acc in accomplishments" :key="acc.id" class="hover:bg-indigo-50/40">
+        <tr v-for="acc in accomplishments" :key="acc.id" class="hover:bg-indigo-50/40 align-top">
+          <td class="px-4 py-3">
+            <input v-if="isSelectable(acc)" type="checkbox"
+              class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              :checked="selectedIds.includes(acc.id)" aria-label="Select entry" @change="toggleRow(acc.id)" />
+          </td>
           <td class="px-4 py-3 whitespace-nowrap font-medium text-slate-800 text-sm">
-            {{ new Date(acc.accomplishment_date).toLocaleDateString("en-PH", { year:"numeric", month:"short", day:"numeric" }) }}
+            {{ fmtDate(acc.accomplishment_date) }}
           </td>
           <td class="px-4 py-3 max-w-sm text-sm text-slate-700">
             <p class="whitespace-pre-wrap break-words">{{ acc.description }}</p>
+            <div v-if="acc.task_update" class="mt-1">
+              <AppBadge color="purple">Committee{{ acc.task_update.task?.committee?.name ? ": " + acc.task_update.task.committee.name : "" }}</AppBadge>
+            </div>
           </td>
-          <td class="px-4 py-3 text-slate-600 text-xs max-w-xs">
-            {{ planLabel(acc) }}
+          <td class="px-4 py-3 text-xs text-slate-600 max-w-xs">
+            <template v-if="itemInfo(acc)">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <AppBadge :color="itemInfo(acc).kind === 'Core' ? 'indigo' : itemInfo(acc).kind === 'Support' ? 'blue' : 'slate'">{{ itemInfo(acc).kind }}</AppBadge>
+                <AppBadge v-if="itemInfo(acc).v2" :color="acc.pulled_at ? 'green' : 'amber'">{{ acc.pulled_at ? "In IPCR" : "Not pulled yet" }}</AppBadge>
+              </div>
+              <p class="mt-1 break-words">{{ itemInfo(acc).label }}</p>
+            </template>
+            <span v-else class="text-slate-400">—</span>
           </td>
           <td class="px-4 py-3">
-            <div class="flex flex-wrap gap-1">
-              <span v-for="photo in acc.photos" :key="photo.id" class="flex items-center gap-1">
-                <a v-if="proofUrl(photo)" :href="proofUrl(photo)" target="_blank"
-                  class="text-xs text-indigo-600 hover:underline flex items-center gap-1">
-                  {{ proofIcon(photo) }} {{ proofLabel(photo) }}
+            <div class="flex flex-col items-start gap-1">
+              <span v-for="photo in acc.photos" :key="photo.id" class="flex items-center gap-1 max-w-[12rem]">
+                <a v-if="proofUrl(photo)" :href="proofUrl(photo)" target="_blank" rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 rounded-full bg-slate-100 hover:bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 min-w-0">
+                  <DocumentTextIcon v-if="proofKind(photo) === 'pdf'" class="w-3.5 h-3.5 shrink-0" />
+                  <LinkIcon v-else-if="proofKind(photo) === 'link'" class="w-3.5 h-3.5 shrink-0" />
+                  <PhotoIcon v-else class="w-3.5 h-3.5 shrink-0" />
+                  <span class="truncate">{{ proofLabel(photo) }}</span>
                 </a>
-                <button @click="deletePhoto(photo.id)"
-                  class="text-danger-500 hover:text-danger-600 text-xs leading-none" title="Remove">
+                <button type="button" @click="deletePhoto(photo.id)"
+                  class="text-danger-500 hover:text-danger-600 leading-none" title="Remove">
                   <XMarkIcon class="h-4 w-4 shrink-0" />
                 </button>
               </span>
-              <span v-if="!acc.photos.length" class="text-xs text-slate-400">—</span>
+              <span v-if="!acc.photos.length" class="text-xs text-warning-600">No proof</span>
             </div>
-            <button @click="openPhotoModal(acc)"
-              class="mt-1 text-xs text-indigo-600 hover:underline">
+            <button type="button" @click="openPhotoModal(acc)" class="mt-1 text-xs text-indigo-600 hover:underline">
               + Add proof
             </button>
           </td>
@@ -287,8 +538,52 @@ const monthLabel = computed(() => {
           </td>
         </tr>
 
+        <template #mobileCard>
+          <div v-for="acc in accomplishments" :key="'m' + acc.id" class="p-4 space-y-2">
+            <div class="flex items-start gap-3">
+              <input v-if="isSelectable(acc)" type="checkbox" class="mt-1 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                :checked="selectedIds.includes(acc.id)" aria-label="Select entry" @change="toggleRow(acc.id)" />
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-slate-800">{{ fmtDate(acc.accomplishment_date) }}</p>
+                <p class="text-sm text-slate-700 whitespace-pre-wrap break-words mt-0.5">{{ acc.description }}</p>
+              </div>
+              <div class="flex gap-1 shrink-0">
+                <AppIconButton label="Edit" :disabled="isSubmitting" @click="openEdit(acc)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
+                <AppIconButton label="Delete" variant="danger" :disabled="isSubmitting" @click="deleteAccomplishment(acc.id)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <AppBadge v-if="acc.task_update" color="purple">Committee{{ acc.task_update.task?.committee?.name ? ": " + acc.task_update.task.committee.name : "" }}</AppBadge>
+              <template v-if="itemInfo(acc)">
+                <AppBadge :color="itemInfo(acc).kind === 'Core' ? 'indigo' : itemInfo(acc).kind === 'Support' ? 'blue' : 'slate'">{{ itemInfo(acc).kind }}</AppBadge>
+                <AppBadge v-if="itemInfo(acc).v2" :color="acc.pulled_at ? 'green' : 'amber'">{{ acc.pulled_at ? "In IPCR" : "Not pulled yet" }}</AppBadge>
+              </template>
+            </div>
+            <p v-if="itemInfo(acc)" class="text-xs text-slate-600 break-words">{{ itemInfo(acc).label }}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <span v-for="photo in acc.photos" :key="photo.id" class="flex items-center gap-1 max-w-full">
+                <a v-if="proofUrl(photo)" :href="proofUrl(photo)" target="_blank" rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-indigo-700 min-w-0">
+                  <DocumentTextIcon v-if="proofKind(photo) === 'pdf'" class="w-3.5 h-3.5 shrink-0" />
+                  <LinkIcon v-else-if="proofKind(photo) === 'link'" class="w-3.5 h-3.5 shrink-0" />
+                  <PhotoIcon v-else class="w-3.5 h-3.5 shrink-0" />
+                  <span class="truncate max-w-[10rem]">{{ proofLabel(photo) }}</span>
+                </a>
+                <button type="button" @click="deletePhoto(photo.id)" class="text-danger-500" title="Remove"><XMarkIcon class="h-4 w-4" /></button>
+              </span>
+              <span v-if="!acc.photos.length" class="text-xs text-warning-600">No proof</span>
+              <button type="button" @click="openPhotoModal(acc)" class="text-xs text-indigo-600 hover:underline">+ Add proof</button>
+            </div>
+          </div>
+        </template>
+
         <template #empty>
-          <EmptyState title="No accomplishments found" :subtitle="filterMonth ? `No accomplishments found for ${monthLabel}.` : null" />
+          <EmptyState title="No accomplishments found"
+            :subtitle="filterMonth ? `No accomplishments found for ${monthLabel}.` : 'Log what you do each day, attach proof, then pull entries into your IPCR when your targets are approved.'">
+            <div class="mt-4">
+              <AppButton size="sm" @click="openAdd"><PlusIcon class="w-4 h-4" /> Add your first accomplishment</AppButton>
+            </div>
+          </EmptyState>
         </template>
       </AppTable>
 
@@ -297,6 +592,7 @@ const monthLabel = computed(() => {
     <!-- ── Add / Edit Modal ─────────────────────────────────────────────── -->
     <AppModal :show="showModal" :title="(editingId ? 'Edit' : 'Add') + ' Accomplishment'" size="lg" @close="closeModal">
       <form id="accomplishment-form" @submit.prevent="submitForm" class="space-y-4">
+        <p v-if="formErrors.message || formErrors.error" class="text-danger-600 text-xs">{{ formErrors.message || formErrors.error }}</p>
         <AppInput
           v-model="form.accomplishment_date"
           type="date"
@@ -305,8 +601,24 @@ const monthLabel = computed(() => {
           :error="formErrors.accomplishment_date"
         />
 
-        <AppSelect v-model="form.ipcr_plan_id" label="Linked IPCR Plan" placeholder="— Not linked —">
-          <option v-for="p in ipcrPlans" :key="p.id" :value="p.id">{{ p.label }}</option>
+        <div class="-mt-2">
+          <p v-if="periodHint" class="text-xs text-slate-500">{{ periodHint }}</p>
+          <p v-if="dateOutsidePeriod" class="text-xs text-warning-700 bg-warning-50 rounded-lg px-2 py-1 mt-1">
+            This date is outside the item's rating period. The server will reject it unless you change the date or the link.
+          </p>
+        </div>
+
+        <AppSelect v-model="form.link" label="Link to IPCR item (optional)" placeholder="— Not linked —"
+          :error="formErrors.ipcr_v2_core_item_id || formErrors.ipcr_v2_support_item_id || formErrors.ipcr_plan_id || formErrors.link">
+          <optgroup v-if="coreItems.length" label="IPCR V2 — Core">
+            <option v-for="i in coreItems" :key="i.key" :value="i.key">{{ i.label }}</option>
+          </optgroup>
+          <optgroup v-if="supportItems.length" label="IPCR V2 — Support">
+            <option v-for="i in supportItems" :key="i.key" :value="i.key">{{ i.label }}</option>
+          </optgroup>
+          <optgroup v-if="ipcrPlans.length" label="Legacy IPCR plans">
+            <option v-for="p in ipcrPlans" :key="p.id" :value="'plan:' + p.id">{{ p.label }}</option>
+          </optgroup>
         </AppSelect>
 
         <AppTextarea
@@ -327,6 +639,50 @@ const monthLabel = computed(() => {
       </template>
     </AppModal>
 
+    <!-- ── Pull into IPCR Modal ─────────────────────────────────────────── -->
+    <AppModal :show="showPull" title="Pull into IPCR" size="lg" @close="showPull = false">
+      <EmptyState v-if="!pullableItems.length" title="No IPCR items available"
+        subtitle="Your targets must be approved first." />
+      <form v-else id="pull-form" @submit.prevent="submitPull" class="space-y-4">
+        <div class="flex items-start gap-2 rounded-lg bg-indigo-50 text-indigo-700 text-xs px-3 py-2">
+          <InformationCircleIcon class="w-4 h-4 shrink-0 mt-0.5" />
+          <p>This copies the selected entries into the item's Actual Accomplishment and uses the first proof as the MOV link if it has none. Nothing is sent to your supervisor until you submit your IPCR.</p>
+        </div>
+
+        <AppSelect v-model="pullTarget" label="Target IPCR item" required placeholder="— Select item —" :error="pullErrors.item_id || pullErrors.item_type">
+          <optgroup v-if="pullableItems.some(i => i.kind === 'core')" label="IPCR V2 — Core">
+            <option v-for="i in pullableItems.filter(x => x.kind === 'core')" :key="i.key" :value="i.key">{{ i.label }}</option>
+          </optgroup>
+          <optgroup v-if="pullableItems.some(i => i.kind === 'support')" label="IPCR V2 — Support">
+            <option v-for="i in pullableItems.filter(x => x.kind === 'support')" :key="i.key" :value="i.key">{{ i.label }}</option>
+          </optgroup>
+        </AppSelect>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-medium text-slate-600">Lines to be appended ({{ selectedRows.length }})</label>
+            <span class="text-xs" :class="pullPreview.length > PULL_LIMIT ? 'text-danger-600' : 'text-slate-400'">
+              {{ pullPreview.length }} / {{ PULL_LIMIT }} characters
+            </span>
+          </div>
+          <textarea readonly rows="6" :value="pullPreview"
+            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" />
+          <p class="text-[11px] text-slate-400 mt-1">The {{ PULL_LIMIT }}-character limit includes any text the item already has.</p>
+        </div>
+
+        <ul v-if="Object.keys(pullErrors).length" class="text-danger-600 text-xs space-y-0.5">
+          <li v-for="(msg, k) in pullErrors" :key="k">{{ Array.isArray(msg) ? msg[0] : msg }}</li>
+        </ul>
+      </form>
+
+      <template #footer>
+        <AppButton variant="secondary" @click="showPull = false">Cancel</AppButton>
+        <AppButton v-if="pullableItems.length" type="submit" form="pull-form" :loading="pulling">
+          {{ pulling ? "Pulling…" : "Pull into IPCR" }}
+        </AppButton>
+      </template>
+    </AppModal>
+
     <!-- ── Proof Upload Modal ───────────────────────────────────────────── -->
     <AppModal :show="showPhotoModal" title="Add Proof" subtitle="You can upload a file, paste a link, or both at once." size="md" @close="closePhotoModal">
       <form id="proof-form" @submit.prevent="submitPhoto" class="space-y-4">
@@ -334,10 +690,10 @@ const monthLabel = computed(() => {
 
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Upload File <span class="text-slate-400 font-normal">(optional)</span></label>
-          <input type="file" accept="image/*,.pdf"
-            @change="photoFile = $event.target.files[0]"
+          <input type="file" accept=".jpg,.jpeg,.png,.gif,.pdf,image/jpeg,image/png,image/gif,application/pdf"
+            @change="onProofFileChange"
             class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:text-sm" />
-          <p class="text-xs text-slate-400 mt-1">JPG, PNG, GIF, PDF — max 10 MB.</p>
+          <p class="text-xs text-slate-400 mt-1">JPG, PNG, GIF, PDF — max 5 MB.</p>
           <p v-if="photoErrors.photo" class="text-danger-600 text-xs mt-1">{{ photoErrors.photo }}</p>
         </div>
 
@@ -345,7 +701,7 @@ const monthLabel = computed(() => {
           v-model="driveLink"
           type="url"
           label="Google Drive / External Link"
-          placeholder="https://drive.google.com/…"
+          placeholder="https://drive.google.com/… or https://docs.google.com/…"
           :error="photoErrors.drive_link"
         />
       </form>
@@ -381,22 +737,22 @@ const monthLabel = computed(() => {
           <tr>
             <th class="px-3 py-2 text-left border border-slate-200 w-28 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>
             <th class="px-3 py-2 text-left border border-slate-200 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-            <th class="px-3 py-2 text-left border border-slate-200 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Linked IPCR Plan</th>
+            <th class="px-3 py-2 text-left border border-slate-200 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Linked IPCR item</th>
             <th class="px-3 py-2 text-left border border-slate-200 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Proof</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="acc in reportData?.accomplishments" :key="acc.id" class="border-t border-slate-100 hover:bg-indigo-50/40">
             <td class="px-3 py-2 border border-slate-200 align-top whitespace-nowrap text-sm text-slate-700">
-              {{ new Date(acc.accomplishment_date).toLocaleDateString("en-PH", { month:"short", day:"numeric" }) }}
+              {{ fmtDate(acc.accomplishment_date, { month:"short", day:"numeric" }) }}
             </td>
             <td class="px-3 py-2 border border-slate-200 align-top whitespace-pre-wrap text-sm text-slate-700">{{ acc.description }}</td>
             <td class="px-3 py-2 border border-slate-200 align-top text-xs text-slate-600">
-              {{ planLabel(acc) }}
+              {{ itemLabel(acc) }}
             </td>
             <td class="px-3 py-2 border border-slate-200 align-top">
               <div v-for="photo in acc.photos" :key="photo.id">
-                <a v-if="proofUrl(photo)" :href="proofUrl(photo)" target="_blank"
+                <a v-if="proofUrl(photo)" :href="proofUrl(photo)" target="_blank" rel="noopener noreferrer"
                   class="text-indigo-600 hover:underline text-xs">
                   {{ proofLabel(photo) }}
                 </a>
@@ -461,17 +817,21 @@ const monthLabel = computed(() => {
               <tr style="background:#f3f4f6;">
                 <th style="border:1px solid #999; padding:5px 8px; text-align:left; width:80px;">Date</th>
                 <th style="border:1px solid #999; padding:5px 8px; text-align:left;">Description</th>
+                <th style="border:1px solid #999; padding:5px 8px; text-align:left; width:150px;">Linked IPCR item</th>
+                <th style="border:1px solid #999; padding:5px 8px; text-align:left; width:130px;">Proof</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="acc in reportData?.accomplishments" :key="'p'+acc.id">
                 <td style="border:1px solid #999; padding:5px 8px; vertical-align:top; white-space:nowrap;">
-                  {{ new Date(acc.accomplishment_date).toLocaleDateString("en-PH", { month:"short", day:"numeric" }) }}
+                  {{ fmtDate(acc.accomplishment_date, { month:"short", day:"numeric" }) }}
                 </td>
                 <td style="border:1px solid #999; padding:5px 8px; vertical-align:top; white-space:pre-wrap;">{{ acc.description }}</td>
+                <td style="border:1px solid #999; padding:5px 8px; vertical-align:top;">{{ itemLabel(acc) }}</td>
+                <td style="border:1px solid #999; padding:5px 8px; vertical-align:top; word-break:break-word;">{{ proofNames(acc) }}</td>
               </tr>
               <tr v-if="!reportData?.accomplishments?.length">
-                <td colspan="2" style="border:1px solid #999; padding:16px; text-align:center; color:#999;">
+                <td colspan="4" style="border:1px solid #999; padding:16px; text-align:center; color:#999;">
                   No accomplishments recorded for this month.
                 </td>
               </tr>

@@ -29,8 +29,9 @@ import {
 import { ipcrAdjectivalRating } from '@/Composables/ipcrAdjectivalRating'
 import { useSubmit } from '@/Composables/useSubmit'
 import Swal from 'sweetalert2'
+import axios from 'axios'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
-import { roleBadge, roleLabel, relativeDay } from '@/Composables/useCommitteeUi'
+import { roleBadge, roleLabel, relativeDay, formatDate } from '@/Composables/useCommitteeUi'
 
 const { showError } = useErrorHandler()
 
@@ -132,27 +133,43 @@ const modalEntry = ref(null) // { member, item }
 
 const rateForm = ref({
   support_item_id: null,
-  accomplishment: '',
-  mov_link: '',
+  remarks: '',
   quality_rating: null,
   efficiency_rating: null,
   timeliness_rating: null,
 })
 
+// Evidence for the dialog: the member's own IPCR text/MOV, their board accomplishment posts and linked diary entries.
+const evidence = ref(null)
+const evidenceLoading = ref(false)
+
+async function loadEvidence(member, item) {
+  evidence.value = null
+  evidenceLoading.value = true
+  try {
+    const { data } = await axios.get(route('pm-committees.assignments.evidence', member.assignment_id), { params: { support_item_id: item.id } })
+    evidence.value = data
+  } catch {
+    evidence.value = null
+  } finally {
+    evidenceLoading.value = false
+  }
+}
+
 function openRateModal(member, item) {
   modalEntry.value = { member, item }
   rateForm.value = {
     support_item_id: item.id,
-    accomplishment: item.actual_accomplishment ?? '',
-    mov_link: item.mov_link ?? '',
+    remarks: item.chair_remarks ?? '',
     quality_rating: item.quality_rating,
     efficiency_rating: item.efficiency_rating,
     timeliness_rating: item.timeliness_rating,
   }
   showModal.value = true
+  loadEvidence(member, item)
 }
 
-function closeModal() { showModal.value = false; modalEntry.value = null }
+function closeModal() { showModal.value = false; modalEntry.value = null; evidence.value = null }
 
 function submitModal() {
   const entry = modalEntry.value
@@ -168,28 +185,6 @@ function submitModal() {
   )
 }
 
-// monday-style rollup: pull the member's most recent accomplishment-flagged
-// task update (body + MOV link) as a one-click starting point for the
-// chairperson's rating, instead of manually re-typing it from the board.
-const latestAccomplishmentFor = (userId) => {
-  const candidates = props.tasks
-    .filter(t => (t.assignees ?? []).some(a => a.id === userId) && t.latest_accomplishment)
-    .map(t => t.latest_accomplishment)
-  if (!candidates.length) return null
-  return candidates.reduce((latest, c) => (!latest || new Date(c.created_at) > new Date(latest.created_at)) ? c : latest, null)
-}
-function useLatestAccomplishment() {
-  const member = modalEntry.value?.member
-  if (!member) return
-  const latest = latestAccomplishmentFor(member.user_id)
-  if (!latest) return
-  const existing = rateForm.value.accomplishment?.trim()
-  rateForm.value.accomplishment = (existing ? existing + '\n' : '') + latest.body
-  if (latest.mov_link && !rateForm.value.mov_link?.trim()) {
-    rateForm.value.mov_link = latest.mov_link
-  }
-}
-
 // ── Helpers ────────────────────────────────────────────────────────────────
 const adjectival = ipcrAdjectivalRating
 
@@ -201,8 +196,16 @@ const liveAvg = computed(() => {
   return (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)
 })
 
-function canRateItem(item) {
-  return (props.isChairperson || props.canManage) && !NOT_YET_RATABLE_STATUSES.includes(item.ipcr_status)
+// The chair rates while targets are approved or the IPCR awaits rating; the server enforces the same window and that
+// nobody rates their own seat (member.can_rate).
+const RATABLE_STATUSES = ['Targets Approved', 'Submitted for Rating']
+function canRateItem(member, item) {
+  return member.can_rate && RATABLE_STATUSES.includes(item.ipcr_status)
+}
+function rateHint(member, item) {
+  if (!member.can_rate) return ''
+  if (NOT_YET_RATABLE_STATUSES.includes(item.ipcr_status)) return 'Targets not yet approved'
+  return 'Already rated by the supervisor'
 }
 
 // ── History / timeline ─────────────────────────────────────────────────────
@@ -384,14 +387,15 @@ const recentActivity = computed(() => historyItems.value.slice(0, 5))
                     <p class="text-slate-700 text-xs truncate">{{ item.actual_accomplishment || '—' }}</p>
                     <a v-if="item.mov_link" :href="item.mov_link" target="_blank"
                       class="text-indigo-600 text-xs hover:underline">MOV Link ↗</a>
+                    <p v-if="item.chair_remarks" class="mt-1 text-[11px] italic text-slate-500">Chair: {{ item.chair_remarks }}</p>
                   </td>
                   <td class="px-3 py-3 text-center text-sm text-slate-700">{{ item.quality_rating ?? '—' }}</td>
                   <td class="px-3 py-3 text-center text-sm text-slate-700">{{ item.efficiency_rating ?? '—' }}</td>
                   <td class="px-3 py-3 text-center text-sm text-slate-700">{{ item.timeliness_rating ?? '—' }}</td>
                   <td class="px-3 py-3 text-center text-sm font-semibold text-slate-800">{{ item.row_average ?? '—' }}</td>
                   <td class="px-3 py-3 text-center">
-                    <AppButton v-if="canRateItem(item)" size="sm" @click="openRateModal(member, item)">Rate</AppButton>
-                    <span v-else-if="isChairperson || canManage" class="text-xs text-slate-400 italic">Targets not yet approved</span>
+                    <AppButton v-if="canRateItem(member, item)" size="sm" @click="openRateModal(member, item)">Rate</AppButton>
+                    <span v-else-if="rateHint(member, item)" class="text-xs text-slate-400 italic">{{ rateHint(member, item) }}</span>
                   </td>
                 </tr>
               </template>
@@ -415,8 +419,8 @@ const recentActivity = computed(() => historyItems.value.slice(0, 5))
                         <span class="font-semibold text-slate-800">Avg {{ item.row_average ?? '—' }}</span>
                       </div>
                       <div class="pt-1">
-                        <AppButton v-if="canRateItem(item)" size="sm" @click="openRateModal(member, item)">Rate</AppButton>
-                        <span v-else-if="isChairperson || canManage" class="text-xs text-slate-400 italic">Targets not yet approved</span>
+                        <AppButton v-if="canRateItem(member, item)" size="sm" @click="openRateModal(member, item)">Rate</AppButton>
+                        <span v-else-if="rateHint(member, item)" class="text-xs text-slate-400 italic">{{ rateHint(member, item) }}</span>
                       </div>
                     </template>
                     <p v-else class="text-xs text-slate-400 italic">No IPCR V2 targets generated yet for this rating period.</p>
@@ -444,13 +448,42 @@ const recentActivity = computed(() => historyItems.value.slice(0, 5))
       :title="'Rate Member — ' + (modalEntry?.member?.user_name ?? '')"
       :subtitle="committee.name" size="lg" @close="closeModal">
       <form @submit.prevent="submitModal" class="space-y-4">
-        <AppTextarea v-model="rateForm.accomplishment" label="Accomplishment" :rows="3" />
-        <button v-if="modalEntry && latestAccomplishmentFor(modalEntry.member.user_id)" type="button"
-          class="text-xs text-indigo-600 hover:underline -mt-2"
-          @click="useLatestAccomplishment">
-          + Use latest accomplishment submitted from the board
-        </button>
-        <AppInput v-model="rateForm.mov_link" type="url" label="MOV Link" placeholder="https://…" />
+        <!-- What the member reported (read-only: the chair never edits the member's own text) -->
+        <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Member's report on the IPCR</p>
+          <p v-if="evidenceLoading" class="text-xs text-slate-400">Loading evidence…</p>
+          <template v-else-if="evidence?.item">
+            <p v-if="evidence.item.success_indicator" class="text-xs text-slate-500">{{ evidence.item.success_indicator }}</p>
+            <p class="text-sm text-slate-800 whitespace-pre-wrap">{{ evidence.item.actual_accomplishment || 'The member has not written an accomplishment yet.' }}</p>
+            <a v-if="evidence.item.mov_link" :href="evidence.item.mov_link" target="_blank" rel="noopener" class="text-xs text-indigo-600 hover:underline">MOV link ↗</a>
+          </template>
+          <p v-else class="text-xs text-slate-400">No details available.</p>
+        </div>
+
+        <div v-if="evidence && (evidence.board_updates?.length || evidence.diary?.length)" class="space-y-3">
+          <div v-if="evidence.board_updates?.length">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Committee board accomplishments this period ({{ evidence.board_updates.length }})</p>
+            <ul class="max-h-36 overflow-y-auto divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200/70">
+              <li v-for="u in evidence.board_updates" :key="u.id" class="px-3 py-2 text-xs">
+                <p class="text-slate-500">{{ formatDate(u.at) }} · {{ u.task }}</p>
+                <p class="text-slate-800 whitespace-pre-wrap">{{ u.body }}</p>
+                <a v-if="u.mov_link" :href="u.mov_link" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">MOV ↗</a>
+              </li>
+            </ul>
+          </div>
+          <div v-if="evidence.diary?.length">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Diary entries linked to this item ({{ evidence.diary.length }})</p>
+            <ul class="max-h-36 overflow-y-auto divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200/70">
+              <li v-for="d in evidence.diary" :key="d.id" class="px-3 py-2 text-xs">
+                <p class="text-slate-500">{{ formatDate(d.date) }}</p>
+                <p class="text-slate-800 whitespace-pre-wrap">{{ d.description }}</p>
+                <a v-for="(pr, i) in d.proofs" :key="i" :href="pr.url" target="_blank" rel="noopener" class="mr-2 text-indigo-600 hover:underline">{{ pr.name || 'Proof' }} ↗</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <AppTextarea v-model="rateForm.remarks" label="Chair's remarks (optional)" :rows="2" placeholder="Your comment on this member's work — shown to the member and their supervisor." />
 
         <div class="text-xs text-slate-500 bg-slate-50 rounded-lg p-3">
           <p class="font-semibold text-slate-700 mb-1">Rating Scale:</p>

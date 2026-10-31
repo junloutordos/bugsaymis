@@ -18,6 +18,7 @@ import Swal from "sweetalert2"
 import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
+  evidence: { type: Object, default: () => ({ core: {}, support: {} }) },
   ipcr: Object,
   strategicIndicators: Array,
   ocdUser: Object,
@@ -91,8 +92,8 @@ function saveComments(text) {
             </tr>
           </thead>
           <IpcrV2StrategicSection :indicators="strategicIndicators" />
-          <IpcrV2CoreItemsTable :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" can-rate />
-          <IpcrV2SupportItemsTable :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" can-rate />
+          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" can-rate />
+          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="false" :is-mutable="isMutable" :ipcr-status="ipcr.status" can-rate />
         </table>
       </div>
     </div>

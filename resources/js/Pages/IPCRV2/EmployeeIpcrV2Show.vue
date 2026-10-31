@@ -19,6 +19,7 @@ import { useSubmit } from "@/Composables/useSubmit"
 import { usePinConfirm } from "@/Composables/usePinConfirm"
 
 const props = defineProps({
+  evidence: { type: Object, default: () => ({ core: {}, support: {} }) },
   ipcr: Object,
   strategicIndicators: Array,
   supervisor: Object,
@@ -95,8 +96,8 @@ function syncFunctions() {
             </tr>
           </thead>
           <IpcrV2StrategicSection :indicators="strategicIndicators" />
-          <IpcrV2CoreItemsTable :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" />
-          <IpcrV2SupportItemsTable :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" />
+          <IpcrV2CoreItemsTable :evidence="evidence.core" :ipcr-id="ipcr.id" :items="ipcr.core_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" />
+          <IpcrV2SupportItemsTable :evidence="evidence.support" :ipcr-id="ipcr.id" :items="ipcr.support_items" :is-owner="isOwner" :is-mutable="isMutable" :ipcr-status="ipcr.status" />
         </table>
       </div>
     </div>
