@@ -158,7 +158,7 @@ class AccomplishmentIpcrTest extends TestCase
         $this->actingAs($approver)->get($url)->assertForbidden();
 
         $chief = $this->employee();
-        $division = Division::create(['name' => 'Chain Division', 'division_chief_id' => $chief->id, 'status' => 'active']);
+        $division = Division::create(['division_name' => 'Chain Division', 'division_chief_id' => $chief->id, 'status' => 'active']);
         $me->forceFill(['division_id' => $division->id])->save();
         $this->actingAs($chief)->get($url)->assertOk();
         $this->actingAs($approver)->get($url)->assertForbidden();
