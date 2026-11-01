@@ -57,6 +57,9 @@ class IssuanceController extends Controller
                 'recipients',
                 'supplements',
                 'recipients as acknowledged_count' => fn($q) => $q->whereNotNull('acknowledged_at'),
+                'recipients as email_sent_count'    => fn($q) => $q->where('email_status', 'sent'),
+                'recipients as email_failed_count'  => fn($q) => $q->where('email_status', 'failed'),
+                'recipients as email_pending_count' => fn($q) => $q->where('email_status', 'pending'),
             ]);
 
         if (! $isAdmin) {
@@ -99,6 +102,12 @@ class IssuanceController extends Controller
             'recipient_type'   => $i->recipient_type,
             'recipients_count' => $i->recipients_count,
             'acknowledged_count' => $i->acknowledged_count,
+            'email_counts'     => $isAdmin ? [
+                'sent'    => $i->email_sent_count,
+                'failed'  => $i->email_failed_count,
+                'pending' => $i->email_pending_count,
+                'skipped' => $i->recipients_count - $i->email_sent_count - $i->email_failed_count - $i->email_pending_count,
+            ] : null,
             'released_at'      => $i->released_at?->toISOString(),
             'created_at'       => $i->created_at?->toISOString(),
             'creator'          => $i->creator?->only('id', 'name', 'position'),

@@ -35,10 +35,11 @@ const search      = ref(props.filters?.search ?? '')
 const filterType  = ref('')
 const filterYear  = ref('')
 const activeTab   = ref('all') // all | pending | released | draft | archived | approval
+const onlyFailedEmail = ref(false)
 const currentPage = ref(1)
 const PER_PAGE    = 15
 
-watch([filterType, filterYear, activeTab], () => { currentPage.value = 1 })
+watch([filterType, filterYear, activeTab, onlyFailedEmail], () => { currentPage.value = 1 })
 
 // Text search is server-side (searches content_text too) — runs on Enter / Search click
 const doSearch = () => {
@@ -57,6 +58,9 @@ const pendingCount = computed(() =>
 const awaitingApprovalCount = computed(() =>
   (props.issuances ?? []).filter(i => !i.archived_at && i.status === 'pending_approval').length
 )
+const failedEmailCount = computed(() =>
+  (props.issuances ?? []).filter(i => !i.archived_at && i.email_counts?.failed > 0).length
+)
 const showCommitteeMenu = ref(false)
 
 // Text search is handled server-side; only type/year/tab filter client-side here
@@ -68,6 +72,7 @@ const filtered = computed(() => {
     if (activeTab.value === 'released' && i.status !== 'released') return false
     if (activeTab.value === 'draft' && i.status !== 'draft') return false
     if (activeTab.value === 'approval' && i.status !== 'pending_approval') return false
+    if (onlyFailedEmail.value && !(i.email_counts?.failed > 0)) return false
     if (filterType.value && i.type !== filterType.value) return false
     if (filterYear.value && !i.control_number.includes(filterYear.value)) return false
     return true
@@ -182,9 +187,16 @@ const showSettings = ref(false)
         </button>
       </div>
 
-      <!-- Admin quick filter -->
-      <div v-if="isAdmin && awaitingApprovalCount > 0" class="flex">
-        <button type="button" @click="activeTab = activeTab === 'approval' ? 'all' : 'approval'"
+      <!-- Admin quick filters -->
+      <div v-if="isAdmin && (awaitingApprovalCount > 0 || failedEmailCount > 0 || onlyFailedEmail)" class="flex flex-wrap gap-2">
+        <button v-if="failedEmailCount > 0 || onlyFailedEmail" type="button" @click="onlyFailedEmail = !onlyFailedEmail"
+          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+          :class="onlyFailedEmail
+            ? 'border-danger-600 bg-danger-600 text-white'
+            : 'border-danger-100 bg-danger-50 text-danger-700 hover:bg-danger-100'">
+          <ExclamationTriangleIcon class="h-3.5 w-3.5" /> Has failed emails ({{ failedEmailCount }})
+        </button>
+        <button v-if="awaitingApprovalCount > 0"  type="button" @click="activeTab = activeTab === 'approval' ? 'all' : 'approval'"
           class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
           :class="activeTab === 'approval'
             ? 'border-warning-500 bg-warning-500 text-white'
@@ -209,7 +221,7 @@ const showSettings = ref(false)
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="displayed.length === 0" :skeleton-cols="isAdmin ? 8 : 7">
+      <AppTable :is-empty="displayed.length === 0" :skeleton-cols="isAdmin ? 9 : 7">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Control No.</th>
@@ -218,6 +230,7 @@ const showSettings = ref(false)
             <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Issued By</th>
             <th class="hidden lg:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th v-if="isAdmin" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Email</th>
             <th v-if="isAdmin" class="hidden md:table-cell px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Ack.</th>
             <th class="px-3 py-3"></th>
           </tr>
@@ -246,6 +259,16 @@ const showSettings = ref(false)
           <td class="px-4 py-3">
             <AppBadge :key="i.status" :color="statusColor(i.status)" class="capitalize">{{ statusLabel(i.status) }}</AppBadge>
             <AppBadge v-if="i.archived_at" color="slate" class="ml-1">Archived</AppBadge>
+          </td>
+          <td v-if="isAdmin" class="hidden md:table-cell px-4 py-3 text-xs"
+            :title="i.email_counts ? `${i.email_counts.sent} sent · ${i.email_counts.failed} failed · ${i.email_counts.pending} pending · ${i.email_counts.skipped} no email` : ''">
+            <span v-if="i.status !== 'released' || !i.email_counts" class="text-slate-400">—</span>
+            <span v-else class="inline-flex items-center gap-1.5 font-medium">
+              <span v-if="i.email_counts.sent" class="text-success-700">✓ {{ i.email_counts.sent }}</span>
+              <span v-if="i.email_counts.failed" class="text-danger-600">✕ {{ i.email_counts.failed }}</span>
+              <span v-if="i.email_counts.pending" class="text-warning-700">… {{ i.email_counts.pending }}</span>
+              <span v-if="!i.email_counts.sent && !i.email_counts.failed && !i.email_counts.pending" class="text-slate-400">—</span>
+            </span>
           </td>
           <td v-if="isAdmin" class="hidden md:table-cell px-4 py-3 text-xs text-slate-500">
             {{ i.acknowledged_count }}/{{ i.recipients_count }}
