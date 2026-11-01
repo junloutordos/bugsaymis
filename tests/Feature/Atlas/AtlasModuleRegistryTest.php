@@ -163,7 +163,8 @@ class AtlasModuleRegistryTest extends TestCase
 
     public function test_every_job_class_pattern_matches_something_real(): void
     {
-        $real = $this->classesIn(['Jobs', 'Mail', 'Notifications']);
+        // BroadcastNotificationCreated is the framework's queued bell broadcast — it lives in vendor/, not app/.
+        $real = [...$this->classesIn(['Jobs', 'Mail', 'Notifications']), \Illuminate\Notifications\Events\BroadcastNotificationCreated::class];
         $service = app(AtlasFailedJobService::class);
 
         foreach ($this->modules() as $m) {
@@ -182,6 +183,15 @@ class AtlasModuleRegistryTest extends TestCase
             ->values()->all();
 
         $this->assertSame([], $orphans, 'Add these job classes to a module\'s job_classes in config/atlas-modules.php so their failures show up in the Module Monitor: '.implode(', ', $orphans));
+    }
+
+    public function test_notification_and_issuance_email_failures_are_attributed(): void
+    {
+        $service = app(AtlasFailedJobService::class);
+
+        $this->assertSame('issuances', $service->moduleFor('App\\Jobs\\SendIssuanceRecipientEmail', $this->modules()));
+        $this->assertSame('notifications', $service->moduleFor('App\\Notifications\\RequestStatusNotification', $this->modules()));
+        $this->assertSame('notifications', $service->moduleFor('Illuminate\\Notifications\\Events\\BroadcastNotificationCreated', $this->modules()));
     }
 
     // ── failed-job attribution ────────────────────────────────────────────────

@@ -563,7 +563,7 @@ return [
         ],
         [
             'key'              => 'document_tracking',
-            'job_classes'    => ['App\\Mail\\Document*'],
+            'job_classes'    => ['App\\Jobs\\GrantDocumentDriveAccess', 'App\\Mail\\Document*'],
             'name'             => 'Document Tracking',
             'category'         => 'compliance_records',
             'description'      => 'Internal and external document routing with sequential/parallel/manual routing templates, Google Drive attachments, and role-based access control.',
@@ -601,7 +601,7 @@ return [
         ],
         [
             'key'              => 'issuances',
-            'job_classes'    => ['App\\Jobs\\ProcessIssuanceRelease', 'App\\Jobs\\NotifyAddedIssuanceRecipients', 'App\\Jobs\\ResendIssuanceEmails', 'App\\Mail\\IssuanceReleasedMail'],
+            'job_classes'    => ['App\\Jobs\\ProcessIssuanceRelease', 'App\\Jobs\\SendIssuanceRecipientEmail', 'App\\Jobs\\NotifyAddedIssuanceRecipients', 'App\\Jobs\\ResendIssuanceEmails', 'App\\Mail\\IssuanceReleasedMail'],
             'name'             => 'Official Issuances',
             'category'         => 'compliance_records',
             'description'      => 'OCD issuances (SO, TO, MEMO, OO, AO, CIRC, NOTICE) — TYPE-YEAR-MM-NNN numbering, QR scan stamp, Textract full-text search, PIN digital signing, queue-based PDF+email.',
@@ -934,7 +934,7 @@ return [
             'user_col'      => 'coordinator_user_id',
             'maturity'      => 4,
             'queue_names'   => [],
-            'job_classes'   => ['App\\Jobs\\NotifyWatApprovedStudentsJob', 'App\\Mail\\ClassRecord\\Wat*'],
+            'job_classes'   => ['App\\Jobs\\NotifyWatApprovedStudentsJob', 'App\\Jobs\\NotifyWatRescheduleStudentsJob', 'App\\Jobs\\NotifyWatScheduleChangedStudentsJob', 'App\\Mail\\ClassRecord\\Wat*'],
             'dependencies'  => ['class_records', 'faculty_loading', 'sis'],
             'integrations'  => ['smtp', 'kms'],
             'pending_approvals' => [
@@ -1589,6 +1589,21 @@ return [
             'dependencies'  => ['employees'],
             'integrations'  => ['cloudwatch', 'redis'],
             'notes'         => 'Reads Pulse and AWS directly — always shows "info" health status.',
+        ],
+        [
+            'key'           => 'notifications',
+            'name'          => 'In-app Notifications',
+            'category'      => 'communication_data',
+            'description'   => 'The notification bell every module uses — stored in the notifications table, broadcast live through Soketi, with Web Push alongside.',
+            'route_name'    => 'notifications.index',
+            'primary_table' => 'notifications',
+            'activity_col'  => 'created_at',
+            'maturity'      => 4,
+            'queue_names'   => [],
+            'job_classes'   => ['App\\Notifications\\RequestStatusNotification', 'Illuminate\\Notifications\\Events\\BroadcastNotificationCreated'],
+            'dependencies'  => ['employees'],
+            'integrations'  => ['pusher', 'web_push'],
+            'notes'         => 'Shared infrastructure: its failed jobs belong to no single module. Broadcast failures are usually Soketi or DNS (the worker publishes through the public hostname), not application bugs.',
         ],
         [
             'key'           => 'workspace_sync',
