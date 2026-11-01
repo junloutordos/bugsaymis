@@ -141,6 +141,10 @@ class AppServiceProvider extends ServiceProvider
         // manage-students is Administrator-only and not a named DB permission
         Gate::define('manage-students', fn (User $user) => $user->isSuperAdmin());
 
+        // Google sign-in. Keyed per IP, but a campus shares one public IP and whole classes
+        // sign in together, so the old 20/min locked students out. Google verifies the account.
+        RateLimiter::for('google-oauth', fn (Request $request) => Limit::perMinute(600)->by($request->ip()));
+
         RateLimiter::for('student-attendance-scan', function (Request $request) {
             $deviceToken = $request->cookie(\App\Http\Middleware\EnsureStudentAttendanceDevice::COOKIE, 'unpaired');
 

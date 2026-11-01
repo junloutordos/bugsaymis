@@ -81,20 +81,33 @@ let timer = null
 function bail(e) {
   if ([403, 409].includes(e.response?.status)) router.visit(route('student-portal.teacher-evaluations.index'))
 }
+// Autosave: debounced, and transient failures (429 / 5xx / network) retry with backoff
+// instead of flagging an error — a whole class saves at once, so brief throttling is normal.
+const RETRY_STATUSES = [429, 500, 502, 503, 504]
+const MAX_RETRIES = 4
+async function saveDraft(attempt = 0) {
+  try {
+    await axios.put(route('student-portal.teacher-evaluations.draft', props.task.id), {
+      answers: { ...answers }, strengths: strengths.value, suggestions: suggestions.value,
+    })
+    saving.value = 'saved'
+  } catch (e) {
+    const status = e.response?.status
+    const transient = !e.response || RETRY_STATUSES.includes(status)
+    if (transient && attempt < MAX_RETRIES) {
+      const retryAfter = Number(e.response?.headers?.['retry-after'])
+      const delay = (retryAfter > 0 ? retryAfter * 1000 : 1500 * 2 ** attempt) + Math.random() * 500
+      timer = setTimeout(() => saveDraft(attempt + 1), delay)
+      return
+    }
+    saving.value = 'error'
+    bail(e)
+  }
+}
 watch([answers, strengths, suggestions], () => {
   clearTimeout(timer)
   saving.value = 'saving'
-  timer = setTimeout(async () => {
-    try {
-      await axios.put(route('student-portal.teacher-evaluations.draft', props.task.id), {
-        answers: { ...answers }, strengths: strengths.value, suggestions: suggestions.value,
-      })
-      saving.value = 'saved'
-    } catch (e) {
-      saving.value = 'error'
-      bail(e)
-    }
-  }, 700)
+  timer = setTimeout(saveDraft, 2000)
 }, { deep: true })
 
 async function submit() {
