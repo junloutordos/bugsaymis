@@ -24,6 +24,7 @@ class PayrollComputeService
         private PayrollRosterService $roster,
         private SalaryBasisService $salary,
         private PayrollFeedService $feed,
+        private PayrollFlagService $flags,
     ) {
     }
 
@@ -115,6 +116,8 @@ class PayrollComputeService
                     $out['removed']++;
                 }
             }
+
+            $this->flags->applyToPeriod($period);
 
             $period->update(['status' => 'computed', 'computed_at' => now(), 'totals_json' => $this->totals($period)]);
 
