@@ -1874,7 +1874,7 @@ const showAllChecked    = computed({
             <div class="ict-group-header" style="margin-top:14px; margin-bottom:0; font-size:10pt; font-weight:bold; background:#f3f4f6; padding:4px 8px; border-left:3px solid #2563eb;">
               {{ groupName }} ({{ items.length }})
             </div>
-            <table class="ict-group-table" style="width:100%; border-collapse:collapse; font-size:8.5pt; margin-bottom:4px;">
+            <table v-stack-table class="ict-group-table" style="width:100%; border-collapse:collapse; font-size:8.5pt; margin-bottom:4px;">
               <thead>
                 <tr style="background:#e5e7eb;">
                   <th style="border:1px solid #999; padding:4px 6px; text-align:left; width:60px;">Prop. No.</th>

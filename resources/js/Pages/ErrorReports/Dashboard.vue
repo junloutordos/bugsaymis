@@ -99,7 +99,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <AppCard>
           <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Workload by MIS Member</p>
-          <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
+          <div class="max-sm:overflow-x-auto"><table v-stack-table class="w-full text-sm">
             <thead>
               <tr class="text-left text-xs text-slate-400">
                 <th class="pb-2">Name</th>

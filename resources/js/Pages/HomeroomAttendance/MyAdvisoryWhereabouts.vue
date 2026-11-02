@@ -82,7 +82,7 @@ const counts = computed(() => {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-x-auto">
-      <table class="min-w-full text-sm">
+      <table v-stack-table class="min-w-full text-sm">
         <thead>
           <tr class="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-200">
             <th class="px-4 py-3">Student</th>

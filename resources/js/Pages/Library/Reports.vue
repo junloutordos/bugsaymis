@@ -62,7 +62,7 @@ const groupColor = { student: 'indigo', faculty: 'green', staff: 'amber' }
       </div>
 
       <div class="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70">
-        <table v-if="tab === 'borrowed'" class="min-w-full divide-y divide-slate-100">
+        <table v-stack-table v-if="tab === 'borrowed'" class="min-w-full divide-y divide-slate-100">
           <thead class="bg-slate-50/60"><tr>
             <th :class="th">#</th><th :class="th">Accession No.</th><th :class="th">Call No.</th><th :class="th">Title</th><th :class="th">Author</th><th :class="th">Category</th><th :class="[th, 'text-right']">Times borrowed</th>
           </tr></thead>
@@ -78,7 +78,7 @@ const groupColor = { student: 'indigo', faculty: 'green', staff: 'amber' }
             </tr>
           </tbody>
         </table>
-        <table v-else class="min-w-full divide-y divide-slate-100">
+        <table v-stack-table v-else class="min-w-full divide-y divide-slate-100">
           <thead class="bg-slate-50/60"><tr>
             <th :class="th">#</th><th :class="th">Name</th><th :class="th">Category</th><th :class="th">Section</th><th :class="[th, 'text-right']">Visits</th><th :class="[th, 'text-right']">Borrowings</th><th :class="[th, 'text-right']">Total</th>
           </tr></thead>

@@ -72,7 +72,7 @@ const formatDate = value => value
 
       <AppCard title="Request Status Summary" :padded="false">
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <table v-stack-table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr><th class="px-5 py-3 text-left">Request Form</th><th class="px-5 py-3 text-center">Total</th><th class="px-5 py-3 text-center">Pending</th><th class="px-5 py-3 text-center">Approved / Completed</th></tr>
             </thead>

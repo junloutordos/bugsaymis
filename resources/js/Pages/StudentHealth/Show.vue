@@ -125,7 +125,7 @@ function fmtDate(d) {
                     <!-- IMMUNIZATIONS -->
                     <template v-if="activeTab === 'immunizations'">
                         <div v-if="!health.immunizations.length" class="text-sm text-slate-400">No immunization records.</div>
-                        <table v-else class="min-w-full text-sm">
+                        <table v-stack-table v-else class="min-w-full text-sm">
                             <thead>
                                 <tr class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                     <th class="text-left pb-2">Vaccine</th>
@@ -165,7 +165,7 @@ function fmtDate(d) {
                     <!-- VITAMINS -->
                     <template v-if="activeTab === 'vitamins'">
                         <div v-if="!health.vitamins.length" class="text-sm text-slate-400">No vitamins/supplements recorded.</div>
-                        <table v-else class="min-w-full text-sm">
+                        <table v-stack-table v-else class="min-w-full text-sm">
                             <thead>
                                 <tr class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                     <th class="text-left pb-2">Supplement</th>

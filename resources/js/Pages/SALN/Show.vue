@@ -177,7 +177,7 @@
               <div v-if="saln.real_properties.length === 0" class="py-10 text-center text-slate-400 text-sm">
                 No real properties declared.
               </div>
-              <table v-else class="w-full text-sm">
+              <table v-stack-table v-else class="w-full text-sm">
                 <thead><tr class="text-xs font-semibold text-slate-500 uppercase border-b border-slate-100">
                   <th class="pb-2 text-left">Kind</th>
                   <th class="pb-2 text-left hidden md:table-cell">Location</th>
@@ -223,7 +223,7 @@
               <div v-if="saln.personal_properties.length === 0" class="py-10 text-center text-slate-400 text-sm">
                 No personal properties declared.
               </div>
-              <table v-else class="w-full text-sm">
+              <table v-stack-table v-else class="w-full text-sm">
                 <thead><tr class="text-xs font-semibold text-slate-500 uppercase border-b border-slate-100">
                   <th class="pb-2 text-left">Description</th>
                   <th class="pb-2 text-left hidden sm:table-cell">Category</th>
@@ -263,7 +263,7 @@
             @add="showAddLiability = true">
             <template #table>
               <div v-if="saln.liabilities.length === 0" class="py-10 text-center text-slate-400 text-sm">No liabilities declared.</div>
-              <table v-else class="w-full text-sm">
+              <table v-stack-table v-else class="w-full text-sm">
                 <thead><tr class="text-xs font-semibold text-slate-500 uppercase border-b border-slate-100">
                   <th class="pb-2 text-left">Nature</th>
                   <th class="pb-2 text-left">Creditor</th>
@@ -299,7 +299,7 @@
             @add="showAddBusiness = true">
             <template #table>
               <div v-if="saln.business_interests.length === 0" class="py-10 text-center text-slate-400 text-sm">No business interests declared.</div>
-              <table v-else class="w-full text-sm">
+              <table v-stack-table v-else class="w-full text-sm">
                 <thead><tr class="text-xs font-semibold text-slate-500 uppercase border-b border-slate-100">
                   <th class="pb-2 text-left">Entity / Business</th>
                   <th class="pb-2 text-left hidden md:table-cell">Nature</th>
@@ -334,7 +334,7 @@
             @add="showAddRelative = true">
             <template #table>
               <div v-if="saln.relatives.length === 0" class="py-10 text-center text-slate-400 text-sm">No relatives in government service declared.</div>
-              <table v-else class="w-full text-sm">
+              <table v-stack-table v-else class="w-full text-sm">
                 <thead><tr class="text-xs font-semibold text-slate-500 uppercase border-b border-slate-100">
                   <th class="pb-2 text-left">Name</th>
                   <th class="pb-2 text-left">Relationship</th>

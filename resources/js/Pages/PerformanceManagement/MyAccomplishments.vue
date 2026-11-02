@@ -732,7 +732,7 @@ const monthLabel = computed(() => {
 
       <!-- Preview table -->
       <div class="overflow-x-auto">
-      <table class="w-full text-sm border border-slate-200 min-w-[600px]">
+      <table v-stack-table class="w-full text-sm border border-slate-200 min-w-[600px]">
         <thead class="bg-slate-50/80">
           <tr>
             <th class="px-3 py-2 text-left border border-slate-200 w-28 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Date</th>

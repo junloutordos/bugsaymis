@@ -94,7 +94,7 @@ const kpiCards = computed(() => ([
       </div>
 
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table v-stack-table class="w-full text-sm">
           <thead>
             <tr class="border-b border-slate-100 text-[11px] font-semibold text-slate-500 uppercase tracking-wider bg-slate-50">
               <th class="text-left px-4 py-2">Name</th>

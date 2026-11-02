@@ -40,28 +40,28 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table v-if="tab === 'procedures'" class="min-w-full divide-y divide-slate-100 text-sm">
+      <table v-stack-table v-if="tab === 'procedures'" class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3 text-left">Title</th><th class="px-4 py-3 text-left">Lab / Unit</th><th class="px-4 py-3 text-left">Posted</th><th class="px-4 py-3 text-left">Effective</th><th class="px-4 py-3 text-left">Doc</th></tr></thead>
         <tbody class="divide-y divide-slate-50">
           <tr v-for="p in procedures" :key="p.id"><td class="px-4 py-3 font-medium text-slate-800">{{ p.title }}</td><td class="px-4 py-3">{{ p.room?.name || p.unit || '—' }}</td><td class="px-4 py-3">{{ p.is_posted ? '✓' : '—' }}</td><td class="px-4 py-3 text-xs">{{ p.effective_date || '—' }}</td><td class="px-4 py-3"><a v-if="p.document_path" :href="storageUrl(p.document_path)" target="_blank" class="inline-flex items-center gap-1 text-indigo-600 hover:underline"><DocumentTextIcon class="h-4 w-4" /> View</a><span v-else>—</span></td></tr>
           <tr v-if="!procedures.length"><td colspan="5" class="px-4 py-10 text-center text-slate-400">No procedures.</td></tr>
         </tbody>
       </table>
-      <table v-else-if="tab === 'orientations'" class="min-w-full divide-y divide-slate-100 text-sm">
+      <table v-stack-table v-else-if="tab === 'orientations'" class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3 text-left">Date</th><th class="px-4 py-3 text-left">Lab</th><th class="px-4 py-3 text-left">Section / Topic</th><th class="px-4 py-3 text-left">Conducted By</th><th class="px-4 py-3 text-left">Document</th></tr></thead>
         <tbody class="divide-y divide-slate-50">
           <tr v-for="o in orientations" :key="o.id"><td class="px-4 py-3 text-xs">{{ o.orientation_date }}</td><td class="px-4 py-3">{{ o.room?.name || '—' }}</td><td class="px-4 py-3"><div>{{ o.grade_level_section || '—' }}</div><div class="text-xs text-slate-400">{{ o.topic || '' }}</div></td><td class="px-4 py-3">{{ o.conducted_by?.name || '—' }}</td><td class="px-4 py-3"><a v-if="o.document_path" :href="storageUrl(o.document_path)" target="_blank" class="text-indigo-600 hover:underline">View</a><span v-else>—</span></td></tr>
           <tr v-if="!orientations.length"><td colspan="5" class="px-4 py-10 text-center text-slate-400">No orientations logged.</td></tr>
         </tbody>
       </table>
-      <table v-else-if="tab === 'firstAid'" class="min-w-full divide-y divide-slate-100 text-sm">
+      <table v-stack-table v-else-if="tab === 'firstAid'" class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3 text-left">Lab</th><th class="px-4 py-3 text-left">Means of Verification</th><th class="px-4 py-3 text-left">Inclusion</th><th class="px-4 py-3 text-left">Last Inspection</th><th class="px-4 py-3 text-left">Document</th></tr></thead>
         <tbody class="divide-y divide-slate-50">
           <tr v-for="a in firstAid" :key="a.id"><td class="px-4 py-3">{{ a.room?.name || '—' }}</td><td class="px-4 py-3">{{ a.means_of_verification || '—' }}</td><td class="px-4 py-3">{{ a.inclusion || '—' }}</td><td class="px-4 py-3 text-xs">{{ a.check_date }}</td><td class="px-4 py-3"><a v-if="a.document_path" :href="storageUrl(a.document_path)" target="_blank" class="text-indigo-600 hover:underline">View</a><span v-else>—</span></td></tr>
           <tr v-if="!firstAid.length"><td colspan="5" class="px-4 py-10 text-center text-slate-400">No checks logged.</td></tr>
         </tbody>
       </table>
-      <table v-else class="min-w-full divide-y divide-slate-100 text-sm">
+      <table v-stack-table v-else class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3 text-left">Reagent / Chemical</th><th class="px-4 py-3 text-left">CAS Number</th><th class="px-4 py-3 text-left">Hazards</th><th class="px-4 py-3 text-left">Location</th><th class="px-4 py-3 text-left">SDS</th></tr></thead>
         <tbody class="divide-y divide-slate-50"><tr v-for="sheet in safetyDataSheets" :key="sheet.id"><td class="px-4 py-3 font-medium text-slate-800">{{ sheet.name }}</td><td class="px-4 py-3">{{ sheet.cas_number || '—' }}</td><td class="px-4 py-3">{{ sheet.hazards || '—' }}</td><td class="px-4 py-3">{{ sheet.room?.name || '—' }}</td><td class="px-4 py-3"><a :href="storageUrl(sheet.sds_path)" target="_blank" class="inline-flex items-center gap-1 text-indigo-600 hover:underline"><DocumentTextIcon class="h-4 w-4" /> View PDF</a></td></tr><tr v-if="!safetyDataSheets.length"><td colspan="5" class="px-4 py-10 text-center text-slate-400">No safety data sheets uploaded.</td></tr></tbody>
       </table>

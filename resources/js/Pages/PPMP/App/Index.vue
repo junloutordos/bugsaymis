@@ -149,7 +149,7 @@ const consolidate = async () => {
                     <h3 class="text-sm font-semibold text-blue-800">Part I — PS-DBM Items (Agency-to-Agency)</h3>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-[1500px] w-full text-sm">
+                    <table v-stack-table class="min-w-[1500px] w-full text-sm">
                         <thead class="bg-slate-50/80">
                             <tr>
                                 <th class="px-2 py-2 text-left text-xs font-semibold text-slate-500 uppercase w-28">Stock No.</th>
@@ -190,7 +190,7 @@ const consolidate = async () => {
                     <h3 class="text-sm font-semibold text-emerald-800">Part II — Non-PS-DBM Items</h3>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-[1500px] w-full text-sm">
+                    <table v-stack-table class="min-w-[1500px] w-full text-sm">
                         <thead class="bg-slate-50/80">
                             <tr>
                                 <th class="px-2 py-2 text-left text-xs font-semibold text-slate-500 uppercase w-28">Stock No.</th>
@@ -241,7 +241,7 @@ const consolidate = async () => {
             </div>
             <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="min-w-[1500px] w-full text-sm">
+                    <table v-stack-table class="min-w-[1500px] w-full text-sm">
                         <thead class="bg-slate-50/80">
                             <tr>
                                 <th class="px-2 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Source Unit</th>

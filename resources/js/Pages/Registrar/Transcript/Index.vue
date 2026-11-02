@@ -362,7 +362,7 @@ const GRADE_LABELS = { 7:'Grade 7',8:'Grade 8',9:'Grade 9',10:'Grade 10',11:'Gra
         </div>
 
         <!-- Grade table -->
-        <table v-if="transcriptData.grades.length > 0" class="w-full text-sm">
+        <table v-stack-table v-if="transcriptData.grades.length > 0" class="w-full text-sm">
           <thead class="bg-slate-50 border-b border-slate-200">
             <tr>
               <th class="px-3 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Subject</th>

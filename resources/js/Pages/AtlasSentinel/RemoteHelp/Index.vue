@@ -207,7 +207,7 @@ const filterOptions = [
       <!-- Queue -->
       <AppCard :padded="false">
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack-table class="w-full text-sm">
             <thead>
               <tr class="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
                 <th class="px-4 py-3">Device</th>

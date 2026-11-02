@@ -60,7 +60,7 @@ const cards = computed(() => [
 
     <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70" data-help="table">
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-100">
+        <table v-stack-table class="min-w-full divide-y divide-slate-100">
           <thead class="bg-slate-50/80">
             <tr>
               <th :class="TH">Activity / Competition</th><th :class="TH">Date/s</th><th :class="TH">Office</th>

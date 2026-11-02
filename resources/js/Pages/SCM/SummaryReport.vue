@@ -71,7 +71,7 @@ const xlsxHref = computed(() => route('scm.summary-report.xlsx', params.value))
       </p>
 
       <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table class="w-full text-sm">
+        <table v-stack-table class="w-full text-sm">
           <thead class="bg-slate-50/80">
             <tr>
               <th :class="[head, 'px-3 py-2.5 text-left']">Grade Level</th>

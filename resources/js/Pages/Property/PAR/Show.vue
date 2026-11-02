@@ -41,7 +41,7 @@ function statusColor(status) {
       </AppCard>
 
       <AppCard :padded="false">
-        <div class="max-sm:overflow-x-auto"><table class="min-w-full divide-y divide-slate-100">
+        <div class="max-sm:overflow-x-auto"><table v-stack-table class="min-w-full divide-y divide-slate-100">
           <thead><tr class="bg-slate-50">
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Property No.</th>

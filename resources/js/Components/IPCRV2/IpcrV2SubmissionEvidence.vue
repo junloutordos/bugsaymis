@@ -34,7 +34,7 @@ const avg = (v) => (v == null ? '—' : Number(v).toFixed(2))
     <p v-if="!rows.length" class="px-5 py-6 text-sm text-slate-500">No signed submission ratings fall in this rating period yet.</p>
 
     <div v-else class="overflow-x-auto">
-      <table class="min-w-full text-sm">
+      <table v-stack-table class="min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">Document</th>

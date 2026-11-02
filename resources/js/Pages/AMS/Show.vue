@@ -829,7 +829,7 @@ async function removeCoPro(cp) {
           <div v-if="activity.meal_plans.length" class="mt-4 pt-4 border-t border-slate-100">
             <p class="text-xs text-slate-400 uppercase tracking-wide mb-2">Free Meals &amp; Snacks</p>
             <div class="overflow-x-auto">
-              <table class="min-w-full text-xs">
+              <table v-stack-table class="min-w-full text-xs">
                 <thead>
                   <tr class="text-left text-slate-400 uppercase tracking-wide">
                     <th class="py-1 pr-4">Day</th>

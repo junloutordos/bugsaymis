@@ -146,7 +146,7 @@ const fillText = (rate) => {
         <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-6">
           <h3 class="font-heading text-sm font-semibold text-slate-900 mb-4">Plantilla Utilization</h3>
           <div v-if="utilization.length" class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-sm">
+            <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
               <thead class="bg-slate-50/80">
                 <tr>
                   <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
@@ -191,7 +191,7 @@ const fillText = (rate) => {
         <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-6">
           <h3 class="font-heading text-sm font-semibold text-slate-900 mb-4">Time-to-Hire (Days) — {{ year }}</h3>
           <div v-if="time_to_hire.length" class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-sm">
+            <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
               <thead class="bg-slate-50/80">
                 <tr>
                   <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>

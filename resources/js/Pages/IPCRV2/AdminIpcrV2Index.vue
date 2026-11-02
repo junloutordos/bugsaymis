@@ -14,7 +14,7 @@ defineProps({ records: Array })
   <AdminLayout title="IPCR V2 Monitoring">
     <AppPageHeader title="IPCR V2 Monitoring" subtitle="All employees, every status" />
     <AppCard>
-      <div class="max-sm:overflow-x-auto"><table class="w-full">
+      <div class="max-sm:overflow-x-auto"><table v-stack-table class="w-full">
         <thead>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>

@@ -112,7 +112,7 @@ const addenda = computed(() => props.events.filter(e => e.action === 'addendum')
                   <span class="rounded-full bg-success-50 px-2.5 py-1 text-success-700">{{ f.record.present_count }} present</span>
                   <span class="rounded-full bg-red-50 px-2.5 py-1 text-red-700">{{ f.record.absent_count }} absent</span>
                 </div>
-                <div v-if="f.record.absent_count" class="max-sm:overflow-x-auto"><table class="mt-3 w-full text-sm">
+                <div v-if="f.record.absent_count" class="max-sm:overflow-x-auto"><table v-stack-table class="mt-3 w-full text-sm">
                   <thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <th class="py-1.5 pr-3">Absent dormer</th><th class="py-1.5 pr-3">Grade</th><th class="py-1.5">Remarks</th>
                   </tr></thead>

@@ -309,7 +309,7 @@ const deadlinePassed = computed(() => {
                   size="lg" @close="showDivisionConsolidateModal = false">
             <!-- Unit PPMPs preview table -->
             <div class="max-h-52 overflow-y-auto mb-4">
-                <table class="w-full text-sm">
+                <table v-stack-table class="w-full text-sm">
                     <thead>
                         <tr class="text-xs font-semibold text-slate-500 uppercase">
                             <th class="pb-1 text-left">PPMP No.</th>
@@ -361,7 +361,7 @@ const deadlinePassed = computed(() => {
                   size="lg" @close="showPropertyConsolidateModal = false">
             <!-- Division PPMPs preview table -->
             <div class="max-h-52 overflow-y-auto mb-4">
-                <table class="w-full text-sm">
+                <table v-stack-table class="w-full text-sm">
                     <thead>
                         <tr class="text-xs font-semibold text-slate-500 uppercase">
                             <th class="pb-1 text-left">PPMP No.</th>

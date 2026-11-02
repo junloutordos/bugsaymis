@@ -303,7 +303,7 @@ function issueLink(issue) {
             <p class="text-xs text-slate-500 mt-0.5">Sorted worst-first. Click a row for the daily breakdown and findings.</p>
           </div>
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-50 text-sm">
+            <table v-stack-table class="min-w-full divide-y divide-slate-50 text-sm">
               <thead>
                 <tr class="text-xs text-slate-400 uppercase tracking-wide bg-slate-50">
                   <th class="px-4 py-2.5 text-left">Faculty</th>
@@ -383,7 +383,7 @@ function issueLink(issue) {
             <p class="text-xs text-slate-500 mt-0.5">Daily load shape per section — sorted worst-first.</p>
           </div>
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-50 text-sm">
+            <table v-stack-table class="min-w-full divide-y divide-slate-50 text-sm">
               <thead>
                 <tr class="text-xs text-slate-400 uppercase tracking-wide bg-slate-50">
                   <th class="px-4 py-2.5 text-left">Section</th>

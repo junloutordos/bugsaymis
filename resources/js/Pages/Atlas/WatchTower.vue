@@ -317,7 +317,7 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
         </div>
         <template v-else>
           <div class="overflow-x-auto">
-            <table class="w-full text-sm">
+            <table v-stack-table class="w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   <th class="py-2 pr-3">Method</th>
@@ -361,7 +361,7 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
         </div>
         <template v-else>
           <div class="overflow-x-auto">
-            <table class="w-full text-sm">
+            <table v-stack-table class="w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   <th class="py-2 pr-4">SQL</th>
@@ -402,7 +402,7 @@ const p99 = computed(() => latest(alb.value?.latencyP99))
           <CheckCircleIcon class="h-5 w-5" /> All clear — no exceptions in the last {{ windowHours }} hours.
         </div>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack-table class="w-full text-sm">
             <thead>
               <tr class="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 <th class="py-2 pr-4">Class</th>

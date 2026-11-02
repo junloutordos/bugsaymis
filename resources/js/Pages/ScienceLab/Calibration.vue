@@ -47,7 +47,7 @@ function submitEvent() { eventForm.post(route('science-lab.calibration.events.st
             <button @click="openEvent(s)" class="rounded px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50">+ Record</button>
           </div>
         </div>
-        <div v-if="s.events.length" class="max-sm:overflow-x-auto"><table class="mt-3 w-full text-xs">
+        <div v-if="s.events.length" class="max-sm:overflow-x-auto"><table v-stack-table class="mt-3 w-full text-xs">
           <thead class="text-slate-400"><tr><th class="py-1 text-left">Target</th><th class="text-left">Actual</th><th class="text-left">By</th><th class="text-left">Due</th><th class="text-left">Result</th><th class="text-left">Sticker</th><th class="text-left">Cert</th><th class="text-left">Status</th></tr></thead>
           <tbody>
             <tr v-for="ev in s.events" :key="ev.id" class="border-t border-slate-50">

@@ -68,7 +68,7 @@ async function remove(e) {
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table class="min-w-full divide-y divide-slate-100 text-sm">
+      <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
             <th class="px-4 py-3 text-left">Property No</th>

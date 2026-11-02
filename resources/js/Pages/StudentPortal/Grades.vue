@@ -133,7 +133,7 @@ function geColor(ge) {
           No grades have been released for this school year yet. You will be notified once they are.
         </div>
 
-        <div v-else class="max-sm:overflow-x-auto"><table class="min-w-full text-sm">
+        <div v-else class="max-sm:overflow-x-auto"><table v-stack-table class="min-w-full text-sm">
           <thead class="bg-slate-50 border-b border-slate-200">
             <tr>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subject</th>

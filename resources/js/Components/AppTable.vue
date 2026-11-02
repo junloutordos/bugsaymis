@@ -39,6 +39,7 @@
  *   </AppTable>
  */
 import { ref, onMounted, onBeforeUnmount, nextTick, useSlots } from 'vue'
+import { labelTable } from '@/Utils/stackTable'
 import { InboxIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -66,19 +67,9 @@ let mo = null
 const labelCells = () => {
   const t = tableEl.value
   if (!t || !props.stack || useSlotsHasCard) return
-  const heads = t.querySelectorAll('thead tr')
-  const ths = heads.length === 1 ? [...heads[0].children] : []
-  const ok = ths.length > 0 && ths.length <= 12 && ths.every((th) => !th.colSpan || th.colSpan === 1)
-  stacked.value = ok
-  if (!ok) return
-  const labels = ths.map((th) => (th.getAttribute('data-label') ?? th.textContent ?? '').replace(/\s+/g, ' ').trim())
-  t.querySelectorAll('tbody tr').forEach((tr) => {
-    ;[...tr.children].forEach((td, i) => {
-      if (td.colSpan > 1) { td.removeAttribute('data-label'); td.dataset.span = '1'; return }
-      const l = labels[i] ?? ''
-      if (td.getAttribute('data-label') !== l) td.setAttribute('data-label', l)
-    })
-  })
+  labelTable(t)
+  t.classList.remove('table-stack')
+  stacked.value = t.querySelector('tbody td[data-label]') !== null
 }
 const fade = ref('')
 const measure = () => {

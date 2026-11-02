@@ -335,7 +335,7 @@ function handleSigCancel() {
 
         <!-- Desktop table -->
         <div class="hidden sm:block overflow-x-auto" :class="{ 'opacity-50 pointer-events-none': isLoading }">
-          <table class="min-w-full divide-y divide-slate-100 text-sm">
+          <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
             <thead class="bg-slate-50/80">
               <tr>
                 <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">ITJR #</th>

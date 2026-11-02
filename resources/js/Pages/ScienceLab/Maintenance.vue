@@ -52,7 +52,7 @@ const ticketTone = { open: 'bg-rose-50 text-rose-600', in_repair: 'bg-amber-50 t
           </div>
         </div>
         <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table class="min-w-full text-sm">
+          <table v-stack-table class="min-w-full text-sm">
             <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr><th class="px-3 py-2 text-left">Equipment</th><th class="px-3 py-2 text-left">Freq</th><th v-for="m in MONTHS" :key="m.n" class="px-2 py-2 text-center">{{ m.l }}</th></tr>
             </thead>
@@ -77,7 +77,7 @@ const ticketTone = { open: 'bg-rose-50 text-rose-600', in_repair: 'bg-amber-50 t
           <button @click="showTicket = true" class="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700"><WrenchScrewdriverIcon class="h-4 w-4" /> New Ticket</button>
         </div>
         <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table class="min-w-full divide-y divide-slate-100 text-sm">
+          <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
             <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3 text-left">Control No</th><th class="px-4 py-3 text-left">Equipment</th><th class="px-4 py-3 text-left">Problem</th><th class="px-4 py-3 text-left">Reported</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3"></th></tr></thead>
             <tbody class="divide-y divide-slate-50">
               <tr v-for="t in tickets" :key="t.id" class="hover:bg-slate-50/50">

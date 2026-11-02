@@ -93,7 +93,7 @@ function confirmSign({ pin }) {
         </div>
 
         <div class="overflow-x-auto rounded-xl border border-slate-100 bg-white">
-          <table class="w-full text-sm">
+          <table v-stack-table class="w-full text-sm">
             <thead>
               <tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <th class="px-3 py-2.5 w-12">No.</th>

@@ -181,7 +181,7 @@ function badgeColor(status) { return ({ verified: 'green', draft: 'amber', super
       <AppCard v-if="activeTab === 'record'" :padded="false">
         <div class="border-b border-slate-100 px-5 py-4"><h2 class="font-semibold text-slate-900">Chronological service ledger</h2><p class="mt-0.5 text-xs text-slate-500">Verified entries are the source of certified Service Records. Salary changes should be encoded as separate effective-dated rows.</p></div>
         <div class="overflow-x-auto">
-          <table class="w-full min-w-[1180px] text-left text-xs">
+          <table v-stack-table class="w-full min-w-[1180px] text-left text-xs">
             <thead class="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Inclusive dates</th><th class="px-4 py-3">Appointment</th><th class="px-4 py-3">Agency / station</th><th class="px-4 py-3">Salary</th><th class="px-4 py-3">LWOP</th><th class="px-4 py-3">Evidence</th><th class="px-4 py-3">Status</th><th v-if="permissions.manage" class="px-4 py-3 text-right">Actions</th></tr></thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="entry in visibleEntries" :key="entry.id" class="align-top hover:bg-slate-50/60">

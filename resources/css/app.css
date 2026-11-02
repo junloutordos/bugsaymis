@@ -413,15 +413,17 @@ body {
     text-transform: uppercase;
     color: rgb(148 163 184);
   }
-  /* first cell = card title */
-  .table-stack tbody td:first-child {
+  /* title cell (first real column; set by labelTable) */
+  .table-stack tbody td[data-title] {
     display: block;
     text-align: left !important;
     padding: 0 0 0.4rem !important;
     font-weight: 600;
     color: rgb(15 23 42);
   }
-  .table-stack tbody td:first-child::before { display: none; }
+  .table-stack tbody td[data-title]::before { display: none; }
+  /* lead cells before the title (#, checkbox) stay compact on the title line */
+  .table-stack tbody td:not([data-title]):first-child { padding-bottom: 0 !important; }
   /* unlabeled cells (checkbox / actions / icons) sit on their own line, no caption */
   .table-stack tbody td[data-label='']::before { display: none; }
   .table-stack tbody td[data-label=''] { justify-content: flex-end; }

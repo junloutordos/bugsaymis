@@ -101,7 +101,7 @@
         <!-- ── Concern × Sex matrix ────────────────────────────────────────── -->
         <AppCard :padded="false" title="Consultations by Concern (Sex-Disaggregated)">
           <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table v-stack-table class="min-w-full text-sm">
               <thead class="bg-slate-50/80">
                 <tr>
                   <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Concern</th>
@@ -140,7 +140,7 @@
 
           <!-- Status breakdown -->
           <AppCard :padded="false" title="Status Breakdown (Sex-Disaggregated)">
-            <table class="min-w-full text-xs">
+            <table v-stack-table class="min-w-full text-xs">
               <thead class="bg-slate-50/80">
                 <tr>
                   <th class="px-4 py-2.5 text-left font-semibold text-slate-500 uppercase">Status</th>
@@ -170,7 +170,7 @@
 
           <!-- Consultation type breakdown -->
           <AppCard :padded="false" title="Consultation Type (Sex-Disaggregated)">
-            <table class="min-w-full text-xs">
+            <table v-stack-table class="min-w-full text-xs">
               <thead class="bg-slate-50/80">
                 <tr>
                   <th class="px-4 py-2.5 text-left font-semibold text-slate-500 uppercase">Type</th>
@@ -203,7 +203,7 @@
             <h2 class="text-sm font-semibold text-purple-800">GAD Summary Table</h2>
           </div>
           <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table v-stack-table class="min-w-full text-sm">
               <thead class="bg-slate-50/80">
                 <tr>
                   <th class="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Indicator</th>

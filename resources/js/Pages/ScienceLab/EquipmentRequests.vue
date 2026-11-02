@@ -65,7 +65,7 @@ function submitReturn() { returnForm.post(route('science-lab.equipment-requests.
             <a :href="route('science-lab.equipment-requests.pdf', r.id)" target="_blank" class="rounded p-1.5 text-slate-400 hover:bg-slate-100"><DocumentArrowDownIcon class="h-4 w-4" /></a>
           </div>
         </div>
-        <div class="max-sm:overflow-x-auto"><table class="mt-3 w-full text-xs">
+        <div class="max-sm:overflow-x-auto"><table v-stack-table class="mt-3 w-full text-xs">
           <thead class="text-slate-400"><tr><th class="py-1 text-left">Qty</th><th class="text-left">Item</th><th class="text-left">Issued</th><th class="text-left">Returned</th></tr></thead>
           <tbody>
             <tr v-for="it in r.items" :key="it.id" class="border-t border-slate-50">

@@ -174,7 +174,7 @@ function downloadTemplate() {
 
     <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200/70" data-help="table">
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-100">
+        <table v-stack-table class="min-w-full divide-y divide-slate-100">
           <thead class="bg-slate-50/80">
             <tr>
               <th :class="TH">Activity / Competition</th>
@@ -275,7 +275,7 @@ function downloadTemplate() {
             <span v-if="preview.invalid" class="inline-flex items-center gap-1 font-medium text-red-600"><ExclamationTriangleIcon class="h-4 w-4" /> {{ preview.invalid }} need fixing</span>
           </div>
           <div class="max-h-80 overflow-auto rounded-lg ring-1 ring-slate-200">
-            <table class="min-w-full divide-y divide-slate-100 text-sm">
+            <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
               <thead class="sticky top-0 bg-slate-50"><tr><th :class="TH">Row</th><th :class="TH">Title</th><th :class="TH">Date/s</th><th :class="TH_END">Budget</th><th :class="TH">Check</th></tr></thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="r in preview.rows" :key="r.line" :class="r.errors.length && 'bg-red-50/50'">

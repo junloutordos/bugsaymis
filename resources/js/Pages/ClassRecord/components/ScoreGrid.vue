@@ -614,9 +614,9 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
             <!-- Fixed left cols spanning 2 rows -->
             <th rowspan="2" class="sticky left-0 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold w-8">#</th>
             <th rowspan="2" class="sticky left-8 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold whitespace-nowrap">Family Name</th>
-            <th rowspan="2" class="sticky left-32 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold whitespace-nowrap">Given Name</th>
-            <th rowspan="2" class="sticky left-56 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold w-10">MI</th>
-            <th rowspan="2" class="sticky left-64 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold w-10">Sex</th>
+            <th rowspan="2" class="sm:sticky sm:left-32 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold whitespace-nowrap">Given Name</th>
+            <th rowspan="2" class="sm:sticky sm:left-56 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold w-10">MI</th>
+            <th rowspan="2" class="sm:sticky sm:left-64 z-40 bg-slate-100 border border-slate-200 px-2 py-1.5 text-slate-500 font-semibold w-10">Sex</th>
 
             <!-- Category group headers -->
             <th v-for="cat in categories" :key="cat.id"
@@ -701,13 +701,13 @@ const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v
             <td :class="['sticky left-8 z-10 border border-slate-200 px-2 py-1 font-medium text-slate-700 whitespace-nowrap', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.family_name }}
             </td>
-            <td :class="['sticky left-32 z-10 border border-slate-200 px-2 py-1 text-slate-600 whitespace-nowrap', stickyBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sm:sticky sm:left-32 z-10 border border-slate-200 px-2 py-1 text-slate-600 whitespace-nowrap', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.given_name }}
             </td>
-            <td :class="['sticky left-56 z-10 border border-slate-200 px-2 py-1 text-slate-500', stickyBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sm:sticky sm:left-56 z-10 border border-slate-200 px-2 py-1 text-slate-500', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.middle_initial ?? '' }}
             </td>
-            <td :class="['sticky left-64 z-10 border border-slate-200 px-2 py-1 text-center text-slate-500', stickyBg(student.id, sIdx % 2 === 0)]">
+            <td :class="['sm:sticky sm:left-64 z-10 border border-slate-200 px-2 py-1 text-center text-slate-500', stickyBg(student.id, sIdx % 2 === 0)]">
               {{ student.sex }}
             </td>
 

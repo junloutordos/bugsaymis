@@ -90,7 +90,7 @@ function qualityColor(score) {
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full min-w-[920px] text-left text-sm">
+          <table v-stack-table class="w-full min-w-[920px] text-left text-sm">
             <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr><th class="px-5 py-3">Employee</th><th class="px-4 py-3">Current appointment</th><th class="px-4 py-3">Record status</th><th class="px-4 py-3">Credited days</th><th class="px-4 py-3">Quality</th><th class="px-5 py-3 text-right"></th></tr>
             </thead>

@@ -34,7 +34,7 @@ const subtitle = computed(() => props.offices.map((o) => o.name).join(", ") || "
         />
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table v-stack-table class="w-full">
           <thead>
             <tr>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>

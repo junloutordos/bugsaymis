@@ -37,7 +37,7 @@ const choose = (e) => e.target.value && router.get(route('unit-evaluations.show'
 
         <div v-for="u in data.units" :key="u.name" class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
           <div class="bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800">{{ u.name }}</div>
-          <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
+          <div class="max-sm:overflow-x-auto"><table v-stack-table class="w-full text-sm">
             <thead class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-2">Teacher</th><th class="px-4 py-2">Subject</th><th class="px-4 py-2">Grade</th><th class="px-4 py-2">Respondents</th><th class="px-4 py-2 text-right">GWA</th><th class="px-4 py-2">Follow-up</th><th class="px-4 py-2" /></tr></thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="r in u.rows" :key="r.result_id">

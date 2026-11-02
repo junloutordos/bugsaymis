@@ -233,7 +233,7 @@ const taskProgressPct = computed(() => {
       <!-- Division scorecard (campus lens) -->
       <AppCard v-if="scorecard" :padded="false" title="Division Scorecard" subtitle="Click a column to sort" class="dash-section" style="--stagger: 3">
         <div class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack-table class="w-full text-sm">
             <thead>
               <tr class="border-b border-slate-100">
                 <th class="px-4 py-2.5 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Division</th>

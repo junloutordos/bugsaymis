@@ -116,7 +116,7 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
       </div>
 
       <div class="overflow-x-auto">
-        <table class="w-full">
+        <table v-stack-table class="w-full">
           <thead>
             <tr>
               <th :class="TH">Employee</th>

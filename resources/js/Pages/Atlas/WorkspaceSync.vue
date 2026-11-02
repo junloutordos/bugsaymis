@@ -100,7 +100,7 @@ function confidenceColor(confidence) {
       </div>
 
       <div v-else class="overflow-x-auto">
-        <table class="min-w-full text-sm">
+        <table v-stack-table class="min-w-full text-sm">
           <thead>
             <tr class="text-xs font-semibold text-slate-500 uppercase tracking-wide text-left">
               <th class="px-4 py-2">Name</th>

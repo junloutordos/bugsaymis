@@ -19,7 +19,7 @@ const fmt = (iso) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'long
       <p v-if="!filings.length" class="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">No evaluation period has been filed yet.</p>
 
       <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table class="w-full text-sm">
+        <table v-stack-table class="w-full text-sm">
           <thead class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
             <tr>
               <th class="px-4 py-2">Evaluation period</th>

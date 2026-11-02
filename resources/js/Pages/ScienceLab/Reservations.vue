@@ -47,7 +47,7 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table class="min-w-full divide-y divide-slate-100 text-sm">
+      <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr><th class="px-4 py-3 text-left">Control No</th><th class="px-4 py-3 text-left">Lab / Subject</th><th class="px-4 py-3 text-left">Date</th><th class="px-4 py-3 text-left">Requester</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3"></th></tr>
         </thead>

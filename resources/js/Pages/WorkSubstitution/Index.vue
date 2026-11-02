@@ -47,7 +47,7 @@ const rows = computed(() => ({ mine: props.mine, covering: props.covering, appro
       <AppCard>
         <EmptyState v-if="!rows.length" title="No plans here yet." :icon="ClipboardDocumentListIcon" />
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack-table class="w-full text-sm">
             <thead>
               <tr class="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <th class="px-4 py-3">Plan</th>

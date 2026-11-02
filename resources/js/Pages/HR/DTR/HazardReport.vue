@@ -45,7 +45,7 @@
         <div class="px-4 py-2.5 bg-slate-800 text-white text-xs font-semibold uppercase tracking-wide">
           {{ section.label }}
         </div>
-        <table class="min-w-full text-sm">
+        <table v-stack-table class="min-w-full text-sm">
           <thead>
             <tr class="text-xs font-semibold text-slate-500 uppercase tracking-wide bg-slate-50">
               <th class="px-3 py-2.5 text-left">#</th>
@@ -108,7 +108,7 @@
           <div v-if="riskLevelModal.loading" class="text-sm text-slate-400">Loading…</div>
           <div v-else-if="riskLevelModal.loadError" class="text-sm text-red-500">Could not load history. Please try again.</div>
           <div v-else-if="!riskLevelModal.history.length" class="text-sm text-slate-400">No certifications recorded yet.</div>
-          <table v-else class="w-full text-xs">
+          <table v-stack-table v-else class="w-full text-xs">
             <thead>
               <tr class="text-left text-slate-500 uppercase tracking-wide">
                 <th class="py-1 pr-2">Level</th>

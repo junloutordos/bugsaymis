@@ -43,7 +43,7 @@ function viewStudent(student) {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
-      <div class="max-sm:overflow-x-auto"><table class="min-w-full text-sm">
+      <div class="max-sm:overflow-x-auto"><table v-stack-table class="min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>

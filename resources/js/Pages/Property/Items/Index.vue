@@ -347,7 +347,7 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
           <button @click="importStep='upload'" class="text-xs text-slate-500 hover:text-slate-700 underline">Re-upload</button>
         </div>
         <div class="overflow-auto max-h-72 border border-slate-200 rounded-lg">
-          <table class="min-w-full text-xs divide-y divide-slate-100">
+          <table v-stack-table class="min-w-full text-xs divide-y divide-slate-100">
             <thead class="bg-slate-50 sticky top-0">
               <tr>
                 <th class="px-3 py-2 text-left font-semibold text-slate-500">Row</th>

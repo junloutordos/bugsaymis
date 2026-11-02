@@ -29,7 +29,7 @@ async function remove(l) { if (await confirmDelete('Remove this waste log? This 
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table class="min-w-full divide-y divide-slate-100 text-sm">
+      <table v-stack-table class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3 text-left">Date</th><th class="px-4 py-3 text-left">Type</th><th class="px-4 py-3 text-left">Description</th><th class="px-4 py-3 text-left">Qty</th><th class="px-4 py-3 text-left">Method</th><th class="px-4 py-3 text-left">Lab</th><th class="px-4 py-3 text-left">By</th><th class="px-4 py-3"></th></tr></thead>
         <tbody class="divide-y divide-slate-50">
           <tr v-for="l in logs" :key="l.id" class="hover:bg-slate-50/50">

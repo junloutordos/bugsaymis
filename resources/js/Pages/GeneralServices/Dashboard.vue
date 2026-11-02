@@ -366,7 +366,7 @@ function statusClass(status) {
             <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">No driver assignments yet</div>
           </div>
           <div class="mt-5 overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table v-stack-table class="min-w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th class="py-2 pr-3">Driver</th>
@@ -403,7 +403,7 @@ function statusClass(status) {
             <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">No personnel assignments yet</div>
           </div>
           <div class="mt-5 overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table v-stack-table class="min-w-full text-sm">
               <thead>
                 <tr class="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <th class="py-2 pr-3">Personnel</th>

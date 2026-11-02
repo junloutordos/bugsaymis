@@ -59,7 +59,7 @@ const FIELDS = [
       <section class="rounded-xl border border-slate-200 bg-white">
         <h2 class="border-b border-slate-100 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">By organizer</h2>
         <p v-if="!rows.length" class="px-5 py-8 text-center text-sm text-slate-500">No transcription in this month yet.</p>
-        <div v-else class="max-sm:overflow-x-auto"><table class="w-full text-sm">
+        <div v-else class="max-sm:overflow-x-auto"><table v-stack-table class="w-full text-sm">
           <thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500"><th class="px-5 py-2">Name</th><th class="px-3 py-2 text-right">Meetings</th><th class="px-3 py-2 text-right">Minutes</th><th class="px-5 py-2 text-right">Est. cost</th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="r in rows" :key="r.user_id"><td class="px-5 py-2.5 text-slate-800">{{ r.name }}</td><td class="px-3 py-2.5 text-right text-slate-600">{{ r.meetings }}</td><td class="px-3 py-2.5 text-right text-slate-800">{{ num(r.minutes) }}</td><td class="px-5 py-2.5 text-right text-slate-600">{{ peso(r.cost_php) }}</td></tr>

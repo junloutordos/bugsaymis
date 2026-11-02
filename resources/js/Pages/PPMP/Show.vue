@@ -919,7 +919,7 @@ const utilizationRate = computed(() => {
                 </AppButton>
             </div>
             <div class="overflow-x-auto">
-                <table class="min-w-[1400px] w-full text-sm">
+                <table v-stack-table class="min-w-[1400px] w-full text-sm">
                     <thead class="bg-slate-50/80">
                         <tr>
                             <th class="px-2 py-2 text-left text-xs font-semibold text-slate-500 uppercase w-28">Stock No.</th>
@@ -990,7 +990,7 @@ const utilizationRate = computed(() => {
                 </div>
             </div>
             <div class="overflow-x-auto">
-                <table class="min-w-[1600px] w-full text-sm">
+                <table v-stack-table class="min-w-[1600px] w-full text-sm">
                     <thead class="bg-slate-50/80">
                         <tr>
                             <th class="px-2 py-2 text-left text-xs font-semibold text-slate-500 uppercase w-16">Code</th>

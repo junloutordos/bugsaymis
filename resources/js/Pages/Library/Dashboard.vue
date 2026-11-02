@@ -271,7 +271,7 @@ const residencyTone = { 'Regional Scholar': MALE, 'City Scholar': '#0D9488', Unc
           <h2 class="text-sm font-semibold text-slate-900">Busiest hours</h2>
           <p class="text-xs text-slate-500">Scans by weekday and hour across the period.</p>
           <div class="mt-4 overflow-x-auto">
-            <table class="w-full min-w-[460px] border-separate border-spacing-1 text-center text-xs">
+            <table v-stack-table class="w-full min-w-[460px] border-separate border-spacing-1 text-center text-xs">
               <thead>
                 <tr>
                   <th class="w-10"></th>

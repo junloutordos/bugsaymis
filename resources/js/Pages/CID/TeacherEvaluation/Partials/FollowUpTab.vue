@@ -93,7 +93,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
 
     <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
       <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
-      <div v-else class="max-sm:overflow-x-auto"><table class="w-full text-sm">
+      <div v-else class="max-sm:overflow-x-auto"><table v-stack-table class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr><th class="px-4 py-3">Teacher</th><th class="px-4 py-3 text-right">GWA</th><th class="px-4 py-3">Conference</th><th class="px-4 py-3">Plan</th><th class="px-4 py-3">Monitoring</th></tr>
         </thead>

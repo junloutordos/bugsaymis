@@ -237,7 +237,7 @@ const changeLine = (c) => (c.before !== null && c.before !== undefined ? `${c.fi
             {{ selected.changes_kind === 'changed' ? 'What changed' : selected.changes_kind === 'added' ? 'What was recorded' : 'What was removed' }}
           </h4>
           <div class="overflow-hidden rounded-lg ring-1 ring-slate-200">
-            <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
+            <div class="max-sm:overflow-x-auto"><table v-stack-table class="w-full text-sm">
               <thead class="bg-slate-50 text-left text-xs text-slate-500">
                 <tr>
                   <th class="px-3 py-2 font-medium">Field</th>

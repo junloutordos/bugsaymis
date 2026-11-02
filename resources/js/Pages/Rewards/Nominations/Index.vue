@@ -37,7 +37,7 @@ function filterBy(field, value) {
       </select>
 
       <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
-        <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
+        <div class="max-sm:overflow-x-auto"><table v-stack-table class="w-full text-sm">
           <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wide">
             <tr>
               <th class="px-4 py-2 text-left">Nominee</th>
