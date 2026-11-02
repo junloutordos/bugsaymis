@@ -14,6 +14,7 @@
  */
 import { computed, getCurrentInstance, ref, watch } from 'vue'
 import { Link, router } from '@inertiajs/vue3'
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   // ── Local pagination ──────────────────────────────────────────────────────
@@ -25,11 +26,18 @@ const props = defineProps({
   links: { type: Array, default: null },
 
   // ── Shared ────────────────────────────────────────────────────────────────
-  /** Total record count shown as "N records" label */
+  /** Total record count */
   total: { type: Number, default: null },
+  /** Rows per page: enables the "Showing 1–15 of 230" range text */
+  perPage: { type: Number, default: null },
+  /** Optional explicit range (Laravel paginator `from` / `to`) */
+  from: { type: Number, default: null },
+  to:   { type: Number, default: null },
+  /** Opt-in rows-per-page menu, e.g. [10, 15, 25, 50] (needs per-page set) */
+  pageSizes: { type: Array, default: null },
 })
 
-const emit = defineEmits(['prev', 'next', 'page'])
+const emit = defineEmits(['prev', 'next', 'page', 'per-page'])
 const instance = getCurrentInstance()
 
 const jumpPage = ref('')
@@ -68,32 +76,73 @@ function pageUrlFromLinks(page) {
   return `${url.pathname}${url.search}${url.hash}`
 }
 
+const hasListener = (name) => Boolean(instance?.vnode?.props?.[name])
+const isServer = computed(() => Boolean(props.links))
+const cur = computed(() => Number(normalizedCurrentPage.value) || 1)
+const last = computed(() => Number(normalizedTotalPages.value) || 1)
+
+const range = computed(() => {
+  if (props.total === null || props.total === 0) return null
+  if (props.from !== null && props.to !== null) return { from: props.from, to: props.to }
+  if (!props.perPage) return null
+  const from = (cur.value - 1) * props.perPage + 1
+  return { from, to: Math.min(props.total, cur.value * props.perPage) }
+})
+
+/** 1 … 4 5 [6] 7 8 … 20  (all pages when 7 or fewer) */
+const pageItems = computed(() => {
+  const n = last.value
+  if (n <= 7) return Array.from({ length: n }, (_, i) => i + 1)
+  const set = new Set([1, n, cur.value - 1, cur.value, cur.value + 1])
+  if (cur.value <= 3) { set.add(2); set.add(3); set.add(4) }
+  if (cur.value >= n - 2) { set.add(n - 1); set.add(n - 2); set.add(n - 3) }
+  const nums = [...set].filter((p) => p >= 1 && p <= n).sort((x, y) => x - y)
+  const out = []
+  nums.forEach((p, i) => {
+    if (i && p - nums[i - 1] > 1) out.push(p - nums[i - 1] === 2 ? p - 1 : '…')
+    out.push(p)
+  })
+  return out
+})
+
+const show = computed(() => last.value > 1 || (props.total !== null && props.total > 0))
+
+function go(page) {
+  const target = Math.min(last.value, Math.max(1, page))
+  if (target === cur.value) return
+  if (isServer.value && !hasListener('onPage')) {
+    const url = pageUrlFromLinks(target)
+    if (url) router.visit(url, { preserveState: true, replace: true })
+    return
+  }
+  if (hasListener('onPage')) { emit('page', target); return }
+  // Local pages that only listen to prev/next: step there
+  const steps = Math.abs(target - cur.value)
+  for (let i = 0; i < steps; i++) emit(target > cur.value ? 'next' : 'prev')
+}
+const step = (dir) => {
+  if (isServer.value && !hasListener('onPage')) return go(cur.value + dir)
+  if (!isServer.value && !hasListener('onPage')) return emit(dir > 0 ? 'next' : 'prev')
+  go(cur.value + dir)
+}
+
+function changePerPage(e) {
+  const n = Number(e.target.value)
+  if (hasListener('onPerPage')) { emit('per-page', n); return }
+  {
+    const url = new URL(window.location.href)
+    url.searchParams.set('per_page', String(n))
+    url.searchParams.set('page', '1')
+    router.visit(`${url.pathname}${url.search}${url.hash}`, { preserveState: true, replace: true })
+  }
+}
+
 function submitJump() {
-  const totalPages = Number(normalizedTotalPages.value)
-  if (!totalPages) return
-
   const parsed = Number.parseInt(String(jumpPage.value), 10)
-  if (Number.isNaN(parsed)) {
-    jumpPage.value = String(normalizedCurrentPage.value ?? 1)
-    return
-  }
-
-  const page = Math.min(totalPages, Math.max(1, parsed))
+  if (Number.isNaN(parsed)) { jumpPage.value = String(cur.value); return }
+  const page = Math.min(last.value, Math.max(1, parsed))
   jumpPage.value = String(page)
-  if (page === normalizedCurrentPage.value) return
-
-  if (!props.links || hasPageListener()) {
-    emit('page', page)
-    return
-  }
-
-  const targetUrl = pageUrlFromLinks(page)
-  if (targetUrl) {
-    router.visit(targetUrl, { preserveState: true, replace: true })
-    return
-  }
-
-  emit('page', page)
+  go(page)
 }
 
 watch(normalizedCurrentPage, (page) => {
@@ -102,84 +151,69 @@ watch(normalizedCurrentPage, (page) => {
 </script>
 
 <template>
-  <!-- ── SERVER-SIDE mode ──────────────────────────────────────────────────── -->
-  <div v-if="links"
-    class="flex items-center justify-between px-4 py-3.5 border-t border-slate-100 text-xs text-slate-500 flex-wrap gap-2">
+  <nav v-if="show" aria-label="Pagination"
+    class="flex flex-col gap-3 border-t border-slate-100 bg-white px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
 
-    <span v-if="total !== null">{{ total.toLocaleString('en-PH') }} records</span>
-    <span v-else />
-
-    <form v-if="canJump" class="hidden items-center gap-2 sm:flex" @submit.prevent="submitJump">
-      <label class="text-xs text-slate-500" for="pagination-jump-server">Page</label>
-      <input
-        id="pagination-jump-server"
-        v-model="jumpPage"
-        type="number"
-        min="1"
-        :max="normalizedTotalPages"
-        class="h-8 w-16 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
-      />
-      <span class="text-xs text-slate-400">of {{ normalizedTotalPages }}</span>
-      <button
-        type="submit"
-        class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors">
-        Go
-      </button>
-    </form>
-
-    <div class="flex gap-1 flex-wrap max-sm:w-full max-sm:flex-nowrap max-sm:justify-between">
-      <Link v-for="(link, i) in links" :key="link.label + i"
-        :href="link.url ?? '#'"
-        v-html="link.label"
-        :class="[
-          'items-center justify-center min-w-[32px] px-2.5 py-1.5 max-sm:min-h-[40px] max-sm:px-4 rounded-lg text-xs font-medium border transition-colors',
-          (i === 0 || i === links.length - 1 || link.active) ? 'inline-flex' : 'hidden sm:inline-flex',
-          link.active
-            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-600/25 pointer-events-none'
-            : link.url
-              ? 'border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
-              : 'border-slate-100 text-slate-300 pointer-events-none',
-        ]"
-      />
+    <!-- Summary + rows per page -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:justify-start">
+      <p class="tabular-nums">
+        <template v-if="range">
+          Showing <span class="font-semibold text-slate-700">{{ range.from.toLocaleString('en-PH') }}–{{ range.to.toLocaleString('en-PH') }}</span>
+          of <span class="font-semibold text-slate-700">{{ total.toLocaleString('en-PH') }}</span>
+        </template>
+        <template v-else-if="total !== null">
+          <span class="font-semibold text-slate-700">{{ total.toLocaleString('en-PH') }}</span> records
+          <span v-if="last > 1"> · Page {{ cur }} of {{ last }}</span>
+        </template>
+        <template v-else>Page {{ cur }} of {{ last }}</template>
+      </p>
+      <label v-if="pageSizes && perPage" class="flex items-center gap-1.5">
+        <span class="text-slate-400">Rows</span>
+        <select :value="perPage" @change="changePerPage"
+          class="h-8 rounded-lg border border-slate-200 bg-white py-0 pl-2 pr-7 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25">
+          <option v-for="n in pageSizes" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
     </div>
-  </div>
 
-  <!-- ── LOCAL mode ────────────────────────────────────────────────────────── -->
-  <div v-else-if="totalPages > 1"
-    class="flex items-center justify-between px-4 py-3.5 border-t border-slate-100 text-xs text-slate-500 max-sm:flex-col max-sm:gap-3">
-    <span>
-      Page {{ normalizedCurrentPage }} of {{ normalizedTotalPages }}
-      <span v-if="total !== null"> · {{ total.toLocaleString('en-PH') }} records</span>
-    </span>
-    <div class="flex items-center gap-2">
-      <button
-        @click="emit('prev')"
-        :disabled="normalizedCurrentPage === 1"
-        class="px-3 py-1.5 max-sm:min-h-[40px] max-sm:px-4 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 transition-colors">
-        ← Prev
-      </button>
-      <form class="hidden items-center gap-1.5 sm:flex" @submit.prevent="submitJump">
-        <label class="sr-only" for="pagination-jump-local">Page</label>
-        <input
-          id="pagination-jump-local"
-          v-model="jumpPage"
-          type="number"
-          min="1"
-          :max="normalizedTotalPages"
-          class="h-8 w-16 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
-        />
-        <button
-          type="submit"
-          class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-300 transition-colors">
-          Go
-        </button>
+    <!-- Desktop pager -->
+    <div v-if="last > 1" class="hidden items-center gap-3 sm:flex">
+      <form v-if="last > 10" class="flex items-center gap-1.5" @submit.prevent="submitJump">
+        <label class="text-slate-400" for="pg-jump">Go to</label>
+        <input id="pg-jump" v-model="jumpPage" type="number" min="1" :max="last"
+          class="h-8 w-14 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-medium tabular-nums text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25" />
       </form>
-      <button
-        @click="emit('next')"
-        :disabled="normalizedCurrentPage === normalizedTotalPages"
-        class="px-3 py-1.5 max-sm:min-h-[40px] max-sm:px-4 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 transition-colors">
-        Next →
+      <div class="flex items-center gap-1">
+        <button type="button" v-tip="'Previous page'" aria-label="Previous page" :disabled="cur <= 1" @click="step(-1)"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:pointer-events-none disabled:opacity-35">
+          <ChevronLeftIcon class="h-4 w-4" />
+        </button>
+        <template v-for="(p, i) in pageItems" :key="i">
+          <span v-if="p === '…'" class="inline-flex h-8 w-6 items-center justify-center text-slate-400" aria-hidden="true">…</span>
+          <button v-else type="button" :aria-current="p === cur ? 'page' : undefined" :aria-label="`Page ${p}`" @click="go(p)"
+            :class="['inline-flex h-8 min-w-[2rem] items-center justify-center rounded-lg px-2 text-xs font-medium tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
+              p === cur ? 'bg-indigo-50 font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900']">
+            {{ p }}
+          </button>
+        </template>
+        <button type="button" v-tip="'Next page'" aria-label="Next page" :disabled="cur >= last" @click="step(1)"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:pointer-events-none disabled:opacity-35">
+          <ChevronRightIcon class="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+
+    <!-- Phone pager -->
+    <div v-if="last > 1" class="flex items-center justify-between gap-3 sm:hidden">
+      <button type="button" :disabled="cur <= 1" @click="step(-1)"
+        class="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 active:bg-slate-50 disabled:opacity-40">
+        <ChevronLeftIcon class="h-4 w-4" /> Prev
+      </button>
+      <span class="shrink-0 text-xs font-medium tabular-nums text-slate-500">{{ cur }} / {{ last }}</span>
+      <button type="button" :disabled="cur >= last" @click="step(1)"
+        class="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 active:bg-slate-50 disabled:opacity-40">
+        Next <ChevronRightIcon class="h-4 w-4" />
       </button>
     </div>
-  </div>
+  </nav>
 </template>

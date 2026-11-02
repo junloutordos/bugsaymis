@@ -490,7 +490,7 @@ function handleSigCancel() {
           :total="props.requests?.total ?? 0"
           @prev="goToPage(currentPage - 1)"
           @next="goToPage(currentPage + 1)"
-          @page="goToPage"
+          @page="goToPage" :per-page="props.requests?.per_page" :from="props.requests?.from" :to="props.requests?.to" :page-sizes="[10, 15, 25, 50, 100]"
         />
       </div>
 

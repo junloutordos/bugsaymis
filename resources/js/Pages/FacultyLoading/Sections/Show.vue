@@ -198,13 +198,12 @@
 
           <template #footer>
             <PaginationControl
-              v-if="totalPages > 1"
               :current-page="currentPage"
               :total-pages="totalPages"
               :total="filteredStudents.length"
               @prev="currentPage--"
               @next="currentPage++"
-              @page="currentPage = $event"
+              @page="currentPage = $event" :per-page="PER_PAGE"
             />
           </template>
         </AppTable>

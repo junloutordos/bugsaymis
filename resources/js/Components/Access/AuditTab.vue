@@ -98,7 +98,7 @@ onMounted(() => load())
         </li>
       </ol>
       <EmptyState v-else title="No access changes recorded yet" subtitle="Role and permission changes made from this page appear here." :icon="ClockIcon" />
-      <div v-if="meta.last_page > 1" class="border-t border-slate-100 px-5 py-3">
+      <div class="border-t border-slate-100 px-5 py-3">
         <PaginationControl :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
       </div>
     </div>

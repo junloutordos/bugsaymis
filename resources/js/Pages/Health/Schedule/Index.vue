@@ -86,6 +86,7 @@ function search() {
 function goTo(url) {
   if (!url) return; window.location.href = url;
 }
+const goToPage = (p) => { const base = props.schedules.next_page_url ?? props.schedules.prev_page_url; if (!base) return; const u = new URL(base, window.location.origin); u.searchParams.set('page', String(p)); goTo(u.pathname + u.search) }
 
 function capitalize(v) { if (!v) return ''; return v.charAt(0).toUpperCase() + v.slice(1) }
 </script>
@@ -152,13 +153,7 @@ function capitalize(v) { if (!v) return ''; return v.charAt(0).toUpperCase() + v
         </template>
 
         <template #footer>
-          <div class="flex items-center justify-between px-4 py-3 text-sm text-slate-600">
-            <span>Page {{ schedules.current_page }} of {{ schedules.last_page }}</span>
-            <div class="flex gap-2">
-              <AppButton size="sm" variant="secondary" :disabled="!schedules.prev_page_url" @click.prevent="goTo(schedules.prev_page_url)">Prev</AppButton>
-              <AppButton size="sm" variant="secondary" :disabled="!schedules.next_page_url" @click.prevent="goTo(schedules.next_page_url)">Next</AppButton>
-            </div>
-          </div>
+          <PaginationControl :current-page="schedules.current_page" :total-pages="schedules.last_page" :total="schedules.total" :per-page="schedules.per_page" :from="schedules.from" :to="schedules.to" @page="goToPage" />
         </template>
       </AppTable>
 

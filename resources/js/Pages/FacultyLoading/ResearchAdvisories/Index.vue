@@ -330,7 +330,7 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
                         :total="filtered.length"
                         @prev="currentPage--"
                         @next="currentPage++"
-                        @page="currentPage = $event"
+                        @page="currentPage = $event" :per-page="PER_PAGE"
                     />
                 </template>
             </AppTable>

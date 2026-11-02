@@ -89,7 +89,7 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
         <EmptyState :icon="ClipboardDocumentCheckIcon" title="No slips issued here yet" subtitle="Slips you issue for this quarter and section show up here." />
       </template>
       <template #footer>
-        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" />
+        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" :per-page="PER_PAGE" />
       </template>
     </AppTable>
   </div>

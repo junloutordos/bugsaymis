@@ -163,9 +163,9 @@
         </template>
       </AppTable>
 
-      <PaginationControl v-if="classRecords.last_page > 1" :links="classRecords.links"
+      <PaginationControl :links="classRecords.links"
         :current-page="classRecords.current_page" :total-pages="classRecords.last_page"
-        :total="classRecords.total" @page="goToPage" />
+        :total="classRecords.total" @page="goToPage" :per-page="classRecords.per_page" :from="classRecords.from" :to="classRecords.to" />
     </div>
 
     <!-- Create modal -->

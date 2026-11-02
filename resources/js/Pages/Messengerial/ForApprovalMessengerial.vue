@@ -213,7 +213,6 @@ const rejectRequest = async (id) => {
 
         <template #footer>
           <PaginationControl
-            v-if="totalPages > 1"
             :current-page="currentPage"
             :total-pages="totalPages"
             @prev="goToPage(currentPage - 1)"

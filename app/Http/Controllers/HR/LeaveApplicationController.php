@@ -69,7 +69,7 @@ class LeaveApplicationController extends Controller
         }
 
         return Inertia::render('HR/Leave/Index', [
-            'applications' => $query->paginate(20)->withQueryString(),
+            'applications' => $query->paginate(min(max((int) $request->input('per_page', 20), 10), 100))->withQueryString(),
             'leaveTypes'   => LeaveType::where('is_active', true)->orderBy('sort_order')->get(),
             'filters'      => $request->only('status', 'search'),
         ]);

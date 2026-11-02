@@ -117,8 +117,8 @@ function qualityColor(score) {
           </table>
         </div>
 
-        <div v-if="filtered.length > PER_PAGE" class="border-t border-slate-100 px-5 py-4">
-          <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
+        <div class="border-t border-slate-100 px-5 py-4">
+          <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" :per-page="PER_PAGE" />
         </div>
       </AppCard>
     </div>

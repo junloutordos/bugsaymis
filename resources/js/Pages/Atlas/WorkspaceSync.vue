@@ -134,7 +134,7 @@ function confidenceColor(confidence) {
       </div>
 
       <div class="mt-4">
-        <PaginationControl :links="proposals.links" :total="proposals.total" />
+        <PaginationControl :links="proposals.links" :total="proposals.total" :per-page="proposals.per_page" :from="proposals.from" :to="proposals.to" />
       </div>
     </AppCard>
   </AdminLayout>

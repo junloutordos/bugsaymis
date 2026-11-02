@@ -99,7 +99,7 @@
                         :total-pages="totalPages"
                         @prev="currentPage = Math.max(1, currentPage - 1)"
                         @next="currentPage = Math.min(totalPages, currentPage + 1)"
-                        @page="currentPage = $event"
+                        @page="currentPage = $event" :per-page="PER_PAGE" :total="filtered.length"
                     />
                 </template>
             </AppTable>

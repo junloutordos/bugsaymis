@@ -103,7 +103,7 @@
             :links="cases.links"
             :current-page="cases.current_page"
             :total-pages="cases.last_page"
-            :total="cases.total"
+            :total="cases.total" :per-page="cases.per_page" :from="cases.from" :to="cases.to"
           />
         </template>
       </AppTable>

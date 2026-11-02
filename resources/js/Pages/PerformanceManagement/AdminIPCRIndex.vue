@@ -178,23 +178,7 @@ function statusBadgeColor(status) {
       </AppTable>
 
       <!-- Pagination -->
-      <div v-if="totalPages > 1" class="flex items-center justify-between text-sm text-slate-500">
-        <span>Page {{ currentPage }} of {{ totalPages }} ({{ filtered.length }} total)</span>
-        <div class="flex gap-2">
-          <button
-            type="button"
-            class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:border-indigo-300"
-            :disabled="currentPage === 1"
-            @click="currentPage--"
-          >Previous</button>
-          <button
-            type="button"
-            class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:border-indigo-300"
-            :disabled="currentPage === totalPages"
-            @click="currentPage++"
-          >Next</button>
-        </div>
-      </div>
+      <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
 
     </div>
   </AdminLayout>

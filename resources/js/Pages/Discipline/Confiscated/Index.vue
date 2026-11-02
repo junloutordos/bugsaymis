@@ -168,7 +168,7 @@ function printPdf(item) { window.open(route('discipline.confiscated.pdf', item.i
             :links="items.links"
             :current-page="items.current_page"
             :total-pages="items.last_page"
-            :total="items.total"
+            :total="items.total" :per-page="items.per_page" :from="items.from" :to="items.to"
           />
         </template>
       </AppTable>

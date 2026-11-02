@@ -147,7 +147,7 @@ function open(url) {
       </tr>
       <template #footer>
         <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filteredIssued.length"
-          @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
+          @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" :per-page="PER_PAGE" />
       </template>
     </AppTable>
 

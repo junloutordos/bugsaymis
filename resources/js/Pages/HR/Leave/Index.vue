@@ -113,7 +113,7 @@
             :links="applications.links"
             :current-page="applications.current_page"
             :total-pages="applications.last_page"
-            :total="applications.total"
+            :total="applications.total" :per-page="applications.per_page" :from="applications.from" :to="applications.to" :page-sizes="[10, 20, 25, 50, 100]"
           />
         </template>
       </AppTable>

@@ -435,6 +435,7 @@ onMounted(() => {
 });
 
 const goTo = (url) => { if (!url) return; window.location.href = url };
+const goToPage = (p) => { const base = nextUrl.value ?? prevUrl.value; if (!base) return; const u = new URL(base, window.location.origin); u.searchParams.set('page', String(p)); goTo(u.pathname + u.search) }
 const roleName = page.props.auth?.user?.role?.name ?? '';
 const roleNames = page.props.auth?.user?.roleNames ?? (roleName ? [roleName] : []);
 const hasRole = (role) => roleNames.includes(role);
@@ -630,11 +631,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
         </template>
 
         <template #footer>
-          <div class="flex items-center justify-between px-4 py-3 text-sm text-slate-600">
-            <AppButton size="sm" variant="secondary" :disabled="!prevUrl" @click.prevent="goTo(prevUrl)">Prev</AppButton>
-            <span>Page {{ currentPage }} of {{ lastPage }}</span>
-            <AppButton size="sm" variant="secondary" :disabled="!nextUrl" @click.prevent="goTo(nextUrl)">Next</AppButton>
-          </div>
+          <PaginationControl :current-page="currentPage" :total-pages="lastPage" :total="pager?.total ?? null" :per-page="pager?.per_page ?? null" :from="pager?.from ?? null" :to="pager?.to ?? null" @page="goToPage" />
         </template>
       </AppTable>
 

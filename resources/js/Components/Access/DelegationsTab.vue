@@ -171,7 +171,7 @@ async function endIt(d) {
       <EmptyState v-else :icon="UsersIcon" title="No delegations" :subtitle="status === 'current' ? 'Nobody is covering anyone right now.' : 'Nothing to show here yet.'" />
     </div>
 
-    <PaginationControl v-if="meta.last_page > 1" :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
+    <PaginationControl :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
 
     <SlideOver :show="open" title="New delegation" subtitle="Let one person cover another's work for a while" width="max-w-xl" @close="open = false">
       <form id="delegation-form" class="space-y-5" @submit.prevent="canSave && save()">

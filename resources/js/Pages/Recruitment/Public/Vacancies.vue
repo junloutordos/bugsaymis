@@ -235,7 +235,7 @@ const fileLabel = (file) => file ? file.name : 'Choose file…'
       </div>
 
       <!-- Pagination -->
-      <PaginationControl :links="vacancies.links" :total="vacancies.total" />
+      <PaginationControl :links="vacancies.links" :total="vacancies.total" :per-page="vacancies.per_page" :from="vacancies.from" :to="vacancies.to" />
     </div>
   </div>
 

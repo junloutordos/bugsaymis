@@ -132,7 +132,7 @@ const formatDate = (iso) => iso
         </template>
 
         <template #footer>
-          <PaginationControl :links="placements.links" :current-page="placements.current_page" :total-pages="placements.last_page" :total="placements.total" />
+          <PaginationControl :links="placements.links" :current-page="placements.current_page" :total-pages="placements.last_page" :total="placements.total" :per-page="placements.per_page" :from="placements.from" :to="placements.to" />
         </template>
       </AppTable>
 

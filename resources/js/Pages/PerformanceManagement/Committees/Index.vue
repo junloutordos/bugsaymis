@@ -147,7 +147,7 @@
             :total-pages="totalCatalogPages"
             @prev="catalogPage--"
             @next="catalogPage++"
-            @page="catalogPage = $event"
+            @page="catalogPage = $event" :per-page="PER_PAGE" :total="filtered.length"
           />
         </template>
         </AppTable>
@@ -234,7 +234,7 @@
                 :total="filtered.length"
                 @prev="page--"
                 @next="page++"
-                @page="page = $event"
+                @page="page = $event" :per-page="PER_PAGE"
               />
             </template>
           </AppTable>

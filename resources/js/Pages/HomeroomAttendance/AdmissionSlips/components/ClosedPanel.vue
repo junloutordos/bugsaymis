@@ -86,7 +86,7 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
         <EmptyState :icon="ArchiveBoxIcon" title="Nothing closed here" subtitle="Items you close without a slip, for example those issued manually on paper, are listed here." />
       </template>
       <template #footer>
-        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" />
+        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" :per-page="PER_PAGE" />
       </template>
     </AppTable>
   </div>

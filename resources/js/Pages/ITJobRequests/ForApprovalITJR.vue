@@ -210,7 +210,7 @@ const closeModal = () => {
             :total="props.requests?.total ?? 0"
             @prev="goToPage(currentPage - 1)"
             @next="goToPage(currentPage + 1)"
-            @page="goToPage"
+            @page="goToPage" :per-page="props.requests?.per_page" :from="props.requests?.from" :to="props.requests?.to"
           />
         </template>
       </AppTable>

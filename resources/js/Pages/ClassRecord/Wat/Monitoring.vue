@@ -415,13 +415,7 @@ async function toggle(t) {
           </table>
         </div>
 
-        <div v-if="totalPages > 1" class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
-          <span>Page {{ currentPage }} of {{ totalPages }} · {{ filtered.length }} teachers</span>
-          <div class="flex gap-2">
-            <button type="button" :disabled="currentPage === 1" class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40" @click="currentPage--">Previous</button>
-            <button type="button" :disabled="currentPage === totalPages" class="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40" @click="currentPage++">Next</button>
-          </div>
-        </div>
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
       </div>
 
       <!-- How it is measured -->

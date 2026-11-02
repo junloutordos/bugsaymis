@@ -212,8 +212,8 @@ function downloadTemplate() {
         </table>
       </div>
       <EmptyState v-if="!displayed.length" :icon="CalendarDaysIcon" title="Nothing on the calendar yet" subtitle="Add an entry, or import the consolidated calendar from Planning." />
-      <div v-if="filtered.length > PER_PAGE" class="border-t border-slate-100 px-4 py-3">
-        <PaginationControl :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" />
+      <div class="border-t border-slate-100 px-4 py-3">
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" :per-page="PER_PAGE" :total="filtered.length" />
       </div>
     </div>
 

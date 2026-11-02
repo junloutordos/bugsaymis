@@ -164,7 +164,7 @@
             :total="filtered.length"
             @prev="goToPage(currentPage - 1)"
             @next="goToPage(currentPage + 1)"
-            @page="goToPage"
+            @page="goToPage" :per-page="perPage"
           />
         </template>
       </AppTable>

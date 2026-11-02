@@ -160,7 +160,7 @@ onMounted(async () => { await loadRoles(); await load() })
 
       <EmptyState v-else title="No users match these filters" :icon="UserCircleIcon" />
 
-      <div v-if="meta.last_page > 1" class="border-t border-slate-100 px-5 py-3">
+      <div class="border-t border-slate-100 px-5 py-3">
         <PaginationControl :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
       </div>
     </div>

@@ -37,7 +37,7 @@ const isNumeric = (col) => (col.align ? col.align === 'right' : NUMERIC_FORMATS.
     <template #footer>
       <div class="flex items-center justify-between px-4 py-3">
         <span class="text-xs text-slate-500">{{ rows.length.toLocaleString('en-PH') }} record{{ rows.length === 1 ? '' : 's' }}</span>
-        <PaginationControl v-if="totalPages > 1" :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" />
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" :per-page="PER_PAGE" :total="rows.length" />
       </div>
     </template>
   </AppTable>

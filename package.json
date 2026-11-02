@@ -7,7 +7,8 @@
     "build": "vite build",
     "test:js": "node --test tests/js/*.test.mjs",
     "check:confirms": "node scripts/check-confirms.mjs",
-    "check:actions": "node scripts/check-action-cells.mjs"
+    "check:actions": "node scripts/check-action-cells.mjs",
+    "check:pagination": "node scripts/check-pagination.mjs"
   },
   "devDependencies": {
     "@inertiajs/vue3": "^2.0.0",

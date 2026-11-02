@@ -257,7 +257,7 @@ const maxTrendCount = computed(() => Math.max(1, ...props.trend.map(t => t.count
             :total="filtered.length"
             @prev="setPage(currentPage - 1)"
             @next="setPage(currentPage + 1)"
-            @page="setPage($event)"
+            @page="setPage($event)" :per-page="PER_PAGE"
           />
         </template>
       </AppTable>

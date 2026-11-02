@@ -260,7 +260,7 @@
 
       <PaginationControl v-if="reports.data.length"
         :links="reports.links" :current-page="reports.current_page"
-        :total-pages="reports.last_page" :total="reports.total" />
+        :total-pages="reports.last_page" :total="reports.total" :per-page="reports.per_page" :from="reports.from" :to="reports.to" />
 
     </div>
   </AdminLayout>

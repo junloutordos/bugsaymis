@@ -88,15 +88,7 @@
       </AppCard>
 
       <!-- Pagination -->
-      <div v-if="totalPages > 1" class="flex items-center justify-between">
-        <p class="text-xs text-slate-500">
-          {{ filtered.length }} announcement(s) — page {{ currentPage }} of {{ totalPages }}
-        </p>
-        <div class="flex gap-1">
-          <AppButton variant="secondary" size="sm" :disabled="currentPage === 1" @click="currentPage--">Prev</AppButton>
-          <AppButton variant="secondary" size="sm" :disabled="currentPage === totalPages" @click="currentPage++">Next</AppButton>
-        </div>
-      </div>
+      <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
 
     </div>
 

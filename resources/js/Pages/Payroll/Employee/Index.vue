@@ -65,7 +65,7 @@ const fmt = (n) => Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 
         :links="payslips.links"
         :current-page="payslips.current_page"
         :total-pages="payslips.last_page"
-        :total="payslips.total"
+        :total="payslips.total" :per-page="payslips.per_page" :from="payslips.from" :to="payslips.to"
       />
 
     </div>

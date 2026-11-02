@@ -241,7 +241,7 @@ function attendanceColor(attended) {
             :total="filtered.length"
             @prev="setPage(page - 1)"
             @next="setPage(page + 1)"
-            @page="setPage($event)"
+            @page="setPage($event)" :per-page="PER_PAGE"
           />
         </template>
       </AppTable>

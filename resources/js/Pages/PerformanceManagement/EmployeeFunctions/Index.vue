@@ -162,7 +162,7 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
         :total="filtered.length"
         @prev="currentPage--"
         @next="currentPage++"
-        @page="currentPage = $event" />
+        @page="currentPage = $event" :per-page="PER_PAGE" />
     </AppCard>
   </AdminLayout>
 </template>

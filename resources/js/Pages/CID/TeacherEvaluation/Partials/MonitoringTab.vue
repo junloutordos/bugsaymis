@@ -139,11 +139,7 @@ async function confirmExcuse() {
       <p v-if="!loading && !list.length" class="p-6 text-center text-sm text-slate-500">Nothing to show.</p>
     </div>
 
-    <div v-if="totalPages > 1" class="flex items-center justify-end gap-2 text-sm">
-      <button :disabled="page === 1" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40" @click="page--">Previous</button>
-      <span class="text-slate-500">Page {{ page }} of {{ totalPages }}</span>
-      <button :disabled="page === totalPages" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40" @click="page++">Next</button>
-    </div>
+    <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="list.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" />
 
     <div v-if="excusing" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="excusing = null">
       <form class="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="confirmExcuse">

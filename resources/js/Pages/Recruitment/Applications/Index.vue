@@ -222,7 +222,7 @@ const terminalStages = ['rejected', 'withdrawn', 'placement']
             :current-page="applications.current_page"
             :total-pages="applications.last_page"
             :total="applications.total"
-            @page="goToPage"
+            @page="goToPage" :per-page="applications.per_page" :from="applications.from" :to="applications.to"
           />
         </template>
       </AppTable>

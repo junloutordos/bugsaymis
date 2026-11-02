@@ -227,7 +227,7 @@ function dtrRoute(userId) {
             :total="filteredRoster.length"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event"
+            @page="currentPage = $event" :per-page="PER_PAGE"
           />
         </template>
       </AppTable>

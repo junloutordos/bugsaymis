@@ -193,7 +193,7 @@ const deleteAssignment = async (assignment) => {
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event"
+            @page="currentPage = $event" :per-page="perPage" :total="filtered.length"
           />
         </template>
       </AppTable>

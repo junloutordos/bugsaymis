@@ -167,15 +167,7 @@
         </AppTable>
 
         <!-- Pagination -->
-        <div v-if="totalPages > 1" class="px-4 py-3 border-t border-slate-100 flex items-center justify-between">
-          <p class="text-xs text-slate-500">
-            {{ filtered.length }} record(s) — page {{ currentPage }} of {{ totalPages }}
-          </p>
-          <div class="flex gap-1">
-            <AppButton variant="secondary" size="sm" :disabled="currentPage === 1" @click="currentPage--">Prev</AppButton>
-            <AppButton variant="secondary" size="sm" :disabled="currentPage === totalPages" @click="currentPage++">Next</AppButton>
-          </div>
-        </div>
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
       </AppCard>
 
     </div>

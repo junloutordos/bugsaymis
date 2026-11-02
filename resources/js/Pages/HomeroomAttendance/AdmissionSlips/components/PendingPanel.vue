@@ -224,13 +224,12 @@ watch(() => props.items, (items) => {
       </section>
 
       <PaginationControl
-        v-if="totalPages > 1"
         :current-page="page"
         :total-pages="totalPages"
         :total="groups.length"
         @prev="page--"
         @next="page++"
-        @page="page = $event"
+        @page="page = $event" :per-page="PER_PAGE"
       />
     </div>
 

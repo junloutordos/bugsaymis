@@ -207,7 +207,7 @@ function statusBadge(status) {
                         :total-pages="totalPages"
                         @prev="currentPage--"
                         @next="currentPage++"
-                        @page="currentPage = $event"
+                        @page="currentPage = $event" :per-page="PER_PAGE" :total="students.length"
                     />
                 </template>
             </AppTable>

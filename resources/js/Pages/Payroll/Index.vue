@@ -106,7 +106,7 @@
         </template>
 
         <template #footer>
-          <PaginationControl :links="runs.links" :current-page="runs.current_page" :total-pages="runs.last_page" :total="runs.total" />
+          <PaginationControl :links="runs.links" :current-page="runs.current_page" :total-pages="runs.last_page" :total="runs.total" :per-page="runs.per_page" :from="runs.from" :to="runs.to" />
         </template>
       </AppTable>
 

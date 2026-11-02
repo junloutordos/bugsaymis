@@ -379,6 +379,7 @@ const pisayId = (student) => getFieldValue(student, ['pisaysystemid','pisaysyste
 const initialsOf = (student) => `${(student?.firstname ?? '')[0] ?? ''}${(student?.lastname ?? '')[0] ?? ''}`.toUpperCase()
 const sexLabel = (student) => ({ M: 'Male', F: 'Female' }[getFieldValue(student, ['sex','gender'])] ?? getFieldValue(student, ['sex','gender']))
 const goTo = (url) => { if (!url) return; window.location.href = url }
+const goToPage = (p) => { const base = nextUrl.value ?? prevUrl.value; if (!base) return; const u = new URL(base, window.location.origin); u.searchParams.set('page', String(p)); goTo(u.pathname + u.search) }
 
 const profilePic = (student) => {
   if (!student?.img) return null
@@ -493,14 +494,7 @@ const profilePic = (student) => {
         </template>
 
         <template #footer>
-          <div class="flex items-center justify-between px-4 py-3 text-sm text-slate-600">
-            <span>Showing {{ from }}–{{ to }} of {{ students_total }}</span>
-            <div class="flex items-center gap-3">
-              <span class="hidden text-xs text-slate-500 sm:inline">Page {{ currentPage }} of {{ lastPage }}</span>
-              <AppButton size="sm" variant="secondary" :disabled="!prevUrl" @click.prevent="goTo(prevUrl)">Prev</AppButton>
-              <AppButton size="sm" variant="secondary" :disabled="!nextUrl" @click.prevent="goTo(nextUrl)">Next</AppButton>
-            </div>
-          </div>
+          <PaginationControl :current-page="currentPage" :total-pages="lastPage" :total="students_total" :from="from" :to="to" @page="goToPage" />
         </template>
       </AppTable>
 

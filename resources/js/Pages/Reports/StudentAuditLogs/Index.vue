@@ -40,6 +40,7 @@ const params = () => {
 }
 
 const apply = () => router.get(route('reports.student_audit_logs'), params(), { preserveState: true, preserveScroll: true, replace: true })
+const goToPage = (p) => { const base = props.pagination.next ?? props.pagination.prev; if (!base) return; const u = new URL(base, window.location.origin); u.searchParams.set('page', String(p)); router.visit(u.pathname + u.search, { preserveState: true, preserveScroll: true }) }
 
 watch(() => [f.actor_type, f.channel, f.category, f.outcome, f.from, f.to, f.sort, f.per_page], apply)
 
@@ -153,14 +154,7 @@ const detailRows = (e) => Object.entries(e.details || {}).map(([k, v]) => ({
         </ul>
       </section>
 
-      <div class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm text-slate-600">
-        <span>Showing {{ pagination.from }}–{{ pagination.to }} of {{ count(pagination.total) }}</span>
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-slate-400">Page {{ pagination.current }} of {{ pagination.last }}</span>
-          <AppButton v-if="pagination.prev" variant="secondary" size="sm" @click="router.visit(pagination.prev, { preserveState: true })">Previous</AppButton>
-          <AppButton v-if="pagination.next" size="sm" @click="router.visit(pagination.next, { preserveState: true })">Next</AppButton>
-        </div>
-      </div>
+      <PaginationControl :current-page="pagination.current" :total-pages="pagination.last" :total="pagination.total" :from="pagination.from" :to="pagination.to" @page="goToPage" />
     </div>
 
     <SlideOver :show="!!selected" :title="selected ? `${selected.actor} ${selected.what}` : ''" :subtitle="selected ? selected.when : ''" width="max-w-xl" @close="selected = null">

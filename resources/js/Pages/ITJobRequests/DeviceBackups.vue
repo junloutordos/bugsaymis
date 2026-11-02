@@ -324,25 +324,7 @@ const errorsDevice = ref(null)
       </div>
 
       <!-- Pagination -->
-      <div v-if="totalPages > 1" class="flex items-center justify-between text-sm text-slate-500">
-        <span>Page {{ currentPage }} of {{ totalPages }} · {{ filtered.length }} device(s)</span>
-        <div class="flex gap-2">
-          <button
-            :disabled="currentPage === 1"
-            @click="currentPage--"
-            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <button
-            :disabled="currentPage === totalPages"
-            @click="currentPage++"
-            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
     </div>
 
     <!-- Add / edit schedule modal -->

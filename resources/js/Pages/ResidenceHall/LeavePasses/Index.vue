@@ -280,12 +280,11 @@ const purposeLabel = (p) => ({
 
         <template #footer>
           <PaginationControl
-            v-if="totalPages > 1"
             :current-page="currentPage"
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event"
+            @page="currentPage = $event" :per-page="PER_PAGE" :total="filtered.length"
           />
         </template>
       </AppTable>

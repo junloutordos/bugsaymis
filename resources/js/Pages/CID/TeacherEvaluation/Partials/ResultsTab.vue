@@ -119,11 +119,7 @@ async function release() {
         <p v-if="!loading && !filtered.length" class="p-6 text-center text-sm text-slate-500">No results.</p>
       </div>
 
-      <div v-if="totalPages > 1" class="flex items-center justify-end gap-2 text-sm">
-        <button :disabled="page === 1" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40" @click="page--">Previous</button>
-        <span class="text-slate-500">Page {{ page }} of {{ totalPages }}</span>
-        <button :disabled="page === totalPages" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 disabled:opacity-40" @click="page++">Next</button>
-      </div>
+      <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" />
     </template>
     <ResultDrawer v-if="selected" :period-id="period.id" :result-id="selected" @close="selected = null" @changed="load" />
   </div>

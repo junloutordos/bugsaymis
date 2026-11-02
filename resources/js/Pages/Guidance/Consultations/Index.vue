@@ -140,7 +140,7 @@
           </template>
 
           <template #footer>
-            <PaginationControl :current-page="page" :total-pages="totalPages" @prev="prev" @next="next" @page="page = $event" />
+            <PaginationControl :current-page="page" :total-pages="totalPages" @prev="prev" @next="next" @page="page = $event" :per-page="perPage" :total="filtered.length" />
           </template>
         </AppTable>
       </div>
