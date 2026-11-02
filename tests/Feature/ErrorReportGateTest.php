@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class ErrorReportGateTest extends TestCase
@@ -21,6 +22,8 @@ class ErrorReportGateTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
+        // The queue is synchronous under test: never run the real AI triage from a store() call.
+        Queue::fake([\App\Jobs\ErrorReports\TriageErrorReportJob::class]);
     }
 
     private function req(int $status, array $extra = []): array

@@ -5,11 +5,19 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class ErrorReportControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The queue is synchronous under test: never run the real AI triage from a store() call.
+        Queue::fake([\App\Jobs\ErrorReports\TriageErrorReportJob::class]);
+    }
 
     public function test_store_creates_report_with_generated_report_no_and_notifies_mis(): void
     {

@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /** The reporter hears about their report: received, in progress, resolved, reopened (in-app + email), and MIS notes (in-app). */
@@ -25,6 +26,8 @@ class ErrorReportReporterNotificationTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
+        // The queue is synchronous under test: never run the real AI triage from a store() call.
+        Queue::fake([\App\Jobs\ErrorReports\TriageErrorReportJob::class]);
         $permission = Permission::firstOrCreate(['name' => 'error-reports.manage'], ['module' => 'MIS']);
         $role = Role::firstOrCreate(['name' => 'MIS']);
         $role->permissions()->syncWithoutDetaching($permission);
