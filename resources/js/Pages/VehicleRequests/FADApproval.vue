@@ -171,9 +171,7 @@ const rejectRequest = async (id) => {
               <AppButton size="sm" variant="danger" :disabled="isSubmitting" @click="rejectRequest(req.id)">
                 <XCircleIcon class="w-3.5 h-3.5" /> Decline
               </AppButton>
-              <AppIconButton label="View details" size="sm" @click="openModal(req)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View details" @click="openModal(req)" />
             </div>
           </td>
         </tr>
@@ -196,9 +194,7 @@ const rejectRequest = async (id) => {
               <AppButton size="sm" variant="danger" :disabled="isSubmitting" @click="rejectRequest(req.id)">
                 <XCircleIcon class="w-3.5 h-3.5" /> Decline
               </AppButton>
-              <AppIconButton label="View details" @click="openModal(req)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View details" @click="openModal(req)" />
             </div>
           </div>
         </template>

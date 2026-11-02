@@ -15,6 +15,7 @@ import { computed, ref } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { TH, TD, TR, TD_END } from "@/Composables/useTableClasses.js"
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   routePrefix:            { type: String, default: 'employee-functions' },
@@ -195,10 +196,10 @@ function saveForm() {
             </td>
             <td :class="TD">{{ fn.weight_percent ?? "—" }}</td>
             <td :class="TD_END">
-              <div class="flex justify-end gap-1">
-                <AppIconButton label="Edit" @click="openEditModal(fn)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                <AppIconButton label="Remove" variant="danger" @click="removeFunction(fn)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-              </div>
+              <AppActionCell>
+                <AppIconButton intent="edit" @click="openEditModal(fn)" />
+                <AppIconButton intent="remove" @click="removeFunction(fn)" />
+              </AppActionCell>
             </td>
           </tr>
           <tr v-if="!coreFunctions.length">
@@ -234,10 +235,10 @@ function saveForm() {
               </div>
             </td>
             <td :class="TD_END">
-              <div class="flex justify-end gap-1">
-                <AppIconButton label="Edit" @click="openEditModal(fn)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                <AppIconButton label="Remove" variant="danger" @click="removeFunction(fn)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-              </div>
+              <AppActionCell>
+                <AppIconButton intent="edit" @click="openEditModal(fn)" />
+                <AppIconButton intent="remove" @click="removeFunction(fn)" />
+              </AppActionCell>
             </td>
           </tr>
           <tr v-if="!supportFunctions.length">

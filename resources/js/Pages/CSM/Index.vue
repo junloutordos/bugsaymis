@@ -10,6 +10,8 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { ArrowDownTrayIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   responses:    Object,
@@ -142,10 +144,9 @@ const moduleOptions = Object.entries(props.moduleLabels).map(([value, label]) =>
             <AppBadge :color="adjectivalColor(r.adjectival)">{{ r.adjectival }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <Link :href="route('csm.show', r.id)"
-              class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 text-xs font-medium">
-              <EyeIcon class="h-3.5 w-3.5" /> View
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('csm.show', r.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

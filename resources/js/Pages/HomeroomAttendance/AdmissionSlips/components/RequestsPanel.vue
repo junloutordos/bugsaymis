@@ -4,6 +4,8 @@ import AppTable from '@/Components/AppTable.vue'
 import AppButton from '@/Components/AppButton.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { formatDate } from './slipUi'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 defineProps({
   requests: { type: Array, required: true },
@@ -39,7 +41,11 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
         <button v-if="req.document_url" type="button" class="text-indigo-600 hover:underline" @click="emit('document', req)">{{ req.attachment_type_label ?? 'View file' }}</button>
         <span v-else class="text-slate-400">—</span>
       </td>
-      <td class="px-4 py-3 text-right"><AppButton size="sm" @click="emit('review', req)">Review</AppButton></td>
+      <td class="px-4 py-3 text-right">
+        <AppActionCell>
+          <AppIconButton intent="review" @click="emit('review', req)" />
+        </AppActionCell>
+      </td>
     </tr>
     <template #empty>
       <EmptyState :icon="InboxArrowDownIcon" title="No student requests" subtitle="Requests students send from AtlasGo or the Student Portal appear here." />

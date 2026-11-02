@@ -18,6 +18,8 @@ import { ipcrAdjectivalRating } from "@/Composables/ipcrAdjectivalRating"
 import { ref, computed, watch } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { confirmAction } from "@/Composables/useConfirm.js"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   ipcrs:             Array,
@@ -336,9 +338,9 @@ const printMemo = () => {
           </td>
           <td class="px-4 py-3 text-center text-xs text-slate-500">{{ formatDate(ipcr.submitted_for_rating_at) }}</td>
           <td class="px-4 py-3 text-center">
-            <AppButton size="sm" variant="ghost" @click="viewIPCR(ipcr)">
-              <EyeIcon class="w-4 h-4" /> View
-            </AppButton>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="viewIPCR(ipcr)" />
+            </AppActionCell>
           </td>
         </tr>
 

@@ -15,6 +15,7 @@ import Swal from 'sweetalert2'
 import { PencilSquareIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const { showError } = useErrorHandler()
 
@@ -207,11 +208,11 @@ const deleteApplicant = async (applicant) => {
             <AppBadge :color="statusColors[applicant.status] ?? 'slate'">{{ applicant.status }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1 justify-center">
-              <AppButton as="link" size="sm" :href="route('recruitment.applicants.show', applicant.id)">View</AppButton>
-              <AppIconButton label="Edit" @click="openModal(applicant)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton label="Remove" variant="danger" @click="deleteApplicant(applicant)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" as="link" :href="route('recruitment.applicants.show', applicant.id)" />
+              <AppIconButton intent="edit" @click="openModal(applicant)" />
+              <AppIconButton intent="remove" @click="deleteApplicant(applicant)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -233,8 +234,8 @@ const deleteApplicant = async (applicant) => {
             </p>
             <div class="flex items-center gap-1 pt-1">
               <AppButton as="link" size="sm" :href="route('recruitment.applicants.show', applicant.id)">View</AppButton>
-              <AppIconButton label="Edit" @click="openModal(applicant)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton label="Remove" variant="danger" @click="deleteApplicant(applicant)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton intent="edit" @click="openModal(applicant)" />
+              <AppIconButton intent="remove" @click="deleteApplicant(applicant)" />
             </div>
           </div>
         </template>

@@ -54,14 +54,14 @@
             </div>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
+            <AppActionCell>
               <AppIconButton v-if="!b.return_date" :label="'Return ' + (b.collection?.title || '')" variant="success" :disabled="isSubmitting" @click="processReturn(b)">
                 <CheckCircleIcon class="h-5 w-5" />
               </AppIconButton>
               <AppIconButton v-if="b.status !== 'Returned'" label="Override due date" variant="warning" @click="openOverride(b)">
                 <PencilSquareIcon class="h-5 w-5" />
               </AppIconButton>
-            </div>
+            </AppActionCell>
           </td>
         </tr>
 
@@ -250,6 +250,7 @@ import { CheckCircleIcon, PencilSquareIcon, PlusIcon, MagnifyingGlassIcon, XMark
 import { useSubmit } from '@/Composables/useSubmit'
 import { confirmAction } from '@/Composables/useConfirm.js'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page = usePage()
 const borrowings = page.props.borrowings || { data: [], current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null }

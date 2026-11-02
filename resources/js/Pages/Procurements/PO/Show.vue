@@ -13,6 +13,7 @@ import {
     ArrowLeftIcon, CheckIcon, XMarkIcon, ClockIcon, PrinterIcon,
     PlusIcon, TrashIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
     po: Object,
@@ -281,10 +282,9 @@ const removeItem = async (itemId) => {
                                 <td class="py-2.5 px-3 text-right font-mono text-slate-700">{{ formatPeso(item.unit_cost) }}</td>
                                 <td class="py-2.5 px-3 text-right font-mono font-medium text-slate-800">{{ formatPeso(item.total_cost) }}</td>
                                 <td v-if="canEdit" class="py-2.5 px-3 text-center">
-                                    <AppIconButton label="Remove item" variant="danger" size="sm"
-                                        @click="removeItem(item.id)" :disabled="removingItem === item.id">
-                                        <TrashIcon class="w-3.5 h-3.5" />
-                                    </AppIconButton>
+                                  <AppActionCell>
+                                    <AppIconButton intent="remove" label="Remove item" @click="removeItem(item.id)" :disabled="removingItem === item.id" />
+                                  </AppActionCell>
                                 </td>
                             </tr>
 
@@ -311,9 +311,11 @@ const removeItem = async (itemId) => {
                                     </td>
                                     <td class="py-2 px-3 text-right font-mono text-xs text-slate-600">{{ formatPeso(itemTotal) }}</td>
                                     <td class="py-2 px-3">
+                                      <AppActionCell>
                                         <AppIconButton label="Cancel add item" size="sm" @click="showAddItem = false">
                                             <XMarkIcon class="w-3.5 h-3.5" />
                                         </AppIconButton>
+                                      </AppActionCell>
                                     </td>
                                 </tr>
                                 <tr class="bg-indigo-50">

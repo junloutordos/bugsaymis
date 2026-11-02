@@ -17,9 +17,7 @@
       </div>
       <div class="flex items-center gap-1 shrink-0 print:hidden">
         <slot name="header-actions" />
-        <AppIconButton label="Print" size="sm" @click="printCard">
-          <PrinterIcon class="h-4 w-4" />
-        </AppIconButton>
+        <AppIconButton intent="print" @click="printCard" />
         <AppIconButton :label="isExpanded ? 'Collapse' : 'Expand'" size="sm" @click="toggleExpand">
           <ArrowsPointingInIcon v-if="isExpanded" class="h-4 w-4" />
           <ArrowsPointingOutIcon v-else class="h-4 w-4" />

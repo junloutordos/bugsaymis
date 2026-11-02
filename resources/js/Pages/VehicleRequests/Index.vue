@@ -19,6 +19,7 @@ import CsmForm from '@/Components/CsmForm.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import RequestScopeToggle from '@/Components/Requests/RequestScopeToggle.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   requests:       Object,
@@ -283,14 +284,14 @@ async function handleNewRequest() {
           </td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ req.driver?.name ?? '—' }}</td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1 justify-center">
-              <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Edit request" size="sm" @click.prevent="openModal(req)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" variant="danger" size="sm" @click.prevent="destroy(req)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="edit" v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Edit request" @click.prevent="openModal(req)" />
+              <AppIconButton intent="delete" v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" @click.prevent="destroy(req)" />
               <AppIconButton v-if="can.approveGsu && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" label="Assign driver" size="sm" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton v-if="can.approveGsu && (req.status === 'OCD Approved' || req.status === 'Completed')" label="Print request" size="sm" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton intent="print" v-if="can.approveGsu && (req.status === 'OCD Approved' || req.status === 'Completed')" label="Print request" @click.prevent="openPrint(req)" />
               <AppIconButton v-if="(isOwn(req) || can.approveGsu) && !['Declined','Cancelled'].includes(req.status)" label="Cancel request" variant="danger" size="sm" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /></AppIconButton>
-              <AppButton v-if="req.status === 'OCD Approved' && req.requestor_id === page.props.auth.user.id" size="sm" variant="success" @click.prevent="openCsmModal(req)">Confirm &amp; Rate</AppButton>
-            </div>
+              <AppIconButton intent="approve" label="Confirm &amp; Rate" v-if="req.status === 'OCD Approved' && req.requestor_id === page.props.auth.user.id" @click.prevent="openCsmModal(req)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -315,7 +316,7 @@ async function handleNewRequest() {
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <AppButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" size="sm" class="flex-1" @click.prevent="openModal(req)"><PencilSquareIcon class="w-4 h-4" /> Edit</AppButton>
-              <AppIconButton v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" variant="danger" @click.prevent="destroy(req)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton intent="delete" v-if="roleName === 'Administrator' && req.status !== 'Approved' && req.status !== 'Declined' && req.status !== 'OCD Approved'" label="Delete request" @click.prevent="destroy(req)" />
               <AppButton v-if="can.approveGsu && ['Pending FAD Approval','Approved','FAD Approved','OCD Approved'].includes(req.status) && !req.driver" size="sm" variant="secondary" @click.prevent="openAssignDriverModal(req)"><UserIcon class="w-4 h-4" /> Assign</AppButton>
               <AppButton v-if="can.approveGsu && (req.status === 'OCD Approved' || req.status === 'Completed')" size="sm" variant="secondary" @click.prevent="openPrint(req)"><PrinterIcon class="w-4 h-4" /> Print</AppButton>
               <AppButton v-if="(isOwn(req) || can.approveGsu) && !['Declined','Cancelled'].includes(req.status)" size="sm" variant="danger" @click.prevent="cancelRequest(req)"><XCircleIcon class="w-4 h-4" /> Cancel</AppButton>

@@ -48,14 +48,10 @@
           <td class="px-4 py-3 text-sm text-slate-700">{{ displayDay(s.sat_timein, s.sat_timeout) }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ displayDay(s.sun_timein, s.sun_timeout) }}</td>
           <td class="px-4 py-3">
-            <div class="flex gap-1">
-              <AppIconButton v-if="isAdmin" label="Edit" @click.prevent="openEdit(s)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="isAdmin" label="Delete" variant="danger" @click.prevent="confirmDelete(s)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" v-if="isAdmin" @click.prevent="openEdit(s)" />
+              <AppIconButton intent="delete" v-if="isAdmin" @click.prevent="confirmDelete(s)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -67,12 +63,8 @@
                 <p class="text-xs text-slate-400">#{{ s.id }}</p>
               </div>
               <div class="flex gap-1">
-                <AppIconButton v-if="isAdmin" label="Edit" @click.prevent="openEdit(s)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton v-if="isAdmin" label="Delete" variant="danger" @click.prevent="confirmDelete(s)">
-                  <TrashIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" v-if="isAdmin" @click.prevent="openEdit(s)" />
+                <AppIconButton intent="delete" v-if="isAdmin" @click.prevent="confirmDelete(s)" />
               </div>
             </div>
             <dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
@@ -185,6 +177,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import Swal from 'sweetalert2'
 import { confirmDelete as confirmDeleteDialog } from '@/Composables/useConfirm.js'
 import { PencilSquareIcon, TrashIcon, PlusIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page = usePage()
 const props = defineProps({ schedules: Object, q: String })

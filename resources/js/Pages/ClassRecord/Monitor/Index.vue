@@ -14,6 +14,8 @@ import {
   ClipboardDocumentCheckIcon,
   EyeIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   schoolYear: { type: Object, default: null },
@@ -229,10 +231,9 @@ function viewRecord(row) {
               </div>
             </td>
             <td class="px-4 py-3 text-right">
-              <button v-if="r.class_record_id" @click="viewRecord(r)"
-                class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
-                <EyeIcon class="h-3.5 w-3.5" /> View
-              </button>
+              <AppActionCell>
+                <AppIconButton intent="view" v-if="r.class_record_id" @click="viewRecord(r)" />
+              </AppActionCell>
             </td>
           </tr>
         </AppTable>

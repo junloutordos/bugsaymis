@@ -12,6 +12,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   pending: { type: Array, default: () => [] },
@@ -123,7 +124,7 @@ const open = (url) => window.open(url, '_blank')
             <td class="px-4 py-3 text-slate-500 text-xs">{{ formatDate(s.issued_at) }}</td>
             <td class="px-4 py-3 text-right">
               <div class="flex items-center justify-end gap-1.5">
-                <AppIconButton label="View slip" @click="open(s.print_url)"><PrinterIcon class="h-4 w-4" /></AppIconButton>
+                <AppIconButton intent="view" label="View slip" @click="open(s.print_url)" />
                 <AppButton size="sm" @click="start([s.id])">Sign</AppButton>
               </div>
             </td>
@@ -153,7 +154,9 @@ const open = (url) => window.open(url, '_blank')
             </td>
             <td class="px-4 py-3 text-slate-500 text-xs">{{ formatDateTime(s.signed_at) }}</td>
             <td class="px-4 py-3 text-right">
-              <AppIconButton label="View slip" @click="open(s.print_url)"><PrinterIcon class="h-4 w-4" /></AppIconButton>
+              <AppActionCell>
+                <AppIconButton intent="view" label="View slip" @click="open(s.print_url)" />
+              </AppActionCell>
             </td>
           </tr>
         </AppTable>

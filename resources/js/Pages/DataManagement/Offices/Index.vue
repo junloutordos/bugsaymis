@@ -11,6 +11,7 @@ import AppTable from "@/Components/AppTable.vue";
 import AppModal from "@/Components/AppModal.vue";
 import EmptyState from "@/Components/EmptyState.vue";
 import { PencilSquareIcon, TrashIcon, QrCodeIcon } from '@heroicons/vue/24/outline';
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ offices: Array, divisions: Array, users: Array });
 const officesList = ref(props.offices || []);
@@ -207,17 +208,13 @@ const toggleQrSurvey = () => {
           <td class="px-4 py-3 text-sm text-slate-700">{{ o.unitHeadUser?.name ?? o.unit_head_user?.name ?? '—' }}</td>
           <td class="px-4 py-3 text-sm"><span v-if="o.email" class="text-slate-700">{{ o.email }}</span><span v-else class="text-slate-400">No email</span></td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
+            <AppActionCell>
               <AppIconButton label="QR Survey" @click.prevent="openQrModal(o)">
                 <QrCodeIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="Edit" @click.prevent="openModal(o)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click.prevent="remove(o)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+              <AppIconButton intent="edit" @click.prevent="openModal(o)" />
+              <AppIconButton intent="delete" @click.prevent="remove(o)" />
+            </AppActionCell>
           </td>
         </tr>
 

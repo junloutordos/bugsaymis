@@ -10,6 +10,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   sections: { type: Array, required: true },
@@ -135,15 +136,13 @@ function open(url) {
           <div v-if="slip.issued_by" class="text-slate-400">{{ slip.issued_by }}</div>
         </td>
         <td class="px-4 py-3 text-right">
-          <div class="flex items-center justify-end gap-1.5">
-            <AppIconButton label="Print" @click="open(slip.print_url)">
-              <PrinterIcon class="h-4 w-4" />
-            </AppIconButton>
+          <AppActionCell>
+            <AppIconButton intent="print" @click="open(slip.print_url)" />
             <AppIconButton v-if="slip.document_url" :label="slip.attachment_type_label ? `View ${slip.attachment_type_label}` : 'View Document'"
               @click="open(slip.document_url)">
               <PaperClipIcon class="h-4 w-4" />
             </AppIconButton>
-          </div>
+          </AppActionCell>
         </td>
       </tr>
       <template #footer>

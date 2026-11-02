@@ -433,12 +433,8 @@ function formatSg(user) {
                 <p class="text-xs text-slate-500 truncate">{{ user.position ?? user.email }}</p>
               </div>
               <div class="flex gap-1 shrink-0">
-                <AppIconButton label="View" @click="viewUser(user)">
-                  <EyeIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton v-if="!isInactivePage" label="Edit" @click="openModal('edit', user)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="view" @click="viewUser(user)" />
+                <AppIconButton intent="edit" v-if="!isInactivePage" @click="openModal('edit', user)" />
                 <AppIconButton v-if="isEmployeesPage && !isInactivePage" label="Assign Salary Grade" variant="success" @click="openSgModal(user)">
                   <BanknotesIcon class="w-4 h-4" />
                 </AppIconButton>
@@ -521,21 +517,15 @@ function formatSg(user) {
                 <td :class="TD_END">
                   <div class="flex justify-center gap-1 items-center">
                     <template v-if="!isInactivePage">
-                      <AppIconButton label="View" @click="viewUser(user)">
-                        <EyeIcon class="w-4 h-4" />
-                      </AppIconButton>
-                      <AppIconButton label="Edit" @click="openModal('edit', user)">
-                        <PencilSquareIcon class="w-4 h-4" />
-                      </AppIconButton>
+                      <AppIconButton intent="view" @click="viewUser(user)" />
+                      <AppIconButton intent="edit" @click="openModal('edit', user)" />
                       <!-- Salary grade (employees page only) -->
                       <AppIconButton v-if="isEmployeesPage" label="Assign / Update Salary Grade" variant="success" @click="openSgModal(user)">
                         <BanknotesIcon class="w-4 h-4" />
                       </AppIconButton>
                       <!-- Print CR-80 ID card (employees page only) -->
                       <a v-if="isEmployeesPage" :href="route('hr.employees.id-card', user.id)" target="_blank" rel="noopener">
-                        <AppIconButton label="Print ID Card">
-                          <IdentificationIcon class="w-4 h-4" />
-                        </AppIconButton>
+                        <AppIconButton intent="print" label="Print ID Card" />
                       </a>
                       <!-- Signature upload -->
                       <div class="relative">

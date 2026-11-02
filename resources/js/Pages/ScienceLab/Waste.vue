@@ -5,6 +5,8 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ logs: Array, labRooms: Array, types: Array, filters: Object })
 
@@ -38,7 +40,11 @@ async function remove(l) { if (await confirmDelete('Remove this waste log? This 
             <td class="px-4 py-3">{{ l.description }}</td><td class="px-4 py-3">{{ l.quantity || '—' }}</td>
             <td class="px-4 py-3 text-slate-500">{{ l.disposal_method || '—' }}</td><td class="px-4 py-3">{{ l.room?.name || l.unit || '—' }}</td>
             <td class="px-4 py-3">{{ l.disposed_by?.name || '—' }}</td>
-            <td class="px-4 py-3 text-right"><button @click="remove(l)" class="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><TrashIcon class="h-4 w-4" /></button></td>
+            <td class="px-4 py-3 text-right">
+              <AppActionCell>
+                <AppIconButton intent="delete" @click="remove(l)" />
+              </AppActionCell>
+            </td>
           </tr>
           <tr v-if="!logs.length"><td colspan="8" class="px-4 py-10 text-center text-slate-400">No waste logs.</td></tr>
         </tbody>

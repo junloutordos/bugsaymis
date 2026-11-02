@@ -8,6 +8,8 @@ import AppButton from '@/Components/AppButton.vue'
 import AppCard from '@/Components/AppCard.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ employees: { type: Array, default: () => [] } })
 
@@ -104,7 +106,11 @@ function qualityColor(score) {
                 <td class="px-4 py-4"><p class="text-slate-700">{{ employee.verified_entries }} verified · {{ employee.draft_entries }} draft</p><p v-if="employee.warnings.length" class="mt-0.5 text-xs text-amber-600">{{ employee.warnings.length }} item{{ employee.warnings.length === 1 ? '' : 's' }} to review</p></td>
                 <td class="px-4 py-4 font-medium text-slate-700">{{ Number(employee.credited_calendar_days).toLocaleString('en-PH') }}</td>
                 <td class="px-4 py-4"><AppBadge :color="qualityColor(employee.quality_score)">{{ employee.quality_score }}%</AppBadge></td>
-                <td class="px-5 py-4 text-right"><AppButton as="link" :href="route('hr.service-records.show', employee.id)" variant="secondary" size="sm">Open <ArrowRightIcon class="h-3.5 w-3.5" /></AppButton></td>
+                <td class="px-5 py-4 text-right">
+                  <AppActionCell>
+                    <AppIconButton intent="open" as="link" :href="route('hr.service-records.show', employee.id)" />
+                  </AppActionCell>
+                </td>
               </tr>
               <tr v-if="displayed.length === 0"><td colspan="6" class="px-5 py-14 text-center text-sm text-slate-500">No employees match the selected filters.</td></tr>
             </tbody>

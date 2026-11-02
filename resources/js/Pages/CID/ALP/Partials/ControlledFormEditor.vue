@@ -97,9 +97,7 @@ const removeArrayItem = (key, items, index) => update(key, items.filter((_, item
             class="min-w-0 flex-1"
             @update:model-value="updateArrayItem(key, index, $event)"
           />
-          <AppIconButton v-if="!disabled" label="Remove entry" variant="danger" size="sm" @click="removeArrayItem(key, value, index)">
-            <TrashIcon class="h-4 w-4" />
-          </AppIconButton>
+          <AppIconButton intent="remove" v-if="!disabled" label="Remove entry" @click="removeArrayItem(key, value, index)" />
         </div>
         <AppButton v-if="!disabled" type="button" variant="ghost" size="sm" @click="addArrayItem(key, value)">
           <PlusIcon class="h-4 w-4" />

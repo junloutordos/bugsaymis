@@ -78,8 +78,8 @@
             <div class="flex items-center justify-end gap-1">
               <AppButton v-if="r.status === 'pending'" size="sm" variant="success" @click="verifyRecord(r)">Verify</AppButton>
               <AppButton v-if="r.status === 'pending'" size="sm" variant="danger" @click="openRejectModal(r)">Reject</AppButton>
-              <AppIconButton v-if="r.status !== 'verified'" label="Edit" @click="openForm(r)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton v-if="r.status !== 'verified'" label="Delete" variant="danger" @click="deleteRecord(r)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="edit" v-if="r.status !== 'verified'" @click="openForm(r)" />
+              <AppIconButton intent="delete" v-if="r.status !== 'verified'" @click="deleteRecord(r)" />
             </div>
           </td>
         </tr>
@@ -101,8 +101,8 @@
             <div class="flex items-center gap-1 pt-1">
               <AppButton v-if="r.status === 'pending'" size="sm" variant="success" @click="verifyRecord(r)">Verify</AppButton>
               <AppButton v-if="r.status === 'pending'" size="sm" variant="danger" @click="openRejectModal(r)">Reject</AppButton>
-              <AppIconButton v-if="r.status !== 'verified'" label="Edit" @click="openForm(r)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton v-if="r.status !== 'verified'" label="Delete" variant="danger" @click="deleteRecord(r)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="edit" v-if="r.status !== 'verified'" @click="openForm(r)" />
+              <AppIconButton intent="delete" v-if="r.status !== 'verified'" @click="deleteRecord(r)" />
             </div>
           </div>
         </template>

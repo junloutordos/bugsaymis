@@ -114,12 +114,8 @@ const inputClass =
               <AppIconButton label="New Strategy" @click="openStrategyModal('create', null, pillar)">
                 <PlusIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="Edit Pillar" variant="warning" @click="openPillarModal('edit', pillar)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete Pillar" variant="danger" @click="deletePillar(pillar)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" label="Edit Pillar" @click="openPillarModal('edit', pillar)" />
+              <AppIconButton intent="delete" label="Delete Pillar" @click="deletePillar(pillar)" />
             </div>
           </div>
 
@@ -146,12 +142,8 @@ const inputClass =
                   <AppIconButton label="New Sub-Strategy" @click="openSubStrategyModal('create', null, strategy)">
                     <PlusIcon class="w-4 h-4" />
                   </AppIconButton>
-                  <AppIconButton label="Edit Strategy" variant="warning" @click="openStrategyModal('edit', strategy, pillar)">
-                    <PencilSquareIcon class="w-4 h-4" />
-                  </AppIconButton>
-                  <AppIconButton label="Delete Strategy" variant="danger" @click="deleteStrategy(strategy)">
-                    <TrashIcon class="w-4 h-4" />
-                  </AppIconButton>
+                  <AppIconButton intent="edit" label="Edit Strategy" @click="openStrategyModal('edit', strategy, pillar)" />
+                  <AppIconButton intent="delete" label="Delete Strategy" @click="deleteStrategy(strategy)" />
                 </div>
               </div>
 
@@ -164,12 +156,8 @@ const inputClass =
                 >
                   <span class="truncate">{{ sub.description }}</span>
                   <div class="flex items-center gap-1 shrink-0">
-                    <AppIconButton label="Edit Sub-Strategy" variant="warning" size="sm" @click="openSubStrategyModal('edit', sub, strategy)">
-                      <PencilSquareIcon class="w-3.5 h-3.5" />
-                    </AppIconButton>
-                    <AppIconButton label="Delete Sub-Strategy" variant="danger" size="sm" @click="deleteSubStrategy(sub)">
-                      <TrashIcon class="w-3.5 h-3.5" />
-                    </AppIconButton>
+                    <AppIconButton intent="edit" label="Edit Sub-Strategy" @click="openSubStrategyModal('edit', sub, strategy)" />
+                    <AppIconButton intent="delete" label="Delete Sub-Strategy" @click="deleteSubStrategy(sub)" />
                   </div>
                 </div>
               </div>

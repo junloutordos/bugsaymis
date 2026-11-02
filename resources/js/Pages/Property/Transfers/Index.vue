@@ -215,9 +215,7 @@ async function cancel(id) {
               <option value="">— Select property item —</option>
               <option v-for="p in propertyItems" :key="p.id" :value="p.id">{{ p.property_number }} — {{ p.description }}</option>
             </select>
-            <AppIconButton label="Remove item" variant="danger" @click="removeItem(idx)">
-              <XMarkIcon class="h-4 w-4" />
-            </AppIconButton>
+            <AppIconButton intent="remove" label="Remove item" @click="removeItem(idx)" />
           </div>
         </div>
         <p v-if="errors.items" class="text-xs text-danger-600">{{ errors.items }}</p>

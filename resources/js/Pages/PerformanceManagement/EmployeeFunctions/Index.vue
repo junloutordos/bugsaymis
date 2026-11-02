@@ -10,6 +10,8 @@ import SearchInput from '@/Components/SearchInput.vue'
 import CatalogTab from './CatalogTab.vue'
 import { PencilSquareIcon } from '@heroicons/vue/24/outline'
 import { TH, TD, TR, TD_END } from '@/Composables/useTableClasses.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   employees: { type: Array, default: () => [] },
@@ -141,10 +143,9 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
               <td :class="TD">{{ e.support_count }}</td>
               <td :class="TD"><AppBadge :color="weightState(e).tone">{{ weightState(e).label }}</AppBadge></td>
               <td :class="TD_END">
-                <Link :href="route('pm-employee-functions.show', e.id)"
-                      class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-700">
-                  <PencilSquareIcon class="w-4 h-4" /> Manage
-                </Link>
+                <AppActionCell>
+                  <AppIconButton intent="manage" :href="route('pm-employee-functions.show', e.id)" />
+                </AppActionCell>
               </td>
             </tr>
             <tr v-if="!displayed.length">

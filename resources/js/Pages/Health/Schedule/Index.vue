@@ -13,6 +13,7 @@ import AppInput from '@/Components/AppInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { confirmDelete as confirmDeleteDialog } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page = usePage()
 const props = defineProps({ schedules: Object, q: String })
@@ -123,14 +124,10 @@ function capitalize(v) { if (!v) return ''; return v.charAt(0).toUpperCase() + v
           <td class="px-4 py-3 text-sm text-slate-700">{{ s.time_start }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ s.time_end }}</td>
           <td class="px-4 py-3">
-            <div class="flex gap-1">
-              <AppIconButton label="Edit" @click.prevent="openEdit(s)">
-                <PencilSquareIcon class="h-4 w-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click.prevent="confirmDelete(s)">
-                <TrashIcon class="h-4 w-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click.prevent="openEdit(s)" />
+              <AppIconButton intent="delete" @click.prevent="confirmDelete(s)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -143,12 +140,8 @@ function capitalize(v) { if (!v) return ''; return v.charAt(0).toUpperCase() + v
                 <div class="text-sm text-slate-600 mt-1">{{ s.time_start || '—' }} – {{ s.time_end || '—' }}</div>
               </div>
               <div class="flex gap-1">
-                <AppIconButton label="Edit" @click.prevent="openEdit(s)">
-                  <PencilSquareIcon class="h-4 w-4" />
-                </AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click.prevent="confirmDelete(s)">
-                  <TrashIcon class="h-4 w-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" @click.prevent="openEdit(s)" />
+                <AppIconButton intent="delete" @click.prevent="confirmDelete(s)" />
               </div>
             </div>
           </div>

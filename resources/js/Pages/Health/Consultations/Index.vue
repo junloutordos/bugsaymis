@@ -18,6 +18,7 @@ import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ consultations: Object, physicianSchedules: Array });
 const page = usePage();
@@ -577,26 +578,18 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
             <span :class="[badgeBase, statusBadgeClass(c.status)]">{{ c.status }}</span>
           </td>
           <td class="px-4 py-3 text-sm text-slate-700">
-            <div class="flex gap-1">
-              <AppIconButton label="View" @click.prevent="openView(c)">
-                <EyeIcon class="h-5 w-5" />
-              </AppIconButton>
-              <a v-if="String(c.status).toLowerCase() === 'completed'" :href="route('consultations.print', c.id)" target="_blank" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors" aria-label="Print" title="Print">
-                <PrinterIcon class="h-5 w-5" />
-              </a>
-              <AppIconButton v-if="String(c.status).toLowerCase() === 'completed' && ['Administrator','Nurse'].includes(page.props.auth?.user?.role?.name)" label="Edit Vitals" variant="warning" @click.prevent="openVitalsFor(c)">
-                <PencilIcon class="h-5 w-5" />
-              </AppIconButton>
-              <AppIconButton v-if="['Administrator','Nurse'].includes(page.props.auth?.user?.role?.name) && String(c.status).toLowerCase() !== 'completed'" label="Delete" variant="danger" :disabled="isDeleting" @click.prevent="confirmDelete(c)">
-                <TrashIcon class="h-5 w-5" />
-              </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" @click.prevent="openView(c)" />
+              <AppIconButton intent="print" external v-if="String(c.status).toLowerCase() === 'completed'" :href="route('consultations.print', c.id)" />
+              <AppIconButton intent="edit" v-if="String(c.status).toLowerCase() === 'completed' && ['Administrator','Nurse'].includes(page.props.auth?.user?.role?.name)" label="Edit Vitals" @click.prevent="openVitalsFor(c)" />
+              <AppIconButton intent="delete" v-if="['Administrator','Nurse'].includes(page.props.auth?.user?.role?.name) && String(c.status).toLowerCase() !== 'completed'" :disabled="isDeleting" @click.prevent="confirmDelete(c)" />
               <AppIconButton v-if="['Administrator','Nurse','Clinic'].includes(page.props.auth?.user?.role?.name) && !['active','completed'].includes(String(c.status).toLowerCase())" label="Schedule" @click.prevent="openFor(c)">
                 <ClockIcon class="h-5 w-5" />
               </AppIconButton>
               <AppIconButton type="button" v-if="['Administrator','Nurse','Clinic'].includes(page.props.auth?.user?.role?.name) && ['active','scheduled'].includes(String(c.status).toLowerCase())" label="Record Vitals" variant="success" @click="openVitalsFor(c)">
                 <HeartIcon class="h-5 w-5" />
               </AppIconButton>
-            </div>
+            </AppActionCell>
           </td>
         </tr>
 

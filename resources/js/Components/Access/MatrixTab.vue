@@ -17,6 +17,8 @@ import {
   MagnifyingGlassIcon, ChevronRightIcon, CheckIcon, ArrowDownTrayIcon, ViewColumnsIcon,
   ArrowUturnLeftIcon, InformationCircleIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ focusRoleId: { type: Number, default: null } })
 const emit = defineEmits(['changed', 'clear-focus'])
@@ -278,22 +280,9 @@ const focusRoleName = computed(() => roles.value.find((r) => r.id === props.focu
                   <p v-if="p.description" class="mt-0.5 max-w-[17rem] truncate text-[11px] text-slate-400" :title="p.description">{{ p.description }}</p>
                 </th>
                 <td v-for="r in columnRoles" :key="r.id" class="border-b border-l border-slate-100 p-0 text-center group-hover:bg-slate-50">
-                  <button
-                    type="button"
-                    :aria-pressed="has(r.id, p.id)"
-                    :aria-label="`${r.name} ${has(r.id, p.id) ? 'has' : 'lacks'} ${p.name}`"
-                    :title="`${r.name} → ${p.name}`"
-                    class="mx-auto my-1.5 flex h-6 w-6 items-center justify-center rounded transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1"
-                    :class="{
-                      'bg-indigo-600 text-white hover:bg-indigo-700': cellState(r.id, p.id) === 'on',
-                      'border border-slate-300 bg-white text-transparent hover:border-indigo-400': cellState(r.id, p.id) === 'off',
-                      'bg-emerald-500 text-white ring-2 ring-emerald-200': cellState(r.id, p.id) === 'added',
-                      'border-2 border-dashed border-rose-400 bg-rose-50 text-transparent': cellState(r.id, p.id) === 'removed',
-                    }"
-                    @click="toggleCell(r.id, p.id)"
-                  >
-                    <CheckIcon class="h-4 w-4" stroke-width="3" aria-hidden="true" />
-                  </button>
+                  <AppActionCell>
+                    <AppIconButton intent="approve" :aria-pressed="has(r.id, p.id)" :aria-label="`${r.name} ${has(r.id, p.id) ? 'has' : 'lacks'} ${p.name}`" @click="toggleCell(r.id, p.id)" />
+                  </AppActionCell>
                 </td>
               </tr>
             </template>

@@ -12,6 +12,8 @@ import {
   ClockIcon, PlusIcon, TrashIcon, ArrowUturnLeftIcon, InformationCircleIcon,
 } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const { showError } = useErrorHandler()
 
@@ -399,10 +401,9 @@ async function resetToDefault() {
                       class="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </td>
                   <td class="px-2 py-2 text-center">
-                    <button type="button" @click="removeRow(idx)"
-                      class="p-1 rounded hover:bg-red-50 text-slate-300 hover:text-red-500" title="Remove block">
-                      <TrashIcon class="h-4 w-4" />
-                    </button>
+                    <AppActionCell>
+                      <AppIconButton intent="delete" label="Remove block" @click="removeRow(idx)" />
+                    </AppActionCell>
                   </td>
                 </tr>
               </tbody>

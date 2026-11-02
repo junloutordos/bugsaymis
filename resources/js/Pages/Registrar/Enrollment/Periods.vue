@@ -173,13 +173,9 @@ function statusColor(period) {
                 <ArrowPathIcon class="w-4 h-4" />
               </AppIconButton>
               <!-- Edit -->
-              <AppIconButton label="Edit" @click="openEdit(p)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" @click="openEdit(p)" />
               <!-- Delete -->
-              <AppIconButton label="Delete" variant="danger" @click="deletePeriod(p)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="delete" @click="deletePeriod(p)" />
             </div>
           </td>
         </tr>
@@ -206,12 +202,8 @@ function statusColor(period) {
               <AppIconButton v-if="p.is_manually_open || p.is_manually_closed" label="Reset to automatic" @click="toggle(p, 'auto')">
                 <ArrowPathIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="Edit" @click="openEdit(p)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deletePeriod(p)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" @click="openEdit(p)" />
+              <AppIconButton intent="delete" @click="deletePeriod(p)" />
             </div>
           </div>
         </template>

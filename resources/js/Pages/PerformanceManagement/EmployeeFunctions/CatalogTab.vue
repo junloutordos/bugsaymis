@@ -167,7 +167,7 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
                 <template v-else>
                   <AppIconButton label="Preview & apply" @click="openApply(c)"><PlayIcon class="w-4 h-4" /></AppIconButton>
                   <template v-if="canManage">
-                    <AppIconButton label="Edit" @click="openEdit(c)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
+                    <AppIconButton intent="edit" @click="openEdit(c)" />
                     <AppIconButton label="Retire" variant="danger" @click="retire(c)"><ArchiveBoxXMarkIcon class="w-4 h-4" /></AppIconButton>
                   </template>
                 </template>

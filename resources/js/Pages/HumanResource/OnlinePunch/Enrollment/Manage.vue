@@ -43,10 +43,10 @@
             <AppBadge :color="statusBadgeColor(row.status)">{{ row.status }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div v-if="row.status === 'pending'" class="flex gap-2">
-              <AppButton size="sm" variant="success" @click="approve(row)">Approve</AppButton>
-              <AppButton size="sm" variant="danger" @click="rejectPrompt(row)">Reject</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="approve" @click="approve(row)" />
+              <AppIconButton intent="reject" @click="rejectPrompt(row)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -101,6 +101,8 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import Swal from 'sweetalert2'
 import { confirmAction } from '@/Composables/useConfirm.js'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const filterStatus = ref('pending')
 const rows    = ref([])

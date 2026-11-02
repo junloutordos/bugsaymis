@@ -9,6 +9,8 @@ import AppModal from "@/Components/AppModal.vue";
 import EmptyState from "@/Components/EmptyState.vue";
 import { confirmDelete } from "@/Composables/useConfirm.js";
 import { PlusIcon } from "@heroicons/vue/24/outline";
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const page = usePage();
 
@@ -106,10 +108,10 @@ const remove = async (act) => {
           <td class="px-4 py-3 text-sm text-slate-700">{{ a.venue ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ a.working_committee ?? '—' }}</td>
           <td class="px-4 py-3">
-            <div class="flex gap-1">
-              <AppButton size="sm" variant="secondary" @click.prevent="openModal(a)">Edit</AppButton>
-              <AppButton size="sm" variant="danger" :disabled="isDeleting" @click.prevent="remove(a)">Delete</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click.prevent="openModal(a)" />
+              <AppIconButton intent="delete" :disabled="isDeleting" @click.prevent="remove(a)" />
+            </AppActionCell>
           </td>
         </tr>
 

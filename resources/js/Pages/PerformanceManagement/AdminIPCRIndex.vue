@@ -9,6 +9,8 @@ import EmptyState from "@/Components/EmptyState.vue"
 import { EyeIcon } from "@heroicons/vue/24/outline"
 import { ref, computed, watch } from "vue"
 import { ipcrAdjectivalRating } from "@/Composables/ipcrAdjectivalRating"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   ipcrs:         Array,
@@ -143,9 +145,9 @@ function statusBadgeColor(status) {
             <span v-else class="text-slate-400">—</span>
           </td>
           <td class="px-4 py-3 text-center">
-            <Link :href="route('admin-ipcr.show', ipcr.id)" class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 text-xs font-medium">
-              <EyeIcon class="w-4 h-4" /> View
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('admin-ipcr.show', ipcr.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

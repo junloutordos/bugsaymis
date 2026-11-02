@@ -5,6 +5,8 @@ import AppPageHeader from "@/Components/AppPageHeader.vue"
 import AppTable from "@/Components/AppTable.vue"
 import EmptyState from "@/Components/EmptyState.vue"
 import { DocumentArrowDownIcon, EyeIcon } from "@heroicons/vue/24/outline"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   years: { type: Array, default: () => [] },
@@ -35,14 +37,10 @@ const props = defineProps({
           </td>
           <td class="px-3 py-2 text-sm text-slate-700">{{ row.indicator_count }}</td>
           <td class="px-3 py-2">
-            <div class="flex items-center justify-center gap-3">
-              <Link :href="route('opcr.index', { fiscal_year: row.year })" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline">
-                <EyeIcon class="w-4 h-4" /> View
-              </Link>
-              <a :href="route('opcr.pdf', row.year)" target="_blank" class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:underline">
-                <DocumentArrowDownIcon class="w-4 h-4" /> PDF
-              </a>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('opcr.index', { fiscal_year: row.year })" />
+              <AppIconButton intent="pdf" external :href="route('opcr.pdf', row.year)" />
+            </AppActionCell>
           </td>
         </tr>
 

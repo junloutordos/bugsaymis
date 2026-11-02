@@ -8,6 +8,8 @@ import AppBadge from "@/Components/AppBadge.vue";
 import AppTable from "@/Components/AppTable.vue";
 import EmptyState from "@/Components/EmptyState.vue";
 import { PlusIcon, CheckCircleIcon, PencilSquareIcon } from "@heroicons/vue/24/outline";
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   types: {
@@ -255,10 +257,9 @@ function toggleActive(type) {
             </td>
             <!-- Actions -->
             <td class="px-4 py-3 text-center">
-              <AppButton size="sm" variant="ghost" @click="openEdit(type)">
-                <PencilSquareIcon class="h-3.5 w-3.5" />
-                Edit
-              </AppButton>
+              <AppActionCell>
+                <AppIconButton intent="edit" @click="openEdit(type)" />
+              </AppActionCell>
             </td>
           </tr>
 

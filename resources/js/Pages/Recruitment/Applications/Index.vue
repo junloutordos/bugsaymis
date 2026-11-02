@@ -12,6 +12,8 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import Swal from 'sweetalert2'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const { showError } = useErrorHandler()
 
@@ -180,10 +182,10 @@ const terminalStages = ['rejected', 'withdrawn', 'placement']
             <AppBadge :color="stageColors[app.current_stage] ?? 'slate'" class="capitalize">{{ app.current_stage }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-2 justify-center">
-              <AppButton as="link" size="sm" :href="route('recruitment.applications.show', app.id)">View</AppButton>
-              <AppButton v-if="!terminalStages.includes(app.current_stage)" size="sm" variant="danger" @click="quickReject(app)">Reject</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" as="link" :href="route('recruitment.applications.show', app.id)" />
+              <AppIconButton intent="reject" v-if="!terminalStages.includes(app.current_stage)" @click="quickReject(app)" />
+            </AppActionCell>
           </td>
         </tr>
 

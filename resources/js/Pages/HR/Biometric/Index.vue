@@ -151,13 +151,9 @@
             <AppBadge :color="log.is_resolved ? 'green' : 'amber'">{{ log.is_resolved ? 'Resolved' : 'Unresolved' }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <button
-              v-if="canManage && !log.is_resolved"
-              @click="openResolve(log)"
-              class="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
-            >
-              Resolve
-            </button>
+            <AppActionCell>
+              <AppIconButton intent="resolve" v-if="canManage && !log.is_resolved" @click="openResolve(log)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -251,6 +247,8 @@ import {
   CheckCircleIcon,
   ExclamationCircleIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   logs:      Object,

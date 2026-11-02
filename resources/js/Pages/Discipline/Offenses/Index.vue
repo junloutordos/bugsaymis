@@ -32,14 +32,10 @@
           <td class="px-4 py-3 text-slate-500">{{ o.category || '—' }}</td>
           <td class="px-4 py-3"><AppBadge :color="o.is_active ? 'green' : 'slate'">{{ o.is_active ? 'Yes' : 'No' }}</AppBadge></td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1 justify-end">
-              <AppIconButton label="Edit offense" @click="openEdit(o)">
-                <PencilSquareIcon class="w-5 h-5" />
-              </AppIconButton>
-              <AppIconButton label="Delete offense" variant="danger" @click="remove(o)">
-                <TrashIcon class="w-5 h-5" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit offense" @click="openEdit(o)" />
+              <AppIconButton intent="delete" label="Delete offense" @click="remove(o)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -56,12 +52,8 @@
             <div class="flex items-center justify-between pt-1">
               <AppBadge :color="o.is_active ? 'green' : 'slate'">{{ o.is_active ? 'Active' : 'Inactive' }}</AppBadge>
               <div class="flex items-center gap-1">
-                <AppIconButton label="Edit offense" @click="openEdit(o)">
-                  <PencilSquareIcon class="w-5 h-5" />
-                </AppIconButton>
-                <AppIconButton label="Delete offense" variant="danger" @click="remove(o)">
-                  <TrashIcon class="w-5 h-5" />
-                </AppIconButton>
+                <AppIconButton intent="edit" label="Edit offense" @click="openEdit(o)" />
+                <AppIconButton intent="delete" label="Delete offense" @click="remove(o)" />
               </div>
             </div>
           </div>
@@ -131,6 +123,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ offenses: Array })
 

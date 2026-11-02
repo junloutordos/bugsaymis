@@ -55,14 +55,8 @@
             <AppBadge :color="inspectionStatusClass(wr)">{{ inspectionStatus(wr) }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center gap-1.5 justify-center">
-              <AppIconButton
-                label="View Details"
-                @click.prevent="openDetailsModal(wr)"
-              >
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-
+            <AppActionCell>
+              <AppIconButton intent="view" label="View Details" @click.prevent="openDetailsModal(wr)" />
               <AppIconButton
                 v-if="((wr.status === 'Pending GSU Approval' && hasRole('Administrator')) || (hasRole('GSU Head') && (wr.status === 'Pending GSU Approval' || (wr.status === 'Pending' && !wr.division_chief_id))))"
                 label="Assign"
@@ -70,24 +64,8 @@
               >
                 <UserPlusIcon class="w-4 h-4" />
               </AppIconButton>
-
-              <AppIconButton
-                v-if="hasRole('Administrator')"
-                label="Edit"
-                @click.prevent="openModal(wr)"
-              >
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-
-              <AppIconButton
-                v-if="hasRole('Administrator')"
-                label="Delete"
-                variant="danger"
-                @click.prevent="destroy(wr)"
-              >
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-
+              <AppIconButton intent="edit" v-if="hasRole('Administrator')" @click.prevent="openModal(wr)" />
+              <AppIconButton intent="delete" v-if="hasRole('Administrator')" @click.prevent="destroy(wr)" />
               <AppIconButton
                 v-if="canOpenInspection(wr)"
                 label="Pre-Repair Inspection"
@@ -96,7 +74,6 @@
               >
                 <ClipboardDocumentCheckIcon class="w-4 h-4" />
               </AppIconButton>
-
               <AppIconButton
                 v-if="((wr.status === 'FAD Approved' && (hasRole('GSU Head') || hasRole('Administrator'))) || (wr.status === 'Pending GSU Approval' && hasRole('GSU Head')))"
                 label="Mark Completed"
@@ -105,7 +82,6 @@
               >
                 <CheckCircleIcon class="w-4 h-4" />
               </AppIconButton>
-
               <AppIconButton
                 v-if="canAddUpdate(wr)"
                 label="Add Update"
@@ -113,25 +89,9 @@
               >
                 <ChatBubbleLeftRightIcon class="w-4 h-4" />
               </AppIconButton>
-
-              <AppButton
-                v-if="['Completed', 'Rated'].includes(wr.status) && (hasAnyRole('GSU Head','Administrator') || wr.requester_id === page.props.auth.user.id)"
-                as="a"
-                :href="`/work-requests/${wr.id}/print`"
-                target="_blank"
-                size="sm"
-                variant="secondary"
-              >
-                <PrinterIcon class="w-3.5 h-3.5" /> Print
-              </AppButton>
-
-              <AppButton
-                v-if="wr.status === 'Completed' && wr.requester_id === page.props.auth.user.id"
-                size="sm"
-                variant="success"
-                @click.prevent="openCsmModal(wr)"
-              >Confirm &amp; Rate</AppButton>
-            </div>
+              <AppIconButton intent="print" v-if="['Completed', 'Rated'].includes(wr.status) && (hasAnyRole('GSU Head','Administrator') || wr.requester_id === page.props.auth.user.id)" as="a" :href="`/work-requests/${wr.id}/print`" />
+              <AppIconButton intent="approve" label="Confirm &amp; Rate" v-if="wr.status === 'Completed' && wr.requester_id === page.props.auth.user.id" @click.prevent="openCsmModal(wr)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -143,9 +103,7 @@
                 <p class="text-sm font-semibold text-slate-800 mt-0.5 truncate">{{ wr.issue ?? '—' }}</p>
                 <p v-if="showRequester" class="text-xs text-slate-600 mt-1">Requestor: {{ wr.requester?.name ?? '—' }}</p>
               </div>
-              <AppIconButton label="View Details" @click.prevent="openDetailsModal(wr)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View Details" @click.prevent="openDetailsModal(wr)" />
             </div>
             <div class="flex items-center gap-2 text-xs text-slate-700">
               <AppBadge :color="statusClass(wr.status)">{{ wr.status }}</AppBadge>
@@ -403,7 +361,11 @@
                     <td class="px-3 py-2"><input v-model="item.qty" type="number" min="0" step="0.01" :disabled="!canEditInspection(inspectionWorkRequest)" class="w-full rounded border border-slate-200 px-2 py-1 text-right text-sm disabled:bg-slate-50" /></td>
                     <td class="px-3 py-2"><input v-model="item.unit_cost" type="number" min="0" step="0.01" :disabled="!canEditInspection(inspectionWorkRequest)" class="w-full rounded border border-slate-200 px-2 py-1 text-right text-sm disabled:bg-slate-50" /></td>
                     <td class="px-3 py-2 text-right text-slate-700">{{ money(rowTotal(item.qty, item.unit_cost)) }}</td>
-                    <td v-if="canEditInspection(inspectionWorkRequest)" class="px-3 py-2 text-right"><button type="button" @click="removeMaterialItem(idx)" class="text-xs text-danger-600">Remove</button></td>
+                    <td v-if="canEditInspection(inspectionWorkRequest)" class="px-3 py-2 text-right">
+                      <AppActionCell>
+                        <AppIconButton intent="remove" @click="removeMaterialItem(idx)" />
+                      </AppActionCell>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -432,7 +394,11 @@
                     <td class="px-3 py-2"><input v-model="item.man_days" type="number" min="0" step="0.01" :disabled="!canEditInspection(inspectionWorkRequest)" class="w-full rounded border border-slate-200 px-2 py-1 text-right text-sm disabled:bg-slate-50" /></td>
                     <td class="px-3 py-2"><input v-model="item.labor_rate" type="number" min="0" step="0.01" :disabled="!canEditInspection(inspectionWorkRequest)" class="w-full rounded border border-slate-200 px-2 py-1 text-right text-sm disabled:bg-slate-50" /></td>
                     <td class="px-3 py-2 text-right text-slate-700">{{ money(rowTotal(item.man_days, item.labor_rate)) }}</td>
-                    <td v-if="canEditInspection(inspectionWorkRequest)" class="px-3 py-2 text-right"><button type="button" @click="removeLaborItem(idx)" class="text-xs text-danger-600">Remove</button></td>
+                    <td v-if="canEditInspection(inspectionWorkRequest)" class="px-3 py-2 text-right">
+                      <AppActionCell>
+                        <AppIconButton intent="remove" @click="removeLaborItem(idx)" />
+                      </AppActionCell>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -519,6 +485,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   divisions: Array,

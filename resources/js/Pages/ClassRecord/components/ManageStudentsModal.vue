@@ -6,6 +6,8 @@ import AppModal from '@/Components/AppModal.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { TrashIcon, BoltIcon, MagnifyingGlassIcon, UserPlusIcon, ArrowRightCircleIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const { showError } = useErrorHandler()
 
@@ -392,18 +394,10 @@ async function save() {
                 </span>
               </td>
               <td class="px-3 py-2 text-center">
-                <div class="flex items-center justify-center gap-1">
-                  <button v-if="student.id && student.student_id && siblings.length"
-                    @click="transferStudent(student)"
-                    :disabled="transferringId === student.id"
-                    title="Transfer to a sibling category (e.g. Ongoing → Completed)"
-                    class="p-1 rounded hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 disabled:opacity-50">
-                    <ArrowRightCircleIcon class="h-4 w-4" />
-                  </button>
-                  <button @click="removeRow(idx)" class="p-1 rounded hover:bg-red-50 text-slate-400 hover:text-red-600">
-                    <TrashIcon class="h-4 w-4" />
-                  </button>
-                </div>
+                <AppActionCell>
+                  <AppIconButton intent="go" label="Transfer to a sibling category (e.g. Ongoing → Completed)" v-if="student.id && student.student_id && siblings.length" @click="transferStudent(student)" :disabled="transferringId === student.id" />
+                  <AppIconButton intent="delete" @click="removeRow(idx)" />
+                </AppActionCell>
               </td>
             </tr>
           </template>

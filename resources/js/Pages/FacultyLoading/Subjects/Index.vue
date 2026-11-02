@@ -15,6 +15,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { BookOpenIcon, CheckCircleIcon, DocumentDuplicateIcon, PencilIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   subjects:            { type: Array,  default: () => [] },
@@ -229,10 +230,10 @@ function doCopy() {
             </div>
           </td>
           <td v-if="can.manage" class="px-4 py-3 text-right">
-            <div class="flex items-center justify-end gap-1">
-              <AppIconButton label="Edit" @click="openForm(s)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteSubject(s)"><TrashIcon class="h-4 w-4" /></AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click="openForm(s)" />
+              <AppIconButton intent="delete" @click="deleteSubject(s)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -261,8 +262,8 @@ function doCopy() {
             </div>
             <span v-else class="text-xs text-slate-400 italic">Unassigned</span>
             <div v-if="can.manage" class="flex items-center gap-1 pt-1">
-              <AppIconButton label="Edit" @click="openForm(s)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteSubject(s)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="edit" @click="openForm(s)" />
+              <AppIconButton intent="delete" @click="deleteSubject(s)" />
             </div>
           </div>
         </template>

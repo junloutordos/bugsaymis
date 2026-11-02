@@ -96,10 +96,9 @@
               <AppBadge v-if="item.overdue" color="red" class="ml-1">Overdue</AppBadge>
             </td>
             <td class="px-4 py-3 text-center">
-              <AppButton size="sm" @click="openModal(item)" title="View details and take action">
-                <EyeIcon class="w-3.5 h-3.5" />
-                Review
-              </AppButton>
+              <AppActionCell>
+                <AppIconButton intent="review" @click="openModal(item)" />
+              </AppActionCell>
             </td>
           </tr>
 
@@ -178,6 +177,8 @@ import InboxTabs from './InboxTabs.vue'
 import InboxDrawer from './InboxDrawer.vue'
 import { skippedListNode } from './skippedList.js'
 import { formatDate, ageLabel, statusColor } from './inboxFormat.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   tabs:         { type: Array,   default: () => [] },

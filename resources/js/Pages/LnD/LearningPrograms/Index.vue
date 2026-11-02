@@ -14,6 +14,8 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   programs: { type: Object, required: true },
@@ -248,11 +250,11 @@ const yearOptions = computed(() => {
             <AppBadge :color="statusBadgeColor(p.status)">{{ p.status.charAt(0).toUpperCase() + p.status.slice(1) }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center justify-center gap-3">
-              <Link :href="route('lnd.programs.show', p.id)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">View</Link>
-              <AppButton size="sm" variant="secondary" @click="openEdit(p)">Edit</AppButton>
-              <AppButton size="sm" variant="danger" @click="deleteProgram(p)">Delete</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('lnd.programs.show', p.id)" />
+              <AppIconButton intent="edit" @click="openEdit(p)" />
+              <AppIconButton intent="delete" @click="deleteProgram(p)" />
+            </AppActionCell>
           </td>
         </tr>
 

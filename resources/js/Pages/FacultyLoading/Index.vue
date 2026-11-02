@@ -151,19 +151,15 @@
             <span v-else class="text-xs text-slate-300">—</span>
           </td>
           <td v-if="canApprove" class="px-4 py-3 text-center">
-            <button v-if="load.is_locked"
-              @click="toggleLock(load, false)"
-              class="text-xs text-slate-400 hover:text-indigo-600 font-medium flex items-center gap-1 mx-auto">
-              <LockClosedIcon class="h-3.5 w-3.5" /> Unlock
-            </button>
-            <button v-else
-              @click="toggleLock(load, true)"
-              class="text-xs text-slate-400 hover:text-slate-700 font-medium flex items-center gap-1 mx-auto">
-              <LockOpenIcon class="h-3.5 w-3.5" /> Lock
-            </button>
+            <AppActionCell>
+              <AppIconButton intent="unlock" v-if="load.is_locked" @click="toggleLock(load, false)" />
+              <AppIconButton intent="lock" v-else @click="toggleLock(load, true)" />
+            </AppActionCell>
           </td>
           <td class="px-4 py-3 text-center">
-            <AppIconButton label="Print faculty load" @click="printLoad(load)"><PrinterIcon class="h-4 w-4" /></AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="print" label="Print faculty load" @click="printLoad(load)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -205,7 +201,7 @@
                 <button v-else-if="canApprove" @click="toggleLock(load, true)" class="text-xs text-slate-400 hover:text-slate-700 font-medium flex items-center gap-1">
                   <LockOpenIcon class="h-3.5 w-3.5" /> Lock
                 </button>
-                <AppIconButton label="Print faculty load" @click="printLoad(load)"><PrinterIcon class="h-4 w-4" /></AppIconButton>
+                <AppIconButton intent="print" label="Print faculty load" @click="printLoad(load)" />
               </div>
             </div>
           </div>
@@ -256,6 +252,7 @@ import {
   ClipboardDocumentListIcon, CpuChipIcon, LockClosedIcon, LockOpenIcon,
   PrinterIcon, RectangleGroupIcon, ScaleIcon, UserGroupIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   loads:       { type: Array,  default: () => [] },

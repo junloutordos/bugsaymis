@@ -10,6 +10,7 @@ import AppModal from "@/Components/AppModal.vue"
 import EmptyState from "@/Components/EmptyState.vue"
 import { EyeIcon, PencilSquareIcon, TrashIcon, PlusIcon } from "@heroicons/vue/24/outline"
 import { useSpecialAssignments } from "@/Composables/useSpecialAssignments.js"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   assignments: Array,
@@ -67,17 +68,11 @@ const {
           <td class="px-4 py-3 text-sm text-slate-700">{{ assignment.coordinator?.name ?? "—" }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ assignment.members?.length ?? 0 }}</td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="View" @click="openModal('view', assignment)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Edit" @click="openModal('edit', assignment)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteAssignment(assignment)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="openModal('view', assignment)" />
+              <AppIconButton intent="edit" @click="openModal('edit', assignment)" />
+              <AppIconButton intent="delete" @click="deleteAssignment(assignment)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -92,15 +87,9 @@ const {
               </div>
             </div>
             <div class="flex items-center gap-1 pt-1">
-              <AppIconButton label="View" @click="openModal('view', assignment)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Edit" @click="openModal('edit', assignment)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteAssignment(assignment)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" @click="openModal('view', assignment)" />
+              <AppIconButton intent="edit" @click="openModal('edit', assignment)" />
+              <AppIconButton intent="delete" @click="deleteAssignment(assignment)" />
             </div>
           </div>
         </template>

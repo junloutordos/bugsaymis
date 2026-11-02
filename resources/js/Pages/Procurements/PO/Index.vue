@@ -59,7 +59,9 @@
           </td>
           <td class="px-4 py-3 text-slate-500 text-xs">{{ po.created_at }}</td>
           <td class="px-4 py-3">
-            <Link :href="route('po.show', po.id)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">View</Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('po.show', po.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -180,6 +182,8 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { PlusIcon, CheckCircleIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
     poRecords:     Array,

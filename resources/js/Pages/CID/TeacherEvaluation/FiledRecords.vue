@@ -1,6 +1,8 @@
 <script setup>
 import { Head } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 defineProps({ filings: Array })
 
@@ -41,8 +43,10 @@ const fmt = (iso) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'long
               <td class="px-4 py-2.5 text-slate-600">{{ f.filed_by ?? '—' }}</td>
               <td class="px-4 py-2.5" :class="f.has_scan ? 'text-emerald-700' : 'text-slate-500'">{{ f.has_scan ? 'Attached' : 'Not yet attached' }}</td>
               <td class="whitespace-nowrap px-4 py-2.5 text-right">
-                <a :href="route('cid.teacher-evaluations.filing.packet', f.period_id)" target="_blank" class="text-xs font-medium text-indigo-600 hover:underline">Open packet PDF</a>
-                <a v-if="f.has_scan" :href="route('cid.teacher-evaluations.filing.scan.download', f.period_id)" target="_blank" class="ml-3 text-xs font-medium text-indigo-600 hover:underline">Open signed copy</a>
+                <AppActionCell>
+                  <AppIconButton intent="open" label="Open packet PDF" external :href="route('cid.teacher-evaluations.filing.packet', f.period_id)" />
+                  <AppIconButton intent="open" label="Open signed copy" external v-if="f.has_scan" :href="route('cid.teacher-evaluations.filing.scan.download', f.period_id)" />
+                </AppActionCell>
               </td>
             </tr>
           </tbody>

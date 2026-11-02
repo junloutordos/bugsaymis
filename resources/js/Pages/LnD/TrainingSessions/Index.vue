@@ -13,6 +13,8 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import Swal from 'sweetalert2'
 import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   sessions: { type: Object, required: true },
@@ -241,12 +243,12 @@ const markComplete = async (s) => {
             <AppBadge :color="statusColors[s.status] ?? 'slate'">{{ s.status.charAt(0).toUpperCase() + s.status.slice(1) }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center justify-center gap-1 flex-wrap">
-              <Link :href="route('lnd.sessions.show', s.id)" class="text-xs text-slate-500 hover:text-indigo-600 font-medium px-2 py-1.5">View</Link>
-              <AppButton size="sm" variant="secondary" @click="openEdit(s)">Edit</AppButton>
-              <AppButton v-if="s.status !== 'completed' && s.status !== 'cancelled'" size="sm" variant="success" @click="markComplete(s)">Complete</AppButton>
-              <AppButton size="sm" variant="danger" @click="deleteSession(s)">Delete</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('lnd.sessions.show', s.id)" />
+              <AppIconButton intent="edit" @click="openEdit(s)" />
+              <AppIconButton intent="complete" v-if="s.status !== 'completed' && s.status !== 'cancelled'" @click="markComplete(s)" />
+              <AppIconButton intent="delete" @click="deleteSession(s)" />
+            </AppActionCell>
           </td>
         </tr>
 

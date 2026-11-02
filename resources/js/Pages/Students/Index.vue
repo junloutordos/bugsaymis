@@ -18,6 +18,7 @@ import AppTabs from '@/Components/AppTabs.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   students: Object,
@@ -458,17 +459,13 @@ const profilePic = (student) => {
             <span v-else>{{ getFieldValue(student, vf.keys) }}</span>
           </td>
           <td class="px-4 py-3" @click.stop>
-            <div class="flex items-center gap-1">
-              <AppIconButton label="View" @click="openView(student)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="can_manage_students" label="Edit" @click="openEdit(student)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="openView(student)" />
+              <AppIconButton intent="edit" v-if="can_manage_students" @click="openEdit(student)" />
               <AppIconButton v-if="can_withdraw_students && activeTab === 'active'" label="Withdraw" @click="openWithdraw(student)">
                 <UserMinusIcon class="w-4 h-4 text-red-500" />
               </AppIconButton>
-            </div>
+            </AppActionCell>
           </td>
         </tr>
 
@@ -483,9 +480,7 @@ const profilePic = (student) => {
               <div v-if="emailOf(student) && !isOfficialEmail(student)" class="mt-0.5 truncate text-xs text-warning-600">{{ emailOf(student) }}</div>
             </div>
             <div class="flex items-center gap-1" @click.stop>
-              <AppIconButton v-if="can_manage_students" label="Edit" @click="openEdit(student)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" v-if="can_manage_students" @click="openEdit(student)" />
               <AppIconButton v-if="can_withdraw_students && activeTab === 'active'" label="Withdraw" @click="openWithdraw(student)">
                 <UserMinusIcon class="w-4 h-4 text-red-500" />
               </AppIconButton>

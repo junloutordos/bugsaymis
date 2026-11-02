@@ -20,6 +20,7 @@ import {
   PencilSquareIcon,
   EyeIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   activities: Array,
@@ -137,21 +138,11 @@ async function confirmDelete(activity) {
             {{ activity.creator?.name ?? '—' }}
           </td>
           <td class="px-4 py-3 text-right">
-            <div class="inline-flex items-center gap-1">
-              <Link
-                :href="route('ams.activities.show', activity.id)"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                title="View"
-              ><EyeIcon class="w-4 h-4" /></Link>
-              <Link
-                :href="route('ams.activities.edit', activity.id)"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-warning-600 hover:bg-warning-50 transition-colors"
-                title="Edit"
-              ><PencilSquareIcon class="w-4 h-4" /></Link>
-              <AppIconButton label="Delete activity" variant="danger" @click="confirmDelete(activity)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('ams.activities.show', activity.id)" />
+              <AppIconButton intent="edit" :href="route('ams.activities.edit', activity.id)" />
+              <AppIconButton intent="delete" label="Delete activity" @click="confirmDelete(activity)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -184,9 +175,7 @@ async function confirmDelete(activity) {
                 class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-warning-600 hover:bg-warning-50 transition-colors"
                 title="Edit"
               ><PencilSquareIcon class="w-4 h-4" /></Link>
-              <AppIconButton label="Delete activity" variant="danger" @click="confirmDelete(activity)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="delete" label="Delete activity" @click="confirmDelete(activity)" />
             </div>
           </div>
         </template>

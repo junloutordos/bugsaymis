@@ -69,14 +69,11 @@
                 <AppBadge :color="s.is_active ? 'green' : 'slate'">{{ s.is_active ? 'Active' : 'Inactive' }}</AppBadge>
               </td>
               <td class="px-4 py-3 text-right">
-                <div class="flex items-center justify-end gap-1">
-                  <Link :href="route('faculty-loading.sections.show', s.id)" title="View detail"
-                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600">
-                    <EyeIcon class="h-4 w-4" />
-                  </Link>
-                  <AppIconButton label="Edit section" @click="openForm(s)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                  <AppIconButton label="Delete section" variant="danger" @click="remove(s)"><TrashIcon class="h-4 w-4" /></AppIconButton>
-                </div>
+                <AppActionCell>
+                  <AppIconButton intent="view" label="View detail" :href="route('faculty-loading.sections.show', s.id)" />
+                  <AppIconButton intent="edit" label="Edit section" @click="openForm(s)" />
+                  <AppIconButton intent="delete" label="Delete section" @click="remove(s)" />
+                </AppActionCell>
               </td>
             </tr>
           </AppTable>
@@ -178,6 +175,7 @@ import AppInput from '@/Components/AppInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { CheckCircleIcon, EyeIcon, PencilIcon, PlusIcon, RectangleGroupIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   sections:    { type: Array,  default: () => [] },

@@ -14,6 +14,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ vehicles: Array })
 const page = usePage()
@@ -155,14 +156,10 @@ const destroy = async (id) => {
             <AppBadge :color="statusColor(v.status)">{{ v.status ?? 'Good Working' }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1.5">
-              <AppIconButton label="Edit vehicle" @click="openEdit(v)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete vehicle" variant="danger" @click="destroy(v.id)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit vehicle" @click="openEdit(v)" />
+              <AppIconButton intent="delete" label="Delete vehicle" @click="destroy(v.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

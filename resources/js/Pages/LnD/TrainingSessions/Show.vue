@@ -12,6 +12,8 @@ import EmptyState from '@/Components/EmptyState.vue'
 import Swal from 'sweetalert2'
 import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   session: { type: Object, required: true },
@@ -264,12 +266,10 @@ const stats = computed(() => {
             <span v-else class="text-xs text-slate-400">—</span>
           </td>
           <td class="px-4 py-3 text-center">
-            <Link v-if="p.evaluation"
-              :href="route('lnd.evaluations.show', p.id)"
-              class="text-xs font-medium text-indigo-600 hover:underline">View</Link>
-            <Link v-else
-              :href="route('lnd.evaluations.show', p.id)"
-              class="text-xs font-medium text-slate-400 hover:text-indigo-500">+ Evaluate</Link>
+            <AppActionCell>
+              <AppIconButton intent="view" v-if="p.evaluation" :href="route('lnd.evaluations.show', p.id)" />
+              <AppIconButton intent="evaluate" v-else :href="route('lnd.evaluations.show', p.id)" />
+            </AppActionCell>
           </td>
           <td class="px-4 py-3 text-center">
             <div class="flex items-center justify-center gap-1">

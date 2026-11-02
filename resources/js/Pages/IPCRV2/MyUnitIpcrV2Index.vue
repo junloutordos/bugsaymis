@@ -6,6 +6,8 @@ import AppPageHeader from "@/Components/AppPageHeader.vue"
 import AppCard from "@/Components/AppCard.vue"
 import AppButton from "@/Components/AppButton.vue"
 import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ records: Array, offices: { type: Array, default: () => [] } })
 
@@ -49,7 +51,9 @@ const subtitle = computed(() => props.offices.map((o) => o.name).join(", ") || "
               <td class="px-4 py-3 text-sm">{{ record.period?.label }}</td>
               <td class="px-4 py-3"><span class="text-xs px-2 py-1 rounded-full" :class="ipcrStatusClass(record.status)">{{ record.status }}</span></td>
               <td class="px-4 py-3 text-right">
-                <AppButton variant="secondary" @click="router.get(route('my-unit-ipcr-v2.show', record.id))">View</AppButton>
+                <AppActionCell>
+                  <AppIconButton intent="view" @click="router.get(route('my-unit-ipcr-v2.show', record.id))" />
+                </AppActionCell>
               </td>
             </tr>
             <tr v-if="!filtered.length">

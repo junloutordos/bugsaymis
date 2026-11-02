@@ -493,10 +493,7 @@ initAwardSelections()
                                     <PencilSquareIcon class="w-3.5 h-3.5" /> Enter Prices
                                 </AppButton>
                                 <!-- Remove button (draft only) -->
-                                <AppIconButton v-if="isDraft && perms.canCreate" label="Remove supplier" variant="danger" size="sm"
-                                    @click="removeSupplier(sup)">
-                                    <XMarkIcon class="w-4 h-4" />
-                                </AppIconButton>
+                                <AppIconButton intent="remove" v-if="isDraft && perms.canCreate" label="Remove supplier" @click="removeSupplier(sup)" />
                             </div>
                         </div>
                     </div>

@@ -54,7 +54,7 @@ const clickable = !!attrs.onClick
       </dl>
     </slot>
 
-    <div v-if="$slots.actions" class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3" @click.stop>
+    <div v-if="$slots.actions" class="mobile-card-actions mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3" @click.stop>
       <slot name="actions" />
     </div>
   </div>

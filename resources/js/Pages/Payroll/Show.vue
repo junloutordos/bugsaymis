@@ -152,17 +152,10 @@
               <AppBadge :color="recordStatusColor(rec.status)">{{ rec.status }}</AppBadge>
             </td>
             <td class="px-4 py-3">
-              <div class="flex items-center gap-3">
-                <button @click="openBreakdown(rec)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Breakdown</button>
-                <a
-                  v-if="['for_review','approved','released'].includes(run.status)"
-                  :href="route('payroll.payslip.download', { payrollRun: run.id, payrollRecord: rec.id })"
-                  target="_blank"
-                  class="text-xs text-slate-500 hover:text-slate-700 font-medium inline-flex items-center gap-1"
-                >
-                  <DocumentArrowDownIcon class="h-3 w-3" />Payslip
-                </a>
-              </div>
+              <AppActionCell>
+                <AppIconButton intent="summary" label="Breakdown" @click="openBreakdown(rec)" />
+                <AppIconButton intent="details" label="Payslip" external v-if="['for_review','approved','released'].includes(run.status)" :href="route('payroll.payslip.download', { payrollRun: run.id, payrollRecord: rec.id })" />
+              </AppActionCell>
             </td>
           </tr>
           <!-- Totals row -->
@@ -286,6 +279,8 @@ import {
   ArchiveBoxArrowDownIcon,
   ChevronDownIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   run:     Object,

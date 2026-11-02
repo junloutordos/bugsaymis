@@ -400,9 +400,7 @@ function printPdf() {
               <span class="truncate">{{ a.caption || a.file_name }}</span>
             </a>
             <button v-if="canEditAttachments && editingId !== a.id" type="button" class="text-xs text-slate-400 hover:text-indigo-600 ml-2" @click="startEdit(a)">Edit caption</button>
-            <AppIconButton v-if="canEditAttachments" label="Remove attachment" variant="danger" size="sm" @click="deleteAttachment(a)">
-              <TrashIcon class="w-4 h-4" />
-            </AppIconButton>
+            <AppIconButton intent="remove" v-if="canEditAttachments" label="Remove attachment" @click="deleteAttachment(a)" />
             <div v-if="editingId === a.id" class="w-full mt-2 flex gap-2">
               <input v-model="editCaption" type="text" maxlength="255" @keyup.enter="saveCaption(a)"
                      class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />

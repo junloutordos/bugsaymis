@@ -44,8 +44,8 @@
             <AppButton size="sm" variant="ghost" @click="openTermForm(sy)">
               <PlusIcon class="h-3.5 w-3.5" /> Add Term
             </AppButton>
-            <AppIconButton label="Edit school year" @click="openSyForm(sy)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-            <AppIconButton label="Delete school year" variant="danger" @click="deleteSy(sy)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+            <AppIconButton intent="edit" label="Edit school year" @click="openSyForm(sy)" />
+            <AppIconButton intent="delete" label="Delete school year" @click="deleteSy(sy)" />
           </div>
         </div>
         <div class="px-5 py-2 text-xs text-slate-400">
@@ -65,8 +65,8 @@
               <AppBadge v-if="term.is_current" color="indigo">Current</AppBadge>
             </div>
             <div class="flex items-center gap-1">
-              <AppIconButton label="Edit term" @click="openTermForm(sy, term)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton label="Delete term" variant="danger" @click="deleteTerm(term)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="edit" label="Edit term" @click="openTermForm(sy, term)" />
+              <AppIconButton intent="delete" label="Delete term" @click="deleteTerm(term)" />
             </div>
           </div>
         </div>

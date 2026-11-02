@@ -100,10 +100,7 @@ async function submit() {
 
         <div v-for="(item, idx) in form.items" :key="idx"
           class="border border-slate-100 rounded-lg p-4 mb-3 relative">
-          <AppIconButton label="Remove item" variant="danger" size="sm" type="button"
-            class="absolute top-3 right-3" @click="removeItem(idx)">
-            <TrashIcon class="h-4 w-4" />
-          </AppIconButton>
+          <AppIconButton intent="remove" label="Remove item" type="button" class="absolute top-3 right-3" @click="removeItem(idx)" />
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div class="md:col-span-2">
               <label class="app-label">Supply Item <span class="text-red-500">*</span></label>

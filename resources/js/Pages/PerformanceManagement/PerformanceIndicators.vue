@@ -17,6 +17,7 @@ import FiscalYearFilter from "@/Components/FiscalYearFilter.vue"
 import { usePerformanceIndicators } from "@/Composables/usePerformanceIndicators.js"
 import Multiselect from "vue-multiselect"
 import "vue-multiselect/dist/vue-multiselect.css"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 // Props from backend (PerformanceIndicatorController@index)
 const props = defineProps({
@@ -100,17 +101,11 @@ const outcomeLabel = (indicator) => {
           <td class="px-4 py-3 text-sm text-slate-700">₱{{ indicator.budget?.toLocaleString() ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ new Date(indicator.created_at).toLocaleDateString() }}</td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center justify-center gap-1">
-              <AppIconButton label="View" @click="openModal('view', indicator)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Edit" @click="openModal('edit', indicator)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteIndicator(indicator)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="openModal('view', indicator)" />
+              <AppIconButton intent="edit" @click="openModal('edit', indicator)" />
+              <AppIconButton intent="delete" @click="deleteIndicator(indicator)" />
+            </AppActionCell>
           </td>
         </tr>
 

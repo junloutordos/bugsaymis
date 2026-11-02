@@ -60,10 +60,10 @@
             <AppBadge :color="u.is_active ? 'green' : 'slate'">{{ u.is_active ? 'Active' : 'Inactive' }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-right">
-            <div class="flex items-center justify-end gap-1">
-              <AppIconButton label="Edit" @click="openForm(u)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteUnit(u)"><TrashIcon class="h-4 w-4" /></AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click="openForm(u)" />
+              <AppIconButton intent="delete" @click="deleteUnit(u)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -79,8 +79,8 @@
             </div>
             <AppBadge :color="typeColor(u.unit_type)">{{ typeLabel(u.unit_type) }}</AppBadge>
             <div class="flex items-center gap-1 pt-1">
-              <AppIconButton label="Edit" @click="openForm(u)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteUnit(u)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="edit" @click="openForm(u)" />
+              <AppIconButton intent="delete" @click="deleteUnit(u)" />
             </div>
           </div>
         </template>
@@ -166,6 +166,7 @@ import {
   ArrowPathIcon, CheckCircleIcon, DocumentDuplicateIcon, ExclamationCircleIcon,
   PencilIcon, PlusIcon, TrashIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   units:               { type: Array,  default: () => [] },

@@ -26,6 +26,7 @@ import {
   ArrowsRightLeftIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   sections: Array,
@@ -690,7 +691,7 @@ function clearanceLabel(status) {
                   </p>
                 </td>
                 <td class="px-4 py-3">
-                  <div class="flex items-center gap-1">
+                  <AppActionCell>
                     <AppIconButton
                       v-if="s.status === 'enrolled'"
                       label="Transfer section"
@@ -699,11 +700,8 @@ function clearanceLabel(status) {
                     >
                       <ArrowsRightLeftIcon class="h-4 w-4" />
                     </AppIconButton>
-                    <button
-                      @click="openEditStatus(s)"
-                      class="text-xs text-indigo-600 hover:underline"
-                    >Edit</button>
-                  </div>
+                    <AppIconButton intent="edit" @click="openEditStatus(s)" />
+                  </AppActionCell>
                 </td>
               </tr>
 

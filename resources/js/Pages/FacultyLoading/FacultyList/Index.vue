@@ -73,7 +73,9 @@
           </td>
           <td class="px-4 py-3 text-center text-slate-600">{{ f.sex || '—' }}</td>
           <td class="px-4 py-3 text-center">
-            <AppIconButton label="Edit faculty" @click="openEdit(f)"><PencilSquareIcon class="h-4 w-4" /></AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit faculty" @click="openEdit(f)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -98,7 +100,7 @@
               <span class="text-xs text-slate-500">Sex: {{ f.sex || '—' }}</span>
             </div>
             <div class="pt-1">
-              <AppIconButton label="Edit faculty" @click="openEdit(f)"><PencilSquareIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="edit" label="Edit faculty" @click="openEdit(f)" />
             </div>
           </div>
         </template>
@@ -220,6 +222,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const { showError } = useErrorHandler()
 

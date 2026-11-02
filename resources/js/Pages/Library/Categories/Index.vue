@@ -48,14 +48,10 @@
           <td class="px-4 py-3 text-sm text-slate-700">{{ c.student_borrowing_days ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ c.employee_borrowing_days ?? '—' }}</td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="Edit category" @click="openEdit(c)">
-                <PencilSquareIcon class="w-5 h-5" />
-              </AppIconButton>
-              <AppIconButton label="Delete category" variant="danger" :disabled="isSubmitting" @click="confirmDelete(c)">
-                <TrashIcon class="w-5 h-5" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit category" @click="openEdit(c)" />
+              <AppIconButton intent="delete" label="Delete category" :disabled="isSubmitting" @click="confirmDelete(c)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -69,12 +65,8 @@
                 <p class="text-sm text-slate-600">Employee Days: {{ c.employee_borrowing_days ?? '—' }}</p>
               </div>
               <div class="flex items-center gap-1">
-                <AppIconButton label="Edit category" @click="openEdit(c)">
-                  <PencilSquareIcon class="w-5 h-5" />
-                </AppIconButton>
-                <AppIconButton label="Delete category" variant="danger" :disabled="isSubmitting" @click="confirmDelete(c)">
-                  <TrashIcon class="w-5 h-5" />
-                </AppIconButton>
+                <AppIconButton intent="edit" label="Edit category" @click="openEdit(c)" />
+                <AppIconButton intent="delete" label="Delete category" :disabled="isSubmitting" @click="confirmDelete(c)" />
               </div>
             </div>
           </div>
@@ -144,6 +136,7 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import { PlusIcon, PencilSquareIcon, TrashIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import { useSubmit } from '@/Composables/useSubmit'
 import { confirmDelete as confirmDeleteDialog } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page = usePage()
 const categories = computed(() => page.props.categories || { data: [], current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null })

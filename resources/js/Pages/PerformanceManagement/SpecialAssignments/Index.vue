@@ -18,6 +18,7 @@ import Swal from "sweetalert2"
 import FiscalYearFilter from "@/Components/FiscalYearFilter.vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { confirmAction } from "@/Composables/useConfirm.js"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   assignments: Array,
@@ -174,14 +175,11 @@ const deleteAssignment = async (assignment) => {
           <td class="px-4 py-3 text-sm text-slate-700">{{ assignment.members?.length ?? 0 }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ assignment.work_distribution_plans?.length ?? 0 }}</td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center justify-center gap-1">
-              <Link :href="route('pm-special-assignments.show', assignment.id)" title="View Performance"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors">
-                <ArrowRightIcon class="w-4 h-4" />
-              </Link>
-              <AppIconButton label="Edit" @click="openModal('edit', assignment)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deleteAssignment(assignment)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="go" label="View Performance" :href="route('pm-special-assignments.show', assignment.id)" />
+              <AppIconButton intent="edit" @click="openModal('edit', assignment)" />
+              <AppIconButton intent="delete" @click="deleteAssignment(assignment)" />
+            </AppActionCell>
           </td>
         </tr>
 

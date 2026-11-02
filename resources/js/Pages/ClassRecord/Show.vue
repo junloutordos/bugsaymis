@@ -1764,10 +1764,7 @@ async function saveQuarterOption() {
                           @click="removeAssessmentRow(cat.id, rIdx)">
                           <ExclamationTriangleIcon class="h-4 w-4" />
                         </AppIconButton>
-                        <AppIconButton v-else label="Remove this assessment row" variant="danger" size="sm"
-                          @click="removeAssessmentRow(cat.id, rIdx)">
-                          <XMarkIcon class="h-4 w-4" />
-                        </AppIconButton>
+                        <AppIconButton intent="remove" v-else label="Remove this assessment row" @click="removeAssessmentRow(cat.id, rIdx)" />
                       </td>
                     </tr>
                   </tbody>

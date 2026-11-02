@@ -8,6 +8,8 @@ import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { MagnifyingGlassIcon, DocumentTextIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
     rfqs: { type: Array, default: () => [] },
@@ -95,11 +97,9 @@ const statusColor = (status) => {
                     <td class="px-4 py-3 text-sm text-slate-600">{{ formatDate(rfq.rfq_date) }}</td>
                     <td class="px-4 py-3 text-sm text-slate-600">{{ rfq.awarded_at ? formatDate(rfq.awarded_at) : '—' }}</td>
                     <td class="px-4 py-3 text-right">
-                        <a :href="route('rfq.show', rfq.id)"
-                            class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 text-sm font-medium">
-                            <DocumentTextIcon class="w-4 h-4" />
-                            View
-                        </a>
+                      <AppActionCell>
+                        <AppIconButton intent="view" external :href="route('rfq.show', rfq.id)" />
+                      </AppActionCell>
                     </td>
                 </tr>
 

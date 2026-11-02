@@ -11,6 +11,7 @@ import {
   Cog6ToothIcon, ListBulletIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ show: Boolean })
 const emit  = defineEmits(['close'])
@@ -221,14 +222,10 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
               </button>
             </td>
             <td class="px-3 py-3">
-              <div class="flex items-center justify-end gap-1">
-                <AppIconButton label="Edit" @click="startEdit(type)">
-                  <PencilIcon class="h-4 w-4" />
-                </AppIconButton>
-                <AppIconButton v-if="!type.committee" label="Delete" variant="danger" @click="deleteType(type)">
-                  <TrashIcon class="h-4 w-4" />
-                </AppIconButton>
-              </div>
+              <AppActionCell>
+                <AppIconButton intent="edit" @click="startEdit(type)" />
+                <AppIconButton intent="delete" v-if="!type.committee" @click="deleteType(type)" />
+              </AppActionCell>
             </td>
           </template>
 
@@ -260,14 +257,14 @@ const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
               <p v-if="editError" class="text-xs text-danger-600">{{ editError }}</p>
             </td>
             <td class="px-3 py-2">
-              <div class="flex items-center justify-end gap-1">
+              <AppActionCell>
                 <AppIconButton label="Save" variant="primary" :disabled="editSaving" @click="saveEdit(type.code)">
                   <CheckIcon class="h-4 w-4" />
                 </AppIconButton>
                 <AppIconButton label="Cancel" @click="cancelEdit">
                   <XMarkIcon class="h-4 w-4" />
                 </AppIconButton>
-              </div>
+              </AppActionCell>
             </td>
           </template>
 

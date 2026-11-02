@@ -5,6 +5,8 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, DocumentTextIcon } from '@heroicons/vue/24/outline'
 import { storageUrl } from '@/Composables/useStorage'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ procedures: Array, orientations: Array, firstAid: Array, safetyDataSheets: Array, labRooms: Array, schoolYear: Object })
 
@@ -63,7 +65,11 @@ const tabs = [['procedures', 'Safety Procedures'], ['orientations', 'Orientation
       </table>
       <table v-stack-table v-else class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3 text-left">Reagent / Chemical</th><th class="px-4 py-3 text-left">CAS Number</th><th class="px-4 py-3 text-left">Hazards</th><th class="px-4 py-3 text-left">Location</th><th class="px-4 py-3 text-left">SDS</th></tr></thead>
-        <tbody class="divide-y divide-slate-50"><tr v-for="sheet in safetyDataSheets" :key="sheet.id"><td class="px-4 py-3 font-medium text-slate-800">{{ sheet.name }}</td><td class="px-4 py-3">{{ sheet.cas_number || '—' }}</td><td class="px-4 py-3">{{ sheet.hazards || '—' }}</td><td class="px-4 py-3">{{ sheet.room?.name || '—' }}</td><td class="px-4 py-3"><a :href="storageUrl(sheet.sds_path)" target="_blank" class="inline-flex items-center gap-1 text-indigo-600 hover:underline"><DocumentTextIcon class="h-4 w-4" /> View PDF</a></td></tr><tr v-if="!safetyDataSheets.length"><td colspan="5" class="px-4 py-10 text-center text-slate-400">No safety data sheets uploaded.</td></tr></tbody>
+        <tbody class="divide-y divide-slate-50"><tr v-for="sheet in safetyDataSheets" :key="sheet.id"><td class="px-4 py-3 font-medium text-slate-800">{{ sheet.name }}</td><td class="px-4 py-3">{{ sheet.cas_number || '—' }}</td><td class="px-4 py-3">{{ sheet.hazards || '—' }}</td><td class="px-4 py-3">{{ sheet.room?.name || '—' }}</td><td class="px-4 py-3">
+    <AppActionCell>
+      <AppIconButton intent="view" label="View PDF" external :href="storageUrl(sheet.sds_path)" />
+    </AppActionCell>
+  </td></tr><tr v-if="!safetyDataSheets.length"><td colspan="5" class="px-4 py-10 text-center text-slate-400">No safety data sheets uploaded.</td></tr></tbody>
       </table>
     </div>
 

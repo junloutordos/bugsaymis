@@ -19,6 +19,7 @@ import {
     UserGroupIcon, ExclamationTriangleIcon, XMarkIcon,
     ChevronDownIcon, ChevronUpIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
     advisories:  Array,
@@ -260,10 +261,10 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
                             <AppBadge :color="statusBadge[a.status] ?? 'slate'" class="capitalize">{{ a.status }}</AppBadge>
                         </td>
                         <td class="px-4 py-3 text-center">
-                            <div class="flex items-center justify-center gap-1">
-                                <AppIconButton label="Edit" @click="openEdit(a)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                                <AppIconButton label="Delete" variant="danger" @click="remove(a)"><TrashIcon class="h-4 w-4" /></AppIconButton>
-                            </div>
+                          <AppActionCell>
+                            <AppIconButton intent="edit" @click="openEdit(a)" />
+                            <AppIconButton intent="delete" @click="remove(a)" />
+                          </AppActionCell>
                         </td>
                     </tr>
                     <!-- Expanded members -->
@@ -312,8 +313,8 @@ const statusBadge = { active: 'green', completed: 'blue', dropped: 'red' }
                             </div>
                         </div>
                         <div class="flex items-center gap-1 pt-1">
-                            <AppIconButton label="Edit" @click="openEdit(a)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                            <AppIconButton label="Delete" variant="danger" @click="remove(a)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                            <AppIconButton intent="edit" @click="openEdit(a)" />
+                            <AppIconButton intent="delete" @click="remove(a)" />
                         </div>
                     </div>
                 </template>

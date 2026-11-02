@@ -85,18 +85,12 @@
 
               <!-- Owner / HR / Admin actions (a chief gets these on their own gate passes) -->
               <template v-else>
-                <AppIconButton v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
                 <AppIconButton v-if="canRecordActualTime && !r.is_own && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)">
-                  <PrinterIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
-                  <TrashIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="print" v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)" />
+                <AppIconButton intent="delete" v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" @click="confirmDelete(r)" />
                 <AppIconButton v-if="r.is_own && r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
                   <ArrowUturnLeftIcon class="w-4 h-4" />
                 </AppIconButton>
@@ -106,9 +100,7 @@
               </template>
 
               <!-- View detail button for everyone -->
-              <AppIconButton label="View gate pass detail" @click="openView(r)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View gate pass detail" @click="openView(r)" />
             </div>
           </td>
         </tr>
@@ -143,18 +135,12 @@
                 </template>
               </template>
               <template v-else>
-                <AppIconButton v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" v-if="r.status === 'Pending' && (r.is_own || isAdmin)" label="Edit gate pass" @click="openEdit(r)" />
                 <AppIconButton v-if="canRecordActualTime && !r.is_own && r.status === 'OCD Approved'" label="Record actual time" variant="success" @click="openActual(r)">
                   <ClockIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)">
-                  <PrinterIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" variant="danger" @click="confirmDelete(r)">
-                  <TrashIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="print" v-if="r.status === 'OCD Approved'" label="Print gate pass" @click="printGatepass(r)" />
+                <AppIconButton intent="delete" v-if="r.status === 'Pending' && isAdmin" label="Delete gate pass" @click="confirmDelete(r)" />
                 <AppIconButton v-if="r.is_own && r.cancellation_status === 'pending'" label="Withdraw cancellation request" @click="withdrawCancellation(r)">
                   <ArrowUturnLeftIcon class="w-4 h-4" />
                 </AppIconButton>
@@ -162,9 +148,7 @@
                   <XCircleIcon class="w-4 h-4" />
                 </AppIconButton>
               </template>
-              <AppIconButton label="View gate pass detail" @click="openView(r)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View gate pass detail" @click="openView(r)" />
             </div>
           </div>
         </template>

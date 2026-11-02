@@ -15,6 +15,7 @@ import AppFilterBar from '@/Components/AppFilterBar.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   requests: Object,
@@ -289,26 +290,21 @@ const submitProof = () => {
           <td class="px-4 py-3 text-sm text-slate-700">{{ (Array.isArray(r.messengerial_kinds) ? r.messengerial_kinds.join(', ') : (r.messengerial_kinds || '—')) }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ (Array.isArray(r.delivery_methods) ? r.delivery_methods.join(', ') : (r.delivery_methods || '—')) }}</td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center gap-1.5 justify-center">
-              <AppIconButton v-if="canModify(r)" label="Edit request" @click.prevent="openModal(r)"><PencilSquareIcon class="w-4 h-4"/></AppIconButton>
-              <AppIconButton v-if="canModify(r)" label="Delete request" variant="danger" @click.prevent="destroy(r)"><TrashIcon class="w-4 h-4"/></AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="edit" v-if="canModify(r)" label="Edit request" @click.prevent="openModal(r)" />
+              <AppIconButton intent="delete" v-if="canModify(r)" label="Delete request" @click.prevent="destroy(r)" />
               <AppIconButton v-if="(userRole === 'Administrator' || userRole === 'Records') && ((r.status ?? '').toString().toLowerCase().includes('approved') && !r.proof_of_delivery || r.proof_missing)" label="Upload proof of delivery" @click.prevent="openUpload(r)"><ArrowUpTrayIcon class="w-4 h-4"/></AppIconButton>
-              <a v-if="r.can_view_proof" :href="route('messengerial.proof', r.id)" target="_blank" aria-label="View proof of delivery" title="View proof of delivery" class="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors"><EyeIcon class="w-4 h-4"/></a>
-              <a v-if="(
+              <AppIconButton intent="view" label="View proof of delivery" external v-if="r.can_view_proof" :href="route('messengerial.proof', r.id)" />
+              <AppIconButton intent="print" label="Print request and transmittal slip" external v-if="(
                   /approved|completed|rated/.test((r.status ?? '').toString().toLowerCase()) && (
                     userRole === 'Administrator' ||
                     userRole === 'Records' ||
                     [r.email, r.requestor_email, r.requester_email, r.user_email].includes(userEmail) ||
                     ((r.requestor || '') && (r.requestor.toString().toLowerCase() === (page.props.auth?.user?.name ?? '').toString().toLowerCase()))
                   )
-                )" :href="route('messengerial.print', r.id)" target="_blank" aria-label="Print request and transmittal slip" title="Print request and transmittal slip" class="inline-flex items-center justify-center h-8 w-8 rounded-lg hover:bg-success-50 text-slate-500 hover:text-success-700 transition-colors"><PrinterIcon class="w-4 h-4"/></a>
-              <AppButton
-                v-if="r.status === 'Completed' && r.email === userEmail"
-                variant="success"
-                size="sm"
-                @click.prevent="openCsmModal(r)"
-              >Confirm &amp; Rate</AppButton>
-            </div>
+                )" :href="route('messengerial.print', r.id)" />
+              <AppIconButton intent="approve" label="Confirm &amp; Rate" v-if="r.status === 'Completed' && r.email === userEmail" @click.prevent="openCsmModal(r)" />
+            </AppActionCell>
           </td>
         </tr>
 

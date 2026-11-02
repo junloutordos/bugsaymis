@@ -6,6 +6,8 @@ import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   program: { type: Object, required: true },
@@ -125,7 +127,9 @@ const modeLabel = { face_to_face: 'Face-to-Face', online: 'Online', blended: 'Bl
             <AppBadge :color="sessionStatusBadgeColor(s.status)">{{ s.status }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <Link :href="route('lnd.sessions.show', s.id)" class="text-xs font-medium text-indigo-600 hover:underline">View</Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('lnd.sessions.show', s.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

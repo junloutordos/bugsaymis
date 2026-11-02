@@ -143,9 +143,9 @@
                 <span v-else class="text-xs text-slate-400">—</span>
               </td>
               <td class="px-4 py-3 text-right">
-                <AppButton v-if="a.committee_id" as="link" variant="ghost" size="sm" :href="route('pm-committees.show', a.committee_id)">
-                  <ArrowRightIcon class="h-4 w-4" />
-                </AppButton>
+                <AppActionCell>
+                  <AppIconButton intent="go" v-if="a.committee_id" as="link" :href="route('pm-committees.show', a.committee_id)" />
+                </AppActionCell>
               </td>
             </tr>
 
@@ -199,6 +199,8 @@ import {
   ArrowRightIcon, CalendarDaysIcon, ClipboardDocumentListIcon, DocumentPlusIcon,
   ExclamationTriangleIcon, ScaleIcon, StarIcon, UserGroupIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   current:     { type: Array,  default: () => [] },

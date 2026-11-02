@@ -84,8 +84,8 @@
                 <p class="text-xs text-slate-400 font-mono">{{ c.code }}</p>
               </div>
               <div class="flex items-center gap-1">
-                <AppIconButton label="Edit classroom" @click="openForm(c)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                <AppIconButton label="Delete classroom" variant="danger" @click="deleteClassroom(c)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                <AppIconButton intent="edit" label="Edit classroom" @click="openForm(c)" />
+                <AppIconButton intent="delete" label="Delete classroom" @click="deleteClassroom(c)" />
               </div>
             </div>
             <div class="flex flex-wrap gap-1.5">

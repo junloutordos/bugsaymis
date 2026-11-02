@@ -58,10 +58,10 @@
             <AppBadge :color="h.is_active ? 'green' : 'slate'">{{ h.is_active ? 'Active' : 'Inactive' }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div class="flex gap-2 justify-end">
-              <AppButton size="sm" variant="ghost" @click="openEdit(h)">Edit</AppButton>
-              <AppButton size="sm" variant="danger" @click="confirmDelete(h)">Delete</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click="openEdit(h)" />
+              <AppIconButton intent="delete" @click="confirmDelete(h)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -182,6 +182,8 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { PlusIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   holidays: Array,

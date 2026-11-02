@@ -52,13 +52,10 @@
               <p v-if="r.decided_at" class="text-xs text-slate-400 mt-0.5">{{ fmtDate(r.decided_at) }}</p>
             </td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
-              <button type="button" @click="detail = r"
-                class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">
-                <EyeIcon class="h-4 w-4" />
-              </button>
-              <AppButton v-if="r.status === 'requested'" variant="secondary" size="sm" class="ml-1" @click="confirmCancel(r)">
-                Cancel
-              </AppButton>
+              <AppActionCell>
+                <AppIconButton intent="view" @click="detail = r" />
+                <AppIconButton intent="cancel" v-if="r.status === 'requested'" @click="confirmCancel(r)" />
+              </AppActionCell>
             </td>
           </tr>
 
@@ -194,6 +191,8 @@ import Swal from 'sweetalert2'
 import {
   CheckCircleIcon, DocumentArrowDownIcon, EyeIcon, IdentificationIcon, PlusIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   requests: { type: Array, default: () => [] },

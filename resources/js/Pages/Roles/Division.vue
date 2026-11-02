@@ -47,20 +47,14 @@
           </td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ new Date(division.created_at).toLocaleDateString() }}</td>
           <td class="px-4 py-3">
-            <div class="flex justify-center gap-1 items-center">
-              <AppIconButton label="View division" @click="openModal('view', division)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Edit division" @click="openModal('edit', division)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" label="View division" @click="openModal('view', division)" />
+              <AppIconButton intent="edit" label="Edit division" @click="openModal('edit', division)" />
               <AppIconButton label="Upload signature" @click="openUploadModal(division)">
                 <ArrowUpOnSquareIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="Delete division" variant="danger" @click="deleteDivision(division)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+              <AppIconButton intent="delete" label="Delete division" @click="deleteDivision(division)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -76,18 +70,12 @@
               <AppBadge :color="statusColor(division.status)">{{ division.status }}</AppBadge>
             </div>
             <div class="flex items-center gap-1 pt-1">
-              <AppIconButton label="View division" @click="openModal('view', division)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Edit division" @click="openModal('edit', division)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View division" @click="openModal('view', division)" />
+              <AppIconButton intent="edit" label="Edit division" @click="openModal('edit', division)" />
               <AppIconButton label="Upload signature" @click="openUploadModal(division)">
                 <ArrowUpOnSquareIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="Delete division" variant="danger" @click="deleteDivision(division)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="delete" label="Delete division" @click="deleteDivision(division)" />
             </div>
           </div>
         </template>
@@ -234,6 +222,7 @@ import { useDivisions } from "@/Composables/useDivisions.js"
 import { storageUrl } from "@/Composables/useStorage.js"
 import { ref } from 'vue'
 import { useSubmit } from "@/Composables/useSubmit"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 // Props from backend (DivisionsController@index)
 const props = defineProps({

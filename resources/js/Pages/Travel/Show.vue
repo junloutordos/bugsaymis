@@ -21,6 +21,7 @@ import {
   XCircleIcon,
 } from '@heroicons/vue/24/outline'
 import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   travel: Object,
@@ -329,9 +330,9 @@ const deleteAttachment = async (attachment) => (await confirmDelete(`Delete "${a
                 <td class="px-3 py-2"><input v-model="row.other_cost" type="number" min="0" step="0.01" :disabled="!canEdit" class="w-28 rounded border border-slate-200 px-2 py-1 text-right text-sm disabled:bg-slate-100" /></td>
                 <td class="px-3 py-2 text-right text-sm font-medium text-slate-900">{{ money(rowTotal(row)) }}</td>
                 <td class="px-3 py-2">
-                  <AppIconButton v-if="canEdit" label="Remove row" variant="danger" size="sm" @click="removeRow(index)">
-                    <TrashIcon class="h-4 w-4" />
-                  </AppIconButton>
+                  <AppActionCell>
+                    <AppIconButton intent="remove" v-if="canEdit" label="Remove row" @click="removeRow(index)" />
+                  </AppActionCell>
                 </td>
               </tr>
             </tbody>
@@ -413,9 +414,7 @@ const deleteAttachment = async (attachment) => (await confirmDelete(`Delete "${a
                 <PaperClipIcon class="h-4 w-4 shrink-0" />
                 <span class="truncate">{{ attachment.file_name }}</span>
               </a>
-              <AppIconButton v-if="canEdit" label="Delete attachment" variant="danger" size="sm" @click="deleteAttachment(attachment)">
-                <TrashIcon class="h-4 w-4" />
-              </AppIconButton>
+              <AppIconButton intent="delete" v-if="canEdit" label="Delete attachment" @click="deleteAttachment(attachment)" />
             </div>
             <EmptyState v-if="!travel.attachments?.length" title="No attachments uploaded." />
           </div>

@@ -51,14 +51,10 @@
           <td class="px-4 py-3 text-sm text-slate-700">{{ r.room_type ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ r.remarks ?? '—' }}</td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="Edit" @click.prevent="openModal(r)">
-                <PencilSquareIcon class="h-4 w-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" :disabled="isDeleting" @click.prevent="destroy(r)">
-                <TrashIcon class="h-4 w-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click.prevent="openModal(r)" />
+              <AppIconButton intent="delete" :disabled="isDeleting" @click.prevent="destroy(r)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -206,6 +202,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
 import { useSubmit } from '@/Composables/useSubmit'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ rooms: Array, buildings: Array, offices: Array })
 const page = usePage()

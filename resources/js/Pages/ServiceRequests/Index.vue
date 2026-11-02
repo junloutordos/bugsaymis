@@ -51,24 +51,16 @@
             <AppBadge :color="statusColor(r.status)">{{ r.status }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1.5">
-              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Edit request" size="sm" @click.prevent="openEdit(r)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Delete request" variant="danger" size="sm" @click.prevent="remove(r.id)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="r.status === 'Pending' && can.approveDc && !isOwn(r)" label="Approve request" variant="success" size="sm" @click.prevent="approveRequest(r)">
-                <CheckIcon class="w-4 h-4" />
-              </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="edit" v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Edit request" @click.prevent="openEdit(r)" />
+              <AppIconButton intent="delete" v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Delete request" @click.prevent="remove(r.id)" />
+              <AppIconButton intent="approve" v-if="r.status === 'Pending' && can.approveDc && !isOwn(r)" label="Approve request" @click.prevent="approveRequest(r)" />
               <AppIconButton v-if="r.status === 'Pending' && can.approveDc && !isOwn(r)" label="Decline request" variant="danger" size="sm" @click.prevent="declineRequest(r)">
                 <XMarkIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppButton v-if="r.status === 'Approved' && r.requestor_id === page.props.auth.user.id" size="sm" variant="success" @click.prevent="openCsmModal(r)">Confirm &amp; Rate</AppButton>
-              <AppButton v-if="canPrint(r)" as="a" :href="route('service-requests.print', r.id)" target="_blank" variant="secondary" size="sm" title="Print">
-                <PrinterIcon class="w-4 h-4" />
-              </AppButton>
-            </div>
+              <AppIconButton intent="approve" label="Confirm &amp; Rate" v-if="r.status === 'Approved' && r.requestor_id === page.props.auth.user.id" @click.prevent="openCsmModal(r)" />
+              <AppIconButton intent="print" v-if="canPrint(r)" as="a" :href="route('service-requests.print', r.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -92,12 +84,8 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Edit request" size="sm" @click.prevent="openEdit(r)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Delete request" variant="danger" size="sm" @click.prevent="remove(r.id)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Edit request" @click.prevent="openEdit(r)" />
+              <AppIconButton intent="delete" v-if="r.status === 'Pending' && (isOwn(r) || can.administer)" label="Delete request" @click.prevent="remove(r.id)" />
               <AppButton v-if="canPrint(r)" as="a" :href="route('service-requests.print', r.id)" target="_blank" variant="secondary" size="sm" title="Print">
                 <PrinterIcon class="w-4 h-4" />
               </AppButton>
@@ -223,6 +211,7 @@ import CsmForm from '@/Components/CsmForm.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import RequestScopeToggle from '@/Components/Requests/RequestScopeToggle.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   requests:        Object,

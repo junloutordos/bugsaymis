@@ -17,6 +17,7 @@ import {
     EyeIcon, PaperAirplaneIcon, DocumentArrowUpIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
     procurements: Array,
@@ -279,28 +280,16 @@ const removeItem = async (item, idx) => {
                     </td>
                     <td class="px-4 py-3 text-sm text-slate-600">{{ p.items_count ?? 0 }}</td>
                     <td class="px-4 py-3">
-                        <div class="flex items-center gap-1">
-                            <a :href="route('procurements.show', p.id)"
-                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-colors" title="View" aria-label="View">
-                                <EyeIcon class="w-4 h-4" />
-                            </a>
-                            <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
-                                label="Edit" @click="openEdit(p)">
-                                <ListBulletIcon class="w-4 h-4" />
-                            </AppIconButton>
-                            <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
-                                label="Manage Items" @click="openItemsModal(p)">
-                                <PlusIcon class="w-4 h-4" />
-                            </AppIconButton>
-                            <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
+                      <AppActionCell>
+                        <AppIconButton intent="view" external :href="route('procurements.show', p.id)" />
+                        <AppIconButton intent="edit" v-if="p.status === 'draft' && p.requested_by == currentUser?.id" @click="openEdit(p)" />
+                        <AppIconButton intent="manage" v-if="p.status === 'draft' && p.requested_by == currentUser?.id" label="Manage Items" @click="openItemsModal(p)" />
+                        <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
                                 label="Submit for Approval" variant="warning" :disabled="submitting === p.id" @click="submitForApproval(p)">
                                 <PaperAirplaneIcon class="w-4 h-4" />
                             </AppIconButton>
-                            <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
-                                label="Delete" variant="danger" @click="destroy(p)">
-                                <TrashIcon class="w-4 h-4" />
-                            </AppIconButton>
-                        </div>
+                        <AppIconButton intent="delete" v-if="p.status === 'draft' && p.requested_by == currentUser?.id" @click="destroy(p)" />
+                      </AppActionCell>
                     </td>
                 </tr>
 
@@ -325,22 +314,13 @@ const removeItem = async (item, idx) => {
                                     class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-colors" title="View" aria-label="View">
                                     <EyeIcon class="w-4 h-4" />
                                 </a>
-                                <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
-                                    label="Edit" @click="openEdit(p)">
-                                    <ListBulletIcon class="w-4 h-4" />
-                                </AppIconButton>
-                                <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
-                                    label="Manage Items" @click="openItemsModal(p)">
-                                    <PlusIcon class="w-4 h-4" />
-                                </AppIconButton>
+                                <AppIconButton intent="edit" v-if="p.status === 'draft' && p.requested_by == currentUser?.id" @click="openEdit(p)" />
+                                <AppIconButton intent="manage" v-if="p.status === 'draft' && p.requested_by == currentUser?.id" label="Manage Items" @click="openItemsModal(p)" />
                                 <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
                                     label="Submit for Approval" variant="warning" :disabled="submitting === p.id" @click="submitForApproval(p)">
                                     <PaperAirplaneIcon class="w-4 h-4" />
                                 </AppIconButton>
-                                <AppIconButton v-if="p.status === 'draft' && p.requested_by == currentUser?.id"
-                                    label="Delete" variant="danger" @click="destroy(p)">
-                                    <TrashIcon class="w-4 h-4" />
-                                </AppIconButton>
+                                <AppIconButton intent="delete" v-if="p.status === 'draft' && p.requested_by == currentUser?.id" @click="destroy(p)" />
                             </div>
                         </div>
                     </div>
@@ -484,9 +464,9 @@ const removeItem = async (item, idx) => {
                         <td class="px-4 py-3 text-sm text-slate-700">{{ it.quantity }}</td>
                         <td class="px-4 py-3 text-sm text-slate-700">{{ Number(it.unit_cost).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</td>
                         <td class="px-4 py-3">
-                            <AppIconButton label="Remove" variant="danger" @click="removeItem(it, idx)">
-                                <TrashIcon class="w-4 h-4" />
-                            </AppIconButton>
+                          <AppActionCell>
+                            <AppIconButton intent="remove" @click="removeItem(it, idx)" />
+                          </AppActionCell>
                         </td>
                     </tr>
 

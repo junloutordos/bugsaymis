@@ -12,6 +12,8 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { MagnifyingGlassIcon, UserIcon, HeartIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
     students: Array,
@@ -87,11 +89,9 @@ const displayed = computed(() => {
                         <span v-else class="text-slate-400 text-xs">—</span>
                     </td>
                     <td class="px-4 py-3 text-right">
-                        <a
-                            :href="route('students.health.show', s.pisaysystemID)"
-                            class="text-xs text-indigo-600 hover:text-indigo-800 font-medium"
-                            @click.stop
-                        >View</a>
+                      <AppActionCell>
+                        <AppIconButton intent="view" external :href="route('students.health.show', s.pisaysystemID)" @click.stop />
+                      </AppActionCell>
                     </td>
                 </tr>
 

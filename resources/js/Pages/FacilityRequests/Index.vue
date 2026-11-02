@@ -583,18 +583,9 @@ const bookingsForDate = (dt) => {
           </td>
           <td class="px-4 py-3 text-center">
             <div class="flex items-center gap-1.5 justify-center">
-              <AppIconButton v-if="can.administer" label="Edit facility request" @click.prevent="openModal(req)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="can.administer" label="Delete facility request" variant="danger" @click.prevent="destroy(req)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton
-                v-if="(can.administer && (req.status === 'OCD Approved' || req.status === 'FAD Approved')) || (can.approveGsu && (req.status === 'OCD Approved' || req.status === 'FAD Approved'))"
-                label="Print facility request"
-                @click.prevent="openPrint(req)">
-                <PrinterIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" v-if="can.administer" label="Edit facility request" @click.prevent="openModal(req)" />
+              <AppIconButton intent="delete" v-if="can.administer" label="Delete facility request" @click.prevent="destroy(req)" />
+              <AppIconButton intent="print" v-if="(can.administer && (req.status === 'OCD Approved' || req.status === 'FAD Approved')) || (can.approveGsu && (req.status === 'OCD Approved' || req.status === 'FAD Approved'))" label="Print facility request" @click.prevent="openPrint(req)" />
               <AppIconButton
                 v-if="(isOwn(req) || can.approveGsu) && !['Declined','Cancelled'].includes(req.status)"
                 label="Cancel facility request"

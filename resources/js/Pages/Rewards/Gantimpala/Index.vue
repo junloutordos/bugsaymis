@@ -66,7 +66,9 @@
           </td>
           <td class="px-4 py-3 text-xs text-slate-400">{{ formatDate(n.date_submitted) }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">
-            <AppButton as="link" size="sm" variant="secondary" :href="route('rewards.gantimpala.show', n.id)">View</AppButton>
+            <AppActionCell>
+              <AppIconButton intent="view" as="link" :href="route('rewards.gantimpala.show', n.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -112,6 +114,8 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import AppCard from '@/Components/AppCard.vue'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   nominations: Object,

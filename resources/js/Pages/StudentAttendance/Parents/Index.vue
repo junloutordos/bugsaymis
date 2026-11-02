@@ -13,6 +13,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, PencilIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page     = usePage()
 const contacts = computed(() => page.props.contacts ?? { data: [], current_page: 1, last_page: 1 })
@@ -136,14 +137,10 @@ function studentList(contact) {
             <span v-else class="text-slate-400 text-xs">—</span>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="Edit contact" variant="ghost" size="sm" @click="openEdit(contact)">
-                <PencilIcon class="h-4 w-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete contact" variant="danger" size="sm" @click="destroy(contact)">
-                <TrashIcon class="h-4 w-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit contact" @click="openEdit(contact)" />
+              <AppIconButton intent="delete" label="Delete contact" @click="destroy(contact)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -155,12 +152,8 @@ function studentList(contact) {
                 <p class="text-xs text-slate-500">{{ contact.email ?? '—' }} &middot; {{ contact.mobile_phone ?? '—' }}</p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <AppIconButton label="Edit contact" variant="ghost" size="sm" @click="openEdit(contact)">
-                  <PencilIcon class="h-4 w-4" />
-                </AppIconButton>
-                <AppIconButton label="Delete contact" variant="danger" size="sm" @click="destroy(contact)">
-                  <TrashIcon class="h-4 w-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" label="Edit contact" @click="openEdit(contact)" />
+                <AppIconButton intent="delete" label="Delete contact" @click="destroy(contact)" />
               </div>
             </div>
             <p class="text-xs text-slate-500">{{ studentList(contact) }}</p>

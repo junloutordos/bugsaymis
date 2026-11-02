@@ -77,10 +77,9 @@
           </td>
           <td class="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">{{ fmtDate(app.filed_at) }}</td>
           <td class="px-4 py-3">
-            <Link :href="route('hr.leave.show', app.id)"
-                  class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">
-              View
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('hr.leave.show', app.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -136,6 +135,8 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { ref } from "vue"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   applications: Object,

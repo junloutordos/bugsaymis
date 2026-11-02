@@ -27,9 +27,7 @@
                     <AppBadge color="indigo">{{ unitLabel(opt) }}</AppBadge>
                     <AppBadge v-if="!opt.is_active" color="slate">inactive</AppBadge>
                   </button>
-                  <AppIconButton label="Delete grading option" variant="danger" size="sm" @click="deleteOption(opt, $event)">
-                    <TrashIcon class="h-3.5 w-3.5" />
-                  </AppIconButton>
+                  <AppIconButton intent="delete" label="Delete grading option" @click="deleteOption(opt, $event)" />
                 </div>
               </div>
             </div>
@@ -116,18 +114,11 @@
             </div>
           </td>
           <td class="px-4 py-3" @click.stop>
-            <div class="flex items-center justify-end gap-2">
-              <button @click="navigateTo(r)"
-                class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 text-xs font-medium">
-                Open <ArrowRightIcon class="h-3.5 w-3.5" />
-              </button>
-              <AppIconButton v-if="viewingArchived" label="Restore class record" variant="secondary" size="sm" @click="restoreRecord(r, $event)">
-                <ArrowUturnLeftIcon class="h-3.5 w-3.5" />
-              </AppIconButton>
-              <AppIconButton v-else label="Archive class record" variant="danger" size="sm" @click="openArchive(r, $event)">
-                <TrashIcon class="h-3.5 w-3.5" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="open" @click="navigateTo(r)" />
+              <AppIconButton intent="restore" v-if="viewingArchived" label="Restore class record" @click="restoreRecord(r, $event)" />
+              <AppIconButton intent="archive" v-else label="Archive class record" @click="openArchive(r, $event)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -157,12 +148,8 @@
                 class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 text-xs font-medium">
                 Open <ArrowRightIcon class="h-3.5 w-3.5" />
               </button>
-              <AppIconButton v-if="viewingArchived" label="Restore class record" variant="secondary" size="sm" @click="restoreRecord(r, $event)">
-                <ArrowUturnLeftIcon class="h-3.5 w-3.5" />
-              </AppIconButton>
-              <AppIconButton v-else label="Archive class record" variant="danger" size="sm" @click="openArchive(r, $event)">
-                <TrashIcon class="h-3.5 w-3.5" />
-              </AppIconButton>
+              <AppIconButton intent="restore" v-if="viewingArchived" label="Restore class record" @click="restoreRecord(r, $event)" />
+              <AppIconButton intent="archive" v-else label="Archive class record" @click="openArchive(r, $event)" />
             </div>
           </div>
         </template>
@@ -473,9 +460,7 @@
                 <span v-else class="text-xs text-slate-400 whitespace-nowrap px-2 py-1">
                   Group · {{ Math.round(cat.children.reduce((s, c) => s + Number(c.weight || 0), 0) * 100) }}%
                 </span>
-                <AppIconButton label="Remove category" variant="danger" size="sm" @click="removeCategory(idx)">
-                  <TrashIcon class="h-4 w-4" />
-                </AppIconButton>
+                <AppIconButton intent="remove" label="Remove category" @click="removeCategory(idx)" />
               </div>
 
               <!-- Sub-categories -->
@@ -499,9 +484,7 @@
                   </div>
                   <input v-model.number="sub.max_assessments" type="number" min="1" max="20" title="Max items"
                     class="w-16 rounded border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400" />
-                  <AppIconButton label="Remove sub-category" variant="danger" size="sm" @click="removeSubCategory(idx, cidx)">
-                    <TrashIcon class="h-4 w-4" />
-                  </AppIconButton>
+                  <AppIconButton intent="remove" label="Remove sub-category" @click="removeSubCategory(idx, cidx)" />
                 </div>
               </div>
 
@@ -562,6 +545,7 @@ import Swal from 'sweetalert2'
 import { PlusIcon, ArrowRightIcon, Cog6ToothIcon, TrashIcon, ArrowUturnLeftIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const { showError } = useErrorHandler()
 

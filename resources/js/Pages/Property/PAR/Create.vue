@@ -80,14 +80,7 @@ async function submit() {
           <p v-if="!form.items.length" class="text-sm text-slate-400 text-center py-4">No items. Click "Add" to start.</p>
 
           <div v-for="(item,idx) in form.items" :key="idx" class="border border-slate-100 rounded-lg p-4 mb-3 relative">
-            <AppIconButton
-              label="Remove item"
-              variant="danger"
-              class="absolute top-3 right-3"
-              @click="removeItem(idx)"
-            >
-              <TrashIcon class="h-4 w-4" />
-            </AppIconButton>
+            <AppIconButton intent="remove" label="Remove item" class="absolute top-3 right-3" @click="removeItem(idx)" />
 
             <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
               <div class="col-span-2 md:col-span-3">

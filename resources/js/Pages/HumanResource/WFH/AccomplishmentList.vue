@@ -51,18 +51,8 @@
 
           <!-- Action buttons -->
           <div class="flex items-center gap-1 shrink-0">
-            <AppIconButton label="Edit accomplishment" size="sm" @click="startEdit(item)">
-              <PencilSquareIcon class="h-4 w-4" />
-            </AppIconButton>
-            <AppIconButton
-              label="Delete accomplishment"
-              variant="danger"
-              size="sm"
-              :disabled="deletingId === item.id"
-              @click="confirmDelete(item)"
-            >
-              <TrashIcon class="h-4 w-4" />
-            </AppIconButton>
+            <AppIconButton intent="edit" label="Edit accomplishment" @click="startEdit(item)" />
+            <AppIconButton intent="delete" label="Delete accomplishment" :disabled="deletingId === item.id" @click="confirmDelete(item)" />
           </div>
         </div>
 

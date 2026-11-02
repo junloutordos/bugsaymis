@@ -96,10 +96,9 @@
           </td>
           <!-- Action -->
           <td class="px-4 py-3 text-right">
-            <AppButton as="link" :href="route('hr.employees.documents.index', emp.id)" variant="secondary" size="sm">
-              <FolderOpenIcon class="h-3.5 w-3.5" />
-              Open 201
-            </AppButton>
+            <AppActionCell>
+              <AppIconButton intent="open" label="Open 201" as="link" :href="route('hr.employees.documents.index', emp.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -193,6 +192,8 @@ import {
   FolderOpenIcon,
   UserCircleIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   employees:  Array,

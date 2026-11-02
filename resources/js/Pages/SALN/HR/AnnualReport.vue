@@ -93,11 +93,9 @@
             {{ fmtDate(row.filed_at) }}
           </td>
           <td class="px-5 py-3 text-right">
-            <Link :href="route('saln.show', row.id)"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-              title="View">
-              <EyeIcon class="h-4 w-4" />
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('saln.show', row.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -144,6 +142,8 @@ import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { EyeIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   year: Number,

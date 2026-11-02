@@ -16,6 +16,7 @@ import { confirmAction } from '@/Composables/useConfirm.js'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import { PlusIcon, PencilSquareIcon, TrashIcon, MagnifyingGlassIcon, InformationCircleIcon, KeyIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 // ─── State ───────────────────────────────────────────────────────────────────
 const groups  = ref([])   // [{module, permissions:[{id,name,module,description,roles_count}]}]
@@ -203,10 +204,10 @@ async function deletePerm(perm) {
               <AppBadge color="slate">{{ perm.roles_count }}</AppBadge>
             </td>
             <td class="px-4 py-3 text-center">
-              <div class="flex items-center justify-center gap-1">
-                <AppIconButton label="Edit" @click="openEdit(perm)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click="deletePerm(perm)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-              </div>
+              <AppActionCell>
+                <AppIconButton intent="edit" @click="openEdit(perm)" />
+                <AppIconButton intent="delete" @click="deletePerm(perm)" />
+              </AppActionCell>
             </td>
           </tr>
 
@@ -218,8 +219,8 @@ async function deletePerm(perm) {
               </div>
               <p class="text-xs text-slate-500">{{ perm.description ?? '—' }}</p>
               <div class="flex items-center gap-1 pt-1">
-                <AppIconButton label="Edit" @click="openEdit(perm)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click="deletePerm(perm)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+                <AppIconButton intent="edit" @click="openEdit(perm)" />
+                <AppIconButton intent="delete" @click="deletePerm(perm)" />
               </div>
             </div>
           </template>

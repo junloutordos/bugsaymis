@@ -201,12 +201,8 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
               <AppButton v-if="type.applicable_to !== 'external'" size="sm" variant="secondary" @click="openStep(type.id)">
                 <PlusIcon class="h-3.5 w-3.5" /> Add Step
               </AppButton>
-              <AppIconButton label="Edit type" variant="ghost" @click="openEdit(type)">
-                <PencilSquareIcon class="h-4 w-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete type" variant="danger" @click="deleteType(type)">
-                <TrashIcon class="h-4 w-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" label="Edit type" @click="openEdit(type)" />
+              <AppIconButton intent="delete" label="Delete type" @click="deleteType(type)" />
             </div>
           </div>
 
@@ -260,12 +256,8 @@ function onStepOfficeChange() { stepForm.value.assigned_user_id = '' }
 
                 <!-- Edit / Delete -->
                 <div class="flex items-center gap-1 shrink-0">
-                  <AppIconButton label="Edit step" variant="ghost" size="sm" @click="openStep(type.id, step)">
-                    <PencilSquareIcon class="h-3.5 w-3.5" />
-                  </AppIconButton>
-                  <AppIconButton label="Delete step" variant="danger" size="sm" @click="deleteStep(step)">
-                    <TrashIcon class="h-3.5 w-3.5" />
-                  </AppIconButton>
+                  <AppIconButton intent="edit" label="Edit step" @click="openStep(type.id, step)" />
+                  <AppIconButton intent="delete" label="Delete step" @click="deleteStep(step)" />
                 </div>
               </div>
             </div>

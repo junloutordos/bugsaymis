@@ -414,7 +414,7 @@ const regenerateArtCard = (item) => {
               <AppButton v-if="item.status === 'draft' && can.manage" variant="secondary" size="sm" @click="changeStatus(item, 'approved')">Approve</AppButton>
               <AppButton v-if="item.status === 'approved' && can.publish" size="sm" @click="openPublish(item)">Publish</AppButton>
               <AppButton v-if="item.status === 'published' && can.manage" variant="secondary" size="sm" @click="changeStatus(item, 'closed')">Close</AppButton>
-              <AppIconButton v-if="item.status === 'draft' && can.manage" label="Delete" variant="danger" @click="deleteItem(item)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton intent="delete" v-if="item.status === 'draft' && can.manage" @click="deleteItem(item)" />
               <!-- Art card buttons hidden until generation is fixed -->
               <template v-if="false">
                 <template v-if="item.art_card_generated_at">
@@ -459,7 +459,7 @@ const regenerateArtCard = (item) => {
               <AppButton v-if="item.status === 'draft' && can.manage" variant="secondary" size="sm" @click="changeStatus(item, 'approved')">Approve</AppButton>
               <AppButton v-if="item.status === 'approved' && can.publish" size="sm" @click="openPublish(item)">Publish</AppButton>
               <AppButton v-if="item.status === 'published' && can.manage" variant="secondary" size="sm" @click="changeStatus(item, 'closed')">Close</AppButton>
-              <AppIconButton v-if="item.status === 'draft' && can.manage" label="Delete" variant="danger" @click="deleteItem(item)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+              <AppIconButton intent="delete" v-if="item.status === 'draft' && can.manage" @click="deleteItem(item)" />
             </div>
           </div>
         </template>
@@ -517,7 +517,7 @@ const regenerateArtCard = (item) => {
                          :disabled="row.status === 'filled'"
                          class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 disabled:bg-slate-50 disabled:text-slate-500" />
                   <AppBadge v-if="row.status === 'filled'" color="green">Filled</AppBadge>
-                  <AppIconButton v-else label="Remove" variant="danger" size="sm" @click="removePlantillaRow(idx)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+                  <AppIconButton intent="remove" v-else @click="removePlantillaRow(idx)" />
                 </div>
               </div>
               <button type="button" @click="addPlantillaRow"

@@ -13,6 +13,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { PlusIcon, MagnifyingGlassIcon, PencilIcon, ArrowUpTrayIcon, ArrowDownTrayIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ items: Array, categories: Array, officers: Array, summary: Object })
 const page = usePage()
@@ -195,9 +196,9 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
           <td class="px-4 py-3 text-sm text-slate-600">{{ item.current_officer ?? '—' }}</td>
           <td class="px-4 py-3 text-center"><AppBadge :color="statusColor(item.status)">{{ item.status }}</AppBadge></td>
           <td v-if="canManage" class="px-4 py-3 text-right">
-            <AppIconButton label="Edit item" variant="ghost" @click="openEdit(item)">
-              <PencilIcon class="h-4 w-4" />
-            </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit item" @click="openEdit(item)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -216,9 +217,7 @@ const importValidRows = computed(() => importPreview.value.filter(r => r.errors.
               <span class="font-semibold text-indigo-700">₱{{ item.book_value.toLocaleString('en-PH',{minimumFractionDigits:2}) }}</span>
             </div>
             <div v-if="canManage" class="flex justify-end pt-1">
-              <AppIconButton label="Edit item" variant="ghost" @click="openEdit(item)">
-                <PencilIcon class="h-4 w-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" label="Edit item" @click="openEdit(item)" />
             </div>
           </div>
         </template>

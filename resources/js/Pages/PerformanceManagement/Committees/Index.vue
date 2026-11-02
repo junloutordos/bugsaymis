@@ -110,14 +110,11 @@
             </td>
             <td class="px-4 py-3 text-slate-700">{{ committee.work_distribution_plans?.length ?? 0 }}</td>
             <td class="px-4 py-3 text-center">
-              <div class="flex items-center justify-center gap-1">
-                <Link :href="route('pm-committees.show', committee.id) + '?tab=board'" title="View Task Board"
-                  class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors">
-                  <ArrowRightIcon class="w-4 h-4" />
-                </Link>
-                <AppIconButton v-if="canManageCatalog && !committee.is_revoked" label="Edit" @click="openCatalogModal('edit', committee)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
+              <AppActionCell>
+                <AppIconButton intent="go" label="View Task Board" :href="route('pm-committees.show', committee.id) + '?tab=board'" />
+                <AppIconButton intent="edit" v-if="canManageCatalog && !committee.is_revoked" @click="openCatalogModal('edit', committee)" />
                 <AppIconButton v-if="canManageCatalog && !committee.is_revoked" label="More" @click="toggleMenu($event, committee)"><EllipsisVerticalIcon class="w-4 h-4" /></AppIconButton>
-              </div>
+              </AppActionCell>
             </td>
           </tr>
           <tr v-for="sub in committee.sub_committees" :key="'sub-' + sub.id"
@@ -133,10 +130,9 @@
             <td class="px-4 py-3 text-slate-400 text-xs">—</td>
             <td class="px-4 py-3 text-slate-400 text-xs">—</td>
             <td class="px-4 py-3 text-center">
-              <Link :href="route('pm-committees.show', sub.id) + '?tab=board'"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors mx-auto" title="View Task Board">
-                <ArrowRightIcon class="w-4 h-4" />
-              </Link>
+              <AppActionCell>
+                <AppIconButton intent="go" label="View Task Board" :href="route('pm-committees.show', sub.id) + '?tab=board'" />
+              </AppActionCell>
             </td>
           </tr>
         </template>
@@ -533,6 +529,7 @@ import {
   EllipsisVerticalIcon, ExclamationTriangleIcon, PencilSquareIcon,
   PlusIcon, StarIcon, TableCellsIcon, UserCircleIcon, UserGroupIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   assignments: { type: Array,  default: () => [] },

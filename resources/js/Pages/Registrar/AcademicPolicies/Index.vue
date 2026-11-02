@@ -141,12 +141,8 @@ function gradeBandBadge(band) {
               <AppBadge v-if="!p.is_active" color="slate">Inactive</AppBadge>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <AppIconButton label="Edit policy" @click="openEdit(p)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete policy" variant="danger" @click="deletePolicy(p)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" label="Edit policy" @click="openEdit(p)" />
+              <AppIconButton intent="delete" label="Delete policy" @click="deletePolicy(p)" />
             </div>
           </template>
 

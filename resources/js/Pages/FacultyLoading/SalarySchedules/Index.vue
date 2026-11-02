@@ -77,7 +77,9 @@
                   <span v-else class="text-xs text-slate-300">—</span>
                 </td>
                 <td class="px-4 py-3 text-right">
-                  <AppIconButton label="Edit" @click="openForm(r)"><PencilIcon class="h-3.5 w-3.5" /></AppIconButton>
+                  <AppActionCell>
+                    <AppIconButton intent="edit" @click="openForm(r)" />
+                  </AppActionCell>
                 </td>
               </tr>
             </AppTable>
@@ -160,6 +162,7 @@ import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { BoltIcon, CheckCircleIcon, PencilIcon, PlusIcon, TableCellsIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   byGrade:       { type: Array,  default: () => [] },

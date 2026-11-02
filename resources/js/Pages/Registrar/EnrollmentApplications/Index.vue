@@ -10,6 +10,8 @@ import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   applications: Object,
@@ -122,10 +124,9 @@ function fmt(d) {
             <AppBadge :color="statusColor(app.status)">{{ statusLabel[app.status] }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <Link :href="route('registrar.enrollment-applications.show', app.id)"
-                  class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">
-              Review →
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="review" :href="route('registrar.enrollment-applications.show', app.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

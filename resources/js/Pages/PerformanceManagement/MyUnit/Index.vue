@@ -12,6 +12,7 @@ import { EyeIcon } from "@heroicons/vue/24/outline";
 import { ref, computed } from "vue";
 import { router } from "@inertiajs/vue3";
 import { ipcrAdjectivalRating } from "@/Composables/ipcrAdjectivalRating";
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   offices:       Array,
@@ -162,9 +163,9 @@ const formatDate = (val) => {
             {{ formatDate(ipcr.submitted_for_rating_at) }}
           </td>
           <td class="px-4 py-3 text-center">
-            <AppIconButton label="View" @click="viewIPCR(ipcr)">
-              <EyeIcon class="w-4 h-4" />
-            </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="viewIPCR(ipcr)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -188,9 +189,7 @@ const formatDate = (val) => {
                 <span v-else>—</span>
                 <span class="ml-2">Submitted {{ formatDate(ipcr.submitted_for_rating_at) }}</span>
               </div>
-              <AppIconButton label="View" @click="viewIPCR(ipcr)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" @click="viewIPCR(ipcr)" />
             </div>
           </div>
         </template>

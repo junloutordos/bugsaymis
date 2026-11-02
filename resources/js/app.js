@@ -7,6 +7,7 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h, Fragment } from 'vue';
 import { vStackTable } from '@/Utils/stackTable';
+import { vTip } from '@/Utils/tooltip';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import PaginationControl from './Components/PaginationControl.vue';
 
@@ -80,6 +81,7 @@ createInertiaApp({
 
         vueApp.component('PaginationControl', PaginationControl);
         vueApp.directive('stack-table', vStackTable);
+        vueApp.directive('tip', vTip);
 
         // Keep Vue's default behaviour (log it) and remember it for any bug report the user files next.
         vueApp.config.errorHandler = (err) => { activity.recordVueError(err); console.error(err); };

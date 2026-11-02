@@ -14,6 +14,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ facilities: Array, buildings: Array });
 const page = usePage();
@@ -160,14 +161,10 @@ const destroy = async (f) => {
             <AppBadge :color="statusColor(f.status)">{{ f.status }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center gap-1.5 justify-center">
-              <AppIconButton v-if="isAdmin" label="Edit facility" @click="openEdit(f)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="isAdmin" label="Delete facility" variant="danger" @click="destroy(f)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" v-if="isAdmin" label="Edit facility" @click="openEdit(f)" />
+              <AppIconButton intent="delete" v-if="isAdmin" label="Delete facility" @click="destroy(f)" />
+            </AppActionCell>
           </td>
         </tr>
 

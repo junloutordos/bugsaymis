@@ -17,6 +17,7 @@ import { PencilSquareIcon, DocumentArrowDownIcon, ArrowLeftIcon } from "@heroico
 import { useOpcr } from "@/Composables/useOpcr.js"
 import Multiselect from "vue-multiselect"
 import "vue-multiselect/dist/vue-multiselect.css"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   indicators: { type: Array, default: () => [] },
@@ -165,9 +166,9 @@ const ratingPayload = (indicator, overrideField, overrideValue) => {
             </td>
             <td class="px-3 py-2 text-xs text-slate-500 align-top">{{ indicator.remarks ?? '—' }}</td>
             <td v-if="canManage" class="px-3 py-2 text-center align-top">
-              <AppIconButton label="Edit" @click="openIndicatorModal(indicator)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppActionCell>
+                <AppIconButton intent="edit" @click="openIndicatorModal(indicator)" />
+              </AppActionCell>
             </td>
           </tr>
         </template>

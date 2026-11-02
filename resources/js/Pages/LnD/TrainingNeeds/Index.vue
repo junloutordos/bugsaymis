@@ -14,6 +14,8 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import { PlusIcon, MagnifyingGlassIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   needs:     { type: Object, required: true },
@@ -299,11 +301,11 @@ const deleteNeed = async (n) => {
             <AppBadge :color="statusBadgeColor(n.status)">{{ n.status }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center justify-center gap-1 flex-wrap">
-              <AppButton size="sm" variant="secondary" @click="openEdit(n)">Edit</AppButton>
-              <AppButton v-if="n.status === 'pending'" size="sm" @click="openApprove(n)">Approve</AppButton>
-              <AppButton size="sm" variant="danger" @click="deleteNeed(n)">Delete</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click="openEdit(n)" />
+              <AppIconButton intent="approve" v-if="n.status === 'pending'" @click="openApprove(n)" />
+              <AppIconButton intent="delete" @click="deleteNeed(n)" />
+            </AppActionCell>
           </td>
         </tr>
 

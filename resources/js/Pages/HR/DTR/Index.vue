@@ -183,21 +183,10 @@
 
                 <!-- Actions -->
                 <td class="px-4 py-3">
-                  <div class="flex items-center gap-2 justify-end">
-                    <Link
-                      :href="route('hr.dtr.show', s.user_id) + '?month=' + filterMonth"
-                      class="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <EyeIcon class="h-3.5 w-3.5" />View
-                    </Link>
-                    <a
-                      :href="route('hr.dtr.print', s.user_id) + '?month=' + filterMonth"
-                      target="_blank"
-                      class="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <PrinterIcon class="h-3.5 w-3.5" />Print
-                    </a>
-                  </div>
+                  <AppActionCell>
+                    <AppIconButton intent="view" :href="route('hr.dtr.show', s.user_id) + '?month=' + filterMonth" />
+                    <AppIconButton intent="print" external :href="route('hr.dtr.print', s.user_id) + '?month=' + filterMonth" />
+                  </AppActionCell>
                 </td>
               </tr>
 
@@ -415,6 +404,8 @@ import {
   InboxArrowDownIcon,
   FireIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   summaries:          Array,

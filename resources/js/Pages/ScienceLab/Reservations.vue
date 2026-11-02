@@ -4,6 +4,8 @@ import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, CheckBadgeIcon, DocumentArrowDownIcon, XCircleIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ reservations: Array, labRooms: Array, schoolYear: Object, canManage: Boolean, hasPin: Boolean, filters: Object })
 
@@ -59,11 +61,13 @@ function act(r, verb) { router.post(route(`science-lab.reservations.${verb}`, r.
             <td class="px-4 py-3">{{ r.requester?.name || r.requester_name }}</td>
             <td class="px-4 py-3"><span :class="['rounded-full px-2 py-0.5 text-xs font-medium capitalize', statusTone[r.status]]">{{ r.status }}</span></td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
-              <button v-if="r.status === 'pending'" @click="openSign(r, 'endorse')" class="mr-1 rounded px-2 py-1 text-xs font-medium text-sky-600 hover:bg-sky-50">Endorse</button>
-              <button v-if="canManage && ['pending','endorsed'].includes(r.status)" @click="openSign(r, 'approve')" class="mr-1 rounded px-2 py-1 text-xs font-medium text-emerald-600 hover:bg-emerald-50">Approve</button>
-              <button v-if="canManage && ['pending','endorsed'].includes(r.status)" @click="declineFor = r" class="mr-1 rounded px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50">Decline</button>
-              <button v-if="canManage && r.status === 'approved'" @click="act(r, 'complete')" class="mr-1 rounded px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50">Complete</button>
-              <a :href="route('science-lab.reservations.pdf', r.id)" target="_blank" class="inline-block rounded p-1.5 text-slate-400 hover:bg-slate-100"><DocumentArrowDownIcon class="h-4 w-4" /></a>
+              <AppActionCell>
+                <AppIconButton intent="endorse" v-if="r.status === 'pending'" @click="openSign(r, 'endorse')" />
+                <AppIconButton intent="approve" v-if="canManage && ['pending','endorsed'].includes(r.status)" @click="openSign(r, 'approve')" />
+                <AppIconButton intent="reject" label="Decline" v-if="canManage && ['pending','endorsed'].includes(r.status)" @click="declineFor = r" />
+                <AppIconButton intent="complete" v-if="canManage && r.status === 'approved'" @click="act(r, 'complete')" />
+                <AppIconButton intent="download" external :href="route('science-lab.reservations.pdf', r.id)" />
+              </AppActionCell>
             </td>
           </tr>
           <tr v-if="!reservations.length"><td colspan="6" class="px-4 py-10 text-center text-slate-400">No reservations.</td></tr>

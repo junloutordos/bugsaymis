@@ -77,7 +77,7 @@
             <div class="flex items-center justify-end gap-1">
               <AppButton v-if="v.status === 'open'" size="sm" variant="success" @click="openFillModal(v)">Fill</AppButton>
               <AppButton v-if="v.status === 'open'" size="sm" variant="warning" @click="cancelVacancy(v)">Cancel</AppButton>
-              <AppIconButton v-if="v.status !== 'filled'" label="Delete" variant="danger" @click="deleteVacancy(v)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="delete" v-if="v.status !== 'filled'" @click="deleteVacancy(v)" />
             </div>
           </td>
         </tr>
@@ -101,7 +101,7 @@
             <div class="flex items-center gap-1 pt-1">
               <AppButton v-if="v.status === 'open'" size="sm" variant="success" @click="openFillModal(v)">Fill</AppButton>
               <AppButton v-if="v.status === 'open'" size="sm" variant="warning" @click="cancelVacancy(v)">Cancel</AppButton>
-              <AppIconButton v-if="v.status !== 'filled'" label="Delete" variant="danger" @click="deleteVacancy(v)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="delete" v-if="v.status !== 'filled'" @click="deleteVacancy(v)" />
             </div>
           </div>
         </template>

@@ -48,20 +48,14 @@
           <td class="px-4 py-3 text-sm text-slate-700">{{ b.number_of_floors ?? '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ b.occupants_count ?? 0 }}</td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="View Remarks" @click.prevent="viewRemarks(b)">
-                <EyeIcon class="h-4 w-4" />
-              </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" label="View Remarks" @click.prevent="viewRemarks(b)" />
               <AppIconButton label="Rooms" @click.prevent="openRooms(b)">
                 <Squares2X2Icon class="h-4 w-4" />
               </AppIconButton>
-              <AppIconButton label="Edit" @click.prevent="openModal(b)">
-                <PencilSquareIcon class="h-4 w-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" :disabled="isDeleting" @click.prevent="destroy(b)">
-                <TrashIcon class="h-4 w-4" />
-              </AppIconButton>
-            </div>
+              <AppIconButton intent="edit" @click.prevent="openModal(b)" />
+              <AppIconButton intent="delete" :disabled="isDeleting" @click.prevent="destroy(b)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -210,6 +204,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import { PencilSquareIcon, TrashIcon, EyeIcon, Squares2X2Icon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
 import { useSubmit } from '@/Composables/useSubmit'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ buildings: Array })
 const page = usePage()

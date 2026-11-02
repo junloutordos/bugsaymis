@@ -70,22 +70,13 @@
             <AppBadge :color="statusBadge(rec.status)">{{ rec.status_label }}</AppBadge>
           </td>
           <td class="px-5 py-3 text-right">
-            <div class="inline-flex gap-1">
-              <Link :href="route('saln.show', rec.id)"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                title="View">
-                <EyeIcon class="h-4 w-4" />
-              </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('saln.show', rec.id)" />
               <AppIconButton v-if="rec.status === 'approved'" label="Mark as Filed" variant="success" @click="doFile(rec)">
                 <ArchiveBoxArrowDownIcon class="h-4 w-4" />
               </AppIconButton>
-              <a v-if="rec.status === 'approved' || rec.status === 'filed'"
-                :href="route('saln.pdf', rec.id)" target="_blank"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-                title="Export PDF">
-                <DocumentArrowDownIcon class="h-4 w-4" />
-              </a>
-            </div>
+              <AppIconButton intent="download" label="Export PDF" external v-if="rec.status === 'approved' || rec.status === 'filed'" :href="route('saln.pdf', rec.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -175,6 +166,7 @@ import {
   CheckCircleIcon, EyeIcon,
   DocumentArrowDownIcon, ArchiveBoxArrowDownIcon, ChartBarIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   records: Object, // paginated

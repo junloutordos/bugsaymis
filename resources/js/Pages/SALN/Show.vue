@@ -144,10 +144,10 @@
                 <td class="px-4 py-3 font-medium text-slate-800">{{ c.name }}</td>
                 <td class="px-4 py-3 text-center text-slate-600">{{ c.age }}</td>
                 <td v-if="saln.is_editable" class="px-4 py-3 text-right">
-                  <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 justify-end">
-                    <AppIconButton label="Edit" size="sm" @click="openEditChild(c)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                    <AppIconButton label="Delete" variant="danger" size="sm" @click="deleteChild(c.id)"><TrashIcon class="h-4 w-4" /></AppIconButton>
-                  </div>
+                  <AppActionCell>
+                    <AppIconButton intent="edit" @click="openEditChild(c)" />
+                    <AppIconButton intent="delete" @click="deleteChild(c.id)" />
+                  </AppActionCell>
                 </td>
               </tr>
               <template #empty>
@@ -160,8 +160,8 @@
                     <p class="text-xs text-slate-500">Age {{ c.age }}</p>
                   </div>
                   <div v-if="saln.is_editable" class="flex gap-1">
-                    <AppIconButton label="Edit" size="sm" @click="openEditChild(c)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                    <AppIconButton label="Delete" variant="danger" size="sm" @click="deleteChild(c.id)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                    <AppIconButton intent="edit" @click="openEditChild(c)" />
+                    <AppIconButton intent="delete" @click="deleteChild(c.id)" />
                   </div>
                 </div>
               </template>
@@ -198,10 +198,10 @@
                     <td class="py-2.5 text-center hidden sm:table-cell capitalize">{{ p.acquisition_mode }}</td>
                     <td class="py-2.5 text-center hidden sm:table-cell capitalize">{{ p.owner }}</td>
                     <td v-if="saln.is_editable" class="py-2.5 text-right">
-                      <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 justify-end">
-                        <button @click="openEditReal(p)" class="text-xs text-indigo-600 hover:underline px-2">Edit</button>
-                        <button @click="deleteReal(p.id)" class="text-xs text-danger-500 hover:underline px-2">Del</button>
-                      </div>
+                      <AppActionCell>
+                        <AppIconButton intent="edit" @click="openEditReal(p)" />
+                        <AppIconButton intent="delete" label="Del" @click="deleteReal(p.id)" />
+                      </AppActionCell>
                     </td>
                   </tr>
                 </tbody>
@@ -240,10 +240,10 @@
                     <td class="py-2.5 text-right tabular-nums font-medium text-slate-800">{{ fmtMoney(p.acquisition_cost) }}</td>
                     <td class="py-2.5 text-center hidden sm:table-cell capitalize">{{ p.owner }}</td>
                     <td v-if="saln.is_editable" class="py-2.5 text-right">
-                      <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 justify-end">
-                        <button @click="openEditPersonal(p)" class="text-xs text-indigo-600 hover:underline px-2">Edit</button>
-                        <button @click="deletePersonal(p.id)" class="text-xs text-danger-500 hover:underline px-2">Del</button>
-                      </div>
+                      <AppActionCell>
+                        <AppIconButton intent="edit" @click="openEditPersonal(p)" />
+                        <AppIconButton intent="delete" label="Del" @click="deletePersonal(p.id)" />
+                      </AppActionCell>
                     </td>
                   </tr>
                 </tbody>
@@ -276,10 +276,10 @@
                     <td class="py-2.5 font-medium text-slate-800">{{ l.creditor_name }}</td>
                     <td class="py-2.5 text-right tabular-nums font-medium text-danger-600">{{ fmtMoney(l.outstanding_balance) }}</td>
                     <td v-if="saln.is_editable" class="py-2.5 text-right">
-                      <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 justify-end">
-                        <button @click="openEditLiability(l)" class="text-xs text-indigo-600 hover:underline px-2">Edit</button>
-                        <button @click="deleteLiability(l.id)" class="text-xs text-danger-500 hover:underline px-2">Del</button>
-                      </div>
+                      <AppActionCell>
+                        <AppIconButton intent="edit" @click="openEditLiability(l)" />
+                        <AppIconButton intent="delete" label="Del" @click="deleteLiability(l.id)" />
+                      </AppActionCell>
                     </td>
                   </tr>
                 </tbody>
@@ -316,10 +316,10 @@
                     <td class="py-2.5 text-right tabular-nums font-medium text-slate-800">{{ fmtMoney(b.present_fair_market_value) }}</td>
                     <td class="py-2.5 text-center hidden sm:table-cell capitalize">{{ b.owner }}</td>
                     <td v-if="saln.is_editable" class="py-2.5 text-right">
-                      <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 justify-end">
-                        <button @click="openEditBusiness(b)" class="text-xs text-indigo-600 hover:underline px-2">Edit</button>
-                        <button @click="deleteBusiness(b.id)" class="text-xs text-danger-500 hover:underline px-2">Del</button>
-                      </div>
+                      <AppActionCell>
+                        <AppIconButton intent="edit" @click="openEditBusiness(b)" />
+                        <AppIconButton intent="delete" label="Del" @click="deleteBusiness(b.id)" />
+                      </AppActionCell>
                     </td>
                   </tr>
                 </tbody>
@@ -349,10 +349,10 @@
                     <td class="py-2.5 text-slate-600 hidden sm:table-cell">{{ r.position }}</td>
                     <td class="py-2.5 text-slate-500 hidden md:table-cell">{{ r.agency_office }}</td>
                     <td v-if="saln.is_editable" class="py-2.5 text-right">
-                      <div class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 justify-end">
-                        <button @click="openEditRelative(r)" class="text-xs text-indigo-600 hover:underline px-2">Edit</button>
-                        <button @click="deleteRelative(r.id)" class="text-xs text-danger-500 hover:underline px-2">Del</button>
-                      </div>
+                      <AppActionCell>
+                        <AppIconButton intent="edit" @click="openEditRelative(r)" />
+                        <AppIconButton intent="delete" label="Del" @click="deleteRelative(r.id)" />
+                      </AppActionCell>
                     </td>
                   </tr>
                 </tbody>
@@ -477,6 +477,7 @@ import BusinessInterestForm from './Partials/BusinessInterestForm.vue'
 import RelativeForm from './Partials/RelativeForm.vue'
 import InfoRow from './Partials/InfoRow.vue'
 import FieldInput from './Partials/FieldInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ saln: Object, canManage: Boolean })
 

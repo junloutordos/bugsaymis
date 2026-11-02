@@ -96,14 +96,10 @@
           <td class="px-4 py-3 text-slate-700">{{ c.category || '—' }}</td>
           <td class="px-4 py-3"><AppBadge :color="statusColor(c.status)">{{ c.status || 'Available' }}</AppBadge></td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="Edit collection" @click="openEdit(c)">
-                <PencilSquareIcon class="h-5 w-5" />
-              </AppIconButton>
-              <AppIconButton label="Delete collection" variant="danger" :disabled="isSubmitting" @click="confirmDelete(c)">
-                <TrashIcon class="h-5 w-5" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit collection" @click="openEdit(c)" />
+              <AppIconButton intent="delete" label="Delete collection" :disabled="isSubmitting" @click="confirmDelete(c)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -119,12 +115,8 @@
                 <AppBadge :color="statusColor(c.status)" class="mt-1">{{ c.status || 'Available' }}</AppBadge>
               </div>
               <div class="flex items-center gap-1">
-                <AppIconButton label="Edit collection" @click="openEdit(c)">
-                  <PencilSquareIcon class="h-5 w-5" />
-                </AppIconButton>
-                <AppIconButton label="Delete collection" variant="danger" :disabled="isSubmitting" @click="confirmDelete(c)">
-                  <TrashIcon class="h-5 w-5" />
-                </AppIconButton>
+                <AppIconButton intent="edit" label="Edit collection" @click="openEdit(c)" />
+                <AppIconButton intent="delete" label="Delete collection" :disabled="isSubmitting" @click="confirmDelete(c)" />
               </div>
             </div>
           </div>
@@ -246,6 +238,7 @@ import axios from 'axios';
 import { PencilSquareIcon, TrashIcon, PlusIcon, MagnifyingGlassIcon, ArrowUpTrayIcon } from '@heroicons/vue/24/outline';
 import { useSubmit } from '@/Composables/useSubmit';
 import { confirmDelete as confirmDeleteDialog } from '@/Composables/useConfirm.js';
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page = usePage();
 const collections = computed(() => page.props.collections || { data: [], current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null });

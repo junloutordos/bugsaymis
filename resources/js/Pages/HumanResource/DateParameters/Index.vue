@@ -43,14 +43,10 @@
           <td class="px-4 py-3 text-sm text-slate-700">{{ p.breakin || '—' }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ p.timeout || '—' }}</td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="Edit date parameter" @click="edit(p)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete date parameter" variant="danger" @click="remove(p)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit date parameter" @click="edit(p)" />
+              <AppIconButton intent="delete" label="Delete date parameter" @click="remove(p)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -62,12 +58,8 @@
                 <p class="text-xs text-slate-400">{{ p.description || '—' }}</p>
               </div>
               <div class="flex items-center gap-1">
-                <AppIconButton label="Edit date parameter" @click="edit(p)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton label="Delete date parameter" variant="danger" @click="remove(p)">
-                  <TrashIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" label="Edit date parameter" @click="edit(p)" />
+                <AppIconButton intent="delete" label="Delete date parameter" @click="remove(p)" />
               </div>
             </div>
             <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -158,6 +150,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const page = usePage()
 const params = computed(() => page.props.params || [])

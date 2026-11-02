@@ -304,9 +304,7 @@ async function completeDisposal(id) {
           <div class="flex flex-wrap gap-2">
             <span v-for="(m,i) in bsrForm.board_members" :key="i" class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs pl-2 pr-1 py-1 rounded-full">
               {{ m }}
-              <AppIconButton label="Remove member" variant="ghost" size="sm" @click="removeMember(i)">
-                <XMarkIcon class="h-3 w-3" />
-              </AppIconButton>
+              <AppIconButton intent="remove" label="Remove member" @click="removeMember(i)" />
             </span>
           </div>
         </div>
@@ -333,9 +331,7 @@ async function completeDisposal(id) {
               </div>
               <div class="col-span-2 flex gap-2 items-center">
                 <input v-model="item.appraised_value" type="number" step="0.01" min="0" placeholder="Appraised Value (₱)" class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <AppIconButton label="Remove item" variant="danger" @click="removeBsrItem(idx)">
-                  <XMarkIcon class="h-4 w-4" />
-                </AppIconButton>
+                <AppIconButton intent="remove" label="Remove item" @click="removeBsrItem(idx)" />
               </div>
             </div>
           </div>

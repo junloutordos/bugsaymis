@@ -16,6 +16,8 @@ import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   employee: Object,
@@ -192,7 +194,13 @@ function badgeColor(status) { return ({ verified: 'green', draft: 'amber', super
                 <td class="px-4 py-4"><p class="text-slate-700">{{ entry.lwop_periods?.length || 0 }} period{{ entry.lwop_periods?.length === 1 ? '' : 's' }}</p><p v-if="entry.separation_date" class="mt-1 text-rose-600">Separated {{ formatDate(entry.separation_date) }} · {{ entry.separation_cause }}</p></td>
                 <td class="px-4 py-4"><div class="space-y-1"><div v-for="evidence in entry.evidence" :key="evidence.id" class="flex items-center gap-1.5"><a :href="route('hr.service-records.evidence.show', evidence.id)" target="_blank" class="max-w-[150px] truncate text-indigo-600 hover:underline">{{ evidence.title }}</a><button v-if="permissions.manage" class="text-rose-500 hover:text-rose-700" @click="removeEvidence(evidence)">×</button></div><button v-if="permissions.manage" class="text-indigo-600 hover:underline" @click="openEvidence(entry)">+ Add evidence</button><span v-else-if="!entry.evidence?.length" class="text-slate-400">No evidence</span></div></td>
                 <td class="px-4 py-4"><AppBadge :color="badgeColor(entry.status)">{{ label(entry.status) }}</AppBadge><p class="mt-1 text-[11px]" :class="entry.credited_as_government_service ? 'text-emerald-600' : 'text-slate-500'">{{ entry.credited_as_government_service ? 'Creditable service' : 'Non-creditable engagement' }}</p></td>
-                <td v-if="permissions.manage" class="px-4 py-4"><div class="flex justify-end gap-1"><button class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" title="Edit" @click="openEdit(entry)"><PencilSquareIcon class="h-4 w-4" /></button><button v-if="permissions.verify && entry.status === 'draft'" class="rounded-lg p-2 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600" title="Verify" @click="verifyEntry(entry)"><CheckBadgeIcon class="h-4 w-4" /></button><button class="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600" title="Supersede" @click="supersedeEntry(entry)"><DocumentCheckIcon class="h-4 w-4" /></button></div></td>
+                <td v-if="permissions.manage" class="px-4 py-4">
+                  <AppActionCell>
+                    <AppIconButton intent="edit" @click="openEdit(entry)" />
+                    <AppIconButton intent="endorse" label="Verify" v-if="permissions.verify && entry.status === 'draft'" @click="verifyEntry(entry)" />
+                    <AppIconButton intent="review" label="Supersede" @click="supersedeEntry(entry)" />
+                  </AppActionCell>
+                </td>
               </tr>
               <tr v-if="visibleEntries.length === 0"><td :colspan="permissions.manage ? 8 : 7" class="px-5 py-14 text-center text-sm text-slate-500">{{ isOwnView ? 'No verified service entries are available yet.' : 'No service entries have been encoded.' }}</td></tr>
             </tbody>

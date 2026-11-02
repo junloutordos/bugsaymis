@@ -6,6 +6,8 @@ import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, PencilIcon, TrashIcon, MagnifyingGlassIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   equipment: Array, labRooms: Array, endUsers: Array, statuses: Array, frequencies: Array, filters: Object,
@@ -96,9 +98,11 @@ async function remove(e) {
             </td>
             <td class="px-4 py-3"><span :class="['rounded-full px-2 py-0.5 text-xs font-medium', statusTone[e.status]]">{{ statusLabels[e.status] }}</span></td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
-              <Link :href="route('science-lab.equipment.show', e.id)" class="mr-1 inline-block rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><EyeIcon class="h-4 w-4" /></Link>
-              <button @click="openEdit(e)" class="mr-1 rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><PencilIcon class="h-4 w-4" /></button>
-              <button @click="remove(e)" class="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><TrashIcon class="h-4 w-4" /></button>
+              <AppActionCell>
+                <AppIconButton intent="view" :href="route('science-lab.equipment.show', e.id)" />
+                <AppIconButton intent="edit" @click="openEdit(e)" />
+                <AppIconButton intent="delete" @click="remove(e)" />
+              </AppActionCell>
             </td>
           </tr>
           <tr v-if="!equipment.length"><td colspan="7" class="px-4 py-10 text-center text-slate-400">No equipment registered.</td></tr>

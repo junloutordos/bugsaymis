@@ -16,6 +16,7 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import StudentSearchInput from '@/Components/StudentSearchInput.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
 import { PlusIcon, PrinterIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ items: Object, filters: Object, staff: Array })
 
@@ -129,13 +130,11 @@ function printPdf(item) { window.open(route('discipline.confiscated.pdf', item.i
           <td class="px-4 py-3 text-slate-500">{{ fmtDateTime(i.confiscated_at) }}</td>
           <td class="px-4 py-3"><AppBadge :color="statusColor(i.status)">{{ i.status }}</AppBadge></td>
           <td class="px-4 py-3 text-right whitespace-nowrap">
-            <div class="flex items-center justify-end gap-1">
-              <AppIconButton label="Print receipt" @click="printPdf(i)">
-                <PrinterIcon class="w-5 h-5" />
-              </AppIconButton>
-              <button v-if="i.status === 'held'" @click="openClaim(i)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium px-2">Claim</button>
-              <button v-if="i.status === 'held'" @click="dispose(i)" class="text-xs text-slate-400 hover:text-danger-600 px-2">Dispose</button>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="print" label="Print receipt" @click="printPdf(i)" />
+              <AppIconButton intent="claim" v-if="i.status === 'held'" @click="openClaim(i)" />
+              <AppIconButton intent="archive" label="Dispose" v-if="i.status === 'held'" @click="dispose(i)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -152,9 +151,7 @@ function printPdf(item) { window.open(route('discipline.confiscated.pdf', item.i
             <div class="flex items-center justify-between text-xs text-slate-500">
               <span>Confiscated {{ fmtDateTime(i.confiscated_at) }}</span>
               <div class="flex items-center gap-2">
-                <AppIconButton label="Print receipt" size="sm" @click="printPdf(i)">
-                  <PrinterIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="print" label="Print receipt" @click="printPdf(i)" />
                 <button v-if="i.status === 'held'" @click="openClaim(i)" class="text-indigo-600 hover:text-indigo-800 font-medium">Claim</button>
                 <button v-if="i.status === 'held'" @click="dispose(i)" class="text-slate-400 hover:text-danger-600">Dispose</button>
               </div>

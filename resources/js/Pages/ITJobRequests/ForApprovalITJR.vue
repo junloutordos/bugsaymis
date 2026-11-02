@@ -17,6 +17,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   requests: Object,
@@ -189,34 +190,11 @@ const closeModal = () => {
             <span :class="[badgeBase, statusBadgeClass(req.status)]">{{ req.status }}</span>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center gap-2 justify-center">
-              <AppButton
-                  v-if="req.status === 'Pending Division Chief Approval'"
-                  @click="approveRequest(req.id)"
-                  variant="success"
-                  size="sm"
-              >
-                  <CheckCircleIcon class="w-4 h-4" />
-                  <span>Approve</span>
-              </AppButton>
-
-              <AppButton
-                  v-if="req.status === 'Pending Division Chief Approval'"
-                  @click="rejectRequest(req.id)"
-                  variant="danger"
-                  size="sm"
-              >
-                  <XCircleIcon class="w-4 h-4" />
-                  <span>Reject</span>
-              </AppButton>
-
-              <AppIconButton
-                  label="View details"
-                  @click="openModal(req)"
-              >
-                  <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="approve" v-if="req.status === 'Pending Division Chief Approval'" @click="approveRequest(req.id)" />
+              <AppIconButton intent="reject" v-if="req.status === 'Pending Division Chief Approval'" @click="rejectRequest(req.id)" />
+              <AppIconButton intent="view" label="View details" @click="openModal(req)" />
+            </AppActionCell>
           </td>
         </tr>
 

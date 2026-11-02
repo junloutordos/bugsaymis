@@ -53,14 +53,10 @@
             </td>
             <td class="px-4 py-3 text-slate-600">{{ r.accomplished_by_user?.name ?? '—' }}</td>
             <td class="px-4 py-3">
-              <div class="flex items-center gap-1.5">
-                <AppIconButton label="Edit" size="sm" @click="openEdit(r)">
-                  <PencilIcon class="h-4 w-4" />
-                </AppIconButton>
-                <AppIconButton label="Print" size="sm" @click="printReport(r)">
-                  <PrinterIcon class="h-4 w-4" />
-                </AppIconButton>
-              </div>
+              <AppActionCell>
+                <AppIconButton intent="edit" @click="openEdit(r)" />
+                <AppIconButton intent="print" @click="printReport(r)" />
+              </AppActionCell>
             </td>
           </tr>
 
@@ -80,12 +76,8 @@
               <div class="flex items-center justify-between pt-1">
                 <span class="text-xs text-slate-400">{{ r.accomplished_by_user?.name ?? '—' }}</span>
                 <div class="flex items-center gap-1.5">
-                  <AppIconButton label="Edit" size="sm" @click="openEdit(r)">
-                    <PencilIcon class="h-4 w-4" />
-                  </AppIconButton>
-                  <AppIconButton label="Print" size="sm" @click="printReport(r)">
-                    <PrinterIcon class="h-4 w-4" />
-                  </AppIconButton>
+                  <AppIconButton intent="edit" @click="openEdit(r)" />
+                  <AppIconButton intent="print" @click="printReport(r)" />
                 </div>
               </div>
             </div>
@@ -224,6 +216,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   reports:     Array,

@@ -51,10 +51,9 @@
           </td>
           <td class="px-5 py-3 text-slate-500 text-xs">{{ fmtDate(rec.submitted_at) }}</td>
           <td class="px-5 py-3 text-right">
-            <AppButton as="link" :href="route('saln.review.show', rec.id)" variant="secondary" size="sm">
-              <EyeIcon class="h-3.5 w-3.5" />
-              Review
-            </AppButton>
+            <AppActionCell>
+              <AppIconButton intent="review" as="link" :href="route('saln.review.show', rec.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -114,6 +113,8 @@ import PaginationControl from '@/Components/PaginationControl.vue'
 import {
   CheckCircleIcon, ClipboardDocumentCheckIcon, EyeIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   records: Object, // paginated

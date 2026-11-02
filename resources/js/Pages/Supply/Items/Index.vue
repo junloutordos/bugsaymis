@@ -18,6 +18,7 @@ import {
   ArrowUpTrayIcon, ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   items: Array,
@@ -317,16 +318,14 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
             ₱{{ item.total_value.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
           </td>
           <td v-if="perms.canManage" class="px-4 py-3">
-            <div class="flex gap-1 justify-end">
-              <AppIconButton label="Edit item" variant="ghost" @click="openEdit(item)">
-                <PencilIcon class="h-4 w-4" />
-              </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="edit" label="Edit item" @click="openEdit(item)" />
               <AppIconButton :label="item.is_active ? 'Deactivate item' : 'Activate item'"
                 :variant="item.is_active ? 'danger' : 'success'" @click="toggleActive(item)">
                 <ArchiveBoxIcon v-if="item.is_active" class="h-4 w-4" />
                 <CheckCircleIcon v-else class="h-4 w-4" />
               </AppIconButton>
-            </div>
+            </AppActionCell>
           </td>
         </tr>
 
@@ -350,9 +349,7 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
               <span class="font-semibold text-success-700">₱{{ item.total_value.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
             </div>
             <div v-if="perms.canManage" class="flex justify-end gap-1 pt-1">
-              <AppIconButton label="Edit item" variant="ghost" @click="openEdit(item)">
-                <PencilIcon class="h-4 w-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" label="Edit item" @click="openEdit(item)" />
               <AppIconButton :label="item.is_active ? 'Deactivate item' : 'Activate item'"
                 :variant="item.is_active ? 'danger' : 'success'" @click="toggleActive(item)">
                 <ArchiveBoxIcon v-if="item.is_active" class="h-4 w-4" />

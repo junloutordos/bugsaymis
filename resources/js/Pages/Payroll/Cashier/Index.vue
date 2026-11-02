@@ -7,6 +7,8 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { PlusIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ periods: Array })
 
@@ -81,10 +83,9 @@ function statusBadgeColor (s) {
             </td>
             <td class="px-5 py-3 text-xs text-slate-500">{{ b.uploader?.name ?? '—' }}</td>
             <td class="px-5 py-3 text-center">
-              <Link :href="route('payroll.cashier.preview', b.id)"
-                    class="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium">
-                <EyeIcon class="w-3.5 h-3.5" /> View
-              </Link>
+              <AppActionCell>
+                <AppIconButton intent="view" :href="route('payroll.cashier.preview', b.id)" />
+              </AppActionCell>
             </td>
           </tr>
 

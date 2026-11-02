@@ -68,9 +68,9 @@
             <AppBadge :color="statusBadge(fl.load_status)" class="capitalize">{{ fl.load_status ?? '—' }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-right">
-            <AppIconButton label="View assignments" variant="success" @click="openDetail(fl)">
-              <EyeIcon class="h-4 w-4" />
-            </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" label="View assignments" @click="openDetail(fl)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -144,8 +144,8 @@
             <div class="flex items-center gap-1 shrink-0">
               <AppIconButton v-if="a.assignment_type === 'teaching'" label="Reassign to another faculty"
                 @click="openReassign(a)"><ArrowsRightLeftIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton label="Edit assignment" @click="openForm(a)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton label="Remove assignment" variant="danger" @click="remove(a)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+              <AppIconButton intent="edit" label="Edit assignment" @click="openForm(a)" />
+              <AppIconButton intent="remove" label="Remove assignment" @click="remove(a)" />
             </div>
           </div>
         </div>
@@ -692,6 +692,7 @@ import {
   AcademicCapIcon, ArchiveBoxIcon, ArrowPathIcon, ArrowsRightLeftIcon, CheckCircleIcon, CheckIcon, ClipboardDocumentListIcon,
   EyeIcon, MagnifyingGlassIcon, PencilIcon, PlusIcon, SparklesIcon, TrashIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   facultyLoads: { type: Array,  default: () => [] },

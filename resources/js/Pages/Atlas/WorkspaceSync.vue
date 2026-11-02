@@ -9,6 +9,8 @@ import AppButton from '@/Components/AppButton.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { ArrowPathIcon, CheckIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { confirmAction } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   proposals: Object,
@@ -121,16 +123,10 @@ function confidenceColor(confidence) {
                 <AppBadge :color="confidenceColor(p.confidence)">{{ p.confidence }}</AppBadge>
               </td>
               <td v-if="canManage()" class="px-4 py-2.5 text-right">
-                <div class="flex justify-end gap-2">
-                  <AppButton variant="success" size="sm" :loading="actingId === p.id" @click="approve(p)">
-                    <CheckIcon class="w-4 h-4" />
-                    Approve
-                  </AppButton>
-                  <AppButton variant="secondary" size="sm" :loading="actingId === p.id" @click="reject(p)">
-                    <XMarkIcon class="w-4 h-4" />
-                    Reject
-                  </AppButton>
-                </div>
+                <AppActionCell>
+                  <AppIconButton intent="approve" :disabled="actingId === p.id" @click="approve(p)" />
+                  <AppIconButton intent="reject" :disabled="actingId === p.id" @click="reject(p)" />
+                </AppActionCell>
               </td>
             </tr>
           </tbody>

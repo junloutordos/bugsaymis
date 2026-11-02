@@ -109,12 +109,8 @@
                 <p v-if="p.remarks" class="text-xs text-slate-400 mt-0.5 truncate max-w-xs">{{ p.remarks }}</p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <AppIconButton label="Edit" @click="openEditPreset(p)">
-                  <PencilSquareIcon class="h-4 w-4" />
-                </AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click="deletePreset(p)">
-                  <TrashIcon class="h-4 w-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" @click="openEditPreset(p)" />
+                <AppIconButton intent="delete" @click="deletePreset(p)" />
               </div>
             </li>
           </ul>

@@ -6,6 +6,8 @@ import AppButton from '@/Components/AppButton.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { formatDate, formatDateTime } from './slipUi'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   closures: { type: Array, required: true },
@@ -75,9 +77,9 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
           <p class="text-xs text-slate-400">{{ formatDateTime(c.closed_at) }}</p>
         </td>
         <td class="px-4 py-3 text-right">
-          <AppButton size="sm" variant="secondary" @click="emit('reopen', c)">
-            <ArrowUturnLeftIcon class="h-4 w-4" /> Reopen
-          </AppButton>
+          <AppActionCell>
+            <AppIconButton intent="restore" label="Reopen" @click="emit('reopen', c)" />
+          </AppActionCell>
         </td>
       </tr>
       <template #empty>

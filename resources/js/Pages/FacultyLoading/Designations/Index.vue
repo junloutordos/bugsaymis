@@ -79,8 +79,8 @@
                   <AppButton size="sm" variant="ghost" @click="openDesigForm(null, cat)">
                     <PlusIcon class="h-3.5 w-3.5" /> Add Designation
                   </AppButton>
-                  <AppIconButton label="Edit category" @click="openCatForm(cat)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                  <AppIconButton label="Delete category" variant="danger" @click="deleteCat(cat)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                  <AppIconButton intent="edit" label="Edit category" @click="openCatForm(cat)" />
+                  <AppIconButton intent="delete" label="Delete category" @click="deleteCat(cat)" />
                 </div>
               </div>
 
@@ -140,31 +140,16 @@
 
                   <!-- Actions -->
                   <td class="px-5 py-3 text-right">
-                    <div class="flex items-center justify-end gap-1">
-                      <a v-if="isAuhDesignation(d)"
-                        :href="route('faculty-loading.academic-units.index')"
-                        class="p-1.5 rounded text-slate-400 hover:text-amber-600 transition-colors"
-                        title="Manage in Academic Units">
-                        <ArrowTopRightOnSquareIcon class="h-4 w-4" />
-                      </a>
-                      <a v-else-if="isSectionDesignation(d)"
-                        :href="route('faculty-loading.sections.index')"
-                        class="p-1.5 rounded text-slate-400 hover:text-amber-600 transition-colors"
-                        title="Manage in Sections">
-                        <ArrowTopRightOnSquareIcon class="h-4 w-4" />
-                      </a>
-                      <a v-else-if="isResearchDesignation(d)"
-                        :href="route('faculty-loading.research-advisories.index')"
-                        class="p-1.5 rounded text-slate-400 hover:text-amber-600 transition-colors"
-                        title="Manage in Research Advisories">
-                        <ArrowTopRightOnSquareIcon class="h-4 w-4" />
-                      </a>
+                    <AppActionCell>
+                      <AppIconButton intent="open" label="Manage in Academic Units" external v-if="isAuhDesignation(d)" :href="route('faculty-loading.academic-units.index')" />
+                      <AppIconButton intent="open" label="Manage in Sections" external v-else-if="isSectionDesignation(d)" :href="route('faculty-loading.sections.index')" />
+                      <AppIconButton intent="open" label="Manage in Research Advisories" external v-else-if="isResearchDesignation(d)" :href="route('faculty-loading.research-advisories.index')" />
                       <AppIconButton v-else :label="atCapacity(d) ? 'At capacity' : 'Assign faculty'" variant="success" :disabled="atCapacity(d)" @click="openAssignModal(d)">
                         <UserPlusIcon class="h-4 w-4" />
                       </AppIconButton>
-                      <AppIconButton label="Edit designation" @click="openDesigForm(d, cat)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                      <AppIconButton label="Delete designation" variant="danger" @click="deleteDesig(d)"><TrashIcon class="h-4 w-4" /></AppIconButton>
-                    </div>
+                      <AppIconButton intent="edit" label="Edit designation" @click="openDesigForm(d, cat)" />
+                      <AppIconButton intent="delete" label="Delete designation" @click="deleteDesig(d)" />
+                    </AppActionCell>
                   </td>
                 </tr>
 
@@ -210,8 +195,8 @@
                       <a v-else-if="isSectionDesignation(d)" :href="route('faculty-loading.sections.index')" class="p-1.5 rounded text-slate-400 hover:text-amber-600" title="Manage in Sections"><ArrowTopRightOnSquareIcon class="h-4 w-4" /></a>
                       <a v-else-if="isResearchDesignation(d)" :href="route('faculty-loading.research-advisories.index')" class="p-1.5 rounded text-slate-400 hover:text-amber-600" title="Manage in Research Advisories"><ArrowTopRightOnSquareIcon class="h-4 w-4" /></a>
                       <AppIconButton v-else :label="atCapacity(d) ? 'At capacity' : 'Assign faculty'" variant="success" :disabled="atCapacity(d)" @click="openAssignModal(d)"><UserPlusIcon class="h-4 w-4" /></AppIconButton>
-                      <AppIconButton label="Edit designation" @click="openDesigForm(d, cat)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                      <AppIconButton label="Delete designation" variant="danger" @click="deleteDesig(d)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                      <AppIconButton intent="edit" label="Edit designation" @click="openDesigForm(d, cat)" />
+                      <AppIconButton intent="delete" label="Delete designation" @click="deleteDesig(d)" />
                     </div>
                   </div>
                 </template>
@@ -436,6 +421,7 @@ import {
   ArrowTopRightOnSquareIcon, CheckCircleIcon, ExclamationCircleIcon, PencilIcon, PlusIcon,
   TagIcon, TrashIcon, UserPlusIcon, XMarkIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   categories:          { type: Array,  default: () => [] },

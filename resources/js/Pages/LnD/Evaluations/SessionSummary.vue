@@ -7,6 +7,8 @@ import AppCard from '@/Components/AppCard.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   session:     { type: Object, required: true },
@@ -295,9 +297,9 @@ const breadcrumb = computed(() => [
               <AppBadge :color="ratingBadgeColor(ev.overall_average)">{{ ratingLabel(ev.overall_average) }}</AppBadge>
             </td>
             <td class="px-4 py-3 text-center">
-              <Link v-if="ev.participant_id"
-                :href="route('lnd.evaluations.show', ev.participant_id)"
-                class="text-xs font-medium text-indigo-600 hover:underline">View</Link>
+              <AppActionCell>
+                <AppIconButton intent="view" v-if="ev.participant_id" :href="route('lnd.evaluations.show', ev.participant_id)" />
+              </AppActionCell>
             </td>
           </tr>
 

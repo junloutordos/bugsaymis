@@ -17,6 +17,7 @@ import { confirmDelete } from '@/Composables/useConfirm.js'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import Swal from 'sweetalert2'
 import { roleBadge, roleLabel, formatDate, initials } from '@/Composables/useCommitteeUi'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   committee: { type: Object, required: true },
@@ -194,14 +195,14 @@ const showHistory = ref(false)
             <AppBadge :color="member.term_status === 'active' ? 'green' : 'slate'">{{ member.term_status }}</AppBadge>
           </td>
           <td v-if="canManageRoster" class="px-3 py-3 text-center">
-            <div v-if="!member.is_head" class="inline-flex items-center gap-1">
+            <AppActionCell>
               <AppIconButton :label="`Edit term for ${member.name}`" @click="openTermModal(member)">
                 <CalendarDaysIcon class="h-4 w-4" />
               </AppIconButton>
               <AppIconButton :label="`Remove ${member.name}`" variant="danger" @click="removeMember(member)">
                 <TrashIcon class="h-4 w-4" />
               </AppIconButton>
-            </div>
+            </AppActionCell>
           </td>
         </tr>
 

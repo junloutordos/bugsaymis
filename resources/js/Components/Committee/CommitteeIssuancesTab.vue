@@ -17,6 +17,7 @@ import {
   PlusIcon, PencilIcon, TrashIcon, EyeIcon, PencilSquareIcon, DocumentTextIcon,
   LockClosedIcon, FingerPrintIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   committee:      { type: Object, required: true },
@@ -330,20 +331,13 @@ async function deleteType(t) {
               </td>
               <td class="px-3 py-3">
                 <div class="flex items-center justify-end gap-1">
-                  <AppIconButton label="View" @click="router.visit(route('issuances.show', i.id))">
-                    <EyeIcon class="h-4 w-4" />
-                  </AppIconButton>
+                  <AppIconButton intent="view" @click="router.visit(route('issuances.show', i.id))" />
                   <template v-if="i.status === 'draft'">
-                    <AppIconButton v-if="canDraft && !revoked" label="Edit"
-                      @click="router.visit(route('pm-committees.issuances.edit', [committee.id, i.id]))">
-                      <PencilSquareIcon class="h-4 w-4" />
-                    </AppIconButton>
+                    <AppIconButton intent="edit" v-if="canDraft && !revoked" @click="router.visit(route('pm-committees.issuances.edit', [committee.id, i.id]))" />
                     <AppButton v-if="canSign && !revoked" size="sm" @click="startSign(i)">
                       <FingerPrintIcon class="h-4 w-4" /> {{ signLabel(i) }}
                     </AppButton>
-                    <AppIconButton v-if="canDraft && !revoked" label="Delete draft" variant="danger" @click="deleteDraft(i)">
-                      <TrashIcon class="h-4 w-4" />
-                    </AppIconButton>
+                    <AppIconButton intent="delete" v-if="canDraft && !revoked" label="Delete draft" @click="deleteDraft(i)" />
                   </template>
                 </div>
               </td>
@@ -395,13 +389,13 @@ async function deleteType(t) {
                 <AppBadge :key="String(t.is_active)" :color="t.is_active ? 'green' : 'slate'">{{ t.is_active ? 'Active' : 'Inactive' }}</AppBadge>
               </td>
               <td v-if="canManageTypes" class="px-3 py-2.5">
-                <div v-if="t.owned" class="flex items-center justify-end gap-1">
-                  <AppIconButton label="Edit type" @click="openEditType(t)"><PencilIcon class="h-4 w-4" /></AppIconButton>
+                <AppActionCell>
+                  <AppIconButton intent="edit" label="Edit type" @click="openEditType(t)" />
                   <AppIconButton :label="t.in_use ? 'In use — cannot delete' : 'Delete type'" variant="danger"
                     :disabled="t.in_use" @click="deleteType(t)">
                     <TrashIcon class="h-4 w-4" />
                   </AppIconButton>
-                </div>
+                </AppActionCell>
               </td>
             </tr>
           </tbody>

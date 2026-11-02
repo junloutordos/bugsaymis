@@ -14,6 +14,8 @@ import {
   PlusIcon, TrashIcon, PencilSquareIcon, ChatBubbleLeftRightIcon,
   Squares2X2Icon, TableCellsIcon, CalendarDaysIcon, UserCircleIcon, CheckCircleIcon,
 } from "@heroicons/vue/24/outline"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   committee:        { type: Object, required: true }, // may include sub_committees
@@ -338,8 +340,10 @@ const submitAccomplishment = () => {
                       </button>
                     </td>
                     <td class="px-3 py-2.5 whitespace-nowrap text-right">
-                      <button v-if="canManageBoard" type="button" class="text-slate-400 hover:text-indigo-600 mr-2" @click="openEdit(t)"><PencilSquareIcon class="w-4 h-4" /></button>
-                      <button v-if="canManageBoard" type="button" class="text-slate-400 hover:text-red-600" @click="deleteTask(t)"><TrashIcon class="w-4 h-4" /></button>
+                      <AppActionCell>
+                        <AppIconButton intent="edit" v-if="canManageBoard" @click="openEdit(t)" />
+                        <AppIconButton intent="delete" v-if="canManageBoard" @click="deleteTask(t)" />
+                      </AppActionCell>
                     </td>
                   </tr>
                   <!-- inline add row -->

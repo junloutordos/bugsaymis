@@ -11,6 +11,8 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { ChevronRightIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   idps: { type: Array,  default: () => [] },
@@ -156,10 +158,10 @@ const others  = props.idps.filter(i => i.approval_status !== 'submitted')
             <AppBadge :color="statusBadgeColor(idp.status)"><span class="capitalize">{{ idp.status }}</span></AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center justify-center gap-1">
-              <AppButton as="a" size="sm" variant="ghost" :href="route('lnd.idp.show', idp.id)">View</AppButton>
-              <AppButton v-if="idp.approval_status === 'submitted'" size="sm" variant="ghost" @click="openApprove(idp)">Approve</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" as="a" :href="route('lnd.idp.show', idp.id)" />
+              <AppIconButton intent="approve" v-if="idp.approval_status === 'submitted'" @click="openApprove(idp)" />
+            </AppActionCell>
           </td>
         </tr>
 

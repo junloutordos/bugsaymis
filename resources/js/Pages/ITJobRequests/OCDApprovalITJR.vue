@@ -17,6 +17,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 // Props
 const props = defineProps({
@@ -195,36 +196,11 @@ const rejectRequest = async (id) => {
             <span :class="[badgeBase, statusBadgeClass(req.status)]">{{ req.status }}</span>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center gap-2 justify-center">
-              <AppButton
-                  v-if="req.status === 'Pending OCD Approval'"
-                  @click="approveRequest(req.id)"
-                  :disabled="isSubmitting"
-                  variant="success"
-                  size="sm"
-              >
-                  <CheckCircleIcon class="w-4 h-4" />
-                  <span>Approve</span>
-              </AppButton>
-
-              <AppButton
-                  v-if="req.status === 'Pending OCD Approval'"
-                  @click="rejectRequest(req.id)"
-                  :disabled="isSubmitting"
-                  variant="danger"
-                  size="sm"
-              >
-                  <XCircleIcon class="w-4 h-4" />
-                  <span>Reject</span>
-              </AppButton>
-
-              <AppIconButton
-                  label="View details"
-                  @click="openModal(req)"
-              >
-                  <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="approve" v-if="req.status === 'Pending OCD Approval'" @click="approveRequest(req.id)" :disabled="isSubmitting" />
+              <AppIconButton intent="reject" v-if="req.status === 'Pending OCD Approval'" @click="rejectRequest(req.id)" :disabled="isSubmitting" />
+              <AppIconButton intent="view" label="View details" @click="openModal(req)" />
+            </AppActionCell>
           </td>
         </tr>
 

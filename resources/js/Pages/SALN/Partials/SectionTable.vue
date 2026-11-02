@@ -51,18 +51,10 @@
                 </slot>
               </td>
               <td v-if="canAdd" class="px-4 py-3 text-right">
-                <div class="inline-flex gap-1">
-                  <button type="button" @click="$emit('edit', item)"
-                    class="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                    title="Edit">
-                    <PencilIcon class="h-4 w-4" />
-                  </button>
-                  <button type="button" @click="$emit('delete', item)"
-                    class="p-1 rounded text-slate-400 hover:text-danger-600 hover:bg-danger-50 transition-colors"
-                    title="Delete">
-                    <TrashIcon class="h-4 w-4" />
-                  </button>
-                </div>
+                <AppActionCell>
+                  <AppIconButton intent="edit" @click="$emit('edit', item)" />
+                  <AppIconButton intent="delete" @click="$emit('delete', item)" />
+                </AppActionCell>
               </td>
             </tr>
           </tbody>
@@ -81,6 +73,8 @@
 
 <script setup>
 import { PlusIcon, PencilIcon, TrashIcon, FolderOpenIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 defineProps({
   title: String,

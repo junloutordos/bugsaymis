@@ -420,7 +420,7 @@ function addDiscussion(moduleId) {
                       <EyeIcon v-if="!module.is_published" class="h-4 w-4" />
                       <EyeSlashIcon v-else class="h-4 w-4" />
                     </AppIconButton>
-                    <AppIconButton label="Delete module" variant="danger" @click="deleteModule(module.id)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                    <AppIconButton intent="delete" label="Delete module" @click="deleteModule(module.id)" />
                   </div>
                 </div>
               </template>
@@ -469,7 +469,7 @@ function addDiscussion(moduleId) {
                             <MathContent :html="sanitizeHtml(q.prompt)" class="prose prose-sm max-w-none" />
                             <p class="text-xs text-slate-400">{{ q.question_type }} — {{ q.points }} pts</p>
                           </div>
-                          <AppIconButton v-if="!item.quiz.is_locked" label="Delete question" variant="danger" size="sm" @click="deleteQuizQuestion(q.id)"><TrashIcon class="h-3.5 w-3.5" /></AppIconButton>
+                          <AppIconButton intent="delete" v-if="!item.quiz.is_locked" label="Delete question" @click="deleteQuizQuestion(q.id)" />
                         </div>
 
                         <AppCard class="space-y-2">
@@ -490,14 +490,14 @@ function addDiscussion(moduleId) {
                             <div v-for="(o, oIndex) in newQuestionForm(item.quiz.id).options" :key="oIndex" class="flex items-center gap-2">
                               <AppInput v-model="o.option_text" placeholder="Option text" class="flex-1" />
                               <label class="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" v-model="o.is_correct" /> Correct</label>
-                              <AppIconButton label="Remove option" variant="danger" size="sm" @click="removeNewQuestionOption(item.quiz.id, oIndex)"><TrashIcon class="h-3.5 w-3.5" /></AppIconButton>
+                              <AppIconButton intent="remove" label="Remove option" @click="removeNewQuestionOption(item.quiz.id, oIndex)" />
                             </div>
                             <button type="button" class="text-xs text-indigo-600 underline" @click="addNewQuestionOption(item.quiz.id)">+ Add option</button>
                           </div>
                           <div v-else-if="newQuestionForm(item.quiz.id).question_type === 'short_answer'" class="space-y-1">
                             <div v-for="(a, aIndex) in newQuestionForm(item.quiz.id).accepted_answers" :key="aIndex" class="flex items-center gap-2">
                               <AppInput v-model="newQuestionForm(item.quiz.id).accepted_answers[aIndex]" placeholder="Accepted answer" class="flex-1" />
-                              <AppIconButton label="Remove accepted answer" variant="danger" size="sm" @click="removeNewAcceptedAnswer(item.quiz.id, aIndex)"><TrashIcon class="h-3.5 w-3.5" /></AppIconButton>
+                              <AppIconButton intent="remove" label="Remove accepted answer" @click="removeNewAcceptedAnswer(item.quiz.id, aIndex)" />
                             </div>
                             <button type="button" class="text-xs text-indigo-600 underline" @click="addNewAcceptedAnswer(item.quiz.id)">+ Add accepted answer</button>
                           </div>
@@ -525,7 +525,7 @@ function addDiscussion(moduleId) {
                       <EyeIcon v-if="!item.is_published" class="h-3.5 w-3.5" />
                       <EyeSlashIcon v-else class="h-3.5 w-3.5" />
                     </AppIconButton>
-                    <AppIconButton label="Delete item" variant="danger" size="sm" @click="deleteItem(item.id)"><TrashIcon class="h-3.5 w-3.5" /></AppIconButton>
+                    <AppIconButton intent="delete" label="Delete item" @click="deleteItem(item.id)" />
                   </div>
                 </div>
 
@@ -565,7 +565,7 @@ function addDiscussion(moduleId) {
                       <div v-for="(criterion, i) in assignmentForm(module.id).rubric_criteria" :key="i" class="flex items-center gap-2">
                         <AppInput v-model="criterion.description" placeholder="Criterion" class="flex-1" />
                         <AppInput v-model="criterion.max_points" type="number" min="0" placeholder="Points" class="w-24" />
-                        <AppIconButton label="Remove criterion" variant="danger" @click="removeRubricCriterion(module.id, i)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                        <AppIconButton intent="remove" label="Remove criterion" @click="removeRubricCriterion(module.id, i)" />
                       </div>
                     </div>
 
@@ -626,7 +626,7 @@ function addDiscussion(moduleId) {
                           <option value="medium">Medium</option>
                           <option value="hard">Hard</option>
                         </AppSelect>
-                        <AppIconButton label="Remove question" variant="danger" @click="removeQuizQuestion(module.id, qIndex)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                        <AppIconButton intent="remove" label="Remove question" @click="removeQuizQuestion(module.id, qIndex)" />
                       </div>
                       <AppTextarea v-model="q.prompt" placeholder="Question prompt (supports $LaTeX$)" :rows="2" />
                       <MathContent v-if="q.prompt" :html="sanitizeHtml(q.prompt)" class="prose prose-sm max-w-none border-l-2 border-slate-200 pl-2" />
@@ -640,7 +640,7 @@ function addDiscussion(moduleId) {
                         <div v-for="(o, oIndex) in q.options" :key="oIndex" class="flex items-center gap-2">
                           <AppInput v-model="o.option_text" placeholder="Option text" class="flex-1" />
                           <label class="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" v-model="o.is_correct" /> Correct</label>
-                          <AppIconButton label="Remove option" variant="danger" size="sm" @click="removeQuizQuestionOption(module.id, qIndex, oIndex)"><TrashIcon class="h-3.5 w-3.5" /></AppIconButton>
+                          <AppIconButton intent="remove" label="Remove option" @click="removeQuizQuestionOption(module.id, qIndex, oIndex)" />
                         </div>
                         <button type="button" class="text-xs text-indigo-600 underline" @click="addQuizQuestionOption(module.id, qIndex)">+ Add option</button>
                       </div>
@@ -648,7 +648,7 @@ function addDiscussion(moduleId) {
                       <div v-else-if="q.question_type === 'short_answer'" class="space-y-1">
                         <div v-for="(a, aIndex) in q.accepted_answers" :key="aIndex" class="flex items-center gap-2">
                           <AppInput v-model="q.accepted_answers[aIndex]" placeholder="Accepted answer" class="flex-1" />
-                          <AppIconButton label="Remove accepted answer" variant="danger" size="sm" @click="removeAcceptedAnswer(module.id, qIndex, aIndex)"><TrashIcon class="h-3.5 w-3.5" /></AppIconButton>
+                          <AppIconButton intent="remove" label="Remove accepted answer" @click="removeAcceptedAnswer(module.id, qIndex, aIndex)" />
                         </div>
                         <button type="button" class="text-xs text-indigo-600 underline" @click="addAcceptedAnswer(module.id, qIndex)">+ Add accepted answer</button>
                       </div>
@@ -703,7 +703,7 @@ function addDiscussion(moduleId) {
                   <p class="text-sm font-medium text-slate-800">{{ announcement.title }}</p>
                   <p class="text-xs text-slate-500">{{ announcement.posted_by }} — {{ new Date(announcement.posted_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) }}</p>
                 </div>
-                <AppIconButton v-if="course.can_edit" label="Delete announcement" variant="danger" @click="deleteAnnouncement(announcement.id)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                <AppIconButton intent="delete" v-if="course.can_edit" label="Delete announcement" @click="deleteAnnouncement(announcement.id)" />
               </div>
               <p class="mt-2 whitespace-pre-line text-sm text-slate-600">{{ announcement.body }}</p>
             </AppCard>

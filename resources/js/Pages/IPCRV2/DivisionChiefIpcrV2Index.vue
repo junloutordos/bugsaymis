@@ -5,6 +5,8 @@ import AppPageHeader from "@/Components/AppPageHeader.vue"
 import AppCard from "@/Components/AppCard.vue"
 import AppButton from "@/Components/AppButton.vue"
 import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 defineProps({ records: Array })
 </script>
@@ -29,7 +31,9 @@ defineProps({ records: Array })
             <td class="px-4 py-3 text-sm">{{ record.period?.label }}</td>
             <td class="px-4 py-3"><span class="text-xs px-2 py-1 rounded-full" :class="ipcrStatusClass(record.status)">{{ record.status }}</span></td>
             <td class="px-4 py-3 text-right">
-              <AppButton variant="secondary" @click="router.get(route('division-chief-ipcr-v2.show', record.id))">Review</AppButton>
+              <AppActionCell>
+                <AppIconButton intent="review" @click="router.get(route('division-chief-ipcr-v2.show', record.id))" />
+              </AppActionCell>
             </td>
           </tr>
           <tr v-if="!records.length">

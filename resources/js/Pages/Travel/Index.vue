@@ -15,6 +15,8 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { PlusIcon, EyeIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   travels: Object,
@@ -129,9 +131,9 @@ const typeLabel = (type) => type === 'campus_initiated' ? 'Campus Initiated' : '
             <AppBadge :color="statusBadgeColor(travel.status)">{{ travel.status_label }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-right">
-            <Link :href="route('travel.show', travel.id)" class="inline-flex rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600" title="View">
-              <EyeIcon class="h-4 w-4" />
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('travel.show', travel.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

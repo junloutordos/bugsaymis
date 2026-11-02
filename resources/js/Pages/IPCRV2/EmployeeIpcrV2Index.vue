@@ -16,6 +16,7 @@ import { EyeIcon, TrashIcon, PlusIcon } from "@heroicons/vue/24/outline"
 import { useSubmit } from "@/Composables/useSubmit"
 import Swal from "sweetalert2"
 import { confirmAction } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   records: Array,
@@ -134,14 +135,10 @@ function destroyRecord(record) {
           </td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ record.final_numeric_rating ?? "—" }}</td>
           <td class="px-4 py-3">
-            <div class="flex items-center justify-center gap-1">
-              <AppIconButton label="View" @click="viewRecord(record)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="DELETABLE_STATUSES.includes(record.status)" label="Delete" variant="danger" @click="destroyRecord(record)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="viewRecord(record)" />
+              <AppIconButton intent="delete" v-if="DELETABLE_STATUSES.includes(record.status)" @click="destroyRecord(record)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -158,12 +155,8 @@ function destroyRecord(record) {
               </div>
             </div>
             <div class="flex items-center gap-1 pt-1">
-              <AppIconButton label="View" @click="viewRecord(record)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton v-if="DELETABLE_STATUSES.includes(record.status)" label="Delete" variant="danger" @click="destroyRecord(record)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" @click="viewRecord(record)" />
+              <AppIconButton intent="delete" v-if="DELETABLE_STATUSES.includes(record.status)" @click="destroyRecord(record)" />
             </div>
           </div>
         </template>

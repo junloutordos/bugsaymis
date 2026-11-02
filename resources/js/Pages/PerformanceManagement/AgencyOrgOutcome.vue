@@ -12,6 +12,7 @@ import PaginationControl from "@/Components/PaginationControl.vue";
 import { EyeIcon, PencilSquareIcon, TrashIcon, PlusIcon, XMarkIcon, ChevronRightIcon, ChevronDownIcon } from "@heroicons/vue/24/outline";
 import FiscalYearFilter from "@/Components/FiscalYearFilter.vue";
 import { useOutcomes } from "@/Composables/useOutcomes.js";
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   outcomes: Array,
@@ -112,26 +113,14 @@ function outcomeTypeColor(type) {
             </td>
             <td class="px-4 py-3 text-sm text-slate-700">{{ new Date(outcome.created_at).toLocaleDateString() }}</td>
             <td class="px-4 py-3 text-center">
-              <div class="flex justify-center gap-1 items-center">
+              <AppActionCell>
                 <AppIconButton label="Add Sub-Outcome" @click="openModal('create', null, outcome)">
                   <PlusIcon class="w-4 h-4" />
                 </AppIconButton>
-                <AppIconButton label="View" @click="openModal('view', outcome)">
-                  <EyeIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton label="Edit" variant="warning" @click="openModal('edit', outcome)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton
-                  label="Delete"
-                  variant="danger"
-                  :disabled="outcome.children?.length > 0"
-                  :title="outcome.children?.length ? 'Delete its sub-outcomes first' : 'Delete'"
-                  @click="deleteOutcome(outcome)"
-                >
-                  <TrashIcon class="w-4 h-4" />
-                </AppIconButton>
-              </div>
+                <AppIconButton intent="view" @click="openModal('view', outcome)" />
+                <AppIconButton intent="edit" @click="openModal('edit', outcome)" />
+                <AppIconButton intent="delete" :disabled="outcome.children?.length > 0" :title="outcome.children?.length ? 'Delete its sub-outcomes first' : 'Delete'" @click="deleteOutcome(outcome)" />
+              </AppActionCell>
             </td>
           </tr>
 
@@ -146,17 +135,11 @@ function outcomeTypeColor(type) {
               </td>
               <td class="px-4 py-3 text-sm text-slate-700">{{ new Date(child.created_at).toLocaleDateString() }}</td>
               <td class="px-4 py-3 text-center">
-                <div class="flex justify-center gap-1 items-center">
-                  <AppIconButton label="View" @click="openModal('view', child)">
-                    <EyeIcon class="w-4 h-4" />
-                  </AppIconButton>
-                  <AppIconButton label="Edit" variant="warning" @click="openModal('edit', child)">
-                    <PencilSquareIcon class="w-4 h-4" />
-                  </AppIconButton>
-                  <AppIconButton label="Delete" variant="danger" @click="deleteOutcome(child)">
-                    <TrashIcon class="w-4 h-4" />
-                  </AppIconButton>
-                </div>
+                <AppActionCell>
+                  <AppIconButton intent="view" @click="openModal('view', child)" />
+                  <AppIconButton intent="edit" @click="openModal('edit', child)" />
+                  <AppIconButton intent="delete" @click="deleteOutcome(child)" />
+                </AppActionCell>
               </td>
             </tr>
           </template>
@@ -178,30 +161,15 @@ function outcomeTypeColor(type) {
               <AppIconButton label="Add Sub-Outcome" @click="openModal('create', null, outcome)">
                 <PlusIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="View" @click="openModal('view', outcome)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Edit" variant="warning" @click="openModal('edit', outcome)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton
-                label="Delete"
-                variant="danger"
-                :disabled="outcome.children?.length > 0"
-                @click="deleteOutcome(outcome)"
-              >
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" @click="openModal('view', outcome)" />
+              <AppIconButton intent="edit" @click="openModal('edit', outcome)" />
+              <AppIconButton intent="delete" :disabled="outcome.children?.length > 0" @click="deleteOutcome(outcome)" />
             </div>
             <div v-for="child in outcome.children" :key="child.id" class="pl-4 pt-2 border-t border-slate-100 flex items-center justify-between">
               <p class="text-xs text-slate-600">{{ child.sub_outcome }}</p>
               <div class="flex items-center gap-1">
-                <AppIconButton label="Edit" variant="warning" @click="openModal('edit', child)">
-                  <PencilSquareIcon class="w-4 h-4" />
-                </AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click="deleteOutcome(child)">
-                  <TrashIcon class="w-4 h-4" />
-                </AppIconButton>
+                <AppIconButton intent="edit" @click="openModal('edit', child)" />
+                <AppIconButton intent="delete" @click="deleteOutcome(child)" />
               </div>
             </div>
           </div>

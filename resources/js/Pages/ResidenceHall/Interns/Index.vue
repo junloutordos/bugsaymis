@@ -12,6 +12,8 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   interns: Array,
@@ -175,8 +177,9 @@ const hallColor = (h) => h === 'BRH' ? 'indigo' : 'purple'
             <AppBadge :color="statusColor(intern.status)" class="capitalize">{{ intern.status.replace('_', ' ') }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <Link :href="route('rh.interns.show', intern.id)"
-                  class="text-xs text-indigo-600 hover:underline font-medium">View</Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('rh.interns.show', intern.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

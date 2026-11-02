@@ -80,12 +80,8 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
         <td class="px-4 py-3 text-right">
           <div class="flex items-center justify-end gap-1.5">
             <AppButton v-if="slip.can_sign" size="sm" @click="emit('sign', slip)">Sign</AppButton>
-            <AppIconButton label="Print" @click="emit('print', slip)">
-              <PrinterIcon class="h-4 w-4" />
-            </AppIconButton>
-            <AppIconButton v-if="slip.document_url" label="View document" @click="emit('document', slip)">
-              <PaperClipIcon class="h-4 w-4" />
-            </AppIconButton>
+            <AppIconButton intent="print" @click="emit('print', slip)" />
+            <AppIconButton intent="view" v-if="slip.document_url" label="View document" @click="emit('document', slip)" />
           </div>
         </td>
       </tr>

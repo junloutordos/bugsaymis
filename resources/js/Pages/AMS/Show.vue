@@ -38,6 +38,7 @@ import {
   ArrowsRightLeftIcon,
   XCircleIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   activity:                  Object,
@@ -1095,9 +1096,7 @@ async function removeCoPro(cp) {
                        target="_blank" class="text-indigo-500 hover:text-indigo-700 p-1 rounded hover:bg-indigo-50" title="Download certificate">
                       <DocumentArrowDownIcon class="w-4 h-4" />
                     </a>
-                    <AppIconButton label="Remove participant" variant="danger" size="sm" @click="removeParticipant(p)">
-                      <XMarkIcon class="w-4 h-4" />
-                    </AppIconButton>
+                    <AppIconButton intent="remove" label="Remove participant" @click="removeParticipant(p)" />
                   </div>
                 </td>
               </tr>
@@ -1190,9 +1189,7 @@ async function removeCoPro(cp) {
                        target="_blank" class="text-indigo-500 hover:text-indigo-700 p-1 rounded hover:bg-indigo-50" title="Download certificate">
                       <DocumentArrowDownIcon class="w-4 h-4" />
                     </a>
-                    <AppIconButton label="Remove participant" variant="danger" size="sm" @click="removeParticipant(p)">
-                      <XMarkIcon class="w-4 h-4" />
-                    </AppIconButton>
+                    <AppIconButton intent="remove" label="Remove participant" @click="removeParticipant(p)" />
                   </div>
                 </td>
               </tr>
@@ -1255,9 +1252,9 @@ async function removeCoPro(cp) {
                   <td class="px-3 py-3 text-center text-slate-400 text-xs">—</td>
                   <td class="px-3 py-3 text-center text-slate-400 text-xs">—</td>
                   <td v-if="canManage" class="px-4 py-3 text-right">
-                    <AppIconButton label="Remove participant" variant="danger" size="sm" @click.stop="removeParticipant(p)">
-                      <XMarkIcon class="w-4 h-4" />
-                    </AppIconButton>
+                    <AppActionCell>
+                      <AppIconButton intent="remove" label="Remove participant" @click.stop="removeParticipant(p)" />
+                    </AppActionCell>
                   </td>
                 </tr>
                 <!-- Inline student roster -->
@@ -1403,9 +1400,7 @@ async function removeCoPro(cp) {
           <div v-for="cp in activity.co_proponents" :key="cp.id" class="flex items-center gap-3 px-4 py-3">
             <UserIcon class="w-4 h-4 text-slate-400 shrink-0" />
             <span class="flex-1 text-sm text-slate-700">{{ cp.name }}</span>
-            <AppIconButton v-if="canManage" label="Remove co-proponent" variant="danger" size="sm" @click="removeCoPro(cp)">
-              <XMarkIcon class="w-4 h-4" />
-            </AppIconButton>
+            <AppIconButton intent="remove" v-if="canManage" label="Remove co-proponent" @click="removeCoPro(cp)" />
           </div>
         </div>
       </div>

@@ -20,6 +20,7 @@ import Swal from "sweetalert2"
 import axios from "axios"
 import { useSubmit } from "@/Composables/useSubmit"
 import { confirmDelete } from "@/Composables/useConfirm.js"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   accomplishments: Array,
@@ -527,14 +528,10 @@ const monthLabel = computed(() => {
             </button>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex justify-center gap-1">
-              <AppIconButton label="Edit" :disabled="isSubmitting" @click="openEdit(acc)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" :disabled="isSubmitting" @click="deleteAccomplishment(acc.id)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" :disabled="isSubmitting" @click="openEdit(acc)" />
+              <AppIconButton intent="delete" :disabled="isSubmitting" @click="deleteAccomplishment(acc.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -548,8 +545,8 @@ const monthLabel = computed(() => {
                 <p class="text-sm text-slate-700 whitespace-pre-wrap break-words mt-0.5">{{ acc.description }}</p>
               </div>
               <div class="flex gap-1 shrink-0">
-                <AppIconButton label="Edit" :disabled="isSubmitting" @click="openEdit(acc)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                <AppIconButton label="Delete" variant="danger" :disabled="isSubmitting" @click="deleteAccomplishment(acc.id)"><TrashIcon class="w-4 h-4" /></AppIconButton>
+                <AppIconButton intent="edit" :disabled="isSubmitting" @click="openEdit(acc)" />
+                <AppIconButton intent="delete" :disabled="isSubmitting" @click="deleteAccomplishment(acc.id)" />
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">

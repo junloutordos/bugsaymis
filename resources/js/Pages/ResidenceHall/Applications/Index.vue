@@ -12,6 +12,8 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { MagnifyingGlassIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   applications: Array,
@@ -204,8 +206,9 @@ function submitNew() {
             <AppBadge :color="statusColor(app.status)" class="capitalize">{{ app.status }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <Link :href="route('rh.applications.show', app.id)"
-                  class="text-xs text-indigo-600 hover:underline font-medium">Review</Link>
+            <AppActionCell>
+              <AppIconButton intent="review" :href="route('rh.applications.show', app.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

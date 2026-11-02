@@ -135,9 +135,9 @@
               </AppBadge>
             </td>
             <td class="px-4 py-3 text-right">
-              <AppIconButton v-if="s.is_assigned && s.assignment_id" label="Remove assignment" variant="danger" @click="removeAssignment(s)">
-                <TrashIcon class="h-4 w-4" />
-              </AppIconButton>
+              <AppActionCell>
+                <AppIconButton intent="remove" v-if="s.is_assigned && s.assignment_id" label="Remove assignment" @click="removeAssignment(s)" />
+              </AppActionCell>
             </td>
           </tr>
 
@@ -238,6 +238,7 @@ import {
   TrashIcon,
   UsersIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   section:    { type: Object, default: () => ({}) },

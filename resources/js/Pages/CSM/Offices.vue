@@ -11,6 +11,7 @@ import AppTable from "@/Components/AppTable.vue";
 import AppModal from "@/Components/AppModal.vue";
 import EmptyState from "@/Components/EmptyState.vue";
 import { QrCodeIcon } from '@heroicons/vue/24/outline';
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({ offices: Array });
 const officesList = ref(props.offices || []);
@@ -121,9 +122,9 @@ const downloadQrPdf = () => {
             </span>
           </td>
           <td class="px-4 py-3">
-            <AppIconButton label="View QR" @click.prevent="openQrModal(o)">
-              <QrCodeIcon class="w-4 h-4" />
-            </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" label="View QR" @click.prevent="openQrModal(o)" />
+            </AppActionCell>
           </td>
         </tr>
 

@@ -9,6 +9,8 @@ import AppButton from '@/Components/AppButton.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   credits:    Object,
@@ -181,10 +183,9 @@ const balanceColor = (bal) => {
               </div>
             </td>
             <td class="px-4 py-3 text-right">
-              <Link :href="route('hr.leave-credits.ledger', row.user_id)"
-                    class="text-xs text-indigo-600 hover:text-indigo-800 font-medium whitespace-nowrap">
-                Ledger →
-              </Link>
+              <AppActionCell>
+                <AppIconButton intent="ledger" :href="route('hr.leave-credits.ledger', row.user_id)" />
+              </AppActionCell>
             </td>
           </tr>
 

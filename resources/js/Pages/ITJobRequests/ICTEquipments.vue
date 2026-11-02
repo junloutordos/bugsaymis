@@ -47,6 +47,7 @@ import EmptyState from "@/Components/EmptyState.vue"
 import PaginationControl from "@/Components/PaginationControl.vue"
 import SecurityPanel from "./SecurityPanel.vue"
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const { showError } = useErrorHandler()
 
@@ -722,29 +723,23 @@ const showAllChecked    = computed({
                 </div>
               </td>
               <td class="px-4 py-3 text-center">
-                <div class="flex justify-center gap-1 items-center">
-                  <AppIconButton label="View" variant="ghost" @click="viewEquipment(eq)">
-                    <EyeIcon class="w-4 h-4"/>
-                  </AppIconButton>
+                <AppActionCell>
+                  <AppIconButton intent="view" @click="viewEquipment(eq)" />
                   <AppIconButton v-if="eq.agent_device" label="Agent Specs" variant="ghost" @click="openSpecs(eq)">
                     <ChartBarIcon class="w-4 h-4"/>
                   </AppIconButton>
                   <AppIconButton v-if="eq.status === 'Pending Setup'" label="Merge Into…" variant="ghost" @click="openMergeModal(eq)">
                     <ArrowsRightLeftIcon class="w-4 h-4"/>
                   </AppIconButton>
-                  <AppIconButton label="Edit" variant="ghost" @click="openModal('edit', eq)">
-                    <PencilSquareIcon class="w-4 h-4"/>
-                  </AppIconButton>
+                  <AppIconButton intent="edit" @click="openModal('edit', eq)" />
                   <AppIconButton label="Add PMS History" variant="ghost" @click="openAddPmsHistory(eq)">
                     <PlusIcon class="w-4 h-4"/>
                   </AppIconButton>
                   <AppIconButton label="PMS History" variant="ghost" @click="openPmsHistory(eq)">
                     <ClockIcon class="w-4 h-4" />
                   </AppIconButton>
-                  <AppIconButton label="Delete" variant="danger" @click="destroyEquipment(eq)">
-                    <TrashIcon class="w-4 h-4"/>
-                  </AppIconButton>
-                </div>
+                  <AppIconButton intent="delete" @click="destroyEquipment(eq)" />
+                </AppActionCell>
               </td>
             </tr>
 
@@ -774,27 +769,21 @@ const showAllChecked    = computed({
                   </button>
                 </div>
                 <div class="flex justify-end gap-1 pt-1">
-                  <AppIconButton label="View" variant="ghost" @click="viewEquipment(eq)">
-                    <EyeIcon class="w-4 h-4"/>
-                  </AppIconButton>
+                  <AppIconButton intent="view" @click="viewEquipment(eq)" />
                   <AppIconButton v-if="eq.agent_device" label="Agent Specs" variant="ghost" @click="openSpecs(eq)">
                     <ChartBarIcon class="w-4 h-4"/>
                   </AppIconButton>
                   <AppIconButton v-if="eq.status === 'Pending Setup'" label="Merge Into…" variant="ghost" @click="openMergeModal(eq)">
                     <ArrowsRightLeftIcon class="w-4 h-4"/>
                   </AppIconButton>
-                  <AppIconButton label="Edit" variant="ghost" @click="openModal('edit', eq)">
-                    <PencilSquareIcon class="w-4 h-4"/>
-                  </AppIconButton>
+                  <AppIconButton intent="edit" @click="openModal('edit', eq)" />
                   <AppIconButton label="Add PMS History" variant="ghost" @click="openAddPmsHistory(eq)">
                     <PlusIcon class="w-4 h-4"/>
                   </AppIconButton>
                   <AppIconButton label="PMS History" variant="ghost" @click="openPmsHistory(eq)">
                     <ClockIcon class="w-4 h-4" />
                   </AppIconButton>
-                  <AppIconButton label="Delete" variant="danger" @click="destroyEquipment(eq)">
-                    <TrashIcon class="w-4 h-4"/>
-                  </AppIconButton>
+                  <AppIconButton intent="delete" @click="destroyEquipment(eq)" />
                 </div>
               </div>
             </template>
@@ -1030,9 +1019,7 @@ const showAllChecked    = computed({
 
         <template #footer>
           <template v-if="modalMode==='view' && selectedEquipment">
-            <AppIconButton label="Print" variant="ghost" @click="printModal">
-              <PrinterIcon class="w-5 h-5" />
-            </AppIconButton>
+            <AppIconButton intent="print" @click="printModal" />
           </template>
           <template v-else>
             <AppButton variant="secondary" @click="closeModal">Cancel</AppButton>

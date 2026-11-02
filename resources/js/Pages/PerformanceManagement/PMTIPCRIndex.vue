@@ -10,6 +10,7 @@ import EmptyState from "@/Components/EmptyState.vue"
 import { EyeIcon } from "@heroicons/vue/24/outline"
 import { ref, computed } from "vue"
 import { ipcrAdjectivalRating } from "@/Composables/ipcrAdjectivalRating"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   ipcrs: Array,
@@ -98,9 +99,9 @@ function statusBadgeColor(status) {
           </td>
           <td class="px-4 py-3 text-center text-xs text-slate-500">{{ ipcr.submitted_for_pmtreview_at ?? '—' }}</td>
           <td class="px-4 py-3 text-center">
-            <AppIconButton label="Review IPCR" @click="router.visit(route('pmt-ipcr.show', ipcr.id))">
-              <EyeIcon class="w-4 h-4" />
-            </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="review" label="Review IPCR" @click="router.visit(route('pmt-ipcr.show', ipcr.id))" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -119,9 +120,7 @@ function statusBadgeColor(status) {
               <span>Submitted {{ ipcr.submitted_for_pmtreview_at ?? '—' }}</span>
             </div>
             <div class="flex items-center justify-end pt-1">
-              <AppIconButton label="Review IPCR" @click="router.visit(route('pmt-ipcr.show', ipcr.id))">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="review" label="Review IPCR" @click="router.visit(route('pmt-ipcr.show', ipcr.id))" />
             </div>
           </div>
         </template>

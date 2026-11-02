@@ -15,6 +15,7 @@ import Swal from "sweetalert2"
 import { statusBadgeClass } from '@/Composables/useStatusBadge.js'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   requests:     Object,
@@ -163,17 +164,11 @@ const submitDecline = () => {
             <AppBadge :color="statusColor(req.status)">{{ req.status }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center gap-1.5 justify-center">
-              <AppButton size="sm" variant="success" :disabled="isSubmitting" @click="approveRequest(req.id)">
-                <CheckCircleIcon class="w-3.5 h-3.5" /> Approve
-              </AppButton>
-              <AppButton size="sm" variant="danger" :disabled="isSubmitting" @click="openDecline(req.id)">
-                <XCircleIcon class="w-3.5 h-3.5" /> Decline
-              </AppButton>
-              <AppIconButton label="View details" size="sm" @click="openModal(req)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="approve" :disabled="isSubmitting" @click="approveRequest(req.id)" />
+              <AppIconButton intent="reject" label="Decline" :disabled="isSubmitting" @click="openDecline(req.id)" />
+              <AppIconButton intent="view" label="View details" @click="openModal(req)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -195,9 +190,7 @@ const submitDecline = () => {
               <AppButton size="sm" variant="danger" :disabled="isSubmitting" @click="openDecline(req.id)">
                 <XCircleIcon class="w-3.5 h-3.5" /> Decline
               </AppButton>
-              <AppIconButton label="View details" @click="openModal(req)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View details" @click="openModal(req)" />
             </div>
           </div>
         </template>

@@ -21,6 +21,7 @@ import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, Excl
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const { showError } = useErrorHandler()
 
@@ -215,9 +216,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
                 <p class="text-xs font-medium text-slate-600">Objectives</p>
                 <div v-for="(_, index) in programForm.objectives" :key="index" class="flex gap-2">
                   <AppInput v-model="programForm.objectives[index]" :disabled="!abilities.manage" :placeholder="`Objective ${index + 1}`" class="min-w-0 flex-1" />
-                  <AppIconButton v-if="abilities.manage && programForm.objectives.length > 1" label="Remove objective" variant="danger" @click="programForm.objectives.splice(index, 1)">
-                    <TrashIcon class="h-4 w-4" />
-                  </AppIconButton>
+                  <AppIconButton intent="remove" v-if="abilities.manage && programForm.objectives.length > 1" label="Remove objective" @click="programForm.objectives.splice(index, 1)" />
                 </div>
               </div>
               <div v-if="abilities.manage" class="flex flex-wrap justify-between gap-2">
@@ -282,7 +281,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
                 </div>
               </td>
               <td :class="TD"><span :class="member.accountability ? 'text-danger-600' : 'text-success-600'">{{ member.accountability || 'Clear' }}</span></td>
-              <td :class="TD"><div class="flex flex-wrap gap-1.5"><AppButton v-if="abilities.manage" size="sm" variant="ghost" @click="setAccountability(member)">Accountability</AppButton><AppButton as="a" :href="route('alp.members.consent-form.pdf', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Consent Form</AppButton><AppButton v-if="member.completed_at" as="a" :href="route('alp.members.certificate', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Certificate</AppButton><AppIconButton v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" label="Remove member" variant="danger" @click="removeMember(member)"><TrashIcon class="h-4 w-4" /></AppIconButton></div></td>
+              <td :class="TD"><div class="flex flex-wrap gap-1.5"><AppButton v-if="abilities.manage" size="sm" variant="ghost" @click="setAccountability(member)">Accountability</AppButton><AppButton as="a" :href="route('alp.members.consent-form.pdf', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Consent Form</AppButton><AppButton v-if="member.completed_at" as="a" :href="route('alp.members.certificate', [cycle.id, member.id])" target="_blank" size="sm" variant="secondary">Certificate</AppButton><AppIconButton intent="remove" v-if="abilities.manage && ['draft', 'returned'].includes(cycle.status)" label="Remove member" @click="removeMember(member)" /></div></td>
             </tr>
             <template #mobileCard>
               <div v-for="member in cycle.memberships" :key="member.id" class="space-y-2 p-4">
@@ -395,7 +394,11 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
         <AppCard :padded="false" title="Financial entries">
           <AppTable :is-empty="cycle.financial_entries.length === 0" :skeleton-cols="5" :card="false">
             <template #head><tr><th :class="TH">Date</th><th :class="TH">Type</th><th :class="TH">Description</th><th :class="`${TH} text-right`">Amount</th><th class="w-12 px-4 py-3"><span class="sr-only">Actions</span></th></tr></template>
-            <tr v-for="entry in cycle.financial_entries" :key="entry.id" class="hover:bg-indigo-50/40"><td :class="TD">{{ date(entry.transaction_date) }}</td><td :class="TD"><AppBadge :color="statusColor(entry.entry_type)">{{ label(entry.entry_type) }}</AppBadge></td><td :class="TD">{{ entry.description }}</td><td :class="`${TD} text-right font-medium text-slate-800`">{{ money(entry.amount) }}</td><td class="px-4 py-3"><AppIconButton v-if="abilities.manage && entry.status === 'posted'" label="Delete entry" variant="danger" @click="router.delete(route('alp.finances.destroy', [cycle.id, entry.id]), { preserveScroll: true })"><TrashIcon class="h-4 w-4" /></AppIconButton></td></tr>
+            <tr v-for="entry in cycle.financial_entries" :key="entry.id" class="hover:bg-indigo-50/40"><td :class="TD">{{ date(entry.transaction_date) }}</td><td :class="TD"><AppBadge :color="statusColor(entry.entry_type)">{{ label(entry.entry_type) }}</AppBadge></td><td :class="TD">{{ entry.description }}</td><td :class="`${TD} text-right font-medium text-slate-800`">{{ money(entry.amount) }}</td><td class="px-4 py-3">
+    <AppActionCell>
+      <AppIconButton intent="delete" v-if="abilities.manage && entry.status === 'posted'" label="Delete entry" @click="router.delete(route('alp.finances.destroy', [cycle.id, entry.id]), { preserveScroll: true })" />
+    </AppActionCell>
+  </td></tr>
             <template #empty><EmptyState title="No financial entries" /></template>
           </AppTable>
         </AppCard>
@@ -426,7 +429,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
               <AppTextarea v-model="row.gap" label="Gap" :rows="2" />
               <div class="flex gap-2">
                 <AppTextarea v-model="row.recommendation" label="Recommendation" :rows="2" class="flex-1" />
-                <AppIconButton v-if="reportForm.data.assessment.length > 1" label="Remove row" variant="danger" class="self-end" @click="removeAssessmentRow(index)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                <AppIconButton intent="remove" v-if="reportForm.data.assessment.length > 1" label="Remove row" class="self-end" @click="removeAssessmentRow(index)" />
               </div>
             </div>
             <AppButton type="button" variant="ghost" size="sm" @click="addAssessmentRow"><PlusIcon class="h-4 w-4" /> Add row</AppButton>

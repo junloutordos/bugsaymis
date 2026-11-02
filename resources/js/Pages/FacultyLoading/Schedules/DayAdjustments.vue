@@ -87,12 +87,8 @@
                 </td>
                 <td class="w-px whitespace-nowrap px-4 py-3">
                   <div v-if="item.status !== 'cancelled'" class="flex items-center justify-end gap-1">
-                    <AppIconButton v-if="canManage && item.status === 'draft'" label="Edit adjustment" @click="openEdit(item)">
-                      <PencilSquareIcon class="h-4 w-4" />
-                    </AppIconButton>
-                    <AppIconButton v-if="canManage" label="Edit grade levels" @click="openEditGrades(item)">
-                      <AcademicCapIcon class="h-4 w-4" />
-                    </AppIconButton>
+                    <AppIconButton intent="edit" v-if="canManage && item.status === 'draft'" label="Edit adjustment" @click="openEdit(item)" />
+                    <AppIconButton intent="edit" v-if="canManage" label="Edit grade levels" @click="openEditGrades(item)" />
                     <AppIconButton v-if="canManage && item.status === 'draft'" label="Resolve conflicts" @click="openResolve(item)">
                       <AdjustmentsHorizontalIcon class="h-4 w-4" />
                     </AppIconButton>

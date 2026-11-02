@@ -358,9 +358,7 @@ function toggleInactive() {
             >
               {{ includeInactive ? 'Hiding inactive' : 'Show inactive' }}
             </AppButton>
-            <AppIconButton label="Refresh" size="sm" @click="reloadTree">
-              <ArrowPathIcon class="h-4 w-4" />
-            </AppIconButton>
+            <AppIconButton intent="refresh" label="Refresh" @click="reloadTree" />
           </div>
 
           <!-- Tree -->

@@ -12,6 +12,8 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
 import { PlusIcon, MagnifyingGlassIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   incidents: Array,
@@ -168,10 +170,10 @@ const fmtDate = (d) => d
             <AppBadge :color="inc.status === 'open' ? 'amber' : 'green'">{{ inc.status }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppButton size="sm" variant="ghost" @click="openEdit(inc)">Edit</AppButton>
-              <AppButton v-if="inc.status === 'open'" size="sm" variant="success" @click="resolve(inc)">Resolve</AppButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="edit" @click="openEdit(inc)" />
+              <AppIconButton intent="resolve" v-if="inc.status === 'open'" @click="resolve(inc)" />
+            </AppActionCell>
           </td>
         </tr>
 

@@ -22,6 +22,8 @@ import {
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
 import SearchInput from '@/Components/SearchInput.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   rows: Array,
@@ -247,12 +249,9 @@ const GRADE_LABELS = { 7:'Grade 7',8:'Grade 8',9:'Grade 9',10:'Grade 10',11:'Gra
             <AppBadge :color="standingColor(row.standing)">{{ row.standing }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-right">
-            <button
-              @click="openTranscript(row)"
-              class="text-indigo-600 hover:underline text-xs flex items-center gap-1 ml-auto"
-            >
-              View <ChevronRightIcon class="w-3 h-3" />
-            </button>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="openTranscript(row)" />
+            </AppActionCell>
           </td>
         </tr>
 

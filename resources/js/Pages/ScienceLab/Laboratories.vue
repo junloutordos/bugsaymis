@@ -5,6 +5,8 @@ import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppModal from '@/Components/AppModal.vue'
 import { PlusIcon, PencilIcon, TrashIcon, DocumentTextIcon } from '@heroicons/vue/24/outline'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024
 
@@ -165,8 +167,10 @@ async function remove(p) {
               <span :class="['rounded-full px-2 py-0.5 text-xs font-medium', p.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500']">{{ p.status }}</span>
             </td>
             <td class="px-4 py-3 text-right">
-              <button @click="openEdit(p)" class="mr-1 rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Edit laboratory"><PencilIcon class="h-4 w-4" /></button>
-              <button @click="remove(p)" class="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove laboratory"><TrashIcon class="h-4 w-4" /></button>
+              <AppActionCell>
+                <AppIconButton intent="edit" label="Edit laboratory" @click="openEdit(p)" />
+                <AppIconButton intent="delete" label="Remove laboratory" @click="remove(p)" />
+              </AppActionCell>
             </td>
           </tr>
           <tr v-if="!filtered.length">

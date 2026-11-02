@@ -17,6 +17,7 @@ import PaginationControl from "@/Components/PaginationControl.vue"
 import { EyeIcon, PencilSquareIcon, TrashIcon, PlusIcon, XMarkIcon } from "@heroicons/vue/24/outline"
 import FiscalYearFilter from "@/Components/FiscalYearFilter.vue"
 import { useWorkDistributionPlans } from "@/Composables/useWorkDistributionPlans.js"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   plans: Array,
@@ -150,11 +151,11 @@ const modalTitle = computed(() => {
           <td class="px-4 py-3 text-sm text-slate-700">{{ plan.office_involved ?? "—" }}</td>
           <td class="px-4 py-3 text-sm text-slate-700">{{ plan.rated_by ?? "—" }}</td>
           <td class="px-4 py-3 text-center">
-            <div class="flex justify-center gap-1">
-              <AppIconButton label="View" @click="openModal('view', plan)"><EyeIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton label="Edit" variant="warning" @click="openModal('edit', plan)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="deletePlan(plan)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="view" @click="openModal('view', plan)" />
+              <AppIconButton intent="edit" @click="openModal('edit', plan)" />
+              <AppIconButton intent="delete" @click="deletePlan(plan)" />
+            </AppActionCell>
           </td>
         </tr>
 

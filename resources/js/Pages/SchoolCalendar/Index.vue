@@ -9,6 +9,8 @@ import AppInput from '@/Components/AppInput.vue'
 import AppButton from '@/Components/AppButton.vue'
 import { TrashIcon } from '@heroicons/vue/24/outline'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   year: { type: Number, required: true },
@@ -138,9 +140,9 @@ function formatDate(d) {
             <td class="px-4 py-3 text-slate-500">{{ hours(event) }}</td>
             <td class="px-4 py-3 text-slate-500">{{ event.title }}</td>
             <td class="px-4 py-3 text-right">
-              <button @click="remove(event)" class="text-slate-300 hover:text-red-500">
-                <TrashIcon class="h-4 w-4" />
-              </button>
+              <AppActionCell>
+                <AppIconButton intent="delete" @click="remove(event)" />
+              </AppActionCell>
             </td>
           </tr>
         </tbody>
@@ -180,9 +182,9 @@ function formatDate(d) {
             <td class="px-4 py-3 text-slate-500">{{ ex.grade_level ? `Grade ${ex.grade_level}` : 'Campus-wide' }}</td>
             <td class="px-4 py-3 text-slate-500">{{ ex.reason }}</td>
             <td class="px-4 py-3 text-right">
-              <button @click="removeExemption(ex)" class="text-slate-300 hover:text-red-500">
-                <TrashIcon class="h-4 w-4" />
-              </button>
+              <AppActionCell>
+                <AppIconButton intent="delete" @click="removeExemption(ex)" />
+              </AppActionCell>
             </td>
           </tr>
         </tbody>

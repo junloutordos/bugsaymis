@@ -140,11 +140,9 @@ function dueLabel(iso) {
                         <td class="px-4 py-3 text-center">
                             <div class="flex items-center justify-center gap-1">
                                 <Link :href="route('faculty-loading.research-requirements.show', r.id)">
-                                    <AppIconButton label="View"><EyeIcon class="h-4 w-4" /></AppIconButton>
+                                    <AppIconButton intent="view" />
                                 </Link>
-                                <AppIconButton v-if="r.status === 'active'" label="Archive" variant="danger" @click="archive(r)">
-                                    <ArchiveBoxIcon class="h-4 w-4" />
-                                </AppIconButton>
+                                <AppIconButton intent="archive" v-if="r.status === 'active'" @click="archive(r)" />
                             </div>
                         </td>
                     </tr>

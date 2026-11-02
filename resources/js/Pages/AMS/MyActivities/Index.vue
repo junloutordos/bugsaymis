@@ -19,6 +19,8 @@ import {
   ArrowRightIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   activities: Array,
@@ -193,10 +195,9 @@ function attendanceColor(attended) {
 
           <!-- View -->
           <td class="px-4 py-3 text-right">
-            <a :href="route('ams.my-activities.show', a.id)"
-               class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 text-sm font-medium">
-              View <ArrowRightIcon class="h-4 w-4" />
-            </a>
+            <AppActionCell>
+              <AppIconButton intent="view" external :href="route('ams.my-activities.show', a.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

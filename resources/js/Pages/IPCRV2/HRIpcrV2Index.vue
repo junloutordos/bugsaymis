@@ -8,6 +8,8 @@ import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
 import { ref, computed } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { confirmAction } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ records: Array })
 const { isSubmitting, submit } = useSubmit()
@@ -50,7 +52,9 @@ async function batchSubmit() {
             <td class="px-4 py-3 text-sm">{{ record.period?.label }}</td>
             <td class="px-4 py-3"><span class="text-xs px-2 py-1 rounded-full" :class="ipcrStatusClass(record.status)">{{ record.status }}</span></td>
             <td class="px-4 py-3 text-right">
-              <AppButton variant="secondary" @click="router.get(route('hr-ipcr-v2.show', record.id))">View</AppButton>
+              <AppActionCell>
+                <AppIconButton intent="view" @click="router.get(route('hr-ipcr-v2.show', record.id))" />
+              </AppActionCell>
             </td>
           </tr>
           <tr v-if="!records.length">

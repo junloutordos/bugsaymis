@@ -10,6 +10,8 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import { PlusIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
     dvRecords: Array,
@@ -167,10 +169,9 @@ const submitForm = () => {
                     </td>
                     <td class="px-4 py-3 text-sm text-slate-500 whitespace-nowrap">{{ formatDate(d.created_at) }}</td>
                     <td class="px-4 py-3">
-                        <a :href="route('dv.show', d.id)" title="View"
-                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-colors">
-                            <EyeIcon class="w-4 h-4" />
-                        </a>
+                      <AppActionCell>
+                        <AppIconButton intent="view" external :href="route('dv.show', d.id)" />
+                      </AppActionCell>
                     </td>
                 </tr>
 

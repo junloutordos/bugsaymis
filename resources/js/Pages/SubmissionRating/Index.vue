@@ -18,6 +18,8 @@ import {
   ArrowDownTrayIcon, BookOpenIcon, DocumentArrowUpIcon, PaperAirplaneIcon, PlusIcon,
   PrinterIcon, TagIcon, TrashIcon, Cog6ToothIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   schoolYear: String,
@@ -261,8 +263,10 @@ const ratingText = (e) => (e.quality ? `${e.quality} / ${e.efficiency ?? '—'} 
                   </AppButton>
                 </td>
                 <td class="whitespace-nowrap px-4 py-2 text-right">
-                  <a v-if="e.document_url" :href="e.document_url" target="_blank" class="mr-2 text-xs font-medium text-indigo-600 hover:underline">Open</a>
-                  <button v-if="e.report?.editable && !e.quality" class="text-slate-400 hover:text-danger-600" title="Remove" @click="removeEntry(e)"><TrashIcon class="inline h-4 w-4" /></button>
+                  <AppActionCell>
+                    <AppIconButton intent="open" external v-if="e.document_url" :href="e.document_url" />
+                    <AppIconButton intent="delete" label="Remove" v-if="e.report?.editable && !e.quality" @click="removeEntry(e)" />
+                  </AppActionCell>
                 </td>
               </tr>
             </tbody>
@@ -375,7 +379,9 @@ const ratingText = (e) => (e.quality ? `${e.quality} / ${e.efficiency ?? '—'} 
               <td class="px-3 py-2 text-slate-600">{{ o.head }}</td>
               <td class="px-3 py-2"><AppBadge :color="statusColor(o.status)">{{ o.status }}</AppBadge></td>
               <td class="px-5 py-2 text-right">
-                <Link :href="route('submission-rating.index', { quarter, type: typeId, unit: o.unit_id })" class="text-xs font-medium text-indigo-600 hover:underline">Open</Link>
+                <AppActionCell>
+                  <AppIconButton intent="open" :href="route('submission-rating.index', { quarter, type: typeId, unit: o.unit_id })" />
+                </AppActionCell>
               </td>
             </tr>
           </tbody>

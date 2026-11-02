@@ -4,6 +4,8 @@ import { router } from '@inertiajs/vue3'
 import axios from 'axios'
 import { AdjustmentsHorizontalIcon, ChevronDownIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   packetId: Number,
@@ -435,8 +437,10 @@ async function removeCase(c) {
               <tr v-for="c in panel.cases" :key="c.id" class="border-t border-slate-100">
                 <td class="px-2 py-1.5">{{ c.name }}</td><td class="px-2 py-1.5">{{ dateLabel(c.incident_date) }}</td><td class="px-2 py-1.5">{{ c.offense }}</td><td class="px-2 py-1.5">{{ pretty(c.status) }}</td>
                 <td class="px-2 py-1.5 text-right">
-                  <button :class="ghost" class="mr-1" @click="edit(c)">Edit</button>
-                  <button class="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Delete" @click="removeCase(c)"><TrashIcon class="h-4 w-4" /></button>
+                  <AppActionCell>
+                    <AppIconButton intent="edit" @click="edit(c)" />
+                    <AppIconButton intent="delete" @click="removeCase(c)" />
+                  </AppActionCell>
                 </td>
               </tr>
             </tbody>

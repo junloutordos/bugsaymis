@@ -129,19 +129,13 @@ const addPlansModalTitle = computed(() => `Select Plans for "${selectedIPCR.valu
           <td class="px-4 py-3 text-xs text-slate-500">{{ t.submitted_rating_at }}</td>
           <td class="px-4 py-3">
             <div class="flex items-center justify-center gap-1">
-              <AppIconButton label="View" @click="viewIPCR(t)">
-                <EyeIcon class="w-4 h-4"/>
-              </AppIconButton>
+              <AppIconButton intent="view" @click="viewIPCR(t)" />
               <template v-if="t.is_mutable">
                 <AppIconButton label="Add Plans" variant="success" @click="openAddPlansModal(t)">
                   <PlusIcon class="w-4 h-4"/>
                 </AppIconButton>
-                <AppIconButton label="Edit" variant="warning" @click="openModal('edit', t)">
-                  <PencilSquareIcon class="w-4 h-4"/>
-                </AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click="destroyIPCR(t.id)">
-                  <TrashIcon class="w-4 h-4"/>
-                </AppIconButton>
+                <AppIconButton intent="edit" @click="openModal('edit', t)" />
+                <AppIconButton intent="delete" @click="destroyIPCR(t.id)" />
               </template>
             </div>
           </td>
@@ -157,19 +151,13 @@ const addPlansModalTitle = computed(() => `Select Plans for "${selectedIPCR.valu
               <AppBadge :color="statusBadgeColor(t.status)">{{ t.status }}</AppBadge>
             </div>
             <div class="flex items-center gap-1 pt-1">
-              <AppIconButton label="View" @click="viewIPCR(t)">
-                <EyeIcon class="w-4 h-4"/>
-              </AppIconButton>
+              <AppIconButton intent="view" @click="viewIPCR(t)" />
               <template v-if="t.is_mutable">
                 <AppIconButton label="Add Plans" variant="success" @click="openAddPlansModal(t)">
                   <PlusIcon class="w-4 h-4"/>
                 </AppIconButton>
-                <AppIconButton label="Edit" variant="warning" @click="openModal('edit', t)">
-                  <PencilSquareIcon class="w-4 h-4"/>
-                </AppIconButton>
-                <AppIconButton label="Delete" variant="danger" @click="destroyIPCR(t.id)">
-                  <TrashIcon class="w-4 h-4"/>
-                </AppIconButton>
+                <AppIconButton intent="edit" @click="openModal('edit', t)" />
+                <AppIconButton intent="delete" @click="destroyIPCR(t.id)" />
               </template>
             </div>
           </div>

@@ -282,16 +282,7 @@ function submit() {
 
           <div class="space-y-4">
             <div v-for="(sp, i) in speakers" :key="i" class="rounded-lg border border-slate-200 p-4 relative">
-              <AppIconButton
-                v-if="speakers.length > 1"
-                label="Remove speaker"
-                variant="danger"
-                size="sm"
-                class="absolute top-3 right-3"
-                @click="removeSpeaker(i)"
-              >
-                <XMarkIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="remove" v-if="speakers.length > 1" label="Remove speaker" class="absolute top-3 right-3" @click="removeSpeaker(i)" />
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <AppInput v-model="sp.name" label="Speaker Name" required :error="errors[`speakers.${i}.name`]" />
                 <AppInput v-model="sp.designation" label="Designation / Office" />

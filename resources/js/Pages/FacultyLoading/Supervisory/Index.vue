@@ -81,10 +81,10 @@
 
           <!-- Actions -->
           <td class="px-4 py-3 text-right">
-            <div class="flex items-center justify-end gap-1">
+            <AppActionCell>
               <AppIconButton label="Assign" @click="openAssign(pos)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-              <AppIconButton v-if="pos.assigned" label="Remove" variant="danger" @click="removeAssignment(pos)"><TrashIcon class="h-4 w-4" /></AppIconButton>
-            </div>
+              <AppIconButton intent="remove" v-if="pos.assigned" @click="removeAssignment(pos)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -108,7 +108,7 @@
               <AppBadge :color="sourceInfo(pos).color">{{ sourceInfo(pos).label }}</AppBadge>
               <div class="flex items-center gap-1">
                 <AppIconButton label="Assign" @click="openAssign(pos)"><PencilIcon class="h-4 w-4" /></AppIconButton>
-                <AppIconButton v-if="pos.assigned" label="Remove" variant="danger" @click="removeAssignment(pos)"><TrashIcon class="h-4 w-4" /></AppIconButton>
+                <AppIconButton intent="remove" v-if="pos.assigned" @click="removeAssignment(pos)" />
               </div>
             </div>
           </div>
@@ -164,6 +164,7 @@ import {
   PencilIcon,
   TrashIcon,
 } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   positions:           { type: Array,  default: () => [] },

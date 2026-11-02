@@ -48,9 +48,7 @@
                 <AppButton size="sm" variant="success" :disabled="isSubmitting" @click="approveRequest(req.id)">Approve</AppButton>
                 <AppButton size="sm" variant="danger" :disabled="isSubmitting" @click="openDecline(req)">Decline</AppButton>
               </template>
-              <AppIconButton label="View gate pass detail" @click="openView(req)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View gate pass detail" @click="openView(req)" />
             </div>
           </td>
         </tr>
@@ -71,9 +69,7 @@
                 <AppButton size="sm" variant="success" :disabled="isSubmitting" @click="approveRequest(req.id)">Approve</AppButton>
                 <AppButton size="sm" variant="danger" :disabled="isSubmitting" @click="openDecline(req)">Decline</AppButton>
               </template>
-              <AppIconButton label="View gate pass detail" @click="openView(req)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View gate pass detail" @click="openView(req)" />
             </div>
           </div>
         </template>

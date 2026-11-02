@@ -22,7 +22,11 @@
         <AppTable :is-empty="filtered.length === 0" :skeleton-cols="6">
           <template #head><tr><th class="px-4 py-3 text-left">Reference</th><th class="px-4 py-3 text-left">Document</th><th class="px-4 py-3 text-left">Filed</th><th class="px-4 py-3 text-left">Due</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3 text-right">Action</th></tr></template>
           <tr v-for="row in filtered" :key="row.id" class="border-t border-slate-100 hover:bg-slate-50">
-            <td class="px-4 py-3 font-mono text-xs text-slate-700">{{ row.reference_no }}</td><td class="px-4 py-3 text-sm text-slate-700">{{ row.type.name }}</td><td class="px-4 py-3 text-xs text-slate-500">{{ date(row.submitted_at) }}</td><td class="px-4 py-3 text-xs" :class="isOverdue(row) ? 'font-semibold text-rose-600' : 'text-slate-500'">{{ date(row.due_at) }}</td><td class="px-4 py-3"><AppBadge :color="statusColor(row.status)">{{ label(row.status) }}</AppBadge></td><td class="px-4 py-3 text-right"><Link :href="route('hr.document-requests.show', row.id)" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">View details</Link></td>
+            <td class="px-4 py-3 font-mono text-xs text-slate-700">{{ row.reference_no }}</td><td class="px-4 py-3 text-sm text-slate-700">{{ row.type.name }}</td><td class="px-4 py-3 text-xs text-slate-500">{{ date(row.submitted_at) }}</td><td class="px-4 py-3 text-xs" :class="isOverdue(row) ? 'font-semibold text-rose-600' : 'text-slate-500'">{{ date(row.due_at) }}</td><td class="px-4 py-3"><AppBadge :color="statusColor(row.status)">{{ label(row.status) }}</AppBadge></td><td class="px-4 py-3 text-right">
+    <AppActionCell>
+      <AppIconButton intent="view" label="View details" :href="route('hr.document-requests.show', row.id)" />
+    </AppActionCell>
+  </td>
           </tr>
           <template #empty><EmptyState title="No document requests yet" subtitle="Choose a document above to file your first request." /></template>
         </AppTable>
@@ -56,6 +60,8 @@ import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ requests: { type: Array, default: () => [] }, types: { type: Array, default: () => [] } })
 const showModal = ref(false), search = ref(''), fileNames = ref([])

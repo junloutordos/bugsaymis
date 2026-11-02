@@ -206,8 +206,8 @@ const mapCardClass = (room) => {
                     class="flex-1 text-xs py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 inline-flex items-center justify-center gap-1 font-medium">
                 <MapIcon class="w-3 h-3" /> Bed Map
               </Link>
-              <AppIconButton label="Edit room" size="sm" @click="openEdit(room)"><PencilIcon class="w-3 h-3" /></AppIconButton>
-              <AppIconButton label="Delete room" size="sm" variant="danger" @click="remove(room)"><TrashIcon class="w-3 h-3" /></AppIconButton>
+              <AppIconButton intent="edit" label="Edit room" @click="openEdit(room)" />
+              <AppIconButton intent="delete" label="Delete room" @click="remove(room)" />
             </div>
           </div>
           <div v-if="!brhRooms.length" class="col-span-full text-sm text-slate-400 text-center py-8">
@@ -245,8 +245,8 @@ const mapCardClass = (room) => {
                     class="flex-1 text-xs py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 inline-flex items-center justify-center gap-1 font-medium">
                 <MapIcon class="w-3 h-3" /> Bed Map
               </Link>
-              <AppIconButton label="Edit room" size="sm" @click="openEdit(room)"><PencilIcon class="w-3 h-3" /></AppIconButton>
-              <AppIconButton label="Delete room" size="sm" variant="danger" @click="remove(room)"><TrashIcon class="w-3 h-3" /></AppIconButton>
+              <AppIconButton intent="edit" label="Edit room" @click="openEdit(room)" />
+              <AppIconButton intent="delete" label="Delete room" @click="remove(room)" />
             </div>
           </div>
           <div v-if="!grhRooms.length" class="col-span-full text-sm text-slate-400 text-center py-8">

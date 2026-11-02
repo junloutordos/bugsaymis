@@ -30,6 +30,7 @@ import AppModal from "@/Components/AppModal.vue"
 import AppBadge from "@/Components/AppBadge.vue"
 import EmptyState from "@/Components/EmptyState.vue"
 import DigitalSignaturePin from "@/Components/DigitalSignaturePin.vue"
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   pmsSchedules: Object,
@@ -333,20 +334,14 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
             <AppBadge :color="statusColor(s.status)">{{ s.status }}</AppBadge>
           </td>
           <td class="px-4 py-3">
-            <div class="flex items-center gap-1">
-              <AppIconButton label="View Equipment" @click="router.get(route('ict-pms.show-equipments', s.id))">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+            <AppActionCell>
+              <AppIconButton intent="view" label="View Equipment" @click="router.get(route('ict-pms.show-equipments', s.id))" />
               <AppIconButton label="Add Equipment" variant="success" @click="openAssignEquipmentModal(s)">
                 <PlusIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="Edit" @click="openModal('edit', s)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="destroySchedule(s.id)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+              <AppIconButton intent="edit" @click="openModal('edit', s)" />
+              <AppIconButton intent="delete" @click="destroySchedule(s.id)" />
+            </AppActionCell>
           </td>
         </tr>
 
@@ -361,18 +356,12 @@ const totalPages       = computed(() => props.pmsSchedules?.last_page ?? 1)
             </div>
             <p class="text-xs text-slate-500">Frequency: {{ s.frequency }}</p>
             <div class="flex items-center gap-1 pt-1">
-              <AppIconButton label="View Equipment" @click="router.get(route('ict-pms.show-equipments', s.id))">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="view" label="View Equipment" @click="router.get(route('ict-pms.show-equipments', s.id))" />
               <AppIconButton label="Add Equipment" variant="success" @click="openAssignEquipmentModal(s)">
                 <PlusIcon class="w-4 h-4" />
               </AppIconButton>
-              <AppIconButton label="Edit" @click="openModal('edit', s)">
-                <PencilSquareIcon class="w-4 h-4" />
-              </AppIconButton>
-              <AppIconButton label="Delete" variant="danger" @click="destroySchedule(s.id)">
-                <TrashIcon class="w-4 h-4" />
-              </AppIconButton>
+              <AppIconButton intent="edit" @click="openModal('edit', s)" />
+              <AppIconButton intent="delete" @click="destroySchedule(s.id)" />
             </div>
           </div>
         </template>

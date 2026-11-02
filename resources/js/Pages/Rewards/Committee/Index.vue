@@ -4,6 +4,8 @@ import { Head, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import { PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { confirmDelete } from '@/Composables/useConfirm.js'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({ members: Array, employees: Array })
 
@@ -72,9 +74,9 @@ async function remove(member) {
               </td>
               <td class="px-4 py-2">{{ m.active_from }}</td>
               <td class="px-4 py-2 text-right">
-                <button @click="remove(m)" class="text-red-600 hover:text-red-700">
-                  <TrashIcon class="w-4 h-4" />
-                </button>
+                <AppActionCell>
+                  <AppIconButton intent="delete" @click="remove(m)" />
+                </AppActionCell>
               </td>
             </tr>
           </tbody>

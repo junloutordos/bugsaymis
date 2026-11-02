@@ -89,9 +89,7 @@
                 <span v-if="c.status === 'Done Intervention'" class="p-1.5 rounded-lg text-success-600" title="Done" aria-hidden="true">
                   <CheckCircleIcon class="h-4 w-4" />
                 </span>
-                <AppIconButton v-if="['For Follow-up','For Monitoring','Done Intervention','Refer to School Psychologist'].includes(c.status)" label="Print Admission Slip" variant="ghost" @click.prevent="openAdmissionSlip(c)">
-                  <PrinterIcon class="h-4 w-4" />
-                </AppIconButton>
+                <AppIconButton intent="print" v-if="['For Follow-up','For Monitoring','Done Intervention','Refer to School Psychologist'].includes(c.status)" label="Print Admission Slip" @click.prevent="openAdmissionSlip(c)" />
                 <AppIconButton v-if="canAssign" label="Create Session Report" variant="ghost" @click.prevent="openSessionReport(c)">
                   <DocumentTextIcon class="h-4 w-4" />
                 </AppIconButton>
@@ -129,9 +127,7 @@
                 <span v-if="c.status === 'Done Intervention'" class="p-1.5 rounded-lg text-success-600" title="Done" aria-hidden="true">
                   <CheckCircleIcon class="h-4 w-4" />
                 </span>
-                <AppIconButton v-if="['For Follow-up','For Monitoring','Done Intervention','Refer to School Psychologist'].includes(c.status)" label="Print Admission Slip" variant="ghost" @click.prevent="openAdmissionSlip(c)">
-                  <PrinterIcon class="h-4 w-4" />
-                </AppIconButton>
+                <AppIconButton intent="print" v-if="['For Follow-up','For Monitoring','Done Intervention','Refer to School Psychologist'].includes(c.status)" label="Print Admission Slip" @click.prevent="openAdmissionSlip(c)" />
                 <AppIconButton v-if="canAssign" label="Create Session Report" variant="ghost" @click.prevent="openSessionReport(c)">
                   <DocumentTextIcon class="h-4 w-4" />
                 </AppIconButton>

@@ -12,6 +12,8 @@ import { ref, computed } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { confirmAction } from "@/Composables/useConfirm.js"
 import { ipcrAdjectivalRating } from "@/Composables/ipcrAdjectivalRating"
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   ipcrs:         Array,
@@ -161,9 +163,9 @@ function statusBadgeColor(status) {
           </td>
           <td class="px-4 py-3 text-center text-xs text-slate-500">{{ formatDate(ipcr.submitted_to_hr_at) }}</td>
           <td class="px-4 py-3 text-center">
-            <Link :href="route('hr-ipcr.show', ipcr.id)" class="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 text-xs font-medium">
-              <EyeIcon class="w-4 h-4" /> View
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('hr-ipcr.show', ipcr.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

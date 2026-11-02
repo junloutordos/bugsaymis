@@ -16,6 +16,7 @@ import {
     XMarkIcon, MagnifyingGlassIcon, BuildingStorefrontIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
     ppmp:               Object,
@@ -952,10 +953,10 @@ const utilizationRate = computed(() => {
                             </td>
                             <td class="px-2 py-1.5 text-center text-xs text-slate-600">{{ item.procurement_quarter ? 'Q' + item.procurement_quarter : '—' }}</td>
                             <td v-if="canEdit" class="px-2 py-1.5 text-center">
-                                <div class="flex items-center justify-center gap-1">
-                                    <AppIconButton label="Edit item" size="sm" @click="startEdit(item)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                                    <AppIconButton label="Delete item" size="sm" variant="danger" @click="deleteItem(item)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-                                </div>
+                              <AppActionCell>
+                                <AppIconButton intent="edit" label="Edit item" @click="startEdit(item)" />
+                                <AppIconButton intent="delete" label="Delete item" @click="deleteItem(item)" />
+                              </AppActionCell>
                             </td>
                         </tr>
                         <tr v-if="!part1Items.length">
@@ -1035,10 +1036,10 @@ const utilizationRate = computed(() => {
                                 </td>
                                 <td class="px-2 py-1.5 text-center text-xs text-slate-600">{{ item.procurement_quarter ? 'Q' + item.procurement_quarter : '—' }}</td>
                                 <td v-if="canEdit" class="px-2 py-1.5 text-center">
-                                    <div class="flex items-center justify-center gap-1">
-                                        <AppIconButton label="Edit item" size="sm" @click="startEdit(item)"><PencilSquareIcon class="w-4 h-4" /></AppIconButton>
-                                        <AppIconButton label="Delete item" size="sm" variant="danger" @click="deleteItem(item)"><TrashIcon class="w-4 h-4" /></AppIconButton>
-                                    </div>
+                                  <AppActionCell>
+                                    <AppIconButton intent="edit" label="Edit item" @click="startEdit(item)" />
+                                    <AppIconButton intent="delete" label="Delete item" @click="deleteItem(item)" />
+                                  </AppActionCell>
                                 </td>
                             </tr>
                         </template>

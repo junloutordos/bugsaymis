@@ -9,6 +9,8 @@ import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { MagnifyingGlassIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   items: Array,
@@ -136,10 +138,9 @@ const typeLabel = { consumable: 'Consumable', semi_expendable: 'Semi-Expendable'
             ₱{{ item.total_value.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
           </td>
           <td class="px-4 py-3 text-center">
-            <Link :href="route('supply.stock-card.show', item.id)"
-              class="text-indigo-600 hover:text-indigo-800 text-xs font-medium underline">
-              View
-            </Link>
+            <AppActionCell>
+              <AppIconButton intent="view" :href="route('supply.stock-card.show', item.id)" />
+            </AppActionCell>
           </td>
         </tr>
 

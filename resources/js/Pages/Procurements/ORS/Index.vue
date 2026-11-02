@@ -63,7 +63,9 @@
                     <td class="px-4 py-3 text-sm text-slate-600">{{ o.creator?.name || '—' }}</td>
                     <td class="px-4 py-3 text-sm text-slate-500 whitespace-nowrap">{{ formatDate(o.created_at) }}</td>
                     <td class="px-4 py-3">
-                        <Link :href="route('ors.show', o.id)" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">View</Link>
+                      <AppActionCell>
+                        <AppIconButton intent="view" :href="route('ors.show', o.id)" />
+                      </AppActionCell>
                     </td>
                 </tr>
 
@@ -187,6 +189,8 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { PlusIcon, CheckCircleIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import AppActionCell from '@/Components/AppActionCell.vue'
+import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
     orsRecords: Array,

@@ -15,6 +15,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
+import AppActionCell from '@/Components/AppActionCell.vue'
 
 const props = defineProps({
   requests:     Object,
@@ -198,31 +199,11 @@ const rejectRequest = async (id) => {
             <AppBadge :color="statusColor(req.status)">{{ req.status }}</AppBadge>
           </td>
           <td class="px-4 py-3 text-center">
-            <div class="flex items-center gap-2 justify-center">
-              <AppButton
-                v-if="req.status === 'Pending Division Chief Approval'"
-                size="sm"
-                variant="success"
-                :disabled="isSubmitting"
-                @click="approveRequest(req.id)"
-              >
-                <CheckCircleIcon class="w-4 h-4" />
-                <span>Approve</span>
-              </AppButton>
-              <AppButton
-                v-if="req.status === 'Pending Division Chief Approval'"
-                size="sm"
-                variant="danger"
-                :disabled="isSubmitting"
-                @click="rejectRequest(req.id)"
-              >
-                <XCircleIcon class="w-4 h-4" />
-                <span>Reject</span>
-              </AppButton>
-              <AppIconButton label="View request details" @click="openModal(req)">
-                <EyeIcon class="w-4 h-4" />
-              </AppIconButton>
-            </div>
+            <AppActionCell>
+              <AppIconButton intent="approve" v-if="req.status === 'Pending Division Chief Approval'" :disabled="isSubmitting" @click="approveRequest(req.id)" />
+              <AppIconButton intent="reject" v-if="req.status === 'Pending Division Chief Approval'" :disabled="isSubmitting" @click="rejectRequest(req.id)" />
+              <AppIconButton intent="view" label="View request details" @click="openModal(req)" />
+            </AppActionCell>
           </td>
         </tr>
 
