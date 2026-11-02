@@ -102,6 +102,19 @@ class ErrorReportController extends Controller
         ]);
     }
 
+    // ── Evidence check (does what the user saw correspond to a real fault?) ──
+
+    public function evaluate(Request $request, \App\Services\ErrorReports\ErrorEvidenceService $evidence): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'activity'   => 'nullable|array|max:20',
+            'activity.*' => 'array',
+            'reference'  => 'nullable|string|max:100',
+        ]);
+
+        return response()->json($evidence->evaluate($request->user(), $data['activity'] ?? [], $data['reference'] ?? null));
+    }
+
     // ── Submit a new report ───────────────────────────────────────────────────
 
     public function store(Request $request): \Illuminate\Http\JsonResponse
