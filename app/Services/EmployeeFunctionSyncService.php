@@ -95,21 +95,10 @@ class EmployeeFunctionSyncService
 
             $totalUnits = (float) $assignments->sum('load_units') + (float) $committeeAssignments->sum('load_units');
 
-            // Manually-declared Core Functions (EmployeeFunctionController —
-            // no sync_source_key, since nothing in this service ever writes
-            // one) reserve their own slice of this person's 100% Core
-            // budget; load-based Core weight below must be normalized to
-            // what's LEFT, not a flat 100%, or the two independently-
-            // computed pools double up (e.g. a manually-entered 100%
-            // Core Function plus load-based Core rows separately
-            // re-normalized to their own 100% — sum 200%). Evergreen
-            // (no academic_term_id), so this is user-scoped only, matching
-            // how these rows are actually stored.
-            $manualCoreWeight = (float) EmployeeFunction::where('user_id', $user->id)
-                ->core()
-                ->whereNull('sync_source_key')
-                ->sum('weight_percent');
-            $coreWeightBudget = max(0.0, 100.0 - $manualCoreWeight);
+            // Weights written below are raw unit shares (units / total units x 100). FunctionWeightBalancer, run at the
+            // end of this transaction, scales them into whatever is left of the 100% pool after locked (typed-in) rows
+            // and shares it with unit-less rows, so nothing here needs to know about manual Core Functions.
+            $coreWeightBudget = 100.0;
 
             $keptIds = [];
 
@@ -150,6 +139,8 @@ class EmployeeFunctionSyncService
                 ->whereDoesntHave('ipcrV2SupportItems', fn ($q) => $q->whereNotNull('actual_accomplishment')->where('actual_accomplishment', '!=', ''))
                 ->get()
                 ->each(fn (EmployeeFunction $function) => $function->delete());
+
+            FunctionWeightBalancer::rebalance($user->id);
         });
     }
 
@@ -161,6 +152,7 @@ class EmployeeFunctionSyncService
             'function_type' => EmployeeFunction::TYPE_CORE,
             'label' => $group['label'],
             'weight_percent' => $weight,
+            'weight_mode' => 'by_units',
             'load_assignment_id' => $group['representative']->id,
         ]);
 
@@ -193,6 +185,7 @@ class EmployeeFunctionSyncService
             'label' => $group['label'],
             'output_outcome' => $group['output_outcome'] ?? null,
             'weight_percent' => $weight,
+            'weight_mode' => $hasUnits ? 'by_units' : 'auto',
             'load_assignment_id' => $group['representative']->id,
         ]);
 
@@ -219,6 +212,7 @@ class EmployeeFunctionSyncService
             'function_type' => $hasUnits ? EmployeeFunction::TYPE_CORE : EmployeeFunction::TYPE_SUPPORT,
             'label' => $ca->committee_name,
             'weight_percent' => $weight,
+            'weight_mode' => $hasUnits ? 'by_units' : 'auto',
         ]);
 
         if (! $row) {
@@ -264,6 +258,7 @@ class EmployeeFunctionSyncService
             'function_type' => $isCore ? EmployeeFunction::TYPE_CORE : EmployeeFunction::TYPE_SUPPORT,
             'label' => $plan->success_indicator ?? 'Personnel Assignment',
             'weight_percent' => null,
+            'weight_mode' => 'auto',
         ]);
 
         if (! $row) {
@@ -303,6 +298,11 @@ class EmployeeFunctionSyncService
             if ($isDismissed) {
                 return null;
             }
+        }
+
+        // A weight somebody typed in on the Employee Functions page survives every re-sync.
+        if ($existing && $existing->weight_mode === 'locked') {
+            unset($attributes['weight_percent'], $attributes['weight_mode']);
         }
 
         return EmployeeFunction::updateOrCreate($criteria, $attributes + ['created_by' => $user->id]);

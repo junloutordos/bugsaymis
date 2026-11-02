@@ -1307,6 +1307,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::put('/{user}/{employeeFunction}', [EmployeeFunctionController::class, 'update'])->name('update');
         Route::delete('/{user}/{employeeFunction}', [EmployeeFunctionController::class, 'destroy'])->name('destroy');
         Route::post('/{user}/sync', [EmployeeFunctionController::class, 'sync'])->name('sync');
+        Route::post('/{user}/weight-preview', [EmployeeFunctionController::class, 'previewWeights'])->name('weight-preview');
+        Route::post('/{user}/{employeeFunction}/reset-weight', [EmployeeFunctionController::class, 'resetWeight'])->name('reset-weight');
     });
 
     // Non-Teaching function catalogue. Manage = HR permission; preview/apply are scope-checked in the controller.
@@ -1327,6 +1329,8 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::put('/users/{user}/functions/{employeeFunction}', [EmployeeFunctionController::class, 'update'])->name('employee-functions.update');
         Route::delete('/users/{user}/functions/{employeeFunction}', [EmployeeFunctionController::class, 'destroy'])->name('employee-functions.destroy');
         Route::post('/users/{user}/functions/sync', [EmployeeFunctionController::class, 'sync'])->name('employee-functions.sync');
+        Route::post('/users/{user}/functions/weight-preview', [EmployeeFunctionController::class, 'previewWeights'])->name('employee-functions.weight-preview');
+        Route::post('/users/{user}/functions/{employeeFunction}/reset-weight', [EmployeeFunctionController::class, 'resetWeight'])->name('employee-functions.reset-weight');
         Route::post('/employee-functions/preview-scope', [EmployeeFunctionController::class, 'previewScope'])->name('employee-functions.preview-scope');
         Route::post('/employee-functions/bulk', [EmployeeFunctionController::class, 'bulkStore'])->name('employee-functions.bulk-store');
     });

@@ -92,6 +92,7 @@ class IpcrV2GenerationService
             // being negotiated, so keep them in step with the live Employee Functions; after approval they stay frozen.
             if ($record->isMutable() && in_array($record->status, self::TARGET_EDITABLE_STATUSES, true)) {
                 $this->refreshCoreWeights($record);
+                $this->refreshSupportWeights($record);
             }
 
             return $pruned + $addedPlanItems;
@@ -194,6 +195,29 @@ class IpcrV2GenerationService
             }
         }
         $record->unsetRelation('coreItems');
+    }
+
+    /** Same snapshot refresh for Support items (a function's weight split across its plan items). */
+    private function refreshSupportWeights(IpcrV2Record $record): void
+    {
+        if ($record->supportItems->isEmpty()) {
+            return;
+        }
+
+        $live = EmployeeFunction::whereIn('id', $record->supportItems->pluck('employee_function_id')->filter())->pluck('weight_percent', 'id');
+        foreach ($record->supportItems->groupBy('employee_function_id') as $functionId => $items) {
+            $weight = $live->get($functionId);
+            if ($weight === null) {
+                continue;
+            }
+            $split = round((float) $weight / $items->count(), 2);
+            foreach ($items as $item) {
+                if ((float) $split !== (float) $item->weight_percent) {
+                    $item->update(['weight_percent' => $split]);
+                }
+            }
+        }
+        $record->unsetRelation('supportItems');
     }
 
     /** One item per plan tagged on a function that already has items but not yet one for that plan. */
@@ -360,16 +384,22 @@ class IpcrV2GenerationService
                 'employee_function_id' => $function->id,
                 'label' => $function->label,
                 'output_outcome' => $function->output_outcome,
+                'weight_percent' => $function->weight_percent,
             ]);
 
             return;
         }
+
+        $splitWeight = $function->weight_percent !== null
+            ? round((float) $function->weight_percent / $plans->count(), 2)
+            : null;
 
         foreach ($plans as $plan) {
             $record->supportItems()->create([
                 'employee_function_id' => $function->id,
                 'label' => $function->label,
                 'output_outcome' => $function->output_outcome,
+                'weight_percent' => $splitWeight,
                 'success_indicator' => $plan->success_indicator,
             ]);
         }

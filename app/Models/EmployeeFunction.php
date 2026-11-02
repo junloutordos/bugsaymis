@@ -20,7 +20,7 @@ class EmployeeFunction extends Model
     protected $fillable = [
         'user_id', 'function_type', 'source_type',
         'load_assignment_id', 'sync_source_key', 'catalog_id',
-        'label', 'output_outcome', 'weight_percent', 'academic_term_id', 'created_by',
+        'label', 'output_outcome', 'weight_percent', 'weight_mode', 'academic_term_id', 'created_by',
     ];
 
     protected $casts = [
@@ -57,6 +57,13 @@ class EmployeeFunction extends Model
         // id (not a dynamic model property — Eloquent's magic setter
         // would route that into $attributes, which is not what this is),
         // then prune them in `deleted` once this row settles.
+        // A row created with a weight and no explicit mode (manual entry, tests, imports) means "this exact weight".
+        static::creating(function (EmployeeFunction $function) {
+            if (! array_key_exists('weight_mode', $function->getAttributes())) {
+                $function->weight_mode = ($function->weight_percent !== null && ! $function->sync_source_key) ? 'locked' : 'auto';
+            }
+        });
+
         static::deleting(function (EmployeeFunction $function) {
             static::$pendingPrunableItemIds[$function->id] = [
                 'core' => \App\Models\IPCRV2\IpcrV2CoreItem::where('employee_function_id', $function->id)->pluck('id')->all(),
@@ -67,6 +74,9 @@ class EmployeeFunction extends Model
         static::deleted(function (EmployeeFunction $function) {
             $ids = static::$pendingPrunableItemIds[$function->id] ?? ['core' => [], 'support' => []];
             unset(static::$pendingPrunableItemIds[$function->id]);
+
+            // Whatever path removed this row (page, committee cascade, sync), the pool re-shares the freed weight.
+            \App\Services\FunctionWeightBalancer::rebalance($function->user_id);
 
             \App\Models\IPCRV2\IpcrV2CoreItem::whereIn('id', $ids['core'])
                 ->where(fn ($q) => $q->whereNull('actual_accomplishment')->orWhere('actual_accomplishment', ''))

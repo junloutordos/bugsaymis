@@ -165,9 +165,9 @@ class EmployeeFunctionSyncServiceTest extends TestCase
         (new EmployeeFunctionSyncService())->syncFromFacultyLoading($teacher);
 
         $rows = EmployeeFunction::where('user_id', $teacher->id)->core()->autoSynced()->get();
-        // Remaining budget is 50%, split 4:2 → 33.33 / 16.67
-        $this->assertEqualsWithDelta(33.33, (float) $rows->firstWhere('label', 'Chemistry 1')->weight_percent, 0.01);
-        $this->assertEqualsWithDelta(16.67, (float) $rows->firstWhere('label', 'Chemistry 2')->weight_percent, 0.01);
+        // Remaining budget is 50%, split 4:2 -> 33.33 / 16.67 (a cent either way: raw unit shares are stored at 2 decimals)
+        $this->assertEqualsWithDelta(33.33, (float) $rows->firstWhere('label', 'Chemistry 1')->weight_percent, 0.011);
+        $this->assertEqualsWithDelta(16.67, (float) $rows->firstWhere('label', 'Chemistry 2')->weight_percent, 0.011);
 
         $allCoreWeight = (float) EmployeeFunction::where('user_id', $teacher->id)->core()->sum('weight_percent');
         $this->assertEqualsWithDelta(100.0, $allCoreWeight, 0.01);

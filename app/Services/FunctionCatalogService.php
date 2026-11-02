@@ -109,10 +109,12 @@ class FunctionCatalogService
                     'label' => $catalog->label,
                     'output_outcome' => $catalog->output_outcome,
                     'weight_percent' => $isCore ? $catalog->default_weight_percent : null,
+                    'weight_mode' => $isCore ? 'locked' : 'auto',
                     'catalog_id' => $catalog->id,
                     'created_by' => $actor->id,
                 ]);
                 $function->workDistributionPlans()->sync($planIds);
+                \App\Services\FunctionWeightBalancer::rebalance($user->id);
                 $result['created']++;
             }
         }

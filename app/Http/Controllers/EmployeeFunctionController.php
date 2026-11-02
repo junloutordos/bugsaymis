@@ -12,6 +12,7 @@ use App\Models\WorkDistributionPlan;
 use App\Services\EmployeeFunctionAccess;
 use App\Services\EmployeeFunctionScopeResolver;
 use App\Services\EmployeeFunctionSyncService;
+use App\Services\FunctionWeightBalancer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -54,7 +55,8 @@ class EmployeeFunctionController extends Controller
             'routePrefix' => $prefix,
             'backUrl' => $prefix === 'pm-employee-functions' ? route('pm-employee-functions.index') : route('users.index'),
             'employee' => $user->only('id', 'name', 'position'),
-            'functions' => $user->employeeFunctions()->with('workDistributionPlans:id,success_indicator')->get(),
+            'functions' => $this->functionsWithPoolFlag($user),
+            'pools' => $this->poolSummary($user),
             'isFaculty' => $user->hasRole('Faculty') || (bool) $user->academic_unit_id,
             'workDistributionPlans' => WorkDistributionPlan::forFiscalYear($currentYear)
                 ->select('id', 'success_indicator')
@@ -74,6 +76,71 @@ class EmployeeFunctionController extends Controller
         ]);
     }
 
+    /** The employee's functions, each flagged with whether it counts in the current 100% pools. */
+    private function functionsWithPoolFlag(User $user)
+    {
+        $inPool = collect([EmployeeFunction::TYPE_CORE, EmployeeFunction::TYPE_SUPPORT])
+            ->flatMap(fn ($type) => FunctionWeightBalancer::poolRows($user->id, $type)->pluck('id'))
+            ->flip();
+
+        return $user->employeeFunctions()->with('workDistributionPlans:id,success_indicator')->get()
+            ->each(fn ($f) => $f->setAttribute('in_pool', $inPool->has($f->id)));
+    }
+
+    /** @return array<string, array{total: float, count: int, locked: float}> */
+    private function poolSummary(User $user): array
+    {
+        $out = [];
+        foreach ([EmployeeFunction::TYPE_CORE, EmployeeFunction::TYPE_SUPPORT] as $type) {
+            $rows = FunctionWeightBalancer::poolRows($user->id, $type);
+            $out[$type] = [
+                'total' => round((float) $rows->sum('weight_percent'), 2),
+                'count' => $rows->count(),
+                'locked' => round(FunctionWeightBalancer::lockedTotal($rows), 2),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Shared weight rules. A typed-in weight makes the row `locked`; otherwise it is `auto` (or keeps `by_units`).
+     * Locked weights in one pool may not add up to more than 100.
+     *
+     * @return array{weight_mode: string, weight_percent: ?float}
+     */
+    private function resolveWeight(Request $request, User $user, string $type, ?EmployeeFunction $existing): array
+    {
+        $request->validate([
+            'weight_mode' => 'nullable|in:auto,locked,by_units',
+            'weight_percent' => 'nullable|numeric|min:0.01|max:100',
+        ]);
+
+        $mode = $request->input('weight_mode', 'auto');
+        if ($mode === 'by_units' && $existing?->weight_mode !== 'by_units') {
+            $mode = 'auto';
+        }
+
+        if ($mode === 'locked') {
+            $weight = $request->input('weight_percent');
+            if ($weight === null || $weight === '') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['weight_percent' => 'Enter a weight, or switch to automatic split.']);
+            }
+            $others = FunctionWeightBalancer::poolRows($user->id, $type)->reject(fn ($r) => $existing && $r->id === $existing->id);
+            $lockedElsewhere = FunctionWeightBalancer::lockedTotal($others);
+            if ($lockedElsewhere + (float) $weight > 100.005) {
+                $room = max(0, round(100 - $lockedElsewhere, 2));
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'weight_percent' => "Only {$room}% is left in this " . $type . ' pool after the other fixed weights.',
+                ]);
+            }
+
+            return ['weight_mode' => 'locked', 'weight_percent' => (float) $weight];
+        }
+
+        return ['weight_mode' => $mode, 'weight_percent' => $mode === 'by_units' ? $existing?->weight_percent : null];
+    }
+
     public function store(Request $request, User $user)
     {
         $this->authorizeTarget($request, $user);
@@ -84,24 +151,29 @@ class EmployeeFunctionController extends Controller
             'work_distribution_plan_ids.*' => 'exists:work_distribution_plans,id',
             'label' => 'required|string|max:255',
             'output_outcome' => 'nullable|string|max:1000',
-            'weight_percent' => 'required_if:function_type,core|nullable|numeric|min:0.01|max:100',
         ]);
 
+        $weight = $this->resolveWeight($request, $user, $data['function_type'], null);
         $planIds = $data['work_distribution_plan_ids'] ?? [];
 
-        $function = EmployeeFunction::create([
-            'user_id' => $user->id,
-            'function_type' => $data['function_type'],
-            'source_type' => $planIds ? EmployeeFunction::SOURCE_WDP : EmployeeFunction::SOURCE_MANUAL,
-            'label' => $data['label'],
-            'output_outcome' => $data['output_outcome'] ?? null,
-            'weight_percent' => $data['weight_percent'] ?? null,
-            'created_by' => $request->user()->id,
-        ]);
+        $function = DB::transaction(function () use ($request, $user, $data, $weight, $planIds) {
+            $function = EmployeeFunction::create([
+                'user_id' => $user->id,
+                'function_type' => $data['function_type'],
+                'source_type' => $planIds ? EmployeeFunction::SOURCE_WDP : EmployeeFunction::SOURCE_MANUAL,
+                'label' => $data['label'],
+                'output_outcome' => $data['output_outcome'] ?? null,
+                'weight_percent' => $weight['weight_percent'],
+                'weight_mode' => $weight['weight_mode'],
+                'created_by' => $request->user()->id,
+            ]);
+            $function->workDistributionPlans()->sync($planIds);
+            FunctionWeightBalancer::rebalance($user->id);
 
-        $function->workDistributionPlans()->sync($planIds);
+            return $function;
+        });
 
-        return back()->with('success', 'Function added.');
+        return back()->with('success', 'Function added. ' . $this->balanceNote($user, $function->function_type));
     }
 
     public function update(Request $request, User $user, EmployeeFunction $employeeFunction)
@@ -113,29 +185,116 @@ class EmployeeFunctionController extends Controller
         $data = $request->validate([
             'label' => 'required|string|max:255',
             'output_outcome' => 'nullable|string|max:1000',
-            'weight_percent' => $employeeFunction->function_type === EmployeeFunction::TYPE_CORE
-                ? 'required|numeric|min:0.01|max:100'
-                : 'nullable|numeric|min:0|max:100',
             'work_distribution_plan_ids' => 'nullable|array',
             'work_distribution_plan_ids.*' => 'exists:work_distribution_plans,id',
         ]);
 
+        $weight = $this->resolveWeight($request, $user, $employeeFunction->function_type, $employeeFunction);
         $planIds = $data['work_distribution_plan_ids'] ?? [];
 
-        $employeeFunction->update([
-            'label' => $data['label'],
-            'output_outcome' => $data['output_outcome'] ?? null,
-            'weight_percent' => $data['weight_percent'] ?? null,
-            'source_type' => $planIds ? EmployeeFunction::SOURCE_WDP : (
-                $employeeFunction->source_type === EmployeeFunction::SOURCE_LOAD_ASSIGNMENT
-                    ? EmployeeFunction::SOURCE_LOAD_ASSIGNMENT
-                    : EmployeeFunction::SOURCE_MANUAL
-            ),
+        DB::transaction(function () use ($employeeFunction, $data, $weight, $planIds, $user) {
+            $employeeFunction->update([
+                'label' => $data['label'],
+                'output_outcome' => $data['output_outcome'] ?? null,
+                'weight_percent' => $weight['weight_percent'],
+                'weight_mode' => $weight['weight_mode'],
+                'source_type' => $planIds ? EmployeeFunction::SOURCE_WDP : (
+                    $employeeFunction->source_type === EmployeeFunction::SOURCE_LOAD_ASSIGNMENT
+                        ? EmployeeFunction::SOURCE_LOAD_ASSIGNMENT
+                        : EmployeeFunction::SOURCE_MANUAL
+                ),
+            ]);
+            $employeeFunction->workDistributionPlans()->sync($planIds);
+            FunctionWeightBalancer::rebalance($user->id);
+        });
+
+        return back()->with('success', 'Function updated. ' . $this->balanceNote($user, $employeeFunction->function_type));
+    }
+
+    /** Hands a typed-in weight back to the automatic split (synced faculty-loading rows go back to unit-based). */
+    public function resetWeight(Request $request, User $user, EmployeeFunction $employeeFunction, EmployeeFunctionSyncService $service)
+    {
+        $this->authorizeTarget($request, $user);
+        abort_if($employeeFunction->user_id !== $user->id, 404);
+
+        $employeeFunction->update(['weight_mode' => 'auto', 'weight_percent' => null]);
+
+        if ($employeeFunction->source_type === EmployeeFunction::SOURCE_LOAD_ASSIGNMENT) {
+            $service->syncFromFacultyLoading($user); // restores unit-based weights and rebalances
+        } else {
+            FunctionWeightBalancer::rebalance($user->id);
+        }
+
+        return back()->with('success', 'Weight set back to automatic. ' . $this->balanceNote($user, $employeeFunction->function_type));
+    }
+
+    /** Live "what would happen" for the Add/Edit form — same calculation the save uses. */
+    public function previewWeights(Request $request, User $user)
+    {
+        $this->authorizeTarget($request, $user);
+
+        $data = $request->validate([
+            'function_type' => 'required|in:core,support',
+            'weight_mode' => 'nullable|in:auto,locked,by_units',
+            'weight_percent' => 'nullable|numeric|min:0|max:100',
+            'editing_id' => 'nullable|integer',
+            'label' => 'nullable|string|max:255',
         ]);
 
-        $employeeFunction->workDistributionPlans()->sync($planIds);
+        $rows = FunctionWeightBalancer::poolRows($user->id, $data['function_type']);
+        $before = $rows->mapWithKeys(fn ($r) => [$r->id => $r->weight_percent === null ? null : (float) $r->weight_percent]);
 
-        return back()->with('success', 'Function updated.');
+        $mode = $data['weight_mode'] ?? 'auto';
+        $editing = isset($data['editing_id']) ? $rows->firstWhere('id', $data['editing_id']) : null;
+        if ($mode === 'by_units' && $editing?->weight_mode !== 'by_units') {
+            $mode = 'auto';
+        }
+        $typed = $mode === 'locked' && ($data['weight_percent'] ?? '') !== '' ? (float) $data['weight_percent'] : null;
+        if ($mode === 'locked' && $typed === null) {
+            $mode = 'auto'; // nothing typed yet: show the automatic split
+        }
+
+        if ($editing) {
+            $editing->weight_mode = $mode;
+            $editing->weight_percent = $mode === 'locked' ? $typed : ($mode === 'by_units' ? $editing->weight_percent : null);
+        } else {
+            $new = new EmployeeFunction([
+                'function_type' => $data['function_type'],
+                'label' => $data['label'] ?: 'This function',
+                'weight_mode' => $mode,
+                'weight_percent' => $typed,
+            ]);
+            $new->id = -1;
+            $rows->push($new);
+        }
+
+        $lockedElsewhere = FunctionWeightBalancer::lockedTotal($rows->reject(fn ($r) => $r === ($editing ?? $rows->last())));
+        $after = FunctionWeightBalancer::compute($rows);
+        $total = round((float) array_sum($after), 2);
+
+        return response()->json([
+            'rows' => $rows->map(fn ($r) => [
+                'id' => $r->id,
+                'label' => $r->label,
+                'mode' => $r->weight_mode,
+                'before' => $before[$r->id] ?? null,
+                'after' => $after[$r->id] ?? null,
+                'is_target' => $editing ? $r->id === $editing->id : $r->id === -1,
+            ])->values(),
+            'total' => $total,
+            'room' => round(max(0, 100 - $lockedElsewhere), 2),
+            'over' => $total > 100.005 || ($typed !== null && $lockedElsewhere + $typed > 100.005),
+            'auto_each' => null,
+        ]);
+    }
+
+    /** One-line result of a rebalance for the success flash. */
+    private function balanceNote(User $user, string $type): string
+    {
+        $total = round((float) FunctionWeightBalancer::poolRows($user->id, $type)->sum('weight_percent'), 2);
+        $label = $type === EmployeeFunction::TYPE_CORE ? 'Core' : 'Support';
+
+        return $total > 0 ? "{$label} total is {$total}%." : '';
     }
 
     public function destroy(Request $request, User $user, EmployeeFunction $employeeFunction)
@@ -180,11 +339,18 @@ class EmployeeFunctionController extends Controller
     {
         $this->authorizeTarget($request, $user);
 
-        abort_unless($user->hasRole('Faculty') || (bool) $user->academic_unit_id, 422, 'Sync from Faculty Loading only applies to faculty employees.');
-
+        // Committees and special assignments reach staff as well as faculty, so this is not faculty-only.
+        $before = EmployeeFunction::where('user_id', $user->id)->autoSynced()->pluck('id');
         $service->syncFromFacultyLoading($user);
+        $after = EmployeeFunction::where('user_id', $user->id)->autoSynced()->pluck('id');
 
-        return back()->with('success', 'Synced from Faculty Loading.');
+        $added = $after->diff($before)->count();
+        $removed = $before->diff($after)->count();
+        $message = ($added || $removed)
+            ? "Synced: {$added} added, {$removed} removed. Core and Support are re-balanced to 100%."
+            : 'Already up to date. Nothing new from loads, committees or special assignments.';
+
+        return back()->with('success', $message);
     }
 
     public function previewScope(Request $request, EmployeeFunctionScopeResolver $resolver)
@@ -245,9 +411,11 @@ class EmployeeFunctionController extends Controller
                     'source_type' => $planIds ? EmployeeFunction::SOURCE_WDP : EmployeeFunction::SOURCE_MANUAL,
                     'label' => $data['label'],
                     'output_outcome' => $data['output_outcome'] ?? null,
+                    'weight_mode' => 'auto',
                     'created_by' => $request->user()->id,
                 ]);
                 $function->workDistributionPlans()->sync($planIds);
+                FunctionWeightBalancer::rebalance($employee->id);
                 $created++;
             }
         });

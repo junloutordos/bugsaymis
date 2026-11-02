@@ -21,7 +21,7 @@ class IpcrV2RatingService
 
         $strategicRating = $this->currentOpcrRating();
         $coreRating = $this->weightedCoreAverage($record->coreItems);
-        $supportRating = $this->simpleAverage($record->supportItems->pluck('row_average'));
+        $supportRating = $this->weightedSupportAverage($record->supportItems);
 
         if ($strategicRating === null && $coreRating === null && $supportRating === null) {
             return null;
@@ -86,6 +86,24 @@ class IpcrV2RatingService
         $weightedSum = $rated->sum(fn ($i) => (float) $i->row_average * (float) $i->weight_percent);
 
         return round($weightedSum / $totalWeight, 2);
+    }
+
+    /**
+     * Weighted by each item's snapshotted weight when every rated item has one; otherwise the plain average, which is
+     * what records created before Support weights existed keep using.
+     */
+    private function weightedSupportAverage($supportItems): ?float
+    {
+        $rated = $supportItems->filter(fn ($i) => $i->row_average !== null);
+        if ($rated->isEmpty()) {
+            return null;
+        }
+
+        if ($rated->contains(fn ($i) => $i->weight_percent === null) || (float) $rated->sum('weight_percent') <= 0) {
+            return $this->simpleAverage($rated->pluck('row_average'));
+        }
+
+        return $this->weightedCoreAverage($rated);
     }
 
     private function simpleAverage($values): ?float

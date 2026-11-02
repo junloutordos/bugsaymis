@@ -150,7 +150,7 @@ class EmployeeFunctionControllerTest extends TestCase
         $this->assertCount(0, $function->workDistributionPlans);
     }
 
-    public function test_store_rejects_a_core_function_without_a_weight(): void
+    public function test_store_rejects_a_fixed_core_weight_that_is_left_blank(): void
     {
         $manager = $this->manager();
         $employee = User::factory()->create();
@@ -158,13 +158,14 @@ class EmployeeFunctionControllerTest extends TestCase
         $response = $this->actingAs($manager)->post(route('employee-functions.store', $employee), [
             'function_type' => 'core',
             'label' => 'Teaches Grade 11 Physics',
+            'weight_mode' => 'locked',
         ]);
 
         $response->assertSessionHasErrors('weight_percent');
         $this->assertDatabaseMissing('employee_functions', ['label' => 'Teaches Grade 11 Physics']);
     }
 
-    public function test_store_allows_a_support_function_without_a_weight(): void
+    public function test_store_gives_a_new_support_function_the_automatic_share(): void
     {
         $manager = $this->manager();
         $employee = User::factory()->create();
@@ -175,10 +176,10 @@ class EmployeeFunctionControllerTest extends TestCase
         ]);
 
         $response->assertSessionDoesntHaveErrors();
-        $this->assertDatabaseHas('employee_functions', ['label' => 'Member, Discipline Committee', 'weight_percent' => null]);
+        $this->assertDatabaseHas('employee_functions', ['label' => 'Member, Discipline Committee', 'weight_percent' => 100, 'weight_mode' => 'auto']);
     }
 
-    public function test_update_rejects_clearing_a_core_functions_weight(): void
+    public function test_update_rejects_a_fixed_weight_that_is_cleared(): void
     {
         $manager = $this->manager();
         $employee = User::factory()->create();
@@ -188,6 +189,7 @@ class EmployeeFunctionControllerTest extends TestCase
 
         $response = $this->actingAs($manager)->put(route('employee-functions.update', [$employee, $function]), [
             'label' => 'x',
+            'weight_mode' => 'locked',
         ]);
 
         $response->assertSessionHasErrors('weight_percent');

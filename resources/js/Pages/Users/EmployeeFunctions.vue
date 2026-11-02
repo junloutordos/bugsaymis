@@ -11,11 +11,14 @@ import AppInput from "@/Components/AppInput.vue"
 import AppTextarea from "@/Components/AppTextarea.vue"
 import AppIconButton from "@/Components/AppIconButton.vue"
 import { ArrowPathIcon, PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons/vue/24/outline"
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { TH, TD, TR, TD_END } from "@/Composables/useTableClasses.js"
 import { confirmDelete } from '@/Composables/useConfirm.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
+import WeightPoolCard from '@/Components/EmployeeFunctions/WeightPoolCard.vue'
+import WeightPreviewPanel from '@/Components/EmployeeFunctions/WeightPreviewPanel.vue'
+import WeightCell from '@/Components/EmployeeFunctions/WeightCell.vue'
 
 const props = defineProps({
   routePrefix:            { type: String, default: 'employee-functions' },
@@ -23,6 +26,7 @@ const props = defineProps({
   employee:               Object,
   functions:              Array,
   isFaculty:              Boolean,
+  pools:                  { type: Object, default: () => ({ core: { total: 0, count: 0, locked: 0 }, support: { total: 0, count: 0, locked: 0 } }) },
   workDistributionPlans:  { type: Array, default: () => [] },
   scopeOptions:           { type: Object, default: () => ({ roles: [], offices: [], divisions: [], positions: [], empCategories: [], allEmployees: [] }) },
 })
@@ -32,6 +36,13 @@ const formErrors = computed(() => usePage().props.errors ?? {})
 
 const coreFunctions = computed(() => props.functions.filter(f => f.function_type === "core"))
 const supportFunctions = computed(() => props.functions.filter(f => f.function_type === "support"))
+
+const coreRows = computed(() => coreFunctions.value.filter(f => f.in_pool !== false))
+const supportRows = computed(() => supportFunctions.value.filter(f => f.in_pool !== false))
+
+function resetWeight(fn) {
+  submit((opts) => router.post(route(`${props.routePrefix}.reset-weight`, [props.employee.id, fn.id]), {}, opts), { resetOnSuccess: true })
+}
 
 function syncFromFacultyLoading() {
   submit((opts) => router.post(route(`${props.routePrefix}.sync`, props.employee.id), {}, opts), { resetOnSuccess: true })
@@ -44,7 +55,7 @@ async function removeFunction(fn) {
 
 const showFormModal = ref(false)
 const editingFunction = ref(null)
-const form = ref({ function_type: "core", label: "", output_outcome: "", weight_percent: null, work_distribution_plan_ids: [] })
+const form = ref({ function_type: "core", label: "", output_outcome: "", weight_mode: "auto", weight_percent: null, work_distribution_plan_ids: [] })
 
 const wdpSearch = ref("")
 const filteredWorkDistributionPlans = computed(() => {
@@ -106,20 +117,23 @@ async function loadPreview() {
 }
 
 function openAddModal(type) {
+  weightPreview.value = null
   editingFunction.value = null
-  form.value = { function_type: type, label: "", output_outcome: "", weight_percent: null, work_distribution_plan_ids: [] }
+  form.value = { function_type: type, label: "", output_outcome: "", weight_mode: "auto", weight_percent: null, work_distribution_plan_ids: [] }
   wdpSearch.value = ""
   resetScope()
   showFormModal.value = true
 }
 
 function openEditModal(fn) {
+  weightPreview.value = null
   editingFunction.value = fn
   form.value = {
     function_type: fn.function_type,
     label: fn.label,
     output_outcome: fn.output_outcome ?? "",
-    weight_percent: fn.weight_percent,
+    weight_mode: fn.weight_mode ?? "auto",
+    weight_percent: fn.weight_mode === "locked" ? fn.weight_percent : null,
     work_distribution_plan_ids: (fn.work_distribution_plans ?? []).map(p => p.id),
   }
   wdpSearch.value = ""
@@ -132,8 +146,64 @@ function toggleWdp(id) {
   ix >= 0 ? form.value.work_distribution_plan_ids.splice(ix, 1) : form.value.work_distribution_plan_ids.push(id)
 }
 
+// ── Live weight computation (server-side, so it always matches what saving does) ──
+const weightPreview = ref(null)
+const weightPreviewLoading = ref(false)
+let previewTimer = null
+let previewSeq = 0
+
+const isBulkAssign = computed(() => !editingFunction.value && form.value.function_type === "support" && scope.value !== "this_only")
+const poolName = computed(() => form.value.function_type === "core" ? "Core" : "Support")
+const weightModes = computed(() => {
+  const modes = []
+  if (editingFunction.value?.weight_mode === "by_units") modes.push({ value: "by_units", label: "By load units" })
+  else modes.push({ value: "auto", label: "Automatic split" })
+  modes.push({ value: "locked", label: "Fixed %" })
+  return modes
+})
+const weightBlocked = computed(() => {
+  if (isBulkAssign.value) return false
+  if (form.value.weight_mode !== "locked") return !!weightPreview.value?.over
+  const w = Number(form.value.weight_percent)
+  return !(w > 0) || !!weightPreview.value?.over
+})
+
+function refreshWeightPreview() {
+  clearTimeout(previewTimer)
+  if (!showFormModal.value || isBulkAssign.value) return
+  previewTimer = setTimeout(async () => {
+    const seq = ++previewSeq
+    weightPreviewLoading.value = true
+    try {
+      const { data } = await axios.post(route(`${props.routePrefix}.weight-preview`, props.employee.id), {
+        function_type: form.value.function_type,
+        weight_mode: form.value.weight_mode,
+        weight_percent: form.value.weight_mode === "locked" ? form.value.weight_percent : null,
+        editing_id: editingFunction.value?.id ?? null,
+        label: form.value.label,
+      })
+      if (seq === previewSeq) weightPreview.value = data
+    } catch {
+      if (seq === previewSeq) weightPreview.value = null
+    } finally {
+      if (seq === previewSeq) weightPreviewLoading.value = false
+    }
+  }, 250)
+}
+
+watch(
+  () => [showFormModal.value, form.value.function_type, form.value.weight_mode, form.value.weight_percent, form.value.label, isBulkAssign.value],
+  refreshWeightPreview,
+)
+
+function pickWeightMode(mode) {
+  form.value.weight_mode = mode
+  if (mode !== "locked") form.value.weight_percent = null
+}
+
 function saveForm() {
-  const opts = { resetOnSuccess: true, onSuccess: () => { showFormModal.value = false } }
+  if (weightBlocked.value) return
+  const opts = { resetOnSuccess: true, onSuccess: () => { showFormModal.value = false; weightPreview.value = null } }
 
   const isBulk = !editingFunction.value && form.value.function_type === "support" && scope.value !== "this_only"
   if (isBulk) {
@@ -146,7 +216,8 @@ function saveForm() {
     function_type: form.value.function_type,
     label: form.value.label,
     output_outcome: form.value.output_outcome,
-    weight_percent: form.value.weight_percent,
+    weight_mode: form.value.weight_mode,
+    weight_percent: form.value.weight_mode === "locked" ? form.value.weight_percent : null,
     work_distribution_plan_ids: form.value.work_distribution_plan_ids,
   }
 
@@ -162,6 +233,11 @@ function saveForm() {
   <Head :title="`${employee.name} — Functions`" />
   <AdminLayout :title="`${employee.name} — Employee Functions`">
     <AppPageHeader :title="employee.name" :subtitle="employee.position" />
+
+    <div class="grid gap-4 sm:grid-cols-2 mb-6">
+      <WeightPoolCard title="Core functions" :rows="coreRows" :total="pools.core.total" />
+      <WeightPoolCard title="Support functions" :rows="supportRows" :total="pools.support.total" />
+    </div>
 
     <AppCard class="mb-6">
       <div class="flex items-center justify-between mb-4">
@@ -194,7 +270,7 @@ function saveForm() {
                 <div v-for="plan in fn.work_distribution_plans" :key="plan.id">{{ plan.success_indicator }}</div>
               </div>
             </td>
-            <td :class="TD">{{ fn.weight_percent ?? "—" }}</td>
+            <td :class="TD"><WeightCell :fn="fn" :busy="isSubmitting" @reset="resetWeight(fn)" /></td>
             <td :class="TD_END">
               <AppActionCell>
                 <AppIconButton intent="edit" @click="openEditModal(fn)" />
@@ -212,13 +288,19 @@ function saveForm() {
     <AppCard>
       <div class="flex items-center justify-between mb-4">
         <h3 class="font-heading text-sm font-semibold text-slate-900">Support Functions</h3>
-        <AppButton @click="openAddModal('support')"><PlusIcon class="w-4 h-4 mr-1" /> Add Support Function</AppButton>
+        <div class="flex flex-wrap gap-2">
+          <AppButton variant="secondary" :disabled="isSubmitting" @click="syncFromFacultyLoading">
+            <ArrowPathIcon class="w-4 h-4 mr-1" /> Sync committees &amp; special assignments
+          </AppButton>
+          <AppButton @click="openAddModal('support')"><PlusIcon class="w-4 h-4 mr-1" /> Add Support Function</AppButton>
+        </div>
       </div>
       <div class="max-sm:overflow-x-auto"><table v-stack-table class="w-full">
         <thead>
           <tr>
             <th :class="TH">Label</th>
             <th :class="TH">Source</th>
+            <th :class="TH">Weight %</th>
             <th :class="TH"></th>
           </tr>
         </thead>
@@ -234,6 +316,7 @@ function saveForm() {
                 <div v-for="plan in fn.work_distribution_plans" :key="plan.id">{{ plan.success_indicator }}</div>
               </div>
             </td>
+            <td :class="TD"><WeightCell :fn="fn" :busy="isSubmitting" @reset="resetWeight(fn)" /></td>
             <td :class="TD_END">
               <AppActionCell>
                 <AppIconButton intent="edit" @click="openEditModal(fn)" />
@@ -242,7 +325,7 @@ function saveForm() {
             </td>
           </tr>
           <tr v-if="!supportFunctions.length">
-            <td :class="TD" colspan="3">No Support Functions assigned yet.</td>
+            <td :class="TD" colspan="4">No Support Functions assigned yet. Add one, or sync committees and special assignments.</td>
           </tr>
         </tbody>
       </table></div>
@@ -257,14 +340,33 @@ function saveForm() {
           placeholder="A short statement of the output/outcome this function produces"
           rows="2"
         />
-        <AppInput
-          v-if="form.function_type === 'core'"
-          v-model="form.weight_percent"
-          type="number"
-          label="Weight %"
-          required
-          :error="formErrors.weight_percent"
-        />
+        <div v-if="!isBulkAssign" class="space-y-3">
+          <div>
+            <label class="app-label">Weight</label>
+            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+              <button v-for="m in weightModes" :key="m.value" type="button"
+                :class="['px-3 py-1.5 text-sm rounded-md font-medium transition', form.weight_mode === m.value ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700']"
+                @click="pickWeightMode(m.value)">{{ m.label }}</button>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">
+              <template v-if="form.weight_mode === 'locked'">This weight stays as typed. The other functions share what is left.</template>
+              <template v-else-if="form.weight_mode === 'by_units'">Follows the share of load units from Faculty Loading.</template>
+              <template v-else>Shares the {{ poolName }} pool equally with the other automatic functions.</template>
+            </p>
+          </div>
+          <AppInput
+            v-if="form.weight_mode === 'locked'"
+            v-model="form.weight_percent"
+            type="number"
+            label="Fixed weight %"
+            placeholder="e.g. 30"
+            :error="formErrors.weight_percent"
+          />
+          <WeightPreviewPanel :preview="weightPreview" :loading="weightPreviewLoading" :pool-name="poolName" />
+        </div>
+        <p v-else class="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-600">
+          Each recipient's Support weights are re-shared automatically so their Support total stays at 100%.
+        </p>
 
         <div v-if="!editingFunction && form.function_type === 'support'" class="space-y-3 rounded-lg border border-slate-200 p-3">
           <div>
@@ -372,7 +474,7 @@ function saveForm() {
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <AppButton variant="secondary" @click="showFormModal = false">Cancel</AppButton>
-          <AppButton :disabled="isSubmitting" @click="saveForm">Save</AppButton>
+          <AppButton :disabled="isSubmitting || weightBlocked" @click="saveForm">Save</AppButton>
         </div>
       </div>
     </AppModal>
