@@ -212,7 +212,7 @@ function removeConfirm() {
         </div>
         <p v-if="period.status === 'draft'" class="text-slate-700">This builds the payroll for every Plantilla employee on the roster. Nothing is overwritten.</p>
         <template v-else>
-          <p class="text-slate-700">{{ preview.diffs.length ? `${preview.diffs.length} computed amount(s) will change. Hand entries and overrides are kept.` : 'Nothing computed would change. Hand entries and overrides are kept.' }}</p>
+          <p class="text-slate-700">{{ [preview.created ? `${preview.created} employee(s) will be added` : '', preview.removed ? `${preview.removed} will be removed` : '', preview.diffs.length ? `${preview.diffs.length} computed amount(s) will change` : ''].filter(Boolean).join(', ') || 'Nothing computed would change' }}. Hand entries and overrides are kept.</p>
           <ul v-if="preview.diffs.length" class="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
             <li v-for="(d, i) in preview.diffs.slice(0, 50)" :key="i" class="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
               <span class="truncate text-slate-700">{{ d.name }} · {{ d.code }}</span>

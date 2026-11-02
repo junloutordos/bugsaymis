@@ -54,7 +54,7 @@ class PayrollWorkbenchController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(['year' => 'required|integer|min:2026|max:2100', 'month' => 'required|integer|min:1|max:12']);
+        $data = $request->validate(['year' => 'required|integer|min:'.(int) substr((string) config('payroll.go_live'), 0, 4).'|max:2100', 'month' => 'required|integer|min:1|max:12']);
 
         try {
             $period = $this->periods->create((int) $data['year'], (int) $data['month'], $request->user()->id);
@@ -105,14 +105,18 @@ class PayrollWorkbenchController extends Controller
 
     public function compute(Request $request, PayrollPeriod $period)
     {
+        if (! $period->isEditable()) {
+            $msg = 'This payroll period is closed and cannot be recomputed.';
+
+            return $request->boolean('preview') ? response()->json(['message' => $msg], 422) : back()->with('error', $msg);
+        }
+
         $gate = $this->gate->check($period->year, $period->month);
 
         if ($request->boolean('preview')) {
-            try {
-                return response()->json(['gate' => $gate, 'diffs' => $this->compute->previewDiff($period)]);
-            } catch (\LogicException $e) {
-                return response()->json(['message' => $e->getMessage()], 422);
-            }
+            $r = $this->compute->previewResult($period);
+
+            return response()->json(['gate' => $gate, 'diffs' => $r['diffs'], 'created' => $r['created'], 'removed' => $r['removed']]);
         }
 
         $reason = null;

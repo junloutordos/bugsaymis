@@ -105,9 +105,11 @@ class PayrollPeriodService
         $component = $amount->component;
         $from = (float) $amount->amount;
         $amount->update([
-            'amount' => $amount->auto_value ?? 0, 'origin' => $component->calc === 'lates_feed' ? 'feed' : 'auto',
+            'origin' => $component->calc === 'lates_feed' ? 'feed' : 'auto',
             'auto_value' => null, 'note' => null, 'updated_by' => $by,
         ]);
+        $this->compute->refreshLine($line->period, $line->fresh(), $by);   // puts the current rule value back
+        $amount->refresh();
 
         $this->afterEdit($line);
         $this->audit('payroll_override_cleared', $line, ['employee' => $line->name, 'component' => $component->code, 'from' => $from, 'to' => (float) $amount->amount]);
@@ -145,6 +147,7 @@ class PayrollPeriodService
             throw new PayrollPeriodException("{$user->name} is already on this payroll.");
         }
 
+        return DB::transaction(function () use ($period, $user, $reason, $by) {
         $onRoster = $this->roster->forMonth($period->year, $period->month)->contains(fn ($r) => $r['user']->id === $user->id);
         $period->update(['excluded_user_ids' => array_values(array_diff($period->excluded_user_ids ?? [], [$user->id]))]);
 
@@ -158,6 +161,7 @@ class PayrollPeriodService
         $this->audit('payroll_employee_added', $line, ['employee' => $user->name, 'reason' => trim($reason)]);
 
         return $line->fresh();
+        });
     }
 
     public function removeEmployee(PayrollPeriodLine $line, string $reason, ?int $by): void

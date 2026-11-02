@@ -52,6 +52,13 @@ class PayrollComputeService
                 $isNew ? $out['created']++ : $out['updated']++;
             }
 
+            foreach ($existing as $userId => $line) {
+                if ($line->is_manual_add && ! $excluded->contains($userId) && ! $roster->contains(fn ($r) => $r['user']->id === $userId)) {
+                    $this->applyRow($period, $this->manualRow($period, $line->user), $line, $components, $on, (int) $line->serial, $by, $out);
+                    $out['updated']++;
+                }
+            }
+
             $onRoster = $roster->pluck('user.id');
             foreach ($existing as $userId => $line) {
                 if ($onRoster->contains($userId) || $line->is_manual_add || $excluded->contains($userId)) {
@@ -113,6 +120,7 @@ class PayrollComputeService
         $dim   = $row['days_in_month'];
         $feed  = $this->feed->forUser($u, $period->year, $period->month, $found ? $rate : null);
 
+        $line->flags_json = array_values(array_filter((array) $line->flags_json, fn ($f) => ($f['code'] ?? null) !== 'not_on_roster'));
         $line->fill([
             'serial' => $serial, 'section' => $row['section'], 'name' => $u->name, 'position' => $u->position,
             'days_employed' => $days, 'days_in_month' => $dim,
@@ -161,11 +169,18 @@ class PayrollComputeService
     /** What a refresh would change, without writing anything. */
     public function previewDiff(PayrollPeriod $period): array
     {
+        return $this->previewResult($period)['diffs'];
+    }
+
+    /** Full result (created / updated / removed / diffs) of a refresh that is rolled back. */
+    public function previewResult(PayrollPeriod $period): array
+    {
         DB::beginTransaction();
         try {
-            return $this->compute($period)['diffs'];
+            return $this->compute($period);
         } finally {
             DB::rollBack();
+            $period->refresh();                       // compute() mutated this instance; the DB did not keep it
         }
     }
 
@@ -173,16 +188,19 @@ class PayrollComputeService
     public function recomputeTotals(PayrollPeriodLine $line): PayrollPeriodLine
     {
         $line->loadMissing('amounts');
-        $kinds = PayrollComponent::pluck('kind', 'id');
-        $codes = PayrollComponent::pluck('code', 'id');
+        $kinds = PayrollComponent::where('is_active', true)->pluck('kind', 'id');
+        $codes = PayrollComponent::where('is_active', true)->pluck('code', 'id');
 
         $gross = 0.0;
         $ded   = 0.0;
         $basic = 0.0;
         $pera  = 0.0;
         foreach ($line->amounts as $a) {
+            if (! isset($kinds[$a->component_id])) {
+                continue;                              // inactive component: never part of the totals
+            }
             $v = (float) $a->amount;
-            if (($kinds[$a->component_id] ?? null) === 'earning') {
+            if ($kinds[$a->component_id] === 'earning') {
                 $gross += $v;
             } else {
                 $ded += $v;

@@ -34,18 +34,10 @@ class PayrollRosterService
         $appointed = EmployeeProfile::whereIn('user_id', $ids)->whereNotNull('appointment_date')->pluck('appointment_date', 'user_id');
         $separated = ServiceRecordEntry::whereIn('user_id', $ids)->whereNotNull('separation_date')
             ->orderBy('separation_date')->get(['user_id', 'separation_date'])
-            ->groupBy('user_id')->map(fn ($g) => Carbon::parse($g->last()->separation_date)->startOfDay());
+            ->groupBy('user_id')->map(fn ($g) => $g->map(fn ($e) => Carbon::parse($e->separation_date)->startOfDay())->values());
 
         $rows = collect();
         foreach ($users as $u) {
-            $end = $separated->get($u->id);
-            if ($u->status === 'inactive' && ! ($end && $end->betweenIncluded($from, $to))) {
-                continue;
-            }
-            if ($end && $end->lt($from)) {
-                continue;
-            }
-
             if ($appointed->has($u->id)) {
                 $start = Carbon::parse($appointed->get($u->id))->startOfDay();
             } elseif ($u->hired_year && $u->hired_month) {
@@ -54,6 +46,15 @@ class PayrollRosterService
                 $start = $from->copy();
             }
             if ($start->gt($to)) {
+                continue;
+            }
+
+            // Only a separation AFTER the current start counts — an old one from before a re-appointment is history.
+            $end = ($separated->get($u->id) ?? collect())->filter(fn (Carbon $d) => $d->gt($start))->last();
+            if ($u->status === 'inactive' && ! ($end && $end->betweenIncluded($from, $to))) {
+                continue;
+            }
+            if ($end && $end->lt($from)) {
                 continue;
             }
 
