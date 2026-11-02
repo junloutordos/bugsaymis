@@ -213,7 +213,9 @@ class PayrollPeriodService
     private function assertEditable(PayrollPeriod $period): void
     {
         if (! $period->isEditable()) {
-            throw new PayrollPeriodException('This payroll period is closed and cannot be edited.');
+            throw new PayrollPeriodException(in_array($period->status, ['in_certification', 'approved', 'paid'], true)
+                ? 'This payroll is in certification — reopen it to make changes.'
+                : 'This payroll period is closed and cannot be edited.');
         }
     }
 

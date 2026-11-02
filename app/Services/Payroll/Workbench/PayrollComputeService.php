@@ -37,7 +37,9 @@ class PayrollComputeService
     {
         $period->refresh();                           // another request may have changed excluded_user_ids / status
         if (! $period->isEditable()) {
-            throw new LogicException('This payroll period is closed and cannot be recomputed.');
+            throw new LogicException(in_array($period->status, ['in_certification', 'approved', 'paid'], true)
+                ? 'This payroll is in certification — reopen it to recompute.'
+                : 'This payroll period is closed and cannot be recomputed.');
         }
 
         return DB::transaction(function () use ($period, $by) {
