@@ -50,12 +50,12 @@ class PayrollRemittanceService
             $rows[] = [
                 'name' => $line->name,
                 'ids' => $idCol && ($ids[$line->user_id] ?? null) ? [$idCol[0] => (string) $ids[$line->user_id]] : [],
-                'components' => $by, 'total' => $cents / 100,
+                'components' => $by, 'total' => (float) ($cents / 100),
             ];
             $grand += $cents;
         }
 
-        return ['agency' => $agency, 'label' => self::AGENCIES[$agency]['label'], 'rows' => $rows, 'total' => $grand / 100];
+        return ['agency' => $agency, 'label' => self::AGENCIES[$agency]['label'], 'rows' => $rows, 'total' => (float) ($grand / 100)];
     }
 
     private function componentsFor(string $agency)

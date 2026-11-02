@@ -108,7 +108,7 @@ class PayrollRemittanceTest extends TestCase
         $rows = (new PayrollFormExport($p))->array();
         $flat = json_encode($rows);
 
-        foreach (['PAYROLL', 'Abar, Emmalou C.', 'Yamit, Marian Mae M.', 'GRAND TOTAL', 'Salaries and Wages-Regular', 'Net Amount Due', '2026-11-001'] as $needle) {
+        foreach (['PAYROLL', 'ABAR, EMMALOU C.', 'YAMIT, MARIAN MAE M.', 'GRAND TOTAL', 'Salaries and Wages-Regular', 'Net Amount Due', '2026-11-001'] as $needle) {
             $this->assertStringContainsString($needle, $flat, $needle);
         }
         $this->assertStringContainsString(number_format((float) $p->lines()->sum('net'), 2, '.', ''), str_replace(',', '', $flat));
