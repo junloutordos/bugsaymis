@@ -56,6 +56,7 @@ class ErrorReportReporterNotificationTest extends TestCase
     {
         $this->actingAs($this->reporter)->postJson(route('error-reports.store'), [
             'title' => 'Save fails', 'description' => 'Clicking Save on the leave form does nothing.',
+            'activity' => [['t' => 'request', 'method' => 'POST', 'path' => 'hr/leave', 'status' => 500, 'ms' => 50, 'requestId' => null, 'fields' => []]],
         ])->assertOk();
 
         $this->assertSame(1, $this->bell());

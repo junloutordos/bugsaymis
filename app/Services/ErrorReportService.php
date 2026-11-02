@@ -193,6 +193,24 @@ class ErrorReportService
 
     // ── Report lifecycle helpers ──────────────────────────────────────────────
 
+    public function recordEvent(ErrorReport $report, string $type, ?string $body = null, ?int $actorId = null): \App\Models\ErrorReportEvent
+    {
+        return \App\Models\ErrorReportEvent::create([
+            'error_report_id' => $report->id, 'type' => $type, 'body' => $body, 'actor_id' => $actorId, 'created_at' => now(),
+        ]);
+    }
+
+    /** The oldest still-open bug report for this fingerprint, if any. */
+    public function findOpenDuplicate(?string $fingerprint): ?ErrorReport
+    {
+        if (! $fingerprint) {
+            return null;
+        }
+
+        return ErrorReport::where('fingerprint', $fingerprint)->where('kind', 'bug')
+            ->whereIn('status', ['open', 'in_progress'])->whereNull('duplicate_of_id')->orderBy('id')->first();
+    }
+
     public function generateReportNo(): string
     {
         $year   = now()->format('Y');

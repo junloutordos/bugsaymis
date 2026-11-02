@@ -23,6 +23,7 @@ class ErrorReportControllerTest extends TestCase
             'title'       => 'Save button does nothing',
             'description' => 'Clicking Save on the leave form does not submit.',
             'page_url'    => 'https://mis.crc.pshs.edu.ph/hr/leave',
+            'activity' => [['t' => 'request', 'method' => 'POST', 'path' => 'hr/leave', 'status' => 500, 'ms' => 50, 'requestId' => null, 'fields' => []]],
         ]);
 
         $response->assertOk();
@@ -59,6 +60,7 @@ class ErrorReportControllerTest extends TestCase
             'description'   => 'I clicked Submit on the leave form and got a server error.',
             'browser_info'  => ['browser' => 'Chrome', 'os' => 'Windows'],
             'error_context' => ['status' => 500, 'code' => 'server_error', 'reference' => 'ERR-AB12CD', 'message' => ''],
+            'activity' => [['t' => 'request', 'method' => 'POST', 'path' => 'hr/leave', 'status' => 500, 'ms' => 50, 'requestId' => null, 'fields' => []]],
         ])->assertOk();
 
         $report = \App\Models\ErrorReport::firstOrFail();

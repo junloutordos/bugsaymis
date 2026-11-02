@@ -117,7 +117,7 @@ class ErrorReportController extends Controller
 
     // ── Submit a new report ───────────────────────────────────────────────────
 
-    public function store(Request $request): \Illuminate\Http\JsonResponse
+    public function store(Request $request, \App\Services\ErrorReports\ErrorEvidenceService $evidenceService): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
             'title'                => 'required|string|max:255',
@@ -141,9 +141,44 @@ class ErrorReportController extends Controller
             'error_context.message'   => 'nullable|string|max:1000',
             'error_context.reference' => 'nullable|string|max:100',
             'screenshot_b64'       => 'nullable|string',
+            'kind'                 => 'nullable|in:bug,help_request',
+            'activity'             => 'nullable|array|max:20',
+            'activity.*'           => 'array',
+            'reference'            => 'nullable|string|max:100',
         ], [
             'description.min' => 'Please describe what you were doing and what went wrong (at least 15 characters).',
         ]);
+
+        $user = $request->user();
+        $kind = $data['kind'] ?? 'bug';
+        $evidence = $evidenceService->evaluate($user, $data['activity'] ?? [], $data['reference'] ?? null);
+
+        // A bug needs proof that something failed; everything else is answered or filed as a help request.
+        if ($kind === 'bug' && ! in_array($evidence['level'], ['server_confirmed', 'client_captured'], true)) {
+            return response()->json([
+                'message'      => $evidence['plain_answer']['body'] ?? 'We could not find an error on our side. Tell us what happened and we will help.',
+                'kind'         => $evidence['kind'],
+                'plain_answer' => $evidence['plain_answer'],
+            ], 422);
+        }
+
+        if ($kind === 'help_request'
+            && ErrorReport::where('user_id', $user->id)->where('kind', 'help_request')->where('created_at', '>=', now()->startOfDay())->count() >= 5) {
+            return response()->json(['message' => 'You have sent several help requests today. Please wait for a reply before sending another.'], 422);
+        }
+
+        // Someone already reported this same fault: join that report instead of filing a new one.
+        $existing = $kind === 'bug' ? $this->service->findOpenDuplicate($evidence['fingerprint']) : null;
+        if ($existing) {
+            if ($existing->user_id !== $user->id && $existing->subscribers()->syncWithoutDetaching([$user->id])['attached']) {
+                $existing->increment('affected_count');
+            }
+
+            return response()->json([
+                'duplicate' => true, 'report_no' => $existing->report_no,
+                'message'   => "{$existing->report_no} already covers this. We added you to it and will tell you when it is fixed.",
+            ]);
+        }
 
         // The error panel's technical context travels inside browser_info (JSON) — no schema change.
         $browserInfo = $data['browser_info'] ?? null;
@@ -170,7 +205,17 @@ class ErrorReportController extends Controller
             'screenshot_path' => $screenshotPath,
             'status'          => 'open',
             'priority'        => 'medium',
+            'kind'            => $kind,
+            'evidence_level'  => $evidence['level'],
+            'fingerprint'     => $kind === 'bug' ? $evidence['fingerprint'] : null,
+            'occurrence_id'   => $evidence['occurrence_id'],
+            'activity'        => $data['activity'] ?? null,
         ]);
+
+        $this->service->recordEvent($report, 'received', null, $user->id);
+        if ($evidence['level'] === 'server_confirmed') {
+            $this->service->recordEvent($report, 'verified');
+        }
 
         $report->load('reporter:id,name');
 
@@ -179,6 +224,40 @@ class ErrorReportController extends Controller
         $this->service->notifyReporter($report, 'submitted');
 
         return response()->json(['message' => "Error report {$reportNo} submitted. The MIS team will look into it."]);
+    }
+
+    // ── "Me too": join someone else's open report instead of filing a new one ──
+
+    public function meToo(Request $request, ErrorReport $errorReport): \Illuminate\Http\JsonResponse
+    {
+        if ($errorReport->kind !== 'bug' || ! in_array($errorReport->status, ['open', 'in_progress'], true)) {
+            return response()->json(['message' => 'This report is no longer open.'], 422);
+        }
+
+        $userId = $request->user()->id;
+        if ($errorReport->user_id !== $userId && $errorReport->subscribers()->syncWithoutDetaching([$userId])['attached']) {
+            $errorReport->increment('affected_count');
+        }
+
+        return response()->json(['affected_count' => $errorReport->fresh()->affected_count]);
+    }
+
+    // ── Reporter says an automatic answer did not help ────────────────────────
+
+    public function reopen(Request $request, ErrorReport $errorReport): \Illuminate\Http\JsonResponse
+    {
+        abort_unless($errorReport->user_id === $request->user()->id, 403);
+
+        if ($errorReport->status !== 'resolved' || $errorReport->resolution !== 'guidance') {
+            return response()->json(['message' => 'This report cannot be reopened.'], 422);
+        }
+
+        $errorReport->update(['status' => 'open', 'resolution' => null, 'resolved_at' => null, 'reporter_notified_at' => null]);
+        $this->service->recordEvent($errorReport, 'reopened', null, $request->user()->id);
+        $errorReport->load('reporter');
+        $this->service->notifyMis($errorReport);
+
+        return response()->json(['message' => 'Thanks — the MIS team will take a look.']);
     }
 
     // ── MIS updates a report (status, priority, action, assignee) ────────────
@@ -209,6 +288,7 @@ class ErrorReportController extends Controller
         // Tell the reporter — in-app + email — when it moves (in progress / resolved / reopened) or MIS adds a note.
         $event = $this->service->reporterEvent($beforeStatus, $beforeNote, $errorReport);
         if ($event) {
+            $this->service->recordEvent($errorReport, $event, $event === 'note' ? $errorReport->action_taken : null, Auth::id());
             $this->service->notifyReporter($errorReport, $event);
             if ($event === 'resolved') {
                 $errorReport->forceFill(['reporter_notified_at' => now()])->save();
