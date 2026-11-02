@@ -143,4 +143,17 @@ class PayrollSheetParserTest extends TestCase
         $this->assertSame(9634.44, $r['rows'][0]['amounts']['GSIS_GFAL']);
         $this->assertSame(969.1, $r['rows'][0]['amounts']['PHIC']);
     }
+
+    public function test_a_shorter_month_label_for_the_second_half_and_helper_columns_are_understood(): void
+    {
+        $spec = $this->oct(['second_label' => '16-30', 'helper_columns' => true]);
+        PayrollWorkbookFactory::make($this->file, [$spec]);
+
+        $r = $this->parser()->parse($this->file, 'OCTOBER');
+
+        $abar = $r['rows'][0];
+        $this->assertEqualsWithDelta($abar['net'], $abar['first_half'] + $abar['second_half'], 0.001);
+        $this->assertGreaterThan(0, $abar['second_half']);                           // "16-30" is the second half, not an unknown column
+        $this->assertSame([], $r['unmapped_columns']);                               // Gross/2 and 1st half are known helper columns
+    }
 }

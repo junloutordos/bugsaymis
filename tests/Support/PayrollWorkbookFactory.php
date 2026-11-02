@@ -84,7 +84,12 @@ class PayrollWorkbookFactory
             $ws->setCellValue($net.'8', 'Net Amount Due');
             $ws->setCellValue($h1.'8', mb_strtoupper(explode(' ', $spec['period'])[0]));
             $ws->setCellValue($h1.'9', '1-15');
-            $ws->setCellValue($h2.'9', '16-31');
+            $ws->setCellValue($h2.'9', $spec['second_label'] ?? '16-31');
+            if (! empty($spec['helper_columns'])) {
+                $hx = Coordinate::stringFromColumnIndex($col + 5);
+                $ws->setCellValue($hx.'9', 'Gross/2');
+                $ws->setCellValue(Coordinate::stringFromColumnIndex($col + 6).'9', '1st half');
+            }
 
             $r = 10;
             $serial = 0;

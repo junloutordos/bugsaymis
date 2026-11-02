@@ -29,6 +29,8 @@ class PayrollSheetParser
         'total deductions' => '@ded', 'net amount due' => '@net', '1-15' => '@first', '16-31' => '@second',
     ];
 
+    private const HELPERS = ['gross/2', 'bir/2', 'gsis/2', 'hdmf/2', 'phic/2', '1st half', '2nd half'];
+
     /** @return array<int,string> */
     public function sheetNames(string $path): array
     {
@@ -137,6 +139,10 @@ class PayrollSheetParser
 
             if (isset(self::MAP[$key])) {
                 $columns[$c] = self::MAP[$key];
+            } elseif (preg_match('/^16-\d{2}$/', $key)) {
+                $columns[$c] = '@second';                                   // second half label follows the month length: 16-28 / 16-30 / 16-31
+            } elseif (in_array($key, self::HELPERS, true)) {
+                continue;                                                   // Accounting's scratch columns beside the form
             } elseif (! preg_match('/^[a-z]+$/i', $label) || ! isset(self::MONTHS[$this->norm($label)])) {   // a bare month name is a title, not a column
                 $unmapped[] = $label;
             }
