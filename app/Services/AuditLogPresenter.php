@@ -32,6 +32,7 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'payroll_variance_run' => 'Compared a payroll with the Accountant\'s Excel',
         'payroll_history_imported' => 'Imported payroll history from Accounting\'s Excel',
         'payroll_signatory_updated' => 'Changed a payroll signatory slot',
         'payroll_submitted' => 'Submitted a payroll for certification',

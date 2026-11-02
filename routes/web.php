@@ -2702,6 +2702,15 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
             Route::patch('/lines/{line}/days',                        [$wb, 'days'])->name('days');
         });
     });
+    Route::prefix('variance')->name('variance.')->group(function () {
+        $vc = \App\Http\Controllers\Payroll\PayrollVarianceController::class;
+        Route::middleware('permission:payroll.reports.view')->group(function () use ($vc) {
+            Route::get('/',                      [$vc, 'index'])->name('index');
+            Route::get('/runs/{run}',            [$vc, 'show'])->name('show');
+            Route::get('/runs/{run}/export.xlsx', [$vc, 'export'])->name('export');
+        });
+        Route::middleware('permission:payroll.workbench.edit')->post('/{period}/compare', [$vc, 'compare'])->name('compare');
+    });
     Route::middleware('permission:payroll.reports.view')->prefix('reports')->name('reports.')->group(function () {
         Route::get('/',                                     [\App\Http\Controllers\Payroll\PayrollReportController::class, 'index'])->name('index');
         Route::get('/{period}/remittance/{agency}.xlsx',    [\App\Http\Controllers\Payroll\PayrollReportController::class, 'remittance'])->name('remittance');
