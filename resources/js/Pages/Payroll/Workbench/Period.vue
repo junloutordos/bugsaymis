@@ -152,11 +152,17 @@ function removeConfirm() {
       <div v-if="$page.props.flash?.success" class="flex items-center gap-2 rounded-lg border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700"><CheckCircleIcon class="h-4 w-4 shrink-0" />{{ $page.props.flash.success }}</div>
       <div v-if="$page.props.flash?.error || editError" class="rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-600">{{ $page.props.flash?.error || editError }}</div>
 
-      <div v-if="['in_certification', 'approved', 'paid'].includes(period.status)" class="rounded-lg border border-warning-100 bg-warning-50/60 px-4 py-3 text-sm text-warning-700">In certification — the payroll is locked. Use "Reopen to edit" below if something must change.</div>
+      <div v-if="period.source === 'import'" class="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+        <span>Imported from Accounting's Excel — read-only history.</span>
+        <AppButton as="a" :href="route('payroll.workbench.form.pdf', [period.id, { mode: 'blank' }])" target="_blank" variant="secondary" size="sm">Print blank form</AppButton>
+        <AppButton as="a" :href="route('payroll.workbench.form.xlsx', period.id)" variant="secondary" size="sm">Excel</AppButton>
+      </div>
 
-      <CertificationPanel v-if="certification && period.status !== 'draft'" :period="period" :certification="certification" />
+      <div v-if="period.source !== 'import' && ['in_certification', 'approved', 'paid'].includes(period.status)" class="rounded-lg border border-warning-100 bg-warning-50/60 px-4 py-3 text-sm text-warning-700">In certification — the payroll is locked. Use "Reopen to edit" below if something must change.</div>
 
-      <div v-if="!gate.ok && ['draft', 'computed'].includes(period.status)" class="rounded-xl border border-warning-100 bg-warning-50/60 p-4 text-sm">
+      <CertificationPanel v-if="certification && period.status !== 'draft' && period.source !== 'import'" :period="period" :certification="certification" />
+
+      <div v-if="!gate.ok && period.source !== 'import' && ['draft', 'computed'].includes(period.status)" class="rounded-xl border border-warning-100 bg-warning-50/60 p-4 text-sm">
         <p class="flex items-center gap-2 font-medium text-warning-700"><ExclamationTriangleIcon class="h-4 w-4" /> Last month's attendance is not ready</p>
         <ul class="mt-1.5 list-disc space-y-0.5 pl-6 text-slate-700"><li v-for="i in gate.issues" :key="i.code">{{ i.message }}</li></ul>
         <p class="mt-1.5 text-xs text-slate-500">You can still compute, but a reason is required and it is recorded.</p>

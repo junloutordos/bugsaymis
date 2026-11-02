@@ -689,6 +689,13 @@ export const menuItems = [
         permissions: ["payroll.loans.manage"],
       },
       {
+        label: "MIS vs Excel",
+        routeName: "payroll.variance.index",
+        href: route('payroll.variance.index'),
+        icon: DocumentChartBarIcon,
+        permissions: ["payroll.reports.view"],
+      },
+      {
         label: "Payroll Reports",
         routeName: "payroll.reports.index",
         href: route('payroll.reports.index'),

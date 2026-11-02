@@ -15,7 +15,7 @@ class PayrollWorkbenchPresenter
         return [
             'id' => $p->id, 'year' => $p->year, 'month' => $p->month, 'payroll_no' => $p->payroll_no,
             'fund_cluster' => $p->fund_cluster, 'ors_burs_no' => $p->ors_burs_no, 'jev_no' => $p->jev_no,
-            'status' => $p->status, 'ors_date' => $p->ors_date?->toDateString(), 'jev_date' => $p->jev_date?->toDateString(), 'attendance_year' => $p->attendance_year, 'attendance_month' => $p->attendance_month,
+            'status' => $p->status, 'source' => $p->source, 'ors_date' => $p->ors_date?->toDateString(), 'jev_date' => $p->jev_date?->toDateString(), 'attendance_year' => $p->attendance_year, 'attendance_month' => $p->attendance_month,
             'computed_at' => $p->computed_at?->toIso8601String(), 'totals' => $p->totals_json,
         ];
     }

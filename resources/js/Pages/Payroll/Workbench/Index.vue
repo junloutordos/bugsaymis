@@ -97,7 +97,10 @@ async function start() {
               <p class="text-base font-semibold text-slate-900">{{ MONTHS[p.month] }} {{ p.year }}</p>
               <p class="text-xs text-slate-500">Payroll No. {{ p.payroll_no }}</p>
             </div>
-            <AppBadge :color="STATUS[p.status]?.color">{{ STATUS[p.status]?.label ?? p.status }}</AppBadge>
+            <div class="flex items-center gap-1.5">
+              <AppBadge v-if="p.source === 'import'" color="slate">Imported</AppBadge>
+              <AppBadge :color="STATUS[p.status]?.color">{{ STATUS[p.status]?.label ?? p.status }}</AppBadge>
+            </div>
           </div>
           <dl v-if="p.totals" class="mt-4 grid grid-cols-3 gap-2 text-sm">
             <div><dt class="text-xs text-slate-400">Employees</dt><dd class="font-medium tabular-nums text-slate-800">{{ p.totals.headcount }}</dd></div>
