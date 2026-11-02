@@ -65,7 +65,7 @@ class PayrollLoanController extends Controller
     public function lookup(Request $request)
     {
         $q = trim((string) $request->input('q', ''));
-        $users = User::whereIn('emp_category', SalaryBasisService::PLANTILLA)->where('status', '<>', 'inactive')
+        $users = User::onPayroll()->where('status', '<>', 'inactive')
             ->when($q !== '', fn ($query) => $query->where('name', 'like', "%{$q}%"))
             ->orderBy('name')->limit(15)->get(['id', 'name', 'position']);
 

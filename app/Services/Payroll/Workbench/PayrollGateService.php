@@ -25,7 +25,7 @@ class PayrollGateService
         $from = Carbon::create($ay, $am, 1)->startOfDay()->toDateString();
         $to   = Carbon::create($ay, $am, 1)->endOfMonth()->toDateString();
 
-        $plantilla = User::whereIn('emp_category', SalaryBasisService::PLANTILLA)->where('status', '<>', 'inactive')->pluck('id');
+        $plantilla = User::onPayroll()->where('status', '<>', 'inactive')->pluck('id');
         $label     = Carbon::create($ay, $am, 1)->format('F Y');
         $issues    = [];
 

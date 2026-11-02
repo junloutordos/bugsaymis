@@ -22,7 +22,7 @@ class SalaryBasisController extends Controller
         $q = trim((string) $request->input('q', ''));
         $today = now();
 
-        $employees = User::whereIn('emp_category', SalaryBasisService::PLANTILLA)->where('status', '<>', 'inactive')
+        $employees = User::onPayroll()->where('status', '<>', 'inactive')
             ->when($q !== '', fn ($query) => $query->where('name', 'like', "%{$q}%"))
             ->orderBy('name')
             ->paginate(PerPage::resolve(20))->withQueryString()

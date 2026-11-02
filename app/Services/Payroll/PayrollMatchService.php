@@ -146,6 +146,7 @@ class PayrollMatchService
         if (!isset($this->users)) {
             $this->users = User::with('division')
                 ->where('status', '<>', 'inactive')
+                ->where('payroll_excluded', false)
                 ->get(['id', 'name', 'employee_no', 'position', 'division_id', 'office']);
 
             foreach ($this->users as $u) {

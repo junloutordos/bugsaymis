@@ -96,7 +96,7 @@ class SalaryBasisService
      */
     public function seedFromPayrollItems(bool $apply): array
     {
-        $users = User::whereIn('emp_category', self::PLANTILLA)->where('status', '<>', 'inactive')->get(['id', 'name']);
+        $users = User::onPayroll()->where('status', '<>', 'inactive')->get(['id', 'name']);
         $have  = PayrollSalaryBasis::whereIn('user_id', $users->pluck('id'))->pluck('user_id')->flip();
 
         $out = ['would_create' => 0, 'created' => 0, 'skipped' => 0, 'rows' => []];

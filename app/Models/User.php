@@ -386,6 +386,16 @@ class User extends Authenticatable
         return $this->primaryRole()?->name ?? '';
     }
 
+    /**
+     * Plantilla staff who are paid through the Payroll Workbench. A role/office account flagged
+     * payroll_excluded (the same person is paid through their personal account) is never included.
+     */
+    public function scopeOnPayroll($query)
+    {
+        return $query->whereIn('emp_category', ['Plantilla Teaching', 'Plantilla Non-Teaching'])
+            ->where('payroll_excluded', false);
+    }
+
     public function scopeHavingRole($query, string $roleName)
     {
         return $query->whereHas('roles', fn($q) => $q->where('name', $roleName));

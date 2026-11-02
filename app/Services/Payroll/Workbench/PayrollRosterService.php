@@ -28,7 +28,7 @@ class PayrollRosterService
         $to   = $from->copy()->endOfMonth()->startOfDay();
         $daysInMonth = PayrollRules::workingDays($from, $to);
 
-        $users = User::whereIn('emp_category', SalaryBasisService::PLANTILLA)->get();
+        $users = User::onPayroll()->get();
         $ids   = $users->pluck('id');
 
         $appointed = EmployeeProfile::whereIn('user_id', $ids)->whereNotNull('appointment_date')->pluck('appointment_date', 'user_id');
