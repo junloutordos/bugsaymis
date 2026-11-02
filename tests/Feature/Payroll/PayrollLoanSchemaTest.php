@@ -35,9 +35,12 @@ class PayrollLoanSchemaTest extends TestCase
     public function test_a_period_entry_is_unique_per_loan_and_month(): void
     {
         $l = $this->loan();
-        PayrollLoanEntry::create(['loan_id' => $l->id, 'year' => 2026, 'month' => 11, 'amount' => 1000, 'source' => 'period']);
+        $p = \App\Models\Payroll\PayrollPeriod::create(['year' => 2026, 'month' => 11, 'payroll_no' => '2026-11-001', 'fund_cluster' => '01101101', 'status' => 'draft', 'attendance_year' => 2026, 'attendance_month' => 10]);
+        PayrollLoanEntry::create(['loan_id' => $l->id, 'period_id' => $p->id, 'year' => 2026, 'month' => 11, 'amount' => 1000, 'source' => 'period']);
+        PayrollLoanEntry::create(['loan_id' => $l->id, 'year' => 2026, 'month' => 11, 'amount' => 50, 'source' => 'adjustment']);
+        PayrollLoanEntry::create(['loan_id' => $l->id, 'year' => 2026, 'month' => 11, 'amount' => 60, 'source' => 'adjustment']);   // adjustments may repeat
         $this->expectException(QueryException::class);
-        PayrollLoanEntry::create(['loan_id' => $l->id, 'year' => 2026, 'month' => 11, 'amount' => 1000, 'source' => 'period']);
+        PayrollLoanEntry::create(['loan_id' => $l->id, 'period_id' => $p->id, 'year' => 2026, 'month' => 11, 'amount' => 1000, 'source' => 'period']);
     }
 
     public function test_is_scheduled_for_respects_window_status_and_balance(): void

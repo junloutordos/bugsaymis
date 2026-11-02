@@ -44,7 +44,7 @@ return new class extends Migration
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('created_at')->useCurrent();
 
-            $table->unique(['loan_id', 'year', 'month', 'source']);
+            $table->unique(['loan_id', 'period_id', 'source']);   // period postings idempotent; adjustments (period_id NULL) repeat freely
         });
     }
 

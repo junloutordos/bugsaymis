@@ -32,6 +32,13 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'payroll_loan_created' => 'Recorded an employee loan',
+        'payroll_loan_updated' => 'Changed an employee loan',
+        'payroll_loan_paused' => 'Paused an employee loan',
+        'payroll_loan_resumed' => 'Resumed an employee loan',
+        'payroll_loan_cancelled' => 'Cancelled an employee loan',
+        'payroll_loan_adjusted' => 'Adjusted an employee loan balance',
+        'payroll_loan_posted' => 'Posted loan payments for a payroll',
         'payroll_salary_basis_set' => 'Set an employee\'s salary basis',
         'payroll_salary_basis_seeded' => 'Seeded salary bases from the last payroll upload',
         'payroll_period_created' => 'Started a payroll period',
