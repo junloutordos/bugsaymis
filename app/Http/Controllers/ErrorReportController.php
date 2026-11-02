@@ -113,7 +113,7 @@ class ErrorReportController extends Controller
 
     // ── Evidence check (does what the user saw correspond to a real fault?) ──
 
-    public function evaluate(Request $request, \App\Services\ErrorReports\ErrorEvidenceService $evidence): \Illuminate\Http\JsonResponse
+    public function evaluate(Request $request, \App\Services\ErrorReports\ErrorEvidenceService $evidence, \App\Services\ErrorReports\ActivitySanitizer $sanitizer): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
             'activity'   => 'nullable|array|max:20',
@@ -121,12 +121,12 @@ class ErrorReportController extends Controller
             'reference'  => 'nullable|string|max:100',
         ]);
 
-        return response()->json($evidence->evaluate($request->user(), $data['activity'] ?? [], $data['reference'] ?? null));
+        return response()->json($evidence->evaluate($request->user(), $sanitizer->clean($data['activity'] ?? []), $data['reference'] ?? null));
     }
 
     // ── Submit a new report ───────────────────────────────────────────────────
 
-    public function store(Request $request, \App\Services\ErrorReports\ErrorEvidenceService $evidenceService): \Illuminate\Http\JsonResponse
+    public function store(Request $request, \App\Services\ErrorReports\ErrorEvidenceService $evidenceService, \App\Services\ErrorReports\ActivitySanitizer $sanitizer): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
             'title'                => 'required|string|max:255',
@@ -160,7 +160,8 @@ class ErrorReportController extends Controller
 
         $user = $request->user();
         $kind = $data['kind'] ?? 'bug';
-        $evidence = $evidenceService->evaluate($user, $data['activity'] ?? [], $data['reference'] ?? null);
+        $activity = $sanitizer->clean($data['activity'] ?? []);
+        $evidence = $evidenceService->evaluate($user, $activity, $data['reference'] ?? null);
 
         // A bug needs proof that something failed; everything else is answered or filed as a help request.
         if ($kind === 'bug' && ! in_array($evidence['level'], ['server_confirmed', 'client_captured'], true)) {
@@ -218,7 +219,7 @@ class ErrorReportController extends Controller
             'evidence_level'  => $evidence['level'],
             'fingerprint'     => $kind === 'bug' ? $evidence['fingerprint'] : null,
             'occurrence_id'   => $evidence['occurrence_id'],
-            'activity'        => $data['activity'] ?? null,
+            'activity'        => $activity ?: null,
         ]);
 
         $this->service->recordEvent($report, 'received', null, $user->id);

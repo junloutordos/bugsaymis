@@ -181,4 +181,29 @@ class ErrorReportGateTest extends TestCase
 
         $this->assertSame(['received', 'in_progress', 'resolved'], $r->events()->pluck('type')->all());
     }
+
+    public function test_stored_activity_keeps_only_known_keys_and_is_truncated(): void
+    {
+        $user = User::factory()->create();
+        $activity = [
+            $this->req(500, ['evil' => str_repeat('x', 50000), 'path' => str_repeat('p', 900), 'fields' => array_merge(array_fill(0, 40, 'field'), [['not' => 'a string']])]),
+            ['t' => 'js_error', 'message' => str_repeat('m', 5000), 'stack' => 'secret stack'],
+            ['t' => 'click', 'label' => str_repeat('l', 500), 'html' => '<script>alert(1)</script>'],
+            ['t' => 'not-a-real-type', 'message' => 'ignored'],
+            'not even an array',
+        ];
+
+        $this->submit($user, ['kind' => 'bug', 'activity' => array_slice($activity, 0, 4)])->assertOk();
+
+        $stored = ErrorReport::firstOrFail()->activity;
+        $this->assertCount(3, $stored, 'unknown event types are dropped');
+        $this->assertArrayNotHasKey('evil', $stored[0]);
+        $this->assertSame(300, mb_strlen($stored[0]['path']));
+        $this->assertCount(20, $stored[0]['fields']);
+        $this->assertSame(200, mb_strlen($stored[1]['message']));
+        $this->assertArrayNotHasKey('stack', $stored[1]);
+        $this->assertSame(60, mb_strlen($stored[2]['label']));
+        $this->assertArrayNotHasKey('html', $stored[2]);
+        $this->assertLessThan(5000, strlen(json_encode($stored)));
+    }
 }
