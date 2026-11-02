@@ -464,9 +464,18 @@ class ErrorReportService
         return trim((string) $report->action_taken) !== trim((string) $beforeNote) && filled($report->action_taken) ? 'note' : null;
     }
 
-    public function mapReport(ErrorReport $r): array
+    /** @param bool $withTriage managers only: the AI analysis (root cause, files, fixes) must never reach the reporter */
+    public function mapReport(ErrorReport $r, bool $withTriage = false): array
     {
-        return [
+        $triage = $withTriage ? [
+            'classification' => $r->classification,
+            'triage'         => $r->triage,
+            'triage_status'  => $r->triage_status,
+            'triage_error'   => $r->triage_error,
+            'plan_md'        => $r->plan_md,
+        ] : [];
+
+        return $triage + [
             'id'              => $r->id,
             'report_no'       => $r->report_no,
             'title'           => $r->title,

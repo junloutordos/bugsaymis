@@ -75,4 +75,46 @@ class ErrorReportKindFilterTest extends TestCase
         $this->actingAs($this->mis)->get(route('error-reports.index', ['kind' => 'help_request']))
             ->assertInertia(fn (Assert $p) => $p->has('reports.data', 2)->where('filters.kind', 'help_request'));
     }
+
+    public function test_map_report_exposes_triage_only_when_asked_for_managers(): void
+    {
+        $r = $this->report([
+            'triage' => ['summary' => 'Null office on the leave page', 'root_cause' => 'office() is null', 'classification' => 'bug'],
+            'triage_status' => 'done', 'plan_md' => '1. Guard null', 'classification' => 'bug',
+        ]);
+        $svc = app(ErrorReportService::class);
+
+        $manager = $svc->mapReport($r->fresh(), true);
+        $this->assertSame('done', $manager['triage_status']);
+        $this->assertSame('Null office on the leave page', $manager['triage']['summary']);
+        $this->assertSame('1. Guard null', $manager['plan_md']);
+        $this->assertSame('bug', $manager['classification']);
+
+        $reporter = $svc->mapReport($r->fresh());
+        foreach (['triage', 'plan_md', 'classification', 'triage_status', 'triage_error'] as $key) {
+            $this->assertArrayNotHasKey($key, $reporter, "{$key} must never reach the reporter");
+        }
+    }
+
+    public function test_mis_index_carries_the_analysis_but_the_reporters_page_does_not(): void
+    {
+        $reporter = User::factory()->create();
+        $this->report(['user_id' => $reporter->id, 'triage' => ['summary' => 'Secret root cause'], 'triage_status' => 'done', 'plan_md' => '1. Fix']);
+
+        $this->actingAs($this->mis)->get(route('error-reports.index'))
+            ->assertInertia(fn (Assert $p) => $p->where('reports.data.0.triage.summary', 'Secret root cause')->where('reports.data.0.plan_md', '1. Fix'));
+
+        $this->actingAs($reporter)->get(route('error-reports.my'))
+            ->assertInertia(fn (Assert $p) => $p->missing('reports.0.triage')->missing('reports.0.plan_md'));
+    }
+
+    public function test_a_failed_analysis_is_visible_to_managers_with_its_reason(): void
+    {
+        $r = $this->report(['triage_status' => 'failed', 'triage_error' => 'Bedrock down']);
+
+        $m = app(ErrorReportService::class)->mapReport($r->fresh(), true);
+
+        $this->assertSame('failed', $m['triage_status']);
+        $this->assertSame('Bedrock down', $m['triage_error']);
+    }
 }

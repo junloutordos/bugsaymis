@@ -31,7 +31,7 @@ class ErrorReportController extends Controller
         $reports = $this->service->filteredQuery($filters)
             ->paginate(20)
             ->withQueryString()
-            ->through(fn ($r) => $this->service->mapReport($r));
+            ->through(fn ($r) => $this->service->mapReport($r, true));
 
         $ofKind = fn () => ErrorReport::where('kind', $filters['kind']);
 

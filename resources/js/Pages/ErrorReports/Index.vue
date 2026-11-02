@@ -158,6 +158,52 @@
               </div>
             </div>
 
+            <!-- AI analysis (read-only; the model proposes, MIS decides) -->
+            <div v-if="r.triage_status" class="border-t border-slate-100 px-5 py-4 space-y-3">
+              <div class="flex items-center gap-2">
+                <SparklesIcon class="h-4 w-4 text-indigo-500" />
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">AI analysis</p>
+              </div>
+
+              <p v-if="r.triage_status === 'running'" class="flex items-center gap-2 text-sm text-slate-500">
+                <ArrowPathIcon class="h-4 w-4 animate-spin motion-reduce:animate-none" /> Analysing this report…
+              </p>
+              <p v-else-if="r.triage_status === 'failed'" class="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-600" role="alert">
+                The analysis did not complete{{ r.triage_error ? ` (${r.triage_error})` : '' }}. Review this report manually.
+              </p>
+
+              <template v-else-if="r.triage">
+                <div class="flex flex-wrap items-center gap-2">
+                  <AppBadge color="indigo">{{ classLabel(r.triage.classification) }}</AppBadge>
+                  <AppBadge color="slate">{{ r.triage.confidence }} confidence</AppBadge>
+                  <AppBadge :color="severityBadge(r.triage.severity)">{{ r.triage.severity }} severity</AppBadge>
+                  <span v-if="r.triage.module_key" class="font-mono text-xs text-slate-500">{{ r.triage.module_key }}</span>
+                </div>
+                <p v-if="r.triage.severity_reason" class="text-xs text-slate-500">{{ r.triage.severity_reason }}</p>
+
+                <div v-if="r.triage.summary"><p class="app-label">Summary</p><p class="text-sm text-slate-700 whitespace-pre-wrap">{{ r.triage.summary }}</p></div>
+                <div v-if="r.triage.root_cause"><p class="app-label">Likely root cause</p><p class="text-sm text-slate-700 whitespace-pre-wrap">{{ r.triage.root_cause }}</p></div>
+                <div v-if="r.triage.suspected_files?.length">
+                  <p class="app-label">Suspected files</p>
+                  <ul class="space-y-0.5"><li v-for="f in r.triage.suspected_files" :key="f" class="font-mono text-xs text-slate-600 break-all">{{ f }}</li></ul>
+                </div>
+                <div v-if="r.triage.suggested_fix"><p class="app-label">Suggested fix</p><p class="text-sm text-slate-700 whitespace-pre-wrap">{{ r.triage.suggested_fix }}</p></div>
+                <div v-if="r.triage.plan?.length">
+                  <p class="app-label">Plan</p>
+                  <ol class="list-decimal space-y-1 pl-5 text-sm text-slate-700"><li v-for="(step, i) in r.triage.plan" :key="i">{{ step }}</li></ol>
+                </div>
+                <div v-if="r.triage.test_to_add"><p class="app-label">Test to add</p><p class="text-sm text-slate-700">{{ r.triage.test_to_add }}</p></div>
+                <div v-if="r.triage.questions?.length">
+                  <p class="app-label">Open questions</p>
+                  <ul class="list-disc space-y-1 pl-5 text-sm text-slate-700"><li v-for="(q, i) in r.triage.questions" :key="i">{{ q }}</li></ul>
+                </div>
+                <div v-if="r.triage.reporter_reply" class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                  <p class="app-label">Draft reply to the reporter</p>
+                  <p class="text-sm text-slate-600 whitespace-pre-wrap">{{ r.triage.reporter_reply }}</p>
+                </div>
+              </template>
+            </div>
+
             <!-- MIS action panel -->
             <div class="border-t border-slate-100 bg-slate-50/60 px-5 py-4 space-y-3">
               <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">MIS Response</p>
@@ -234,7 +280,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import {
   BugAntIcon, CheckCircleIcon, ArrowPathIcon, ChevronDownIcon,
-  CameraIcon,
+  CameraIcon, SparklesIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -269,6 +315,10 @@ function evidenceBadge(r) {
     client_captured:  { label: 'Captured', color: 'blue' },
     user_described:   { label: 'Described', color: 'slate' },
   }[r.evidence_level] ?? null
+}
+
+function severityBadge(v) {
+  return { critical: 'red', high: 'red', medium: 'amber', low: 'slate' }[v] ?? 'slate'
 }
 
 function classLabel(c) {
