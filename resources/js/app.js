@@ -21,11 +21,14 @@ if (appUrl && window.location.origin !== appUrl) {
 import { router, usePage } from '@inertiajs/vue3';
 import { sessionExpired } from './Composables/useSession';
 import { useErrorHandler } from './Composables/useErrorHandler';
+import { useActivityRecorder } from './Composables/useActivityRecorder';
 import ErrorPanel from './Components/Errors/ErrorPanel.vue';
 import ConnectionBanner from './Components/Layout/ConnectionBanner.vue';
 import HelpHost from './Components/Help/HelpHost.vue';
 
 const { showError } = useErrorHandler();
+const activity = useActivityRecorder();
+activity.start();
 
 // Server-flashed payload (failed Inertia mutations). The flash is consumed server-side, so it shows once.
 router.on('success', (event) => {
@@ -74,6 +77,9 @@ createInertiaApp({
         const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel), h(ConnectionBanner), h(HelpHost)]) });
 
         vueApp.component('PaginationControl', PaginationControl);
+
+        // Keep Vue's default behaviour (log it) and remember it for any bug report the user files next.
+        vueApp.config.errorHandler = (err) => { activity.recordVueError(err); console.error(err); };
 
         return vueApp
             .use(plugin)
