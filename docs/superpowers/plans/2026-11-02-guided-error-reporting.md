@@ -15,6 +15,7 @@
 - Files only as base64 JSON, never multipart; screenshots stay on `Storage::disk('s3')`.
 - Migrations additive only (nullable columns / new tables), always with `down()`, filenames `2026_11_02_HHMMSS_*.php`.
 - Controllers thin; logic in `app/Services/`; Inertia only, no Blade; plain JS (no TypeScript); Heroicons outline; Tailwind tokens from CLAUDE.md; no gradients/glass/blob styling.
+- **Design language = the connection banner** (`resources/js/Components/Layout/ConnectionBanner.vue`, the reference for "premium"): calm, flat, solid status colors (red = problem, emerald = OK/fixed, amber = needs attention, indigo = actions) with white text on status bars; one icon + one plain sentence + one pill action per row; `Teleport to="body"`, `role`/`aria-live`, enter `200ms ease-out` / leave `150ms ease-in` with translate+opacity, every transition guarded by `motion-reduce:transition-none`; `print:hidden`; copy is short and blameless ("We checked…", never "you did X wrong"); z-index below the banner (9000) so a lost connection still shows on top. No gradients, glass, blobs or gradient text.
 - Recorder must never capture input values, request bodies, or query-string values.
 - Reporter never sees stack frames, SQL, or file paths. Bedrock snippets: only `app/` and `resources/js/`, ±15 lines of the top 3 app frames, hard-deny `.env`, `config/`, `storage/`, `vendor/`, `database/`.
 - `error_occurrences` writes live inside try/catch and must never throw. Retention 90 days. Evidence window 15 min. Help-request cap 5/user/day. `/error-reports/evaluate` and `store` get `throttle:30,1`.
@@ -117,7 +118,12 @@
 - Produces: `<HelpDrawer :open :prefill :context @close />` (same props as the old modal). Step 1 four choice cards; Step 2 `AutoCheckList` animated checklist from `findings`; Step 3 by `kind` per spec §C (verified/captured bug summary + optional chips + text + screenshot; plain-answer panel with "That solved it"/"I still need help"; how-to → docs link + Software Request link; no-evidence structured form → `kind=help_request`). On `/evaluate` failure → straight to the help-request form. Slide-over right ≥640px, bottom sheet below; focus trap, `Esc` closes, `motion-reduce` respected; screenshot sent as `screenshot_b64` JSON; description validity rule identical to the old modal (15 chars / 3 words).
 
 - [ ] **Step 1: Write the entry-point test** asserting the `error-reports.my` Inertia page renders for a user with a resolved-guidance report and exposes `events` per report (adjust `mapReport` in `ErrorReportService` to include `events`, `kind`, `resolution`, `affected_count`); expect FAIL, implement `mapReport` change, PASS.
-- [ ] **Step 2: Build the three components and wire entry points.** Use `frontend-design` skill guidance: Atlas blue/indigo tokens, no gradient/glass.
+- [ ] **Step 2: Build the three components and wire entry points** to the banner's design language (Global Constraints). Specifics:
+  - Drawer chrome: `Teleport to="body"`, `z-[8999]`, backdrop `bg-slate-900/40` (no blur), panel slides from the right (`translate-x-full` → 0) with the banner's 200/150ms easing; bottom sheet below `sm`; sticky header and sticky action footer.
+  - **Status strip** at the top of the drawer, same anatomy as the banner (solid bar, white text, icon + one sentence + pill button): red "We found a problem on our side" for verified/captured bugs, amber "This one needs a small fix from you" for input/permission/session answers, emerald "Sent — we're on it" after submit, red "No connection" mirror (reuse `useConnectionStatus()` — if offline, Send is disabled and the strip offers the banner's "Retry now" pill).
+  - `AutoCheckList` rows animate in one by one (icon swaps spinner → ✓/✗ using the banner's emerald/red; ≤1s total; instant under `prefers-reduced-motion`); its "Connection" row reads live from `useConnectionStatus()`, not a guess.
+  - Choice cards: white, `rounded-xl border border-slate-200`, icon chip, one-line title, one-line hint, hover `border-indigo-300`; `ReportTimeline` is a vertical stepper with emerald done / indigo current / slate pending dots.
+  - `aria-live="polite"` on the status strip and checklist; keyboard order logical; 44px minimum touch targets on phones.
 - [ ] **Step 3: `npm run build`; then in the dev app (Vite preview harness per `reference_ui_preview_without_login`) screenshot desktop + 390px for: choice cards, verified-bug step, input-error answer, success timeline.** Report what was and wasn't click-tested.
 - [ ] **Step 4: Commit** components by name: `feat(error-reports): guided help drawer replaces free-text modal`.
 
@@ -169,5 +175,5 @@
 
 - [ ] Run the whole `ErrorReport*`, `ErrorOccurrence*`, `ErrorEvidence*`, `ErrorTriage*`, `Errors` suites sequentially; list any failure with output (8 pre-existing date-based failures are known — confirm by running the same test on `git stash`/main only if one appears).
 - [ ] `npm run build` clean; `node --test` clean.
-- [ ] Write the user's click-test list (drawer on 500, on 422, as non-permitted user, offline; Me too; reopen guidance; MIS Index/analysis) and the owed prod steps (migration runs pre-deploy; no seeder needed; Bedrock profile already configured). Do not push, merge to main, bump version, or deploy.
+- [ ] Write the user's click-test list (drawer on 500, on 422, lost connection while open, as non-permitted user, offline; Me too; reopen guidance; MIS Index/analysis) and the owed prod steps (migration runs pre-deploy; no seeder needed; Bedrock profile already configured). Do not push, merge to main, bump version, or deploy.
 - [ ] Save a project memory `project_guided_error_reporting_2026-11-02.md` and add its line to `MEMORY.md` and `module_index.md`.
