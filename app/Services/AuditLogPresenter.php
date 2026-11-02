@@ -32,6 +32,16 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'payroll_salary_basis_set' => 'Set an employee\'s salary basis',
+        'payroll_salary_basis_seeded' => 'Seeded salary bases from the last payroll upload',
+        'payroll_period_created' => 'Started a payroll period',
+        'payroll_period_updated' => 'Edited payroll period details',
+        'payroll_computed' => 'Computed a payroll period',
+        'payroll_amount_set' => 'Changed a payroll amount',
+        'payroll_override_cleared' => 'Restored a payroll amount to the computed value',
+        'payroll_days_set' => 'Changed the working days used for a payroll row',
+        'payroll_employee_added' => 'Added an employee to a payroll period',
+        'payroll_employee_removed' => 'Removed an employee from a payroll period',
         'login' => 'Signed in',
         'logout' => 'Signed out',
         'add' => 'Added',

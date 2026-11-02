@@ -48,9 +48,9 @@ class PayrollFlagService
         return $flags;
     }
 
-    public function applyToPeriod(PayrollPeriod $period): void
+    public function applyToPeriod(PayrollPeriod $period, ?int $userId = null): void
     {
-        $lines = $period->lines()->get();
+        $lines = $period->lines()->when($userId, fn ($q) => $q->where('user_id', $userId))->get();
         if ($lines->isEmpty()) {
             return;
         }

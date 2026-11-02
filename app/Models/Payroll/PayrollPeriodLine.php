@@ -12,7 +12,7 @@ class PayrollPeriodLine extends Model
     protected $fillable = [
         'period_id', 'user_id', 'serial', 'section', 'name', 'position',
         'basic', 'pera', 'gross', 'total_deductions', 'net', 'first_half', 'second_half',
-        'is_manual_add', 'salary_source', 'salary_ref', 'days_employed', 'days_in_month', 'flags_json',
+        'is_manual_add', 'days_override', 'salary_source', 'salary_ref', 'days_employed', 'days_in_month', 'flags_json',
     ];
 
     protected $casts = [

@@ -31,79 +31,30 @@ class PayrollComputeService
     /** @return array{created: int, updated: int, removed: int, diffs: array<int,array{user_id:int,name:string,code:string,from:?float,to:float}>} */
     public function compute(PayrollPeriod $period, ?int $by = null): array
     {
+        $period->refresh();                           // another request may have changed excluded_user_ids / status
         if (! $period->isEditable()) {
             throw new LogicException('This payroll period is closed and cannot be recomputed.');
         }
 
         return DB::transaction(function () use ($period, $by) {
             $components = PayrollComponent::active()->get()->keyBy('code');
-            $roster     = $this->roster->forMonth($period->year, $period->month);
+            $excluded   = collect($period->excluded_user_ids ?? []);
+            $roster     = $this->roster->forMonth($period->year, $period->month)->reject(fn ($r) => $excluded->contains($r['user']->id))->values();
             $existing   = $period->lines()->with('amounts')->get()->keyBy('user_id');
             $on         = Carbon::create($period->year, $period->month, 1)->endOfMonth();
             $out        = ['created' => 0, 'updated' => 0, 'removed' => 0, 'diffs' => []];
             $serial     = 0;
 
             foreach ($roster as $row) {
-                $u     = $row['user'];
-                $line  = $existing->get($u->id);
+                $line  = $existing->get($row['user']->id);
                 $isNew = $line === null;
-                $line  = $line ?? new PayrollPeriodLine(['period_id' => $period->id, 'user_id' => $u->id]);
-
-                $found  = $this->salary->resolve($u, $on);
-                $rate   = $found['amount'] ?? 0.0;
-                $days   = (int) ($line->days_override ?? $row['days_employed']);
-                $dim    = $row['days_in_month'];
-                $feed   = $this->feed->forUser($u, $period->year, $period->month, $found ? $rate : null);
-
-                $line->fill([
-                    'serial' => ++$serial, 'section' => $row['section'], 'name' => $u->name, 'position' => $u->position,
-                    'days_employed' => $days, 'days_in_month' => $dim,
-                    'salary_source' => $found['source'] ?? null, 'salary_ref' => $found['ref'] ?? null,
-                ]);
-                $line->save();
-
-                $basic = $rate > 0 ? PayrollRules::prorate($rate, $days, $dim) : 0.0;
-                $pera  = $rate > 0 ? max(0.0, PayrollRules::prorate((float) config('payroll.pera'), $days, $dim) - PayrollRules::peraCut($feed['lwop_days'])) : 0.0;
-
-                $auto = [
-                    'BASIC'           => [$basic, 'auto'],
-                    'PERA'            => [$pera, 'auto'],
-                    'TARDINESS_LAWOP' => [round($feed['tardiness_amount'] + $feed['leave_lwop_amount'], 2), 'feed'],
-                    'GSIS_RLIP'       => [$basic > 0 ? PayrollRules::gsisRlip($basic) : 0.0, 'auto'],
-                    'PHIC'            => [$basic > 0 ? PayrollRules::phicEmployee($basic) : 0.0, 'auto'],
-                    'PAGIBIG_EE'      => [$basic > 0 ? (float) config('payroll.pagibig_ee') : 0.0, 'auto'],
-                ];
-
-                $amounts = $line->amounts->keyBy('component_id');
-                foreach ($components as $code => $c) {
-                    $cur = $amounts->get($c->id);
-                    if (! isset($auto[$code])) {
-                        if (! $cur) {
-                            $line->amounts()->create(['component_id' => $c->id, 'amount' => 0, 'origin' => 'manual', 'updated_by' => $by]);
-                        }
-                        continue;
-                    }
-                    [$value, $origin] = $auto[$code];
-
-                    if (! $cur) {
-                        $line->amounts()->create(['component_id' => $c->id, 'amount' => $value, 'origin' => $origin, 'updated_by' => $by]);
-                    } elseif (in_array($cur->origin, ['manual', 'override'], true)) {
-                        if ($cur->origin === 'override') {
-                            $cur->update(['auto_value' => $value]);
-                        }
-                    } elseif (round((float) $cur->amount, 2) !== round($value, 2) || $cur->origin !== $origin) {
-                        $out['diffs'][] = ['user_id' => $u->id, 'name' => $u->name, 'code' => $code, 'from' => (float) $cur->amount, 'to' => $value];
-                        $cur->update(['amount' => $value, 'origin' => $origin, 'updated_by' => $by]);
-                    }
-                }
-
-                $this->recomputeTotals($line->fresh('amounts'));
+                $this->applyRow($period, $row, $line, $components, $on, ++$serial, $by, $out);
                 $isNew ? $out['created']++ : $out['updated']++;
             }
 
             $onRoster = $roster->pluck('user.id');
             foreach ($existing as $userId => $line) {
-                if ($onRoster->contains($userId) || $line->is_manual_add) {
+                if ($onRoster->contains($userId) || $line->is_manual_add || $excluded->contains($userId)) {
                     continue;
                 }
                 $handEdited = $line->amounts->contains(fn ($a) => $a->origin === 'override' || ($a->origin === 'manual' && (float) $a->amount !== 0.0));
@@ -123,6 +74,88 @@ class PayrollComputeService
 
             return $out;
         });
+    }
+
+    /** Recompute one employee's rule-based cells (used after a day-count change or a manual add). */
+    public function refreshLine(PayrollPeriod $period, PayrollPeriodLine $line, ?int $by = null): PayrollPeriodLine
+    {
+        $components = PayrollComponent::active()->get()->keyBy('code');
+        $on  = Carbon::create($period->year, $period->month, 1)->endOfMonth();
+        $row = $this->roster->forMonth($period->year, $period->month)->firstWhere(fn ($r) => $r['user']->id === $line->user_id)
+            ?? $this->manualRow($period, $line->user);
+        $out = ['created' => 0, 'updated' => 0, 'removed' => 0, 'diffs' => []];
+
+        return $this->applyRow($period, $row, $line, $components, $on, (int) $line->serial, $by, $out);
+    }
+
+    /** Roster-shaped row for an employee added by hand (full month unless the row overrides days). */
+    public function manualRow(PayrollPeriod $period, \App\Models\User $user): array
+    {
+        $from = Carbon::create($period->year, $period->month, 1)->startOfDay();
+        $to   = $from->copy()->endOfMonth()->startOfDay();
+        $dim  = PayrollRules::workingDays($from, $to);
+
+        return [
+            'user' => $user, 'section' => $user->emp_category === 'Plantilla Teaching' ? 'FACULTY' : 'STAFF',
+            'days_employed' => $dim, 'days_in_month' => $dim, 'start' => $from, 'end' => $to,
+        ];
+    }
+
+    private function applyRow(PayrollPeriod $period, array $row, ?PayrollPeriodLine $line, Collection $components, Carbon $on, int $serial, ?int $by, array &$out): PayrollPeriodLine
+    {
+        $u    = $row['user'];
+        $line = $line ?? new PayrollPeriodLine(['period_id' => $period->id, 'user_id' => $u->id]);
+        $line->loadMissing('amounts');
+
+        $found = $this->salary->resolve($u, $on);
+        $rate  = $found['amount'] ?? 0.0;
+        $days  = (int) ($line->days_override ?? $row['days_employed']);
+        $dim   = $row['days_in_month'];
+        $feed  = $this->feed->forUser($u, $period->year, $period->month, $found ? $rate : null);
+
+        $line->fill([
+            'serial' => $serial, 'section' => $row['section'], 'name' => $u->name, 'position' => $u->position,
+            'days_employed' => $days, 'days_in_month' => $dim,
+            'salary_source' => $found['source'] ?? null, 'salary_ref' => $found['ref'] ?? null,
+        ]);
+        $line->save();
+
+        $basic = $rate > 0 ? PayrollRules::prorate($rate, $days, $dim) : 0.0;
+        $pera  = $rate > 0 ? max(0.0, PayrollRules::prorate((float) config('payroll.pera'), $days, $dim) - PayrollRules::peraCut($feed['lwop_days'])) : 0.0;
+
+        $auto = [
+            'BASIC'           => [$basic, 'auto'],
+            'PERA'            => [$pera, 'auto'],
+            'TARDINESS_LAWOP' => [round($feed['tardiness_amount'] + $feed['leave_lwop_amount'], 2), 'feed'],
+            'GSIS_RLIP'       => [$basic > 0 ? PayrollRules::gsisRlip($basic) : 0.0, 'auto'],
+            'PHIC'            => [$basic > 0 ? PayrollRules::phicEmployee($basic) : 0.0, 'auto'],
+            'PAGIBIG_EE'      => [$basic > 0 ? (float) config('payroll.pagibig_ee') : 0.0, 'auto'],
+        ];
+
+        $amounts = $line->amounts->keyBy('component_id');
+        foreach ($components as $code => $c) {
+            $cur = $amounts->get($c->id);
+            if (! isset($auto[$code])) {
+                if (! $cur) {
+                    $line->amounts()->create(['component_id' => $c->id, 'amount' => 0, 'origin' => 'manual', 'updated_by' => $by]);
+                }
+                continue;
+            }
+            [$value, $origin] = $auto[$code];
+
+            if (! $cur) {
+                $line->amounts()->create(['component_id' => $c->id, 'amount' => $value, 'origin' => $origin, 'updated_by' => $by]);
+            } elseif (in_array($cur->origin, ['manual', 'override'], true)) {
+                if ($cur->origin === 'override') {
+                    $cur->update(['auto_value' => $value]);
+                }
+            } elseif (round((float) $cur->amount, 2) !== round($value, 2) || $cur->origin !== $origin) {
+                $out['diffs'][] = ['user_id' => $u->id, 'name' => $u->name, 'code' => $code, 'from' => (float) $cur->amount, 'to' => $value];
+                $cur->update(['amount' => $value, 'origin' => $origin, 'updated_by' => $by]);
+            }
+        }
+
+        return $this->recomputeTotals($line->fresh('amounts'));
     }
 
     /** What a refresh would change, without writing anything. */
