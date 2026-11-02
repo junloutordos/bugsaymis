@@ -24,21 +24,30 @@ class ErrorReportController extends Controller
     {
         $this->authorize('error-reports.manage');
 
-        $filters = $request->only(['status', 'priority', 'search']);
+        $filters = $request->only(['status', 'priority', 'search', 'evidence']);
+        // Bugs are the default tab; help requests (no evidence of a fault) live on their own tab.
+        $filters['kind'] = $request->input('kind') === 'help_request' ? 'help_request' : 'bug';
 
         $reports = $this->service->filteredQuery($filters)
             ->paginate(20)
             ->withQueryString()
             ->through(fn ($r) => $this->service->mapReport($r));
 
+        $ofKind = fn () => ErrorReport::where('kind', $filters['kind']);
+
         return Inertia::render('ErrorReports/Index', [
             'reports'  => $reports,
             'misList'  => $this->service->misList(),
             'filters'  => $filters,
             'counts'   => [
-                'open'        => ErrorReport::where('status', 'open')->count(),
-                'in_progress' => ErrorReport::where('status', 'in_progress')->count(),
-                'resolved'    => ErrorReport::where('status', 'resolved')->count(),
+                'open'        => $ofKind()->where('status', 'open')->count(),
+                'in_progress' => $ofKind()->where('status', 'in_progress')->count(),
+                'resolved'    => $ofKind()->where('status', 'resolved')->count(),
+            ],
+            // Unresolved work per tab, for the tab badges.
+            'kindCounts' => [
+                'bug'          => ErrorReport::where('kind', 'bug')->where('status', '!=', 'resolved')->count(),
+                'help_request' => ErrorReport::where('kind', 'help_request')->where('status', '!=', 'resolved')->count(),
             ],
         ]);
     }
@@ -67,7 +76,7 @@ class ErrorReportController extends Controller
     {
         $this->authorize('error-reports.manage');
 
-        $filters = $request->only(['status', 'priority', 'search', 'date_from', 'date_to']);
+        $filters = $request->only(['status', 'priority', 'search', 'kind', 'date_from', 'date_to']);
 
         $reports = $this->service->filteredQuery($filters)
             ->get()

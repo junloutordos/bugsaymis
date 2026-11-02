@@ -168,6 +168,12 @@ class ErrorReportService
         if (! empty($filters['priority'])) {
             $query->where('priority', $filters['priority']);
         }
+        if (! empty($filters['kind'])) {
+            $query->where('kind', $filters['kind']);
+        }
+        if (! empty($filters['evidence'])) {
+            $query->where('evidence_level', $filters['evidence']);
+        }
         if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(fn ($q) =>

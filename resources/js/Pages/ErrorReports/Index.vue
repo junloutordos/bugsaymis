@@ -16,6 +16,17 @@
         </template>
       </AppPageHeader>
 
+      <!-- Bugs vs help requests -->
+      <div class="flex gap-1 border-b border-slate-200" role="tablist" aria-label="Report type">
+        <button v-for="t in kindTabs" :key="t.id" type="button" role="tab" :aria-selected="filters.kind === t.id"
+          class="-mb-px flex min-h-[40px] items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors"
+          :class="filters.kind === t.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'"
+          @click="setKind(t.id)">
+          {{ t.label }}
+          <span v-if="kindCounts[t.id]" class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{{ kindCounts[t.id] }}</span>
+        </button>
+      </div>
+
       <!-- Stat cards -->
       <div class="grid grid-cols-3 gap-3">
         <AppCard :padded="false">
@@ -99,6 +110,9 @@
                 <span class="font-mono text-xs font-semibold text-slate-400">{{ r.report_no }}</span>
                 <AppBadge :color="priorityBadge(r.priority)">{{ r.priority.toUpperCase() }}</AppBadge>
                 <AppBadge :color="statusBadge(r.status)">{{ statusLabel(r.status) }}</AppBadge>
+                <AppBadge v-if="evidenceBadge(r)" :color="evidenceBadge(r).color">{{ evidenceBadge(r).label }}</AppBadge>
+                <AppBadge v-if="r.affected_count > 1" color="indigo">{{ r.affected_count }} affected</AppBadge>
+                <AppBadge v-if="r.classification" color="slate">{{ classLabel(r.classification) }}</AppBadge>
                 <CameraIcon v-if="r.has_screenshot" class="h-3.5 w-3.5 text-slate-400" title="Has screenshot" />
               </div>
               <p class="text-sm font-semibold text-slate-800 mt-1 truncate">{{ r.title }}</p>
@@ -228,13 +242,38 @@ const props = defineProps({
   misList:  { type: Array,  default: () => [] },
   filters:  { type: Object, default: () => ({}) },
   counts:   { type: Object, default: () => ({}) },
+  kindCounts: { type: Object, default: () => ({}) },
 })
 
 const filters = reactive({
+  kind:     props.filters.kind     ?? 'bug',
   status:   props.filters.status   ?? '',
   priority: props.filters.priority ?? '',
   search:   props.filters.search   ?? '',
 })
+
+const kindTabs = [
+  { id: 'bug', label: 'Bugs' },
+  { id: 'help_request', label: 'Help requests' },
+]
+
+function setKind(id) {
+  if (filters.kind === id) return
+  filters.kind = id
+  applyFilters()
+}
+
+function evidenceBadge(r) {
+  return {
+    server_confirmed: { label: 'Verified', color: 'green' },
+    client_captured:  { label: 'Captured', color: 'blue' },
+    user_described:   { label: 'Described', color: 'slate' },
+  }[r.evidence_level] ?? null
+}
+
+function classLabel(c) {
+  return String(c).replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase())
+}
 
 function applyFilters() {
   router.get(route('error-reports.index'), filters, { preserveState: true })
@@ -242,6 +281,7 @@ function applyFilters() {
 
 const printLogUrl = computed(() => {
   const params = new URLSearchParams()
+  if (filters.kind)     params.set('kind', filters.kind)
   if (filters.status)   params.set('status', filters.status)
   if (filters.priority) params.set('priority', filters.priority)
   if (filters.search)   params.set('search', filters.search)
