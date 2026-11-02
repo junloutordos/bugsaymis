@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Services\Payroll\Workbench;
+
+use App\Models\Payroll\PayrollComponent;
+use App\Models\Payroll\PayrollLineAmount;
+use App\Models\Payroll\PayrollPeriod;
+use App\Models\Payroll\PayrollPeriodLine;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+
+/**
+ * Builds / refreshes a period's lines. Rule-based cells (origin auto|feed|ledger) are
+ * recomputed; manual and override cells are never touched (an override only has its
+ * auto_value refreshed so "restore" always returns the current rule value).
+ */
+class PayrollComputeService
+{
+    private const AUTO_CODES = ['BASIC', 'PERA', 'TARDINESS_LAWOP', 'GSIS_RLIP', 'PHIC', 'PAGIBIG_EE'];
+
+    public function __construct(
+        private PayrollRosterService $roster,
+        private SalaryBasisService $salary,
+        private PayrollFeedService $feed,
+    ) {
+    }
+
+    /** @return array{created: int, updated: int, removed: int, diffs: array<int,array{user_id:int,name:string,code:string,from:?float,to:float}>} */
+    public function compute(PayrollPeriod $period, ?int $by = null): array
+    {
+        if (! $period->isEditable()) {
+            throw new LogicException('This payroll period is closed and cannot be recomputed.');
+        }
+
+        return DB::transaction(function () use ($period, $by) {
+            $components = PayrollComponent::active()->get()->keyBy('code');
+            $roster     = $this->roster->forMonth($period->year, $period->month);
+            $existing   = $period->lines()->with('amounts')->get()->keyBy('user_id');
+            $on         = Carbon::create($period->year, $period->month, 1)->endOfMonth();
+            $out        = ['created' => 0, 'updated' => 0, 'removed' => 0, 'diffs' => []];
+            $serial     = 0;
+
+            foreach ($roster as $row) {
+                $u     = $row['user'];
+                $line  = $existing->get($u->id);
+                $isNew = $line === null;
+                $line  = $line ?? new PayrollPeriodLine(['period_id' => $period->id, 'user_id' => $u->id]);
+
+                $found  = $this->salary->resolve($u, $on);
+                $rate   = $found['amount'] ?? 0.0;
+                $days   = (int) ($line->days_override ?? $row['days_employed']);
+                $dim    = $row['days_in_month'];
+                $feed   = $this->feed->forUser($u, $period->year, $period->month, $found ? $rate : null);
+
+                $line->fill([
+                    'serial' => ++$serial, 'section' => $row['section'], 'name' => $u->name, 'position' => $u->position,
+                    'days_employed' => $days, 'days_in_month' => $dim,
+                    'salary_source' => $found['source'] ?? null, 'salary_ref' => $found['ref'] ?? null,
+                ]);
+                $line->save();
+
+                $basic = $rate > 0 ? PayrollRules::prorate($rate, $days, $dim) : 0.0;
+                $pera  = $rate > 0 ? max(0.0, PayrollRules::prorate((float) config('payroll.pera'), $days, $dim) - PayrollRules::peraCut($feed['lwop_days'])) : 0.0;
+
+                $auto = [
+                    'BASIC'           => [$basic, 'auto'],
+                    'PERA'            => [$pera, 'auto'],
+                    'TARDINESS_LAWOP' => [round($feed['tardiness_amount'] + $feed['leave_lwop_amount'], 2), 'feed'],
+                    'GSIS_RLIP'       => [$basic > 0 ? PayrollRules::gsisRlip($basic) : 0.0, 'auto'],
+                    'PHIC'            => [$basic > 0 ? PayrollRules::phicEmployee($basic) : 0.0, 'auto'],
+                    'PAGIBIG_EE'      => [$basic > 0 ? (float) config('payroll.pagibig_ee') : 0.0, 'auto'],
+                ];
+
+                $amounts = $line->amounts->keyBy('component_id');
+                foreach ($components as $code => $c) {
+                    $cur = $amounts->get($c->id);
+                    if (! isset($auto[$code])) {
+                        if (! $cur) {
+                            $line->amounts()->create(['component_id' => $c->id, 'amount' => 0, 'origin' => 'manual', 'updated_by' => $by]);
+                        }
+                        continue;
+                    }
+                    [$value, $origin] = $auto[$code];
+
+                    if (! $cur) {
+                        $line->amounts()->create(['component_id' => $c->id, 'amount' => $value, 'origin' => $origin, 'updated_by' => $by]);
+                    } elseif (in_array($cur->origin, ['manual', 'override'], true)) {
+                        if ($cur->origin === 'override') {
+                            $cur->update(['auto_value' => $value]);
+                        }
+                    } elseif (round((float) $cur->amount, 2) !== round($value, 2) || $cur->origin !== $origin) {
+                        $out['diffs'][] = ['user_id' => $u->id, 'name' => $u->name, 'code' => $code, 'from' => (float) $cur->amount, 'to' => $value];
+                        $cur->update(['amount' => $value, 'origin' => $origin, 'updated_by' => $by]);
+                    }
+                }
+
+                $this->recomputeTotals($line->fresh('amounts'));
+                $isNew ? $out['created']++ : $out['updated']++;
+            }
+
+            $onRoster = $roster->pluck('user.id');
+            foreach ($existing as $userId => $line) {
+                if ($onRoster->contains($userId) || $line->is_manual_add) {
+                    continue;
+                }
+                $handEdited = $line->amounts->contains(fn ($a) => $a->origin === 'override' || ($a->origin === 'manual' && (float) $a->amount !== 0.0));
+                if ($handEdited) {
+                    $line->update(['flags_json' => [['code' => 'not_on_roster', 'severity' => 'warn', 'message' => 'No longer on the roster but carries hand entries.']]]);
+                    $serial++;
+                    $line->update(['serial' => $serial]);
+                } else {
+                    $line->delete();
+                    $out['removed']++;
+                }
+            }
+
+            $period->update(['status' => 'computed', 'computed_at' => now(), 'totals_json' => $this->totals($period)]);
+
+            return $out;
+        });
+    }
+
+    /** What a refresh would change, without writing anything. */
+    public function previewDiff(PayrollPeriod $period): array
+    {
+        DB::beginTransaction();
+        try {
+            return $this->compute($period)['diffs'];
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    /** Recalculate gross / deductions / net / halves of one line from its current amounts. */
+    public function recomputeTotals(PayrollPeriodLine $line): PayrollPeriodLine
+    {
+        $line->loadMissing('amounts');
+        $kinds = PayrollComponent::pluck('kind', 'id');
+        $codes = PayrollComponent::pluck('code', 'id');
+
+        $gross = 0.0;
+        $ded   = 0.0;
+        $basic = 0.0;
+        $pera  = 0.0;
+        foreach ($line->amounts as $a) {
+            $v = (float) $a->amount;
+            if (($kinds[$a->component_id] ?? null) === 'earning') {
+                $gross += $v;
+            } else {
+                $ded += $v;
+            }
+            $code = $codes[$a->component_id] ?? null;
+            $code === 'BASIC' && $basic = $v;
+            $code === 'PERA' && $pera = $v;
+        }
+
+        $net   = round($gross - $ded, 2);
+        $halves = PayrollRules::halves($net);
+        $line->update([
+            'basic' => $basic, 'pera' => $pera, 'gross' => round($gross, 2), 'total_deductions' => round($ded, 2),
+            'net' => $net, 'first_half' => $halves['first'], 'second_half' => $halves['second'],
+        ]);
+
+        return $line;
+    }
+
+    /** @return array{headcount:int,gross:float,deductions:float,net:float,sections:array} */
+    public function totals(PayrollPeriod $period): array
+    {
+        $lines = $period->lines()->get();
+        $by = fn (Collection $c) => [
+            'headcount' => $c->count(), 'gross' => round($c->sum('gross'), 2),
+            'deductions' => round($c->sum('total_deductions'), 2), 'net' => round($c->sum('net'), 2),
+        ];
+
+        return $by($lines) + ['sections' => [
+            'STAFF'   => $by($lines->where('section', 'STAFF')),
+            'FACULTY' => $by($lines->where('section', 'FACULTY')),
+        ]];
+    }
+}
