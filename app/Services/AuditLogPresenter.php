@@ -32,6 +32,12 @@ class AuditLogPresenter
 
     /** Plain phrases for action codes that do not read well when auto-humanised. */
     public const PHRASES = [
+        'payroll_signatory_updated' => 'Changed a payroll signatory slot',
+        'payroll_submitted' => 'Submitted a payroll for certification',
+        'payroll_signed' => 'Signed a payroll certification',
+        'payroll_reopened' => 'Reopened a certified payroll',
+        'payroll_released' => 'Released a payroll',
+        'payroll_scan_uploaded' => 'Filed the wet-signed payroll scan',
         'payroll_loan_created' => 'Recorded an employee loan',
         'payroll_loan_updated' => 'Changed an employee loan',
         'payroll_loan_paused' => 'Paused an employee loan',
