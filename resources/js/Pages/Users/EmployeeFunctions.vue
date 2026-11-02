@@ -34,12 +34,12 @@ const coreFunctions = computed(() => props.functions.filter(f => f.function_type
 const supportFunctions = computed(() => props.functions.filter(f => f.function_type === "support"))
 
 function syncFromFacultyLoading() {
-  submit((opts) => router.post(route(`${props.routePrefix}.sync`, props.employee.id), {}, opts))
+  submit((opts) => router.post(route(`${props.routePrefix}.sync`, props.employee.id), {}, opts), { resetOnSuccess: true })
 }
 
 async function removeFunction(fn) {
   if (!(await confirmDelete(`Remove "${fn.label ?? 'this function'}" from ${props.employee.name}? This cannot be undone.`, { title: 'Remove function?', confirmText: 'Remove' }))) return
-  submit((opts) => router.delete(route(`${props.routePrefix}.destroy`, [props.employee.id, fn.id]), opts))
+  submit((opts) => router.delete(route(`${props.routePrefix}.destroy`, [props.employee.id, fn.id]), opts), { resetOnSuccess: true })
 }
 
 const showFormModal = ref(false)
@@ -133,7 +133,7 @@ function toggleWdp(id) {
 }
 
 function saveForm() {
-  const opts = { onSuccess: () => { showFormModal.value = false } }
+  const opts = { resetOnSuccess: true, onSuccess: () => { showFormModal.value = false } }
 
   const isBulk = !editingFunction.value && form.value.function_type === "support" && scope.value !== "this_only"
   if (isBulk) {

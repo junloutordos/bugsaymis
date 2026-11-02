@@ -52,9 +52,10 @@ export function useSubmit() {
         onError?.(errors)
       },
       onFinish: () => {
-        // Only reset if still submitting (success keeps it locked until nav)
-        // This fires after both success and error; for error path we already
-        // reset above, so this is a safety net for unexpected states.
+        // Always re-enable once the request completes. The flag stays set for
+        // the whole request (double-click guard); same-page back() redirects
+        // keep the component mounted, so it must not stay locked afterwards.
+        isSubmitting.value = false
         onFinish?.()
       },
     }
