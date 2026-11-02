@@ -31,6 +31,7 @@ const rows = ref([])
 const revealed = ref(0)
 const loading = ref(false)
 const joined = ref(false)
+const distinct = ref(false)
 const sentNo = ref('')
 const sentMessage = ref('')
 const submitError = ref('')
@@ -92,7 +93,7 @@ const strip = computed(() => {
 // ── lifecycle ────────────────────────────────────────────────────────────
 function reset() {
   step.value = 'choose'; choice.value = null; evidence.value = null; mode.value = 'bug'; rows.value = []; revealed.value = 0
-  loading.value = false; joined.value = false; sentNo.value = ''; sentMessage.value = ''; submitError.value = ''; errors.value = {}
+  loading.value = false; joined.value = false; distinct.value = false; sentNo.value = ''; sentMessage.value = ''; submitError.value = ''; errors.value = {}
   form.value = { doing: '', expected: '', happened: '', description: '', screenshot_b64: null }
   query.value = ''; hits.value = []
 }
@@ -148,6 +149,8 @@ async function reveal() {
 }
 
 function continueFromResult() {
+  // Coming from "Other people hit this too" means the person says theirs is a different problem.
+  distinct.value = !!openMatch.value
   mode.value = isBug.value ? 'bug' : 'help_request'
   step.value = 'form'
 }
@@ -226,6 +229,7 @@ async function submit() {
       browser_info: detectBrowser(),
       activity: getActivity(),
       reference: ctx?.reference ?? null,
+      distinct: distinct.value,
       error_context: ctx ? { status: ctx.status ?? null, code: ctx.code ?? null, title: ctx.title ?? null, message: ctx.message ?? null, reference: ctx.reference ?? null } : null,
       screenshot_b64: form.value.screenshot_b64,
     })
@@ -235,10 +239,18 @@ async function submit() {
     step.value = 'sent'
   } catch (e) {
     const res = e.response
-    if (res?.status === 422 && res.data?.plain_answer) {
-      // The server found it was not a bug after all: show the answer instead.
-      evidence.value = { level: 'user_described', kind: res.data.kind, plain_answer: res.data.plain_answer, findings: [] }
-      step.value = 'result'
+    if (res?.status === 422 && res.data?.kind) {
+      // The server found no error on our side after all (for example the record aged out while the form was open).
+      if (res.data.plain_answer) {
+        evidence.value = { level: 'user_described', kind: res.data.kind, plain_answer: res.data.plain_answer, findings: [] }
+        step.value = 'result'
+      } else {
+        // Never leave the person stuck: keep what they typed and send it as a help request instead.
+        form.value.doing = form.value.doing || 'Report a problem'
+        form.value.happened = form.value.happened || form.value.description
+        mode.value = 'help_request'
+        submitError.value = res.data.message ?? ''
+      }
     } else if (res?.status === 422) {
       errors.value = res.data?.errors ?? {}
       submitError.value = res.data?.message && !res.data?.errors ? res.data.message : ''

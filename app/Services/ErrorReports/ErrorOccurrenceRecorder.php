@@ -14,6 +14,20 @@ class ErrorOccurrenceRecorder
         return sha1($class.'|'.$file.':'.$line.'|'.$route);
     }
 
+    /** The message with SQL and bound values removed: exception text is stored and later shown to the AI. */
+    public static function safeMessage(Throwable $e): string
+    {
+        $message = (string) $e->getMessage();
+        foreach ([' (Connection:', ' (SQL:'] as $marker) {
+            if (($at = strpos($message, $marker)) !== false) {
+                $message = substr($message, 0, $at);
+            }
+        }
+        $message = preg_replace("/Duplicate entry '.*?' for key/s", "Duplicate entry '[value]' for key", $message) ?? $message;
+
+        return mb_substr(trim($message), 0, 500);
+    }
+
     /** Never throws: the error page must not be the thing that fails. */
     public static function record(Throwable $e, Request $request, string $reference, int $status): ?ErrorOccurrence
     {
@@ -28,7 +42,7 @@ class ErrorOccurrenceRecorder
                 'user_id'         => $request->user()?->id,
                 'status'          => $status,
                 'exception_class' => get_class($e),
-                'message'         => mb_substr((string) $e->getMessage(), 0, 500),
+                'message'         => self::safeMessage($e),
                 'frames'          => $frames,
                 'route_name'      => $route,
                 'url_path'        => mb_substr($request->path(), 0, 300),

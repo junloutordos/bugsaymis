@@ -1,6 +1,6 @@
 import axios from 'axios'
-import { router } from '@inertiajs/vue3'
-import { createBuffer, sanitizeRequest, sanitizeClick, sanitizeJsError } from '../Utils/errors/activityBuffer.js'
+import { router, usePage } from '@inertiajs/vue3'
+import { createBuffer, sanitizeRequest, sanitizeClick, sanitizeJsError, statusFromInertia, isBenignError } from '../Utils/errors/activityBuffer.js'
 
 // Module-level so every caller (app.js, the help drawer) shares one buffer.
 const buffer = createBuffer(20)
@@ -8,14 +8,11 @@ let started = false
 
 const record = (evt) => buffer.push(evt)
 
-// Inertia mutations that fail on the server come back as a redirect with a flashed payload (see ErrorRenderer);
-// the payload carries the real status (403, 500...), the `_error` key alone means "server failure".
-const inertiaStatus = (detail) => {
-  const flashed = detail?.page?.props?.flash?.error_payload
-  if (flashed?.status) return flashed.status
-  if (detail?.errors?._error) return 500
-  return detail?.errors ? 422 : 200
-}
+// Same source app.js uses for the error panel: the flashed payload carries the real status of a failed mutation.
+const inertiaStatus = (detail) => statusFromInertia({
+  flashed: usePage().props.flash?.error_payload ?? detail?.page?.props?.flash?.error_payload,
+  errors: detail?.errors,
+})
 
 function wireAxios() {
   axios.interceptors.request.use((config) => {
@@ -32,6 +29,8 @@ function wireAxios() {
       return response
     },
     (error) => {
+      // A request the page itself cancelled is not a failure.
+      if (axios.isCancel(error)) return Promise.reject(error)
       record(sanitizeRequest({
         method: error.config?.method, url: error.config?.url, status: error.response?.status ?? 0,
         ms: performance.now() - (error.config?.__activityStart ?? performance.now()),
@@ -72,8 +71,8 @@ function wireInertia() {
 
 function wireBrowser() {
   document.addEventListener('click', (e) => { if (e.target instanceof Element) record(sanitizeClick(e.target)) }, true)
-  window.addEventListener('error', (e) => record(sanitizeJsError(e.error ?? e.message)))
-  window.addEventListener('unhandledrejection', (e) => record(sanitizeJsError(e.reason)))
+  window.addEventListener('error', (e) => { if (!isBenignError(e.error ?? e.message)) record(sanitizeJsError(e.error ?? e.message)) })
+  window.addEventListener('unhandledrejection', (e) => { if (!isBenignError(e.reason)) record(sanitizeJsError(e.reason)) })
   window.addEventListener('offline', () => record({ t: 'offline' }))
   window.addEventListener('online', () => buffer.drop((e) => e.t === 'offline'))
   if (navigator.onLine === false) record({ t: 'offline' })

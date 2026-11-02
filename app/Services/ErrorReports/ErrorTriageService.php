@@ -205,9 +205,7 @@ TXT;
             }
         }
 
-        $related = ErrorReport::whereKeyNot($r->id)
-            ->where(fn ($q) => $q->when($r->fingerprint, fn ($w) => $w->where('fingerprint', $r->fingerprint))->orWhere('title', $r->title))
-            ->latest('id')->limit(5)->get(['report_no', 'title', 'status']);
+        $related = $this->reports->relatedReports($r);
         if ($related->isNotEmpty()) {
             $text .= "\n<related_reports>\n".$related->map(fn ($x) => "{$x->report_no} [{$x->status}] {$x->title}")->implode("\n")."\n</related_reports>\n";
         }

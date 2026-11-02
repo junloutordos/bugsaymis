@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBuffer, sanitizeRequest, sanitizeClick, sanitizeJsError } from '../../resources/js/Utils/errors/activityBuffer.js'
+import { createBuffer, sanitizeRequest, sanitizeClick, sanitizeJsError, statusFromInertia, isBenignError } from '../../resources/js/Utils/errors/activityBuffer.js'
 
 test('buffer keeps only the newest 20 events', () => {
   const b = createBuffer(20)
@@ -56,9 +56,40 @@ test('sanitizeJsError caps the message at 200 characters', () => {
 })
 
 test('drop removes events matching a predicate (used to forget "offline" once back online)', () => {
-  const b = createBuffer(20)
+  const b = createBuffer(20, () => 7)
   b.push({ t: 'offline' })
   b.push({ t: 'click', label: 'a' })
   b.drop((e) => e.t === 'offline')
-  assert.deepEqual(b.snapshot(), [{ t: 'click', label: 'a' }])
+  assert.deepEqual(b.snapshot(), [{ t: 'click', label: 'a', at: 7 }])
+})
+
+test('push stamps each event with the time it happened, keeping one that already has it', () => {
+  const b = createBuffer(5, () => 1000)
+  b.push({ t: 'click', label: 'a' })
+  b.push({ t: 'click', label: 'b', at: 5 })
+  assert.deepEqual(b.snapshot().map((e) => e.at), [1000, 5])
+})
+
+test('statusFromInertia reads the flashed server payload so a 403 is not recorded as a 500', () => {
+  assert.equal(statusFromInertia({ flashed: { status: 403 }, errors: { _error: 'x' } }), 403)
+  assert.equal(statusFromInertia({ flashed: { status: 429 } }), 429)
+  assert.equal(statusFromInertia({ errors: { _error: 'Something went wrong' } }), 500)
+  assert.equal(statusFromInertia({ errors: { start_date: ['bad'] } }), 422)
+  assert.equal(statusFromInertia({}), 200)
+})
+
+test('isBenignError ignores browser noise that is not a fault in the page', () => {
+  assert.equal(isBenignError('ResizeObserver loop completed with undelivered notifications.'), true)
+  assert.equal(isBenignError(new Error('ResizeObserver loop limit exceeded')), true)
+  assert.equal(isBenignError('Script error.'), true)
+  assert.equal(isBenignError(new Error('x is not defined')), false)
+  assert.equal(isBenignError(undefined), false)
+})
+
+test('sanitizeClick never reads the text of a rich-text editor', () => {
+  const editor = { tagName: 'P', isContentEditable: true, getAttribute: () => null, textContent: 'my private draft about a student' }
+  assert.equal(sanitizeClick(editor).label, 'editor')
+  const inside = { tagName: 'SPAN', getAttribute: () => null, textContent: 'secret words', closest: (sel) => (sel.includes('contenteditable') ? {} : null) }
+  assert.equal(sanitizeClick(inside).label, 'editor')
+  assert.ok(!JSON.stringify([sanitizeClick(editor), sanitizeClick(inside)]).includes('secret'))
 })

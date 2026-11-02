@@ -34,6 +34,9 @@ class ActivitySanitizer
                 default => null,
             };
             if ($clean) {
+                if (isset($e['at']) && is_numeric($e['at'])) {
+                    $clean['at'] = (int) $e['at'];
+                }
                 $out[] = $clean;
             }
         }

@@ -20,6 +20,10 @@ class ErrorEvidenceService
      */
     public function evaluate(User $user, array $activity, ?string $reference): array
     {
+        // The browser buffer can hold events from long ago; only the last few minutes describe this problem.
+        $cutoff = now()->subMinutes(self::WINDOW_MINUTES)->getTimestampMs();
+        $activity = array_values(array_filter($activity, fn ($e) => ! is_array($e) || ! isset($e['at']) || (int) $e['at'] >= $cutoff));
+
         $occurrence = $this->findOccurrence($user, $activity, $reference);
         if ($occurrence) {
             return $this->result('server_confirmed', 'bug', [

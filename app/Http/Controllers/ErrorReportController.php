@@ -154,12 +154,15 @@ class ErrorReportController extends Controller
             'activity'             => 'nullable|array|max:20',
             'activity.*'           => 'array',
             'reference'            => 'nullable|string|max:100',
+            'distinct'             => 'nullable|boolean',
         ], [
             'description.min' => 'Please describe what you were doing and what went wrong (at least 15 characters).',
         ]);
 
         $user = $request->user();
         $kind = $data['kind'] ?? 'bug';
+        // Query strings and fragments can carry names, tokens or ids: keep only the path.
+        $pageUrl = isset($data['page_url']) ? (strtok($data['page_url'], '?#') ?: null) : null;
         $activity = $sanitizer->clean($data['activity'] ?? []);
         $evidence = $evidenceService->evaluate($user, $activity, $data['reference'] ?? null);
 
@@ -177,12 +180,21 @@ class ErrorReportController extends Controller
             return response()->json(['message' => 'You have sent several help requests today. Please wait for a reply before sending another.'], 422);
         }
 
+        if ($kind === 'bug'
+            && ErrorReport::where('user_id', $user->id)->where('kind', 'bug')->where('created_at', '>=', now()->startOfDay())->count() >= 20) {
+            return response()->json(['message' => 'You have sent many reports today. Please wait for MIS to look at them before sending more.'], 422);
+        }
+
         // Someone already reported this same fault: join that report instead of filing a new one.
-        $existing = $kind === 'bug' ? $this->service->findOpenDuplicate($evidence['fingerprint']) : null;
+        // "This is different" (distinct) opts out, so a separate problem is never swallowed.
+        $existing = ($kind === 'bug' && empty($data['distinct'])) ? $this->service->findOpenDuplicate($evidence['fingerprint']) : null;
         if ($existing) {
             if ($existing->user_id !== $user->id && $existing->subscribers()->syncWithoutDetaching([$user->id])['attached']) {
                 $existing->increment('affected_count');
+                $this->service->refreshPriority($existing);
             }
+            // Keep what this person wrote: it may describe a different trigger than the original report.
+            $this->service->recordEvent($existing, 'me_too', $data['description'], $user->id);
 
             return response()->json([
                 'duplicate' => true, 'report_no' => $existing->report_no,
@@ -210,7 +222,7 @@ class ErrorReportController extends Controller
             'user_id'         => Auth::id(),
             'title'           => $data['title'],
             'description'     => $data['description'],
-            'page_url'        => $data['page_url'] ?? null,
+            'page_url'        => $pageUrl,
             'browser_info'    => $browserInfo,
             'screenshot_path' => $screenshotPath,
             'status'          => 'open',
@@ -254,6 +266,7 @@ class ErrorReportController extends Controller
         $userId = $request->user()->id;
         if ($errorReport->user_id !== $userId && $errorReport->subscribers()->syncWithoutDetaching([$userId])['attached']) {
             $errorReport->increment('affected_count');
+            $this->service->refreshPriority($errorReport);
         }
 
         return response()->json(['affected_count' => $errorReport->fresh()->affected_count]);
@@ -299,6 +312,10 @@ class ErrorReportController extends Controller
 
         $beforeStatus = $errorReport->status;
         $beforeNote   = $errorReport->action_taken;
+        // A priority chosen by a person is never overridden by a later automatic analysis.
+        if (isset($data['priority']) && $data['priority'] !== $errorReport->priority) {
+            $this->service->recordEvent($errorReport, 'priority_set', $data['priority'], Auth::id());
+        }
 
         $errorReport->update($data);
 

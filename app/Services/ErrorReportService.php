@@ -230,10 +230,19 @@ class ErrorReportService
         }
     }
 
+    /** Re-run only the priority rule (the affected-user count changed). */
+    public function refreshPriority(ErrorReport $report): void
+    {
+        $report->refresh();
+        if ($report->triage) {
+            $this->applyPriority($report, $report->triage);
+        }
+    }
+
     private function applyPriority(ErrorReport $report, array $triage): void
     {
-        // Once MIS has picked a report up, their priority stands.
-        if ($report->status !== 'open') {
+        // Once MIS has picked a report up, or chosen a priority themselves, their priority stands.
+        if ($report->status !== 'open' || $report->events()->where('type', 'priority_set')->exists()) {
             return;
         }
 
@@ -245,7 +254,15 @@ class ErrorReportService
             $level = min($level + 1, self::LEVELS['critical']);
         }
 
-        $report->update(['priority' => array_search($level, self::LEVELS, true)]);
+        ErrorReport::whereKey($report->id)->where('status', 'open')->update(['priority' => array_search($level, self::LEVELS, true)]);
+    }
+
+    /** Reports this one could be a repeat of: the same fault, or the same title. The model is only shown these. */
+    public function relatedReports(ErrorReport $report)
+    {
+        return ErrorReport::whereKeyNot($report->id)
+            ->where(fn ($q) => $q->when($report->fingerprint, fn ($w) => $w->where('fingerprint', $report->fingerprint))->orWhere('title', $report->title))
+            ->latest('id')->limit(5)->get(['id', 'report_no', 'title', 'status', 'kind', 'user_id']);
     }
 
     private function mergeDuplicate(ErrorReport $report, array $triage): bool
@@ -254,21 +271,29 @@ class ErrorReportService
             return false;
         }
 
-        $original = ErrorReport::where('report_no', $triage['duplicate_of'])->whereKeyNot($report->id)->first();
-        if (! $original || $original->status === 'resolved') {
+        // Only a related, same-kind, still-open report: a hallucinated or injected number must not merge anything.
+        $related = $this->relatedReports($report)->firstWhere('report_no', $triage['duplicate_of']);
+        $original = $related ? ErrorReport::find($related->id) : null;
+        if (! $original || $original->status === 'resolved' || $original->kind !== $report->kind) {
             return false;
         }
 
         $note = "This is the same problem as {$original->report_no}. We added you to it and will tell you when it is fixed.";
-        $report->update([
+        // Atomic: only if nobody (MIS) has touched the report since triage started.
+        $claimed = ErrorReport::whereKey($report->id)->where('status', 'open')->update([
             'duplicate_of_id' => $original->id, 'status' => 'resolved', 'resolution' => 'duplicate',
             'resolved_at' => now(), 'action_taken' => $note,
         ]);
+        if (! $claimed) {
+            return false;
+        }
 
         if ($report->user_id !== $original->user_id && $original->subscribers()->syncWithoutDetaching([$report->user_id])['attached']) {
             $original->increment('affected_count');
+            $this->refreshPriority($original);
         }
 
+        $report->refresh();
         $this->recordEvent($report, 'merged', $original->report_no);
         $report->load('reporter');
         $this->notifyReporter($report, 'note');
@@ -276,19 +301,33 @@ class ErrorReportService
         return true;
     }
 
+    /** A reply that mentions code, SQL, exceptions or other reports is never sent automatically. */
+    private function replyIsSafeToSend(string $reply): bool
+    {
+        return ! preg_match('~(\bapp/|\bresources/|\bvendor/|\.php\b|\.vue\b|\bSQL|SQLSTATE|Exception\b|\bERR-\d|stack\s*trace)~i', $reply);
+    }
+
     private function autoResolveGuidance(ErrorReport $report, array $triage): void
     {
         $reply = trim((string) ($triage['reporter_reply'] ?? ''));
         if ($report->kind !== 'help_request' || $report->status !== 'open' || $reply === ''
             || ($triage['confidence'] ?? null) !== 'high'
-            || ! in_array($triage['classification'] ?? null, ['how_to', 'user_error', 'permission'], true)) {
+            || ! in_array($triage['classification'] ?? null, ['how_to', 'user_error', 'permission'], true)
+            // A real server fault was recorded: a person looks at it, never an automatic answer.
+            || $report->occurrence_id || $report->evidence_level === 'server_confirmed'
+            || ! $this->replyIsSafeToSend($reply)) {
             return;
         }
 
-        $report->update([
+        $claimed = ErrorReport::whereKey($report->id)->where('status', 'open')->update([
             'status' => 'resolved', 'resolution' => 'guidance', 'resolved_at' => now(),
             'action_taken' => $reply, 'reporter_notified_at' => now(),
         ]);
+        if (! $claimed) {
+            return;
+        }
+
+        $report->refresh();
         $this->recordEvent($report, 'guidance_sent', $reply);
         $report->load('reporter');
         $this->notifyReporter($report, 'resolved');

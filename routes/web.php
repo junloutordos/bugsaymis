@@ -3384,11 +3384,11 @@ Route::middleware(['auth', 'permission:atlas.workspace-sync.view'])
 
 // ── Error Reports ─────────────────────────────────────────────────────────────
 Route::middleware('auth')->prefix('error-reports')->name('error-reports.')->group(function () {
-    Route::post('/',              [\App\Http\Controllers\ErrorReportController::class, 'store'])      ->name('store');
+    Route::post('/',              [\App\Http\Controllers\ErrorReportController::class, 'store'])      ->middleware('throttle:30,1')->name('store');
     Route::post('/evaluate',      [\App\Http\Controllers\ErrorReportController::class, 'evaluate'])   ->middleware('throttle:30,1')->name('evaluate');
     Route::get('/my',            [\App\Http\Controllers\ErrorReportController::class, 'myReports'])  ->name('my');
-    Route::post('/{errorReport}/me-too', [\App\Http\Controllers\ErrorReportController::class, 'meToo'])->name('me-too');
-    Route::post('/{errorReport}/reopen', [\App\Http\Controllers\ErrorReportController::class, 'reopen'])->name('reopen');
+    Route::post('/{errorReport}/me-too', [\App\Http\Controllers\ErrorReportController::class, 'meToo'])->middleware('throttle:30,1')->name('me-too');
+    Route::post('/{errorReport}/reopen', [\App\Http\Controllers\ErrorReportController::class, 'reopen'])->middleware('throttle:30,1')->name('reopen');
     Route::get('/{errorReport}/screenshot', [\App\Http\Controllers\ErrorReportController::class, 'screenshot'])->name('screenshot');
     Route::middleware('permission:error-reports.manage')->group(function () {
         Route::get('/',              [\App\Http\Controllers\ErrorReportController::class, 'index'])        ->name('index');
