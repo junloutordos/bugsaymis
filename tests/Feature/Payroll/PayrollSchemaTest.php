@@ -57,4 +57,19 @@ class PayrollSchemaTest extends TestCase
         $this->assertTrue((new PayrollPeriod(['status' => 'computed']))->isEditable());
         $this->assertFalse((new PayrollPeriod(['status' => 'closed']))->isEditable());
     }
+
+    public function test_imported_period_source_and_variance_run_table_exist(): void
+    {
+        $this->assertTrue(Schema::hasColumn('payroll_periods', 'source'));
+        $this->assertTrue(Schema::hasColumns('payroll_variance_runs', ['period_id', 'filename', 's3_key', 'sheet_name', 'summary', 'details', 'created_by']));
+
+        $p = PayrollPeriod::create(['year' => 2026, 'month' => 11, 'payroll_no' => 'X-1', 'fund_cluster' => '01101101', 'status' => 'draft', 'attendance_year' => 2026, 'attendance_month' => 10]);
+        $this->assertSame('mis', $p->fresh()->source);
+        $this->assertFalse($p->fresh()->isImported());
+        $p->update(['source' => 'import']);
+        $this->assertTrue($p->fresh()->isImported());
+
+        $run = $p->varianceRuns()->create(['filename' => 'x.xlsx', 'sheet_name' => 'NOVEMBER', 'summary' => ['real' => 1], 'details' => [['kind' => 'real']]]);
+        $this->assertSame(['real' => 1], $run->fresh()->summary);
+    }
 }
