@@ -41,7 +41,7 @@ class PayrollPeriodService
             'year' => $year, 'month' => $month, 'payroll_no' => $no, 'fund_cluster' => config('payroll.fund_cluster'),
             'status' => 'draft', 'attendance_year' => $ay, 'attendance_month' => $am, 'created_by' => $by,
         ]);
-        $this->audit('payroll_period_created', $period->id, ['payroll_no' => $no]);
+        $this->audit('payroll_period_created', $period, ['payroll_no' => $no]);
 
         return $period;
     }
@@ -56,7 +56,7 @@ class PayrollPeriodService
         }
         $old = $period->only(array_keys($data));
         $period->update($data);
-        $this->audit('payroll_period_updated', $period->id, ['from' => $old, 'to' => $data]);
+        $this->audit('payroll_period_updated', $period, ['from' => $old, 'to' => $data]);
 
         return $period->fresh();
     }
@@ -89,7 +89,7 @@ class PayrollPeriodService
         ])->save();
 
         $this->afterEdit($line);
-        $this->audit('payroll_amount_set', $line->id, ['employee' => $line->name, 'component' => $component->code, 'from' => $old, 'to' => round($amount, 2), 'note' => $note]);
+        $this->audit('payroll_amount_set', $line, ['employee' => $line->name, 'component' => $component->code, 'from' => $old, 'to' => round($amount, 2), 'note' => $note]);
 
         return $row->fresh();
     }
@@ -110,7 +110,7 @@ class PayrollPeriodService
         ]);
 
         $this->afterEdit($line);
-        $this->audit('payroll_override_cleared', $line->id, ['employee' => $line->name, 'component' => $component->code, 'from' => $from, 'to' => (float) $amount->amount]);
+        $this->audit('payroll_override_cleared', $line, ['employee' => $line->name, 'component' => $component->code, 'from' => $from, 'to' => (float) $amount->amount]);
 
         return $amount->fresh();
     }
@@ -130,7 +130,7 @@ class PayrollPeriodService
         $line->update(['days_override' => $days]);
         $this->compute->refreshLine($period, $line->fresh(), $by);
         $this->flags->applyToPeriod($period, $line->user_id);
-        $this->audit('payroll_days_set', $line->id, ['employee' => $line->name, 'from' => $from, 'to' => $days, 'note' => trim($note)]);
+        $this->audit('payroll_days_set', $line, ['employee' => $line->name, 'from' => $from, 'to' => $days, 'note' => trim($note)]);
 
         return $line->fresh();
     }
@@ -155,7 +155,7 @@ class PayrollPeriodService
         ]);
         $this->compute->refreshLine($period, $line, $by);
         $this->flags->applyToPeriod($period, $user->id);
-        $this->audit('payroll_employee_added', $line->id, ['employee' => $user->name, 'reason' => trim($reason)]);
+        $this->audit('payroll_employee_added', $line, ['employee' => $user->name, 'reason' => trim($reason)]);
 
         return $line->fresh();
     }
@@ -172,7 +172,7 @@ class PayrollPeriodService
             if (! $line->is_manual_add) {
                 $period->update(['excluded_user_ids' => array_values(array_unique(array_merge($period->excluded_user_ids ?? [], [$line->user_id])))]);
             }
-            $this->audit('payroll_employee_removed', $line->id, ['employee' => $line->name, 'reason' => trim($reason)]);
+            $this->audit('payroll_employee_removed', $line, ['employee' => $line->name, 'reason' => trim($reason)]);
             $line->delete();
             $period->update(['totals_json' => $this->compute->totals($period)]);
         });
@@ -192,8 +192,8 @@ class PayrollPeriodService
         }
     }
 
-    private function audit(string $action, int $id, array $values): void
+    private function audit(string $action, \Illuminate\Database\Eloquent\Model $model, array $values): void
     {
-        AuditLogger::log(['action' => $action, 'auditable_type' => PayrollPeriod::class, 'auditable_id' => $id, 'new_values' => $values]);
+        AuditLogger::log(['action' => $action, 'auditable_type' => $model::class, 'auditable_id' => $model->getKey(), 'new_values' => $values]);
     }
 }

@@ -2670,6 +2670,30 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
     Route::patch('/allowances/{allowanceType}/toggle', [\App\Http\Controllers\HR\AllowanceTypeController::class, 'toggle'])
         ->name('allowances.toggle');
 
+    // ── Payroll Workbench (must be before /{payrollRun} wildcard) ──────────────
+    Route::prefix('workbench')->name('workbench.')->group(function () {
+        $wb = \App\Http\Controllers\Payroll\PayrollWorkbenchController::class;
+        Route::middleware('permission:payroll.workbench.view')->group(function () use ($wb) {
+            Route::get('/',                 [$wb, 'index'])->name('index');
+            Route::get('/lines/{line}',     [$wb, 'line'])->name('line');
+            Route::get('/{period}',         [$wb, 'show'])->name('show');
+        });
+        Route::middleware('permission:payroll.workbench.edit')->group(function () use ($wb) {
+            Route::post('/',                                          [$wb, 'store'])->name('store');
+            Route::post('/{period}/compute',                          [$wb, 'compute'])->name('compute');
+            Route::patch('/{period}',                                 [$wb, 'update'])->name('update');
+            Route::post('/{period}/employees',                        [$wb, 'addEmployee'])->name('employees.add');
+            Route::delete('/lines/{line}',                            [$wb, 'removeEmployee'])->name('employees.remove');
+            Route::patch('/lines/{line}/amounts/{component}',         [$wb, 'amount'])->name('amount');
+            Route::delete('/lines/{line}/amounts/{amount}/override', [$wb, 'clearOverride'])->name('override.clear');
+            Route::patch('/lines/{line}/days',                        [$wb, 'days'])->name('days');
+        });
+    });
+    Route::middleware('permission:payroll.salary_basis.manage')->prefix('salary-basis')->name('salary-basis.')->group(function () {
+        Route::get('/',  [\App\Http\Controllers\Payroll\SalaryBasisController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Payroll\SalaryBasisController::class, 'store'])->name('store');
+    });
+
     // ── Cashier Payroll Upload (must be before /{payrollRun} wildcard) ─────────
     Route::middleware('permission:payroll.upload|payroll.view_all')->prefix('cashier')->name('cashier.')->group(function () {
         Route::get('/',                                   [\App\Http\Controllers\Payroll\PayrollCashierController::class, 'index'])->name('index');
