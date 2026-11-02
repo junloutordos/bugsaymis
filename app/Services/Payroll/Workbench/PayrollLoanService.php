@@ -205,6 +205,62 @@ class PayrollLoanService
         });
     }
 
+    // ── Import ──────────────────────────────────────────────────────────────
+
+    /**
+     * Create loans from the loan columns of a month's uploaded payroll items (balance unknown).
+     * Skips an employee/type that already has an active loan with the same amortization.
+     *
+     * @return array{would_create: int, created: int, skipped: int, rows: array<int,array>}
+     */
+    public function importFromPayrollItems(int $year, int $month, bool $apply, ?int $by): array
+    {
+        $components = PayrollComponent::where('calc', 'loan')->where('is_active', true)->whereNotNull('maps_to_item_column')->get();
+        $out = ['would_create' => 0, 'created' => 0, 'skipped' => 0, 'rows' => []];
+
+        $items = \App\Models\Payroll\PayrollItem::where('year', $year)->where('month', $month)->whereNotNull('matched_user_id')->get();
+        foreach ($items as $item) {
+            $user = User::find($item->matched_user_id);
+            if (! $user) {
+                continue;
+            }
+            foreach ($components as $c) {
+                $value = round((float) ($item->{$c->maps_to_item_column} ?? 0), 2);
+                if ($value <= 0) {
+                    continue;
+                }
+                $exists = PayrollLoan::where('user_id', $user->id)->where('component_id', $c->id)->where('status', 'active')
+                    ->where('monthly_amortization', $value)->exists();
+                if ($exists) {
+                    $out['skipped']++;
+                    continue;
+                }
+                $out['would_create']++;
+                $out['rows'][] = ['user_id' => $user->id, 'name' => $user->name, 'component' => $c->code, 'amount' => $value];
+                if ($apply) {
+                    $this->create($user, $c, [
+                        'lender' => $this->lenderFor($c), 'monthly_amortization' => $value,
+                        'start_period' => sprintf('%04d-%02d-01', $year, $month), 'notes' => sprintf('Imported from payroll upload %04d-%02d', $year, $month),
+                    ], $by);
+                    $out['created']++;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    private function lenderFor(PayrollComponent $c): string
+    {
+        return match (true) {
+            $c->group === 'GSIS loans' => 'GSIS',
+            $c->group === 'Pag-IBIG' => 'PAGIBIG',
+            $c->code === 'COOP' => 'COOP',
+            $c->code === 'LANDBANK' => 'LANDBANK',
+            default => 'OTHER',
+        };
+    }
+
     // ── Internals ───────────────────────────────────────────────────────────
 
     /** Lower the balance (when known), complete the loan at zero or at its end month; returns balance_after. */
