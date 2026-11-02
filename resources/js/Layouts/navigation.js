@@ -689,6 +689,20 @@ export const menuItems = [
         permissions: ["payroll.loans.manage"],
       },
       {
+        label: "Payroll Reports",
+        routeName: "payroll.reports.index",
+        href: route('payroll.reports.index'),
+        icon: DocumentChartBarIcon,
+        permissions: ["payroll.reports.view"],
+      },
+      {
+        label: "Payroll Signatories",
+        routeName: "payroll.signatories.index",
+        href: route('payroll.signatories.index'),
+        icon: UserCircleIcon,
+        permissions: ["payroll.signatories.manage"],
+      },
+      {
         label: "Salary Basis",
         routeName: "payroll.salary-basis.index",
         href: route('payroll.salary-basis.index'),

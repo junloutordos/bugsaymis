@@ -26,7 +26,10 @@ const MONTHS = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'Jul
 const STATUS = {
   draft: { label: 'Draft', color: 'slate' },
   computed: { label: 'Computed', color: 'blue' },
-  closed: { label: 'Closed', color: 'green' },
+  in_certification: { label: 'In certification', color: 'amber' },
+  approved: { label: 'Approved', color: 'blue' },
+  paid: { label: 'Paid', color: 'blue' },
+  closed: { label: 'Released', color: 'green' },
 }
 const peso = (v) => '₱' + Number(v ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 

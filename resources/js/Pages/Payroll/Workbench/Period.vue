@@ -13,6 +13,7 @@ import SearchInput from '@/Components/SearchInput.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import WorkbenchGrid from './Components/WorkbenchGrid.vue'
 import RowDrawer from './Components/RowDrawer.vue'
+import CertificationPanel from './Components/CertificationPanel.vue'
 import FlagChip from './Components/FlagChip.vue'
 import { useSubmit } from '@/Composables/useSubmit'
 import { ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
@@ -23,6 +24,7 @@ const props = defineProps({
   components: Array,
   gate: Object,
   canEdit: Boolean,
+  certification: Object,
 })
 
 const { isSubmitting, submit } = useSubmit()
@@ -30,7 +32,10 @@ const page = usePage()
 const errors = computed(() => page.props.errors ?? {})
 
 const MONTHS = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const STATUS = { draft: { label: 'Draft', color: 'slate' }, computed: { label: 'Computed', color: 'blue' }, closed: { label: 'Closed', color: 'green' } }
+const STATUS = {
+  draft: { label: 'Draft', color: 'slate' }, computed: { label: 'Computed', color: 'blue' }, in_certification: { label: 'In certification', color: 'amber' },
+  approved: { label: 'Approved', color: 'blue' }, paid: { label: 'Paid', color: 'blue' }, closed: { label: 'Released', color: 'green' },
+}
 const peso = (v) => '₱' + Number(v ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 // ── data ────────────────────────────────────────────────────────────────────
@@ -60,7 +65,7 @@ const shown = computed(() => {
 const flagCount = computed(() => rows.value.filter((l) => l.flags.some((f) => f.severity !== 'info')).length)
 
 // ── period details ──────────────────────────────────────────────────────────
-const meta = ref({ payroll_no: props.period.payroll_no, fund_cluster: props.period.fund_cluster, ors_burs_no: props.period.ors_burs_no ?? '', jev_no: props.period.jev_no ?? '' })
+const meta = ref({ payroll_no: props.period.payroll_no, fund_cluster: props.period.fund_cluster, ors_burs_no: props.period.ors_burs_no ?? '', ors_date: props.period.ors_date ?? '', jev_no: props.period.jev_no ?? '', jev_date: props.period.jev_date ?? '' })
 function saveMeta() {
   submit((opts) => router.patch(route('payroll.workbench.update', props.period.id), meta.value, { ...opts, preserveScroll: true }))
 }
@@ -147,7 +152,11 @@ function removeConfirm() {
       <div v-if="$page.props.flash?.success" class="flex items-center gap-2 rounded-lg border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700"><CheckCircleIcon class="h-4 w-4 shrink-0" />{{ $page.props.flash.success }}</div>
       <div v-if="$page.props.flash?.error || editError" class="rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-600">{{ $page.props.flash?.error || editError }}</div>
 
-      <div v-if="!gate.ok" class="rounded-xl border border-warning-100 bg-warning-50/60 p-4 text-sm">
+      <div v-if="['in_certification', 'approved', 'paid'].includes(period.status)" class="rounded-lg border border-warning-100 bg-warning-50/60 px-4 py-3 text-sm text-warning-700">In certification — the payroll is locked. Use "Reopen to edit" below if something must change.</div>
+
+      <CertificationPanel v-if="certification && period.status !== 'draft'" :period="period" :certification="certification" />
+
+      <div v-if="!gate.ok && ['draft', 'computed'].includes(period.status)" class="rounded-xl border border-warning-100 bg-warning-50/60 p-4 text-sm">
         <p class="flex items-center gap-2 font-medium text-warning-700"><ExclamationTriangleIcon class="h-4 w-4" /> Last month's attendance is not ready</p>
         <ul class="mt-1.5 list-disc space-y-0.5 pl-6 text-slate-700"><li v-for="i in gate.issues" :key="i.code">{{ i.message }}</li></ul>
         <p class="mt-1.5 text-xs text-slate-500">You can still compute, but a reason is required and it is recorded.</p>
@@ -159,7 +168,9 @@ function removeConfirm() {
           <AppInput v-model="meta.payroll_no" label="Payroll No." :disabled="!canEdit" :error="errors.payroll_no" />
           <AppInput v-model="meta.fund_cluster" label="Fund Cluster" :disabled="!canEdit" :error="errors.fund_cluster" />
           <AppInput v-model="meta.ors_burs_no" label="ORS/BURS No." :disabled="!canEdit" :error="errors.ors_burs_no" />
+          <AppInput v-model="meta.ors_date" label="ORS/BURS date" type="date" :disabled="!canEdit" :error="errors.ors_date" />
           <AppInput v-model="meta.jev_no" label="JEV No." :disabled="!canEdit" :error="errors.jev_no" />
+          <AppInput v-model="meta.jev_date" label="JEV date" type="date" :disabled="!canEdit" :error="errors.jev_date" />
           <div v-if="canEdit" class="sm:col-span-2 lg:col-span-4"><AppButton type="submit" size="sm" variant="secondary" :loading="isSubmitting">Save details</AppButton></div>
         </form>
       </details>
