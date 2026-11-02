@@ -25,6 +25,7 @@ import { useActivityRecorder } from './Composables/useActivityRecorder';
 import ErrorPanel from './Components/Errors/ErrorPanel.vue';
 import ConnectionBanner from './Components/Layout/ConnectionBanner.vue';
 import HelpHost from './Components/Help/HelpHost.vue';
+import ReportDrawer from './Components/Support/ReportDrawer.vue';
 
 const { showError } = useErrorHandler();
 const activity = useActivityRecorder();
@@ -74,7 +75,7 @@ createInertiaApp({
         ),
     setup({ el, App, props, plugin }) {
         startedAsGuest = !props.initialPage.props.auth?.user;
-        const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel), h(ConnectionBanner), h(HelpHost)]) });
+        const vueApp = createApp({ render: () => h(Fragment, null, [h(App, props), h(ErrorPanel), h(ConnectionBanner), h(HelpHost), h(ReportDrawer)]) });
 
         vueApp.component('PaginationControl', PaginationControl);
 

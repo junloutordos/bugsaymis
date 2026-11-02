@@ -97,8 +97,8 @@ const itemClass = 'group flex w-full items-start gap-3 px-3 py-2 text-left trans
       <button type="button" :class="itemClass" @click="close(); emit('report-error')">
         <BugAntIcon class="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
         <span class="min-w-0">
-          <span class="block text-sm font-medium text-slate-700">Report an error</span>
-          <span class="block text-xs text-slate-400">Something not working? Tell the MIS team</span>
+          <span class="block text-sm font-medium text-slate-700">Help &amp; Report</span>
+          <span class="block text-xs text-slate-400">Something not working? We'll check it first</span>
         </span>
       </button>
     </template>

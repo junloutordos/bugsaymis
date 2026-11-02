@@ -123,7 +123,7 @@ class ErrorEvidenceServiceTest extends TestCase
     {
         $user = User::factory()->create();
         $this->occurrence($user, ['created_at' => now()->subMinutes(2)]);
-        ErrorReport::create([
+        $existing = ErrorReport::create([
             'report_no' => 'ERR-2026-0042', 'user_id' => User::factory()->create()->id, 'title' => 't',
             'description' => 'Something broke on the leave page', 'status' => 'in_progress', 'priority' => 'medium',
             'fingerprint' => sha1('fp'), 'affected_count' => 3,
@@ -131,6 +131,7 @@ class ErrorEvidenceServiceTest extends TestCase
 
         $r = $this->svc()->evaluate($user, [], null);
 
+        $this->assertSame($existing->id, $r['open_match']['id']);
         $this->assertSame('ERR-2026-0042', $r['open_match']['report_no']);
         $this->assertSame(3, $r['open_match']['affected_count']);
     }

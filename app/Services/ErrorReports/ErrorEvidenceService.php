@@ -16,7 +16,7 @@ class ErrorEvidenceService
 
     /**
      * @param  array<int,array<string,mixed>>  $activity
-     * @return array{level:string,kind:string,findings:array<int,array{ok:bool,text:string}>,occurrence_id:?int,fingerprint:?string,plain_answer:?array,open_match:?array}
+     * @return array{level:string,kind:string,findings:array<int,array{ok:bool,text:string}>,occurrence_id:?int,fingerprint:?string,plain_answer:?array,open_match:?array{id:int,report_no:string,affected_count:int,status:string}}
      */
     public function evaluate(User $user, array $activity, ?string $reference): array
     {
@@ -96,7 +96,7 @@ class ErrorEvidenceService
             'occurrence_id' => $occ?->id,
             'fingerprint'   => $fingerprint,
             'plain_answer'  => $answer,
-            'open_match'    => $match ? ['report_no' => $match->report_no, 'affected_count' => (int) $match->affected_count, 'status' => $match->status] : null,
+            'open_match'    => $match ? ['id' => $match->id, 'report_no' => $match->report_no, 'affected_count' => (int) $match->affected_count, 'status' => $match->status] : null,
         ];
     }
 

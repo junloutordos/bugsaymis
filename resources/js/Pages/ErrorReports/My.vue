@@ -45,6 +45,16 @@
                   <p class="text-sm text-slate-700 whitespace-pre-wrap">{{ r.description }}</p>
                 </div>
 
+                <div>
+                  <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Progress</p>
+                  <ReportTimeline :events="r.events" :status="r.status" :kind="r.kind" :evidence="r.evidence_level" />
+                </div>
+
+                <div v-if="r.status === 'resolved' && r.resolution === 'guidance'" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+                  <p class="text-sm text-slate-600">Did this answer your question?</p>
+                  <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" :disabled="reopening === r.id" @click.stop="reopen(r)">This didn't help</button>
+                </div>
+
                 <div v-if="r.action_taken" class="rounded-lg bg-success-50 border border-success-100 px-4 py-3">
                   <p class="text-xs font-semibold text-success-700 uppercase tracking-wide mb-1">MIS Action Taken</p>
                   <p class="text-sm text-success-700 whitespace-pre-wrap">{{ r.action_taken }}</p>
@@ -90,6 +100,16 @@
                 <p class="text-sm text-slate-700 whitespace-pre-wrap">{{ r.description }}</p>
               </div>
 
+              <div>
+                <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Progress</p>
+                <ReportTimeline :events="r.events" :status="r.status" :kind="r.kind" :evidence="r.evidence_level" />
+              </div>
+
+              <div v-if="r.status === 'resolved' && r.resolution === 'guidance'" class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <p class="text-sm text-slate-600">Did this answer your question?</p>
+                <button type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" :disabled="reopening === r.id" @click.stop="reopen(r)">This didn't help</button>
+              </div>
+
               <div v-if="r.action_taken" class="rounded-lg bg-success-50 border border-success-100 px-4 py-3">
                 <p class="text-xs font-semibold text-success-700 uppercase tracking-wide mb-1">MIS Action Taken</p>
                 <p class="text-sm text-success-700 whitespace-pre-wrap">{{ r.action_taken }}</p>
@@ -127,17 +147,29 @@
 
 <script setup>
 import { ref } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { Head, router } from '@inertiajs/vue3'
+import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppTable from '@/Components/AppTable.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
+import ReportTimeline from '@/Components/Support/ReportTimeline.vue'
 import { BugAntIcon, CheckCircleIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 
 defineProps({ reports: { type: Array, default: () => [] } })
 
 const expanded = ref(null)
+const reopening = ref(null)
+async function reopen(r) {
+  reopening.value = r.id
+  try {
+    await axios.post(route('error-reports.reopen', { errorReport: r.id }))
+    router.reload({ only: ['reports'] })
+  } finally {
+    reopening.value = null
+  }
+}
 function toggle(id) {
   expanded.value = expanded.value === id ? null : id
 }

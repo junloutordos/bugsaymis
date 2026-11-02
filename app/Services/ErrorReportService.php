@@ -372,6 +372,13 @@ class ErrorReportService
             'assignee_name'   => $r->assignee?->name,
             'action_taken'    => $r->action_taken,
             'resolved_at'     => $r->resolved_at?->toIso8601String(),
+            'kind'            => $r->kind ?? 'bug',
+            'evidence_level'  => $r->evidence_level,
+            'resolution'      => $r->resolution,
+            'affected_count'  => (int) ($r->affected_count ?? 1),
+            'events'          => $r->relationLoaded('events')
+                ? $r->events->map(fn ($e) => ['type' => $e->type, 'body' => $e->body, 'created_at' => $e->created_at?->toIso8601String()])->values()->all()
+                : [],
             'created_at'      => $r->created_at->toIso8601String(),
             'reporter'        => $r->reporter ? ['id' => $r->reporter->id, 'name' => $r->reporter->name, 'position' => $r->reporter->position ?? null] : null,
         ];

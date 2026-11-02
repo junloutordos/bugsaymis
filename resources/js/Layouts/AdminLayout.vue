@@ -19,7 +19,7 @@ import WhatsNewModal from '@/Components/Layout/WhatsNewModal.vue';
 import SignatureSetupModal from '@/Components/Layout/SignatureSetupModal.vue';
 import EmployeeIdSetupModal from '@/Components/Layout/EmployeeIdSetupModal.vue';
 import EssentialInfoSetupModal from '@/Components/Layout/EssentialInfoSetupModal.vue';
-import ErrorReportModal from '@/Components/ErrorReportModal.vue'
+import { openReport } from '@/Composables/useReportDrawer'
 import AppLoadingOverlay from '@/Components/AppLoadingOverlay.vue'
 import SosFloatingButton from '@/Components/Sos/SosFloatingButton.vue'
 import MeetingRecorderWidget from '@/Components/Meetings/MeetingRecorderWidget.vue'
@@ -73,7 +73,6 @@ const closeDrawerButton = ref(null);
 const mainEl = ref(null);
 
 const showVersionModal = ref(false);
-const showErrorReportModal = ref(false);
 const showProfileModal = ref(false);
 const showSignatureSetupModal = ref(false);
 const showEmployeeIdSetupModal = ref(false);
@@ -471,7 +470,7 @@ const sidebarSearchResultCount = computed(() =>
           :sidebar-open="sidebarOpen"
           :scrolled="scrolled"
           @toggle-sidebar="toggleSidebar"
-          @report-error="showErrorReportModal = true"
+          @report-error="openReport()"
           @open-profile="showProfileModal = true"
         />
 
@@ -485,7 +484,6 @@ const sidebarSearchResultCount = computed(() =>
       </div>
 
       <ProfileEditModal :show="showProfileModal" @close="showProfileModal = false" />
-      <ErrorReportModal :open="showErrorReportModal" @close="showErrorReportModal = false" />
       <SignatureSetupModal :show="showSignatureSetupModal" @close="showSignatureSetupModal = false" />
       <EmployeeIdSetupModal :show="showEmployeeIdSetupModal" @done="showEmployeeIdSetupModal = false" />
       <EssentialInfoSetupModal :show="showEssentialInfoSetupModal" :missing-fields="page.props.missingEssentialInfoFields || []" @done="showEssentialInfoSetupModal = false" />

@@ -92,7 +92,7 @@ class ErrorReportController extends Controller
 
     public function myReports(): Response
     {
-        $reports = ErrorReport::where('user_id', Auth::id())
+        $reports = ErrorReport::with('events')->where('user_id', Auth::id())
             ->orderByDesc('created_at')
             ->get()
             ->map(fn ($r) => $this->service->mapReport($r));

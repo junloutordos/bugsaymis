@@ -3,15 +3,12 @@ import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 import ErrorIllustration from '@/Components/Errors/ErrorIllustration.vue'
-import ErrorReportModal from '@/Components/ErrorReportModal.vue'
+import { openReport } from '@/Composables/useReportDrawer'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 
 const { error, clearError } = useErrorHandler()
 
 const copied = ref(false)
-const reportOpen = ref(false)
-const reportPrefill = ref(null)
-const reportContext = ref(null)
 
 const retryable = computed(() => ['network', 'server_error', 'unavailable', 'too_many_requests'].includes(error.value?.code))
 const humanize = (key) => { const t = key.replace(/[._]/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
@@ -22,16 +19,19 @@ const copy = async () => {
 const retry = () => { clearError(); router.reload() }
 const report = () => {
   // Title only — the reporter must write the description themselves. The technical
-  // details ride along separately as read-only context.
-  reportPrefill.value = { title: `${error.value.title} (${error.value.reference})` }
-  reportContext.value = {
-    status: error.value.status ?? null,
-    code: error.value.code ?? null,
-    title: error.value.title ?? null,
-    message: error.value.message ?? null,
-    reference: error.value.reference ?? null,
-  }
-  reportOpen.value = true
+  // details ride along separately as read-only context, and the drawer checks them
+  // against what the server recorded before a bug can be filed.
+  openReport({
+    prefill: { title: `${error.value.title} (${error.value.reference})` },
+    context: {
+      status: error.value.status ?? null,
+      code: error.value.code ?? null,
+      title: error.value.title ?? null,
+      message: error.value.message ?? null,
+      reference: error.value.reference ?? null,
+    },
+  })
+  clearError()
 }
 </script>
 
@@ -82,5 +82,4 @@ const report = () => {
       </div>
     </div>
   </Transition>
-  <ErrorReportModal :open="reportOpen" :prefill="reportPrefill" :context="reportContext" @close="reportOpen = false" />
 </template>
