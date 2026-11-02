@@ -226,6 +226,13 @@ class ErrorReportController extends Controller
             $this->service->recordEvent($report, 'verified');
         }
 
+        // AI analysis runs in the background; a failed dispatch must never lose the report.
+        try {
+            \App\Jobs\ErrorReports\TriageErrorReportJob::dispatch($report->id);
+        } catch (\Throwable $e) {
+            logger()->error('Failed to queue error report triage', ['report' => $report->report_no, 'error' => $e->getMessage()]);
+        }
+
         $report->load('reporter:id,name');
 
         $this->service->notifyMis($report);
@@ -301,6 +308,7 @@ class ErrorReportController extends Controller
             $this->service->notifyReporter($errorReport, $event);
             if ($event === 'resolved') {
                 $errorReport->forceFill(['reporter_notified_at' => now()])->save();
+                $this->service->notifySubscribers($errorReport);
             }
         }
 

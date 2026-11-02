@@ -97,8 +97,9 @@ TXT;
 
         $report->refresh();
         $this->reports->recordEvent($report, 'triaged');
+        $this->reports->applyTriageRules($report);
 
-        return $report;
+        return $report->refresh();
     }
 
     /** Clamp the model's output to the schema; anything unknown is dropped. */
@@ -148,6 +149,7 @@ TXT;
             'classification' => $prior->classification, 'plan_md' => $report->plan_md ?: $prior->plan_md,
         ]);
         $this->reports->recordEvent($report, 'triaged', "Reused the analysis of {$prior->report_no}.");
+        $this->reports->applyTriageRules($report);
 
         return true;
     }

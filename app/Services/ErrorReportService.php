@@ -206,6 +206,109 @@ class ErrorReportService
         ]);
     }
 
+    private const LEVELS = ['low' => 0, 'medium' => 1, 'high' => 2, 'critical' => 3];
+
+    /** Modules where a confirmed server fault is never lower than "high". */
+    private const CRITICAL_MODULES = ['payroll', 'leave', 'class_records', 'scm', 'dtr'];
+
+    /**
+     * Turn a finished AI analysis into consequences. The model proposes; these rules decide, and only ever touch
+     * priority, and — at high confidence, on help requests / clear duplicates — the report's own resolution.
+     */
+    public function applyTriageRules(ErrorReport $report): void
+    {
+        $report->refresh();
+        $triage = $report->triage ?? [];
+        if (! $triage) {
+            return;
+        }
+
+        $this->applyPriority($report, $triage);
+
+        if (! $this->mergeDuplicate($report, $triage)) {
+            $this->autoResolveGuidance($report, $triage);
+        }
+    }
+
+    private function applyPriority(ErrorReport $report, array $triage): void
+    {
+        // Once MIS has picked a report up, their priority stands.
+        if ($report->status !== 'open') {
+            return;
+        }
+
+        $level = self::LEVELS[$triage['severity'] ?? 'medium'] ?? 1;
+        if ($report->evidence_level === 'server_confirmed' && in_array($triage['module_key'] ?? null, self::CRITICAL_MODULES, true)) {
+            $level = max($level, self::LEVELS['high']);
+        }
+        if ((int) $report->affected_count >= 5) {
+            $level = min($level + 1, self::LEVELS['critical']);
+        }
+
+        $report->update(['priority' => array_search($level, self::LEVELS, true)]);
+    }
+
+    private function mergeDuplicate(ErrorReport $report, array $triage): bool
+    {
+        if (($triage['classification'] ?? null) !== 'duplicate' || ($triage['confidence'] ?? null) !== 'high' || empty($triage['duplicate_of'])) {
+            return false;
+        }
+
+        $original = ErrorReport::where('report_no', $triage['duplicate_of'])->whereKeyNot($report->id)->first();
+        if (! $original || $original->status === 'resolved') {
+            return false;
+        }
+
+        $note = "This is the same problem as {$original->report_no}. We added you to it and will tell you when it is fixed.";
+        $report->update([
+            'duplicate_of_id' => $original->id, 'status' => 'resolved', 'resolution' => 'duplicate',
+            'resolved_at' => now(), 'action_taken' => $note,
+        ]);
+
+        if ($report->user_id !== $original->user_id && $original->subscribers()->syncWithoutDetaching([$report->user_id])['attached']) {
+            $original->increment('affected_count');
+        }
+
+        $this->recordEvent($report, 'merged', $original->report_no);
+        $report->load('reporter');
+        $this->notifyReporter($report, 'note');
+
+        return true;
+    }
+
+    private function autoResolveGuidance(ErrorReport $report, array $triage): void
+    {
+        $reply = trim((string) ($triage['reporter_reply'] ?? ''));
+        if ($report->kind !== 'help_request' || $report->status !== 'open' || $reply === ''
+            || ($triage['confidence'] ?? null) !== 'high'
+            || ! in_array($triage['classification'] ?? null, ['how_to', 'user_error', 'permission'], true)) {
+            return;
+        }
+
+        $report->update([
+            'status' => 'resolved', 'resolution' => 'guidance', 'resolved_at' => now(),
+            'action_taken' => $reply, 'reporter_notified_at' => now(),
+        ]);
+        $this->recordEvent($report, 'guidance_sent', $reply);
+        $report->load('reporter');
+        $this->notifyReporter($report, 'resolved');
+    }
+
+    /** People who joined a report with "Me too" hear when it is fixed (in-app; the status email greets the original reporter). */
+    public function notifySubscribers(ErrorReport $report): void
+    {
+        foreach ($report->subscribers()->where('status', '!=', 'inactive')->get() as $subscriber) {
+            try {
+                NotificationService::notifyUser(
+                    $subscriber, 'Error Report', $report->report_no, 'Fixed', route('error-reports.my'),
+                    'A problem you joined has been resolved.',
+                );
+            } catch (\Throwable $e) {
+                logger()->error('Failed to notify error report subscriber', ['report' => $report->report_no, 'user_id' => $subscriber->id, 'error' => $e->getMessage()]);
+            }
+        }
+    }
+
     /** The oldest still-open bug report for this fingerprint, if any. */
     public function findOpenDuplicate(?string $fingerprint): ?ErrorReport
     {
