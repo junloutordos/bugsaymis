@@ -27,7 +27,7 @@ class PayrollHistoryImporter
      * @param array<int,string> $sheetByMonth explicit month => sheet choice (default: the LAST sheet of a month)
      * @return array{months: array<int,array>, backup: ?string}
      */
-    public function run(string $path, array $sheetByMonth, bool $apply, ?int $by, ?string $originalName = null, int $defaultYear = 2026): array
+    public function run(string $path, array $sheetByMonth, bool $apply, ?int $by, ?string $originalName = null, int $defaultYear = 2026, array $onlyMonths = []): array
     {
         $chosen = [];
         $report = [];
@@ -38,6 +38,9 @@ class PayrollHistoryImporter
             }
         }
         ksort($byMonth);
+        if ($onlyMonths) {
+            $byMonth = array_intersect_key($byMonth, array_flip($onlyMonths));
+        }
         foreach ($byMonth as $m => $names) {
             $pick = $sheetByMonth[$m] ?? end($names);
             $chosen[$m] = $pick;
@@ -76,11 +79,10 @@ class PayrollHistoryImporter
         foreach ($items as $i => $item) {
             if (($item['matched_user_id'] ?? null) === null) {
                 $unmatched[] = $rows[$i]['name'];
+            } elseif ($item['match_status'] === 'probable') {
+                $probable[] = $rows[$i]['name'];            // a guess (last name + first initial): held back, never written; add an alias to accept it
             } else {
                 $matched[$i] = (int) $item['matched_user_id'];
-                if ($item['match_status'] === 'probable') {
-                    $probable[] = $rows[$i]['name'];
-                }
             }
         }
 
@@ -88,6 +90,7 @@ class PayrollHistoryImporter
         $entry = array_merge($entry, [
             'payroll_no' => $meta['payroll_no'], 'rows' => count($rows), 'matched' => count($matched), 'unmatched' => $unmatched, 'probable' => $probable,
             'error_cells' => array_sum(array_map(fn ($r) => count($r['error_cells']), $rows)), 'unmapped_columns' => $parsed['unmapped_columns'],
+            'unknown_components' => $this->unknownComponents($rows),
         ]);
 
         $existing = PayrollPeriod::where('year', $year)->where('month', $month)->first();
@@ -145,6 +148,23 @@ class PayrollHistoryImporter
         return $entry;
     }
 
+    /** Component codes the sheet carries amounts for that are missing from payroll_components (they would be dropped silently). */
+    private function unknownComponents(array $rows): array
+    {
+        $known = PayrollComponent::pluck('code')->flip();
+        $codes = [];
+        foreach ($rows as $r) {
+            foreach ($r['amounts'] as $code => $amount) {
+                if ($amount != 0.0 && ! $known->has($code)) {
+                    $codes[$code] = true;
+                }
+            }
+        }
+        ksort($codes);
+
+        return array_keys($codes);
+    }
+
     private function backup(string $path, string $name): string
     {
         $key = 'backups/payroll-history/'.now()->format('Ymd-His').'/'.$name;
@@ -168,6 +188,6 @@ class PayrollHistoryImporter
     private function blank(int $month, string $sheet, ?string $reason): array
     {
         return ['month' => $month, 'sheet' => $sheet, 'payroll_no' => null, 'rows' => 0, 'matched' => 0, 'unmatched' => [], 'probable' => [],
-            'error_cells' => 0, 'unmapped_columns' => [], 'skipped_reason' => $reason, 'period_id' => null];
+            'error_cells' => 0, 'unmapped_columns' => [], 'unknown_components' => [], 'skipped_reason' => $reason, 'period_id' => null];
     }
 }

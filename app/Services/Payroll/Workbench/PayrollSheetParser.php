@@ -49,8 +49,7 @@ class PayrollSheetParser
     public function parse(string $path, string $sheetName): array
     {
         $reader = IOFactory::createReaderForFile($path);
-        $reader->setLoadSheetsOnly([$sheetName]);
-        $ws = $reader->load($path)->getSheetByName($sheetName);
+        $ws = $reader->load($path)->getSheetByName($sheetName);                     // the whole workbook: a formula may point at another sheet
         if (! $ws) {
             throw new \InvalidArgumentException("Sheet '{$sheetName}' was not found.");
         }
@@ -63,7 +62,7 @@ class PayrollSheetParser
         $section = 'STAFF';
         $max = $ws->getHighestRow();
         for ($r = $headerRow + 3; $r <= $max; $r++) {
-            $a = $ws->getCell([1, $r])->getValue();
+            $a = $this->serial($ws, $r);
             $b = trim((string) $ws->getCell([2, $r])->getValue());
 
             if ($b !== '' && strtoupper($b) === 'GRAND TOTAL') {
@@ -101,6 +100,16 @@ class PayrollSheetParser
         }
 
         return ['meta' => $this->meta($ws), 'rows' => $rows, 'totals' => $totals, 'unmapped_columns' => $unmapped];
+    }
+
+    /** The Serial No. cell may itself be a formula (=A10+1), so read its calculated value. */
+    private function serial(Worksheet $ws, int $row): mixed
+    {
+        try {
+            return $ws->getCell([1, $row])->getCalculatedValue();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function headerRow(Worksheet $ws): int

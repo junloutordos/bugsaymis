@@ -36,6 +36,13 @@ class PayrollVarianceService
 
                 continue;
             }
+            if (isset($seen[$uid])) {
+                $dup = $this->detail($row['name'], 'missing_in_mis', null, null, null, null, $labels);
+                $dup['label'] = 'Duplicate row in the Excel';
+                $details[] = $dup;
+
+                continue;
+            }
             $matched++;
             $seen[$uid] = true;
 

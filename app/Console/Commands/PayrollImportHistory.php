@@ -51,27 +51,27 @@ class PayrollImportHistory extends Command
 
         try {
             $apply = (bool) $this->option('apply');
-            $r = $importer->run($path, $choices, $apply, null, $name, (int) $this->option('year'));
+            $only = array_map('intval', (array) $this->option('month'));
+            $r = $importer->run($path, $choices, $apply, null, $name, (int) $this->option('year'), $only);
         } finally {
             $temp && @unlink($temp);
         }
 
-        $only = array_map('intval', (array) $this->option('month'));
         $this->info($apply ? 'APPLIED' : 'DRY RUN');
         if ($r['backup']) {
             $this->line("Backup: {$r['backup']}");
         }
         foreach ($r['months'] as $m) {
-            if ($only && ! in_array($m['month'], $only, true)) {
-                continue;
-            }
             $this->line(sprintf('%2d %-14s %-12s rows %-3d matched %-3d unmatched %-3d error cells %-3d %s', $m['month'], $m['sheet'], $m['payroll_no'] ?? '-', $m['rows'], $m['matched'],
                 count($m['unmatched']), $m['error_cells'], $m['skipped_reason'] ? '['.$m['skipped_reason'].']' : ''));
             foreach ($m['unmatched'] as $n) {
                 $this->line("     unmatched: {$n}");
             }
             foreach ($m['probable'] as $n) {
-                $this->line("     probable match (check): {$n}");
+                $this->line("     probable match — HELD BACK, add an alias to accept: {$n}");
+            }
+            if ($m['unknown_components']) {
+                $this->line('     amounts with no payroll component (would be dropped): '.implode(', ', $m['unknown_components']));
             }
             if ($m['unmapped_columns']) {
                 $this->line('     unmapped columns: '.implode(', ', $m['unmapped_columns']));

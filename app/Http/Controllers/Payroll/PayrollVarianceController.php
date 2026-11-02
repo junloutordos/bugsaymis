@@ -67,6 +67,9 @@ class PayrollVarianceController extends Controller
             } catch (\InvalidArgumentException $e) {
                 return $this->fail($e->getMessage());
             }
+            if ($parsed['rows'] === []) {
+                return $this->fail("Sheet '{$sheet}' has no employee rows — check that it is the right month's payroll sheet.");
+            }
         } catch (\Throwable $e) {
             return $this->fail('That file could not be opened as a payroll workbook.');
         } finally {

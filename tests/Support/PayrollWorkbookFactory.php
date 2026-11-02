@@ -104,7 +104,7 @@ class PayrollWorkbookFactory
                     $r++;
                 }
                 $serial++;
-                $ws->setCellValue('A'.$r, $serial);
+                $ws->setCellValue('A'.$r, ! empty($spec['serial_formula']) ? "=SUM(0,{$serial})" : $serial);
                 $ws->setCellValue('B'.$r, $row['name']);
                 $ws->setCellValue('C'.$r, $row['position'] ?? '');
                 foreach ($layout as [$group, $label, $key]) {
@@ -132,10 +132,12 @@ class PayrollWorkbookFactory
             }
 
             $ws->setCellValue('B'.$r, 'GRAND TOTAL');
-            $lo = min($dataRows);
-            $hi = max($dataRows);
-            foreach ([$cols['@gross'], $ded, $net] as $L) {
-                $ws->setCellValue("{$L}{$r}", "=SUM({$L}{$lo}:{$L}{$hi})");
+            if ($dataRows) {
+                $lo = min($dataRows);
+                $hi = max($dataRows);
+                foreach ([$cols['@gross'], $ded, $net] as $L) {
+                    $ws->setCellValue("{$L}{$r}", "=SUM({$L}{$lo}:{$L}{$hi})");
+                }
             }
         }
 
