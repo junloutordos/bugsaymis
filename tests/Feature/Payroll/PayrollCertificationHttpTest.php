@@ -65,6 +65,17 @@ class PayrollCertificationHttpTest extends TestCase
         $this->actingAs(User::factory()->create(['account_type' => 'admin']))->get(route('payroll.workbench.form.pdf', $p))->assertForbidden();
     }
 
+    public function test_a_signatory_with_only_the_certify_permission_can_open_the_payroll_and_the_form(): void
+    {
+        $p = $this->setup2();
+        $only = $this->grant(User::factory()->create(['account_type' => 'admin']), ['payroll.certify']);
+
+        $this->actingAs($only)->get(route('payroll.workbench.index'))->assertOk();
+        $this->actingAs($only)->get(route('payroll.workbench.show', $p))->assertOk();
+        $this->actingAs($only)->get(route('payroll.workbench.form.pdf', [$p, 'mode' => 'blank']))->assertOk();
+        $this->actingAs($only)->post(route('payroll.workbench.submit', $p))->assertForbidden();
+    }
+
     public function test_submit_then_sign_in_order_moves_the_status_and_the_show_props_follow(): void
     {
         $p = $this->setup2();

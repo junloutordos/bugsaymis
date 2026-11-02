@@ -2673,13 +2673,13 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
     // ── Payroll Workbench (must be before /{payrollRun} wildcard) ──────────────
     Route::prefix('workbench')->name('workbench.')->group(function () {
         $wb = \App\Http\Controllers\Payroll\PayrollWorkbenchController::class;
-        Route::middleware('permission:payroll.workbench.view')->group(function () use ($wb) {
+        Route::middleware('permission:payroll.workbench.view|payroll.certify')->group(function () use ($wb) {
             Route::get('/',                 [$wb, 'index'])->name('index');
             Route::get('/lines/{line}',     [$wb, 'line'])->name('line');
             Route::get('/{period}',         [$wb, 'show'])->name('show');
         });
         $cc = \App\Http\Controllers\Payroll\PayrollCertificationController::class;
-        Route::middleware('permission:payroll.workbench.view|payroll.reports.view')->group(function () use ($cc) {
+        Route::middleware('permission:payroll.workbench.view|payroll.reports.view|payroll.certify')->group(function () use ($cc) {
             Route::get('/{period}/form.pdf',  [$cc, 'formPdf'])->name('form.pdf');
             Route::get('/{period}/form.xlsx', [$cc, 'formXlsx'])->name('form.xlsx');
             Route::get('/{period}/scan',      [$cc, 'scanShow'])->name('scan.show');

@@ -679,7 +679,7 @@ export const menuItems = [
         routeName: "payroll.workbench.index",
         href: route('payroll.workbench.index'),
         icon: TableCellsIcon,
-        permissions: ["payroll.workbench.view"],
+        permissions: ["payroll.workbench.view", "payroll.certify"],
       },
       {
         label: "Loans & Deductions",
