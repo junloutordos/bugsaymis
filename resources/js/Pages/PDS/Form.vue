@@ -606,7 +606,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   <h2 class="font-semibold text-lg mb-4">I. Personal Information</h2>
 
   <!-- Name Fields -->
-  <div class="grid grid-cols-3 gap-4">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
     <div>
       <label class="app-label">Surname</label>
       <input v-model="form.personal_info.surname" class="input w-full" :readonly="!editMode" />
@@ -621,7 +621,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
     </div>
   </div>
 
-  <div class="grid grid-cols-3 gap-4 mt-2">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
     <div>
       <label class="app-label">Extension (Jr., Sr., III)</label>
       <input v-model="form.personal_info.name_ext" class="input w-full" :readonly="!editMode" />
@@ -637,7 +637,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   </div>
 
   <!-- Sex, Civil Status, Citizenship -->
-  <div class="grid grid-cols-3 gap-4 mt-2">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
   <!-- Sex at Birth -->
   <div>
     <label class="app-label">Sex at Birth</label>
@@ -698,7 +698,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   
 
   <!-- Physical Info -->
-  <div class="grid grid-cols-3 gap-4 mt-2">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
     <div>
       <label class="app-label">Height (m)</label>
       <input v-model="form.personal_info.height" class="input w-full" :readonly="!editMode" />
@@ -714,7 +714,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
   </div>
 
   <!-- Government Numbers -->
-  <div class="grid grid-cols-3 gap-4 mt-2">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
     <div>
       <label class="app-label">UMID ID No.</label>
       <input v-model="form.personal_info.umid_id_no" class="input w-full" :readonly="!editMode" />
@@ -729,7 +729,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
     </div>
   </div>
 
-  <div class="grid grid-cols-3 gap-4 mt-2">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
     <div>
       <label class="app-label">PhilSys No.</label>
       <input v-model="form.personal_info.philsys_no" class="input w-full" :readonly="!editMode" />
@@ -744,7 +744,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
     </div>
   </div>
 
-  <div class="grid grid-cols-3 gap-4 mt-2">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
     <div>
       <label class="app-label">Telephone No.</label>
       <input v-model="form.personal_info.telephone_no" class="input w-full" :readonly="!editMode" />
@@ -778,7 +778,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         <h2 class="font-semibold text-lg mb-4">II. Family Background</h2>
 
         <!-- Spouse -->
-        <div class="grid grid-cols-4 gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
               <label class="app-label">Spouse's Surname</label>
               <input v-model="form.family_background.spouse_surname" class="input w-full" :readonly="!editMode" />
@@ -796,7 +796,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
               <input v-model="form.family_background.spouse_name_ext" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
-        <div class="grid grid-cols-4 gap-4 mt-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-2">
             <div>
               <label class="app-label">Spouse's Occupation</label>
               <input v-model="form.family_background.spouse_occupation" class="input w-full" :readonly="!editMode" />
@@ -816,7 +816,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         </div>
 
         <!-- Father -->
-        <div class="grid grid-cols-3 gap-4 mt-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
             <div>
               <label class="app-label">Father's Surname</label>
               <input v-model="form.family_background.father_surname" class="input w-full" :readonly="!editMode" />
@@ -830,7 +830,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
               <input v-model="form.family_background.father_middle_name" class="input w-full" :readonly="!editMode" />
             </div>
         </div>
-        <div class="grid grid-cols-4 gap-4 mt-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-2">
             <div>
               <label class="app-label">Father's Name Extension (Jr., Sr., III)</label>
               <input v-model="form.family_background.father_name_ext" class="input w-full" :readonly="!editMode" />
@@ -838,7 +838,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
         </div>
 
         <!-- Mother -->
-        <div class="grid grid-cols-3 gap-4 mt-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
             <div>
               <label class="app-label">Mother's Maiden Surname</label>
               <input v-model="form.family_background.mother_maiden_surname" class="input w-full" :readonly="!editMode" />
@@ -1384,7 +1384,7 @@ const exportPDS = (id) => { window.location.href = `/pds/${id}/export` }
             />
             Have you been criminally charged?
             </label>
-            <div class="grid grid-cols-3 gap-4 mt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-1">
             <div>
               <label class="app-label">Date Filed</label>
               <input

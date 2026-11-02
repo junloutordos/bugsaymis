@@ -41,7 +41,7 @@ function statusColor(status) {
       </AppCard>
 
       <AppCard :padded="false">
-        <table class="min-w-full divide-y divide-slate-100">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full divide-y divide-slate-100">
           <thead><tr class="bg-slate-50">
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">#</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Property No.</th>
@@ -63,7 +63,7 @@ function statusColor(status) {
             </tr>
           </tbody>
           <tfoot><tr class="bg-slate-50"><td colspan="6" class="px-4 py-3 text-right text-sm font-semibold text-slate-700">Total:</td><td class="px-4 py-3 text-right text-sm font-bold text-slate-800">₱{{ Number(par.total_amount).toLocaleString('en-PH',{minimumFractionDigits:2}) }}</td></tr></tfoot>
-        </table>
+        </table></div>
       </AppCard>
 
     </div>

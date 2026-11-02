@@ -327,7 +327,7 @@
             </div>
 
             <!-- Metrics -->
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="app-label">Grace (min)</label>
                 <input v-model.number="presetForm.grace_period_minutes" type="number" min="0" max="60"

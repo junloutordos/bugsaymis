@@ -47,7 +47,7 @@ function submitEvent() { eventForm.post(route('science-lab.calibration.events.st
             <button @click="openEvent(s)" class="rounded px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50">+ Record</button>
           </div>
         </div>
-        <table v-if="s.events.length" class="mt-3 w-full text-xs">
+        <div v-if="s.events.length" class="max-sm:overflow-x-auto"><table class="mt-3 w-full text-xs">
           <thead class="text-slate-400"><tr><th class="py-1 text-left">Target</th><th class="text-left">Actual</th><th class="text-left">By</th><th class="text-left">Due</th><th class="text-left">Result</th><th class="text-left">Sticker</th><th class="text-left">Cert</th><th class="text-left">Status</th></tr></thead>
           <tbody>
             <tr v-for="ev in s.events" :key="ev.id" class="border-t border-slate-50">
@@ -57,7 +57,7 @@ function submitEvent() { eventForm.post(route('science-lab.calibration.events.st
               <td><span :class="['rounded-full px-2 py-0.5 font-medium capitalize', eventTone[ev.status]]">{{ ev.status.replace('_',' ') }}</span></td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
       <div v-if="!schedules.length" class="rounded-xl border border-slate-200 bg-white py-10 text-center text-slate-400">No calibration schedules.</div>
     </div>

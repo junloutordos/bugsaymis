@@ -320,7 +320,7 @@
           </select>
         </div>
         <AppTextarea v-model="swapRequestForm.reason" label="Reason" :rows="3" required />
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <AppSelect v-model="swapRequestForm.preferred_day" label="Preferred Day">
             <option v-for="d in WEEKDAYS" :key="d" :value="d">{{ d }}</option>
           </AppSelect>

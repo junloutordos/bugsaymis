@@ -273,7 +273,7 @@ function gradeBandBadge(band) {
         <div class="bg-amber-50 rounded-lg p-4 space-y-3">
           <p class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Honors Cutoffs (GWA)</p>
 
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="app-label">Highest Honors</label>
               <input

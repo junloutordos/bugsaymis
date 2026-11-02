@@ -19,7 +19,7 @@
         <form @submit.prevent="submit" class="p-6 space-y-5">
 
           <!-- Year / Month / Period -->
-          <div class="grid grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <AppInput
               v-model="form.year"
               type="number" min="2020" max="2099"

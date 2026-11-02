@@ -156,7 +156,7 @@ const filterOptions = [
       </AppCard>
 
       <!-- Stat cards -->
-      <div class="grid grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <AppCard :padded="false">
           <div class="px-4 py-3 flex items-center gap-3">
             <div class="h-9 w-9 rounded-full bg-warning-50 flex items-center justify-center shrink-0">

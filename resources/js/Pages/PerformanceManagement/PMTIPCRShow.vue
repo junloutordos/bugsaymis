@@ -306,7 +306,7 @@ const returnForRevision = () => {
               <small class="block">1 - Poor</small>
             </div>
           </div>
-          <table class="min-w-full border text-sm border-collapse">
+          <div class="max-sm:overflow-x-auto"><table class="min-w-full border text-sm border-collapse">
             <tr class="font-bold text-gray-800">
               <td colspan="4" class="border px-3 text-left">Reviewed by:</td>
               <td colspan="2" class="border px-3 text-left">Date:</td>
@@ -331,11 +331,11 @@ const returnForRevision = () => {
                 <br/>{{ formattedTargetApprovedAt }}
               </td>
             </tr>
-          </table>
+          </table></div>
         </div>
 
         <!-- Plans Table -->
-        <table class="min-w-full border border-gray-300 text-sm border-collapse">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full border border-gray-300 text-sm border-collapse">
           <thead class="bg-gray-100 text-gray-700 text-sm uppercase">
             <tr>
               <th rowspan="2" colspan="2" class="border px-4 py-2 text-center">Output</th>
@@ -422,7 +422,7 @@ const returnForRevision = () => {
               </template>
             </template>
           </tbody>
-        </table>
+        </table></div>
 
         <!-- Comments -->
         <div class="mt-4">
@@ -436,7 +436,7 @@ const returnForRevision = () => {
 
         <!-- Summary Table + Footer -->
         <div class="mt-6">
-          <table class="min-w-full border text-sm border-collapse">
+          <div class="max-sm:overflow-x-auto"><table class="min-w-full border text-sm border-collapse">
             <thead class="bg-gray-100 text-gray-700 text-sm uppercase">
               <tr>
                 <th rowspan="2" class="border px-4 py-2 text-center w-40">Output</th>
@@ -476,10 +476,10 @@ const returnForRevision = () => {
                 </td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
 
           <!-- Footer signature table -->
-          <table class="min-w-full border text-sm border-collapse">
+          <div class="max-sm:overflow-x-auto"><table class="min-w-full border text-sm border-collapse">
             <tr class="text-gray-800">
               <td colspan="2" class="border px-3 text-left">Discuss with:</td>
               <td colspan="1" class="border px-3 text-left">Date:</td>
@@ -519,7 +519,7 @@ const returnForRevision = () => {
                 <small><i>Legend: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1 - Effectiveness/Quality &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2 - Efficiency &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;3 - Timeliness &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4 - Average</i></small>
               </td>
             </tr>
-          </table>
+          </table></div>
         </div>
 
       </div>

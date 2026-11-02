@@ -32,7 +32,7 @@
       </AppFilterBar>
 
       <!-- Summary strip -->
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <AppCard class="text-center">
           <p class="text-xs text-slate-500 mb-1">Total WFH Days</p>
           <p class="text-2xl font-bold text-indigo-600">{{ summary.total }}</p>

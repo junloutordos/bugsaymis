@@ -1217,7 +1217,7 @@ const pullFLAccomplishments = () => {
         v-model="form.mov_link"
         :disabled="hasSupervisorRating(currentPlan?.pivot)"
       />
-      <div class="grid grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <AppInput
           label="Quality"
           type="number" min="1" max="5" step="1"

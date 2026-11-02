@@ -586,7 +586,7 @@ const needsManualReceiver = computed(() =>
                   placeholder="Signing official" />
               </div>
             </div>
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="app-label">Doc Date</label>
                 <input v-model="form.date_of_document" type="date"

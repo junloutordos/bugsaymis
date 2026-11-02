@@ -131,7 +131,7 @@ async function remove(p) {
     </div>
 
     <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
-      <table class="min-w-full divide-y divide-slate-100 text-sm">
+      <div class="max-sm:overflow-x-auto"><table class="min-w-full divide-y divide-slate-100 text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
             <th class="px-4 py-3 text-left">Laboratory</th>
@@ -175,7 +175,7 @@ async function remove(p) {
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
 
     <AppModal :show="showModal" :title="editing ? 'Edit Laboratory' : 'Add Laboratory'" size="lg" @close="showModal = false">

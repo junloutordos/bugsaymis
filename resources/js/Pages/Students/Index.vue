@@ -536,7 +536,7 @@ const profilePic = (student) => {
         <div class="space-y-5">
           <div>
             <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Scope</label>
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 v-for="opt in scopeOptions" :key="opt.value" type="button"
                 @click="exportScope = opt.value"
@@ -580,7 +580,7 @@ const profilePic = (student) => {
 
           <div>
             <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Status</label>
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 v-for="opt in statusOptions" :key="opt.value" type="button"
                 @click="exportStatus = opt.value"

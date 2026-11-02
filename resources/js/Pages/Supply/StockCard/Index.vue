@@ -58,7 +58,7 @@ const typeLabel = { consumable: 'Consumable', semi_expendable: 'Semi-Expendable'
       <AppPageHeader title="Stock Card / Inventory Dashboard" subtitle="Track supply item balances and inventory value." />
 
       <!-- Summary cards -->
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <AppCard>
           <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Active Items</div>
           <div class="text-2xl font-bold text-slate-800 mt-1">{{ summary.total_items }}</div>

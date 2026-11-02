@@ -36,7 +36,7 @@ const quartersLabel = computed(() => {
     <p v-else class="text-xs text-slate-400 italic mb-1">No description provided for this grading option.</p>
     <p class="text-[11px] font-medium text-indigo-600 mb-3">Applies to: {{ quartersLabel }}</p>
 
-    <table class="w-full text-xs">
+    <div class="max-sm:overflow-x-auto"><table class="w-full text-xs">
       <thead>
         <tr class="text-slate-400">
           <th class="text-left font-semibold pb-1 pr-2">Category</th>
@@ -55,7 +55,7 @@ const quartersLabel = computed(() => {
           <td class="py-1 text-slate-500">{{ cat.max_assessments }}</td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="text-right text-[11px] text-slate-400 mt-1">Total weight: {{ weightTotal }}%</p>
   </div>
 </template>

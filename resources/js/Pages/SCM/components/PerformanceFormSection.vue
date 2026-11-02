@@ -78,7 +78,7 @@ const pdf = (f) => route('scm.packets.forms.pdf', { packet: props.packetId, stud
         </a>
       </header>
 
-      <table class="w-full text-sm">
+      <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
         <thead>
           <tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
             <th class="py-1 pr-3">Component</th><th class="py-1 pr-3">Raw score</th><th class="py-1 text-right">Percentage equivalent</th>
@@ -92,7 +92,7 @@ const pdf = (f) => route('scm.packets.forms.pdf', { packet: props.packetId, stud
             <td class="py-1 pr-3" colspan="2">Total</td><td class="py-1 text-right">{{ f.total === null ? '—' : f.total.toFixed(2) + '%' }}</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <dl class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
         <div>Tentative <dd class="inline font-medium text-slate-900">{{ grade(f.tentative, 3) }}</dd></div>
         <div>Previous <dd class="inline font-medium text-slate-900">{{ grade(f.previous) }}</dd></div>

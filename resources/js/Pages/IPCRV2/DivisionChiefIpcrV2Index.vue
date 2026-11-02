@@ -14,7 +14,7 @@ defineProps({ records: Array })
   <AdminLayout title="My Division — IPCR V2">
     <AppPageHeader title="My Division" subtitle="IPCR V2" />
     <AppCard>
-      <table class="w-full">
+      <div class="max-sm:overflow-x-auto"><table class="w-full">
         <thead>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
@@ -36,7 +36,7 @@ defineProps({ records: Array })
             <td class="px-4 py-3 text-sm text-slate-500" colspan="4">No IPCR V2 records in your division yet.</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </AppCard>
   </AdminLayout>
 </template>

@@ -37,7 +37,7 @@ const choose = (e) => e.target.value && router.get(route('unit-evaluations.show'
 
         <div v-for="u in data.units" :key="u.name" class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
           <div class="bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800">{{ u.name }}</div>
-          <table class="w-full text-sm">
+          <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
             <thead class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-2">Teacher</th><th class="px-4 py-2">Subject</th><th class="px-4 py-2">Grade</th><th class="px-4 py-2">Respondents</th><th class="px-4 py-2 text-right">GWA</th><th class="px-4 py-2">Follow-up</th><th class="px-4 py-2" /></tr></thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="r in u.rows" :key="r.result_id">
@@ -51,7 +51,7 @@ const choose = (e) => e.target.value && router.get(route('unit-evaluations.show'
                 <td class="px-4 py-2.5 text-right"><a :href="route('unit-evaluations.result', [selected.id, r.result_id])" target="_blank" class="text-xs font-medium text-indigo-600 hover:underline">Result sheet</a></td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </div>
         <p v-if="!data.units.length" class="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">No results for your unit have been released for this period.</p>
       </template>

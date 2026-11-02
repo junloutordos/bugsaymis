@@ -359,7 +359,7 @@ async function save() {
     </div>
 
     <div class="overflow-y-auto flex-1">
-      <table class="min-w-full text-sm">
+      <div class="max-sm:overflow-x-auto"><table class="min-w-full text-sm">
         <thead class="bg-slate-50 sticky top-0">
           <tr>
             <th class="px-3 py-2 text-left text-xs font-semibold text-slate-500 w-12">#</th>
@@ -413,7 +413,7 @@ async function save() {
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
 
     <template #footer>

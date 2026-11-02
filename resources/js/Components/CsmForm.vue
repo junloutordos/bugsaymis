@@ -36,7 +36,7 @@
             </div>
 
             <!-- Sex / Age / Region -->
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <p class="text-xs font-medium text-slate-600 mb-1.5">Sex:</p>
                 <div class="flex gap-3">

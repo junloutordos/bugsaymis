@@ -93,7 +93,7 @@ function statusColor(status) {
       <!-- Depreciation Schedule Modal -->
       <AppModal :show="showDepModal" title="Depreciation Lapsing Schedule" size="lg" @close="showDepModal=false">
         <p class="text-xs text-slate-500 mb-3">Straight-line method | 5% residual | Monthly depreciation: ₱{{ item.monthly_dep.toLocaleString('en-PH',{minimumFractionDigits:2}) }}</p>
-        <table class="min-w-full text-sm divide-y divide-slate-100">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full text-sm divide-y divide-slate-100">
           <thead><tr class="bg-slate-50"><th class="px-3 py-2 text-center text-xs font-semibold text-slate-500">Year</th><th class="px-3 py-2 text-right text-xs font-semibold text-slate-500">Annual Dep.</th><th class="px-3 py-2 text-right text-xs font-semibold text-slate-500">Accumulated</th><th class="px-3 py-2 text-right text-xs font-semibold text-slate-500">Book Value</th></tr></thead>
           <tbody class="divide-y divide-slate-50">
             <tr v-for="row in schedule" :key="row.year" :class="{'font-bold bg-slate-50':row===schedule[schedule.length-1]}">
@@ -103,7 +103,7 @@ function statusColor(status) {
               <td class="px-3 py-2 text-right">₱{{ row.book_value.toLocaleString('en-PH',{minimumFractionDigits:2}) }}</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </AppModal>
 
     </div>

@@ -98,7 +98,7 @@ async function release() {
 
       <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
         <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
-        <table v-else class="w-full text-sm">
+        <div v-else class="max-sm:overflow-x-auto"><table class="w-full text-sm">
           <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
             <tr><th class="px-4 py-3"><input type="checkbox" :checked="allSelected" @change="toggleAll" /></th><th class="px-4 py-3">Teacher</th><th class="px-4 py-3">Subject</th><th class="px-4 py-3">Grade</th><th class="px-4 py-3">Respondents</th><th class="px-4 py-3 text-right">GWA</th><th class="px-4 py-3">Remarks</th><th class="px-4 py-3">Status</th></tr>
           </thead>
@@ -115,7 +115,7 @@ async function release() {
               <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="r.released ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'">{{ r.released ? `Released v${r.release_version}` : 'Not released' }}</span></td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
         <p v-if="!loading && !filtered.length" class="p-6 text-center text-sm text-slate-500">No results.</p>
       </div>
 

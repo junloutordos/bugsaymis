@@ -327,7 +327,7 @@
 
       <!-- Impact table -->
       <div class="rounded-xl border border-slate-100 overflow-hidden">
-        <table class="min-w-full text-xs">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full text-xs">
           <thead class="bg-slate-50/80">
             <tr>
               <th class="px-4 py-2 text-left font-semibold text-slate-500">Faculty</th>
@@ -383,7 +383,7 @@
             </template>
 
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       <p class="text-xs text-slate-400">

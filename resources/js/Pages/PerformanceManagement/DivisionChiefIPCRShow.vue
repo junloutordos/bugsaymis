@@ -966,7 +966,7 @@ const formatSessionDate = (d) => d ? new Date(d).toLocaleDateString("en-PH", { y
         <div class="space-y-4">
           <AppTextarea v-model="form.accomplishment" label="Accomplishment" :rows="2" />
           <AppInput v-model="form.mov_link" label="MOV Link" type="text" />
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <AppInput v-model="form.quality" label="Quality (1–5)" type="number" min="1" max="5" step="1" />
             <AppInput v-model="form.efficiency" label="Efficiency (1–5)" type="number" min="1" max="5" step="1" />
             <AppInput v-model="form.timeliness" label="Timeliness (1–5)" type="number" min="1" max="5" step="1" />

@@ -38,7 +38,7 @@
  *     </template>
  *   </AppTable>
  */
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, onMounted, onBeforeUnmount, nextTick, useSlots } from 'vue'
 import { InboxIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -47,13 +47,39 @@ const props = defineProps({
   skeletonCols: { type: Number,  default: 5 },
   card:         { type: Boolean, default: true },
   stickyFirst:  { type: Boolean, default: false }, // pin the first column while scrolling sideways on phones
+  stack:        { type: Boolean, default: true },  // phones: tables without a mobileCard slot render as stacked cards (set false for dense grids)
 })
 
+const slots = useSlots()
+const useSlotsHasCard = !!slots.mobileCard
 const skeletonWidths = ['w-3/4', 'w-1/2', 'w-2/3', 'w-4/5', 'w-1/3']
 const widthFor = (i) => skeletonWidths[i % skeletonWidths.length]
 
 // Edge fades tell the user a wide table scrolls sideways
 const scroller = ref(null)
+const tableEl = ref(null)
+const stacked = ref(false)
+
+// Phone card mode: copy each header label onto its cells so CSS can show "Label  value" rows.
+// Only simple tables qualify (one header row, no spanning header cells, <= 12 columns).
+let mo = null
+const labelCells = () => {
+  const t = tableEl.value
+  if (!t || !props.stack || useSlotsHasCard) return
+  const heads = t.querySelectorAll('thead tr')
+  const ths = heads.length === 1 ? [...heads[0].children] : []
+  const ok = ths.length > 0 && ths.length <= 12 && ths.every((th) => !th.colSpan || th.colSpan === 1)
+  stacked.value = ok
+  if (!ok) return
+  const labels = ths.map((th) => (th.getAttribute('data-label') ?? th.textContent ?? '').replace(/\s+/g, ' ').trim())
+  t.querySelectorAll('tbody tr').forEach((tr) => {
+    ;[...tr.children].forEach((td, i) => {
+      if (td.colSpan > 1) { td.removeAttribute('data-label'); td.dataset.span = '1'; return }
+      const l = labels[i] ?? ''
+      if (td.getAttribute('data-label') !== l) td.setAttribute('data-label', l)
+    })
+  })
+}
 const fade = ref('')
 const measure = () => {
   const el = scroller.value
@@ -63,11 +89,16 @@ const measure = () => {
   fade.value = l && r ? 'scroll-fade-lr' : l ? 'scroll-fade-l' : r ? 'scroll-fade-r' : ''
 }
 onMounted(() => {
-  nextTick(measure)
+  nextTick(() => { measure(); labelCells() })
+  if (tableEl.value && props.stack && !useSlotsHasCard) {
+    mo = new MutationObserver(() => labelCells())
+    mo.observe(tableEl.value, { childList: true, subtree: true })
+  }
   scroller.value?.addEventListener('scroll', measure, { passive: true })
   window.addEventListener('resize', measure)
 })
 onBeforeUnmount(() => {
+  mo?.disconnect()
   scroller.value?.removeEventListener('scroll', measure)
   window.removeEventListener('resize', measure)
 })
@@ -78,8 +109,8 @@ onBeforeUnmount(() => {
   <div :class="card ? 'bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden' : ''">
 
     <!-- Horizontal scroll container -->
-    <div ref="scroller" :class="['overflow-x-auto', fade, $slots.mobileCard ? 'hidden sm:block' : '']">
-      <table :class="['min-w-full divide-y divide-slate-100 text-sm', stickyFirst ? 'table-sticky-first' : '']">
+    <div ref="scroller" :class="['overflow-x-auto', stacked ? '' : fade, $slots.mobileCard ? 'hidden sm:block' : '']">
+      <table ref="tableEl" :class="['min-w-full divide-y divide-slate-100 text-sm', stickyFirst ? 'table-sticky-first' : '', stacked ? 'table-stack' : '']">
 
         <!-- Header -->
         <thead class="bg-slate-50/80 border-b border-slate-200/60">

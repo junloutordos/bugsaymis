@@ -198,7 +198,7 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
           </div>
         </div>
 
-        <table class="min-w-full border text-sm border-collapse">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full border text-sm border-collapse">
           <tr class="font-bold text-gray-800">
             <td colspan="4" class="border px-3 text-left">Reviewed by:</td>
             <td colspan="2" class="border px-3 text-left">Date:</td>
@@ -215,10 +215,10 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
             </td>
             <td colspan="2" class="border px-3 py-3 text-center"><br/>{{ formattedTargetApprovedAt }}</td>
           </tr>
-        </table>
+        </table></div>
 
         <!-- Main plans table -->
-        <table class="min-w-full border border-gray-300 text-sm border-collapse mt-4">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full border border-gray-300 text-sm border-collapse mt-4">
           <thead class="bg-gray-100 text-gray-700 text-sm uppercase">
             <tr>
               <th rowspan="2" colspan="2" class="border px-4 py-2 text-center">Output</th>
@@ -336,11 +336,11 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
               </template>
             </template>
           </tbody>
-        </table>
+        </table></div>
 
         <!-- Summary Table -->
         <br/>
-        <table class="min-w-full border text-sm border-collapse">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full border text-sm border-collapse">
           <thead class="bg-gray-100 text-gray-700 text-sm uppercase">
             <tr>
               <th rowspan="2" class="border px-4 py-2 text-center w-40">Output</th>
@@ -379,10 +379,10 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
 
         <!-- Signature footer -->
-        <table class="min-w-full border text-sm border-collapse mt-2">
+        <div class="max-sm:overflow-x-auto"><table class="min-w-full border text-sm border-collapse mt-2">
           <tr class="text-gray-800">
             <td colspan="2" class="border px-3 text-left">Discuss with:</td>
             <td colspan="1" class="border px-3 text-left">Date:</td>
@@ -410,14 +410,14 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
               <small><i>Legend: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1 - Effectiveness/Quality &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2 - Efficiency &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;3 - Timeliness &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4 - Average</i></small>
             </td>
           </tr>
-        </table>
+        </table></div>
 
         <!-- Coaching & Mentoring Journal — carried over from the Division Chief's submission -->
         <div v-if="coachingSessions.length" class="mt-6 space-y-6">
           <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Performance Monitoring and Coaching Journal</h2>
 
           <div v-for="session in coachingSessions" :key="session.id" class="border rounded-lg overflow-hidden">
-            <table class="min-w-full border text-sm border-collapse">
+            <div class="max-sm:overflow-x-auto"><table class="min-w-full border text-sm border-collapse">
               <tbody>
                 <tr><td colspan="4" class="border px-3 py-2 font-semibold text-gray-800">Performance Monitoring and Coaching Journal</td></tr>
                 <tr><td colspan="4" class="border px-3 py-2">Rating Period: {{ ipcr.period?.label ?? ipcr.rating_period }}</td></tr>
@@ -459,7 +459,7 @@ const formatAccDate  = (d) => d ? new Date(d).toLocaleDateString("en-PH", { year
                   </td>
                 </tr>
               </tbody>
-            </table>
+            </table></div>
           </div>
         </div>
 

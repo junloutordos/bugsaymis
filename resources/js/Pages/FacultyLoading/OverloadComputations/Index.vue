@@ -144,7 +144,7 @@
         </div>
 
         <!-- Salary grade + step for auto-fill -->
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <AppInput v-model.number="salaryGrade" type="number" min="1" max="33" label="Salary Grade" @change="fillRate" />
           <div>
             <label class="app-label">Step</label>

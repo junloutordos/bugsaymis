@@ -153,7 +153,7 @@ const maxTrendCount = computed(() => Math.max(1, ...props.trend.map(t => t.count
       </div>
 
       <!-- Status breakdown -->
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <AppCard v-for="key in ['upcoming', 'ongoing', 'completed']" :key="key" class="text-center">
           <p class="text-xl font-bold text-slate-800">{{ stats.by_status[key] }}</p>
           <AppBadge :color="STATUS_STYLES[key]" class="mt-1">{{ STATUS_LABELS[key] }}</AppBadge>

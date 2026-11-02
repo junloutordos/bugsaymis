@@ -255,7 +255,7 @@ const removeItem = async (itemId) => {
                         </AppButton>
                     </template>
 
-                    <table class="w-full text-sm">
+                    <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
                         <thead>
                             <tr class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
                                 <th class="text-center py-2.5 px-3 w-12">#</th>
@@ -335,7 +335,7 @@ const removeItem = async (itemId) => {
                                 <td v-if="canEdit"></td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </AppCard>
 
                 <!-- Linked ORS -->

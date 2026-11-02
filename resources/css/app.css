@@ -378,3 +378,55 @@ body {
 @media (max-width: 639px) {
   html, body { overflow-x: clip; }
 }
+
+/* AppTable phone card mode: each row becomes a card, header labels sit beside values */
+@media (max-width: 639px) {
+  .table-stack { display: block; width: 100%; min-width: 0 !important; }
+  .table-stack thead { display: none; }
+  .table-stack tbody { display: block; }
+  .table-stack tbody tr { display: block; padding: 0.875rem 1rem; }
+  .table-stack tbody tr:active { background-color: rgb(248 250 252); }
+  .table-stack tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.3rem 0 !important;
+    border: 0;
+    text-align: right !important;
+    white-space: normal !important;
+    word-break: break-word;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .table-stack tbody td.hidden,
+  .table-stack tbody td[class*='max-sm:hidden'] { display: none; }
+  .table-stack tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 42%;
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgb(148 163 184);
+  }
+  /* first cell = card title */
+  .table-stack tbody td:first-child {
+    display: block;
+    text-align: left !important;
+    padding: 0 0 0.4rem !important;
+    font-weight: 600;
+    color: rgb(15 23 42);
+  }
+  .table-stack tbody td:first-child::before { display: none; }
+  /* unlabeled cells (checkbox / actions / icons) sit on their own line, no caption */
+  .table-stack tbody td[data-label='']::before { display: none; }
+  .table-stack tbody td[data-label=''] { justify-content: flex-end; }
+  .table-stack tbody td[data-span] { display: block; text-align: center !important; }
+  .table-stack tbody td[data-span]::before { display: none; }
+  /* anything wide inside a cell must not stretch the card */
+  .table-stack tbody td > * { max-width: 100%; }
+}

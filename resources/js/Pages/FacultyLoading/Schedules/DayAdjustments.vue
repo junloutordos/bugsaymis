@@ -198,7 +198,7 @@
             <span v-if="stemSubjectCoverage.tagged === 0" class="font-semibold">No subjects are tagged yet — every class will compress to the non-STEM duration. Tag subjects in the Subject Catalog first.</span>
           </div>
 
-          <div class="grid grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">Day starts</label>
               <input v-model="form.day_start_time" type="time"

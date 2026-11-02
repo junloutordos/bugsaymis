@@ -65,7 +65,7 @@ function submitReturn() { returnForm.post(route('science-lab.equipment-requests.
             <a :href="route('science-lab.equipment-requests.pdf', r.id)" target="_blank" class="rounded p-1.5 text-slate-400 hover:bg-slate-100"><DocumentArrowDownIcon class="h-4 w-4" /></a>
           </div>
         </div>
-        <table class="mt-3 w-full text-xs">
+        <div class="max-sm:overflow-x-auto"><table class="mt-3 w-full text-xs">
           <thead class="text-slate-400"><tr><th class="py-1 text-left">Qty</th><th class="text-left">Item</th><th class="text-left">Issued</th><th class="text-left">Returned</th></tr></thead>
           <tbody>
             <tr v-for="it in r.items" :key="it.id" class="border-t border-slate-50">
@@ -73,14 +73,14 @@ function submitReturn() { returnForm.post(route('science-lab.equipment-requests.
               <td><span :class="it.needs_repair ? 'text-rose-600' : 'text-slate-500'">{{ it.returned_condition || '—' }}<span v-if="it.needs_repair"> ⚠ repair</span></span></td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
       <div v-if="!requests.length" class="rounded-xl border border-slate-200 bg-white py-10 text-center text-slate-400">No requests.</div>
     </div>
 
     <!-- Create -->
     <AppModal :show="showCreate" title="New Equipment Request" size="3xl" @close="showCreate = false">
-      <div class="grid grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label class="text-sm">Grade & Section<input v-model="form.grade_level_section" class="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5" /></label>
         <label class="text-sm">Subject<input v-model="form.subject" class="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5" /></label>
         <label class="text-sm">Concurrent Topic<input v-model="form.concurrent_topic" class="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5" /></label>

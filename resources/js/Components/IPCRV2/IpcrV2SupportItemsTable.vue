@@ -192,7 +192,7 @@ function rateSelf(item) {
         <!-- Self-Rating -->
         <div class="border-t border-slate-100 pt-5">
           <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Self-Rating</h4>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="text-xs font-medium text-slate-500">Quality</label>
               <select v-if="isOwner && isMutable" v-model.number="activeItem.self_quality_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>
@@ -219,7 +219,7 @@ function rateSelf(item) {
             <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Division Chief Rating</h4>
             <AppBadge v-if="activeItem.is_committee_sourced" color="slate">Rated via Committee Assignment</AppBadge>
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="text-xs font-medium text-slate-500">Quality</label>
               <select v-if="canRateActiveItem" v-model.number="activeItem.quality_rating" class="border rounded-lg text-sm px-2 py-1.5 w-full mt-1"><option v-for="n in 5" :key="n" :value="n">{{ n }}</option></select>

@@ -162,7 +162,7 @@ function saveSigs() {
               <datalist id="scm-strands"><option v-for="s in strands" :key="s" :value="s" /></datalist>
             </label>
           </div>
-          <table class="w-full text-sm">
+          <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
             <thead><tr class="text-left"><th :class="th">Column label</th><th :class="th">Matches subject name containing</th><th :class="th + ' w-24'">Units</th><th :class="th + ' w-16 text-center'">SMCT</th><th class="w-28"></th></tr></thead>
             <tbody>
               <tr v-for="(it, i) in editing.items" :key="i" class="align-top">
@@ -180,7 +180,7 @@ function saveSigs() {
                 </td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
           <div class="flex items-center justify-between">
             <div class="flex gap-2">
               <button :class="ghost" @click="editing.items.push(blankItem())"><PlusIcon class="mr-1 inline h-4 w-4" />Add subject</button>

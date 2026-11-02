@@ -112,7 +112,7 @@ const addenda = computed(() => props.events.filter(e => e.action === 'addendum')
                   <span class="rounded-full bg-success-50 px-2.5 py-1 text-success-700">{{ f.record.present_count }} present</span>
                   <span class="rounded-full bg-red-50 px-2.5 py-1 text-red-700">{{ f.record.absent_count }} absent</span>
                 </div>
-                <table v-if="f.record.absent_count" class="mt-3 w-full text-sm">
+                <div v-if="f.record.absent_count" class="max-sm:overflow-x-auto"><table class="mt-3 w-full text-sm">
                   <thead><tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     <th class="py-1.5 pr-3">Absent dormer</th><th class="py-1.5 pr-3">Grade</th><th class="py-1.5">Remarks</th>
                   </tr></thead>
@@ -123,7 +123,7 @@ const addenda = computed(() => props.events.filter(e => e.action === 'addendum')
                       <td class="py-2 text-slate-700">{{ l.remarks }}</td>
                     </tr>
                   </tbody>
-                </table>
+                </table></div>
                 <button type="button" class="mt-3 text-xs font-medium text-indigo-600 hover:underline" @click="showPresent = !showPresent">
                   {{ showPresent ? 'Hide' : 'Show' }} the dormers marked present
                 </button>

@@ -371,7 +371,7 @@ const deleteNeed = async (n) => {
         </div>
 
         <!-- Priority + Source + Year -->
-        <div class="grid grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label class="app-label">Priority <span class="text-red-500">*</span></label>
             <select v-model="form.priority_level" required

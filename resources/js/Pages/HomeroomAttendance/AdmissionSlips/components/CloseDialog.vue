@@ -134,7 +134,7 @@ function submit() {
 
       <!-- Per-row override -->
       <div v-if="!isQuarter && items.length > 1 && excused" class="max-h-52 overflow-y-auto rounded-xl border border-slate-200">
-        <table class="w-full text-sm">
+        <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
           <thead class="sticky top-0 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             <tr><th class="px-3 py-2 text-left">Student</th><th class="px-3 py-2 text-left">Date</th><th class="px-3 py-2 text-left">Type</th><th class="px-3 py-2 text-left">Mark as</th></tr>
           </thead>
@@ -155,7 +155,7 @@ function submit() {
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       <!-- Reason -->

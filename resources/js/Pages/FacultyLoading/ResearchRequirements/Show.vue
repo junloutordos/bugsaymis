@@ -96,7 +96,7 @@ function submitReturn() {
 
             <div v-if="flash.success" class="bg-success-50 border border-success-100 text-success-700 rounded-lg px-4 py-3 text-sm">{{ flash.success }}</div>
 
-            <div class="grid grid-cols-4 gap-3 text-sm">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                 <div class="rounded-xl ring-1 ring-slate-200/70 bg-white p-3 shadow-sm">
                     <p class="text-[11px] uppercase text-slate-400">Due</p>
                     <p class="font-medium text-slate-800">{{ new Date(requirement.due_at).toLocaleString('en-PH') }}</p>

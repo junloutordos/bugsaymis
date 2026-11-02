@@ -236,7 +236,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
         </div>
 
         <AppCard v-if="hr.leaveTypeBreakdown?.length" title="Leave Type Breakdown (this year)">
-          <table class="w-full text-sm">
+          <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
             <thead><tr class="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><th class="py-1">Leave Type</th><th class="py-1 text-right">Applications</th><th class="py-1 text-right">Days</th></tr></thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="row in hr.leaveTypeBreakdown" :key="row.name">
@@ -245,7 +245,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
                 <td class="py-1.5 text-right text-slate-700">{{ row.days }}</td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </AppCard>
 
         <!-- Today at a Glance -->
@@ -319,14 +319,14 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <div style="height:220px;"><Line :data="recruitmentPipelineData" :options="lineOptions" /></div>
           </AppCard>
           <AppCard title="Applications Stuck >14 Days">
-            <table v-if="recruitment.stuckApplications?.length" class="w-full text-sm">
+            <div v-if="recruitment.stuckApplications?.length" class="max-sm:overflow-x-auto"><table class="w-full text-sm">
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="row in recruitment.stuckApplications" :key="row.stage">
                   <td class="py-1.5 text-slate-700 capitalize">{{ row.stage }}</td>
                   <td class="py-1.5 text-right font-semibold text-amber-600">{{ row.total }}</td>
                 </tr>
               </tbody>
-            </table>
+            </table></div>
             <p v-else class="text-sm text-slate-400">No applications stuck in a stage right now.</p>
           </AppCard>
         </div>
@@ -359,7 +359,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <div style="height:240px;"><Doughnut :data="pmsRatingData" :options="doughnutOptions" /></div>
           </AppCard>
           <AppCard title="Completion Rate by Division">
-            <table class="w-full text-sm">
+            <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="row in pms.completionByDivision" :key="row.division">
                   <td class="py-1.5 text-slate-700">{{ row.division }}</td>
@@ -367,7 +367,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
                   <td class="py-1.5 text-right font-semibold" :class="row.rate >= 80 ? 'text-emerald-600' : row.rate >= 50 ? 'text-amber-600' : 'text-rose-600'">{{ row.rate }}%</td>
                 </tr>
               </tbody>
-            </table>
+            </table></div>
           </AppCard>
         </div>
       </section>
@@ -444,7 +444,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
             <div style="height:220px;"><Bar :data="rewardsByTypeData" :options="vBarOptions" /></div>
           </AppCard>
           <AppCard title="Awards by Incentive Type">
-            <table v-if="rewards.awardsByIncentive?.length" class="w-full text-sm">
+            <div v-if="rewards.awardsByIncentive?.length" class="max-sm:overflow-x-auto"><table class="w-full text-sm">
               <thead><tr class="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider"><th class="py-1">Type</th><th class="py-1 text-right">Count</th><th class="py-1 text-right">Total Value</th></tr></thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="row in rewards.awardsByIncentive" :key="row.incentive_type">
@@ -453,7 +453,7 @@ const { values: rewardsKpiValues } = useCountUp(() => rewardsKpiCards.value.map(
                   <td class="py-1.5 text-right text-slate-700">₱{{ Number(row.total_value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</td>
                 </tr>
               </tbody>
-            </table>
+            </table></div>
             <p v-else class="text-sm text-slate-400">No awards recorded for this year.</p>
           </AppCard>
         </div>

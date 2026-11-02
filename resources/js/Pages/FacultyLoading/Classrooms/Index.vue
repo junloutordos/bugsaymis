@@ -48,7 +48,7 @@
       </AppFilterBar>
 
       <!-- Stats -->
-      <div class="grid grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <AppCard>
           <div class="text-center">
             <p class="text-xl font-bold text-slate-800">{{ classrooms.length }}</p>

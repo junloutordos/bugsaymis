@@ -127,7 +127,7 @@ async function remind(t) {
           <p class="text-xs text-slate-500">Across the sections you can see, most missing class meetings first. “Remind” sends one notification per teacher listing what is missing.</p>
         </div>
         <div v-if="!teachers.length" class="py-10 text-center text-sm text-slate-400">No missing class attendance in this period.</div>
-        <table v-else class="min-w-full text-sm">
+        <div v-else class="max-sm:overflow-x-auto"><table class="min-w-full text-sm">
           <thead class="bg-slate-50/80">
             <tr>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
@@ -153,7 +153,7 @@ async function remind(t) {
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
     </template>
   </AdminLayout>

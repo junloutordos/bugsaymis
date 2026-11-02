@@ -116,7 +116,7 @@ function formatDate(d) {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
-      <table class="min-w-full text-sm">
+      <div class="max-sm:overflow-x-auto"><table class="min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
@@ -144,7 +144,7 @@ function formatDate(d) {
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 p-4 mt-6">
@@ -162,7 +162,7 @@ function formatDate(d) {
         <AppInput v-model="exemptForm.reason" label="Reason" required :error="exemptForm.errors.reason" placeholder="e.g. Buwan ng Wika program" />
         <AppButton :loading="exemptForm.processing" @click="addExemption">Add</AppButton>
       </div>
-      <table class="mt-4 min-w-full text-sm">
+      <div class="max-sm:overflow-x-auto"><table class="mt-4 min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
@@ -186,7 +186,7 @@ function formatDate(d) {
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
   </AdminLayout>
 </template>

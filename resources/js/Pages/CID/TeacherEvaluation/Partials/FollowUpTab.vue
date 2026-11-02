@@ -93,7 +93,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
 
     <div class="overflow-hidden rounded-xl ring-1 ring-slate-200/70 bg-white shadow-sm">
       <p v-if="loading" class="p-6 text-sm text-slate-500">Loading…</p>
-      <table v-else class="w-full text-sm">
+      <div v-else class="max-sm:overflow-x-auto"><table class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr><th class="px-4 py-3">Teacher</th><th class="px-4 py-3 text-right">GWA</th><th class="px-4 py-3">Conference</th><th class="px-4 py-3">Plan</th><th class="px-4 py-3">Monitoring</th></tr>
         </thead>
@@ -106,7 +106,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
             <td class="px-4 py-3 text-xs text-slate-600"><template v-if="r.plan?.actions_total">{{ r.plan.actions_done }} / {{ r.plan.actions_total }} done<span v-if="r.plan.actions_overdue" class="ml-1 rounded-full bg-rose-50 px-2 py-0.5 text-rose-700">{{ r.plan.actions_overdue }} overdue</span></template><template v-else>—</template></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <p v-if="!loading && !filtered.length" class="p-6 text-center text-sm text-slate-500">No teachers to follow up yet. Release results first.</p>
     </div>
 

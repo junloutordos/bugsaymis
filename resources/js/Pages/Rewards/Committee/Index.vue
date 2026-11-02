@@ -49,7 +49,7 @@ async function remove(member) {
       </div>
 
       <div class="bg-white rounded-xl ring-1 ring-slate-200/70 overflow-hidden shadow-sm">
-        <table class="w-full text-sm">
+        <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
           <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wide">
             <tr>
               <th class="px-4 py-2 text-left">Name</th>
@@ -78,7 +78,7 @@ async function remove(member) {
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
 
       <div v-if="showModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50" @click.self="showModal = false">

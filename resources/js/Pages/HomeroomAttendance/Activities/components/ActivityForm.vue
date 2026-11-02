@@ -63,7 +63,7 @@ function markAllPresent() {
       <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Name of Students</span>
       <AppButton variant="secondary" size="sm" @click="markAllPresent">Mark All Present</AppButton>
     </div>
-    <table class="min-w-full text-sm">
+    <div class="max-sm:overflow-x-auto"><table class="min-w-full text-sm">
       <thead class="bg-slate-50/80">
         <tr>
           <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
@@ -93,7 +93,7 @@ function markAllPresent() {
           </template>
         </tr>
       </tbody>
-    </table>
+    </table></div>
   </div>
 
   <p v-if="form.errors.rows" class="mt-2 text-xs text-red-600">{{ form.errors.rows }}</p>

@@ -43,7 +43,7 @@ function viewStudent(student) {
     </div>
 
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
-      <table class="min-w-full text-sm">
+      <div class="max-sm:overflow-x-auto"><table class="min-w-full text-sm">
         <thead class="bg-slate-50/80">
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Student</th>
@@ -70,7 +70,7 @@ function viewStudent(student) {
             <td colspan="4" class="px-4 py-6 text-center text-sm text-slate-400">No students enrolled in this section yet.</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
 
     <p class="mt-3 text-xs text-slate-400">

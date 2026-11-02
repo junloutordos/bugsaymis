@@ -246,7 +246,7 @@ const statusColor = (status) => {
             <p class="font-semibold text-slate-700 mb-1">Rating Scale:</p>
             <p>5 — Outstanding &nbsp; 4 — Very Satisfactory &nbsp; 3 — Satisfactory &nbsp; 2 — Unsatisfactory &nbsp; 1 — Poor</p>
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <AppInput v-model.number="editForm.sup_quality" type="number" min="1" max="5" step="0.01" label="Quality (1–5)" />
             <AppInput v-model.number="editForm.sup_efficiency" type="number" min="1" max="5" step="0.01" label="Efficiency (1–5)" />
             <AppInput v-model.number="editForm.sup_timeliness" type="number" min="1" max="5" step="0.01" label="Timeliness (1–5)" />

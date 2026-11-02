@@ -236,7 +236,7 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
       </AppPageHeader>
 
       <!-- Stats -->
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <AppCard>
           <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Items</div>
           <div class="text-2xl font-bold text-slate-800 mt-1">{{ items.length }}</div>
@@ -404,7 +404,7 @@ const lowStockCount = computed(() => props.items.filter(i => i.is_low_stock).len
             </select>
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">Est. Unit Cost</label>
             <input v-model="itemForm.estimated_unit_cost" type="number" step="0.01" min="0"

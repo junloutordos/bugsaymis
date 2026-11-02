@@ -201,7 +201,7 @@ function dueLabel(iso) {
                     </div>
                 </div>
 
-                <div class="grid grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <AppInput v-model="form.accepted_file_types" label="Accepted File Types" placeholder="pdf,docx" />
                     <AppInput v-model.number="form.max_files" type="number" min="1" max="20" label="Max Files" />
                     <div class="flex items-end pb-2">

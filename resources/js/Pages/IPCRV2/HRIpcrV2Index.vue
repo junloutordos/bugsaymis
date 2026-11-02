@@ -31,7 +31,7 @@ async function batchSubmit() {
       <div class="flex justify-end mb-3">
         <AppButton :disabled="isSubmitting || !selected.length" @click="batchSubmit">Batch Submit to PMT ({{ selected.length }})</AppButton>
       </div>
-      <table class="w-full">
+      <div class="max-sm:overflow-x-auto"><table class="w-full">
         <thead>
           <tr>
             <th class="px-4 py-2"></th>
@@ -57,7 +57,7 @@ async function batchSubmit() {
             <td class="px-4 py-3 text-sm text-slate-500" colspan="5">No IPCR V2 records yet.</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </AppCard>
   </AdminLayout>
 </template>

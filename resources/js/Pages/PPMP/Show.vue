@@ -1404,7 +1404,7 @@ const utilizationRate = computed(() => {
                                            class="w-full rounded border border-slate-200 bg-white px-1 py-1 text-xs text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                                 </div>
                             </div>
-                            <div class="grid grid-cols-3 gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div>
                                     <label class="block text-xs font-medium text-slate-500 mb-0.5">Proc. Quarter</label>
                                     <select v-model="sel.procurement_quarter" class="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">

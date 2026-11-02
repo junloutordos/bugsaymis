@@ -497,7 +497,7 @@ const purposeLabel = (p) => ({ go_home: 'Go Home', school_activity: 'School Acti
                    class="app-input" />
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="app-label">Units</label>
             <input v-model.number="applianceForm.unit_count" type="number" min="1"

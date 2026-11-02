@@ -172,7 +172,7 @@ function saveForm() {
           <AppButton @click="openAddModal('core')"><PlusIcon class="w-4 h-4 mr-1" /> Add Core Function</AppButton>
         </div>
       </div>
-      <table class="w-full">
+      <div class="max-sm:overflow-x-auto"><table class="w-full">
         <thead>
           <tr>
             <th :class="TH">Label</th>
@@ -205,7 +205,7 @@ function saveForm() {
             <td :class="TD" colspan="4">No Core Functions assigned yet.</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </AppCard>
 
     <AppCard>
@@ -213,7 +213,7 @@ function saveForm() {
         <h3 class="font-heading text-sm font-semibold text-slate-900">Support Functions</h3>
         <AppButton @click="openAddModal('support')"><PlusIcon class="w-4 h-4 mr-1" /> Add Support Function</AppButton>
       </div>
-      <table class="w-full">
+      <div class="max-sm:overflow-x-auto"><table class="w-full">
         <thead>
           <tr>
             <th :class="TH">Label</th>
@@ -244,7 +244,7 @@ function saveForm() {
             <td :class="TD" colspan="3">No Support Functions assigned yet.</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </AppCard>
 
     <AppModal :show="showFormModal" :title="editingFunction ? 'Edit Function' : 'Add Function'" @close="showFormModal = false">

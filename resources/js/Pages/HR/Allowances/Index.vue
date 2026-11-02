@@ -466,7 +466,7 @@ function toggleActive(type) {
               </div>
 
               <!-- Checkbox flags (3-col) -->
-              <div class="grid grid-cols-3 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label class="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     v-model="form.is_taxable"

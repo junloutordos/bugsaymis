@@ -132,7 +132,7 @@
               <input v-model="form.client_name" type="text" required placeholder="Full name" class="app-input" />
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="app-label">Age</label>
                 <input v-model.number="form.client_age" type="number" min="1" max="99" class="app-input" />

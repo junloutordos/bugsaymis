@@ -99,7 +99,7 @@ const others  = props.idps.filter(i => i.approval_status !== 'submitted')
               </div>
               <AppButton @click="openApprove(idp)">Review</AppButton>
             </div>
-            <div class="px-5 py-3 grid grid-cols-3 gap-4 text-sm">
+            <div class="px-5 py-3 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
               <div>
                 <div class="text-xs text-slate-500 mb-1">Timeline</div>
                 <div class="text-slate-700 text-xs">{{ fmt(idp.timeline_start) }} – {{ fmt(idp.timeline_end) }}</div>

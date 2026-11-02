@@ -1199,7 +1199,7 @@ const overallBadgeCls = computed(() => {
               <AppInput v-model="editForm.source_office" label="Source Office" required />
               <AppInput v-model="editForm.sender_name" label="Sender Name" />
             </div>
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <AppInput v-model="editForm.date_of_document" type="date" label="Doc Date" />
               <AppInput v-model="editForm.date_received" type="date" label="Date Received" />
               <AppInput v-model="editForm.document_number" label="Ref. No." />

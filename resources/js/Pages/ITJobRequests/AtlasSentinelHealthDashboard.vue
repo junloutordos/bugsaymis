@@ -251,7 +251,7 @@ function offlineAfterFailedUpdate(device) {
       <AppPageHeader hero class="dash-section" style="--stagger: 0" title="Atlas Sentinel Health Dashboard" :subtitle="`${devices.length} managed device${devices.length === 1 ? '' : 's'} — health, risk, and agent status`" />
 
       <div class="dash-section bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden" style="--stagger: 1">
-        <table class="w-full text-sm">
+        <div class="max-sm:overflow-x-auto"><table class="w-full text-sm">
           <thead class="bg-slate-50 border-b border-slate-200">
             <tr>
               <th class="w-8"></th>
@@ -376,7 +376,7 @@ function offlineAfterFailedUpdate(device) {
               </tr>
             </template>
           </tbody>
-        </table>
+        </table></div>
 
         <div v-if="!devices.length" class="px-4 py-10 text-center text-slate-400 text-sm">
           No enrolled devices yet.
