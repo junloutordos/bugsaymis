@@ -77,11 +77,11 @@ async function openRun(id) {
   <Head title="MIS vs Excel" />
   <AdminLayout title="MIS vs Excel">
     <div class="space-y-5">
-      <AppPageHeader title="MIS vs Excel" subtitle="Compare the payroll computed in the MIS with Accounting's Excel for the same month. Differences of ₱0.05 or less are shown as rounding." />
+      <AppPageHeader data-help="var-header" title="MIS vs Excel" subtitle="Compare the payroll computed in the MIS with Accounting's Excel for the same month. Differences of ₱0.05 or less are shown as rounding." />
 
       <EmptyState v-if="!periods.length" title="No payroll yet" subtitle="Start a payroll period first, then compare it here." />
       <template v-else>
-        <section class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
+        <section data-help="var-upload" class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
           <div class="flex flex-wrap items-end gap-3">
             <label class="text-sm"><span class="mb-1 block font-medium text-slate-700">Payroll month</span>
               <select v-model="periodId" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -102,7 +102,7 @@ async function openRun(id) {
         </section>
 
         <template v-if="result">
-          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div data-help="var-tiles" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div v-for="t in tiles" :key="t.label" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
               <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t.label }}</p>
               <p :class="['mt-1 text-xl font-semibold tabular-nums', t.tone || 'text-slate-900']">{{ t.value }}</p>

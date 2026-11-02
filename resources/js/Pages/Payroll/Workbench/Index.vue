@@ -69,19 +69,19 @@ async function start() {
   <Head title="Payroll Workbench" />
   <AdminLayout title="Payroll Workbench">
     <div class="space-y-6">
-      <AppPageHeader title="Payroll Workbench" subtitle="Prepare, check and certify the monthly Plantilla payroll.">
+      <AppPageHeader data-help="wb-home-header" title="Payroll Workbench" subtitle="Prepare, check and certify the monthly Plantilla payroll.">
         <template #actions>
-          <select v-if="years.length > 1" :value="year" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Year" @change="changeYear">
+          <select v-if="years.length > 1" data-help="wb-year" :value="year" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Year" @change="changeYear">
             <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
           </select>
-          <AppButton v-if="canEdit" :loading="isSubmitting" @click="start">
+          <AppButton v-if="canEdit" data-help="wb-start" :loading="isSubmitting" @click="start">
             <PlusIcon class="h-4 w-4" />
             Start {{ nextLabel }} payroll
           </AppButton>
         </template>
       </AppPageHeader>
 
-      <div v-if="kpis.length" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div v-if="kpis.length" data-help="wb-kpis" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div v-for="k in kpis" :key="k.label" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
           <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ k.label }}</p>
           <p :class="['mt-1 tabular-nums', k.strong ? 'text-xl font-semibold text-slate-900' : 'text-lg font-medium text-slate-800']">{{ k.value }}</p>
@@ -89,7 +89,7 @@ async function start() {
         </div>
       </div>
 
-      <div v-if="periods.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div v-if="periods.length" data-help="wb-periods" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Link v-for="p in periods" :key="p.id" :href="route('payroll.workbench.show', p.id)"
           class="group rounded-xl bg-white p-4 ring-1 ring-slate-200/70 transition hover:ring-indigo-300">
           <div class="flex items-start justify-between gap-2">

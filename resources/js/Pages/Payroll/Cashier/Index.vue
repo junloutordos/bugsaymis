@@ -27,9 +27,9 @@ function statusBadgeColor (s) {
   <AdminLayout title="Payroll Upload — Cashier">
     <div class="space-y-6">
 
-      <AppPageHeader title="Payroll Batches" subtitle="Uploads grouped by pay period. Each disbursement type shares one payslip per employee.">
+      <AppPageHeader data-help="cashier-header" title="Payroll Batches" subtitle="Uploads grouped by pay period. Each disbursement type shares one payslip per employee.">
         <template #actions>
-          <AppButton as="link" :href="route('payroll.cashier.upload')">
+          <AppButton as="link" data-help="cashier-upload-btn" :href="route('payroll.cashier.upload')">
             <PlusIcon class="h-4 w-4" />
             Upload Payroll
           </AppButton>
@@ -39,7 +39,7 @@ function statusBadgeColor (s) {
       <EmptyState v-if="!periods.length" title="No payroll batches yet" />
 
       <!-- One card per pay period -->
-      <div v-for="period in periods" :key="period.year + '-' + period.month"
+      <div v-for="period in periods" :key="period.year + '-' + period.month" data-help="cashier-batches"
            class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden">
 
         <!-- Period header -->

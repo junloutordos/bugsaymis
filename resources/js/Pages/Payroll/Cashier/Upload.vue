@@ -225,7 +225,7 @@ async function submit() {
             Disbursement Type <span class="text-red-500">*</span>
             <span class="text-slate-400 font-normal ml-1">(select all that apply)</span>
           </label>
-          <div class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+          <div data-help="cashier-types" class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <label v-for="t in TYPES" :key="t.value" class="flex items-center gap-2.5 cursor-pointer group">
               <input type="checkbox" :value="t.value" v-model="selectedTypes"
                      class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
@@ -259,7 +259,7 @@ async function submit() {
                 <option value="alpha">A–Z (all)</option>
                 <option value="grouped">Non-Teaching, then Teaching (A–Z)</option>
               </select>
-              <a :href="templateHref(type)"
+              <a data-help="cashier-template" :href="templateHref(type)"
                  class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg
                         text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 transition-colors whitespace-nowrap">
                 <ArrowDownTrayIcon class="w-3.5 h-3.5" /> CSV Template
@@ -378,7 +378,7 @@ async function submit() {
       </AppCard>
 
       <!-- Actions -->
-      <div class="flex justify-end gap-2">
+      <div data-help="cashier-parse" class="flex justify-end gap-2">
         <AppButton as="link" variant="secondary" :href="route('payroll.cashier.index')">Cancel</AppButton>
         <AppButton :loading="loading" :disabled="loading || !selectedTypes.length" @click="submit">
           {{ loading ? 'Parsing…' : `Parse & Preview${selectedTypes.length > 1 ? ' (' + selectedTypes.length + ' types)' : ''}` }}

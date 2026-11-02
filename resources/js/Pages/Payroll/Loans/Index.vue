@@ -67,10 +67,10 @@ function save() {
   <Head title="Loans & Deductions" />
   <AdminLayout title="Loans & Deductions">
     <div class="space-y-5">
-      <AppPageHeader title="Loans & Deductions" subtitle="Every employee loan and recurring deduction. Payroll takes the monthly amount from here.">
+      <AppPageHeader data-help="loans-header" title="Loans & Deductions" subtitle="Every employee loan and recurring deduction. Payroll takes the monthly amount from here.">
         <template #actions>
           <AppButton as="link" :href="route('payroll.loans.import.form')" variant="secondary"><ArrowUpTrayIcon class="h-4 w-4" /> Import from payroll</AppButton>
-          <AppButton @click="open"><PlusIcon class="h-4 w-4" /> Add loan</AppButton>
+          <AppButton data-help="loans-add" @click="open"><PlusIcon class="h-4 w-4" /> Add loan</AppButton>
         </template>
       </AppPageHeader>
 
@@ -82,7 +82,7 @@ function save() {
           :class="['rounded-full px-3 py-1 text-sm', (filters.lender || '') === l ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-indigo-300']"
           @click="go({ lender: l || undefined })">{{ l ? LENDER[l] : 'All lenders' }}</button>
       </div>
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div data-help="loans-filters" class="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput v-model="search" class="sm:!max-w-sm" placeholder="Search employee…" @search="go()" />
         <select :value="filters.status" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Status" @change="go({ status: $event.target.value })">
           <option value="active">Active</option><option value="paused">Paused</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="all">All statuses</option>
@@ -90,7 +90,7 @@ function save() {
         <label class="inline-flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" :checked="filters.ending" class="rounded border-slate-300 text-indigo-600" @change="go({ ending: $event.target.checked ? 1 : undefined })" /> Ending soon</label>
       </div>
 
-      <AppTable :is-empty="!loans.data.length" :skeleton-cols="7">
+      <AppTable data-help="loans-table" :is-empty="!loans.data.length" :skeleton-cols="7">
         <template #head>
           <tr><th :class="TH">Employee</th><th :class="TH">Loan</th><th :class="TH">Ref. no.</th><th :class="TH_END">Monthly</th><th :class="TH_END">Balance</th><th :class="TH">Ends</th><th :class="TH">Status</th></tr>
         </template>

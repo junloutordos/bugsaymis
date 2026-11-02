@@ -92,7 +92,7 @@ function pickScan(e) {
 </script>
 
 <template>
-  <section class="space-y-4 rounded-xl bg-white p-4 ring-1 ring-slate-200/70" aria-label="Certification">
+  <section data-help="payroll-certification" class="space-y-4 rounded-xl bg-white p-4 ring-1 ring-slate-200/70" aria-label="Certification">
     <ol class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
       <li v-for="(s, i) in STEPS" :key="s.key" class="flex items-start gap-2">
         <CheckCircleIcon v-if="s.done" class="mt-0.5 h-5 w-5 shrink-0 text-success-600" />
@@ -118,7 +118,7 @@ function pickScan(e) {
 
     <p v-if="inFlow && !certification.hasPin && certification.mySlots.length" class="rounded-lg bg-warning-50 px-3 py-2 text-sm text-warning-700">Set your signature PIN first: Profile → Digital Signature. Payroll signing needs your own PIN.</p>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div data-help="payroll-actions" class="flex flex-wrap items-center gap-2">
       <AppButton v-if="certification.canSubmit" :loading="isSubmitting" @click="doSubmit">Submit for certification</AppButton>
       <AppButton v-for="code in certification.mySlots" :key="code" :disabled="!certification.hasPin" @click="signing = code; pinError = ''">Sign as box {{ slotLabel(code).box }}{{ ['A1', 'A2'].includes(code) ? ` (${slotLabel(code).designation})` : '' }}</AppButton>
       <AppButton v-if="certification.canRelease" variant="success" :loading="isSubmitting" @click="doRelease">Release payroll</AppButton>
@@ -131,7 +131,7 @@ function pickScan(e) {
       <AppButton v-if="certification.canReopen" variant="secondary" size="sm" class="sm:ml-auto" @click="reopening = true">Reopen to edit</AppButton>
     </div>
 
-    <div class="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-sm">
+    <div data-help="payroll-scan" class="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-sm">
       <span class="inline-flex items-center gap-1 text-slate-600"><PaperClipIcon class="h-4 w-4" /> Wet-signed copy:</span>
       <a v-if="certification.scan.present" :href="route('payroll.workbench.scan.show', period.id)" target="_blank" class="text-indigo-700 hover:underline">View filed scan ({{ when(certification.scan.uploaded_at) }})</a>
       <span v-else class="text-slate-400">not filed yet</span>

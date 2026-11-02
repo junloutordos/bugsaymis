@@ -433,6 +433,31 @@ class HelpCenterTest extends TestCase
         return false;
     }
 
+    public function test_every_tour_target_exists_as_a_page_anchor(): void
+    {
+        $vue = '';
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('js')));
+        foreach ($it as $f) {
+            if ($f->isFile() && $f->getExtension() === 'vue') {
+                $vue .= file_get_contents($f->getPathname());
+            }
+        }
+
+        foreach (app(HelpCenterService::class)->all() as $slug => $m) {
+            foreach ($m['tours'] ?? [] as $tour) {
+                foreach ($tour['steps'] as $i => $step) {
+                    if (! empty($step['target'])) {
+                        $this->assertStringContainsString(
+                            'data-help="'.$step['target'].'"',
+                            $vue,
+                            "{$slug}/{$tour['id']} step ".($i + 1).": no data-help=\"{$step['target']}\" anchor in any Vue page"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     private function iconNames(): array
     {
         $js = file_get_contents(resource_path('js/Components/Help/helpIcons.js'));

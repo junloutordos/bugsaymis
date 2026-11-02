@@ -137,12 +137,12 @@ function removeConfirm() {
   <Head :title="`${MONTHS[period.month]} ${period.year} Payroll`" />
   <AdminLayout title="Payroll Workbench">
     <div class="space-y-5">
-      <AppPageHeader :title="`${MONTHS[period.month]} ${period.year} payroll`"
+      <AppPageHeader data-help="wb-header" :title="`${MONTHS[period.month]} ${period.year} payroll`"
         :subtitle="`Payroll No. ${period.payroll_no} · Fund Cluster ${period.fund_cluster} · Attendance from ${MONTHS[period.attendance_month]} ${period.attendance_year}`"
         :breadcrumb="[{ label: 'Payroll Workbench', href: route('payroll.workbench.index') }, { label: `${MONTHS[period.month]} ${period.year}` }]">
         <template #actions>
           <AppBadge :color="STATUS[period.status]?.color">{{ STATUS[period.status]?.label ?? period.status }}</AppBadge>
-          <AppButton v-if="canEdit" :loading="previewing || isSubmitting" @click="openCompute">
+          <AppButton v-if="canEdit" data-help="wb-compute" :loading="previewing || isSubmitting" @click="openCompute">
             <ArrowPathIcon class="h-4 w-4" />
             {{ period.status === 'draft' ? 'Compute payroll' : 'Refresh' }}
           </AppButton>
@@ -168,7 +168,7 @@ function removeConfirm() {
         <p class="mt-1.5 text-xs text-slate-500">You can still compute, but a reason is required and it is recorded.</p>
       </div>
 
-      <details class="rounded-xl bg-white ring-1 ring-slate-200/70">
+      <details data-help="wb-details" class="rounded-xl bg-white ring-1 ring-slate-200/70">
         <summary class="cursor-pointer select-none px-4 py-3 text-sm font-medium text-slate-700">Payroll details — Payroll No., Fund Cluster, ORS/BURS, JEV</summary>
         <form class="grid gap-3 border-t border-slate-100 px-4 py-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="saveMeta">
           <AppInput v-model="meta.payroll_no" label="Payroll No." :disabled="!canEdit" :error="errors.payroll_no" />
@@ -181,7 +181,7 @@ function removeConfirm() {
         </form>
       </details>
 
-      <div v-if="totals" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div v-if="totals" data-help="wb-totals" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Employees</p><p class="mt-1 text-lg font-medium tabular-nums">{{ totals.headcount }}</p></div>
         <div class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Gross</p><p class="mt-1 text-lg font-medium tabular-nums">{{ peso(totals.gross) }}</p></div>
         <div class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Deductions</p><p class="mt-1 text-lg font-medium tabular-nums">{{ peso(totals.deductions) }}</p></div>
@@ -189,7 +189,7 @@ function removeConfirm() {
       </div>
 
       <template v-if="rows.length">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div data-help="wb-filters" class="flex flex-col gap-3 lg:flex-row lg:items-center">
           <SearchInput v-model="search" class="lg:!max-w-sm" placeholder="Find an employee…" @search="() => {}" />
           <select v-model="section" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Section">
             <option value="">Staff and faculty</option><option value="STAFF">Staff</option><option value="FACULTY">Faculty</option>
@@ -198,7 +198,7 @@ function removeConfirm() {
           <p class="text-xs text-slate-400 lg:ml-auto"><span class="mr-3"><span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-indigo-400" />hand entry</span><span class="mr-3"><span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-warning-500" />override</span><span><span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-sky-400" />from HR</span> · amounts in ₱</p>
         </div>
 
-        <div class="hidden sm:block">
+        <div data-help="payroll-grid" class="hidden sm:block">
           <WorkbenchGrid :lines="shown" :components="components" :can-edit="canEdit" @open="(l) => (openId = l.id)" @commit="onCommit" />
         </div>
 

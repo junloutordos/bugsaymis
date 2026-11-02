@@ -18,7 +18,7 @@ const STATUS = { draft: 'Draft', computed: 'Computed', in_certification: 'In cer
   <Head title="Payroll Reports" />
   <AdminLayout title="Payroll Reports">
     <div class="space-y-5">
-      <AppPageHeader title="Payroll reports" subtitle="The payroll form and the schedules Accounting remits to each agency." />
+      <AppPageHeader data-help="rep-header" title="Payroll reports" subtitle="The payroll form and the schedules Accounting remits to each agency." />
       <EmptyState v-if="!periods.length" title="No payroll yet" subtitle="Reports appear once a payroll period has been started." />
       <template v-else>
         <div class="flex flex-wrap items-center gap-3">
@@ -28,7 +28,7 @@ const STATUS = { draft: 'Draft', computed: 'Computed', in_certification: 'In cer
           <AppBadge v-if="period" color="slate">{{ STATUS[period.status] ?? period.status }}</AppBadge>
         </div>
 
-        <section class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
+        <section data-help="rep-form" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
           <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Payroll form</h2>
           <div class="mt-3 flex flex-wrap gap-2">
             <AppButton as="a" :href="route('payroll.workbench.form.pdf', [period.id, { mode: 'signed' }])" target="_blank" variant="secondary" size="sm"><PrinterIcon class="h-4 w-4" /> PDF with e-signatures</AppButton>
@@ -37,7 +37,7 @@ const STATUS = { draft: 'Draft', computed: 'Computed', in_certification: 'In cer
           </div>
         </section>
 
-        <section class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
+        <section data-help="rep-remit" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
           <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Remittance schedules</h2>
           <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <AppButton v-for="a in agencies" :key="a.code" as="a" :href="route('payroll.reports.remittance', [period.id, a.code])" variant="secondary" size="sm" block><DocumentArrowDownIcon class="h-4 w-4" /> {{ a.label }}</AppButton>

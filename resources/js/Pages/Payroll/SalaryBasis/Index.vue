@@ -61,13 +61,13 @@ function save() {
   <Head title="Salary Basis" />
   <AdminLayout title="Salary Basis">
     <div class="space-y-5">
-      <AppPageHeader title="Salary Basis" subtitle="The monthly rate payroll and Lates & Undertime use for each Plantilla employee. A new rate applies from its effective date." />
+      <AppPageHeader data-help="sb-header" title="Salary Basis" subtitle="The monthly rate payroll and Lates & Undertime use for each Plantilla employee. A new rate applies from its effective date." />
 
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div data-help="sb-search" class="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput v-model="search" class="sm:!max-w-md" placeholder="Search employee name…" @search="doSearch" />
       </div>
 
-      <AppTable :is-empty="!employees.data.length" :skeleton-cols="5">
+      <AppTable data-help="sb-table" :is-empty="!employees.data.length" :skeleton-cols="5">
         <template #head>
           <tr>
             <th :class="TH">Employee</th>

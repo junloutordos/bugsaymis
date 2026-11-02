@@ -9,7 +9,7 @@ import {
   IdentificationIcon, InboxIcon, KeyIcon, LifebuoyIcon, MagnifyingGlassIcon, MapPinIcon,
   MegaphoneIcon, PencilSquareIcon, PresentationChartLineIcon, PrinterIcon, QrCodeIcon,
   ScaleIcon, ServerStackIcon, ShieldExclamationIcon, ShoppingCartIcon, SignalIcon, StarIcon,
-  TicketIcon, TrophyIcon, TruckIcon, UserGroupIcon, UserIcon, UsersIcon, VideoCameraIcon,
+  TableCellsIcon, TicketIcon, TrophyIcon, TruckIcon, UserGroupIcon, UserIcon, UsersIcon, VideoCameraIcon,
   WrenchScrewdriverIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -22,7 +22,7 @@ const icons = {
   IdentificationIcon, InboxIcon, KeyIcon, LifebuoyIcon, MagnifyingGlassIcon, MapPinIcon,
   MegaphoneIcon, PencilSquareIcon, PresentationChartLineIcon, PrinterIcon, QrCodeIcon,
   ScaleIcon, ServerStackIcon, ShieldExclamationIcon, ShoppingCartIcon, SignalIcon, StarIcon,
-  TicketIcon, TrophyIcon, TruckIcon, UserGroupIcon, UserIcon, UsersIcon, VideoCameraIcon,
+  TableCellsIcon, TicketIcon, TrophyIcon, TruckIcon, UserGroupIcon, UserIcon, UsersIcon, VideoCameraIcon,
   WrenchScrewdriverIcon,
 }
 

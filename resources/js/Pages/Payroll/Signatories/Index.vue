@@ -54,10 +54,10 @@ function save() {
   <Head title="Payroll Signatories" />
   <AdminLayout title="Payroll Signatories">
     <div class="space-y-5">
-      <AppPageHeader title="Payroll signatories" subtitle="Who certifies each box of the payroll form. People are found by position, so a new office holder is picked up automatically." />
+      <AppPageHeader data-help="sig-header" title="Payroll signatories" subtitle="Who certifies each box of the payroll form. People are found by position, so a new office holder is picked up automatically." />
       <div v-if="flash.success" class="rounded-lg border border-success-100 bg-success-50 px-4 py-3 text-sm text-success-700">{{ flash.success }}</div>
 
-      <div class="grid gap-3 lg:grid-cols-2">
+      <div data-help="sig-slots" class="grid gap-3 lg:grid-cols-2">
         <div v-for="s in slots" :key="s.id" class="rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -72,7 +72,7 @@ function save() {
             <p class="text-xs text-slate-500">{{ s.designation }} · {{ RESOLVER[s.resolver] }}: {{ s.resolver_value }}</p>
             <p v-if="s.acting_user" class="mt-1 text-xs text-warning-700">Acting: {{ s.acting_user.name }}<span v-if="s.acting_from"> from {{ s.acting_from }}</span><span v-if="s.acting_to"> to {{ s.acting_to }}</span></p>
           </div>
-          <AppButton class="mt-3" size="sm" variant="secondary" @click="open(s)">Edit</AppButton>
+          <AppButton data-help="sig-edit" class="mt-3" size="sm" variant="secondary" @click="open(s)">Edit</AppButton>
         </div>
       </div>
     </div>
