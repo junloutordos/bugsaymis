@@ -38,7 +38,7 @@
  *     </template>
  *   </AppTable>
  */
-import { computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { InboxIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -46,10 +46,31 @@ const props = defineProps({
   isEmpty:      { type: Boolean, default: false },
   skeletonCols: { type: Number,  default: 5 },
   card:         { type: Boolean, default: true },
+  stickyFirst:  { type: Boolean, default: false }, // pin the first column while scrolling sideways on phones
 })
 
 const skeletonWidths = ['w-3/4', 'w-1/2', 'w-2/3', 'w-4/5', 'w-1/3']
 const widthFor = (i) => skeletonWidths[i % skeletonWidths.length]
+
+// Edge fades tell the user a wide table scrolls sideways
+const scroller = ref(null)
+const fade = ref('')
+const measure = () => {
+  const el = scroller.value
+  if (!el) return
+  const l = el.scrollLeft > 4
+  const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+  fade.value = l && r ? 'scroll-fade-lr' : l ? 'scroll-fade-l' : r ? 'scroll-fade-r' : ''
+}
+onMounted(() => {
+  nextTick(measure)
+  scroller.value?.addEventListener('scroll', measure, { passive: true })
+  window.addEventListener('resize', measure)
+})
+onBeforeUnmount(() => {
+  scroller.value?.removeEventListener('scroll', measure)
+  window.removeEventListener('resize', measure)
+})
 </script>
 
 <template>
@@ -57,8 +78,8 @@ const widthFor = (i) => skeletonWidths[i % skeletonWidths.length]
   <div :class="card ? 'bg-white rounded-xl shadow-sm ring-1 ring-slate-200/70 overflow-hidden' : ''">
 
     <!-- Horizontal scroll container -->
-    <div :class="['overflow-x-auto', $slots.mobileCard ? 'hidden sm:block' : '']">
-      <table class="min-w-full divide-y divide-slate-100 text-sm">
+    <div ref="scroller" :class="['overflow-x-auto', fade, $slots.mobileCard ? 'hidden sm:block' : '']">
+      <table :class="['min-w-full divide-y divide-slate-100 text-sm', stickyFirst ? 'table-sticky-first' : '']">
 
         <!-- Header -->
         <thead class="bg-slate-50/80 border-b border-slate-200/60">

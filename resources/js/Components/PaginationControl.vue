@@ -109,7 +109,7 @@ watch(normalizedCurrentPage, (page) => {
     <span v-if="total !== null">{{ total.toLocaleString('en-PH') }} records</span>
     <span v-else />
 
-    <form v-if="canJump" class="flex items-center gap-2" @submit.prevent="submitJump">
+    <form v-if="canJump" class="hidden items-center gap-2 sm:flex" @submit.prevent="submitJump">
       <label class="text-xs text-slate-500" for="pagination-jump-server">Page</label>
       <input
         id="pagination-jump-server"
@@ -127,12 +127,13 @@ watch(normalizedCurrentPage, (page) => {
       </button>
     </form>
 
-    <div class="flex gap-1 flex-wrap">
-      <Link v-for="link in links" :key="link.label"
+    <div class="flex gap-1 flex-wrap max-sm:w-full max-sm:flex-nowrap max-sm:justify-between">
+      <Link v-for="(link, i) in links" :key="link.label + i"
         :href="link.url ?? '#'"
         v-html="link.label"
         :class="[
-          'inline-flex items-center justify-center min-w-[32px] px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors',
+          'items-center justify-center min-w-[32px] px-2.5 py-1.5 max-sm:min-h-[40px] max-sm:px-4 rounded-lg text-xs font-medium border transition-colors',
+          (i === 0 || i === links.length - 1 || link.active) ? 'inline-flex' : 'hidden sm:inline-flex',
           link.active
             ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-600/25 pointer-events-none'
             : link.url
@@ -145,7 +146,7 @@ watch(normalizedCurrentPage, (page) => {
 
   <!-- ── LOCAL mode ────────────────────────────────────────────────────────── -->
   <div v-else-if="totalPages > 1"
-    class="flex items-center justify-between px-4 py-3.5 border-t border-slate-100 text-xs text-slate-500">
+    class="flex items-center justify-between px-4 py-3.5 border-t border-slate-100 text-xs text-slate-500 max-sm:flex-col max-sm:gap-3">
     <span>
       Page {{ normalizedCurrentPage }} of {{ normalizedTotalPages }}
       <span v-if="total !== null"> · {{ total.toLocaleString('en-PH') }} records</span>
@@ -154,10 +155,10 @@ watch(normalizedCurrentPage, (page) => {
       <button
         @click="emit('prev')"
         :disabled="normalizedCurrentPage === 1"
-        class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 transition-colors">
+        class="px-3 py-1.5 max-sm:min-h-[40px] max-sm:px-4 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 transition-colors">
         ← Prev
       </button>
-      <form class="flex items-center gap-1.5" @submit.prevent="submitJump">
+      <form class="hidden items-center gap-1.5 sm:flex" @submit.prevent="submitJump">
         <label class="sr-only" for="pagination-jump-local">Page</label>
         <input
           id="pagination-jump-local"
@@ -176,7 +177,7 @@ watch(normalizedCurrentPage, (page) => {
       <button
         @click="emit('next')"
         :disabled="normalizedCurrentPage === normalizedTotalPages"
-        class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 transition-colors">
+        class="px-3 py-1.5 max-sm:min-h-[40px] max-sm:px-4 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 transition-colors">
         Next →
       </button>
     </div>

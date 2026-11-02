@@ -328,3 +328,53 @@ body {
 #nprogress .bar {
   height: 4px !important;
 }
+
+/* ============================= */
+/* Mobile polish                 */
+/* ============================= */
+/* Wide tables on phones: soft edge fades while more content sits off-screen (toggled by AppTable) */
+@media (max-width: 639px) {
+  .scroll-fade-r  { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .scroll-fade-l  { -webkit-mask-image: linear-gradient(to left,  #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left,  #000 calc(100% - 28px), transparent); }
+  .scroll-fade-lr { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+}
+
+/* AppTable sticky-first: keep the identifying column visible on phones */
+@media (max-width: 639px) {
+  .table-sticky-first th:first-child,
+  .table-sticky-first td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: #fff;
+    box-shadow: 1px 0 0 rgb(226 232 240);
+  }
+  .table-sticky-first thead th:first-child { background-color: rgb(248 250 252); z-index: 2; }
+
+  /* 16px form text stops iOS Safari zooming the page on focus */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Touch devices: bigger invisible hit area on icon-only buttons without shifting layout */
+@media (pointer: coarse) {
+  button:has(> svg:only-child):not(.absolute):not(.fixed):not(.sticky) {
+    position: relative;
+  }
+  button:has(> svg:only-child):not(.absolute):not(.fixed):not(.sticky)::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+/* Bottom-anchored UI clears the iOS home indicator */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Kill rubber-band sideways drift from stray overflow on phones */
+@media (max-width: 639px) {
+  html, body { overflow-x: clip; }
+}

@@ -17,9 +17,9 @@ const variantMap = {
 }
 
 const sizeMap = {
-  sm: 'h-7 w-7 rounded-md',
-  md: 'h-8 w-8 rounded-lg',
-  lg: 'h-9 w-9 rounded-lg',
+  sm: 'h-7 w-7 rounded-md [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10',
+  md: 'h-8 w-8 rounded-lg [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10',
+  lg: 'h-9 w-9 rounded-lg [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11',
 }
 </script>
 
