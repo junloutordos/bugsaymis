@@ -90,19 +90,6 @@ class PayrollReleaseTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'payroll_released')->count());
     }
 
-    public function test_an_existing_item_for_the_same_month_is_updated_not_duplicated(): void
-    {
-        $u = $this->employee();
-        $old = PayrollBatch::create(['payroll_no' => 'OLD-1', 'disbursement_type' => ['monthly_salary'], 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'month' => 11, 'year' => 2026, 'uploaded_by' => $u->id]);
-        PayrollItem::create(['batch_id' => $old->id, 'month' => 11, 'year' => 2026, 'matched_user_id' => $u->id, 'basic_salary' => 1, 'net_pay' => 1]);
-        $p = $this->paidPeriod($u, false);
-
-        $this->svc()->release($p, null);
-
-        $this->assertSame(1, PayrollItem::where('matched_user_id', $u->id)->where('month', 11)->where('year', 2026)->count());
-        $this->assertSame(24329.0, (float) PayrollItem::where('matched_user_id', $u->id)->first()->basic_salary);
-    }
-
     public function test_a_second_release_is_refused_and_loans_post_once(): void
     {
         $u = $this->employee();

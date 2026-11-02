@@ -37,10 +37,14 @@ class PayrollPeriodService
             $no = sprintf('%04d-%02d-%03d', $year, $month, $seq++);
         } while (PayrollPeriod::where('payroll_no', $no)->exists());
 
-        $period = PayrollPeriod::create([
-            'year' => $year, 'month' => $month, 'payroll_no' => $no, 'fund_cluster' => config('payroll.fund_cluster'),
-            'status' => 'draft', 'attendance_year' => $ay, 'attendance_month' => $am, 'created_by' => $by,
-        ]);
+        try {
+            $period = PayrollPeriod::create([
+                'year' => $year, 'month' => $month, 'payroll_no' => $no, 'fund_cluster' => config('payroll.fund_cluster'),
+                'status' => 'draft', 'attendance_year' => $ay, 'attendance_month' => $am, 'created_by' => $by,
+            ]);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            throw new PayrollPeriodException('Another user just started that payroll period. Reload the page.');
+        }
         $this->audit('payroll_period_created', $period, ['payroll_no' => $no]);
 
         return $period;

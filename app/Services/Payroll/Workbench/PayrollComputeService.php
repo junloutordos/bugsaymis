@@ -82,6 +82,7 @@ class PayrollComputeService
                 }
             }
 
+            $this->renumber($period);
             $this->flags->applyToPeriod($period);
 
             $period->update(['status' => 'computed', 'computed_at' => now(), 'totals_json' => $this->totals($period)]);
@@ -182,6 +183,19 @@ class PayrollComputeService
         }
 
         return $this->recomputeTotals($line->fresh('amounts'));
+    }
+
+    /** One contiguous 1..n numbering: STAFF then FACULTY, each by name (roster, manual adds and kept stale lines alike). */
+    private function renumber(PayrollPeriod $period): void
+    {
+        $order = fn ($l) => [$l->section === 'STAFF' ? 0 : 1, mb_strtolower($l->name)];
+        $n = 0;
+        foreach ($period->lines()->get()->sortBy($order, SORT_REGULAR)->values() as $line) {
+            $n++;
+            if ((int) $line->serial !== $n) {
+                $line->update(['serial' => $n]);
+            }
+        }
     }
 
     /** What a refresh would change, without writing anything. */

@@ -2685,9 +2685,9 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
             Route::get('/{period}/scan',      [$cc, 'scanShow'])->name('scan.show');
         });
         Route::middleware('permission:payroll.certify')->post('/{period}/sign', [$cc, 'sign'])->name('sign');
+        Route::middleware('permission:payroll.certify|payroll.workbench.edit')->post('/{period}/reopen', [$cc, 'reopen'])->name('reopen');   // authority is checked in the service
         Route::middleware('permission:payroll.workbench.edit')->group(function () use ($cc) {
             Route::post('/{period}/submit',  [$cc, 'submit'])->name('submit');
-            Route::post('/{period}/reopen',  [$cc, 'reopen'])->name('reopen');
             Route::post('/{period}/release', [$cc, 'release'])->name('release');
             Route::post('/{period}/scan',    [$cc, 'scanStore'])->name('scan.store');
         });

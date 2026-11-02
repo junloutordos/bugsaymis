@@ -96,7 +96,7 @@ class PayrollCertificationController extends Controller
     /** JSON body { file_base64: data URI or raw base64, filename } — never multipart (Cloudflare WAF). */
     public function scanStore(Request $request, PayrollPeriod $period): JsonResponse
     {
-        $data = $request->validate(['file_base64' => 'required|string', 'filename' => 'nullable|string|max:150']);
+        $data = $request->validate(['file_base64' => 'required|string|max:14500000', 'filename' => 'nullable|string|max:150']);
 
         $raw = preg_replace('/^data:[^;]*;base64,/', '', $data['file_base64']);
         $bytes = base64_decode($raw, true);

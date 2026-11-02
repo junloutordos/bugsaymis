@@ -30,6 +30,8 @@ class PayrollReleaseService
                 : 'A payroll can be released only after the Cashier has signed (status: paid).');
         }
 
+        $this->assertNoForeignPayslips($p);
+
         return DB::transaction(function () use ($p, $by) {
             $loans = $this->loans->postPeriod($p, $by);
             [$batch, $count, $overwrote] = $this->bridge($p, $by);
@@ -43,6 +45,21 @@ class PayrollReleaseService
 
             return ['loans' => $loans, 'batch_id' => $batch->id, 'items' => $count];
         });
+    }
+
+    /** Never overwrite payslips that already exist from another batch (e.g. the cashier's CSV upload). */
+    private function assertNoForeignPayslips(PayrollPeriod $p): void
+    {
+        $ownBatch = PayrollBatch::where('payroll_no', $p->payroll_no)->value('id');
+        $clash = PayrollItem::where('month', $p->month)->where('year', $p->year)
+            ->whereIn('matched_user_id', $p->lines()->pluck('user_id'))
+            ->when($ownBatch, fn ($q) => $q->where('batch_id', '<>', $ownBatch))
+            ->with('employee:id,name')->get();
+
+        if ($clash->isNotEmpty()) {
+            throw new PayrollCertificationException('Payslips for '.$clash->count().' employee(s) already exist for this month from another upload ('
+                .$clash->take(3)->map(fn ($i) => $i->employee?->name ?? $i->employee_name_raw)->implode('; ').'). Resolve that upload first so employees do not get two different payslips.');
+        }
     }
 
     /** @return array{0: PayrollBatch, 1: int, 2: array<int,int>} */

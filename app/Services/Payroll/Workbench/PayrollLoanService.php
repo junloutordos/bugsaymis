@@ -58,12 +58,19 @@ class PayrollLoanService
     public function update(PayrollLoan $loan, array $data, string $reason, ?int $by): PayrollLoan
     {
         $this->needReason($reason);
+        if (! in_array($loan->status, ['active', 'paused'], true)) {
+            throw new PayrollLoanException("A {$loan->status} loan cannot be edited. Record a balance adjustment instead.");
+        }
         $allowed = array_intersect_key($data, array_flip(['reference_no', 'principal', 'monthly_amortization', 'term_months', 'end_period', 'balance', 'notes']));
         if (isset($allowed['monthly_amortization']) && (float) $allowed['monthly_amortization'] <= 0) {
             throw new PayrollLoanException('The monthly amortization must be greater than zero.');
         }
         if (array_key_exists('end_period', $allowed) && $allowed['end_period']) {
             $allowed['end_period'] = Carbon::parse($allowed['end_period'])->startOfMonth()->toDateString();
+        }
+
+        if (! empty($allowed['end_period']) && Carbon::parse($allowed['end_period'])->lt($loan->start_period)) {
+            throw new PayrollLoanException('The last deduction month cannot be before the first one.');
         }
 
         $old = $loan->only(array_keys($allowed));
@@ -96,8 +103,15 @@ class PayrollLoanService
             throw new PayrollLoanException('Enter a non-zero amount.');
         }
 
+        if ($loan->status === 'cancelled') {
+            throw new PayrollLoanException('A cancelled loan cannot be adjusted.');
+        }
+
         return DB::transaction(function () use ($loan, $amount, $reason, $by) {
             $after = $this->lowerBalance($loan, $this->cents($amount));
+            if ($amount < 0 && $loan->status === 'completed' && $after !== null && $after > 0) {
+                $loan->update(['status' => 'active']);            // a reversed payment puts the loan back on the schedule
+            }
             $entry = PayrollLoanEntry::create([
                 'loan_id' => $loan->id, 'year' => now()->year, 'month' => now()->month, 'amount' => round($amount, 2),
                 'balance_after' => $after, 'source' => 'adjustment', 'reason' => trim($reason), 'created_by' => $by,
@@ -273,8 +287,10 @@ class PayrollLoanService
             $loan->balance = $after;
         }
 
+        // At the end month a loan completes only when nothing is owed (or the balance is unknown); money left
+        // over stays active so the "past its end date" flag surfaces it instead of silently dropping it.
         $done = ($after !== null && $after <= 0)
-            || ($postedMonth && $loan->end_period && $loan->end_period->isSameMonth($postedMonth));
+            || ($loan->balance === null && $postedMonth && $loan->end_period && $loan->end_period->isSameMonth($postedMonth));
         if ($done) {
             $loan->status = 'completed';
         }

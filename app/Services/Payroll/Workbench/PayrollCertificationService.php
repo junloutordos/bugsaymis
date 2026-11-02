@@ -48,6 +48,10 @@ class PayrollCertificationService
         }
 
         return DB::transaction(function () use ($p, $by, $snapshot) {
+            $p = PayrollPeriod::lockForUpdate()->findOrFail($p->id);   // a double-click / second request must not create a second set of signature rows
+            if ($p->status !== 'computed') {
+                throw new PayrollCertificationException('This payroll was already submitted for certification.');
+            }
             foreach ($snapshot as $s) {
                 PayrollPeriodSignature::create([
                     'period_id' => $p->id, 'slot_code' => $s['code'], 'user_id' => $s['user']->id,
@@ -106,6 +110,11 @@ class PayrollCertificationService
         $this->signatures->assertSigningPin($signer, $pin, true);   // throws a ValidationException on a bad / missing PIN
 
         return DB::transaction(function () use ($p, $row, $slotCode, $signer) {
+            $p = PayrollPeriod::lockForUpdate()->findOrFail($p->id);
+            $row = $row->fresh();
+            if ($row->signed_at !== null || $row->voided_at !== null || ! in_array($slotCode, $this->nextSlots($p), true)) {
+                throw new PayrollCertificationException('That box was already signed or is no longer due.');
+            }
             $sig = $this->signatures->sign(
                 $signer, PayrollPeriod::class, $p->id, "Payroll {$p->payroll_no} — slot {$slotCode}",
                 $this->contentHash($p),
