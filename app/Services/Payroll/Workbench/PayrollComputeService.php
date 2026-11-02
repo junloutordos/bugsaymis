@@ -25,8 +25,12 @@ class PayrollComputeService
         private SalaryBasisService $salary,
         private PayrollFeedService $feed,
         private PayrollFlagService $flags,
+        private PayrollLoanService $loans,
     ) {
     }
+
+    /** @var array<int,array<int,float>> loan schedule for the month being computed: [userId][componentId] => amount */
+    private array $loanMap = [];
 
     /** @return array{created: int, updated: int, removed: int, diffs: array<int,array{user_id:int,name:string,code:string,from:?float,to:float}>} */
     public function compute(PayrollPeriod $period, ?int $by = null): array
@@ -42,6 +46,7 @@ class PayrollComputeService
             $roster     = $this->roster->forMonth($period->year, $period->month)->reject(fn ($r) => $excluded->contains($r['user']->id))->values();
             $existing   = $period->lines()->with('amounts')->get()->keyBy('user_id');
             $on         = Carbon::create($period->year, $period->month, 1)->endOfMonth();
+            $this->loanMap = $this->loans->scheduledMap($on, $roster->pluck('user.id')->merge($existing->keys())->unique()->values()->all());
             $out        = ['created' => 0, 'updated' => 0, 'removed' => 0, 'diffs' => []];
             $serial     = 0;
 
@@ -91,6 +96,7 @@ class PayrollComputeService
         $row = $this->roster->forMonth($period->year, $period->month)->firstWhere(fn ($r) => $r['user']->id === $line->user_id)
             ?? $this->manualRow($period, $line->user);
         $out = ['created' => 0, 'updated' => 0, 'removed' => 0, 'diffs' => []];
+        $this->loanMap = $this->loans->scheduledMap($on, [$line->user_id]);
 
         return $this->applyRow($period, $row, $line, $components, $on, (int) $line->serial, $by, $out);
     }
@@ -143,6 +149,16 @@ class PayrollComputeService
         $amounts = $line->amounts->keyBy('component_id');
         foreach ($components as $code => $c) {
             $cur = $amounts->get($c->id);
+            if ($c->calc === 'loan') {
+                $value = (float) ($this->loanMap[$u->id][$c->id] ?? 0);
+                if (! $cur) {
+                    $line->amounts()->create(['component_id' => $c->id, 'amount' => $value, 'origin' => 'ledger', 'updated_by' => $by]);
+                } elseif (! in_array($cur->origin, ['manual', 'override'], true) && (round((float) $cur->amount, 2) !== round($value, 2) || $cur->origin !== 'ledger')) {
+                    $out['diffs'][] = ['user_id' => $u->id, 'name' => $u->name, 'code' => $code, 'from' => (float) $cur->amount, 'to' => $value];
+                    $cur->update(['amount' => $value, 'origin' => 'ledger', 'updated_by' => $by]);
+                }
+                continue;
+            }
             if (! isset($auto[$code])) {
                 if (! $cur) {
                     $line->amounts()->create(['component_id' => $c->id, 'amount' => 0, 'origin' => 'manual', 'updated_by' => $by]);

@@ -165,7 +165,9 @@ class PayrollWorkbenchController extends Controller
     {
         abort_unless($amount->line_id === $line->id, 404);
 
-        return $this->edit($line, fn () => $this->periods->clearOverride($amount, $request->user()->id));
+        return $this->edit($line, fn () => $amount->origin === 'manual'
+            ? $this->periods->restoreLedger($amount, $request->user()->id)
+            : $this->periods->clearOverride($amount, $request->user()->id));
     }
 
     public function days(Request $request, PayrollPeriodLine $line): JsonResponse

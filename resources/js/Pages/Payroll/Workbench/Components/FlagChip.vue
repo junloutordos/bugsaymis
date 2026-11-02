@@ -13,6 +13,8 @@ const LABELS = {
   separation: 'Separation',
   has_override: 'Override',
   not_on_roster: 'Not on roster',
+  loan_not_applied: 'Loan differs',
+  loan_ending: 'Loan ending',
 }
 const TONE = {
   error: 'bg-danger-50 text-danger-600',

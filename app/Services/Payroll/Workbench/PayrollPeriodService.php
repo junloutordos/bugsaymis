@@ -117,6 +117,27 @@ class PayrollPeriodService
         return $amount->fresh();
     }
 
+    /** A hand-typed loan cell goes back to the loans ledger value. */
+    public function restoreLedger(PayrollLineAmount $amount, ?int $by): PayrollLineAmount
+    {
+        $line = $amount->line;
+        $this->assertEditable($line->period);
+        $component = $amount->component;
+        if ($component->calc !== 'loan' || $amount->origin !== 'manual') {
+            throw new PayrollPeriodException('Only a hand-typed loan amount can go back to the loans ledger.');
+        }
+
+        $from = (float) $amount->amount;
+        $amount->update(['origin' => 'ledger', 'note' => null, 'updated_by' => $by]);
+        $this->compute->refreshLine($line->period, $line->fresh(), $by);
+        $amount->refresh();
+
+        $this->afterEdit($line);
+        $this->audit('payroll_override_cleared', $line, ['employee' => $line->name, 'component' => $component->code, 'from' => $from, 'to' => (float) $amount->amount]);
+
+        return $amount;
+    }
+
     public function setDaysEmployed(PayrollPeriodLine $line, int $days, string $note, ?int $by): PayrollPeriodLine
     {
         $period = $line->period;

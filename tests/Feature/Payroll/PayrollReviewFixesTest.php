@@ -97,6 +97,10 @@ class PayrollReviewFixesTest extends TestCase
         $p = $this->period();
         $u = $this->person();
         $this->app->bind(PayrollFlagService::class, fn () => new class extends PayrollFlagService {
+            public function __construct()
+            {
+            }
+
             public function applyToPeriod(PayrollPeriod $period, ?int $userId = null): void
             {
                 throw new \RuntimeException('boom');

@@ -6,6 +6,9 @@ use App\Models\HR\DtrRecord;
 use App\Models\HR\EmployeeProfile;
 use App\Models\HR\LeaveTardinessDeduction;
 use App\Models\HR\ServiceRecordEntry;
+use App\Models\Payroll\PayrollComponent;
+use App\Models\Payroll\PayrollLineAmount;
+use App\Models\Payroll\PayrollLoan;
 use App\Models\Payroll\PayrollPeriod;
 use App\Models\Payroll\PayrollPeriodLine;
 use Carbon\Carbon;
@@ -16,6 +19,10 @@ use Carbon\Carbon;
  */
 class PayrollFlagService
 {
+    public function __construct(private PayrollLoanService $loans)
+    {
+    }
+
     /**
      * Rule-based flags that need only the line itself (and last month's line).
      *
@@ -73,8 +80,35 @@ class PayrollFlagService
             ->whereIn('user_id', $withMinutes)->distinct()->pluck('user_id');
         $unposted = $withMinutes->diff($posted)->flip();
 
+        // loans: hand-typed cells that differ from the schedule, and loans ending / overdue
+        $month = Carbon::create($period->year, $period->month, 1);
+        $loanComps = PayrollComponent::where('calc', 'loan')->pluck('id');
+        $schedule = $this->loans->scheduledMap($month, $userIds->all());
+        $manualLoanCells = PayrollLineAmount::whereIn('line_id', $lines->pluck('id'))->whereIn('component_id', $loanComps)->where('origin', 'manual')->get()->groupBy('line_id');
+        $activeLoans = PayrollLoan::whereIn('user_id', $userIds)->where('status', 'active')->get()->groupBy('user_id');
+
         foreach ($lines as $line) {
             $flags = $this->forLine($line, $previous->get($line->user_id));
+            foreach ($manualLoanCells->get($line->id) ?? [] as $cell) {
+                $planned = (float) ($schedule[$line->user_id][$cell->component_id] ?? 0);
+                if (round((float) $cell->amount, 2) !== round($planned, 2)) {
+                    $flags[] = $this->flag('loan_not_applied', 'warn', 'A loan amount was typed by hand and differs from the loans ledger.');
+                    break;
+                }
+            }
+            foreach ($activeLoans->get($line->user_id) ?? [] as $loan) {
+                $overdue = $loan->end_period && $loan->end_period->lt($month->copy()->startOfMonth());
+                $endsNow = $loan->isScheduledFor($month) && (($loan->end_period && $loan->end_period->isSameMonth($month))
+                    || ($loan->balance !== null && (float) $loan->balance <= (float) $loan->monthly_amortization));
+                if ($overdue) {
+                    $flags[] = $this->flag('loan_ending', 'warn', 'A loan is past its end date but still active — complete it or extend it.');
+                    break;
+                }
+                if ($endsNow) {
+                    $flags[] = $this->flag('loan_ending', 'info', 'A loan makes its last payment this month.');
+                    break;
+                }
+            }
             if ($hired->has($line->user_id)) {
                 $flags[] = $this->flag('new_hire', 'info', 'Joined this month — salary prorated by working days.');
             }
