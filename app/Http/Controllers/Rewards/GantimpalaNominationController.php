@@ -43,7 +43,7 @@ class GantimpalaNominationController extends Controller
             });
         }
 
-        $nominations = $query->paginate(20)->withQueryString();
+        $nominations = $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         $stats = [
             'total'         => GantimpalaNomination::count(),

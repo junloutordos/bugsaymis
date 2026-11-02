@@ -36,6 +36,7 @@ const {
   selectedIndicator,
   searchQuery,
   currentPage,
+  perPage,
   totalPages,
   filteredIndicators,
   form,
@@ -114,7 +115,7 @@ const outcomeLabel = (indicator) => {
         </template>
 
         <template #footer>
-          <PaginationControl
+          <PaginationControl :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
             :current-page="currentPage"
             :total-pages="totalPages"
             @prev="currentPage--"

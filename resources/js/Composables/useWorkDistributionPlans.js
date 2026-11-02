@@ -11,7 +11,7 @@ export function useWorkDistributionPlans(props) {
   const searchQuery = ref("")
   const appliedSearchQuery = ref("")
   const currentPage = ref(1)
-  const perPage = 10
+  const perPage = ref(10)
 
   const emptyForm = () => ({
     id: null,
@@ -33,14 +33,14 @@ export function useWorkDistributionPlans(props) {
     const results = plansList.value.filter((p) =>
       p?.success_indicator?.toLowerCase().includes(q)
     )
-    const start = (currentPage.value - 1) * perPage
-    return results.slice(start, start + perPage)
+    const start = (currentPage.value - 1) * perPage.value
+    return results.slice(start, start + perPage.value)
   })
 
   const totalPages = computed(() =>
     Math.max(1, Math.ceil(plansList.value.filter((p) =>
       p?.success_indicator?.toLowerCase().includes(appliedSearchQuery.value.toLowerCase())
-    ).length / perPage))
+    ).length / perPage.value))
   )
 
   const applyFilters = () => {
@@ -201,7 +201,7 @@ export function useWorkDistributionPlans(props) {
 
   return {
     plansList, form, showModal, modalMode, selectedPlan,
-    searchQuery, currentPage, totalPages, filteredPlans,
+    searchQuery, currentPage, perPage, totalPages, filteredPlans,
     applyFilters, clearFilters,
     tagSearch,
     openModal, closeModal,

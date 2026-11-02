@@ -94,7 +94,7 @@ const goToPage = (p) => {
         </template>
 
         <template #footer>
-          <PaginationControl :links="records.links" :total="records.total" :per-page="records.per_page" :from="records.from" :to="records.to" />
+          <PaginationControl :links="records.links" :total="records.total" :per-page="records.per_page" :from="records.from" :to="records.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

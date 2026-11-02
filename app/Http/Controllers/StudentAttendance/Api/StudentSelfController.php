@@ -303,7 +303,7 @@ class StudentSelfController extends Controller
         }
 
         $date    = $request->input('date', now()->toDateString());
-        $perPage = min((int) $request->input('per_page', 20), 50);
+        $perPage = \App\Support\PerPage::resolve(20, 50);
 
         $paginated = StudentAttendanceLog::where('student_id', $studentId)
             ->whereDate('scan_time', $date)

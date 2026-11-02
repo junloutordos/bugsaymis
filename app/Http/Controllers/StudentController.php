@@ -36,7 +36,7 @@ class StudentController extends Controller
 
     public function index(Request $request)
     {
-        $perPage = 30;
+        $perPage = \App\Support\PerPage::resolve(30);
         $search = $request->input('q');
         $tab = $request->input('tab') === 'inactive' ? 'inactive' : 'active';
         $sectionId = $request->input('section_id');

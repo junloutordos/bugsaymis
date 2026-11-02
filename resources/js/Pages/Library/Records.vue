@@ -89,7 +89,7 @@ const exportUrl = computed(() => route('library.records.export', { view: props.v
         </table>
         <EmptyState v-if="!records.data.length" :title="view === 'closed' ? 'No returned transactions waiting to be archived' : 'No archived transactions yet'" />
         <div class="border-t border-slate-100 p-3">
-          <PaginationControl :current-page="records.current_page" :total-pages="records.last_page" @prev="page(records.prev_page_url)" @next="page(records.next_page_url)" />
+          <PaginationControl :current-page="records.current_page" :total-pages="records.last_page" @prev="page(records.prev_page_url)" @next="page(records.next_page_url)" :page-sizes="[10, 15, 25, 50, 100]" />
         </div>
       </div>
     </div>

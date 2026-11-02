@@ -69,7 +69,7 @@ class LeaveApplicationController extends Controller
         }
 
         return Inertia::render('HR/Leave/Index', [
-            'applications' => $query->paginate(min(max((int) $request->input('per_page', 20), 10), 100))->withQueryString(),
+            'applications' => $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString(),
             'leaveTypes'   => LeaveType::where('is_active', true)->orderBy('sort_order')->get(),
             'filters'      => $request->only('status', 'search'),
         ]);
@@ -638,7 +638,7 @@ class LeaveApplicationController extends Controller
             ->where('user_id', $userId)
             ->where('year', $year)
             ->orderByDesc('created_at')
-            ->paginate(20)
+            ->paginate(\App\Support\PerPage::resolve(20))
             ->withQueryString();
 
         // Leave applications for the year with deduction info

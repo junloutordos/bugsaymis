@@ -235,7 +235,7 @@ class CSMFeedbackController extends Controller
             });
         }
 
-        $responses = $query->paginate(20)->withQueryString();
+        $responses = $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         // Append computed fields
         $responses->getCollection()->transform(function ($r) {

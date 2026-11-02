@@ -43,12 +43,12 @@ const filtered = computed(() => {
   })
 })
 
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
 const displayed = computed(() => {
-  const start = (currentPage.value - 1) * PER_PAGE
-  return filtered.value.slice(start, start + PER_PAGE)
+  const start = (currentPage.value - 1) * PER_PAGE.value
+  return filtered.value.slice(start, start + PER_PAGE.value)
 })
 
 const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap'
@@ -112,7 +112,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600'
           </template>
         </AppTable>
 
-        <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1" />
       </AppCard>
     </div>
   </AdminLayout>

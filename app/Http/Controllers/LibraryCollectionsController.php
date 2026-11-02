@@ -15,7 +15,7 @@ class LibraryCollectionsController extends Controller
 
     public function index(Request $request)
     {
-        $perPage = 10;
+        $perPage = \App\Support\PerPage::resolve(10);
         $q = $request->input('q');
         $sort = $request->input('sort', 'id');
         $direction = strtolower($request->input('direction', 'asc')) === 'desc' ? 'desc' : 'asc';

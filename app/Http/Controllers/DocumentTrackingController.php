@@ -367,7 +367,7 @@ class DocumentTrackingController extends Controller
             'documentType:id,name,code',
             'currentHolder:id,name',
             'routings:id,document_id,status,due_at,stage',
-        ])->paginate(self::INDEX_PER_PAGE)->withQueryString();
+        ])->paginate(\App\Support\PerPage::resolve(self::INDEX_PER_PAGE))->withQueryString();
 
         $today = now()->startOfDay();
 

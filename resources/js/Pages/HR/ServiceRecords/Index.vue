@@ -16,7 +16,7 @@ const props = defineProps({ employees: { type: Array, default: () => [] } })
 const search = ref('')
 const quality = ref('all')
 const currentPage = ref(1)
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -31,8 +31,8 @@ const filtered = computed(() => {
   })
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE, currentPage.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const displayed = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE.value, currentPage.value * PER_PAGE.value))
 const readyCount = computed(() => props.employees.filter((employee) => employee.quality_score === 100).length)
 const reviewCount = computed(() => props.employees.filter((employee) => employee.warnings.length > 0).length)
 const emptyCount = computed(() => props.employees.filter((employee) => employee.entries_count === 0).length)
@@ -118,7 +118,7 @@ function qualityColor(score) {
         </div>
 
         <div class="border-t border-slate-100 px-5 py-4">
-          <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" :per-page="PER_PAGE" />
+          <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1" />
         </div>
       </AppCard>
     </div>

@@ -52,7 +52,7 @@ class TravelController extends Controller
         $travels = $this->scopedQuery($request)
             ->with(['traveler:id,name,position', 'division:id,division_name', 'vehicleRequest:id,status', 'ors:id,ors_number,status', 'dv:id,dv_number,status'])
             ->latest()
-            ->paginate(min(max((int) $request->input('per_page', 15), 10), 100))
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         $travels->getCollection()->transform(fn (TravelRequest $travel) => $this->formatTravel($travel));

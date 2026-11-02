@@ -85,7 +85,7 @@
         </template>
 
         <template #footer>
-          <PaginationControl
+          <PaginationControl :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
             :current-page="currentPage"
             :total-pages="totalPages"
             @prev="currentPage--"
@@ -238,6 +238,7 @@ const {
   selectedDivision,
   searchQuery,
   currentPage,
+  perPage,
   totalPages,
   filteredDivisions,
   form,

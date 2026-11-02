@@ -41,7 +41,7 @@ public function index(Request $request)
     $search   = trim($request->query('search', ''));
     $category = trim($request->query('category', ''));
     $status   = trim($request->query('status', ''));
-    $perPage  = min((int) $request->query('per_page', 15), 1000);
+    $perPage = \App\Support\PerPage::resolve(15, 1000);
 
     $requests = ITJobRequest::select([
             'id', 'itjr_no', 'title', 'category', 'description', 'status',
@@ -707,7 +707,7 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
 
         $search   = trim($request->query('search', ''));
         $category = trim($request->query('category', ''));
-        $perPage  = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = ITJobRequest::with('user:id,name')
             ->where('divisionchief_id', $user->id)
@@ -798,7 +798,7 @@ public function showOCDDeclineForm(ITJobRequest $jobRequest, $ocd)
 
         $search   = trim($request->query('search', ''));
         $category = trim($request->query('category', ''));
-        $perPage  = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = ITJobRequest::with('user:id,name')
             ->where('status', 'Pending OCD Approval')

@@ -31,7 +31,7 @@ class ICTEquipmentController extends Controller
         $search   = $request->input('search');
         $category = $request->input('category');
         $status   = $request->input('status');
-        $perPage  = min((int) $request->query('per_page', 15), 1000);
+        $perPage = \App\Support\PerPage::resolve(15, 1000);
 
         $query = ICTEquipment::with([
             'owner',

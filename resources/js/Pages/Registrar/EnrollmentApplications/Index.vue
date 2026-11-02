@@ -158,7 +158,7 @@ function fmt(d) {
             :links="applications.links"
             :current-page="applications.current_page"
             :total-pages="applications.last_page"
-            :total="applications.total" :per-page="applications.per_page" :from="applications.from" :to="applications.to"
+            :total="applications.total" :per-page="applications.per_page" :from="applications.from" :to="applications.to" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

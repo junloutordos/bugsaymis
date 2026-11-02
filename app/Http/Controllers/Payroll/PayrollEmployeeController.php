@@ -23,7 +23,7 @@ class PayrollEmployeeController extends Controller
             ->where('matched_user_id', $userId)
             ->orderByDesc('year')
             ->orderByDesc('month')
-            ->paginate(24);
+            ->paginate(\App\Support\PerPage::resolve(24));
 
         return Inertia::render('Payroll/Employee/Index', [
             'payslips' => $payslips,

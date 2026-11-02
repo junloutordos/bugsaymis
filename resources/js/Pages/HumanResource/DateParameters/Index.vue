@@ -82,7 +82,7 @@
             :total-pages="totalPages"
             @prev="goToPage(currentPage - 1)"
             @next="goToPage(currentPage + 1)"
-            @page="goToPage" :per-page="perPage" :total="filtered.length"
+            @page="goToPage" :per-page="perPage" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
           />
         </template>
       </AppTable>
@@ -158,7 +158,7 @@ const params = computed(() => page.props.params || [])
 // search + pagination
 const searchQuery = ref('')
 const currentPage = ref(1)
-const perPage = 10
+const perPage = ref(10)
 
   const typeLabels = {
     HOL: 'Holiday',
@@ -199,11 +199,11 @@ const perPage = 10
   })
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage.value)))
 
   const paginated = computed(() => {
-  const start = (currentPage.value - 1) * perPage
-  return filtered.value.slice(start, start + perPage)
+  const start = (currentPage.value - 1) * perPage.value
+  return filtered.value.slice(start, start + perPage.value)
 })
 
 function goToPage(n) {

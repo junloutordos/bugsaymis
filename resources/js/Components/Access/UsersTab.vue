@@ -15,6 +15,7 @@ const emit = defineEmits(['changed'])
 
 const users = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
+const perSel = ref(null)
 const roles = ref([])
 const loading = ref(true)
 const search = ref('')
@@ -41,7 +42,7 @@ async function load(page = 1) {
   try {
     const { data } = await axios.get('/admin/rbac/users', {
       params: {
-        page, per_page: 15,
+        page, per_page: perSel.value || 15,
         search: search.value || undefined,
         role: roleFilter.value || undefined,
         no_role: noRole.value ? 1 : undefined,
@@ -49,7 +50,7 @@ async function load(page = 1) {
       },
     })
     users.value = data.data
-    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
+    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total, per_page: data.per_page, from: data.from, to: data.to }
   } finally {
     loading.value = false
   }
@@ -161,7 +162,7 @@ onMounted(async () => { await loadRoles(); await load() })
       <EmptyState v-else title="No users match these filters" :icon="UserCircleIcon" />
 
       <div class="border-t border-slate-100 px-5 py-3">
-        <PaginationControl :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
+        <PaginationControl :total="meta.total" :per-page="meta.per_page" :from="meta.from" :to="meta.to" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perSel = $event; load(1)" :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
       </div>
     </div>
 

@@ -19,7 +19,7 @@ const props = defineProps({
 
 const {
   assignmentsList, form, showModal, modalMode, selectedAssignment,
-  searchQuery, currentPage, totalPages, filteredAssignments,
+  searchQuery, currentPage, perPage, totalPages, filteredAssignments,
   applyFilters, clearFilters,
   openModal, closeModal, toggleMember, submitAssignment, deleteAssignment,
 } = useSpecialAssignments(props)
@@ -99,7 +99,7 @@ const {
         </template>
 
         <template #footer>
-          <PaginationControl
+          <PaginationControl :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
             :current-page="currentPage"
             :total-pages="totalPages"
             @prev="currentPage--"

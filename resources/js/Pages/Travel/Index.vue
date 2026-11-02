@@ -162,7 +162,7 @@ const typeLabel = (type) => type === 'campus_initiated' ? 'Campus Initiated' : '
         </template>
 
         <template #footer>
-          <PaginationControl :links="travels.links" :current-page="travels.current_page" :total-pages="travels.last_page" :total="travels.total" :per-page="travels.per_page" :from="travels.from" :to="travels.to" />
+          <PaginationControl :links="travels.links" :current-page="travels.current_page" :total-pages="travels.last_page" :total="travels.total" :per-page="travels.per_page" :from="travels.from" :to="travels.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
     </div>

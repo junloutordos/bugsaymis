@@ -91,7 +91,7 @@
             :links="records.links"
             :current-page="records.current_page"
             :total-pages="records.last_page"
-            :total="records.total" :per-page="records.per_page" :from="records.from" :to="records.to"
+            :total="records.total" :per-page="records.per_page" :from="records.from" :to="records.to" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

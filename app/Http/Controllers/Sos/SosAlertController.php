@@ -165,7 +165,7 @@ class SosAlertController extends Controller
             });
         }
 
-        return response()->json($query->paginate(20)->through(fn (SosAlert $alert) => $this->serialize($alert)));
+        return response()->json($query->paginate(\App\Support\PerPage::resolve(20))->through(fn (SosAlert $alert) => $this->serialize($alert)));
     }
 
     public function stats(Request $request)

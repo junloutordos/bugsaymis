@@ -217,7 +217,7 @@ const rejectRequest = async (id) => {
             :total-pages="totalPages"
             @prev="goToPage(currentPage - 1)"
             @next="goToPage(currentPage + 1)"
-            @page="goToPage"
+            @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

@@ -18,7 +18,7 @@ class RewardController extends Controller
 
         $rewards = Reward::with(['nomination.awardType', 'nomination.nominee', 'recorder'])
             ->orderByDesc('award_date')
-            ->paginate(20);
+            ->paginate(\App\Support\PerPage::resolve(20));
 
         return Inertia::render('Rewards/Awards/Index', ['rewards' => $rewards]);
     }

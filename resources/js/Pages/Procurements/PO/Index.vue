@@ -95,7 +95,7 @@
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event" :per-page="PER_PAGE" :total="filtered.length"
+            @page="currentPage = $event" :per-page="PER_PAGE" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1"
           />
         </template>
       </AppTable>
@@ -218,7 +218,7 @@ const sourceList = computed(() => {
 // ── Search + pagination ───────────────────────────────────────────────────
 const searchQuery = ref('')
 const currentPage = ref(1)
-const PER_PAGE    = 15
+const PER_PAGE = ref(15)
 watch([searchQuery, activeTab], () => { currentPage.value = 1 })
 
 const filtered = computed(() => {
@@ -229,8 +229,8 @@ const filtered = computed(() => {
         (o.pr?.pr_no    || '').toLowerCase().includes(q)
     )
 })
-const totalPages  = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed   = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE, currentPage.value * PER_PAGE))
+const totalPages  = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const displayed   = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE.value, currentPage.value * PER_PAGE.value))
 
 // ── Status badge ──────────────────────────────────────────────────────────
 const STATUS_MAP = {

@@ -116,7 +116,7 @@
             :total="faculty.length"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event" :per-page="perPage"
+            @page="currentPage = $event" :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
           />
         </template>
       </AppTable>
@@ -238,7 +238,7 @@ const search         = ref(props.filters.search        ?? '')
 const divisionFilter = ref(props.filters.division_id   ?? '')
 const categoryFilter = ref(props.filters.emp_category  ?? '')
 const currentPage    = ref(1)
-const perPage        = 15
+const perPage = ref(15)
 
 function applyFilters() {
   currentPage.value = 1
@@ -254,10 +254,10 @@ function applyFilters() {
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────────
-const totalPages = computed(() => Math.max(1, Math.ceil(props.faculty.length / perPage)))
+const totalPages = computed(() => Math.max(1, Math.ceil(props.faculty.length / perPage.value)))
 const paged      = computed(() => {
-  const start = (currentPage.value - 1) * perPage
-  return props.faculty.slice(start, start + perPage)
+  const start = (currentPage.value - 1) * perPage.value
+  return props.faculty.slice(start, start + perPage.value)
 })
 const pageRange  = computed(() => {
   const pages = []

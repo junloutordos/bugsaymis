@@ -28,7 +28,7 @@ const props = defineProps({
 
 // ── Filters + pagination ─────────────────────────────────────────────────────
 
-const PER_PAGE      = 15
+const PER_PAGE = ref(15)
 const search         = ref('')
 const typeFilter     = ref('all')    // 'all' | 'in_house' | 'training_workshop_seminar'
 const statusFilter   = ref('all')    // 'all' | 'upcoming' | 'ongoing' | 'completed'
@@ -44,10 +44,10 @@ const filtered = computed(() => {
   })
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
 const displayed  = computed(() => {
-  const start = (currentPage.value - 1) * PER_PAGE
-  return filtered.value.slice(start, start + PER_PAGE)
+  const start = (currentPage.value - 1) * PER_PAGE.value
+  return filtered.value.slice(start, start + PER_PAGE.value)
 })
 
 function setPage(n) { currentPage.value = Math.max(1, Math.min(n, totalPages.value)) }
@@ -257,7 +257,7 @@ const maxTrendCount = computed(() => Math.max(1, ...props.trend.map(t => t.count
             :total="filtered.length"
             @prev="setPage(currentPage - 1)"
             @next="setPage(currentPage + 1)"
-            @page="setPage($event)" :per-page="PER_PAGE"
+            @page="setPage($event)" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; setPage(1)"
           />
         </template>
       </AppTable>

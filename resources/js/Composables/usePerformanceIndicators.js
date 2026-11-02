@@ -13,7 +13,7 @@ export function usePerformanceIndicators(props) {
 
   const searchQuery = ref("")
   const currentPage = ref(1)
-  const perPage = 10
+  const perPage = ref(10)
 
   // ✅ Form holds full division objects
   const form = ref({
@@ -31,12 +31,12 @@ export function usePerformanceIndicators(props) {
     const results = indicatorsList.value.filter((i) =>
       i?.description?.toLowerCase().includes(searchQuery.value.toLowerCase())
     )
-    const start = (currentPage.value - 1) * perPage
-    return results.slice(start, start + perPage)
+    const start = (currentPage.value - 1) * perPage.value
+    return results.slice(start, start + perPage.value)
   })
 
   const totalPages = computed(() =>
-    Math.ceil(indicatorsList.value.length / perPage)
+    Math.ceil(indicatorsList.value.length / perPage.value)
   )
 
   // ✅ Open modal & populate form
@@ -147,6 +147,7 @@ export function usePerformanceIndicators(props) {
     selectedIndicator,
     searchQuery,
     currentPage,
+    perPage,
     totalPages,
     filteredIndicators,
     openModal,

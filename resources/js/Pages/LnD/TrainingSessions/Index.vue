@@ -280,7 +280,7 @@ const markComplete = async (s) => {
         </template>
 
         <template #footer>
-          <PaginationControl :links="sessions.links" :current-page="sessions.current_page" :total-pages="sessions.last_page" :total="sessions.total" :per-page="sessions.per_page" :from="sessions.from" :to="sessions.to" />
+          <PaginationControl :links="sessions.links" :current-page="sessions.current_page" :total-pages="sessions.last_page" :total="sessions.total" :per-page="sessions.per_page" :from="sessions.from" :to="sessions.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

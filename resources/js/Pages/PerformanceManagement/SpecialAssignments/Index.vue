@@ -35,17 +35,17 @@ const { isSubmitting, submit } = useSubmit()
 // --- List ---
 const searchQuery = ref("")
 const currentPage = ref(1)
-const perPage = 10
+const perPage = ref(10)
 
 const filtered = computed(() => {
   const q = searchQuery.value.toLowerCase()
   return props.assignments.filter(a => a.name?.toLowerCase().includes(q))
 })
 const paginated = computed(() => {
-  const start = (currentPage.value - 1) * perPage
-  return filtered.value.slice(start, start + perPage)
+  const start = (currentPage.value - 1) * perPage.value
+  return filtered.value.slice(start, start + perPage.value)
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage.value)))
 
 // --- Modal ---
 const showModal = ref(false)
@@ -193,7 +193,7 @@ const deleteAssignment = async (assignment) => {
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event" :per-page="perPage" :total="filtered.length"
+            @page="currentPage = $event" :per-page="perPage" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
           />
         </template>
       </AppTable>

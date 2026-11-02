@@ -24,7 +24,7 @@ class PayrollRunController extends Controller
             ->orderByDesc('year')
             ->orderByDesc('month')
             ->orderBy('period')
-            ->paginate(20);
+            ->paginate(\App\Support\PerPage::resolve(20));
 
         return Inertia::render('Payroll/Index', [
             'runs' => $runs,
@@ -95,7 +95,7 @@ class PayrollRunController extends Controller
         $records = PayrollRecord::where('payroll_run_id', $payrollRun->id)
             ->with(['user', 'allowances.allowanceType', 'deductions.allowanceType'])
             ->orderBy('user_id')
-            ->paginate(30);
+            ->paginate(\App\Support\PerPage::resolve(30));
 
         return Inertia::render('Payroll/Show', [
             'run'     => $payrollRun->load('preparedBy', 'approvedBy'),

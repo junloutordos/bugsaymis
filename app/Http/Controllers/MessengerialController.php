@@ -57,7 +57,7 @@ class MessengerialController extends Controller
         }
 
         $requests = $query->latest()
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString()
             ->through(function ($r) use ($canViewAll, $user) {
                 // Flag missing files so the UI can show re-upload button
@@ -386,7 +386,7 @@ class MessengerialController extends Controller
         }
 
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $query = MessengerialRequest::where('status', 'Pending Division Chief Approval');
         if ($user->hasRole('DivisionChief') || $user->hasRole('OCD')) {

@@ -53,7 +53,7 @@ class DisciplineCaseController extends Controller
                 ->where('case_no', 'like', "%{$search}%")
                 ->orWhere('nature_of_offense', 'like', "%{$search}%")))
             ->latest()
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         // Batch-resolve respondent names (avoid N+1 on the legacy students table)

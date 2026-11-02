@@ -819,7 +819,7 @@ class GatePassController extends Controller
     public function ocdApproval(Request $request)
     {
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $query = GatePass::query()
             ->join('users', 'users.badge_id', '=', 'gatepass.badgeNumber')

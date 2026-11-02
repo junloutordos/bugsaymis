@@ -59,7 +59,7 @@ class RhClinicReferralController extends Controller
             ->with('referredToUser:id,name')
             ->when(in_array($filters['status'], RhClinicReferral::STATUSES, true), fn ($q) => $q->where('status', $filters['status']))
             ->orderByDesc('referred_at')->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate(\App\Support\PerPage::resolve(self::PER_PAGE))
             ->withQueryString()
             ->through(fn (RhClinicReferral $r) => $this->row($r));
 

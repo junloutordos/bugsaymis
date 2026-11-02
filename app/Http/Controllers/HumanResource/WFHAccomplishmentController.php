@@ -21,7 +21,7 @@ class WFHAccomplishmentController extends Controller
         $accomplishments = WFHAccomplishment::with('attendance:id,date,time_in,time_out')
             ->where('user_id', $user->id)
             ->orderByDesc('created_at')
-            ->paginate(20);
+            ->paginate(\App\Support\PerPage::resolve(20));
 
         return response()->json($accomplishments);
     }

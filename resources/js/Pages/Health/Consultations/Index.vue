@@ -631,7 +631,7 @@ const isStaff = roleNames.length > 0 && roleNames.every(r => r === 'Staff');
         </template>
 
         <template #footer>
-          <PaginationControl :current-page="currentPage" :total-pages="lastPage" :total="pager?.total ?? null" :per-page="pager?.per_page ?? null" :from="pager?.from ?? null" :to="pager?.to ?? null" @page="goToPage" />
+          <PaginationControl :current-page="currentPage" :total-pages="lastPage" :total="pager?.total ?? null" :per-page="pager?.per_page ?? null" :from="pager?.from ?? null" :to="pager?.to ?? null" @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

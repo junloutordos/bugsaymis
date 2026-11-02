@@ -240,7 +240,7 @@ function toggleName(r) {
 
           <div class="border-t border-slate-100 px-4 py-3">
             <PaginationControl :links="referrals.links" :current-page="referrals.current_page"
-                               :total-pages="referrals.last_page" :total="referrals.total" @page="goPage" :per-page="referrals.per_page" :from="referrals.from" :to="referrals.to" />
+                               :total-pages="referrals.last_page" :total="referrals.total" @page="goPage" :per-page="referrals.per_page" :from="referrals.from" :to="referrals.to" :page-sizes="[10, 15, 25, 50, 100]" />
           </div>
         </div>
 

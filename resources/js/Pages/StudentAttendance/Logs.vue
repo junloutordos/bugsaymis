@@ -144,7 +144,7 @@ function typeBadgeColor(type) {
             :total-pages="logs.last_page"
             :total="logs.total"
             @prev="goTo(logs.prev_page_url)"
-            @next="goTo(logs.next_page_url)"
+            @next="goTo(logs.next_page_url)" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

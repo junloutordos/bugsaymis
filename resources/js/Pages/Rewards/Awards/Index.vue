@@ -44,7 +44,7 @@
         </template>
 
         <template #footer>
-          <PaginationControl :links="rewards.links" :total="rewards.total" :per-page="rewards.per_page" :from="rewards.from" :to="rewards.to" />
+          <PaginationControl :links="rewards.links" :total="rewards.total" :per-page="rewards.per_page" :from="rewards.from" :to="rewards.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
     </div>

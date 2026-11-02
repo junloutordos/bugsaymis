@@ -197,6 +197,7 @@ export default function useEmployeeIPCR(initialIPCRs = [], workPlans = []) {
     form,
     searchQuery,
     currentPage,
+    perPage,
     totalPages,
     filteredIPCRs,
     planSearch,

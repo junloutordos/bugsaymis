@@ -8,6 +8,7 @@ import SearchInput from '@/Components/SearchInput.vue'
 
 const rows = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
+const perSel = ref(null)
 const loading = ref(true)
 const q = ref('')
 const action = ref('')
@@ -30,9 +31,9 @@ const tones = {
 async function load(page = 1) {
   loading.value = true
   try {
-    const { data } = await axios.get('/admin/rbac/audit', { params: { page, q: q.value || undefined, action: action.value || undefined } })
+    const { data } = await axios.get('/admin/rbac/audit', { params: { page, per_page: perSel.value || undefined, q: q.value || undefined, action: action.value || undefined } })
     rows.value = data.data
-    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
+    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total, per_page: data.per_page, from: data.from, to: data.to }
   } finally { loading.value = false }
 }
 
@@ -99,7 +100,7 @@ onMounted(() => load())
       </ol>
       <EmptyState v-else title="No access changes recorded yet" subtitle="Role and permission changes made from this page appear here." :icon="ClockIcon" />
       <div class="border-t border-slate-100 px-5 py-3">
-        <PaginationControl :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
+        <PaginationControl :total="meta.total" :per-page="meta.per_page" :from="meta.from" :to="meta.to" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perSel = $event; load(1)" :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
       </div>
     </div>
   </div>

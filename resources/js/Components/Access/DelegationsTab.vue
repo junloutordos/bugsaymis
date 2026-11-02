@@ -18,6 +18,7 @@ const emit = defineEmits(['changed'])
 
 const rows = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
+const perSel = ref(null)
 const loading = ref(true)
 const status = ref('current')
 const q = ref('')
@@ -37,9 +38,9 @@ const PHASE = {
 async function load(page = 1) {
   loading.value = true
   try {
-    const { data } = await axios.get('/admin/rbac/delegations', { params: { page, status: status.value, q: q.value || undefined } })
+    const { data } = await axios.get('/admin/rbac/delegations', { params: { page, per_page: perSel.value || undefined, status: status.value, q: q.value || undefined } })
     rows.value = data.data
-    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
+    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total, per_page: data.per_page, from: data.from, to: data.to }
   } finally { loading.value = false }
 }
 watch(status, () => load(1))
@@ -171,7 +172,7 @@ async function endIt(d) {
       <EmptyState v-else :icon="UsersIcon" title="No delegations" :subtitle="status === 'current' ? 'Nobody is covering anyone right now.' : 'Nothing to show here yet.'" />
     </div>
 
-    <PaginationControl :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
+    <PaginationControl :total="meta.total" :per-page="meta.per_page" :from="meta.from" :to="meta.to" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perSel = $event; load(1)" :current-page="meta.current_page" :total-pages="meta.last_page" @prev="load(meta.current_page - 1)" @next="load(meta.current_page + 1)" @page="load($event)" />
 
     <SlideOver :show="open" title="New delegation" subtitle="Let one person cover another's work for a while" width="max-w-xl" @close="open = false">
       <form id="delegation-form" class="space-y-5" @submit.prevent="canSave && save()">

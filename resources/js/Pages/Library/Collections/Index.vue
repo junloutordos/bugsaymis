@@ -131,7 +131,7 @@
             :current-page="collections.current_page"
             :total-pages="collections.last_page"
             @prev="goTo(collections.prev_page_url)"
-            @next="goTo(collections.next_page_url)"
+            @next="goTo(collections.next_page_url)" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

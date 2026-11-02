@@ -494,7 +494,7 @@ const profilePic = (student) => {
         </template>
 
         <template #footer>
-          <PaginationControl :current-page="currentPage" :total-pages="lastPage" :total="students_total" :from="from" :to="to" @page="goToPage" />
+          <PaginationControl :current-page="currentPage" :total-pages="lastPage" :total="students_total" :from="from" :to="to" @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

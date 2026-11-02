@@ -140,7 +140,7 @@
           </template>
 
           <template #footer>
-            <PaginationControl :current-page="page" :total-pages="totalPages" @prev="prev" @next="next" @page="page = $event" :per-page="perPage" :total="filtered.length" />
+            <PaginationControl :current-page="page" :total-pages="totalPages" @prev="prev" @next="next" @page="page = $event" :per-page="perPage" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; page = 1" />
           </template>
         </AppTable>
       </div>
@@ -416,7 +416,7 @@ _faculty.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 const facultyUsers = ref(_faculty)
 const q = ref('')
 const page = ref(1)
-const perPage = 10
+const perPage = ref(10)
 
 const pageProps = usePage().props
 const roleName = pageProps.auth?.user?.role?.name || ''
@@ -886,10 +886,10 @@ const filtered = computed(() => {
   })
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage.value)))
 const paged = computed(() => {
-  const start = (page.value - 1) * perPage
-  return filtered.value.slice(start, start + perPage)
+  const start = (page.value - 1) * perPage.value
+  return filtered.value.slice(start, start + perPage.value)
 })
 
 watch(q, () => { page.value = 1 })

@@ -102,7 +102,7 @@
             :current-page="borrowings.current_page"
             :total-pages="borrowings.last_page"
             @prev="goTo(borrowings.prev_page_url)"
-            @next="goTo(borrowings.next_page_url)"
+            @next="goTo(borrowings.next_page_url)" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

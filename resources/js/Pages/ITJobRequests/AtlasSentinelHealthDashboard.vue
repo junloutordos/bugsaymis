@@ -26,7 +26,7 @@ const props = defineProps({
   latestAgentVersion: { type: String, default: null },
 })
 
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
 const sortKey = ref('risk_score')
 const sortDir = ref('desc')
@@ -73,10 +73,10 @@ const sorted = computed(() => {
   })
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(sorted.value.length / PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(sorted.value.length / PER_PAGE.value)))
 const displayed = computed(() => {
-  const start = (currentPage.value - 1) * PER_PAGE
-  return sorted.value.slice(start, start + PER_PAGE)
+  const start = (currentPage.value - 1) * PER_PAGE.value
+  return sorted.value.slice(start, start + PER_PAGE.value)
 })
 
 const riskTierClasses = {
@@ -387,7 +387,7 @@ function offlineAfterFailedUpdate(device) {
           :total-pages="totalPages"
           @prev="currentPage--"
           @next="currentPage++"
-          @page="currentPage = $event" :per-page="PER_PAGE" :total="sorted.length"
+          @page="currentPage = $event" :per-page="PER_PAGE" :total="sorted.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1"
         />
       </div>
 

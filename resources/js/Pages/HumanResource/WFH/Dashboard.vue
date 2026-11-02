@@ -288,7 +288,7 @@
 
         <!-- Pagination -->
         <PaginationControl
-          v-if="historyMeta"
+          v-if="historyMeta" :per-page="historyMeta.per_page" :total="historyMeta.total" :from="historyMeta.from" :to="historyMeta.to" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perSel = $event; loadHistory(1)"
           :current-page="historyMeta.current_page"
           :total-pages="historyMeta.last_page"
           @prev="loadHistory(historyMeta.current_page - 1)"
@@ -435,6 +435,7 @@ const historyMonth           = ref(currentMonth)
 const historyLoading         = ref(false)
 const historyRecords         = ref([])
 const historyMeta            = ref(null)
+const perSel = ref(null)
 const expandedHistoryId      = ref(null)
 // Per-record accomplishment overrides (after add/edit/delete)
 const historyAccomplishments = ref({}) // { [recordId]: Accomplishment[] }
@@ -666,10 +667,10 @@ async function loadHistory(page = 1) {
   historyLoading.value = true
   try {
     const { data } = await axios.get(route('hr.wfh.attendance.index'), {
-      params: { month: historyMonth.value, page },
+      params: { month: historyMonth.value, page, per_page: perSel.value || undefined },
     })
     historyRecords.value = data.data
-    historyMeta.value    = data.meta ?? { current_page: data.current_page, last_page: data.last_page }
+    historyMeta.value    = data.meta ?? { current_page: data.current_page, last_page: data.last_page, total: data.total, per_page: data.per_page, from: data.from, to: data.to }
     // Reset per-record accomplishments cache when month changes
     historyAccomplishments.value = {}
     expandedHistoryId.value = null

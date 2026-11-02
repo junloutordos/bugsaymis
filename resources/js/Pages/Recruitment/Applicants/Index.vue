@@ -251,7 +251,7 @@ const deleteApplicant = async (applicant) => {
             :total="applicants.total"
             @prev="goToPage(applicants.current_page - 1)"
             @next="goToPage(applicants.current_page + 1)"
-            @page="goToPage"
+            @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

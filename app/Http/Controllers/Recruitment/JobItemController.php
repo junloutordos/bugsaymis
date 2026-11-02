@@ -45,7 +45,7 @@ class JobItemController extends Controller
             $query->where('status', $status);
         }
 
-        $items = $query->paginate(20)->withQueryString();
+        $items = $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         // Build salary grade lookup: grade => [step => rate] for JS auto-fill
         $salaryTable = SalaryGrade::where('is_current', true)

@@ -153,7 +153,7 @@ function capitalize(v) { if (!v) return ''; return v.charAt(0).toUpperCase() + v
         </template>
 
         <template #footer>
-          <PaginationControl :current-page="schedules.current_page" :total-pages="schedules.last_page" :total="schedules.total" :per-page="schedules.per_page" :from="schedules.from" :to="schedules.to" @page="goToPage" />
+          <PaginationControl :current-page="schedules.current_page" :total-pages="schedules.last_page" :total="schedules.total" :per-page="schedules.per_page" :from="schedules.from" :to="schedules.to" @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

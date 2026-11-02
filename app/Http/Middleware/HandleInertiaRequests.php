@@ -59,6 +59,8 @@ class HandleInertiaRequests extends Middleware
         $userRoles = $authUser ? $authUser->roles : collect();
 
         return array_merge(parent::share($request), [
+            // Rows per page the controller just used (null when the page isn't server-paginated)
+            'perPage' => fn () => \App\Support\PerPage::last(),
             'auth' => [
                 'user' => $authUser
                     ? [

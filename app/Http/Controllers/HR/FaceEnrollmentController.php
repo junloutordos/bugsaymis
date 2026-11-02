@@ -66,7 +66,7 @@ class FaceEnrollmentController extends Controller
             $query->where('status', $request->query('status'));
         }
 
-        $paginated = $query->paginate(30);
+        $paginated = $query->paginate(\App\Support\PerPage::resolve(30));
         $paginated->getCollection()->transform(fn ($e) => $this->withPhotoUrl($e));
 
         return response()->json($paginated);

@@ -177,7 +177,7 @@ function studentList(contact) {
             :total-pages="contacts.last_page"
             :total="contacts.total"
             @prev="goTo(contacts.prev_page_url)"
-            @next="goTo(contacts.next_page_url)"
+            @next="goTo(contacts.next_page_url)" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

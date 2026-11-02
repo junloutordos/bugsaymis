@@ -11,10 +11,10 @@ const props = defineProps({
   rows: { type: Array, required: true },
 })
 
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
-const totalPages = computed(() => Math.max(1, Math.ceil(props.rows.length / PER_PAGE)))
-const displayed = computed(() => props.rows.slice((currentPage.value - 1) * PER_PAGE, currentPage.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(props.rows.length / PER_PAGE.value)))
+const displayed = computed(() => props.rows.slice((currentPage.value - 1) * PER_PAGE.value, currentPage.value * PER_PAGE.value))
 
 watch(() => props.rows, () => { currentPage.value = 1 })
 
@@ -37,7 +37,7 @@ const isNumeric = (col) => (col.align ? col.align === 'right' : NUMERIC_FORMATS.
     <template #footer>
       <div class="flex items-center justify-between px-4 py-3">
         <span class="text-xs text-slate-500">{{ rows.length.toLocaleString('en-PH') }} record{{ rows.length === 1 ? '' : 's' }}</span>
-        <PaginationControl :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" :per-page="PER_PAGE" :total="rows.length" />
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" :per-page="PER_PAGE" :total="rows.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1" />
       </div>
     </template>
   </AppTable>

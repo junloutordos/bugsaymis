@@ -43,7 +43,7 @@ class DelegationController extends Controller
                 ->orWhereHas('delegate', fn ($u) => $u->where('name', 'like', "%{$search}%")));
         }
 
-        $page = $query->paginate(min((int) $request->query('per_page', 20), 100));
+        $page = $query->paginate(\App\Support\PerPage::resolve(20));
         $page->getCollection()->transform(fn (AccessDelegation $d) => $this->present($d));
 
         return response()->json($page);

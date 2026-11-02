@@ -17,7 +17,7 @@ class PhysicianScheduleController extends Controller
             $query->where('schedule_date', 'like', "%{$q}%")->orWhere('time_start', 'like', "%{$q}%")->orWhere('time_end', 'like', "%{$q}%");
         }
 
-        $schedules = $query->orderBy('schedule_date')->orderBy('time_start')->paginate(10)->appends($request->all());
+        $schedules = $query->orderBy('schedule_date')->orderBy('time_start')->paginate(\App\Support\PerPage::resolve(10))->appends($request->all());
 
         return Inertia::render('Health/Schedule/Index', [
             'schedules' => $schedules,

@@ -475,7 +475,7 @@ const regenerateArtCard = (item) => {
             :total="items.total"
             @prev="goToPage(items.current_page - 1)"
             @next="goToPage(items.current_page + 1)"
-            @page="goToPage"
+            @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

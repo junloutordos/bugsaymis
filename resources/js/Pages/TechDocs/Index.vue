@@ -42,7 +42,7 @@ const search = ref('')
 const routeSearch  = ref('')
 const routeMethod  = ref('')
 const routePage    = ref(1)
-const ROUTE_PER    = 20
+const ROUTE_PER = ref(20)
 
 const filteredRoutes = computed(() => {
   const q = routeSearch.value.toLowerCase()
@@ -55,10 +55,10 @@ const filteredRoutes = computed(() => {
         || r.controller.toLowerCase().includes(q)
   })
 })
-const routeTotalPages = computed(() => Math.max(1, Math.ceil(filteredRoutes.value.length / ROUTE_PER)))
+const routeTotalPages = computed(() => Math.max(1, Math.ceil(filteredRoutes.value.length / ROUTE_PER.value)))
 const pagedRoutes     = computed(() => {
-  const s = (routePage.value - 1) * ROUTE_PER
-  return filteredRoutes.value.slice(s, s + ROUTE_PER)
+  const s = (routePage.value - 1) * ROUTE_PER.value
+  return filteredRoutes.value.slice(s, s + ROUTE_PER.value)
 })
 watch([routeSearch, routeMethod], () => { routePage.value = 1 })
 
@@ -637,7 +637,7 @@ function fmtType(t) {
                 :total="filteredRoutes.length"
                 @prev="routePage--"
                 @next="routePage++"
-                @page="routePage = $event"
+                @page="routePage = $event" :per-page="ROUTE_PER" :page-sizes="[10, 15, 25, 50, 100]" @per-page="ROUTE_PER = $event; routePage = 1"
               />
             </template>
           </AppTable>

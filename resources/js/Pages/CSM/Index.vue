@@ -182,7 +182,7 @@ const moduleOptions = Object.entries(props.moduleLabels).map(([value, label]) =>
             :links="responses.links"
             :current-page="responses.current_page"
             :total-pages="responses.last_page"
-            :total="responses.total" :per-page="responses.per_page" :from="responses.from" :to="responses.to"
+            :total="responses.total" :per-page="responses.per_page" :from="responses.from" :to="responses.to" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

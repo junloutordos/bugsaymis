@@ -186,7 +186,7 @@
             :links="logs.links"
             :current-page="logs.current_page"
             :total-pages="logs.last_page"
-            :total="logs.total" :per-page="logs.per_page" :from="logs.from" :to="logs.to" />
+            :total="logs.total" :per-page="logs.per_page" :from="logs.from" :to="logs.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

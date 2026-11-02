@@ -166,7 +166,7 @@ const fmtDt = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month:'short'
               :total="total"
               @prev="goToPage(curPage - 1)"
               @next="goToPage(curPage + 1)"
-              @page="goToPage"
+              @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]"
             />
           </template>
         </AppTable>

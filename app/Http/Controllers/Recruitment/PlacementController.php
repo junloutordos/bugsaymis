@@ -32,7 +32,7 @@ class PlacementController extends Controller
             $query->where('status', $status);
         }
 
-        $placements = $query->paginate(20)->withQueryString();
+        $placements = $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         return Inertia::render('Recruitment/Placements/Index', [
             'placements' => $placements,

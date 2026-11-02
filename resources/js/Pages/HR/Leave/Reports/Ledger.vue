@@ -435,7 +435,7 @@ const totalTx = computed(() => props.transactions?.total ?? 0)
                 :total="employees?.total ?? 0"
                 @prev="goToPage((employees?.current_page ?? 1) - 1)"
                 @next="goToPage((employees?.current_page ?? 1) + 1)"
-                @page="goToPage"
+                @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]"
               />
             </template>
           </AppTable>

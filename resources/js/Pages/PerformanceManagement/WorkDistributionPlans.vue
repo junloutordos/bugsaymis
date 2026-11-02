@@ -33,7 +33,7 @@ const props = defineProps({
 const {
   plansList,
   showModal, modalMode, selectedPlan,
-  searchQuery, currentPage, totalPages, filteredPlans,
+  searchQuery, currentPage, perPage, totalPages, filteredPlans,
   applyFilters, clearFilters,
   form, tagSearch,
   openModal, closeModal,
@@ -164,7 +164,7 @@ const modalTitle = computed(() => {
         </template>
 
         <template #footer>
-          <PaginationControl
+          <PaginationControl :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
             :current-page="currentPage"
             :total-pages="totalPages"
             @prev="currentPage--"

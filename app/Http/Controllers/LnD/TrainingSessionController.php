@@ -45,7 +45,7 @@ class TrainingSessionController extends Controller
 
         $sessions = $query->orderByDesc('session_date')
             ->orderByDesc('id')
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         $programs = LearningProgram::active()

@@ -243,7 +243,7 @@
         </template>
 
         <template #footer>
-          <PaginationControl
+          <PaginationControl :total="meta.total" :per-page="meta.per_page" :from="meta.from" :to="meta.to" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perSel = $event; load(1)"
             :current-page="meta.current_page"
             :total-pages="meta.last_page"
             @prev="changePage(meta.current_page - 1)"
@@ -280,6 +280,7 @@ const expanded    = ref(null)
 const filterMonth = ref(currentMonth())
 const searchQuery = ref('')
 const meta        = ref({ current_page: 1, last_page: 1 })
+const perSel = ref(null)
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 const summary = computed(() => ({
@@ -309,10 +310,11 @@ async function load(page = 1) {
         month:  filterMonth.value || undefined,
         search: searchQuery.value.trim() || undefined,
         page,
+        per_page: perSel.value || undefined,
       },
     })
     rows.value     = data.data ?? []
-    meta.value     = { current_page: data.current_page, last_page: data.last_page }
+    meta.value     = { current_page: data.current_page, last_page: data.last_page, total: data.total, per_page: data.per_page, from: data.from, to: data.to }
     expanded.value = null
   } catch (err) {
     if (err.response?.status === 403) {

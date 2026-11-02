@@ -41,7 +41,7 @@ class SalnReviewController extends Controller
         }
 
         return Inertia::render('SALN/Review/Index', [
-            'records' => $query->paginate(20)->withQueryString()->through(fn ($r) => [
+            'records' => $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString()->through(fn ($r) => [
                 'id'           => $r->id,
                 'year'         => $r->year,
                 'as_of_date'   => $r->as_of_date?->toDateString(),

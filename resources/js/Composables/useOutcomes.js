@@ -10,7 +10,7 @@ export function useOutcomes(props) {
 
   const searchQuery = ref("");
   const currentPage = ref(1);
-  const perPage = 10;
+  const perPage = ref(10);
 
   const form = ref({
     id: null,
@@ -32,11 +32,11 @@ export function useOutcomes(props) {
     const results = outcomesList.value.filter((o) =>
       o?.outcome?.toLowerCase().includes(searchQuery.value.toLowerCase())
     );
-    const start = (currentPage.value - 1) * perPage;
-    return results.slice(start, start + perPage);
+    const start = (currentPage.value - 1) * perPage.value;
+    return results.slice(start, start + perPage.value);
   });
 
-  const totalPages = computed(() => Math.ceil(outcomesList.value.length / perPage));
+  const totalPages = computed(() => Math.ceil(outcomesList.value.length / perPage.value));
 
   const openModal = (mode, outcome = null, parent = null) => {
   modalMode.value = mode;
@@ -148,6 +148,7 @@ export function useOutcomes(props) {
     selectedOutcome,
     searchQuery,
     currentPage,
+    perPage,
     totalPages,
     filteredOutcomes,
     form,

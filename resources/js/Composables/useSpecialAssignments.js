@@ -11,7 +11,7 @@ export function useSpecialAssignments(props) {
   const searchQuery = ref("")
   const appliedSearchQuery = ref("")
   const currentPage = ref(1)
-  const perPage = 10
+  const perPage = ref(10)
 
   const emptyForm = () => ({
     id: null,
@@ -29,14 +29,14 @@ export function useSpecialAssignments(props) {
     const results = assignmentsList.value.filter((a) =>
       a?.name?.toLowerCase().includes(q)
     )
-    const start = (currentPage.value - 1) * perPage
-    return results.slice(start, start + perPage)
+    const start = (currentPage.value - 1) * perPage.value
+    return results.slice(start, start + perPage.value)
   })
 
   const totalPages = computed(() =>
     Math.max(1, Math.ceil(assignmentsList.value.filter((a) =>
       a?.name?.toLowerCase().includes(appliedSearchQuery.value.toLowerCase())
-    ).length / perPage))
+    ).length / perPage.value))
   )
 
   const applyFilters = () => {
@@ -135,7 +135,7 @@ export function useSpecialAssignments(props) {
 
   return {
     assignmentsList, form, showModal, modalMode, selectedAssignment,
-    searchQuery, currentPage, totalPages, filteredAssignments,
+    searchQuery, currentPage, perPage, totalPages, filteredAssignments,
     applyFilters, clearFilters,
     openModal, closeModal, toggleMember, submitAssignment, deleteAssignment,
   }

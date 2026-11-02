@@ -225,7 +225,7 @@ class AccessControlController extends Controller
             });
         }
 
-        $page = $query->paginate(min((int) $request->query('per_page', 25), 100));
+        $page = $query->paginate(\App\Support\PerPage::resolve(25));
 
         $page->getCollection()->transform(fn (AuditLog $log) => [
             'id'         => $log->id,

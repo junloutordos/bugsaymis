@@ -190,7 +190,7 @@ class OnlineTimePunchController extends Controller
             $query->whereYear('work_date', $year)->whereMonth('work_date', $mon);
         }
 
-        return response()->json($query->paginate(30));
+        return response()->json($query->paginate(\App\Support\PerPage::resolve(30)));
     }
 
     // ─── Inertia: Monitoring Page ─────────────────────────────────────────────
@@ -233,7 +233,7 @@ class OnlineTimePunchController extends Controller
             $query->whereHas('user', fn ($q) => $q->where('name', 'like', '%' . $request->query('search') . '%'));
         }
 
-        return response()->json($query->paginate(30));
+        return response()->json($query->paginate(\App\Support\PerPage::resolve(30)));
     }
 
     // ─── Image Proxy ──────────────────────────────────────────────────────────

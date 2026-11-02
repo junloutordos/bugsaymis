@@ -45,13 +45,13 @@ const filtered = computed(() => {
 });
 
 // ---------- Pagination ----------
-const perPage    = 10;
+const perPage = ref(10);
 const currentPage = ref(1);
-const totalPages  = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)));
+const totalPages  = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage.value)));
 
 const paginated = computed(() => {
-  const start = (currentPage.value - 1) * perPage;
-  return filtered.value.slice(start, start + perPage);
+  const start = (currentPage.value - 1) * perPage.value;
+  return filtered.value.slice(start, start + perPage.value);
 });
 
 const goToPage = (p) => {
@@ -204,7 +204,7 @@ const formatDate = (val) => {
             :total-pages="totalPages"
             @prev="goToPage(currentPage - 1)"
             @next="goToPage(currentPage + 1)"
-            @page="goToPage" :per-page="perPage" :total="filtered.length"
+            @page="goToPage" :per-page="perPage" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
           />
         </template>
       </AppTable>

@@ -314,7 +314,7 @@ const deleteNeed = async (n) => {
         </template>
 
         <template #footer>
-          <PaginationControl :links="needs.links" :total="needs.total" :per-page="needs.per_page" :from="needs.from" :to="needs.to" />
+          <PaginationControl :links="needs.links" :total="needs.total" :per-page="needs.per_page" :from="needs.from" :to="needs.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

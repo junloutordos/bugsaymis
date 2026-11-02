@@ -31,7 +31,7 @@ class ScheduleController extends Controller
             });
         }
 
-        $schedules = $query->orderBy('id', 'desc')->paginate(10)->withQueryString();
+        $schedules = $query->orderBy('id', 'desc')->paginate(\App\Support\PerPage::resolve(10))->withQueryString();
 
         return Inertia::render('HumanResource/Schedule/Index', [
             'schedules' => $schedules,

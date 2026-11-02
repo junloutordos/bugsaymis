@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 
 const props = defineProps({ period: Object })
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 
 const loading = ref(true)
 const data = ref({ overview: { counts: {}, by_grade: [], by_day: [] }, matrix: [], pending: [], empty_assignments: [] })
@@ -35,8 +35,8 @@ const matrix = computed(() => data.value.matrix.filter((r) =>
   (!search.value || `${r.teacher} ${r.subject} ${r.section ?? ''}`.toLowerCase().includes(search.value.toLowerCase()))))
 
 const list = computed(() => (view.value === 'pending' ? pending.value : matrix.value))
-const totalPages = computed(() => Math.max(1, Math.ceil(list.value.length / PER_PAGE)))
-const displayed = computed(() => list.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(list.value.length / PER_PAGE.value)))
+const displayed = computed(() => list.value.slice((page.value - 1) * PER_PAGE.value, page.value * PER_PAGE.value))
 watch([view, search, grade], () => { page.value = 1 })
 
 const grades = computed(() => data.value.overview.by_grade.map((g) => g.grade_level))
@@ -139,7 +139,7 @@ async function confirmExcuse() {
       <p v-if="!loading && !list.length" class="p-6 text-center text-sm text-slate-500">Nothing to show.</p>
     </div>
 
-    <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="list.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" />
+    <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="list.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1" />
 
     <div v-if="excusing" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="excusing = null">
       <form class="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl" @submit.prevent="confirmExcuse">

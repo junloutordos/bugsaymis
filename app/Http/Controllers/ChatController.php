@@ -187,7 +187,7 @@ class ChatController extends Controller
             'You are not a participant of this conversation.'
         );
 
-        $perPage = min((int) $request->input('per_page', 30), 100);
+        $perPage = \App\Support\PerPage::resolve(30, 100);
 
         // Load participants for seen_by_count computation
         $conversation->loadMissing('participants');

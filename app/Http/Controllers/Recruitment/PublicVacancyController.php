@@ -53,7 +53,7 @@ class PublicVacancyController extends Controller
             $query->whereHas('jobItem', fn ($q) => $q->where('position_title', 'like', "%{$search}%"));
         }
 
-        $vacancies = $query->orderByDesc('posting_date')->orderByDesc('id')->paginate(12)->withQueryString();
+        $vacancies = $query->orderByDesc('posting_date')->orderByDesc('id')->paginate(\App\Support\PerPage::resolve(12))->withQueryString();
         $types     = RecruitmentType::orderBy('name')->get(['id', 'name']);
 
         return Inertia::render('Recruitment/Public/Vacancies', [

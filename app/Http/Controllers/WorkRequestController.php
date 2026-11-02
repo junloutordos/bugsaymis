@@ -52,7 +52,7 @@ class WorkRequestController extends Controller
 
         $user = Auth::user();
         $search = trim($request->input('search', ''));
-        $perPage = min(max((int) $request->input('per_page', 15), 10), 100);
+        $perPage = \App\Support\PerPage::resolve(15, 100);
         $query = WorkRequest::with([
             'division',
             'office',

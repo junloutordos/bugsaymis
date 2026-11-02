@@ -38,7 +38,7 @@ class FacilityRequestController extends Controller
         $canViewAll = \App\Support\Rbac\RequestAccess::canViewAll($user, 'facility');
         $scope      = $canViewAll && $request->input('scope') !== 'mine' ? 'all' : 'mine';
         $search = trim($request->input('search', ''));
-        $perPage = min(max((int) $request->input('per_page', 15), 10), 100);
+        $perPage = \App\Support\PerPage::resolve(15, 100);
 
         $requestsQuery = FacilityRequest::latest();
 
@@ -1015,7 +1015,7 @@ class FacilityRequestController extends Controller
         }
 
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         // Get division IDs where this user is chief
         $divisionIds = Division::where('division_chief_id', $user->id)->pluck('id');
@@ -1050,7 +1050,7 @@ class FacilityRequestController extends Controller
         if (! $isFAD) abort(403);
 
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = FacilityRequest::with('requester:id,name')
             ->where('status', 'Pending FAD Approval')
@@ -1124,7 +1124,7 @@ class FacilityRequestController extends Controller
     public function ocdApproval(Request $request)
     {
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = FacilityRequest::with('requester:id,name')
             ->where('status', 'Approved')

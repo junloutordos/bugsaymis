@@ -19,7 +19,7 @@ const props = defineProps({ disposals: Array, bsrs: Array, propertyItems: Array,
 
 const tab = ref('bsr')
 const search = ref('')
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
 
 const showBsrModal = ref(false)
@@ -43,11 +43,11 @@ const filteredDisposals = computed(() => {
   const q = search.value.toLowerCase()
   return props.disposals.filter(d => d.disposal_number.toLowerCase().includes(q))
 })
-const displayedBsrs = computed(() => filteredBsrs.value.slice((currentPage.value-1)*PER_PAGE, currentPage.value*PER_PAGE))
-const displayedDisposals = computed(() => filteredDisposals.value.slice((currentPage.value-1)*PER_PAGE, currentPage.value*PER_PAGE))
+const displayedBsrs = computed(() => filteredBsrs.value.slice((currentPage.value-1)*PER_PAGE.value, currentPage.value*PER_PAGE.value))
+const displayedDisposals = computed(() => filteredDisposals.value.slice((currentPage.value-1)*PER_PAGE.value, currentPage.value*PER_PAGE.value))
 const totalPages = computed(() => {
   const list = tab.value==='bsr' ? filteredBsrs.value : filteredDisposals.value
-  return Math.max(1, Math.ceil(list.length / PER_PAGE))
+  return Math.max(1, Math.ceil(list.length / PER_PAGE.value))
 })
 
 function bsrStatusColor(status) {
@@ -200,7 +200,7 @@ async function completeDisposal(id) {
               :total-pages="totalPages"
               @prev="currentPage--"
               @next="currentPage++"
-              @page="currentPage = $event" :per-page="PER_PAGE" :total="list.length"
+              @page="currentPage = $event" :per-page="PER_PAGE" :total="list.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1"
             />
           </template>
         </AppTable>
@@ -278,7 +278,7 @@ async function completeDisposal(id) {
               :total-pages="totalPages"
               @prev="currentPage--"
               @next="currentPage++"
-              @page="currentPage = $event" :per-page="PER_PAGE" :total="list.length"
+              @page="currentPage = $event" :per-page="PER_PAGE" :total="list.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1"
             />
           </template>
         </AppTable>

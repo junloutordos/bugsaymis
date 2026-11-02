@@ -74,7 +74,7 @@ class LeaveCreditReportController extends Controller
             ];
         }
 
-        $rows = $query->paginate(50)->withQueryString();
+        $rows = $query->paginate(\App\Support\PerPage::resolve(50))->withQueryString();
 
         return Inertia::render('HR/Leave/Reports/Accrual', [
             'rows'         => $rows,
@@ -120,7 +120,7 @@ class LeaveCreditReportController extends Controller
             $query->whereHas('user', fn ($q) => $q->where('emp_category', $category));
         }
 
-        $credits = $query->paginate(40)->withQueryString();
+        $credits = $query->paginate(\App\Support\PerPage::resolve(40))->withQueryString();
 
         // Overall aggregates (unfiltered by pagination)
         $aggregates = LeaveCredit::where('year', $year)

@@ -147,7 +147,7 @@
             :total-pages="totalCatalogPages"
             @prev="catalogPage--"
             @next="catalogPage++"
-            @page="catalogPage = $event" :per-page="PER_PAGE" :total="filtered.length"
+            @page="catalogPage = $event" :per-page="PER_PAGE" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; catalogPage = 1"
           />
         </template>
         </AppTable>
@@ -234,7 +234,7 @@
                 :total="filtered.length"
                 @prev="page--"
                 @next="page++"
-                @page="page = $event" :per-page="PER_PAGE"
+                @page="page = $event" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1"
               />
             </template>
           </AppTable>
@@ -582,7 +582,7 @@ function closeMenu() { openMenuCommittee.value = null }
 // ── Assignments panel: filters + search + pagination ──────────────────────
 const search = ref('')
 const page   = ref(1)
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 
 const filters = reactive({
   term_id:    props.filters.term_id    ?? props.currentTerm?.id ?? null,
@@ -604,10 +604,10 @@ const filtered = computed(() => {
   )
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
 const displayed  = computed(() => {
-  const s = (page.value - 1) * PER_PAGE
-  return filtered.value.slice(s, s + PER_PAGE)
+  const s = (page.value - 1) * PER_PAGE.value
+  return filtered.value.slice(s, s + PER_PAGE.value)
 })
 
 function getParentName(assignment) {

@@ -12,7 +12,7 @@ class LibraryAttendanceController extends Controller
 {
     public function index(Request $request)
     {
-        $perPage = 20;
+        $perPage = \App\Support\PerPage::resolve(20);
         $query = LibraryAttendance::query()
             ->select('id', 'pisay_systemid', 'student_id', 'student_name', 'scanned_at')
             ->orderBy('scanned_at', 'desc');

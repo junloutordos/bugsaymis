@@ -421,7 +421,7 @@ const hasFilters = computed(() =>
         </template>
 
         <template #footer>
-          <PaginationControl :links="idps.links" :current-page="idps.current_page" :total-pages="idps.last_page" :total="idps.total" :per-page="idps.per_page" :from="idps.from" :to="idps.to" />
+          <PaginationControl :links="idps.links" :current-page="idps.current_page" :total-pages="idps.last_page" :total="idps.total" :per-page="idps.per_page" :from="idps.from" :to="idps.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
     </div>

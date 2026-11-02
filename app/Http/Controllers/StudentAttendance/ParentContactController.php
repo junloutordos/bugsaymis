@@ -15,7 +15,7 @@ class ParentContactController extends Controller
 
         $contacts = ParentContact::with('students')
             ->orderBy('name')
-            ->paginate(30)
+            ->paginate(\App\Support\PerPage::resolve(30))
             ->withQueryString();
 
         return inertia('StudentAttendance/Parents/Index', [

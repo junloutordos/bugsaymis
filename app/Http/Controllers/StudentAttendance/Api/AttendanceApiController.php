@@ -52,7 +52,7 @@ class AttendanceApiController extends Controller
         $date = $request->input('date', now()->toDateString());
         $query->whereDate('scan_time', $date);
 
-        $perPage = min((int) $request->input('per_page', 20), 50);
+        $perPage = \App\Support\PerPage::resolve(20, 50);
         $paginated = $query->paginate($perPage);
 
         // Resolve student names in one query

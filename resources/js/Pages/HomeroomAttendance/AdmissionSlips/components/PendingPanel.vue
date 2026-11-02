@@ -22,7 +22,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:selected', 'issue', 'close', 'close-all'])
 
-const PER_PAGE = 10
+const PER_PAGE = ref(10)
 const search = ref('')
 const typeFilter = ref('')
 const page = ref(1)
@@ -58,8 +58,8 @@ const groups = computed(() => {
     .map((g) => ({ ...g, items: [...g.items].sort((a, b) => b.date.localeCompare(a.date)) }))
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(groups.value.length / PER_PAGE)))
-const pageGroups = computed(() => groups.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(groups.value.length / PER_PAGE.value)))
+const pageGroups = computed(() => groups.value.slice((page.value - 1) * PER_PAGE.value, page.value * PER_PAGE.value))
 
 watch([search, typeFilter], () => { page.value = 1 })
 watch(groups, () => { if (page.value > totalPages.value) page.value = totalPages.value })
@@ -229,7 +229,7 @@ watch(() => props.items, (items) => {
         :total="groups.length"
         @prev="page--"
         @next="page++"
-        @page="page = $event" :per-page="PER_PAGE"
+        @page="page = $event" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1"
       />
     </div>
 

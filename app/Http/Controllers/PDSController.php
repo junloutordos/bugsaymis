@@ -66,7 +66,7 @@ class PDSController extends Controller
             default       => null,
         };
 
-        $employees = $query->orderBy('name')->paginate(20)->withQueryString();
+        $employees = $query->orderBy('name')->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         $counts = [
             'total'       => User::employees()->where('status', '!=', 'inactive')->count(),

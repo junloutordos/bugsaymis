@@ -164,7 +164,7 @@
             :total="filtered.length"
             @prev="goToPage(currentPage - 1)"
             @next="goToPage(currentPage + 1)"
-            @page="goToPage" :per-page="perPage"
+            @page="goToPage" :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
           />
         </template>
       </AppTable>
@@ -449,7 +449,7 @@ const searchQuery  = ref('')
 const appliedStatus = ref('')
 const appliedSearch = ref('')
 const currentPage  = ref(1)
-const perPage      = 10
+const perPage = ref(10)
 
 function countByStatus(status) {
   return rows.value.filter(r => r.status === status).length
@@ -468,10 +468,10 @@ const filtered = computed(() => {
   return list
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / perPage.value)))
 const paginated  = computed(() => {
-  const start = (currentPage.value - 1) * perPage
-  return filtered.value.slice(start, start + perPage)
+  const start = (currentPage.value - 1) * perPage.value
+  return filtered.value.slice(start, start + perPage.value)
 })
 
 function applyFilters() {

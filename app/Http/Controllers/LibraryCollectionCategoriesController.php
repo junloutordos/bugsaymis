@@ -11,7 +11,7 @@ class LibraryCollectionCategoriesController extends Controller
 {
     public function index(Request $request)
     {
-        $perPage = 10;
+        $perPage = \App\Support\PerPage::resolve(10);
 
         $q = $request->input('q');
         $query = CollectionCategory::query()->orderBy('name');

@@ -40,7 +40,7 @@ class LeaveCreditAdminController extends Controller
             });
         }
 
-        $employees = $query->paginate(20)->withQueryString();
+        $employees = $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         // Current-year usage per employee/type, so the modal can warn that a
         // forced re-initialize sets the OPENING balance — days already used
@@ -180,7 +180,7 @@ class LeaveCreditAdminController extends Controller
         }
 
         return Inertia::render('HR/Leave/Credits/Adjust', [
-            'employees'      => $query->paginate(15)->withQueryString(),
+            'employees'      => $query->paginate(\App\Support\PerPage::resolve(15))->withQueryString(),
             'leaveTypes'     => LeaveType::where('is_active', true)
                 ->whereIn('code', LeaveCreditService::ADJUSTABLE_CODES)
                 ->orderBy('sort_order')
@@ -259,7 +259,7 @@ class LeaveCreditAdminController extends Controller
         }
 
         return Inertia::render('HR/Leave/Credits/ServiceCredits', [
-            'records' => $query->paginate(20)->withQueryString(),
+            'records' => $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString(),
             'filters' => $request->only('status', 'search'),
         ]);
     }

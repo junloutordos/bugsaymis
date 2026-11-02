@@ -19,7 +19,7 @@ const props = defineProps({
   exportQuery: Object,
 })
 
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const input = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500'
 
 // ── Period / filter form ─────────────────────────────────────────────────────
@@ -121,8 +121,8 @@ const filtered = computed(() => {
     return chip.value === 'all' || t.habit === chip.value
   })
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE, currentPage.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const displayed = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE.value, currentPage.value * PER_PAGE.value))
 watch([search, chip], () => { currentPage.value = 1 })
 
 // ── Per-teacher timeline (loaded on demand) ──────────────────────────────────
@@ -415,7 +415,7 @@ async function toggle(t) {
           </table>
         </div>
 
-        <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" />
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="currentPage--" @next="currentPage++" @page="currentPage = $event" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1" />
       </div>
 
       <!-- How it is measured -->

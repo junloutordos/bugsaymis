@@ -49,7 +49,7 @@ class AttendanceController extends Controller
         }
 
         // show 15 rows per page for a cleaner layout
-        $attendances = $query->paginate(15);
+        $attendances = $query->paginate(\App\Support\PerPage::resolve(15));
 
         return Inertia::render('HumanResource/Attendance/Index', [
             'attendances' => $attendances,

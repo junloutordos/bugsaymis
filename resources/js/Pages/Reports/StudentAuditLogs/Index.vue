@@ -154,7 +154,7 @@ const detailRows = (e) => Object.entries(e.details || {}).map(([k, v]) => ({
         </ul>
       </section>
 
-      <PaginationControl :current-page="pagination.current" :total-pages="pagination.last" :total="pagination.total" :from="pagination.from" :to="pagination.to" @page="goToPage" />
+      <PaginationControl :current-page="pagination.current" :total-pages="pagination.last" :total="pagination.total" :from="pagination.from" :to="pagination.to" @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]" />
     </div>
 
     <SlideOver :show="!!selected" :title="selected ? `${selected.actor} ${selected.what}` : ''" :subtitle="selected ? selected.when : ''" width="max-w-xl" @close="selected = null">

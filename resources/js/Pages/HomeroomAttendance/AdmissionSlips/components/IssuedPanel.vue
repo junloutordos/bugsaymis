@@ -21,7 +21,7 @@ const SIGNATURE = {
   legacy: { label: 'Not set up for signing', cls: 'bg-slate-100 text-slate-500 ring-slate-500/15' },
 }
 
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const search = ref('')
 const page = ref(1)
 
@@ -30,8 +30,8 @@ const filtered = computed(() => {
   if (!q) return props.slips
   return props.slips.filter((s) => s.student_name.toLowerCase().includes(q) || s.infraction_type_label.toLowerCase().includes(q))
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const rows = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const rows = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE.value, page.value * PER_PAGE.value))
 watch(search, () => { page.value = 1 })
 watch(totalPages, (n) => { if (page.value > n) page.value = n })
 
@@ -89,7 +89,7 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
         <EmptyState :icon="ClipboardDocumentCheckIcon" title="No slips issued here yet" subtitle="Slips you issue for this quarter and section show up here." />
       </template>
       <template #footer>
-        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" :per-page="PER_PAGE" />
+        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1" />
       </template>
     </AppTable>
   </div>

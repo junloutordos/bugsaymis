@@ -55,7 +55,7 @@ class NoticeController extends Controller
                 ->where('recipient_type', get_class($recipient))
                 ->where('recipient_id', $recipient->getKey())])
             ->orderByDesc('published_at')
-            ->paginate(15);
+            ->paginate(\App\Support\PerPage::resolve(15));
 
         $paginator->getCollection()->transform(fn (Announcement $a) => [
             'id'           => $a->id,

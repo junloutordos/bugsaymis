@@ -47,7 +47,7 @@ class ApplicationController extends Controller
             );
         }
 
-        $applications = $query->paginate(20)->withQueryString();
+        $applications = $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         return Inertia::render('Recruitment/Applications/Index', [
             'applications'     => $applications,

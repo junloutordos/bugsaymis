@@ -54,7 +54,7 @@ class TrainingNeedsController extends Controller
 
         $needs = $query->orderByDesc('year')
             ->orderByRaw("FIELD(priority_level,'high','medium','low')")
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         return Inertia::render('LnD/TrainingNeeds/Index', [

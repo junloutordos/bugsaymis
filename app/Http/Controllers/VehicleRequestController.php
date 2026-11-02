@@ -40,7 +40,7 @@ class VehicleRequestController extends Controller
         $canViewAll = \App\Support\Rbac\RequestAccess::canViewAll($user, 'vehicle');
         $scope      = $canViewAll && $request->input('scope') !== 'mine' ? 'all' : 'mine';
         $search = trim($request->input('search', ''));
-        $perPage = min(max((int) $request->input('per_page', 15), 10), 100);
+        $perPage = \App\Support\PerPage::resolve(15, 100);
 
         $requests = VehicleRequest::with(['requester:id,name', 'driver:id,name'])->latest();
 
@@ -734,7 +734,7 @@ class VehicleRequestController extends Controller
         }
 
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = VehicleRequest::with('requester:id,name')
             ->where('status', 'Pending')
@@ -767,7 +767,7 @@ class VehicleRequestController extends Controller
         }
 
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = VehicleRequest::with('requester:id,name')
             ->where('status', 'Pending FAD Approval')
@@ -925,7 +925,7 @@ class VehicleRequestController extends Controller
     public function ocdApproval(Request $request)
     {
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = VehicleRequest::with('requester:id,name')
             ->whereIn('status', ['FAD Approved', 'Approved']) // 'Approved' = legacy pre-FAD-step

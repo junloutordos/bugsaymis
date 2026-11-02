@@ -343,7 +343,7 @@ class ClassRecordController extends Controller
             $query->where('status', '<>', 'archived');
         }
 
-        return response()->json($query->paginate(30));
+        return response()->json($query->paginate(\App\Support\PerPage::resolve(30)));
     }
 
     // ── POST /class-records ───────────────────────────────────────────────────

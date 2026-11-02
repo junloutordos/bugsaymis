@@ -25,7 +25,7 @@ const props = defineProps({
 })
 
 // ── Filters + local pagination ──────────────────────────────────────────────
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const q = ref('')
 const kind = ref('')
 const status = ref('')
@@ -39,8 +39,8 @@ const filtered = computed(() => {
     (!status.value || a.status === status.value) &&
     (!needle || a.title.toLowerCase().includes(needle) || (a.proponent_name ?? '').toLowerCase().includes(needle)))
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE, currentPage.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const displayed = computed(() => filtered.value.slice((currentPage.value - 1) * PER_PAGE.value, currentPage.value * PER_PAGE.value))
 
 const live = computed(() => props.activities.filter((a) => a.status !== 'cancelled'))
 const stats = computed(() => [
@@ -213,7 +213,7 @@ function downloadTemplate() {
       </div>
       <EmptyState v-if="!displayed.length" :icon="CalendarDaysIcon" title="Nothing on the calendar yet" subtitle="Add an entry, or import the consolidated calendar from Planning." />
       <div class="border-t border-slate-100 px-4 py-3">
-        <PaginationControl :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" :per-page="PER_PAGE" :total="filtered.length" />
+        <PaginationControl :current-page="currentPage" :total-pages="totalPages" @prev="currentPage--" @next="currentPage++" :per-page="PER_PAGE" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1" />
       </div>
     </div>
 

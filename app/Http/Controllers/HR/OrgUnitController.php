@@ -187,7 +187,7 @@ class OrgUnitController extends Controller
         }
 
         return response()->json(
-            $query->paginate($request->integer('per_page', 25))
+            $query->paginate(\App\Support\PerPage::resolve(25))
         );
     }
 

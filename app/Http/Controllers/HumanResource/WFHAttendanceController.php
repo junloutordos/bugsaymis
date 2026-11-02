@@ -111,7 +111,7 @@ class WFHAttendanceController extends Controller
             $query->whereYear('date', $year)->whereMonth('date', $mon);
         }
 
-        return response()->json($query->paginate(20));
+        return response()->json($query->paginate(\App\Support\PerPage::resolve(20)));
     }
 
     // ─── API: Show Single Record ──────────────────────────────────────────────
@@ -176,7 +176,7 @@ class WFHAttendanceController extends Controller
             );
         }
 
-        return response()->json($query->paginate(30));
+        return response()->json($query->paginate(\App\Support\PerPage::resolve(30)));
     }
 
     // ─── Static Map Proxy ─────────────────────────────────────────────────────

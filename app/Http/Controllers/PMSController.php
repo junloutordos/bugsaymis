@@ -65,7 +65,7 @@ class PMSController extends Controller
             $query->where('frequency', $frequency);
         }
 
-        $pmsSchedules = $query->paginate(15)->withQueryString();
+        $pmsSchedules = $query->paginate(\App\Support\PerPage::resolve(15))->withQueryString();
 
         $users = User::employees()->select('id','name')->orderBy('name')->get();
 

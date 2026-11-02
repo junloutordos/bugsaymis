@@ -178,7 +178,7 @@
               :total-pages="records.last_page"
               :total="records.total"
               @prev="goToPage(records.prev_page_url)"
-              @next="goToPage(records.next_page_url)"
+              @next="goToPage(records.next_page_url)" :page-sizes="[10, 15, 25, 50, 100]"
             />
           </template>
         </AppTable>

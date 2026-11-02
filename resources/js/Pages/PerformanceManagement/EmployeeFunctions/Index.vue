@@ -26,7 +26,7 @@ const props = defineProps({
 
 const tab = ref('employees')
 
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
 const search = ref('')
 const office = ref(props.filters.office_id ?? '')
@@ -40,10 +40,10 @@ const filtered = computed(() => {
   return props.employees.filter(e =>
     `${e.name} ${e.position ?? ''} ${e.office ?? ''}`.toLowerCase().includes(q))
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
 const displayed = computed(() => {
-  const start = (currentPage.value - 1) * PER_PAGE
-  return filtered.value.slice(start, start + PER_PAGE)
+  const start = (currentPage.value - 1) * PER_PAGE.value
+  return filtered.value.slice(start, start + PER_PAGE.value)
 })
 watch(search, () => { currentPage.value = 1 })
 
@@ -162,7 +162,7 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
         :total="filtered.length"
         @prev="currentPage--"
         @next="currentPage++"
-        @page="currentPage = $event" :per-page="PER_PAGE" />
+        @page="currentPage = $event" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1" />
     </AppCard>
   </AdminLayout>
 </template>

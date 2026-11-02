@@ -94,7 +94,7 @@
         </template>
 
         <template #footer>
-          <PaginationControl :links="nominations.links" :total="nominations.total" :per-page="nominations.per_page" :from="nominations.from" :to="nominations.to" />
+          <PaginationControl :links="nominations.links" :total="nominations.total" :per-page="nominations.per_page" :from="nominations.from" :to="nominations.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
     </div>

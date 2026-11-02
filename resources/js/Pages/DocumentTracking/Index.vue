@@ -462,7 +462,7 @@ const needsManualReceiver = computed(() =>
         </template>
 
         <template #footer>
-          <PaginationControl
+          <PaginationControl :page-sizes="[10, 15, 25, 50, 100]"
             :current-page="currentPage" :total-pages="totalPages" :total="totalDocs"
             @prev="load(currentPage - 1)" @next="load(currentPage + 1)" @page="load($event)" />
         </template>

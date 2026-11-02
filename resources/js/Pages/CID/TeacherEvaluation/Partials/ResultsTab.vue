@@ -5,7 +5,7 @@ import ResultDrawer from './ResultDrawer.vue'
 import { confirmAction } from '@/Composables/useConfirm.js'
 
 const props = defineProps({ period: Object })
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 
 const rows = ref([])
 const loading = ref(true)
@@ -27,8 +27,8 @@ const units = computed(() => [...new Set(rows.value.map((r) => r.unit).filter(Bo
 const filtered = computed(() => rows.value.filter((r) =>
   (!unit.value || r.unit === unit.value) &&
   (!search.value || `${r.teacher} ${r.subject}`.toLowerCase().includes(search.value.toLowerCase()))))
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const displayed = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE.value, page.value * PER_PAGE.value))
 watch([search, unit], () => { page.value = 1 })
 
 const fmt = (n) => Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -119,7 +119,7 @@ async function release() {
         <p v-if="!loading && !filtered.length" class="p-6 text-center text-sm text-slate-500">No results.</p>
       </div>
 
-      <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" />
+      <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1" />
     </template>
     <ResultDrawer v-if="selected" :period-id="period.id" :result-id="selected" @close="selected = null" @changed="load" />
   </div>

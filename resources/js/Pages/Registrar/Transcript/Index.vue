@@ -108,9 +108,9 @@ async function lockGrades(studentId) {
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────────
-const PER_PAGE   = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
-const totalPages  = computed(() => Math.max(1, Math.ceil(filteredRows.value.length / PER_PAGE)))
+const totalPages  = computed(() => Math.max(1, Math.ceil(filteredRows.value.length / PER_PAGE.value)))
 const filteredRows = computed(() => {
   if (!searchQ.value) return props.rows
   const q = searchQ.value.toLowerCase()
@@ -120,8 +120,8 @@ const filteredRows = computed(() => {
   )
 })
 const displayedRows = computed(() => {
-  const start = (currentPage.value - 1) * PER_PAGE
-  return filteredRows.value.slice(start, start + PER_PAGE)
+  const start = (currentPage.value - 1) * PER_PAGE.value
+  return filteredRows.value.slice(start, start + PER_PAGE.value)
 })
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -295,7 +295,7 @@ const GRADE_LABELS = { 7:'Grade 7',8:'Grade 8',9:'Grade 9',10:'Grade 10',11:'Gra
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event" :per-page="PER_PAGE" :total="filteredRows.length"
+            @page="currentPage = $event" :per-page="PER_PAGE" :total="filteredRows.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1"
           />
         </template>
       </AppTable>

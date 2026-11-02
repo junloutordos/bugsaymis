@@ -210,7 +210,7 @@ const changeLine = (c) => (c.before !== null && c.before !== undefined ? `${c.fi
         </ul>
       </section>
 
-      <PaginationControl :current-page="pagination.current" :total-pages="pagination.last" :total="pagination.total" :from="pagination.from" :to="pagination.to" @page="goToPage" />
+      <PaginationControl :current-page="pagination.current" :total-pages="pagination.last" :total="pagination.total" :from="pagination.from" :to="pagination.to" @page="goToPage" :page-sizes="[10, 15, 25, 50, 100]" />
     </div>
 
     <SlideOver :show="!!selected" :title="selected?.what || ''" :subtitle="selected ? `${selected.actor} · ${selected.when}` : ''" width="max-w-xl" @close="close">

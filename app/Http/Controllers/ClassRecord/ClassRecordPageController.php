@@ -103,7 +103,7 @@ class ClassRecordPageController extends Controller
         }
 
         $service = app(\App\Services\ClassRecord\QuarterApprovalService::class);
-        $perPage = 15;
+        $perPage = \App\Support\PerPage::resolve(15);
         $page = max(1, (int) $request->query('page', 1));
         $derivedStatus = $status !== '' && $status !== 'archived';
 

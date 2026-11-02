@@ -94,7 +94,7 @@
           :total="filtered.length"
           @prev="currentPage--"
           @next="currentPage++"
-          @page="currentPage = $event" :per-page="PER_PAGE"
+          @page="currentPage = $event" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1"
         />
 
       </div>
@@ -245,14 +245,14 @@ const filtered = computed(() => {
 })
 
 // ─── Pagination (local) ────────────────────────────────────────────────────────
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
 
 const displayed = computed(() => {
-  const start = (currentPage.value - 1) * PER_PAGE
-  return filtered.value.slice(start, start + PER_PAGE)
+  const start = (currentPage.value - 1) * PER_PAGE.value
+  return filtered.value.slice(start, start + PER_PAGE.value)
 })
 
 watch([search, filterSY], () => { currentPage.value = 1 })

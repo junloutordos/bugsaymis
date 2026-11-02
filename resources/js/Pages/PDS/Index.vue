@@ -90,7 +90,7 @@
             :links="employees.links"
             :current-page="employees.current_page"
             :total-pages="employees.last_page"
-            :total="employees.total" :per-page="employees.per_page" :from="employees.from" :to="employees.to" />
+            :total="employees.total" :per-page="employees.per_page" :from="employees.from" :to="employees.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

@@ -165,7 +165,7 @@
 
       <PaginationControl :links="classRecords.links"
         :current-page="classRecords.current_page" :total-pages="classRecords.last_page"
-        :total="classRecords.total" @page="goToPage" :per-page="classRecords.per_page" :from="classRecords.from" :to="classRecords.to" />
+        :total="classRecords.total" @page="goToPage" :per-page="classRecords.per_page" :from="classRecords.from" :to="classRecords.to" :page-sizes="[10, 15, 25, 50, 100]" />
     </div>
 
     <!-- Create modal -->

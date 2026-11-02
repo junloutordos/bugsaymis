@@ -56,7 +56,7 @@ class IDPController extends Controller
 
         $idps = $query->orderByDesc('year')
             ->orderBy('timeline_start')
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         return Inertia::render('LnD/IDP/Index', [

@@ -39,7 +39,7 @@ class ApplicantController extends Controller
             $query->where('status', $status);
         }
 
-        $applicants = $query->paginate(20)->withQueryString();
+        $applicants = $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString();
 
         return Inertia::render('Recruitment/Applicants/Index', [
             'applicants' => $applicants,

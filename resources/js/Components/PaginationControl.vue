@@ -13,7 +13,7 @@
  *   (links is the `data.links` array from a Laravel paginate() response)
  */
 import { computed, getCurrentInstance, ref, watch } from 'vue'
-import { Link, router } from '@inertiajs/vue3'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -39,6 +39,9 @@ const props = defineProps({
 
 const emit = defineEmits(['prev', 'next', 'page', 'per-page'])
 const instance = getCurrentInstance()
+const page = usePage()
+/** Page size: explicit prop, else the size the server just used (shared prop `perPage`) */
+const effPer = computed(() => props.perPage ?? (props.pageSizes ? (Number(page.props?.perPage) || null) : null))
 
 const jumpPage = ref('')
 
@@ -84,9 +87,9 @@ const last = computed(() => Number(normalizedTotalPages.value) || 1)
 const range = computed(() => {
   if (props.total === null || props.total === 0) return null
   if (props.from !== null && props.to !== null) return { from: props.from, to: props.to }
-  if (!props.perPage) return null
-  const from = (cur.value - 1) * props.perPage + 1
-  return { from, to: Math.min(props.total, cur.value * props.perPage) }
+  if (!effPer.value) return null
+  const from = (cur.value - 1) * effPer.value + 1
+  return { from, to: Math.min(props.total, cur.value * effPer.value) }
 })
 
 /** 1 … 4 5 [6] 7 8 … 20  (all pages when 7 or fewer) */
@@ -103,6 +106,14 @@ const pageItems = computed(() => {
     out.push(p)
   })
   return out
+})
+
+/** Menu options always include the page's current size (e.g. a 20-row default) */
+const sizeOptions = computed(() => {
+  if (!props.pageSizes) return []
+  const set = new Set(props.pageSizes.map(Number))
+  if (effPer.value) set.add(Number(effPer.value))
+  return [...set].sort((a, b) => a - b)
 })
 
 const show = computed(() => last.value > 1 || (props.total !== null && props.total > 0))
@@ -167,11 +178,11 @@ watch(normalizedCurrentPage, (page) => {
         </template>
         <template v-else>Page {{ cur }} of {{ last }}</template>
       </p>
-      <label v-if="pageSizes && perPage" class="flex items-center gap-1.5">
+      <label v-if="pageSizes && effPer" class="flex items-center gap-1.5">
         <span class="text-slate-400">Rows</span>
-        <select :value="perPage" @change="changePerPage"
+        <select :value="effPer" @change="changePerPage"
           class="h-8 rounded-lg border border-slate-200 bg-white py-0 pl-2 pr-7 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25">
-          <option v-for="n in pageSizes" :key="n" :value="n">{{ n }}</option>
+          <option v-for="n in sizeOptions" :key="n" :value="n">{{ n }}</option>
         </select>
       </label>
     </div>

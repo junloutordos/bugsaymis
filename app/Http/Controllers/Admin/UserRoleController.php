@@ -46,7 +46,7 @@ class UserRoleController extends Controller
             $query->whereHas('roles', fn ($q) => $q->where('name', $roleName));
         }
 
-        $perPage = min((int) $request->query('per_page', 20), 100);
+        $perPage = \App\Support\PerPage::resolve(20, 100);
 
         $users = $query->orderBy('name')->paginate($perPage);
 

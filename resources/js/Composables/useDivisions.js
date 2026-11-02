@@ -11,7 +11,7 @@ export function useDivisions(props) {
 
   const searchQuery = ref("")
   const currentPage = ref(1)
-  const perPage = 10
+  const perPage = ref(10)
 
   // Form
   const form = ref({
@@ -28,12 +28,12 @@ export function useDivisions(props) {
     const results = divisionsList.value.filter((d) =>
       d?.division_name?.toLowerCase().includes(searchQuery.value.toLowerCase())
     )
-    const start = (currentPage.value - 1) * perPage
-    return results.slice(start, start + perPage)
+    const start = (currentPage.value - 1) * perPage.value
+    return results.slice(start, start + perPage.value)
   })
 
   const totalPages = computed(() =>
-    Math.ceil(divisionsList.value.length / perPage)
+    Math.ceil(divisionsList.value.length / perPage.value)
   )
 
   // Open modal
@@ -170,6 +170,7 @@ export function useDivisions(props) {
     selectedDivision,
     searchQuery,
     currentPage,
+    perPage,
     totalPages,
     filteredDivisions,
     form,

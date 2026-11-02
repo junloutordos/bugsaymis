@@ -104,7 +104,7 @@
         </template>
 
         <template #footer>
-          <PaginationControl
+          <PaginationControl :per-page="meta?.per_page" :from="meta?.from" :to="meta?.to" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perSel = $event; load(1)"
             :current-page="meta?.current_page"
             :total-pages="meta?.last_page"
             :total="meta?.total"
@@ -253,16 +253,17 @@ const filterStatus = ref('')
 const searchQuery  = ref('')
 const rows         = ref([])
 const meta         = ref(null)
+const perSel = ref(null)
 const loading      = ref(false)
 
 async function load(page = 1) {
   loading.value = true
   try {
     const { data } = await axios.get(route('hr.online-punch.monitor'), {
-      params: { month: filterMonth.value, status: filterStatus.value, search: searchQuery.value, page },
+      params: { month: filterMonth.value, status: filterStatus.value, search: searchQuery.value, page, per_page: perSel.value || undefined },
     })
     rows.value = data.data
-    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
+    meta.value = { current_page: data.current_page, last_page: data.last_page, total: data.total, per_page: data.per_page, from: data.from, to: data.to }
   } finally {
     loading.value = false
   }

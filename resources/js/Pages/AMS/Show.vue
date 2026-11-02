@@ -319,7 +319,7 @@ function saveParticipants() {
 
 // ── Participants datatable ─────────────────────────────────────────────────
 
-const PT_PER_PAGE    = 15
+const PT_PER_PAGE = ref(15)
 const ptSearch       = ref('')
 const ptStatusFilter = ref('all')   // 'all' | 'yes' | 'no'
 const ptEvalFilter   = ref('all')   // 'all' | 'yes' | 'no'
@@ -350,11 +350,11 @@ const filteredParticipants = computed(() => {
   })
 })
 
-const ptTotalPages = computed(() => Math.max(1, Math.ceil(filteredParticipants.value.length / PT_PER_PAGE)))
+const ptTotalPages = computed(() => Math.max(1, Math.ceil(filteredParticipants.value.length / PT_PER_PAGE.value)))
 
 const paginatedParticipants = computed(() => {
-  const start = (ptPage.value - 1) * PT_PER_PAGE
-  return filteredParticipants.value.slice(start, start + PT_PER_PAGE)
+  const start = (ptPage.value - 1) * PT_PER_PAGE.value
+  return filteredParticipants.value.slice(start, start + PT_PER_PAGE.value)
 })
 
 function ptSetPage(n) { ptPage.value = Math.max(1, Math.min(n, ptTotalPages.value)) }
@@ -1370,7 +1370,7 @@ async function removeCoPro(cp) {
           :total="filteredParticipants.length"
           @prev="ptSetPage(ptPage - 1)"
           @next="ptSetPage(ptPage + 1)"
-          @page="ptSetPage($event)"
+          @page="ptSetPage($event)" :per-page="PT_PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PT_PER_PAGE = $event; ptSetPage(1)"
         />
       </div>
     </div>

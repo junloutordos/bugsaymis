@@ -87,7 +87,7 @@
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event" :per-page="perPage"
+            @page="currentPage = $event" :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
           />
         </template>
       </AppTable>
@@ -215,7 +215,7 @@ const buildingsList = ref(props.buildings || [])
 const searchQuery = ref('')
 const appliedSearchQuery = ref('')
 const currentPage = ref(1)
-const perPage = 10
+const perPage = ref(10)
 
 // Responsive: track window width to switch to card layout on small screens
 const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1200)
@@ -228,14 +228,14 @@ onBeforeUnmount(() => { window.removeEventListener('resize', handleResize) })
 const filteredBuildings = computed(() => {
   const q = appliedSearchQuery.value.trim().toLowerCase()
   const results = buildingsList.value.filter(b => (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q))
-  const start = (currentPage.value - 1) * perPage
-  return results.slice(start, start + perPage)
+  const start = (currentPage.value - 1) * perPage.value
+  return results.slice(start, start + perPage.value)
 })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(buildingsList.value.filter(b => {
   const q = appliedSearchQuery.value.trim().toLowerCase()
   return (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q)
-}).length / perPage)))
+}).length / perPage.value)))
 
 function applyFilters() {
   appliedSearchQuery.value = searchQuery.value

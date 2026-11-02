@@ -15,7 +15,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['reopen'])
 
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const search = ref('')
 const page = ref(1)
 
@@ -27,8 +27,8 @@ const filtered = computed(() => {
     || c.reason_label.toLowerCase().includes(q)
     || (c.closed_by ?? '').toLowerCase().includes(q))
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const rows = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const rows = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE.value, page.value * PER_PAGE.value))
 watch(search, () => { page.value = 1 })
 watch(totalPages, (n) => { if (page.value > n) page.value = n })
 
@@ -86,7 +86,7 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
         <EmptyState :icon="ArchiveBoxIcon" title="Nothing closed here" subtitle="Items you close without a slip, for example those issued manually on paper, are listed here." />
       </template>
       <template #footer>
-        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" :per-page="PER_PAGE" />
+        <PaginationControl :current-page="page" :total-pages="totalPages" :total="filtered.length" @prev="page--" @next="page++" @page="page = $event" :per-page="PER_PAGE" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1" />
       </template>
     </AppTable>
   </div>

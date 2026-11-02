@@ -95,7 +95,7 @@ const amountClass = (n) => (Number(n) >= 0 ? 'text-success-700' : 'text-danger-6
     </template>
 
     <template #footer>
-      <PaginationControl
+      <PaginationControl :page-sizes="[10, 15, 25, 50, 100]"
         :current-page="curPage"
         :total-pages="lastPage"
         :total="total"

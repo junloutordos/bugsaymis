@@ -36,7 +36,7 @@ class PraiseNominationController extends Controller
         }
 
         return Inertia::render('Rewards/Nominations/Index', [
-            'nominations' => $query->paginate(20)->withQueryString(),
+            'nominations' => $query->paginate(\App\Support\PerPage::resolve(20))->withQueryString(),
             'awardTypes' => PraiseAwardType::where('is_active', true)->orderBy('name')->get(),
             'filters' => $request->only(['status', 'award_type_id']),
         ]);

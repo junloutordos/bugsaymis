@@ -34,7 +34,7 @@ class ServiceRequestController extends Controller
     {
         $user = Auth::user();
         $search = trim($request->input('search', ''));
-        $perPage = min(max((int) $request->input('per_page', 15), 10), 100);
+        $perPage = \App\Support\PerPage::resolve(15, 100);
         // eager-load requester so frontend can display requester name
         $query = ServiceRequest::with('requester')->latest();
 
@@ -554,7 +554,7 @@ class ServiceRequestController extends Controller
         }
 
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $divisionIds = Division::where('division_chief_id', $user->id)->pluck('id');
 
@@ -588,7 +588,7 @@ class ServiceRequestController extends Controller
         if (! $isFAD) abort(403);
 
         $search  = trim($request->query('search', ''));
-        $perPage = min((int) $request->query('per_page', 15), 50);
+        $perPage = \App\Support\PerPage::resolve(15, 50);
 
         $requests = ServiceRequest::with('requester:id,name')
             ->where('status', 'Approved')

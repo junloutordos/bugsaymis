@@ -48,7 +48,7 @@ class HRSalnController extends Controller
             $query->whereHas('user', fn ($q) => $q->where('name', 'like', "%{$search}%"));
         }
 
-        $records = $query->paginate(25)->withQueryString()->through(fn ($r) => [
+        $records = $query->paginate(\App\Support\PerPage::resolve(25))->withQueryString()->through(fn ($r) => [
             'id'                 => $r->id,
             'year'               => $r->year,
             'status'             => $r->status,

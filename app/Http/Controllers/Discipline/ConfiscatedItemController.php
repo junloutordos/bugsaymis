@@ -28,7 +28,7 @@ class ConfiscatedItemController extends Controller
                 ->where('receipt_no', 'like', "%{$search}%")
                 ->orWhere('item_description', 'like', "%{$search}%")))
             ->latest()
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         $map = $this->studentNameMap($items->getCollection()->pluck('student_id'));

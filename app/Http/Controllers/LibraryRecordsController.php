@@ -22,7 +22,7 @@ class LibraryRecordsController extends Controller
         $q = trim((string) $request->input('q'));
 
         $query = $this->query($view, $q)->orderByDesc('return_date')->orderByDesc('id');
-        $records = $query->paginate(15)->appends($request->only('view', 'q'));
+        $records = $query->paginate(\App\Support\PerPage::resolve(15))->appends($request->only('view', 'q'));
 
         $this->nameBorrowers($records->getCollection());
 

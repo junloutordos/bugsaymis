@@ -127,7 +127,7 @@ class TrainingParticipantController extends Controller
             ])
             ->forEmployee(Auth::id())
             ->orderByDesc('created_at')
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         return inertia('LnD/MyTrainings/Index', [

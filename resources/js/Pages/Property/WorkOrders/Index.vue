@@ -17,7 +17,7 @@ const props = defineProps({ workOrders: Array, propertyItems: Array, officers: A
 
 const search = ref('')
 const filterStatus = ref('')
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 const currentPage = ref(1)
 const showModal = ref(false)
 const submitting = ref(false)
@@ -37,8 +37,8 @@ const filtered = computed(() => {
   }
   return list
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed = computed(() => filtered.value.slice((currentPage.value-1)*PER_PAGE, currentPage.value*PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const displayed = computed(() => filtered.value.slice((currentPage.value-1)*PER_PAGE.value, currentPage.value*PER_PAGE.value))
 
 function statusColor(status) {
   const map = { pending: 'amber', in_progress: 'blue', completed: 'green', cancelled: 'slate' }
@@ -166,7 +166,7 @@ async function updateStatus(id, status) {
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event" :per-page="PER_PAGE" :total="filtered.length"
+            @page="currentPage = $event" :per-page="PER_PAGE" :total="filtered.length" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; currentPage = 1"
           />
         </template>
       </AppTable>

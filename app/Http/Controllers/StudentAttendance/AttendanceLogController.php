@@ -33,7 +33,7 @@ class AttendanceLogController extends Controller
             $query->where('student_id', $studentId);
         }
 
-        $logs = $query->paginate(50)->withQueryString();
+        $logs = $query->paginate(\App\Support\PerPage::resolve(50))->withQueryString();
 
         return Inertia::render('StudentAttendance/Logs', [
             'logs'    => $logs,

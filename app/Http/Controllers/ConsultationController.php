@@ -106,7 +106,7 @@ class ConsultationController extends Controller
         $query->latest();
 
         // Paginate 10 per page and keep query string
-        $consultations = $query->paginate(10)->appends($request->only('q'));
+        $consultations = $query->paginate(\App\Support\PerPage::resolve(10))->appends($request->only('q'));
 
         // Enrich consultations with requestor details for display
         $consultations->transform(function ($consult) {

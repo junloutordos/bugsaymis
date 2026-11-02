@@ -5,7 +5,7 @@ import { XMarkIcon } from '@heroicons/vue/24/outline'
 import UnitFollowUpPanel from './UnitFollowUpPanel.vue'
 
 const props = defineProps({ period: Object })
-const PER_PAGE = 15
+const PER_PAGE = ref(15)
 
 const rows = ref([])
 const reminders = ref({ last_ran_at: null, stale: false })
@@ -43,8 +43,8 @@ async function load() {
 onMounted(load)
 
 const filtered = computed(() => rows.value.filter((r) => !search.value || `${r.teacher} ${r.unit ?? ''}`.toLowerCase().includes(search.value.toLowerCase())))
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE)))
-const displayed = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PER_PAGE.value)))
+const displayed = computed(() => filtered.value.slice((page.value - 1) * PER_PAGE.value, page.value * PER_PAGE.value))
 watch(search, () => { page.value = 1 })
 
 async function openRow(r) {
@@ -110,7 +110,7 @@ const returnPlan = () => act('return', () => axios.post(plan('return'), { note: 
       <p v-if="!loading && !filtered.length" class="p-6 text-center text-sm text-slate-500">No teachers to follow up yet. Release results first.</p>
     </div>
 
-    <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" />
+    <PaginationControl class="rounded-xl ring-1 ring-slate-200/70 shadow-sm" :current-page="page" :total-pages="totalPages" :total="filtered.length" :per-page="PER_PAGE" @prev="page--" @next="page++" @page="page = $event" :page-sizes="[10, 15, 25, 50, 100]" @per-page="PER_PAGE = $event; page = 1" />
 
     <div v-if="open" class="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm" @click.self="open = null">
       <aside class="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl">

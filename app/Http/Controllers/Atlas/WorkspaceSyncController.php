@@ -26,7 +26,7 @@ class WorkspaceSyncController extends Controller
             ->where('status', 'pending')
             ->orderByRaw("FIELD(confidence, 'high', 'medium')")
             ->orderBy('subject_name')
-            ->paginate(50)
+            ->paginate(\App\Support\PerPage::resolve(50))
             ->withQueryString();
 
         $counts = WorkspaceSyncProposal::query()

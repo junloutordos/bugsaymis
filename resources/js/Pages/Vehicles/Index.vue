@@ -24,19 +24,19 @@ const vehiclesList = ref(props.vehicles || [])
 const searchQuery = ref('')
 const appliedSearchQuery = ref('')
 const currentPage = ref(1)
-const perPage = 10
+const perPage = ref(10)
 
 const filteredVehicles = computed(() => {
   const q = appliedSearchQuery.value.trim().toLowerCase()
   const results = vehiclesList.value.filter(v => (v.name || '').toLowerCase().includes(q) || (v.plate_number || '').toLowerCase().includes(q))
-  const start = (currentPage.value - 1) * perPage
-  return results.slice(start, start + perPage)
+  const start = (currentPage.value - 1) * perPage.value
+  return results.slice(start, start + perPage.value)
 })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(vehiclesList.value.filter(v => {
   const q = appliedSearchQuery.value.trim().toLowerCase()
   return (v.name || '').toLowerCase().includes(q) || (v.plate_number || '').toLowerCase().includes(q)
-}).length / perPage)))
+}).length / perPage.value)))
 
 function applyFilters() {
   appliedSearchQuery.value = searchQuery.value
@@ -191,7 +191,7 @@ const destroy = async (id) => {
             :total-pages="totalPages"
             @prev="currentPage--"
             @next="currentPage++"
-            @page="currentPage = $event" :per-page="perPage"
+            @page="currentPage = $event" :per-page="perPage" :page-sizes="[10, 15, 25, 50, 100]" @per-page="perPage = $event; currentPage = 1"
           />
         </template>
       </AppTable>

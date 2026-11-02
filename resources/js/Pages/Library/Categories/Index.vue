@@ -81,7 +81,7 @@
             :links="categories.links"
             :current-page="categories.current_page"
             :total-pages="categories.last_page"
-            :total="categories.total" :per-page="categories.per_page" :from="categories.from" :to="categories.to"
+            :total="categories.total" :per-page="categories.per_page" :from="categories.from" :to="categories.to" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>

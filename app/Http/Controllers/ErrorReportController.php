@@ -29,7 +29,7 @@ class ErrorReportController extends Controller
         $filters['kind'] = $request->input('kind') === 'help_request' ? 'help_request' : 'bug';
 
         $reports = $this->service->filteredQuery($filters)
-            ->paginate(20)
+            ->paginate(\App\Support\PerPage::resolve(20))
             ->withQueryString()
             ->through(fn ($r) => $this->service->mapReport($r, true));
 

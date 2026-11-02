@@ -43,7 +43,7 @@ class LearningProgramController extends Controller
 
         $programs = $query->orderByDesc('start_date')
             ->orderByDesc('id')
-            ->paginate(15)
+            ->paginate(\App\Support\PerPage::resolve(15))
             ->withQueryString();
 
         return Inertia::render('LnD/LearningPrograms/Index', [

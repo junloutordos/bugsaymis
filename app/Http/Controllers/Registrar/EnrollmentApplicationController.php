@@ -145,7 +145,7 @@ class EnrollmentApplicationController extends Controller
                    ->orWhere('lrn', 'like', "%{$search}%");
             }))
             ->orderBy('created_at')
-            ->paginate(30)
+            ->paginate(\App\Support\PerPage::resolve(30))
             ->withQueryString();
 
         $counts = EnrollmentApplication::selectRaw('status, COUNT(*) as count')

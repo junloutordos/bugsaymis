@@ -263,7 +263,7 @@ const yearOptions = computed(() => {
         </template>
 
         <template #footer>
-          <PaginationControl :links="programs.links" :total="programs.total" :per-page="programs.per_page" :from="programs.from" :to="programs.to" />
+          <PaginationControl :links="programs.links" :total="programs.total" :per-page="programs.per_page" :from="programs.from" :to="programs.to" :page-sizes="[10, 15, 25, 50, 100]" />
         </template>
       </AppTable>
 

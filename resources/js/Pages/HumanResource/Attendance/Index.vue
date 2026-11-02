@@ -65,7 +65,7 @@
             :links="attendances.links"
             :current-page="attendances.current_page"
             :total-pages="attendances.last_page"
-            :total="attendances.total" :per-page="attendances.per_page" :from="attendances.from" :to="attendances.to"
+            :total="attendances.total" :per-page="attendances.per_page" :from="attendances.from" :to="attendances.to" :page-sizes="[10, 15, 25, 50, 100]"
           />
         </template>
       </AppTable>
