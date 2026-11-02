@@ -162,6 +162,38 @@ class PayrollCertificationService
         ]));
     }
 
+    /** Everything the certification panel needs for one viewer. */
+    public function panel(PayrollPeriod $p, User $viewer): array
+    {
+        $rows = $p->signatures()->whereNull('voided_at')->get()->keyBy('slot_code');
+        $live = collect($this->signatories->snapshotFor(now()))->keyBy('code');
+        $next = $this->nextSlots($p);
+
+        $slots = PayrollSignatorySlot::where('is_active', true)->orderBy('sign_order')->orderBy('id')->get()->map(function ($slot) use ($rows, $live, $next, $viewer) {
+            $row = $rows->get($slot->code);
+
+            return [
+                'code' => $slot->code, 'box' => $slot->box, 'label' => $slot->label,
+                'designation' => $row?->designation_snapshot ?? $slot->designation,
+                'name' => $row?->name_snapshot ?? ($live[$slot->code]['name'] ?? null), 'position' => $row?->position_snapshot ?? ($live[$slot->code]['position'] ?? null),
+                'signed' => (bool) $row?->isValid(), 'signed_at' => $row?->signed_at?->toIso8601String(),
+                'is_next' => in_array($slot->code, $next, true), 'mine' => $row ? $this->mayStandIn($row, $viewer) : false,
+            ];
+        })->values()->all();
+
+        return [
+            'status' => $p->status, 'slots' => $slots, 'nextSlots' => $next,
+            'canSign' => collect($slots)->contains(fn ($s) => $s['is_next'] && $s['mine']),
+            'mySlots' => collect($slots)->filter(fn ($s) => $s['is_next'] && $s['mine'])->pluck('code')->values()->all(),
+            'hasPin' => ! empty($viewer->signature_pin),
+            'canReopen' => in_array($p->status, ['in_certification', 'approved', 'paid'], true) && $this->mayReopen($p, $viewer),
+            'events' => $p->events()->with('by:id,name')->latest('id')->limit(15)->get()->map(fn ($e) => [
+                'event' => $e->event, 'by' => $e->by?->name, 'reason' => $e->reason, 'meta' => $e->meta, 'at' => $e->created_at?->toIso8601String(),
+            ])->all(),
+            'scan' => ['present' => (bool) $p->wet_scan_path, 'uploaded_at' => $p->wet_scan_uploaded_at?->toIso8601String()],
+        ];
+    }
+
     // ── internals ───────────────────────────────────────────────────────────
 
     private function mayStandIn(PayrollPeriodSignature $row, User $signer): bool

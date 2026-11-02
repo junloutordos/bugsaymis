@@ -2678,6 +2678,19 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
             Route::get('/lines/{line}',     [$wb, 'line'])->name('line');
             Route::get('/{period}',         [$wb, 'show'])->name('show');
         });
+        $cc = \App\Http\Controllers\Payroll\PayrollCertificationController::class;
+        Route::middleware('permission:payroll.workbench.view|payroll.reports.view')->group(function () use ($cc) {
+            Route::get('/{period}/form.pdf',  [$cc, 'formPdf'])->name('form.pdf');
+            Route::get('/{period}/form.xlsx', [$cc, 'formXlsx'])->name('form.xlsx');
+            Route::get('/{period}/scan',      [$cc, 'scanShow'])->name('scan.show');
+        });
+        Route::middleware('permission:payroll.certify')->post('/{period}/sign', [$cc, 'sign'])->name('sign');
+        Route::middleware('permission:payroll.workbench.edit')->group(function () use ($cc) {
+            Route::post('/{period}/submit',  [$cc, 'submit'])->name('submit');
+            Route::post('/{period}/reopen',  [$cc, 'reopen'])->name('reopen');
+            Route::post('/{period}/release', [$cc, 'release'])->name('release');
+            Route::post('/{period}/scan',    [$cc, 'scanStore'])->name('scan.store');
+        });
         Route::middleware('permission:payroll.workbench.edit')->group(function () use ($wb) {
             Route::post('/',                                          [$wb, 'store'])->name('store');
             Route::post('/{period}/compute',                          [$wb, 'compute'])->name('compute');
@@ -2688,6 +2701,16 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
             Route::delete('/lines/{line}/amounts/{amount}/override', [$wb, 'clearOverride'])->name('override.clear');
             Route::patch('/lines/{line}/days',                        [$wb, 'days'])->name('days');
         });
+    });
+    Route::middleware('permission:payroll.reports.view')->prefix('reports')->name('reports.')->group(function () {
+        Route::get('/',                                     [\App\Http\Controllers\Payroll\PayrollReportController::class, 'index'])->name('index');
+        Route::get('/{period}/remittance/{agency}.xlsx',    [\App\Http\Controllers\Payroll\PayrollReportController::class, 'remittance'])->name('remittance');
+    });
+    Route::middleware('permission:payroll.signatories.manage')->prefix('signatories')->name('signatories.')->group(function () {
+        $sc = \App\Http\Controllers\Payroll\PayrollSignatoryController::class;
+        Route::get('/',        [$sc, 'index'])->name('index');
+        Route::get('/lookup',  [$sc, 'lookup'])->name('lookup');
+        Route::patch('/{slot}', [$sc, 'update'])->name('update');
     });
     Route::middleware('permission:payroll.salary_basis.manage')->prefix('salary-basis')->name('salary-basis.')->group(function () {
         Route::get('/',  [\App\Http\Controllers\Payroll\SalaryBasisController::class, 'index'])->name('index');

@@ -30,6 +30,7 @@ class PayrollWorkbenchController extends Controller
         private PayrollGateService $gate,
         private PayrollFeedService $feed,
         private PayrollWorkbenchPresenter $present,
+        private \App\Services\Payroll\Workbench\PayrollCertificationService $certification,
     ) {
     }
 
@@ -77,6 +78,11 @@ class PayrollWorkbenchController extends Controller
             'components' => $this->present->components($components),
             'gate'       => $this->gate->check($period->year, $period->month),
             'canEdit'    => $this->canEdit($request) && $period->isEditable(),
+            'certification' => $this->certification->panel($period, $request->user()) + [
+                'canSubmit' => $this->canEdit($request) && $period->status === 'computed',
+                'canRelease' => $this->canEdit($request) && $period->status === 'paid',
+                'canUploadScan' => $this->canEdit($request),
+            ],
         ]);
     }
 
@@ -142,7 +148,7 @@ class PayrollWorkbenchController extends Controller
     {
         $data = $request->validate([
             'payroll_no' => 'sometimes|required|string|max:30', 'fund_cluster' => 'sometimes|required|string|max:20',
-            'ors_burs_no' => 'nullable|string|max:60', 'jev_no' => 'nullable|string|max:60',
+            'ors_burs_no' => 'nullable|string|max:60', 'jev_no' => 'nullable|string|max:60', 'ors_date' => 'nullable|date', 'jev_date' => 'nullable|date',
         ]);
 
         try {

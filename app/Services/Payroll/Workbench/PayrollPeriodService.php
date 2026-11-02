@@ -50,7 +50,7 @@ class PayrollPeriodService
     public function updateMeta(PayrollPeriod $period, array $data, ?int $by): PayrollPeriod
     {
         $this->assertEditable($period);
-        $data = array_intersect_key($data, array_flip(['payroll_no', 'fund_cluster', 'ors_burs_no', 'jev_no']));
+        $data = array_intersect_key($data, array_flip(['payroll_no', 'fund_cluster', 'ors_burs_no', 'ors_date', 'jev_no', 'jev_date']));
         if (isset($data['payroll_no']) && PayrollPeriod::where('payroll_no', $data['payroll_no'])->where('id', '<>', $period->id)->exists()) {
             throw new PayrollPeriodException('That Payroll No. is already used by another period.');
         }
