@@ -77,6 +77,8 @@ class EmployeeFunction extends Model
 
             // Whatever path removed this row (page, committee cascade, sync), the pool re-shares the freed weight.
             \App\Services\FunctionWeightBalancer::rebalance($function->user_id);
+            $affectedRecordIds = \App\Models\IPCRV2\IpcrV2CoreItem::whereIn('id', $ids['core'])->pluck('ipcr_v2_id')
+                ->merge(\App\Models\IPCRV2\IpcrV2SupportItem::whereIn('id', $ids['support'])->pluck('ipcr_v2_id'))->unique();
 
             \App\Models\IPCRV2\IpcrV2CoreItem::whereIn('id', $ids['core'])
                 ->where(fn ($q) => $q->whereNull('actual_accomplishment')->orWhere('actual_accomplishment', ''))
@@ -89,6 +91,10 @@ class EmployeeFunction extends Model
                 ->with('ipcr')
                 ->get()
                 ->each(fn ($item) => $item->ipcr?->isMutable() && $item->delete());
+
+            // Items of the surviving functions take over the freed weight, so the IPCR still totals 100.
+            $generation = new \App\Services\IPCRV2\IpcrV2GenerationService();
+            \App\Models\IPCRV2\IpcrV2Record::whereIn('id', $affectedRecordIds)->get()->each(fn ($record) => $generation->refreshWeights($record));
         });
     }
 

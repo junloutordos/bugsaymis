@@ -86,54 +86,31 @@ class IpcrV2GenerationService
 
         // Work-distribution plans tagged AFTER an item was created get their own item (never removes or edits one).
         $addedPlanItems = $record->isMutable() ? $this->addItemsForNewlyTaggedPlans($record) : 0;
-
-        if ($newCoreFunctions->isEmpty() && $newSupportFunctions->isEmpty()) {
-            // Core weights are a snapshot. While the supervisor has not yet approved the targets the weights are still
-            // being negotiated, so keep them in step with the live Employee Functions; after approval they stay frozen.
-            if ($record->isMutable() && in_array($record->status, self::TARGET_EDITABLE_STATUSES, true)) {
-                $this->refreshCoreWeights($record);
-                $this->refreshSupportWeights($record);
-            }
-
-            return $pruned + $addedPlanItems;
+        if ($addedPlanItems) {
+            $record->unsetRelation('coreItems')->unsetRelation('supportItems');
+            $record->load(['coreItems', 'supportItems']);
         }
 
-        // Existing core items' weight_percent is a snapshot taken at
-        // generation/last-sync time — EmployeeFunctionSyncService
-        // re-normalizes EVERY core EmployeeFunction's weight against the
-        // user's current total unit pool whenever it runs (e.g. adding a
-        // new load-bearing committee assignment shrinks teaching load's
-        // share to make room), but that re-normalization never propagates
-        // to already-materialized ipcr_v2_core_items rows on its own.
-        // Refresh them from their live EmployeeFunction here, BEFORE
-        // summing for the 100% check below — otherwise this check compares
-        // stale pre-resync weights against the freshly-computed new
-        // function(s) and false-positives well past 100%.
-        if ($newCoreFunctions->isNotEmpty() && $record->coreItems->isNotEmpty()) {
-            $liveWeightByFunctionId = EmployeeFunction::whereIn('id', $record->coreItems->pluck('employee_function_id'))
-                ->pluck('weight_percent', 'id');
+        // Support weights only exist on records that already carry them (generated after Support weights shipped).
+        // An older record keeps its plain Support average for good, so no number that was already rated moves.
+        $supportWeighted = $record->supportItems->every(fn ($i) => $i->weight_percent !== null);
 
-            // A function tagged to N plans materialized into N items with
-            // the function's weight split evenly (createCoreItemsForFunction)
-            // — mirror that same split here, keyed by how many of THIS
-            // function's items already exist on the record, not the
-            // function's raw weight_percent alone.
-            foreach ($record->coreItems->groupBy('employee_function_id') as $functionId => $items) {
-                $liveWeight = $liveWeightByFunctionId->get($functionId);
-                if ($liveWeight === null) {
-                    continue;
-                }
-
-                $splitWeight = round((float) $liveWeight / $items->count(), 2);
-                foreach ($items as $item) {
-                    if ((float) $splitWeight !== (float) $item->weight_percent) {
-                        $item->update(['weight_percent' => $splitWeight]);
-                    }
-                }
+        // Functions added or removed mid-period — including after the targets are approved — are counted: the live
+        // weights (already re-shared by FunctionWeightBalancer) are pushed onto the existing items so each pool totals
+        // 100 again. Before approval the weights also follow every plain edit.
+        $structural = $pruned > 0 || $addedPlanItems > 0 || $newCoreFunctions->isNotEmpty() || $newSupportFunctions->isNotEmpty();
+        $editable = in_array($record->status, self::TARGET_EDITABLE_STATUSES, true);
+        if (($record->isMutable() && ($structural || $editable)) || $newCoreFunctions->isNotEmpty()) {
+            $this->refreshCoreWeights($record);
+            if ($supportWeighted) {
+                $this->refreshSupportWeights($record);
             }
+            $record->unsetRelation('coreItems')->unsetRelation('supportItems');
+            $record->load(['coreItems', 'supportItems']);
+        }
 
-            $record->unsetRelation('coreItems');
-            $record->load('coreItems');
+        if ($newCoreFunctions->isEmpty() && $newSupportFunctions->isEmpty()) {
+            return $pruned + $addedPlanItems;
         }
 
         if ($newCoreFunctions->isNotEmpty()) {
@@ -145,13 +122,13 @@ class IpcrV2GenerationService
             }
         }
 
-        return DB::transaction(function () use ($record, $newCoreFunctions, $newSupportFunctions, $pruned) {
+        return DB::transaction(function () use ($record, $newCoreFunctions, $newSupportFunctions, $pruned, $supportWeighted) {
             foreach ($newCoreFunctions as $function) {
                 $this->createCoreItemsForFunction($record, $function);
             }
 
             foreach ($newSupportFunctions as $function) {
-                $this->createSupportItemsForFunction($record, $function);
+                $this->createSupportItemsForFunction($record, $function, $supportWeighted);
             }
 
             return $pruned + $newCoreFunctions->count() + $newSupportFunctions->count();
@@ -195,6 +172,20 @@ class IpcrV2GenerationService
             }
         }
         $record->unsetRelation('coreItems');
+    }
+
+    /** Re-applies live weights to a record's existing items (used when a function is removed outside a sync). */
+    public function refreshWeights(IpcrV2Record $record): void
+    {
+        if (! $record->isMutable()) {
+            return;
+        }
+        $record->load(['coreItems', 'supportItems']);
+        $supportWeighted = $record->supportItems->every(fn ($i) => $i->weight_percent !== null);
+        $this->refreshCoreWeights($record);
+        if ($supportWeighted) {
+            $this->refreshSupportWeights($record);
+        }
     }
 
     /** Same snapshot refresh for Support items (a function's weight split across its plan items). */
@@ -375,23 +366,24 @@ class IpcrV2GenerationService
      * Same one-item-per-tagged-plan materialization as core items, minus
      * weight (Support Functions carry none).
      */
-    private function createSupportItemsForFunction(IpcrV2Record $record, EmployeeFunction $function): void
+    private function createSupportItemsForFunction(IpcrV2Record $record, EmployeeFunction $function, bool $weighted = true): void
     {
         $plans = $function->workDistributionPlans;
+        $weight = $weighted ? $function->weight_percent : null;
 
         if ($plans->isEmpty()) {
             $record->supportItems()->create([
                 'employee_function_id' => $function->id,
                 'label' => $function->label,
                 'output_outcome' => $function->output_outcome,
-                'weight_percent' => $function->weight_percent,
+                'weight_percent' => $weight,
             ]);
 
             return;
         }
 
-        $splitWeight = $function->weight_percent !== null
-            ? round((float) $function->weight_percent / $plans->count(), 2)
+        $splitWeight = $weight !== null
+            ? round((float) $weight / $plans->count(), 2)
             : null;
 
         foreach ($plans as $plan) {
