@@ -8,7 +8,7 @@ import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { DocumentArrowDownIcon, EyeIcon } from '@heroicons/vue/24/outline'
 
-const props = defineProps({ payslips: Object })
+const props = defineProps({ payslips: Object, myLoans: { type: Array, default: () => [] } })
 
 const monthName = (m) => ['','January','February','March','April','May','June','July','August','September','October','November','December'][m] ?? m
 const fmt = (n) => Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 })
@@ -20,6 +20,16 @@ const fmt = (n) => Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 
     <div class="space-y-6">
 
       <AppPageHeader title="My Payslips" subtitle="Your payslip history from PSHS-CRC" />
+
+      <section v-if="myLoans.length" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+        <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">My loans and deductions</h2>
+        <ul class="mt-3 divide-y divide-slate-100 text-sm">
+          <li v-for="l in myLoans" :key="l.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span class="text-slate-800">{{ l.type }} <span class="text-xs text-slate-400">· {{ l.lender }}</span></span>
+            <span class="tabular-nums text-slate-600">₱ {{ fmt(l.monthly_amortization) }} / month · balance {{ l.balance === null ? 'not recorded' : '₱ ' + fmt(l.balance) }}</span>
+          </li>
+        </ul>
+      </section>
 
       <EmptyState v-if="!payslips.data?.length" title="No payslips yet" />
 

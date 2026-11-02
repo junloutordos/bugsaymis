@@ -682,6 +682,13 @@ export const menuItems = [
         permissions: ["payroll.workbench.view"],
       },
       {
+        label: "Loans & Deductions",
+        routeName: "payroll.loans.index",
+        href: route('payroll.loans.index'),
+        icon: CurrencyDollarIcon,
+        permissions: ["payroll.loans.manage"],
+      },
+      {
         label: "Salary Basis",
         routeName: "payroll.salary-basis.index",
         href: route('payroll.salary-basis.index'),
