@@ -48,12 +48,29 @@ class PayrollSheetParser
 
     public function parse(string $path, string $sheetName): array
     {
+        // Data only: styles are never read here and are most of a workbook's memory. The whole workbook is still
+        // loaded because a formula may point at another sheet. It is released afterwards, otherwise every month
+        // imported from one file keeps its own copy alive (3 GB for the 2026 workbook, a 512 MB limit on prod).
         $reader = IOFactory::createReaderForFile($path);
-        $ws = $reader->load($path)->getSheetByName($sheetName);                     // the whole workbook: a formula may point at another sheet
-        if (! $ws) {
-            throw new \InvalidArgumentException("Sheet '{$sheetName}' was not found.");
-        }
+        $reader->setReadDataOnly(true);
+        $spreadsheet = $reader->load($path);
 
+        try {
+            $ws = $spreadsheet->getSheetByName($sheetName);
+            if (! $ws) {
+                throw new \InvalidArgumentException("Sheet '{$sheetName}' was not found.");
+            }
+
+            return $this->parseSheet($ws);
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+            unset($ws, $spreadsheet, $reader);
+            gc_collect_cycles();
+        }
+    }
+
+    private function parseSheet(Worksheet $ws): array
+    {
         $headerRow = $this->headerRow($ws);
         [$columns, $unmapped] = $this->columns($ws, $headerRow);
 
