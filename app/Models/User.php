@@ -507,15 +507,6 @@ class User extends Authenticatable
         return $this->hasMany(\App\Models\HR\LeaveApplication::class);
     }
 
-    public function payrollRecords()
-    {
-        return $this->hasMany(\App\Models\Payroll\PayrollRecord::class);
-    }
-
-    public function deductionConfigs()
-    {
-        return $this->hasMany(\App\Models\Payroll\EmployeeDeductionConfig::class);
-    }
 
     // ─── SALN Relationships ───────────────────────────────────────────────────
 

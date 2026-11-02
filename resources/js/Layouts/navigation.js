@@ -717,20 +717,6 @@ export const menuItems = [
         permissions: ["payroll.salary_basis.manage"],
       },
       {
-        label: "Payroll Runs",
-        routeName: "payroll.index",
-        href: route('payroll.index'),
-        icon: CurrencyDollarIcon,
-        permissions: ["payroll.view"],
-      },
-      {
-        label: "Allowance Types",
-        routeName: "payroll.allowances.index",
-        href: route('payroll.allowances.index'),
-        icon: CurrencyDollarIcon,
-        permissions: ["payroll.manage"],
-      },
-      {
         label: "Payroll Upload",
         routeName: "payroll.cashier.index",
         href: route('payroll.cashier.index'),

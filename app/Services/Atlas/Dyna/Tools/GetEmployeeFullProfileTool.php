@@ -12,7 +12,6 @@ use App\Models\HR\DtrRecord;
 use App\Models\HR\LeaveApplication;
 use App\Models\HR\LeaveCredit;
 use App\Models\ITJobRequest;
-use App\Models\Payroll\PayrollRecord;
 use App\Models\Pds;
 use App\Models\SALN\SalnRecord;
 use App\Models\ServiceRequest;
@@ -157,10 +156,6 @@ class GetEmployeeFullProfileTool implements DynaTool
             }
         }
 
-        if ($user->hasPermission('payroll.view_all') || ($isSelf && $user->hasPermission('payroll.view_own'))) {
-            $profile['payroll_recent'] = PayrollRecord::where('user_id', $employee->id)->orderByDesc('id')->limit(3)->get()
-                ->map(fn (PayrollRecord $p) => ['net_pay' => $p->net_pay, 'gross_pay' => $p->gross_pay, 'days_worked' => $p->days_worked])->values()->toArray();
-        }
 
         if ($user->hasPermission('faculty_loading.view') || $isSelf) {
             $assignments = FacultyCommitteeAssignment::with('accomplishments')->where('user_id', $employee->id)->where('status', 'active')->get();

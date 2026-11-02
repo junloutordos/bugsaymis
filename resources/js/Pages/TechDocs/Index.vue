@@ -137,8 +137,8 @@ const modules = [
   {
     name: 'Payroll',
     route: 'payroll.*',
-    controller: 'Payroll\\PayrollRunController',
-    models: ['Payroll\\PayrollRun', 'Payroll\\PayrollItem', 'SalarySchedule'],
+    controller: 'Payroll\\PayrollWorkbenchController',
+    models: ['Payroll\\PayrollPeriod', 'Payroll\\PayrollItem', 'Payroll\\PayrollLoan'],
     permissions: ['payroll.view', 'payroll.manage', 'payroll.cashier'],
     description: 'Full payroll processing: salary computation from SSL schedule, deductions (GSIS, PhilHealth, Pag-IBIG, withholding tax), per-run PDF payslips, cashier disbursement workflow.',
     workflow: 'Run creation → auto-compute from SSL → review → cashier batch → PDF generation',

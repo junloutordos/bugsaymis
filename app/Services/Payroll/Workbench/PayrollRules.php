@@ -2,7 +2,6 @@
 
 namespace App\Services\Payroll\Workbench;
 
-use App\Services\Payroll\DeductionComputerService;
 use Carbon\Carbon;
 
 /**
@@ -70,7 +69,22 @@ class PayrollRules
     {
         $taxable = max(0, $gross - $tardiness - $gsis - $phic - $pagibig);
 
-        return round((new DeductionComputerService())->withholdingTax($taxable), 2);
+        return self::trainMonthlyTax($taxable);
+    }
+
+    /** BIR TRAIN monthly withholding table (RA 10963, 2023 onwards) on taxable compensation. */
+    private static function trainMonthlyTax(float $t): float
+    {
+        $tax = match (true) {
+            $t <= 20_833   => 0,
+            $t <= 33_332   => ($t - 20_833) * 0.20,
+            $t <= 66_666   => 2_500 + ($t - 33_332) * 0.25,
+            $t <= 166_666  => 10_833 + ($t - 66_666) * 0.30,
+            $t <= 666_666  => 40_833.33 + ($t - 166_666) * 0.32,
+            default        => 200_833.33 + ($t - 666_666) * 0.35,
+        };
+
+        return round($tax, 2);
     }
 
     private static function cents(float|int $pesos): int

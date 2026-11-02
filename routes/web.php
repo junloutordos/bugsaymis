@@ -2654,21 +2654,8 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
 // ══════════════════════════════════════════════════════════════════════════════
 Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->group(function () {
 
-    Route::get('/', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'index'])
-        ->name('index');
-    Route::get('/create', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'create'])
-        ->name('create');
-    Route::post('/', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'store'])
-        ->name('store');
-    // Allowance Types management (must be before /{payrollRun} wildcard)
-    Route::get('/allowances', [\App\Http\Controllers\HR\AllowanceTypeController::class, 'index'])
-        ->name('allowances.index');
-    Route::post('/allowances', [\App\Http\Controllers\HR\AllowanceTypeController::class, 'store'])
-        ->name('allowances.store');
-    Route::put('/allowances/{allowanceType}', [\App\Http\Controllers\HR\AllowanceTypeController::class, 'update'])
-        ->name('allowances.update');
-    Route::patch('/allowances/{allowanceType}/toggle', [\App\Http\Controllers\HR\AllowanceTypeController::class, 'toggle'])
-        ->name('allowances.toggle');
+    // The old per-run payroll engine was retired; /payroll now lands on the Payroll Workbench.
+    Route::get('/', fn () => redirect()->route('payroll.workbench.index'));
 
     // ── Payroll Workbench (must be before /{payrollRun} wildcard) ──────────────
     Route::prefix('workbench')->name('workbench.')->group(function () {
@@ -2764,32 +2751,11 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
         Route::get('/{payrollItem}', [\App\Http\Controllers\Payroll\PayrollEmployeeController::class, 'show'])->name('show');
         Route::get('/{payrollItem}/pdf', [\App\Http\Controllers\Payroll\PayrollEmployeeController::class, 'pdf'])->name('pdf');
     });
-
-    Route::get('/{payrollRun}', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'show'])
-        ->name('show');
-    Route::post('/{payrollRun}/process', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'process'])
-        ->name('process');
-    Route::post('/{payrollRun}/approve', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'approve'])
-        ->name('approve');
-    Route::post('/{payrollRun}/release', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'release'])
-        ->name('release');
-    Route::post('/{payrollRun}/cancel', [\App\Http\Controllers\Payroll\PayrollRunController::class, 'cancel'])
-        ->name('cancel');
-
-    // Payslip & Reports
-    Route::get('/{payrollRun}/payslip/{payrollRecord}', [\App\Http\Controllers\Payroll\PayslipController::class, 'download'])
-        ->name('payslip.download');
-    Route::post('/{payrollRun}/payslips/zip', [\App\Http\Controllers\Payroll\PayslipController::class, 'downloadAll'])
-        ->name('payslips.zip');
-    Route::get('/{payrollRun}/reports/register', [\App\Http\Controllers\Payroll\PayslipController::class, 'payrollRegister'])
-        ->name('reports.register');
-    Route::get('/{payrollRun}/reports/deductions', [\App\Http\Controllers\Payroll\PayslipController::class, 'deductionsRegister'])
-        ->name('reports.deductions');
 });
 
 // HR Reports (outside payroll prefix)
 Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(function () {
-    Route::get('/reports/dtr', [\App\Http\Controllers\Payroll\PayslipController::class, 'dtrSummary'])
+    Route::get('/reports/dtr', [\App\Http\Controllers\HR\DtrMonthlySummaryController::class, 'show'])
         ->name('reports.dtr');
 });
 

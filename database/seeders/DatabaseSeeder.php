@@ -59,7 +59,6 @@ class DatabaseSeeder extends Seeder
         // HR & Payroll Module
         $this->call(LeaveTypesSeeder::class);
         $this->call(HolidaysSeeder::class);
-        $this->call(AllowanceTypesSeeder::class);
         $this->call(PayrollPermissionsSeeder::class);
         $this->call(HrDocumentRequestSeeder::class);
 
