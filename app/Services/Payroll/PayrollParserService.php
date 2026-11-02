@@ -296,7 +296,9 @@ class PayrollParserService
 
     public function normalizeName(string $name): string
     {
-        $name = strtoupper(trim($name));
+        // Multibyte upper-case first: strtoupper() leaves ñ alone, so 'Rañola' became 'RAnOLA' after transliteration
+        // while Excel's 'RAÑOLA' became 'RANOLA', and the two never matched.
+        $name = mb_strtoupper(trim($name), 'UTF-8');
         $name = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name) ?: $name;
         $name = preg_replace('/\.\s*$/', '', $name);
         $name = preg_replace('/\s+/', ' ', $name);

@@ -67,6 +67,17 @@ class PayrollExcludedAccountTest extends TestCase
         $this->assertSame($personal->id, $out[0]['matched_user_id']);
     }
 
+    public function test_names_with_an_enye_match_whatever_the_letter_case(): void
+    {
+        // Excel writes SURNAMES in capitals (RAÑOLA); the user record keeps Rañola. Both must normalise the same.
+        $u = $this->person('Rañola, John Philip S.');
+
+        $out = app(PayrollMatchService::class)->matchItems([['employee_name_raw' => 'RAÑOLA, John Philip S.', 'employee_no' => '', 'position' => '']]);
+
+        $this->assertSame($u->id, $out[0]['matched_user_id']);
+        $this->assertSame('matched', $out[0]['match_status']);
+    }
+
     public function test_exclude_command_dry_runs_then_applies_and_can_restore(): void
     {
         [, $personal] = $this->twins();
