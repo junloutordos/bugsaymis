@@ -2694,6 +2694,22 @@ Route::middleware(['auth', 'verified'])->prefix('payroll')->name('payroll.')->gr
         Route::post('/', [\App\Http\Controllers\Payroll\SalaryBasisController::class, 'store'])->name('store');
     });
 
+    // ── Loans & Deductions (must be before /{payrollRun} wildcard) ─────────────
+    Route::middleware('permission:payroll.loans.manage')->prefix('loans')->name('loans.')->group(function () {
+        $lc = \App\Http\Controllers\Payroll\PayrollLoanController::class;
+        Route::get('/',                  [$lc, 'index'])->name('index');
+        Route::get('/lookup',            [$lc, 'lookup'])->name('lookup');
+        Route::get('/import',            [$lc, 'importForm'])->name('import.form');
+        Route::post('/import',           [$lc, 'import'])->name('import');
+        Route::get('/employee/{user}',   [$lc, 'employee'])->name('employee');
+        Route::post('/',                 [$lc, 'store'])->name('store');
+        Route::patch('/{loan}',          [$lc, 'update'])->name('update');
+        Route::post('/{loan}/pause',     [$lc, 'pause'])->name('pause');
+        Route::post('/{loan}/resume',    [$lc, 'resume'])->name('resume');
+        Route::post('/{loan}/cancel',    [$lc, 'cancel'])->name('cancel');
+        Route::post('/{loan}/adjust',    [$lc, 'adjust'])->name('adjust');
+    });
+
     // ── Cashier Payroll Upload (must be before /{payrollRun} wildcard) ─────────
     Route::middleware('permission:payroll.upload|payroll.view_all')->prefix('cashier')->name('cashier.')->group(function () {
         Route::get('/',                                   [\App\Http\Controllers\Payroll\PayrollCashierController::class, 'index'])->name('index');

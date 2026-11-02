@@ -25,8 +25,15 @@ class PayrollEmployeeController extends Controller
             ->orderByDesc('month')
             ->paginate(\App\Support\PerPage::resolve(24));
 
+        $myLoans = \App\Models\Payroll\PayrollLoan::with('component:id,label')->where('user_id', $userId)->where('status', 'active')->get()
+            ->map(fn ($l) => [
+                'id' => $l->id, 'type' => $l->component?->label, 'lender' => $l->lender, 'monthly_amortization' => (float) $l->monthly_amortization,
+                'balance' => $l->balance === null ? null : (float) $l->balance, 'end_period' => $l->end_period?->toDateString(),
+            ])->values();
+
         return Inertia::render('Payroll/Employee/Index', [
             'payslips' => $payslips,
+            'myLoans'  => $myLoans,
         ]);
     }
 
