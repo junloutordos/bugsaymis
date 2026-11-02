@@ -675,6 +675,20 @@ export const menuItems = [
     roles: ["Administrator", "HR", "Payroll Officer", "Faculty", "Staff", "DivisionChief"],
     children: [
       {
+        label: "Payroll Workbench",
+        routeName: "payroll.workbench.index",
+        href: route('payroll.workbench.index'),
+        icon: TableCellsIcon,
+        permissions: ["payroll.workbench.view"],
+      },
+      {
+        label: "Salary Basis",
+        routeName: "payroll.salary-basis.index",
+        href: route('payroll.salary-basis.index'),
+        icon: UserCircleIcon,
+        permissions: ["payroll.salary_basis.manage"],
+      },
+      {
         label: "Payroll Runs",
         routeName: "payroll.index",
         href: route('payroll.index'),
