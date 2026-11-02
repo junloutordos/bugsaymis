@@ -49,6 +49,7 @@ final class ErrorRenderer
 
         if ($status >= 500) {
             Log::error("[{$payload['reference']}] ".get_class($e).': '.$e->getMessage());
+            \App\Services\ErrorReports\ErrorOccurrenceRecorder::record($e, $request, $payload['reference'], $status);
         }
 
         $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];

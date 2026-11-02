@@ -124,3 +124,5 @@ Schedule::command('homeroom:notify-advisers-whereabouts')->weekdays()->dailyAt('
 
 // Calendar of Activities: date-change requests unanswered after 3 working days go to the Planning Office
 Schedule::command('calendar:escalate-change-requests')->dailyAt('08:00')->withoutOverlapping();
+
+Schedule::command('error-reports:prune-occurrences')->dailyAt('03:30')->withoutOverlapping();
