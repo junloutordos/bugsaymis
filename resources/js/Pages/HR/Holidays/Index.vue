@@ -38,6 +38,7 @@
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Applies to</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Coverage</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Recurring</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
@@ -53,6 +54,9 @@
           </td>
           <td class="px-4 py-3">
             <AppBadge :color="typeColor(h.type)">{{ typeLabel(h.type) }}</AppBadge>
+          </td>
+          <td class="px-4 py-3 text-xs whitespace-nowrap" :class="h.applies_to === 'all' ? 'text-slate-500' : 'text-indigo-700 font-medium'">
+            {{ h.audience_label }}
           </td>
           <td class="px-4 py-3 text-xs whitespace-nowrap" :class="h.coverage === 'full' ? 'text-slate-500' : 'text-violet-700 font-medium'">
             {{ h.coverage_label }}
@@ -82,6 +86,7 @@
             <div class="flex items-center gap-2 text-xs text-slate-500">
               <AppBadge :color="typeColor(h.type)">{{ typeLabel(h.type) }}</AppBadge>
               <span :class="h.coverage === 'full' ? '' : 'text-violet-700 font-medium'">{{ h.coverage_label }}</span>
+              <span v-if="h.applies_to !== 'all'" class="text-indigo-700 font-medium">{{ h.audience_label }}</span>
               <span>Recurring: {{ h.is_recurring ? 'Yes' : 'No' }}</span>
             </div>
             <div class="flex gap-2 justify-end pt-1">
@@ -132,6 +137,23 @@
                 <option value="work_suspension">Work Suspension</option>
               </select>
               <p v-if="form.errors.type" class="text-red-500 text-xs mt-1">{{ form.errors.type }}</p>
+            </div>
+
+            <div v-if="form.type === 'work_suspension'">
+              <label class="app-label">Applies to <span class="text-red-500">*</span></label>
+              <select v-model="form.applies_to" class="app-input"
+                      :class="{ 'border-red-400': form.errors.applies_to }">
+                <option v-for="a in audiences" :key="a.value" :value="a.value">{{ a.label }}</option>
+              </select>
+              <p v-if="form.errors.applies_to" class="text-red-500 text-xs mt-1">{{ form.errors.applies_to }}</p>
+              <p class="text-xs text-slate-400 mt-1">
+                Only employees in this category get the suspension in their DTR. To cover all Teaching staff,
+                add one for Plantilla Teaching and one for COS Teaching.
+              </p>
+              <p v-if="suspendsClasses" class="mt-2 rounded-lg bg-indigo-50 border border-indigo-100 px-3 py-2 text-xs text-indigo-800">
+                Teachers are included, so this is also recorded in the Academic Calendar as a campus-wide class
+                suspension on the same date and hours, and stays in step with this entry.
+              </p>
             </div>
 
             <div>
@@ -216,7 +238,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Head, useForm, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -230,6 +252,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 
 const props = defineProps({
   holidays: Array,
+  audiences: { type: Array, default: () => [] },
 })
 
 // Year filter
@@ -254,6 +277,7 @@ const form = useForm({
   name:         '',
   holiday_date: '',
   type:         'regular',
+  applies_to:   'all',
   coverage:     'full',
   start_time:   '',
   end_time:     '',
@@ -261,6 +285,14 @@ const form = useForm({
   is_active:    true,
   description:  '',
 })
+
+// Only a work suspension can target one employee category.
+watch(() => form.type, t => { if (t !== 'work_suspension') form.applies_to = 'all' })
+
+const suspendsClasses = computed(() =>
+  form.type === 'work_suspension' && form.is_active
+  && !!props.audiences.find(a => a.value === form.applies_to)?.suspends_classes
+)
 
 // special_working / local rows never change the DTR, so a coverage window would do nothing.
 const coverageApplies = computed(() => ['regular', 'special_non_working', 'work_suspension'].includes(form.type))
@@ -283,6 +315,7 @@ function openAdd() {
   form.clearErrors()
   form.is_active = true
   form.type = 'regular'
+  form.applies_to = 'all'
   form.coverage = 'full'
   modal.value = true
 }
@@ -293,6 +326,7 @@ function openEdit(h) {
   form.name         = h.name
   form.holiday_date = h.holiday_date
   form.type         = h.type
+  form.applies_to   = h.applies_to ?? 'all'
   form.coverage     = h.coverage ?? 'full'
   form.start_time   = h.start_time ?? ''
   form.end_time     = h.end_time ?? ''

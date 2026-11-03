@@ -18,7 +18,7 @@ class SchoolCalendarController extends Controller
 
         $events = SchoolCalendarEvent::whereYear('date', $year)
             ->orderBy('date')
-            ->get(['id', 'date', 'event_type', 'grade_level', 'start_time', 'end_time', 'title']);
+            ->get(['id', 'date', 'event_type', 'grade_level', 'start_time', 'end_time', 'title', 'holiday_id']);
 
         $exemptions = AttendanceCutExemption::whereYear('date', $year)
             ->orderBy('date')
@@ -54,6 +54,12 @@ class SchoolCalendarController extends Controller
 
     public function destroy(SchoolCalendarEvent $event)
     {
+        // Recorded automatically from an HR work suspension: it would just come back on the
+        // next save, so it is changed or removed from HR > Holidays instead.
+        if ($event->holiday_id) {
+            return back()->with('error', 'This entry is recorded from an HR work suspension. Change or remove it in HR > Holidays.');
+        }
+
         $event->delete();
 
         return back()->with('success', 'Calendar event removed.');

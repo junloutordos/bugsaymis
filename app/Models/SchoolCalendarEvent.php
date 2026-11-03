@@ -16,6 +16,7 @@ class SchoolCalendarEvent extends Model
         'start_time',
         'end_time',
         'title',
+        'holiday_id',
         'created_by',
     ];
 

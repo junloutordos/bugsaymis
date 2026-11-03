@@ -569,8 +569,13 @@ class DtrRecordController extends Controller
             $dateTo   = \Carbon\Carbon::createFromDate($y, $m, 1)->endOfMonth()->format('Y-m-d');
         }
 
-        // Effective holiday per date (yearly repeats and partial-day coverage resolved)
-        $holidays = (new \App\Services\HR\HolidayCalendar())->forRange($dateFrom, $dateTo);
+        // Holidays differ by employee category (work suspensions can target one category),
+        // so each employee gets the map for their own category; resolved once per category.
+        $calendar        = new \App\Services\HR\HolidayCalendar();
+        $holidaysFor     = [];
+        $holidayMapFor   = function (?string $category) use (&$holidaysFor, $calendar, $dateFrom, $dateTo) {
+            return $holidaysFor[(string) $category] ??= $calendar->forRange($dateFrom, $dateTo, $category);
+        };
 
         // Resolve which users to print
         $usersQuery = User::employees()->where('status', 'active')->with('employeeProfile');
@@ -592,7 +597,8 @@ class DtrRecordController extends Controller
         $users = $usersQuery->orderBy('name')->get();
 
         // For each user, load their DTR records for the period
-        $employees = $users->map(function ($user) use ($dateFrom, $dateTo, $holidays) {
+        $employees = $users->map(function ($user) use ($dateFrom, $dateTo, $holidayMapFor) {
+            $holidays = $holidayMapFor($user->emp_category);
             $records = DtrRecord::where('user_id', $user->id)
                 ->whereBetween('work_date', [$dateFrom, $dateTo])
                 ->with(['schedule', 'leaveApplication.leaveType'])
@@ -613,6 +619,12 @@ class DtrRecordController extends Controller
             return [
                 'user'                => $user,
                 'records'             => $records,
+                'holidays'            => $holidays->map(fn ($h) => [
+                    'name'     => $h->name,
+                    'type'     => $h->type,
+                    'coverage' => $h->coverage,
+                    'label'    => $h->coverageLabel(),
+                ]),
                 'supervisor'          => $this->resolveSupervisor($user),
                 'total_tardy_hours'   => (int) floor($totalTardy / 60),
                 'total_tardy_minutes' => (int) ($totalTardy % 60),
@@ -623,12 +635,6 @@ class DtrRecordController extends Controller
             'employees'  => $employees,
             'date_from'  => $dateFrom,
             'date_to'    => $dateTo,
-            'holidays'   => $holidays->map(fn ($h) => [
-                'name'     => $h->name,
-                'type'     => $h->type,
-                'coverage' => $h->coverage,
-                'label'    => $h->coverageLabel(),
-            ]),
         ]);
     }
 
@@ -703,7 +709,7 @@ class DtrRecordController extends Controller
 
         $monthStart = \Carbon\Carbon::createFromDate((int) $y, (int) $m, 1);
         $holidays   = (new \App\Services\HR\HolidayCalendar())
-            ->forRange($monthStart->toDateString(), $monthStart->copy()->endOfMonth()->toDateString());
+            ->forRange($monthStart->toDateString(), $monthStart->copy()->endOfMonth()->toDateString(), $user->emp_category);
 
         $records = DtrRecord::where('user_id', $user->id)
             ->whereYear('work_date', $y)

@@ -138,9 +138,14 @@ function formatDate(d) {
             <td class="px-4 py-3 capitalize">{{ event.event_type }}</td>
             <td class="px-4 py-3 text-slate-500">{{ event.grade_level ? `Grade ${event.grade_level}` : 'Campus-wide' }}</td>
             <td class="px-4 py-3 text-slate-500">{{ hours(event) }}</td>
-            <td class="px-4 py-3 text-slate-500">{{ event.title }}</td>
+            <td class="px-4 py-3 text-slate-500">
+              {{ event.title }}
+              <span v-if="event.holiday_id"
+                    class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 whitespace-nowrap"
+                    title="Recorded automatically from an HR work suspension. Change or remove it in HR > Holidays.">From HR Holidays</span>
+            </td>
             <td class="px-4 py-3 text-right">
-              <AppActionCell>
+              <AppActionCell v-if="!event.holiday_id">
                 <AppIconButton intent="delete" @click="remove(event)" />
               </AppActionCell>
             </td>

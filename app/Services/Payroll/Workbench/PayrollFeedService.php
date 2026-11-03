@@ -83,7 +83,8 @@ class PayrollFeedService
         // Active holidays that fall on a payroll-month date (yearly repeats included).
         // A whole-day holiday is not charged; a half-day / time-range holiday leaves
         // only the part of the day still expected to be worked as leave without pay.
-        $holidays = Holiday::where('is_active', true)->get();
+        $holidays = Holiday::where('is_active', true)->get()
+            ->filter(fn (Holiday $h) => $h->appliesToEmployee($user->emp_category));
         $workedFraction = function (Carbon $d) use ($holidays): float {
             $fraction = 1.0;
             foreach ($holidays as $h) {

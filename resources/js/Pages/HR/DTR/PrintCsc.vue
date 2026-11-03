@@ -197,7 +197,7 @@ function spanLabel(rec, day) {
     return null
   }
 
-  if (h) return h.name
+  if (h && !isPartialHoliday(date)) return h.name
   const d = dow(day)
   if (d === 0) return 'SUNDAY'
   if (d === 6) return 'SATURDAY'
