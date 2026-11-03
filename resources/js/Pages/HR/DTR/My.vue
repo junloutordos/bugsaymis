@@ -336,6 +336,12 @@
                         -{{ fmtMinutes(gatepassByDate[toDateStr(r.work_date)].consumed_minutes) }}
                       </span>
                     </span>
+                    <!-- Half-day / time-range holiday -->
+                    <span v-if="r.holiday && r.holiday.coverage !== 'full'"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-700 whitespace-nowrap"
+                          :title="`${r.holiday.name}: no work expected ${r.holiday.coverage_label.toLowerCase()}`">
+                      Partial holiday: {{ r.holiday.coverage_label }}
+                    </span>
                     <!-- WFH badge — only when supplementary (status is not already 'wfh') -->
                     <span v-if="r.wfh_attendance_id && r.attendance_status !== 'wfh'"
                           class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-600 whitespace-nowrap"

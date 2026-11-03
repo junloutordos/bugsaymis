@@ -40,11 +40,8 @@ class DTRService
             ->get();
         // Do NOT group by date yet — we'll do shift-aware grouping per date below
 
-        // Load holidays in range keyed by date
-        $holidays = Holiday::where('is_active', true)
-            ->whereBetween('holiday_date', [$dateFrom, $dateTo])
-            ->get()
-            ->keyBy(fn ($h) => Carbon::parse($h->holiday_date)->toDateString());
+        // Effective holiday per date (yearly repeats and partial-day coverage resolved)
+        $holidays = (new HolidayCalendar())->forRange($dateFrom, $dateTo);
 
         // Load WFH attendances for this range keyed by date
         $wfhAttendances = WFHAttendance::where('user_id', $userId)
@@ -110,6 +107,13 @@ class DTRService
             // Determine day type
             [$dayType, $isWorkDay] = $this->getDayType($dateStr, $date, $schedule, $holidays);
 
+            // A half-day / time-range holiday keeps the day "regular" but shrinks what
+            // is expected of the employee; $holidayAdj carries the adjusted boundaries.
+            $holiday    = $holidays->get($dateStr);
+            $holidayAdj = ($dayType === 'regular' && $holiday?->excusesWork() && $holiday->isPartial())
+                ? $this->holidayAdjustment($holiday, $dateStr, $schedule)
+                : null;
+
             // Rest days (weekend / scheduled off-day) are skipped UNLESS the
             // employee actually has biometric punches that day — e.g. COS or
             // Plantilla staff who rendered weekend overtime. In that case we
@@ -165,7 +169,7 @@ class DTRService
             // Compute metrics
             $isOvernight      = $schedule && $schedule->isOvernightShift($dateStr);
             $lunchDuration    = $this->getLunchDurationMinutes($dateStr, $schedule);
-            $hoursWorked      = $this->computeHoursWorked($timeInAm, $timeOutAm, $timeInPm, $timeOutPm, $isOvernight, $lunchDuration);
+            $hoursWorked      = $this->computeHoursWorked($timeInAm, $timeOutAm, $timeInPm, $timeOutPm, $isOvernight, $lunchDuration, $holidayAdj);
             if ($isWorkedRestDay) {
                 // No scheduled time-in/out exists for a rest day — punches are
                 // reflected as-is and counted as regular hours, with no
@@ -174,8 +178,8 @@ class DTRService
                 $undertimeMinutes = 0.0;
                 $overtimeMinutes  = 0.0;
             } else {
-                $lateMinutes      = $this->computeLateMinutes($timeInAm, $timeInPm, $dateStr, $schedule);
-                $undertimeMinutes = $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $dateStr, $schedule);
+                $lateMinutes      = $this->computeLateMinutes($timeInAm, $timeInPm, $dateStr, $schedule, $holidayAdj);
+                $undertimeMinutes = $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $dateStr, $schedule, $holidayAdj);
                 $overtimeMinutes  = $this->computeOvertimeMinutes($timeOutPm, $dateStr, $schedule);
             }
 
@@ -204,7 +208,9 @@ class DTRService
                     $lateMinutes,
                     $schedule,
                     $timeInAm,
-                    $timeOutPm
+                    $timeOutPm,
+                    $holidayAdj,
+                    [$timeInAm, $timeOutAm, $timeInPm, $timeOutPm]
                 );
             }
 
@@ -235,6 +241,7 @@ class DTRService
                     // a regular day so it prints/displays actual time punches
                     // instead of the "SATURDAY"/"SUNDAY" rest-day placeholder.
                     'day_type'             => $isWorkedRestDay ? 'regular' : $dayType,
+                    'holiday_id'           => $holiday?->excusesWork() ? $holiday->id : null,
                     'attendance_status'    => $attendanceStatus,
                     'leave_application_id' => $leave?->id,
                     'wfh_attendance_id'    => $usedWfh ? $wfh->id : null,
@@ -290,6 +297,18 @@ class DTRService
         $breakMinutes = $this->getBreakMinutes($date, $schedule);
         $grace        = max(0, (int) ($schedule->grace_period_minutes ?? 15));
 
+        // Half-day / time-range holiday: judge the punch against the shortened day.
+        $holiday = (new HolidayCalendar())->forDate($date);
+        $adj     = ($holiday?->excusesWork() && $holiday->isPartial())
+            ? $this->holidayAdjustment($holiday, $date, $schedule)
+            : null;
+        if ($adj !== null && ! $adj['fully']) {
+            $partial = $this->partialPunchSummary($punchType, $actual, $date, $adj, $grace);
+            if ($partial !== false) {
+                return $partial;
+            }
+        }
+
         return match ($punchType) {
             'time_in_am' => $this->arrivalSummary(
                 $actual,
@@ -314,6 +333,39 @@ class DTRService
                 $this->scheduledTimeOut($date, $schedule)
             ),
             default => null,
+        };
+    }
+
+    /**
+     * Punch feedback on a half-day / time-range holiday. Returns false when the holiday
+     * does not change how this particular punch is judged (caller falls back to the
+     * regular schedule), null when no summary applies (that slot is not expected).
+     *
+     * @param  array<string, mixed>  $adj  see holidayAdjustment()
+     * @return array<string, mixed>|null|false
+     */
+    private function partialPunchSummary(string $punchType, Carbon $actual, string $date, array $adj, int $grace): array|null|false
+    {
+        $at             = fn (int $min) => Carbon::parse($date)->startOfDay()->addMinutes($min);
+        $head           = $adj['in'] !== null;
+        $tail           = $adj['out'] !== null;
+        $afternoonStart = $head && $adj['in'] >= $adj['lunch_end'];
+        $morningOnly    = $tail && $adj['out'] <= $adj['lunch_start'];
+
+        // Leaving later than a shortened day's end is not "overtime" here; the DTR
+        // only counts overtime past the real schedule.
+        $leave = function (Carbon $expected) use ($actual) {
+            $s = $this->departureSummary($actual, $expected);
+
+            return ($s && $s['status'] === 'overtime') ? ['status' => 'on_time', 'minutes' => 0] : $s;
+        };
+
+        return match ($punchType) {
+            'time_in_am'  => $afternoonStart ? null : ($head ? $this->arrivalSummary($actual, $at($adj['in']), $grace) : false),
+            'time_in_pm'  => $afternoonStart ? $this->arrivalSummary($actual, $at($adj['in']), 0) : ($morningOnly ? null : false),
+            'time_out_am' => $afternoonStart ? null : ($morningOnly ? $leave($at($adj['out'])) : false),
+            'time_out_pm' => $tail ? $leave($at($adj['out'])) : false,
+            default       => false,
         };
     }
 
@@ -504,7 +556,18 @@ class DTRService
 
         $isOvernight      = $schedule && $schedule->isOvernightShift($date);
         $lunchDuration    = $this->getLunchDurationMinutes($date, $schedule);
-        $hoursWorked      = $this->computeHoursWorked($timeInAm, $timeOutAm, $timeInPm, $timeOutPm, $isOvernight, $lunchDuration);
+
+        // Half-day / time-range holiday: shorten the expected day (a whole-day holiday
+        // keeps its existing behavior).
+        $holiday    = (new HolidayCalendar())->forDate($date);
+        $holidayAdj = ($holiday?->excusesWork() && $holiday->isPartial())
+            ? $this->holidayAdjustment($holiday, $date, $schedule)
+            : null;
+        if ($holidayAdj !== null && $holidayAdj['fully']) {
+            $holidayAdj = null;
+        }
+
+        $hoursWorked      = $this->computeHoursWorked($timeInAm, $timeOutAm, $timeInPm, $timeOutPm, $isOvernight, $lunchDuration, $holidayAdj);
 
         // A day is only a scheduled work day if the schedule (or the Mon-Fri
         // default) actually covers it. Weekend/off-day punches (e.g. weekend
@@ -512,8 +575,8 @@ class DTRService
         // undertime / overtime stay at zero — same rule generate() applies.
         $isScheduledDay = $schedule ? $schedule->isWorkDay($date) : ! Carbon::parse($date)->isWeekend();
         if ($isScheduledDay) {
-            $lateMinutes      = $this->computeLateMinutes($timeInAm, $timeInPm, $date, $schedule);
-            $undertimeMinutes = $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $date, $schedule);
+            $lateMinutes      = $this->computeLateMinutes($timeInAm, $timeInPm, $date, $schedule, $holidayAdj);
+            $undertimeMinutes = $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $date, $schedule, $holidayAdj);
             $overtimeMinutes  = $this->computeOvertimeMinutes($timeOutPm, $date, $schedule);
         } else {
             $lateMinutes      = 0.0;
@@ -534,6 +597,10 @@ class DTRService
                 $attendanceStatus = 'on_official_business';
             } elseif (! $hasAnyPunch) {
                 $attendanceStatus = 'absent';
+            } elseif ($holidayAdj !== null) {
+                $attendanceStatus = $this->partialDayStatus(
+                    $holidayAdj, $timeInAm, $timeOutAm, $timeInPm, $timeOutPm, $hoursWorked, $lateMinutes, $schedule
+                );
             } elseif ($timeInAm && $timeOutPm) {
                 // CSC rule: AM arrival + PM departure = full day present
                 $attendanceStatus = 'present';
@@ -567,6 +634,7 @@ class DTRService
             'overtime_minutes'  => round($overtimeMinutes, 2),
             'gatepass_deduction_minutes' => round($gpDeduction['total'], 2),
             'gatepass_undertime_minutes' => round($gpDeduction['undertime'], 2),
+            'holiday_id'        => $holiday?->excusesWork() ? $holiday->id : null,
             'attendance_status' => $attendanceStatus,
         ]);
     }
@@ -698,10 +766,22 @@ class DTRService
         $isWorkDay  = $schedule ? $schedule->isWorkDay($dateStr) : ! $date->isWeekend();
 
         if ($holiday) {
+            // A half-day / time-range holiday leaves the day a working day with a
+            // shorter expected window (see holidayAdjustment()). Only when that
+            // window swallows the whole schedule does it behave like a full holiday.
+            if ($holiday->excusesWork() && $holiday->isPartial()) {
+                $adj = $this->holidayAdjustment($holiday, $dateStr, $schedule);
+                if ($adj === null || ! $adj['fully']) {
+                    return [$isWorkDay ? 'regular' : 'rest_day', $isWorkDay];
+                }
+            }
+
+            // work_suspension reuses the 'holiday_special' day type: the DTR print
+            // shows the holiday's own name, so no extra dtr_records enum value is needed.
             $dayType = match ($holiday->type) {
-                'regular'              => $isWorkDay ? 'holiday_regular' : 'rest_day_holiday',
-                'special_non_working'  => $isWorkDay ? 'holiday_special' : 'rest_day_holiday',
-                default                => 'regular',
+                'regular'                              => $isWorkDay ? 'holiday_regular' : 'rest_day_holiday',
+                'special_non_working', 'work_suspension' => $isWorkDay ? 'holiday_special' : 'rest_day_holiday',
+                default                                => 'regular',
             };
             return [$dayType, $isWorkDay];
         }
@@ -1276,7 +1356,8 @@ class DTRService
         ?string $timeInPm,
         ?string $timeOutPm,
         bool $isOvernight = false,
-        int $lunchDurationMinutes = 60
+        int $lunchDurationMinutes = 60,
+        ?array $holidayAdj = null
     ): float {
         $inAm  = $this->floorToMinute($timeInAm);
         $outAm = $this->floorToMinute($timeOutAm);
@@ -1311,7 +1392,17 @@ class DTRService
             }
             $total = $inCarbon->diffInMinutes($outCarbon);
             // No lunch deduction for overnight shifts (no break midpoint)
-            return $isOvernight ? $total / 60 : max(0, $total - $lunchDurationMinutes) / 60;
+            if ($isOvernight) {
+                return $total / 60;
+            }
+            // On a half-day / time-range holiday the span may end before lunch (e.g. an
+            // afternoon holiday: 08:00-12:00), so only the lunch actually crossed is taken off.
+            if ($holidayAdj !== null) {
+                $lunchDurationMinutes = max(0, min($this->timeStrToMinutes($outPm), $holidayAdj['lunch_end'])
+                    - max($this->timeStrToMinutes($inAm), $holidayAdj['lunch_start']));
+            }
+
+            return max(0, $total - $lunchDurationMinutes) / 60;
         }
 
         // ── AM session only ───────────────────────────────────────────────────
@@ -1335,10 +1426,15 @@ class DTRService
         ?string $timeInAm,
         ?string $timeInPm,
         string $dateStr,
-        ?EmployeeSchedule $schedule
+        ?EmployeeSchedule $schedule,
+        ?array $holidayAdj = null
     ): float {
         if (! $schedule) {
             return 0;
+        }
+
+        if ($holidayAdj !== null) {
+            return $this->computeLateMinutesPartial($timeInAm, $timeInPm, $dateStr, $schedule, $holidayAdj);
         }
 
         $breakMinutes = $this->getBreakMinutes($dateStr, $schedule);
@@ -1399,10 +1495,15 @@ class DTRService
         ?string $timeOutAm,
         ?string $timeOutPm,
         string $dateStr,
-        ?EmployeeSchedule $schedule
+        ?EmployeeSchedule $schedule,
+        ?array $holidayAdj = null
     ): float {
         if (! $schedule) {
             return 0;
+        }
+
+        if ($holidayAdj !== null) {
+            return $this->computeUndertimeMinutesPartial($timeOutAm, $timeOutPm, $dateStr, $schedule, $holidayAdj);
         }
 
         $breakMinutes = $this->getBreakMinutes($dateStr, $schedule);
@@ -1475,6 +1576,161 @@ class DTRService
         return $actualOut->diffInMinutes($scheduledOut, true);
     }
 
+    // ── Half-day / time-range holidays ────────────────────────────────────────
+
+    /**
+     * Fit a partial-day holiday onto one employee's schedule for a date.
+     *
+     * Returns null when nothing changes for this employee (no schedule, overnight
+     * shift, window outside the working day, or an afternoon-start schedule that the
+     * window only touches in part). Otherwise HolidayCalendar::fit() plus the lunch
+     * boundaries (minutes) the late/undertime rules need:
+     *   fully, in, out, excused, required, full_required, lunch_start, lunch_end, lunch_unverifiable
+     *
+     * @return array<string, mixed>|null
+     */
+    private function holidayAdjustment(Holiday $holiday, string $dateStr, ?EmployeeSchedule $schedule): ?array
+    {
+        if (! $schedule || $schedule->isOvernightShift($dateStr)) {
+            return null;
+        }
+
+        $window  = $holiday->window();
+        $timeIn  = $schedule->getTimeIn($dateStr);
+        $timeOut = $schedule->getTimeOut($dateStr);
+        if (! $window || ! $timeIn || ! $timeOut) {
+            return null;
+        }
+
+        $in  = $this->timeStrToMinutes($timeIn);
+        $out = $this->timeStrToMinutes($timeOut);
+
+        // Same lunch boundaries computeLateMinutes()/computeUndertimeMinutes() use.
+        $breakMinutes = $this->getBreakMinutes($dateStr, $schedule);
+        $lunchStart   = $this->lunchStart($dateStr, $schedule);
+        $lunchEnd     = $this->lunchEnd($dateStr, $schedule);
+        $ls = $lunchStart ? $this->timeStrToMinutes($lunchStart) : $breakMinutes - 30;
+        $le = $lunchEnd   ? $this->timeStrToMinutes($lunchEnd)   : $breakMinutes + 30;
+
+        $fit = HolidayCalendar::fit($window, $in, $out, $ls, $le);
+        if ($fit === null) {
+            return null;
+        }
+
+        // Afternoon-start schedules (time-in at/after noon) carry their own arrival rule.
+        if (! $fit['fully'] && $in >= Holiday::NOON_MINUTE) {
+            return null;
+        }
+
+        return $fit + [
+            'lunch_start'        => $ls,
+            'lunch_end'          => $le,
+            'lunch_unverifiable' => $this->lunchUnverifiable($dateStr, $schedule),
+        ];
+    }
+
+    /** Late minutes when the holiday moved the expected arrival and/or dropped the return from lunch. */
+    private function computeLateMinutesPartial(
+        ?string $timeInAm,
+        ?string $timeInPm,
+        string $dateStr,
+        EmployeeSchedule $schedule,
+        array $adj
+    ): float {
+        $late           = 0.0;
+        $newIn          = $adj['in'];
+        $afternoonStart = $newIn !== null && $newIn >= $adj['lunch_end'];
+        $morningOnly    = $adj['out'] !== null && $adj['out'] <= $adj['lunch_start'];
+
+        // Morning arrival: against the moved start, or the schedule when only the day's end changed.
+        // Skipped entirely when the whole morning is excused.
+        if ($timeInAm && ! $afternoonStart) {
+            $expected = $newIn ?? $this->timeStrToMinutes((string) $schedule->getTimeIn($dateStr));
+            $late    += max(0, $this->timeStrToMinutes((string) $this->floorToMinute($timeInAm)) - $expected);
+        }
+
+        if ($timeInPm) {
+            $actual = $this->timeStrToMinutes((string) $this->floorToMinute($timeInPm));
+            if ($afternoonStart) {
+                $late += max(0, $actual - $newIn);                  // first expected arrival of the day
+            } elseif (! $morningOnly && ! $adj['lunch_unverifiable']) {
+                $late += max(0, $actual - $adj['lunch_end']);       // normal return from lunch
+            }
+        }
+
+        return $late;
+    }
+
+    /** Undertime minutes when the holiday moved the expected departure and/or dropped the morning. */
+    private function computeUndertimeMinutesPartial(
+        ?string $timeOutAm,
+        ?string $timeOutPm,
+        string $dateStr,
+        EmployeeSchedule $schedule,
+        array $adj
+    ): float {
+        $out            = $adj['out'] ?? $this->timeStrToMinutes((string) $schedule->getTimeOut($dateStr));
+        $afternoonStart = $adj['in'] !== null && $adj['in'] >= $adj['lunch_end'];
+        $morningOnly    = $adj['out'] !== null && $adj['out'] <= $adj['lunch_start'];
+
+        // Morning-only day: whichever punch ended the day is the departure, judged against the early end.
+        if ($morningOnly) {
+            $leave = $timeOutPm ?? $timeOutAm;
+
+            return $leave
+                ? (float) max(0, $out - $this->timeStrToMinutes((string) $this->floorToMinute($leave)))
+                : 0.0;
+        }
+
+        $undertime = 0.0;
+        if ($timeOutAm && ! $afternoonStart && ! $adj['lunch_unverifiable']) {
+            $undertime += max(0, $adj['lunch_start'] - $this->timeStrToMinutes((string) $this->floorToMinute($timeOutAm)));
+        }
+        if ($timeOutPm) {
+            $undertime += max(0, $out - $this->timeStrToMinutes((string) $this->floorToMinute($timeOutPm)));
+        }
+
+        return $undertime;
+    }
+
+    /**
+     * present / half_day on a day shortened by a partial holiday. The CSC rule
+     * ("arrival + departure = full day") applies to the part of the day that is
+     * still expected; otherwise the half-day thresholds scale with the day's length.
+     */
+    private function partialDayStatus(
+        array $adj,
+        ?string $timeInAm,
+        ?string $timeOutAm,
+        ?string $timeInPm,
+        ?string $timeOutPm,
+        float $hoursWorked,
+        float $lateMinutes,
+        ?EmployeeSchedule $schedule
+    ): string {
+        $head = $adj['in'] !== null;
+        $tail = $adj['out'] !== null;
+
+        if ($head && ! $tail && ($timeInAm ?? $timeInPm) && $timeOutPm) {
+            return 'present';
+        }
+        if ($tail && ! $head && $timeInAm && ($timeOutPm ?? $timeOutAm)) {
+            return 'present';
+        }
+        if (! $head && ! $tail && $timeInAm && $timeOutPm) {
+            return 'present';   // window inside the day: the usual CSC arrival + departure rule
+        }
+
+        $ratio = $adj['full_required'] > 0 ? $adj['required'] / $adj['full_required'] : 1;
+
+        if ($hoursWorked < ($schedule?->half_day_hours ?? 4) * $ratio
+            || $lateMinutes >= ($schedule?->late_threshold_minutes ?? 240) * $ratio) {
+            return 'half_day';
+        }
+
+        return 'present';
+    }
+
     /**
      * Truncate a time string to minute precision, discarding seconds.
      * '08:00:59' → '08:00:00',  '17:03:22' → '17:03:00'
@@ -1496,7 +1752,9 @@ class DTRService
         float $lateMinutes,
         ?EmployeeSchedule $schedule,
         ?string $timeInAm = null,
-        ?string $timeOutPm = null
+        ?string $timeOutPm = null,
+        ?array $holidayAdj = null,
+        array $punches = []
     ): string {
         if ($leave) {
             return 'on_leave';
@@ -1510,6 +1768,10 @@ class DTRService
             return 'absent';
         }
 
+        // Half-day / time-range holiday: judge presence against the shortened day.
+        if ($holidayAdj !== null) {
+            return $this->partialDayStatus($holidayAdj, $punches[0] ?? null, $punches[1] ?? null, $punches[2] ?? null, $punches[3] ?? null, $hoursWorked, $lateMinutes, $schedule);
+        }
         // CSC Form 48 rule: AM arrival + PM departure = full day present.
         // This takes precedence over the hours-based threshold so that employees
         // who tap in once in the morning and once in the afternoon are not

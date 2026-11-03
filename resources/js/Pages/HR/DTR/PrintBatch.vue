@@ -35,7 +35,7 @@
             </thead>
             <tbody>
               <tr v-for="date in allDates" :key="date">
-                <td class="col-day">{{ dayLabel(date) }}{{ emp.records[date]?.is_advance ? '*' : '' }}</td>
+                <td class="col-day">{{ dayLabel(date) }}{{ emp.records[date]?.is_advance ? '*' : '' }}{{ isPartialHoliday(date) ? '†' : '' }}</td>
 
                 <!-- Spanning cell for weekends/holidays -->
                 <template v-if="spanLabel(emp.records[date], date)">
@@ -72,6 +72,9 @@
             Legend: [T]-Travel &nbsp; [L]-Leave &nbsp; [A]-Absent &nbsp; [OB]-Official Business
             <template v-if="Object.values(emp.records).some(r => r?.is_advance)">
               &nbsp; * Advance entry — pending biometric confirmation
+            </template>
+            <template v-if="partialHolidayNotes.length">
+              &nbsp; † {{ partialHolidayNotes.join('; ') }}
             </template>
           </div>
 
@@ -185,6 +188,20 @@ const printedAt = computed(() => {
 })
 
 // ── Helpers ────────────────────────────────────────────────────────
+
+// A half-day / time-range holiday or work suspension: the day stays a working day
+// (punches are printed) but only part of it is expected.
+function isPartialHoliday(date) {
+  const h = props.holidays?.[date]
+  return !!h && !!h.coverage && h.coverage !== 'full'
+    && ['regular', 'special_non_working', 'work_suspension'].includes(h.type)
+}
+
+const partialHolidayNotes = computed(() =>
+  Object.entries(props.holidays ?? {})
+    .filter(([date]) => isPartialHoliday(date))
+    .map(([date, h]) => `${Number(date.slice(8, 10))} ${h.name} (${h.label})`)
+)
 
 function dow(date) {
   return new Date(date + 'T00:00:00').getDay()  // 0=Sun, 6=Sat

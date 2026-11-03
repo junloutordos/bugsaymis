@@ -26,6 +26,7 @@ class DtrRecord extends Model
         'gatepass_deduction_minutes',
         'gatepass_undertime_minutes',
         'day_type',
+        'holiday_id',
         'attendance_status',
         'leave_application_id',
         'is_posted',
@@ -88,6 +89,11 @@ class DtrRecord extends Model
     public function leaveApplication(): BelongsTo
     {
         return $this->belongsTo(LeaveApplication::class);
+    }
+
+    public function holiday(): BelongsTo
+    {
+        return $this->belongsTo(Holiday::class);
     }
 
     public function processedBy(): BelongsTo
