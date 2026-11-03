@@ -20,8 +20,11 @@
       </div>
 
       <!-- ── Official Time ──────────────────────────────────────── -->
-      <table class="official-table">
+      <table v-for="(tbl, ti) in officialTables" :key="ti" class="official-table">
         <thead>
+          <tr v-if="tbl.label">
+            <th colspan="5" class="ot-effective">{{ tbl.label }}</th>
+          </tr>
           <tr>
             <th rowspan="2" class="ot-day"></th>
             <th colspan="4" class="ot-header">Official Time</th>
@@ -35,10 +38,10 @@
         <tbody>
           <tr v-for="(label, day) in dayLabels" :key="day">
             <td class="ot-day-cell">{{ label }}</td>
-            <td class="ot-time-cell">{{ fmtTime(officialTimes[day]?.time_in) }}</td>
-            <td class="ot-time-cell">{{ officialTimes[day] ? '12:00 PM' : '' }}</td>
-            <td class="ot-time-cell">{{ officialTimes[day] ? '1:00 PM' : '' }}</td>
-            <td class="ot-time-cell">{{ fmtTime(officialTimes[day]?.time_out) }}</td>
+            <td class="ot-time-cell">{{ fmtTime(tbl.times[day]?.time_in) }}</td>
+            <td class="ot-time-cell">{{ fmtTime(tbl.times[day]?.lunch_start) }}</td>
+            <td class="ot-time-cell">{{ fmtTime(tbl.times[day]?.lunch_end) }}</td>
+            <td class="ot-time-cell">{{ fmtTime(tbl.times[day]?.time_out) }}</td>
           </tr>
         </tbody>
       </table>
@@ -164,11 +167,21 @@ const props = defineProps({
   month:         String,
   date_from:     { type: String, default: null },
   date_to:       { type: String, default: null },
-  officialTimes: Object,   // keyed by Mon/Tue/… → { time_in, time_out }
+  officialTimes: Object,   // keyed by Mon/Tue/… → { time_in, time_out, lunch_start, lunch_end }
+  officialTimeSegments: { type: Array, default: () => [] },  // [{ from, to, times }] when the schedule changes mid-period
   pennedEntries: Array,    // [{ date, time, reason }]
   declaredRows:  Array,    // [{ nature, date, minutes, reason }]
   absentCount:   Number,
   totalTardy:    Number,
+})
+
+const officialTables = computed(() => {
+  if (props.officialTimeSegments.length > 1) {
+    const fmt = { month: 'short', day: 'numeric', year: 'numeric' }
+    const d = (s) => new Date(s + 'T00:00:00').toLocaleDateString('en-PH', fmt)
+    return props.officialTimeSegments.map(s => ({ times: s.times, label: `${d(s.from)} – ${d(s.to)}` }))
+  }
+  return [{ times: props.officialTimes || {}, label: null }]
 })
 
 const [yr, mo] = props.month.split('-').map(Number)
@@ -256,6 +269,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
 .official-table th { font-weight: 700; background: #f5f5f5; }
 .ot-day { width: 20px; }
 .ot-header { font-size: 9px; }
+.ot-effective { font-size: 8.5px; text-align: left; }
 .ot-day-cell { text-align: left; padding-left: 4px; font-weight: 600; }
 .ot-time-cell { }
 
