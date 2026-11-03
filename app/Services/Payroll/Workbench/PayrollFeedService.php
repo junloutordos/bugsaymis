@@ -80,10 +80,26 @@ class PayrollFeedService
             return 0.0;
         }
 
-        $holidays = Holiday::where('is_active', true)->get()->map(fn ($h) => [Carbon::parse($h->holiday_date), (bool) $h->is_recurring]);
-        $isHoliday = fn (Carbon $d) => $holidays->contains(fn ($h) => $h[1]
-            ? ($h[0]->month === $d->month && $h[0]->day === $d->day)
-            : $h[0]->isSameDay($d));
+        // Active holidays that fall on a payroll-month date (yearly repeats included).
+        // A whole-day holiday is not charged; a half-day / time-range holiday leaves
+        // only the part of the day still expected to be worked as leave without pay.
+        $holidays = Holiday::where('is_active', true)->get();
+        $workedFraction = function (Carbon $d) use ($holidays): float {
+            $fraction = 1.0;
+            foreach ($holidays as $h) {
+                if (! $h->appliesOn($d)) {
+                    continue;
+                }
+                if (! $h->isPartial()) {
+                    return 0.0;
+                }
+                if ($h->excusesWork()) {
+                    $fraction = min($fraction, $h->workedFraction());
+                }
+            }
+
+            return $fraction;
+        };
 
         $minuteDates = $ltd
             ? $ltd->lines()->where('is_excluded', false)->pluck('work_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->flip()
@@ -97,11 +113,15 @@ class PayrollFeedService
             }
             $factor = ($app->days_applied > 0 && $app->days_applied < $dates->count()) ? $app->days_applied / $dates->count() : 1.0;
 
-            $count = $dates->filter(function ($ds) use ($from, $to, $isHoliday, $minuteDates) {
+            $count = $dates->sum(function ($ds) use ($from, $to, $workedFraction, $minuteDates) {
                 $d = Carbon::parse($ds)->startOfDay();
 
-                return $d->betweenIncluded($from, $to) && $d->isWeekday() && ! $isHoliday($d) && ! $minuteDates->has($d->toDateString());
-            })->count();
+                if (! $d->betweenIncluded($from, $to) || ! $d->isWeekday() || $minuteDates->has($d->toDateString())) {
+                    return 0.0;
+                }
+
+                return $workedFraction($d);
+            });
 
             $total += $count * $factor;
         }

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\HR;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\HR\HolidayRequest;
+use App\Jobs\HR\RegenerateDtrForHoliday;
 use App\Models\HR\Holiday;
-use Illuminate\Http\Request;
+use Carbon\Carbon;
 use Inertia\Inertia;
 
 class HolidayController extends Controller
@@ -18,38 +20,23 @@ class HolidayController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(HolidayRequest $request)
     {
-        $this->authorize('hr.dtr.manage');
+        $holiday = Holiday::create($request->holidayData());
 
-        $data = $request->validate([
-            'name'         => 'required|string|max:150',
-            'holiday_date' => 'required|date',
-            'type'         => 'required|in:regular,special_non_working,special_working,local',
-            'is_recurring' => 'boolean',
-            'description'  => 'nullable|string|max:500',
-            'is_active'    => 'boolean',
-        ]);
-
-        Holiday::create($data);
+        $this->refreshDtr($holiday->name, $this->affectedDates($holiday));
 
         return back()->with('success', 'Holiday added.');
     }
 
-    public function update(Request $request, Holiday $holiday)
+    public function update(HolidayRequest $request, Holiday $holiday)
     {
-        $this->authorize('hr.dtr.manage');
+        // The old and the new date/coverage can both have stale DTR rows.
+        $dates = $this->affectedDates($holiday);
 
-        $data = $request->validate([
-            'name'         => 'required|string|max:150',
-            'holiday_date' => 'required|date',
-            'type'         => 'required|in:regular,special_non_working,special_working,local',
-            'is_recurring' => 'boolean',
-            'description'  => 'nullable|string|max:500',
-            'is_active'    => 'boolean',
-        ]);
+        $holiday->update($request->holidayData());
 
-        $holiday->update($data);
+        $this->refreshDtr($holiday->name, array_merge($dates, $this->affectedDates($holiday)));
 
         return back()->with('success', 'Holiday updated.');
     }
@@ -58,8 +45,40 @@ class HolidayController extends Controller
     {
         $this->authorize('hr.dtr.manage');
 
+        $dates = $this->affectedDates($holiday);
+        $name  = $holiday->name;
+
         $holiday->delete();
 
+        $this->refreshDtr($name, $dates);
+
         return back()->with('success', 'Holiday removed.');
+    }
+
+    /** Every past date this holiday lands on (its own date plus yearly repeats). */
+    private function affectedDates(Holiday $holiday): array
+    {
+        $date  = Carbon::parse($holiday->holiday_date);
+        $dates = [$date->toDateString()];
+
+        if ($holiday->is_recurring) {
+            for ($y = $date->year + 1; $y <= now()->year; $y++) {
+                if (checkdate($date->month, $date->day, $y)) {
+                    $dates[] = Carbon::create($y, $date->month, $date->day)->toDateString();
+                }
+            }
+        }
+
+        return $dates;
+    }
+
+    /** Queue a regeneration of the DTR rows that already exist on the affected (non-future) dates. */
+    private function refreshDtr(string $name, array $dates): void
+    {
+        $dates = array_values(array_unique(array_filter($dates, fn ($d) => $d <= now()->toDateString())));
+
+        if ($dates !== []) {
+            RegenerateDtrForHoliday::dispatch($dates, $name, auth()->id());
+        }
     }
 }

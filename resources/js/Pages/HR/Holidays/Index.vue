@@ -38,6 +38,7 @@
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Coverage</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Recurring</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
             <th class="px-4 py-3"></th>
@@ -52,6 +53,9 @@
           </td>
           <td class="px-4 py-3">
             <AppBadge :color="typeColor(h.type)">{{ typeLabel(h.type) }}</AppBadge>
+          </td>
+          <td class="px-4 py-3 text-xs whitespace-nowrap" :class="h.coverage === 'full' ? 'text-slate-500' : 'text-violet-700 font-medium'">
+            {{ h.coverage_label }}
           </td>
           <td class="px-4 py-3 text-slate-500 text-xs">{{ h.is_recurring ? 'Yes' : 'No' }}</td>
           <td class="px-4 py-3">
@@ -77,6 +81,7 @@
             </div>
             <div class="flex items-center gap-2 text-xs text-slate-500">
               <AppBadge :color="typeColor(h.type)">{{ typeLabel(h.type) }}</AppBadge>
+              <span :class="h.coverage === 'full' ? '' : 'text-violet-700 font-medium'">{{ h.coverage_label }}</span>
               <span>Recurring: {{ h.is_recurring ? 'Yes' : 'No' }}</span>
             </div>
             <div class="flex gap-2 justify-end pt-1">
@@ -96,7 +101,7 @@
     <!-- Add/Edit Modal -->
     <Teleport to="body">
       <div v-if="modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
-        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
           <h3 class="font-heading text-base font-semibold text-slate-900 mb-4">{{ editing ? 'Edit Holiday' : 'Add Holiday' }}</h3>
 
           <div class="space-y-4">
@@ -124,8 +129,46 @@
                 <option value="special_non_working">Special Non-Working</option>
                 <option value="special_working">Special Working</option>
                 <option value="local">Local Holiday</option>
+                <option value="work_suspension">Work Suspension</option>
               </select>
+              <p v-if="form.errors.type" class="text-red-500 text-xs mt-1">{{ form.errors.type }}</p>
             </div>
+
+            <div>
+              <label class="app-label">Coverage <span class="text-red-500">*</span></label>
+              <select v-model="form.coverage" class="app-input"
+                      :class="{ 'border-red-400': form.errors.coverage }">
+                <option value="full">Whole day</option>
+                <option value="am">Morning only (before 12:00 NN)</option>
+                <option value="pm">Afternoon only (from 12:00 NN)</option>
+                <option value="range">Custom time range</option>
+              </select>
+              <p v-if="form.errors.coverage" class="text-red-500 text-xs mt-1">{{ form.errors.coverage }}</p>
+              <p v-if="!coverageApplies" class="text-xs text-slate-400 mt-1">
+                This type does not excuse work, so coverage has no effect on the DTR.
+              </p>
+            </div>
+
+            <div v-if="form.coverage === 'range'" class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="app-label">From <span class="text-red-500">*</span></label>
+                <input v-model="form.start_time" type="time" class="app-input"
+                       :class="{ 'border-red-400': form.errors.start_time }" />
+                <p v-if="form.errors.start_time" class="text-red-500 text-xs mt-1">{{ form.errors.start_time }}</p>
+              </div>
+              <div>
+                <label class="app-label">Until <span class="text-red-500">*</span></label>
+                <input v-model="form.end_time" type="time" class="app-input"
+                       :class="{ 'border-red-400': form.errors.end_time }" />
+                <p v-if="form.errors.end_time" class="text-red-500 text-xs mt-1">{{ form.errors.end_time }}</p>
+              </div>
+            </div>
+
+            <p v-if="form.coverage !== 'full' && coverageApplies"
+               class="rounded-lg bg-violet-50 border border-violet-100 px-3 py-2 text-xs text-violet-800">
+              No work is expected {{ coverageHint }}. Employees are still marked late or undertime
+              for the rest of their schedule, and leave without pay is charged for the remaining part of the day only.
+            </p>
 
             <div>
               <label class="app-label">Description</label>
@@ -211,24 +254,48 @@ const form = useForm({
   name:         '',
   holiday_date: '',
   type:         'regular',
+  coverage:     'full',
+  start_time:   '',
+  end_time:     '',
   is_recurring: false,
   is_active:    true,
   description:  '',
 })
 
+// special_working / local rows never change the DTR, so a coverage window would do nothing.
+const coverageApplies = computed(() => ['regular', 'special_non_working', 'work_suspension'].includes(form.type))
+
+function fmtClock(t) {
+  if (!t) return '…'
+  const [h, m] = t.split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`
+}
+
+const coverageHint = computed(() => ({
+  am:    'before 12:00 NN',
+  pm:    'from 12:00 NN onward',
+  range: `from ${fmtClock(form.start_time)} to ${fmtClock(form.end_time)}`,
+}[form.coverage] ?? ''))
+
 function openAdd() {
   editing.value = null
   form.reset()
+  form.clearErrors()
   form.is_active = true
   form.type = 'regular'
+  form.coverage = 'full'
   modal.value = true
 }
 
 function openEdit(h) {
   editing.value = h
+  form.clearErrors()
   form.name         = h.name
   form.holiday_date = h.holiday_date
   form.type         = h.type
+  form.coverage     = h.coverage ?? 'full'
+  form.start_time   = h.start_time ?? ''
+  form.end_time     = h.end_time ?? ''
   form.is_recurring = !!h.is_recurring
   form.is_active    = !!h.is_active
   form.description  = h.description ?? ''
@@ -263,6 +330,7 @@ function typeLabel(t) {
     special_non_working: 'Special Non-Working',
     special_working:     'Special Working',
     local:               'Local',
+    work_suspension:     'Work Suspension',
   }[t] ?? t
 }
 
@@ -272,6 +340,7 @@ function typeColor(t) {
     special_non_working: 'amber',
     special_working:     'blue',
     local:               'purple',
+    work_suspension:     'orange',
   }[t] ?? 'slate'
 }
 
