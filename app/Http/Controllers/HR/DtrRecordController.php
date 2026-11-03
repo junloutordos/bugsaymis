@@ -5,6 +5,7 @@ namespace App\Http\Controllers\HR;
 use App\Exports\HazardReportExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HR\ManualDtrEditRequest;
+use App\Jobs\HR\RegenerateDtrForRange;
 use App\Models\HR\DtrRecord;
 use App\Models\HR\HazardCommitteeMember;
 use App\Models\HR\HazardExposureNote;
@@ -17,6 +18,7 @@ use App\Services\HR\HazardReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -545,13 +547,35 @@ class DtrRecordController extends Controller
             $query->whereIn('emp_category', ['COS Teaching', 'COS Non Teaching']);
         }
 
-        $users = $query->get();
+        $users = $query->get(['id']);
 
-        foreach ($users as $user) {
-            $dtrService->generate($user->id, $data['date_from'], $data['date_to']);
+        // One employee is quick; everyone/a whole category loops long enough to hit the
+        // load balancer's 60s limit, so it runs on the queue and the requester is notified.
+        if ($users->count() <= 1) {
+            foreach ($users as $user) {
+                $dtrService->generate($user->id, $data['date_from'], $data['date_to']);
+            }
+
+            return back()->with('success', 'DTR generated for ' . $users->count() . ' employee(s).');
         }
 
-        return back()->with('success', 'DTR generated for ' . $users->count() . ' employee(s).');
+        // A second click (or another HR user) on the same range must not start a duplicate run.
+        $lockKey = 'dtr-generate:' . md5(implode('|', [$data['date_from'], $data['date_to'], $data['category'] ?? 'all']));
+        $lock    = Cache::lock($lockKey, 900);
+        if (! $lock->get()) {
+            return back()->with('error', 'A DTR regeneration for this range is already running. You will be notified when it finishes.');
+        }
+
+        RegenerateDtrForRange::dispatch(
+            $users->pluck('id')->all(),
+            $data['date_from'],
+            $data['date_to'],
+            Auth::id(),
+            $lockKey,
+            $lock->owner(),
+        );
+
+        return back()->with('success', 'DTR regeneration queued for ' . $users->count() . ' employee(s). You will be notified when it is done.');
     }
 
     public function printBatch(Request $request)
@@ -624,6 +648,8 @@ class DtrRecordController extends Controller
                     'type'     => $h->type,
                     'coverage' => $h->coverage,
                     'label'    => $h->coverageLabel(),
+                    'start_time' => $h->start_time,
+                    'end_time'   => $h->end_time,
                 ]),
                 'supervisor'          => $this->resolveSupervisor($user),
                 'total_tardy_hours'   => (int) floor($totalTardy / 60),
@@ -742,6 +768,8 @@ class DtrRecordController extends Controller
                 'type'     => $h->type,
                 'coverage' => $h->coverage,
                 'label'    => $h->coverageLabel(),
+                'start_time' => $h->start_time,
+                'end_time'   => $h->end_time,
             ]),
             'supervisor'        => $supervisor,
             'totalTardyHours'   => (int) floor($totalTardy / 60),

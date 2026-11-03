@@ -17,6 +17,12 @@ use Illuminate\Support\Facades\DB;
 class DTRService
 {
     /**
+     * Day types for which the whole day is excused (holiday, work suspension, or a partial
+     * holiday that covers the entire working day): late/undertime are not measured.
+     */
+    private const EXCUSED_DAY_TYPES = ['holiday_regular', 'holiday_special', 'rest_day_holiday'];
+
+    /**
      * Generate or update DTR records for a user over a date range
      * by processing their resolved biometric logs.
      */
@@ -179,8 +185,12 @@ class DTRService
                 $undertimeMinutes = 0.0;
                 $overtimeMinutes  = 0.0;
             } else {
-                $lateMinutes      = $this->computeLateMinutes($timeInAm, $timeInPm, $dateStr, $schedule, $holidayAdj);
-                $undertimeMinutes = $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $dateStr, $schedule, $holidayAdj);
+                // On a whole-day holiday or work suspension nothing is scheduled, so an employee
+                // who reports anyway is not measured for late/undertime; their punches and hours
+                // are still recorded.
+                $excusedDay       = in_array($dayType, self::EXCUSED_DAY_TYPES, true);
+                $lateMinutes      = $excusedDay ? 0.0 : $this->computeLateMinutes($timeInAm, $timeInPm, $dateStr, $schedule, $holidayAdj);
+                $undertimeMinutes = $excusedDay ? 0.0 : $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $dateStr, $schedule, $holidayAdj);
                 $overtimeMinutes  = $this->computeOvertimeMinutes($timeOutPm, $dateStr, $schedule);
             }
 
@@ -303,6 +313,9 @@ class DTRService
         $adj     = ($holiday?->excusesWork() && $holiday->isPartial())
             ? $this->holidayAdjustment($holiday, $date, $schedule)
             : null;
+        if ($holiday?->excusesWork() && ($holiday->isPartial() === false || ($adj['fully'] ?? false))) {
+            return null;   // whole day excused: no arrival/departure feedback against a schedule
+        }
         if ($adj !== null && ! $adj['fully']) {
             $partial = $this->partialPunchSummary($punchType, $actual, $date, $adj, $grace);
             if ($partial !== false) {
@@ -579,8 +592,10 @@ class DTRService
         // undertime / overtime stay at zero — same rule generate() applies.
         $isScheduledDay = $schedule ? $schedule->isWorkDay($date) : ! Carbon::parse($date)->isWeekend();
         if ($isScheduledDay) {
-            $lateMinutes      = $this->computeLateMinutes($timeInAm, $timeInPm, $date, $schedule, $holidayAdj);
-            $undertimeMinutes = $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $date, $schedule, $holidayAdj);
+            // Same rule as generate(): a whole-day holiday/work suspension is not measured for late/undertime.
+            $excusedDay       = in_array($record->day_type, self::EXCUSED_DAY_TYPES, true);
+            $lateMinutes      = $excusedDay ? 0.0 : $this->computeLateMinutes($timeInAm, $timeInPm, $date, $schedule, $holidayAdj);
+            $undertimeMinutes = $excusedDay ? 0.0 : $this->computeUndertimeMinutes($timeOutAm, $timeOutPm, $date, $schedule, $holidayAdj);
             $overtimeMinutes  = $this->computeOvertimeMinutes($timeOutPm, $date, $schedule);
         } else {
             $lateMinutes      = 0.0;
