@@ -256,7 +256,7 @@
       <AppCard :padded="false" data-help="dtr-detail">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 class="font-heading text-sm font-semibold text-slate-900">Detail Records</h2>
-          <p class="text-xs text-slate-400">Click the pencil icon on any row to submit a penned entry for missing time slots.</p>
+          <p class="text-xs text-slate-400">Click "Pen entry" on any row to fill in missing time slots or mark official travel.</p>
         </div>
         <AppTable :card="false" :is-empty="!records.length" :skeleton-cols="14">
           <template #head>
@@ -370,17 +370,26 @@
                     </button>
                   </template>
                   <template v-else>
-                    <!-- Penned-submitted lock (employee submitted) -->
-                    <LockClosedIcon v-if="r.penned_submitted_at" class="h-4 w-4 text-amber-400" title="Penned entries submitted — contact HR to unlock" />
-                    <!-- HR lock -->
-                    <LockClosedIcon v-else-if="r.is_locked" class="h-4 w-4 text-red-300" title="Record locked by HR" />
-                    <!-- Edit button -->
-                    <button v-else-if="hasMissingSlots(r) || r.is_travel"
-                      @click="openEdit(r)"
-                      class="text-slate-400 hover:text-indigo-600 transition-colors"
-                      title="Submit penned entry">
-                      <PencilSquareIcon class="h-4 w-4" />
-                    </button>
+                    <div class="flex items-center gap-2 whitespace-nowrap">
+                      <!-- Penned-submitted lock (employee submitted) -->
+                      <LockClosedIcon v-if="r.penned_submitted_at" class="h-4 w-4 text-amber-400" title="Penned entries submitted — contact HR to unlock" />
+                      <!-- HR lock -->
+                      <LockClosedIcon v-else-if="r.is_locked" class="h-4 w-4 text-red-300" title="Record locked by HR" />
+                      <!-- Pen entry button: always visible; greyed out when the row is locked -->
+                      <button v-if="!penLockReason(r)"
+                        type="button"
+                        @click="openEdit(r)"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        title="Submit penned entry">
+                        <PencilSquareIcon class="h-4 w-4" />Pen entry
+                      </button>
+                      <span v-else
+                        role="button" aria-disabled="true"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-400 cursor-not-allowed select-none"
+                        :title="penLockReason(r)">
+                        <PencilSquareIcon class="h-4 w-4" />Pen entry
+                      </span>
+                    </div>
                   </template>
                 </td>
               </tr>
@@ -429,12 +438,19 @@
                   </button>
                 </template>
                 <template v-else>
-                  <LockClosedIcon v-if="r.penned_submitted_at" class="h-4 w-4 text-amber-400" />
-                  <LockClosedIcon v-else-if="r.is_locked" class="h-4 w-4 text-red-300" />
-                  <button v-else-if="hasMissingSlots(r) || r.is_travel" @click="openEdit(r)"
-                    class="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600 transition-colors">
-                    <PencilSquareIcon class="h-4 w-4" />Submit penned entry
-                  </button>
+                  <div class="flex items-center gap-2">
+                    <LockClosedIcon v-if="r.penned_submitted_at" class="h-4 w-4 text-amber-400" />
+                    <LockClosedIcon v-else-if="r.is_locked" class="h-4 w-4 text-red-300" />
+                    <button v-if="!penLockReason(r)" type="button" @click="openEdit(r)"
+                      class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors">
+                      <PencilSquareIcon class="h-4 w-4" />Pen entry
+                    </button>
+                    <span v-else role="button" aria-disabled="true"
+                      class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-400 cursor-not-allowed select-none">
+                      <PencilSquareIcon class="h-4 w-4" />Pen entry
+                    </span>
+                    <span v-if="penLockReason(r)" class="text-[11px] text-slate-400">{{ penLockReason(r) }}</span>
+                  </div>
                 </template>
               </div>
             </div>
@@ -458,6 +474,9 @@
     >
           <p v-if="editModal.record?.is_advance" class="text-[11px] text-amber-600 mb-4 font-medium">
             This is an advance cut-off entry. Enter your <span class="font-semibold">expected</span> time for this date. It will be replaced by biometric data once the actual day passes.
+          </p>
+          <p v-else-if="editIsComplete" class="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-lg px-3 py-2 mb-4">
+            All punches for this day are already recorded. You only need a penned entry if you were on official travel.
           </p>
           <p v-else class="text-[11px] text-slate-400 mb-4">
             Biometric punches are read-only. Fill in the <span class="text-red-500 font-medium">empty slots</span> with your actual time.
@@ -503,7 +522,7 @@
 
       <template #footer>
         <AppButton variant="secondary" @click="editModal.open = false">Cancel</AppButton>
-        <AppButton @click="submitEdit" :loading="editForm.processing">
+        <AppButton @click="submitEdit" :loading="editForm.processing" :disabled="editIsComplete && !editForm.is_travel">
           {{ editForm.processing ? 'Submitting…' : 'Submit Penned Entry' }}
         </AppButton>
       </template>
@@ -664,6 +683,13 @@ function getDayName(dateVal) {
 
 function hasMissingSlots(r) {
   return !r.time_in_am || !r.time_out_am || !r.time_in_pm || !r.time_out_pm
+}
+
+// Why the "Pen entry" button is unavailable for a row (empty string = available)
+function penLockReason(r) {
+  if (r.penned_submitted_at) return 'Submitted. Contact HR to unlock.'
+  if (r.is_locked) return 'Locked by HR.'
+  return ''
 }
 
 /**
@@ -920,6 +946,10 @@ async function confirmSubmitPenned() {
 // ── Penned entry modal ────────────────────────────────────────────────────────
 
 const editModal = reactive({ open: false, record: null })
+// Every biometric slot already captured: the only thing left to declare is official travel
+const editIsComplete = computed(() =>
+  !!editModal.record && !editModal.record.is_advance && !hasMissingSlots(editModal.record)
+)
 const editForm  = useForm({
   penned_time_in_am: '', penned_time_out_am: '',
   penned_time_in_pm: '', penned_time_out_pm: '',
