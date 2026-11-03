@@ -341,7 +341,7 @@ return [
                 'title' => 'Submit a penned entry for a missed punch',
                 'who'   => 'Employees',
                 'steps' => [
-                    'Click the pencil icon on the day with a missing time.',
+                    'Click Pen entry on the day with a missing time. The button is on every row; it is greyed out once the day is submitted or locked.',
                     'Fill in only the empty time slots with your actual times. Biometric punches stay read-only.',
                     'If you were on official travel that day, tick On Official Travel, and the time slots become optional.',
                     'Add the reason and save. When you have entered everything for the period, choose Submit & Lock.',
