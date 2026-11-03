@@ -106,6 +106,12 @@ class ApprovalService
                         approver:   $approver,
                         remarks:    $remarks,
                     );
+
+                    // Head of Agency (OCD): nobody sits above her, so HR's
+                    // certification of the leave credits is the last step.
+                    if ($action === 'certified' && $this->isHeadOfAgency($application->user)) {
+                        $this->completeHeadOfAgencyApproval($application, $approver);
+                    }
                     break;
 
                 case 'academic_unit_head':
@@ -189,5 +195,100 @@ class ApprovalService
                     break;
             }
         });
+    }
+
+    public const HEAD_OF_AGENCY_REMARKS = 'Automatically approved: applicant is the Head of Agency (approved on HR certification).';
+
+    /** The OCD is the Head of Agency; her leave has no approver above HR certification. */
+    public function isHeadOfAgency(?User $user): bool
+    {
+        return (bool) $user?->hasRole('OCD');
+    }
+
+    /**
+     * Final (Campus Director) approval of a Head of Agency's leave, applied once HR has
+     * certified it. Runs the same side effects as a normal final approval: credit
+     * deduction, DTR sync and the applicant notification. The applicant is recorded
+     * as the approver; that combination (approved_by === user_id) marks the
+     * application as auto-approved, since a user can never approve their own leave.
+     *
+     * @param  User  $recorder  Whoever triggered it (the HR officer, or the applicant when run from the backfill command).
+     */
+    public function completeHeadOfAgencyApproval(LeaveApplication $application, User $recorder): void
+    {
+        DB::transaction(function () use ($application, $recorder) {
+            if ($application->status === 'approved') {
+                return;
+            }
+
+            $applicant = $application->user;
+
+            $application->update([
+                'approved_by'      => $applicant->id,
+                'approval_action'  => 'approved',
+                'approved_at'      => now(),
+                'approval_remarks' => self::HEAD_OF_AGENCY_REMARKS,
+                'status'           => 'approved',
+            ]);
+
+            $this->snapshots->recordApproval(
+                approvable: $application,
+                step:       ApprovalStep::LEAVE_CAMPUS_DIRECTOR,
+                sequence:   4,
+                action:     'approved',
+                approver:   $applicant,
+                remarks:    self::HEAD_OF_AGENCY_REMARKS,
+            );
+
+            // applyLeaveDeduction() requires the row to already be 'approved'.
+            $this->credits->applyLeaveDeduction($application->id, $recorder->id);
+            $this->dtr->applyLeaveToExistingDtrRecords($application);
+
+            NotificationService::notifyUser(
+                $applicant,
+                'Leave Application',
+                "Leave #{$application->id}",
+                'Approved (automatic, after HR certification)',
+                route('hr.leave.index'),
+            );
+        });
+    }
+
+    /**
+     * Record the Campus Director signature for an auto-approved leave on the Head of
+     * Agency's behalf. She cannot enter a PIN at HR certification time, so this rests
+     * on the PIN-verified submission signature she gave when filing; the signature is
+     * flagged `auto_approved` in its metadata. Idempotent.
+     */
+    public function signHeadOfAgencyApproval(LeaveApplication $application): bool
+    {
+        try {
+            $alreadySigned = \App\Models\DigitalSignature::where('signable_type', LeaveApplication::class)
+                ->where('signable_id', $application->id)
+                ->get()
+                ->contains(fn ($sig) => ($sig->metadata['stage'] ?? null) === 'campus_director');
+
+            if ($alreadySigned) {
+                return true;
+            }
+
+            app(\App\Services\DigitalSignatureService::class)->sign(
+                signer:        $application->user,
+                signableType:  LeaveApplication::class,
+                signableId:    $application->id,
+                documentTitle: "Leave Application #{$application->id}",
+                contentToHash: LeaveApplication::class . $application->id . 'campus_director',
+                metadata:      ['stage' => 'campus_director', 'auto_approved' => true],
+            );
+
+            return true;
+        } catch (\Throwable $e) {
+            logger()->error('Head of Agency auto-approval signature failed', [
+                'leave_application_id' => $application->id,
+                'error'                => $e->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 }

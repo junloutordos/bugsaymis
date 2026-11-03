@@ -438,7 +438,10 @@ class ApprovalInboxController extends Controller
         abort_unless($record->cancellation_status === 'pending', 409, 'This cancellation request has already been decided.');
 
         $isOwn = $requesterId !== null && (int) $requesterId === (int) $user->id;
+        // The Head of Agency (OCD) has no Division Chief above her: HR (force-cancel holders) decides her leave cancellations.
+        $isHeadOfAgencyLeave = $type === 'leave_cancellations' && $canForce && $record->user?->hasRole('OCD');
         $canDecide = ! $isOwn && ($user->isSuperAdmin()
+            || $isHeadOfAgencyLeave
             || ($requesterDivisionId && Division::where('id', $requesterDivisionId)->where('division_chief_id', $user->id)->exists()));
 
         $leave = $type === 'leave_cancellations' ? app(LeaveApplicationController::class) : null;

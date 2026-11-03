@@ -155,6 +155,7 @@
                 </p>
                 <p v-if="application.division_chief_remarks" class="text-xs text-slate-400 mt-0.5 italic">"{{ application.division_chief_remarks }}"</p>
               </template>
+              <p v-else-if="application.is_auto_approved || isHeadOfAgency" class="text-xs text-slate-400">Not required (Head of Agency)</p>
               <p v-else class="text-xs text-slate-400">Awaiting Division Chief recommendation</p>
             </div>
           </div>
@@ -176,7 +177,11 @@
                           @click="openResign('campus_director')">Re-sign</button>
                 </p>
                 <p v-if="application.approval_remarks" class="text-xs text-slate-400 mt-0.5 italic">"{{ application.approval_remarks }}"</p>
+                <p v-if="application.is_auto_approved" class="text-xs text-slate-500 mt-0.5">Automatic approval: no approver above HR certification.</p>
               </template>
+              <p v-else-if="isHeadOfAgency" class="text-xs text-slate-400">
+                Approved automatically once HR certifies the leave credits (Head of Agency)
+              </p>
               <p v-else class="text-xs text-slate-400">
                 {{ application.status === 'forwarded' ? 'Awaiting Campus Director approval' : 'Pending' }}
               </p>
@@ -188,7 +193,7 @@
       <!-- Pending cancellation banner -->
       <div v-if="hasPendingCancellation" class="bg-amber-50 border border-amber-100 text-amber-700 rounded-lg px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
         <span>
-          Cancellation requested{{ application.cancellation_requested_by ? ` by ${application.cancellation_requested_by.name}` : '' }} — awaiting Division Chief approval.
+          Cancellation requested{{ application.cancellation_requested_by ? ` by ${application.cancellation_requested_by.name}` : '' }} — awaiting {{ isHeadOfAgency ? 'HR' : 'Division Chief' }} approval.
           <template v-if="application.cancellation_reason">"{{ application.cancellation_reason }}"</template>
         </span>
         <div class="flex gap-2 shrink-0">
@@ -223,7 +228,7 @@
         <p class="text-sm text-slate-600 mb-3">
           {{ isForceCanceller
             ? 'This cancels the application immediately.'
-            : 'Your Division Chief will need to approve this before the application is cancelled.' }}
+            : `Your ${isHeadOfAgency ? 'HR Officer' : 'Division Chief'} will need to approve this before the application is cancelled.` }}
         </p>
         <AppTextarea v-model="cancelRequestForm.reason" label="Reason" required :rows="3"
                      placeholder="Why is this leave being cancelled…" :error="cancelRequestForm.errors.reason" />
@@ -335,6 +340,7 @@ const props = defineProps({
   eligibleSubstitutes: { type: Array, default: () => [] },
   missingSignatureStages: { type: Array, default: () => [] },
   isForceCanceller:      { type: Boolean, default: false },
+  isHeadOfAgency:        { type: Boolean, default: false },
   canDecideCancellation: { type: Boolean, default: false },
 })
 
