@@ -273,31 +273,8 @@ class DtrRecordController extends Controller
             ->orderBy('work_date')
             ->get();
 
-        $schedule = \App\Models\HR\EmployeeSchedule::where('user_id', $user->id)
-            ->activeOnDate($firstDay)
-            ->orderByDesc('effective_date')
-            ->first()
-            ?? \App\Models\HR\EmployeeSchedule::where('user_id', $user->id)
-                ->where('is_default', true)
-                ->first();
-
-        $officialTimes = [];
-        foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as $day) {
-            if (! $schedule) continue;
-            $ds = $schedule->daily_schedules ?? [];
-            if (isset($ds[$day])) {
-                $officialTimes[$day] = [
-                    'time_in'  => $ds[$day]['time_in']  ?? null,
-                    'time_out' => $ds[$day]['time_out'] ?? null,
-                ];
-            } elseif (in_array($day, $schedule->getWorkDaysArray())) {
-                $officialTimes[$day] = [
-                    'time_in'  => $schedule->time_in  ? (string) $schedule->time_in  : null,
-                    'time_out' => $schedule->time_out ? (string) $schedule->time_out : null,
-                ];
-            }
-        }
-
+        $officialSegments = $this->checklistOfficialTimeSegments($user->id, $dateFrom, $dateTo);
+        $officialTimes    = $officialSegments ? end($officialSegments)['times'] : [];
         $pennedEntries = $records->filter(fn ($r) =>
             $r->penned_remarks ||
             $r->penned_time_in_am || $r->penned_time_out_am ||
@@ -332,6 +309,7 @@ class DtrRecordController extends Controller
             'date_from'       => $dateFrom,
             'date_to'         => $dateTo,
             'officialTimes'   => $officialTimes,
+            'officialTimeSegments' => count($officialSegments) > 1 ? $officialSegments : [],
             'pennedEntries'   => $pennedEntries,
             'declaredRows'    => $declaredRows,
             'wfhEntries'      => $wfhEntries,
@@ -777,6 +755,124 @@ class DtrRecordController extends Controller
         ]);
     }
 
+    /**
+     * Official Time block of the DTR checklist: the employee's HR-approved
+     * work schedule for each weekday, split into segments when a different
+     * approved schedule takes effect inside the printed period.
+     *
+     * Each segment: { from, to, times: { Mon: {time_in, time_out, lunch_start,
+     * lunch_end}, ... } }. Lunch is the window DTR computes against (the
+     * schedule's own if valid, else the official-time lunch); when none is
+     * usable it defaults to 12:00–1:00 PM, and overnight shifts get none.
+     * Consecutive segments with identical times are merged.
+     *
+     * @return list<array{from: string, to: string, times: array<string, array<string, ?string>>}>
+     */
+    private function checklistOfficialTimeSegments(int $userId, string $dateFrom, string $dateTo): array
+    {
+        $approved = \App\Models\HR\EmployeeSchedule::where('user_id', $userId)
+            ->where('status', 'approved')
+            ->where('effective_date', '<=', $dateTo)
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhere('end_date', '>=', $dateFrom))
+            ->orderByDesc('effective_date')
+            ->orderByDesc('id')
+            ->get();
+
+        // Same fallback as DTR generation, but newest-first: closed schedules keep is_default.
+        $fallback = null;
+        $fallbackLoaded = false;
+
+        $segments = [];
+        $cursor = \Carbon\Carbon::parse($dateFrom)->startOfDay();
+        $end    = \Carbon\Carbon::parse($dateTo)->startOfDay();
+
+        for ($n = 0; $cursor->lte($end) && $n < 400; $n++, $cursor->addDay()) {
+            $date = $cursor->toDateString();
+
+            $schedule = $approved->first(fn ($s) =>
+                $s->effective_date->toDateString() <= $date
+                && ($s->end_date === null || $s->end_date->toDateString() >= $date)
+            );
+            if (! $schedule) {
+                if (! $fallbackLoaded) {
+                    $fallback = \App\Models\HR\EmployeeSchedule::where('user_id', $userId)
+                        ->where('status', 'approved')
+                        ->where('is_default', true)
+                        ->orderByDesc('effective_date')
+                        ->orderByDesc('id')
+                        ->first();
+                    $fallbackLoaded = true;
+                }
+                $schedule = $fallback;
+            }
+
+            $last = count($segments) - 1;
+            if ($last < 0 || $segments[$last]['schedule']?->id !== $schedule?->id) {
+                $segments[] = ['schedule' => $schedule, 'from' => $date, 'to' => $date, 'dates' => []];
+                $last++;
+            }
+            $segments[$last]['to'] = $date;
+
+            $dow = $cursor->format('D');
+            if (in_array($dow, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], true)) {
+                $segments[$last]['dates'][$dow] ??= $date;
+            }
+        }
+
+        $dtr = app(DTRService::class);
+        $out = [];
+        foreach ($segments as $seg) {
+            $schedule = $seg['schedule'];
+            if (! $schedule) {
+                continue;
+            }
+
+            $times = [];
+            foreach ($seg['dates'] as $dow => $date) {
+                if (! $schedule->isWorkDay($date)) {
+                    continue;
+                }
+
+                $lunch = [null, null];
+                if (! $schedule->isOvernightShift($date)) {
+                    $lunch = $dtr->resolvedLunchWindow($date, $schedule) ?? ['12:00', '13:00'];
+                }
+
+                $times[$dow] = [
+                    'time_in'     => $schedule->getTimeIn($date),
+                    'time_out'    => $schedule->getTimeOut($date),
+                    'lunch_start' => $lunch[0] ? substr($lunch[0], 0, 5) : null,
+                    'lunch_end'   => $lunch[1] ? substr($lunch[1], 0, 5) : null,
+                ];
+            }
+            if (! $times) {
+                continue;
+            }
+
+            $prev = count($out) - 1;
+            if ($prev >= 0 && $this->sameOfficialTimes($out[$prev]['times'], $times)) {
+                $out[$prev]['to'] = $seg['to'];
+                $out[$prev]['times'] += array_diff_key($times, $out[$prev]['times']);
+                continue;
+            }
+            $out[] = ['from' => $seg['from'], 'to' => $seg['to'], 'times' => $times];
+        }
+
+        return $out;
+    }
+
+    /** True when two weekday maps agree on every weekday they both define. */
+    private function sameOfficialTimes(array $a, array $b): bool
+    {
+        foreach (array_intersect_key($a, $b) as $day => $row) {
+            if ($row !== $b[$day]) {
+                return false;
+            }
+        }
+
+        return (bool) array_intersect_key($a, $b);
+    }
+
     public function printChecklist(Request $request, User $user)
     {
         $this->authorize('hr.dtr.view');
@@ -804,36 +900,8 @@ class DtrRecordController extends Controller
             ->orderBy('work_date')
             ->get();
 
-        // Resolve schedule (same fallback logic as recompute)
-        $schedule = \App\Models\HR\EmployeeSchedule::where('user_id', $user->id)
-            ->activeOnDate($firstDay)
-            ->orderByDesc('effective_date')
-            ->first();
-        if (! $schedule) {
-            $schedule = \App\Models\HR\EmployeeSchedule::where('user_id', $user->id)
-                ->where('is_default', true)
-                ->first();
-        }
-
-        // Build official time rows for Mon–Fri
-        $officialTimes = [];
-        foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as $day) {
-            if (! $schedule) {
-                continue;
-            }
-            $ds = $schedule->daily_schedules ?? [];
-            if (isset($ds[$day])) {
-                $officialTimes[$day] = [
-                    'time_in'  => $ds[$day]['time_in']  ?? null,
-                    'time_out' => $ds[$day]['time_out'] ?? null,
-                ];
-            } elseif (in_array($day, $schedule->getWorkDaysArray())) {
-                $officialTimes[$day] = [
-                    'time_in'  => $schedule->time_in  ? (string) $schedule->time_in  : null,
-                    'time_out' => $schedule->time_out ? (string) $schedule->time_out : null,
-                ];
-            }
-        }
+        $officialSegments = $this->checklistOfficialTimeSegments($user->id, $dateFrom, $dateTo);
+        $officialTimes    = $officialSegments ? end($officialSegments)['times'] : [];
 
         // Penned entries: any record with penned time or remarks
         $pennedEntries = $records->filter(fn ($r) =>
@@ -886,6 +954,7 @@ class DtrRecordController extends Controller
             'date_from'       => $dateFrom,
             'date_to'         => $dateTo,
             'officialTimes'   => $officialTimes,
+            'officialTimeSegments' => count($officialSegments) > 1 ? $officialSegments : [],
             'pennedEntries'   => $pennedEntries,
             'declaredRows'    => $declaredRows,
             'wfhEntries'      => $wfhEntries,

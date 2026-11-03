@@ -1217,6 +1217,19 @@ class DTRService
             || substr((string) $raw[1], 0, 5) !== substr($resolved[1], 0, 5);
     }
 
+    /**
+     * The validated lunch window DTR computes against for this date — the
+     * schedule's own lunch if sane, else the official-time lunch, else null.
+     * Public read-only wrapper for printouts (DTR checklist) so they show the
+     * same window the computation uses.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function resolvedLunchWindow(string $dateStr, ?EmployeeSchedule $schedule): ?array
+    {
+        return $this->lunchWindow($dateStr, $schedule);
+    }
+
     private function lunchStart(string $dateStr, ?EmployeeSchedule $schedule): ?string
     {
         return $this->lunchWindow($dateStr, $schedule)[0] ?? null;
