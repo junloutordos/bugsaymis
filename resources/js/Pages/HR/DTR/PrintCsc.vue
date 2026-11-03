@@ -46,8 +46,8 @@
               <!-- Regular work day -->
               <template v-else>
                 <td v-for="f in ['time_in_am','time_out_am','time_in_pm','time_out_pm']" :key="f"
-                    :style="cellStyle(records[ds(day)], f)">
-                  {{ cellText(records[ds(day)], f) }}
+                    :style="cellStyle(records[ds(day)], f, ds(day))">
+                  {{ cellText(records[ds(day)], f, ds(day)) }}
                 </td>
                 <td></td><!-- OT In -->
                 <td></td><!-- OT Out -->
@@ -68,7 +68,7 @@
 
         <!-- ── Legend ───────────────────────────────── -->
         <div class="legend">
-          Legend: [T]-Travel &nbsp; [L]-Leave &nbsp; [A]-Absent &nbsp; [OB]-Official Business
+          Legend: [T]-Travel &nbsp; [L]-Leave &nbsp; [A]-Absent &nbsp; [OB]-Official Business &nbsp; [WS]-Work Suspension
           <template v-if="Object.values(records).some(r => r?.is_advance)">
             &nbsp; * Advance entry — pending biometric confirmation
           </template>
@@ -116,6 +116,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { Head } from '@inertiajs/vue3'
+import { isWorkSuspension, wsCellLabel, hasPunch } from '@/Utils/HR/holidayDisplay.js'
 
 const props = defineProps({
   employee:          Object,
@@ -191,25 +192,36 @@ function spanLabel(rec, day) {
   if (rec) {
     const dt = rec.day_type
     if (dt === 'rest_day')         return dow(day) === 0 ? 'SUNDAY' : 'SATURDAY'
-    if (dt === 'rest_day_holiday') return h?.name ?? 'Holiday (Rest Day)'
-    if (dt === 'holiday_regular')  return h?.name ?? 'Regular Holiday'
-    if (dt === 'holiday_special')  return h?.name ?? 'Special Non-Working Holiday'
+    if (['rest_day_holiday', 'holiday_regular', 'holiday_special'].includes(dt)) {
+      // The employee reported anyway: print the punches. A work suspension prints WS in the
+      // time cells instead of a name span (except on a rest day, which keeps its label).
+      if (hasPunch(rec)) return null
+      if (isWorkSuspension(h) && dt !== 'rest_day_holiday') return null
+      if (dt === 'rest_day_holiday') return h?.name ?? 'Holiday (Rest Day)'
+      if (dt === 'holiday_regular')  return h?.name ?? 'Regular Holiday'
+      return h?.name ?? 'Special Non-Working Holiday'
+    }
     return null
   }
 
-  if (h && !isPartialHoliday(date)) return h.name
+  if (h && !isPartialHoliday(date) && !isWorkSuspension(h)) return h.name
   const d = dow(day)
   if (d === 0) return 'SUNDAY'
   if (d === 6) return 'SATURDAY'
   return null
 }
 
-function cellText(rec, field) {
-  if (!rec) return ''
-  const val = rec[field] || rec['penned_' + field]
+function cellText(rec, field, date) {
+  const val = rec ? (rec[field] || rec['penned_' + field]) : null
   if (val) return fmtTime12(val)
 
-  const s = rec.attendance_status
+  const s = rec?.attendance_status
+  if (s !== 'on_leave') {
+    const ws = wsCellLabel(props.holidays?.[date], field)
+    if (ws) return ws
+  }
+  if (!rec) return ''
+
   const r = (rec.remarks || '').toUpperCase()
 
   if (s === 'absent')               return 'A'
@@ -223,7 +235,7 @@ function cellText(rec, field) {
   return ''
 }
 
-function cellStyle(rec, field) {
+function cellStyle(rec, field, date) {
   if (!rec) return {}
   const bio    = rec[field]
   const penned = rec['penned_' + field]
@@ -231,6 +243,7 @@ function cellStyle(rec, field) {
   if (rec.wfh_attendance_id) return { color: 'red' }
   if (!bio && !penned) {
     const s = rec.attendance_status
+    if (s !== 'on_leave' && wsCellLabel(props.holidays?.[date], field)) return {}
     if (s === 'absent' || s === 'on_official_business') return { color: 'red' }
     if (s === 'on_leave') return { color: '#CC7700' }
   }

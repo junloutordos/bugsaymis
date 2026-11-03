@@ -217,7 +217,7 @@
                 {{ fmtTime(cell.schedIn) }}{{ cell.schedIn && cell.schedOut ? '–' : '' }}{{ fmtTime(cell.schedOut) }}
               </div>
               <div :class="[statusBadge(cell.record.attendance_status), 'mt-1 text-center rounded text-[8px] font-bold py-0.5 px-1 uppercase tracking-wide']">
-                {{ statusLabel(cell.record.attendance_status) }}
+                {{ recordStatusLabel(cell.record) }}
               </div>
               <div v-if="cell.record.late_minutes > 0 || cell.record.undertime_minutes > 0"
                 class="flex gap-0.5 mt-0.5 justify-center flex-wrap">
@@ -324,7 +324,7 @@
                     <!-- Main status badge — hidden when a specific badge below replaces it -->
                     <AppBadge v-if="r.attendance_status !== 'on_leave' && !r.is_travel && !gatepassByDate[toDateStr(r.work_date)]"
                           :color="statusBadgeColor(r.attendance_status)">
-                      {{ statusLabel(r.attendance_status) }}
+                      {{ recordStatusLabel(r) }}
                     </AppBadge>
                     <!-- Gate pass badge (replaces main status badge) -->
                     <span v-if="gatepassByDate[toDateStr(r.work_date)]"
@@ -336,11 +336,11 @@
                         -{{ fmtMinutes(gatepassByDate[toDateStr(r.work_date)].consumed_minutes) }}
                       </span>
                     </span>
-                    <!-- Half-day / time-range holiday -->
-                    <span v-if="r.holiday && r.holiday.coverage !== 'full'"
+                    <!-- Half-day / time-range holiday, or a work suspension on a day the employee still reported -->
+                    <span v-if="holidayChip(r)"
                           class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-700 whitespace-nowrap"
-                          :title="`${r.holiday.name}${r.holiday.applies_to !== 'all' ? ' (' + r.holiday.audience_label + ' only)' : ''}: no work expected ${r.holiday.coverage_label.toLowerCase()}`">
-                      Partial holiday: {{ r.holiday.coverage_label }}
+                          :title="holidayChipTitle(r)">
+                      {{ holidayChip(r) }}
                     </span>
                     <!-- WFH badge — only when supplementary (status is not already 'wfh') -->
                     <span v-if="r.wfh_attendance_id && r.attendance_status !== 'wfh'"
@@ -395,7 +395,7 @@
                 <div class="flex items-center gap-1 flex-wrap justify-end">
                   <AppBadge v-if="r.attendance_status !== 'on_leave' && !r.is_travel && !gatepassByDate[toDateStr(r.work_date)]"
                         :color="statusBadgeColor(r.attendance_status)">
-                    {{ statusLabel(r.attendance_status) }}
+                    {{ recordStatusLabel(r) }}
                   </AppBadge>
                   <span v-if="gatepassByDate[toDateStr(r.work_date)]"
                         class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-600 whitespace-nowrap">
@@ -531,6 +531,7 @@ import {
   InformationCircleIcon, BoltIcon,
 } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
+import { wsCellLabel, statusOverride, holidayChip, holidayChipTitle } from '@/Utils/HR/holidayDisplay.js'
 
 const { showError } = useErrorHandler()
 
@@ -680,6 +681,7 @@ function tableCellClass(r, field) {
   if (field === 'time_in_pm'  && wfh?.break_in)   return 'text-rose-500 font-semibold'
   if (field === 'time_out_pm' && wfh?.time_out)   return 'text-rose-500 font-semibold'
   if (r.is_travel) return 'text-sky-600 font-bold'
+  if (r.attendance_status !== 'on_leave' && wsCellLabel(r.holiday, field)) return 'text-violet-700 font-bold'
   if (r.attendance_status === 'on_leave') return 'text-red-600 font-bold'
   if (r.attendance_status === 'on_official_business') return 'text-red-600 font-bold'
   if (props.gatepassByDate[dateStr]) return 'text-red-500 font-bold'
@@ -698,6 +700,8 @@ function tableCellText(r, field) {
   const gp = props.gatepassByDate[dateStr]
   if (gp) return gp.label
   const s = r.attendance_status
+  const ws = s === 'on_leave' ? null : wsCellLabel(r.holiday, field)
+  if (ws) return ws
   if (s === 'on_leave')             return 'L'
   if (s === 'on_official_business') return 'OB'
   return '–'
@@ -830,6 +834,11 @@ function statusBadge(status) {
     on_official_business: 'bg-cyan-100 text-cyan-700',
     wfh:                  'bg-rose-100 text-rose-700',
   }[status] ?? 'bg-slate-100 text-slate-600'
+}
+
+// A whole-day work suspension reads "Work Suspension" instead of "Holiday"
+function recordStatusLabel(rec) {
+  return statusOverride(rec) ?? statusLabel(rec.attendance_status)
 }
 
 function statusLabel(status) {

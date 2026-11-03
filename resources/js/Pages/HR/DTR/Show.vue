@@ -189,7 +189,7 @@
 
               <!-- Status badge -->
               <div :class="[statusBadge(cell.record.attendance_status), 'mt-1 text-center rounded text-[8px] font-bold py-0.5 px-1 uppercase tracking-wide']">
-                {{ statusLabel(cell.record.attendance_status) }}
+                {{ recordStatusLabel(cell.record) }}
               </div>
 
               <!-- Late / UT mini chips -->
@@ -257,7 +257,7 @@
                 <template v-else>
                   <td v-for="f in ['time_in_am','time_out_am','time_in_pm','time_out_pm']" :key="f"
                       class="px-4 py-2.5 font-mono text-xs whitespace-nowrap"
-                      :class="r.wfh_attendance_id && r[f] ? 'text-rose-600 font-medium' : (r[f] ? 'text-slate-700' : (r['penned_'+f] ? 'text-amber-700 font-semibold' : (r.attendance_status === 'on_leave' ? 'text-amber-600 font-bold' : (r.attendance_status === 'on_official_business' ? 'text-blue-500 font-bold' : 'text-slate-200'))))">
+                      :class="r.wfh_attendance_id && r[f] ? 'text-rose-600 font-medium' : (r[f] ? 'text-slate-700' : (r['penned_'+f] ? 'text-amber-700 font-semibold' : (wsCellLabel(r.holiday, f) && r.attendance_status !== 'on_leave' ? 'text-violet-700 font-bold' : r.attendance_status === 'on_leave' ? 'text-amber-600 font-bold' : (r.attendance_status === 'on_official_business' ? 'text-blue-500 font-bold' : 'text-slate-200'))))">
                     {{ timeCell(r, f) }}
                   </td>
                 </template>
@@ -286,11 +286,11 @@
                 <td class="px-4 py-2.5">
                   <div class="flex items-center gap-1 flex-wrap">
                     <AppBadge :color="statusBadgeColor(r.attendance_status)">
-                      {{ statusLabel(r.attendance_status) }}
+                      {{ recordStatusLabel(r) }}
                     </AppBadge>
-                    <span v-if="r.holiday && r.holiday.coverage !== 'full'"
+                    <span v-if="holidayChip(r)"
                       class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 whitespace-nowrap"
-                      :title="`${r.holiday.name}${r.holiday.applies_to !== 'all' ? ' (' + r.holiday.audience_label + ' only)' : ''}: no work expected ${r.holiday.coverage_label.toLowerCase()}`">Partial holiday: {{ r.holiday.coverage_label }}</span>
+                      :title="holidayChipTitle(r)">{{ holidayChip(r) }}</span>
                     <span v-if="r.wfh_attendance_id"
                       class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-600 whitespace-nowrap"
                       title="Times sourced from WFH attendance log">WFH</span>
@@ -323,7 +323,7 @@
                   <p class="text-xs text-slate-500">{{ getDayName(r.work_date) }}</p>
                 </div>
                 <div class="flex items-center gap-1 flex-wrap justify-end">
-                  <AppBadge :color="statusBadgeColor(r.attendance_status)">{{ statusLabel(r.attendance_status) }}</AppBadge>
+                  <AppBadge :color="statusBadgeColor(r.attendance_status)">{{ recordStatusLabel(r) }}</AppBadge>
                   <span v-if="r.wfh_attendance_id"
                     class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-600 whitespace-nowrap">WFH</span>
                   <span v-if="r.is_advance"
@@ -454,6 +454,7 @@ import {
   CheckCircleIcon,
 } from '@heroicons/vue/24/outline'
 import { confirmAction } from '@/Composables/useConfirm.js'
+import { wsCellLabel, statusOverride, holidayChip, holidayChipTitle } from '@/Utils/HR/holidayDisplay.js'
 
 const props = defineProps({
   employee:       Object,
@@ -570,6 +571,8 @@ function timeCell(record, field) {
   if (bio || penned) return fmtTime(bio || penned)
   const s = record.attendance_status
   if (s === 'on_leave')             return 'L'
+  const ws = wsCellLabel(record.holiday, field)
+  if (ws) return ws
   if (s === 'on_official_business') return 'OB'
   return '–'
 }
@@ -694,6 +697,11 @@ function statusBadge(status) {
     on_official_business: 'bg-cyan-100 text-cyan-700',
     wfh:                  'bg-rose-100 text-rose-700',
   }[status] ?? 'bg-slate-100 text-slate-600'
+}
+
+// A whole-day work suspension reads "Work Suspension" instead of "Holiday"
+function recordStatusLabel(rec) {
+  return statusOverride(rec) ?? statusLabel(rec.attendance_status)
 }
 
 function statusLabel(status) {
