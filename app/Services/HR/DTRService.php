@@ -535,6 +535,47 @@ class DTRService
     }
 
     /**
+     * Undo applyLeaveToExistingDtrRecords() for dates dropped from a leave (or for a whole cancelled
+     * leave): clear the leave link and re-derive the day from the punches. Unlocked records are
+     * regenerated; manually edited / WFH-overridden ones are recomputed from their stored times.
+     * Locked records are left as they are (HR must unlock them first).
+     *
+     * @param  array<int, string>  $dates  Y-m-d
+     * @return int  locked records that could not be released
+     */
+    public function releaseLeaveDates(LeaveApplication $leave, array $dates): int
+    {
+        if ($dates === []) {
+            return 0;
+        }
+
+        $records = DtrRecord::where('user_id', $leave->user_id)
+            ->where('leave_application_id', $leave->id)
+            ->whereIn('work_date', $dates)
+            ->get();
+
+        $locked = 0;
+        foreach ($records as $record) {
+            if ($record->is_locked) {
+                $locked++;
+                continue;
+            }
+
+            // 'on_leave' is protected from recompute(), so drop the tag first.
+            $record->update(['leave_application_id' => null, 'attendance_status' => 'absent']);
+
+            $date = $record->work_date->toDateString();
+            if ($record->time_manually_edited || $record->wfh_overridden) {
+                $this->recompute($record->fresh());
+            } else {
+                $this->generate($record->user_id, $date, $date);
+            }
+        }
+
+        return $locked;
+    }
+
+    /**
      * Recompute derived time metrics on an existing DTR record (after manual edit).
      */
     public function recompute(DtrRecord $record): void

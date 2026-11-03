@@ -140,6 +140,8 @@
           <div class="days-val">{{ application.days_applied }} day(s)</div>
           <div class="lbl-sm mt-6">INCLUSIVE DATES:</div>
           <div class="days-val">{{ inclusiveDates }}</div>
+          <!-- Dates dropped after this form was approved -->
+          <div v-if="cancelledNote" class="cancelled-note">{{ cancelledNote }}</div>
         </td>
         <td class="body-cell" style="padding:4px 6px; vertical-align:top;">
           <div class="lbl-sm">6.D COMMUTATION</div>
@@ -394,6 +396,15 @@ const salary = computed(() => {
 
 const inclusiveDates = computed(() => formatLeaveDates(props.application))
 
+// Dates cancelled after approval: this form shows what still stands, so say what was taken out.
+const cancelledNote = computed(() => {
+  const rows = props.application.partial_cancellations ?? []
+  if (!rows.length) return ''
+  const dates = rows.flatMap(r => r.dates ?? []).sort()
+  const fmt = d => new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })
+  return `Cancelled after approval: ${dates.map(fmt).join(', ')}`
+})
+
 const recForApproval    = computed(() => ['approved', 'forwarded'].includes(props.application.status))
 const recForDisapproval = computed(() => props.application.status === 'rejected')
 
@@ -501,6 +512,7 @@ html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, Helvet
 /* ── 6C ───────────────────────────────────────────────────────────── */
 .lbl-sm   { font-size: 7.5pt; font-weight: bold; }
 .days-val { font-size: 9pt; font-weight: bold; padding: 1px 0 2px 8px; }
+.cancelled-note { font-size: 7pt; font-style: italic; color: #555; padding: 1px 0 0 8px; }
 .mt-1  { margin-top: 4px; }
 .mt-2  { margin-top: 8px; }
 .mt-3  { margin-top: 12px; }

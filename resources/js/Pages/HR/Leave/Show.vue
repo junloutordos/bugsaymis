@@ -81,6 +81,25 @@
         </div>
       </AppCard>
 
+      <!-- Dates dropped from this leave (partial cancellations) -->
+      <AppCard v-if="application.partial_cancellations?.length" title="Cancelled Dates">
+        <p v-if="application.original_dates?.length" class="text-xs text-slate-500 mb-3">
+          Originally filed: {{ application.original_dates.map(fmtYmd).join(', ') }}
+          ({{ application.original_days_applied }} day(s)). This leave now covers {{ application.days_applied }} day(s).
+        </p>
+        <ul class="space-y-3">
+          <li v-for="c in application.partial_cancellations" :key="c.id" class="text-sm border-l-2 border-slate-200 pl-3">
+            <p class="font-medium text-slate-800">{{ c.dates.map(fmtYmd).join(', ') }}</p>
+            <p class="text-xs text-slate-500">
+              {{ c.days }} day(s) cancelled<template v-if="Number(c.credits_restored) > 0"> · {{ Number(c.credits_restored) }} day(s) credited back to the leave balance</template><template v-else> · no credits to return</template>
+              <template v-if="c.decided_by"> · approved by {{ c.decided_by.name }}</template>
+              · {{ fmtDate(c.decided_at) }}
+            </p>
+            <p v-if="c.reason" class="text-xs text-slate-500 italic">"{{ c.reason }}"</p>
+          </li>
+        </ul>
+      </AppCard>
+
       <!-- Approval Timeline -->
       <AppCard title="Approval History">
         <div class="space-y-4">
@@ -194,6 +213,9 @@
       <div v-if="hasPendingCancellation" class="bg-amber-50 border border-amber-100 text-amber-700 rounded-lg px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
         <span>
           Cancellation requested{{ application.cancellation_requested_by ? ` by ${application.cancellation_requested_by.name}` : '' }} — awaiting {{ isHeadOfAgency ? 'HR' : 'Division Chief' }} approval.
+          <template v-if="application.cancellation_dates?.length">
+            Only {{ application.cancellation_dates.map(fmtYmd).join(', ') }} — the rest of the leave stays.
+          </template>
           <template v-if="application.cancellation_reason">"{{ application.cancellation_reason }}"</template>
         </span>
         <div class="flex gap-2 shrink-0">
@@ -230,12 +252,38 @@
             ? 'This cancels the application immediately.'
             : `Your ${isHeadOfAgency ? 'HR Officer' : 'Division Chief'} will need to approve this before the application is cancelled.` }}
         </p>
+        <!-- Cancel the whole leave, or only some of its dates -->
+        <div v-if="canPickDates" class="mb-4 space-y-2">
+          <label class="flex items-center gap-2 cursor-pointer text-sm text-slate-700">
+            <input type="radio" v-model="cancelScope" value="all" class="accent-indigo-600" />
+            Cancel the whole application
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-sm text-slate-700">
+            <input type="radio" v-model="cancelScope" value="selected" class="accent-indigo-600" />
+            Cancel only some dates
+          </label>
+          <div v-if="cancelScope === 'selected'" class="ml-6 rounded-lg border border-slate-200 p-3 space-y-1.5">
+            <label v-for="d in cancellableDates" :key="d.date" class="flex items-center gap-2 cursor-pointer text-sm text-slate-700">
+              <input type="checkbox" v-model="selectedCancelDates" :value="d.date" class="accent-indigo-600" />
+              {{ fmtYmd(d.date) }}
+              <span v-if="!d.days" class="text-xs text-slate-400">(weekend, no leave day)</span>
+            </label>
+            <p class="pt-1 text-xs text-slate-500">
+              {{ selectedCancelDays }} leave day(s) selected<template v-if="application.status === 'approved'"> — these are credited back to your balance once approved</template>.
+              The other dates stay on leave.
+            </p>
+            <p v-if="cancelRequestForm.errors.dates" class="text-xs text-danger-500">{{ cancelRequestForm.errors.dates }}</p>
+          </div>
+        </div>
+        <p v-else-if="partialCancelBlockedReason && cancellableDates.length > 1" class="mb-3 text-xs text-slate-500">
+          {{ partialCancelBlockedReason }}
+        </p>
         <AppTextarea v-model="cancelRequestForm.reason" label="Reason" required :rows="3"
                      placeholder="Why is this leave being cancelled…" :error="cancelRequestForm.errors.reason" />
         <p class="mt-1 text-xs text-slate-500">At least {{ MIN_CANCEL_TEXT }} characters.</p>
         <template #footer>
           <AppButton variant="secondary" @click="cancelRequestModal = false">Back</AppButton>
-          <AppButton variant="danger" :loading="cancelRequestForm.processing" :disabled="!cancelRequestValid" @click="submitCancelRequest">
+          <AppButton variant="danger" :loading="cancelRequestForm.processing" :disabled="!cancelRequestValid || !cancelSelectionValid" @click="submitCancelRequest">
             {{ isForceCanceller ? 'Cancel Application' : 'Request Cancellation' }}
           </AppButton>
         </template>
@@ -244,12 +292,16 @@
       <!-- Decide Cancellation Modal -->
       <AppModal :show="cancellationDecideModal" title="Decide Cancellation Request" @close="cancellationDecideModal = false">
         <div class="space-y-4">
+          <p v-if="application.cancellation_dates?.length" class="rounded-lg bg-amber-50 border border-amber-100 px-3 py-2 text-sm text-amber-800">
+            Only these dates are to be cancelled: {{ application.cancellation_dates.map(fmtYmd).join(', ') }}.
+            The rest of the leave stays, and the credits for these dates are returned.
+          </p>
           <div>
             <label class="app-label">Decision</label>
             <div class="flex gap-3">
               <label class="flex items-center gap-2 cursor-pointer">
                 <input type="radio" v-model="cancellationDecideForm.action" value="approve" class="accent-indigo-600" />
-                <span class="text-sm text-slate-700">Approve — cancel the application</span>
+                <span class="text-sm text-slate-700">Approve — {{ application.cancellation_dates?.length ? 'cancel these dates' : 'cancel the application' }}</span>
               </label>
               <label class="flex items-center gap-2 cursor-pointer">
                 <input type="radio" v-model="cancellationDecideForm.action" value="reject" class="accent-indigo-600" />
@@ -342,6 +394,9 @@ const props = defineProps({
   isForceCanceller:      { type: Boolean, default: false },
   isHeadOfAgency:        { type: Boolean, default: false },
   canDecideCancellation: { type: Boolean, default: false },
+  // [{ date, days }] the leave's dates (days 0 = weekend) and why picking dates isn't available, if so
+  cancellableDates:           { type: Array, default: () => [] },
+  partialCancelBlockedReason: { type: String, default: null },
 })
 
 const substituteForm = useForm({
@@ -513,18 +568,35 @@ const cancelRequestModal = ref(false)
 const cancelRequestForm = useForm({ reason: '' })
 const cancelRequestValid = computed(() => cancelRequestForm.reason.trim().length >= MIN_CANCEL_TEXT)
 
+// Cancel the whole leave (default) or only some of its dates.
+const cancelScope = ref('all')
+const selectedCancelDates = ref([])
+const canPickDates = computed(() => props.cancellableDates.length > 1 && !props.partialCancelBlockedReason)
+const selectedCancelDays = computed(() =>
+  props.cancellableDates.filter(d => selectedCancelDates.value.includes(d.date)).reduce((n, d) => n + d.days, 0)
+)
+const cancelSelectionValid = computed(() => cancelScope.value !== 'selected' || selectedCancelDates.value.length > 0)
+
 function cancelApp() {
   cancelRequestForm.reset()
   cancelRequestForm.clearErrors()
+  cancelScope.value = 'all'
+  selectedCancelDates.value = []
   cancelRequestModal.value = true
 }
 
 function submitCancelRequest() {
-  if (!cancelRequestValid.value) return
-  cancelRequestForm.post(route('hr.leave.cancel.request', props.application.id), {
-    preserveScroll: true,
-    onSuccess: () => { cancelRequestModal.value = false },
-  })
+  if (!cancelRequestValid.value || !cancelSelectionValid.value) return
+  // Ticking every date is the same as cancelling the whole application; the server treats it that way.
+  cancelRequestForm
+    .transform(data => ({
+      ...data,
+      ...(cancelScope.value === 'selected' ? { dates: [...selectedCancelDates.value].sort() } : {}),
+    }))
+    .post(route('hr.leave.cancel.request', props.application.id), {
+      preserveScroll: true,
+      onSuccess: () => { cancelRequestModal.value = false },
+    })
 }
 
 async function withdrawCancellation() {
@@ -591,6 +663,12 @@ function statusLabel(s) {
 
 function actionClass(a) {
   return a === 'approved' || a === 'forwarded' ? 'text-success-600' : 'text-danger-500'
+}
+
+// A plain Y-m-d date (leave dates), shown with its weekday
+function fmtYmd(d) {
+  if (!d) return '—'
+  return new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function fmtDate(d) {

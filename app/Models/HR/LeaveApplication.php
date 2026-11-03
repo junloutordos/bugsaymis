@@ -9,6 +9,7 @@ use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LeaveApplication extends Model
@@ -24,7 +25,9 @@ class LeaveApplication extends Model
         'date_from',
         'date_to',
         'dates',
+        'original_dates',
         'days_applied',
+        'original_days_applied',
         'leave_details',
         'leave_details_specify',
         'reason',
@@ -59,6 +62,7 @@ class LeaveApplication extends Model
         'cancellation_requested_at',
         'cancellation_reason',
         'cancellation_status',
+        'cancellation_dates',
         'cancellation_decided_by',
         'cancellation_decided_at',
         'cancellation_decision_remarks',
@@ -68,6 +72,9 @@ class LeaveApplication extends Model
         'date_from'                 => 'date:Y-m-d',
         'date_to'                   => 'date:Y-m-d',
         'dates'                     => 'array',
+        'original_dates'            => 'array',
+        'cancellation_dates'        => 'array',
+        'original_days_applied'     => 'decimal:2',
         'days_applied'              => 'decimal:2',
         'days_deducted'             => 'decimal:2',
         'is_without_pay'            => 'boolean',
@@ -138,6 +145,12 @@ class LeaveApplication extends Model
     public function cancellationDecidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cancellation_decided_by');
+    }
+
+    /** Dates dropped from this leave through approved partial cancellations, newest first. */
+    public function partialCancellations(): HasMany
+    {
+        return $this->hasMany(LeavePartialCancellation::class)->latest('decided_at')->latest('id');
     }
 
     public function isPending(): bool
