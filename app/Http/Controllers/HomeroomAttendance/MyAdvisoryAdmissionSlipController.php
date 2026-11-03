@@ -54,6 +54,7 @@ class MyAdvisoryAdmissionSlipController extends Controller
                 'subjects' => collect($slip->subjects_snapshot)->pluck('subject_name')->filter()->unique()->values(),
                 'attachment_type_label' => $slip->attachment_type_label,
                 'issued_at' => $slip->issued_at?->toDateString(),
+                'corrected_at' => $slip->corrected_at?->toDateString(),
                 'issued_by' => $slip->issuedBy ? $this->names->formal($slip->issuedBy) : null,
                 'print_url' => route('homeroom-attendance.admission-slips.print', $slip),
                 'document_url' => $slip->supporting_document_path

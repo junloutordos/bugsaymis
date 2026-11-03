@@ -238,7 +238,14 @@ class LeaveApplicationController extends Controller
                 'approvedBy',       // Stage 4
                 'cancellationRequestedBy',
                 'cancellationDecidedBy',
+                'partialCancellations.decidedBy:id,name',
             ]),
+            // Dates the employee can pick from when cancelling only part of a multi-date leave
+            // (weekends carry no leave day), and why that isn't available, if it isn't.
+            'cancellableDates' => collect($leaveApplication->leaveDates())
+                ->map(fn ($d) => ['date' => $d, 'days' => \Carbon\Carbon::parse($d)->isWeekend() ? 0 : 1])
+                ->values(),
+            'partialCancelBlockedReason' => app(\App\Services\HR\LeavePartialCancellationService::class)->unsupportedReason($leaveApplication),
             'hasPin'       => ! empty($authUser->signature_pin),
             'signatureUri' => $this->sigService->getSignatureDataUri($authUser),
             'requiresAuh'  => $requiresAuh,
@@ -479,7 +486,12 @@ class LeaveApplicationController extends Controller
      */
     public function requestCancellation(Request $request, LeaveApplication $leaveApplication)
     {
-        $request->validate(['reason' => 'required|string|min:10|max:1000']);
+        $request->validate([
+            'reason'  => 'required|string|min:10|max:1000',
+            // Dates to drop from a multi-date leave; omitted or "all of them" cancels the whole application.
+            'dates'   => 'nullable|array',
+            'dates.*' => 'date',
+        ]);
 
         $user = Auth::user();
         $isForce = $user->hasPermission('hr.leave.cancel.force');
@@ -492,27 +504,37 @@ class LeaveApplicationController extends Controller
             return back()->with('error', 'This application cannot be cancelled.');
         }
 
+        $partial = app(\App\Services\HR\LeavePartialCancellationService::class);
+
         if ($isForce) {
             // Cancelling a request that is already pending (from the Approvals Inbox): the reason typed
-            // here is the canceller's own remark, since the requester's reason is already on the row.
+            // here is the canceller's own remark, since the requester's reason is already on the row, and
+            // the dates are the ones the requester asked for.
+            $isPending = $leaveApplication->cancellation_status === 'pending';
+            $dates     = $partial->normaliseSelection($leaveApplication, $isPending ? $leaveApplication->cancellation_dates : $request->input('dates'));
+
             $this->finalizeCancellation(
                 $leaveApplication,
                 $user,
                 $request->input('reason'),
-                $leaveApplication->cancellation_status === 'pending' ? $request->input('reason') : null
+                $isPending ? $request->input('reason') : null,
+                $dates
             );
-            return back()->with('success', 'Application cancelled.');
+            return back()->with('success', $dates ? 'Selected dates cancelled.' : 'Application cancelled.');
         }
 
         if ($leaveApplication->cancellation_status === 'pending') {
             return back()->with('error', 'A cancellation request is already pending for this application.');
         }
 
+        $dates = $partial->normaliseSelection($leaveApplication, $request->input('dates'));
+
         $leaveApplication->update([
             'cancellation_requested_by' => $user->id,
             'cancellation_requested_at' => now(),
             'cancellation_reason'       => $request->input('reason'),
             'cancellation_status'       => 'pending',
+            'cancellation_dates'        => $dates,
         ]);
 
         $this->notifyCancellationApproverOfRequest($leaveApplication->fresh());
@@ -532,6 +554,7 @@ class LeaveApplicationController extends Controller
             'cancellation_requested_at'     => null,
             'cancellation_reason'           => null,
             'cancellation_status'           => null,
+            'cancellation_dates'            => null,
             'cancellation_decided_by'       => null,
             'cancellation_decided_at'       => null,
             'cancellation_decision_remarks' => null,
@@ -556,7 +579,9 @@ class LeaveApplicationController extends Controller
             'You can only decide cancellation requests from employees in your division.');
 
         if ($data['action'] === 'approve') {
-            $this->finalizeCancellation($leaveApplication, $approver, $leaveApplication->cancellation_reason, $data['remarks'] ?? null);
+            $dates = app(\App\Services\HR\LeavePartialCancellationService::class)
+                ->normaliseSelection($leaveApplication, $leaveApplication->cancellation_dates);
+            $this->finalizeCancellation($leaveApplication, $approver, $leaveApplication->cancellation_reason, $data['remarks'] ?? null, $dates);
         } else {
             $leaveApplication->update([
                 'cancellation_status'           => 'rejected',
@@ -589,14 +614,32 @@ class LeaveApplicationController extends Controller
     }
 
     /**
-     * Commit the cancellation: restore credits if they had been deducted
-     * (only true once the leave reached 'approved'), revoke any active
-     * substitution tied to it, and mark the application cancelled.
+     * Commit the cancellation. With $dates null the whole application is cancelled: credits restored if
+     * they had been deducted (only true once the leave reached 'approved'), any active substitution
+     * revoked, the DTR days released, and the application marked cancelled. With $dates only those dates
+     * are dropped and the rest of the leave stays in force (see LeavePartialCancellationService).
+     *
+     * @param  array<int, string>|null  $dates  normalised partial selection, or null for the whole application
      */
-    private function finalizeCancellation(LeaveApplication $leaveApplication, $actor, ?string $reason, ?string $decidedRemarks = null): void
+    private function finalizeCancellation(LeaveApplication $leaveApplication, $actor, ?string $reason, ?string $decidedRemarks = null, ?array $dates = null): void
     {
-        DB::transaction(function () use ($leaveApplication, $actor, $reason, $decidedRemarks) {
-            if ($leaveApplication->status === 'approved') {
+        if ($dates !== null) {
+            $result = app(\App\Services\HR\LeavePartialCancellationService::class)
+                ->apply($leaveApplication, $dates, $actor, $reason, $decidedRemarks);
+
+            if ($result['locked_dtr'] > 0) {
+                session()->flash('warning', "{$result['locked_dtr']} locked DTR day(s) still show this leave; unlock them to update.");
+            }
+
+            $this->notifyRequesterOfCancellationDecision($leaveApplication->fresh(), 'approved', 'Selected dates cancelled');
+
+            return;
+        }
+
+        $wasApproved = $leaveApplication->status === 'approved';
+
+        DB::transaction(function () use ($leaveApplication, $actor, $reason, $decidedRemarks, $wasApproved) {
+            if ($wasApproved) {
                 $this->credits->restoreLeaveCredits($leaveApplication->id, $actor->id);
             }
 
@@ -613,6 +656,11 @@ class LeaveApplicationController extends Controller
                 'cancellation_decision_remarks' => $decidedRemarks,
             ]);
         });
+
+        // Days that had been marked on leave in the DTR go back to being ordinary days.
+        if ($wasApproved) {
+            app(\App\Services\HR\DTRService::class)->releaseLeaveDates($leaveApplication, $leaveApplication->leaveDates());
+        }
 
         $this->notifyRequesterOfCancellationDecision($leaveApplication->fresh(), 'approved');
     }
@@ -636,6 +684,10 @@ class LeaveApplicationController extends Controller
                     'Date From'      => $leaveApplication->date_from?->format('M d, Y'),
                     'Date To'        => $leaveApplication->date_to?->format('M d, Y'),
                     'Days Applied'   => $leaveApplication->days_applied,
+                    'Dates to cancel' => $leaveApplication->cancellation_dates
+                        ? implode(', ', array_map(fn ($d) => \Carbon\Carbon::parse($d)->format('M d, Y'), $leaveApplication->cancellation_dates))
+                            . ' (only these dates; the rest of the leave stays)'
+                        : null,
                     'Current Status' => $leaveApplication->status,
                 ], fn ($v) => filled($v)),
                 reason: $leaveApplication->cancellation_reason,
@@ -645,7 +697,7 @@ class LeaveApplicationController extends Controller
         }
     }
 
-    private function notifyRequesterOfCancellationDecision(LeaveApplication $leaveApplication, string $outcome): void
+    private function notifyRequesterOfCancellationDecision(LeaveApplication $leaveApplication, string $outcome, ?string $approvedLabel = null): void
     {
         try {
             if (! $leaveApplication->user) {
@@ -655,7 +707,7 @@ class LeaveApplicationController extends Controller
                 $leaveApplication->user,
                 'Leave Application',
                 $leaveApplication->control_no,
-                $outcome === 'approved' ? 'Cancelled' : 'Cancellation Request Declined',
+                $outcome === 'approved' ? ($approvedLabel ?? 'Cancelled') : 'Cancellation Request Declined',
                 route('hr.leave.show', $leaveApplication->id),
             );
         } catch (\Throwable $e) {
@@ -821,7 +873,7 @@ class LeaveApplicationController extends Controller
             abort(403);
         }
 
-        $application = $leaveApplication->load(['user.division.divisionchief', 'leaveType', 'hrOfficer', 'academicUnitHead', 'divisionChief', 'approvedBy']);
+        $application = $leaveApplication->load(['user.division.divisionchief', 'leaveType', 'hrOfficer', 'academicUnitHead', 'divisionChief', 'approvedBy', 'partialCancellations']);
 
         // Resolve monthly salary from salary schedule (salary_grade + salary_step on the user)
         $monthlySalary = null;

@@ -481,6 +481,77 @@ class LeaveCreditService
         });
     }
 
+    // ── 5b. restorePartialLeaveCredits ────────────────────────────────────────
+
+    /**
+     * Whether a leave's credits can be given back for only some of its dates. Teaching Sick Leave and
+     * CTO draw from Service Credit records split across sources, which are restored whole only.
+     * COS leaves never hold credits, so any date can be dropped.
+     */
+    public function supportsPartialRestore(LeaveApplication $app): bool
+    {
+        $user = $app->user;
+        if (! $user || $this->isCos($user)) {
+            return true;
+        }
+
+        return ! ($this->isTeaching($user) && in_array($app->leaveType?->code, ['SL', 'CTO'], true));
+    }
+
+    /**
+     * Give back the credits for dates dropped from an approved leave, leaving the rest deducted.
+     *
+     * $remainingDays is what the leave still covers. Credits go back only for days that were actually
+     * deducted and are no longer needed: without-pay days are dropped first, so
+     * restored = max(0, days_deducted - remainingDays). The credit year stays that of the original
+     * deduction. Returns the days restored (0 when nothing had been deducted).
+     *
+     * @param  array<int, string>  $cancelledDates  Y-m-d, only used for the ledger remark
+     */
+    public function restorePartialLeaveCredits(int $leaveApplicationId, float $remainingDays, array $cancelledDates, ?int $recordedBy = null): float
+    {
+        return DB::transaction(function () use ($leaveApplicationId, $remainingDays, $cancelledDates, $recordedBy) {
+            $app = LeaveApplication::with(['user', 'leaveType'])->lockForUpdate()->findOrFail($leaveApplicationId);
+
+            $deducted = (float) $app->days_deducted;
+            if ($deducted <= 0 || ! $app->user || $this->isCos($app->user)) {
+                return 0.0;
+            }
+
+            if (! $this->supportsPartialRestore($app)) {
+                throw new RuntimeException('Partial restore is not supported for this leave type; cancel the whole application instead.');
+            }
+
+            $restore = round(max(0.0, $deducted - max($remainingDays, 0.0)), 4);
+            if ($restore <= 0) {
+                return 0.0;
+            }
+
+            $year   = $app->date_from->year;
+            $credit = $this->ensureCreditRow($app->user_id, $app->leave_type_id, $year);
+            $credit->decrement('used', $restore);
+            $credit = $credit->fresh();
+
+            LeaveCreditTransaction::create([
+                'user_id'            => $app->user_id,
+                'leave_type_id'      => $app->leave_type_id,
+                'year'               => $year,
+                'type'               => 'RESTORATION',
+                'amount'             => $restore,
+                'balance_after'      => (float) $credit->balance,
+                'referenceable_type' => LeaveApplication::class,
+                'referenceable_id'   => $app->id,
+                'remarks'            => "Restored: {$restore}d for cancelled date(s) " . implode(', ', $cancelledDates)
+                    . " of application #{$app->control_no}",
+                'recorded_by'        => $recordedBy,
+            ]);
+
+            $app->update(['days_deducted' => round($deducted - $restore, 4)]);
+
+            return $restore;
+        });
+    }
+
     // ── 6. addServiceCredits ──────────────────────────────────────────────────
 
     /**

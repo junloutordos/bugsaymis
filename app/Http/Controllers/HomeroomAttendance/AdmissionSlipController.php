@@ -79,7 +79,7 @@ class AdmissionSlipController extends Controller
         $issuedIds = $issuedLite->where('quarter', $quarter)->filter(fn ($r) => $inScope($r['section_id']))->pluck('id');
         $closedIds = $closedLite->where('quarter', $quarter)->filter(fn ($r) => $inScope($r['section_id']))->pluck('id');
 
-        $issued = AdmissionSlip::whereIn('id', $issuedIds)->with('student')->latest('issued_at')->get();
+        $issued = AdmissionSlip::whereIn('id', $issuedIds)->with(['student', 'correctedBy:id,name'])->latest('issued_at')->get();
         $closed = AdmissionSlipClosure::whereIn('id', $closedIds)->with(['student', 'closedBy:id,name'])->latest('closed_at')->get();
 
         // Per-section pending count for the active quarter (the section chips).
@@ -151,8 +151,21 @@ class AdmissionSlipController extends Controller
                     $registrarOf($slip) && in_array($registrarOf($slip), $registrarSigned->get($slip->id, []), true) => 'signed',
                     default => 'awaiting',
                 },
+                'signer_count'           => count($slip->signer_ids ?? []),
+                'signed_count'           => count(array_intersect($slip->signer_ids ?? [], $registrarSigned->get($slip->id, []))),
                 'can_sign'               => $registrarOf($slip) === $me->id
                     && ! in_array($me->id, $registrarSigned->get($slip->id, []), true),
+                // Everything the correction form pre-fills with.
+                'unexcused_reason'       => $slip->unexcused_reason,
+                'unexcused_reason_other' => $slip->unexcused_reason_other,
+                'reason'                 => $slip->reason,
+                'offense_count'          => $slip->offense_count,
+                'offense_unit_label'     => $slip->offense_unit_label,
+                'inclusive_start_date'   => ($slip->inclusive_start_date ?? $slip->infraction_date)->toDateString(),
+                'inclusive_end_date'     => ($slip->inclusive_end_date ?? $slip->inclusive_start_date ?? $slip->infraction_date)->toDateString(),
+                'attachment_type'        => $slip->attachment_type,
+                'corrected_at'           => $slip->corrected_at?->toIso8601String(),
+                'corrected_by'           => $slip->correctedBy?->name,
                 'print_url'              => route('homeroom-attendance.admission-slips.print', $slip),
                 'document_url'           => $slip->supporting_document_path
                     ? route('homeroom-attendance.admission-slips.document', $slip)
@@ -336,6 +349,83 @@ class AdmissionSlipController extends Controller
             ->route('homeroom-attendance.admission-slips.index', ['section' => $data['section_id']])
             ->with('success', $signNow ? 'Class Admission Slip issued and signed.' : 'Class Admission Slip issued.')
             ->with('slip_id', $slip->id);
+    }
+
+    // ── PATCH /homeroom-attendance/admission-slips/{slip} ──────────────────────
+
+    /**
+     * Registrar correction of an issued slip. Student, section, date and type are not editable (void the slip to
+     * redo those). A material change invalidates every signature and re-queues the signers; the Registrar head
+     * can re-sign immediately with sign_now.
+     */
+    public function update(Request $request, AdmissionSlip $slip)
+    {
+        $data = $request->validate([
+            'excused_status'         => ['required', 'in:excused,unexcused'],
+            'unexcused_reason'       => ['required_if:excused_status,unexcused', 'nullable', 'in:late_filing,no_attachment,personal_reason,others'],
+            'unexcused_reason_other' => ['required_if:unexcused_reason,others', 'nullable', 'string', 'max:255'],
+            'reason'                 => ['nullable', 'string', 'max:255'],
+            'offense_count'          => ['nullable', 'integer', 'min:1'],
+            'inclusive_start_date'   => ['nullable', 'date'],
+            'inclusive_end_date'     => ['nullable', 'date', 'after_or_equal:inclusive_start_date'],
+            'attachment_type'        => ['nullable', 'in:medical_certificate,parent_letter'],
+            'document_base64'        => ['nullable', 'string'],
+            'remove_document'        => ['nullable', 'boolean'],
+            'correction_reason'      => ['required', 'string', 'min:10', 'max:500'],
+            'sign_now'               => ['nullable', 'boolean'],
+            'pin'                    => ['nullable', 'string', 'max:12'],
+        ]);
+
+        $signNow = (bool) ($data['sign_now'] ?? false);
+        $pin = $data['pin'] ?? null;
+        if ($signNow) {
+            $this->signing->assertCanSignAtIssue(Auth::user(), $pin);
+        }
+
+        $reason = $data['correction_reason'];
+        $removeDocument = (bool) ($data['remove_document'] ?? false);
+        $documentBase64 = $data['document_base64'] ?? null;
+        unset($data['correction_reason'], $data['sign_now'], $data['pin'], $data['document_base64'], $data['remove_document']);
+
+        if (! empty($documentBase64)) {
+            $data['supporting_document_path'] = $this->storeDocument($documentBase64, (int) $slip->student_id);
+        } elseif ($removeDocument) {
+            $data['supporting_document_path'] = null;
+        }
+
+        $result = $this->slips->correct($slip, $data, Auth::id(), $reason);
+
+        $signed = false;
+        if ($signNow && $result['material']) {
+            $signed = $this->signing->signIssued(Auth::user(), [$result['slip']->fresh()], $pin) !== [];
+        }
+
+        $message = 'Slip corrected.';
+        if ($result['material']) {
+            $message .= $signed
+                ? ' Signatures were reset; you signed it again, the other signers were asked to sign.'
+                : ' Signatures were reset and every signer was asked to sign again.';
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message, 'material' => $result['material'], 'signed' => $signed])
+            : back()->with('success', $message);
+    }
+
+    // ── POST /homeroom-attendance/admission-slips/{slip}/void ──────────────────
+
+    /** Void an issued slip: its attendance rows return to Pending so a correct slip can be issued. */
+    public function void(Request $request, AdmissionSlip $slip)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:500']]);
+
+        $this->slips->void($slip, Auth::id(), $data['reason']);
+
+        $message = 'Slip voided. Its items are back in Pending.';
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : back()->with('success', $message);
     }
 
     // ── GET /homeroom-attendance/admission-slips/{slip}/print ──────────────────

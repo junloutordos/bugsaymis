@@ -13,7 +13,7 @@ const props = defineProps({
   slips: { type: Array, required: true },
   showSection: { type: Boolean, default: false },
 })
-const emit = defineEmits(['sign', 'print', 'document'])
+const emit = defineEmits(['sign', 'print', 'document', 'edit', 'void'])
 
 const SIGNATURE = {
   signed: { label: 'Registrar signed', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
@@ -71,10 +71,25 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
             :class="slip.excused_status === 'excused' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' : 'bg-red-50 text-red-700 ring-red-600/15'"
           >{{ slip.excused_status }}</span>
           <p v-if="slip.unexcused_reason_label" class="mt-0.5 text-xs text-slate-400">{{ slip.unexcused_reason_label }}</p>
+          <span
+            v-if="slip.corrected_at"
+            class="mt-1 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20"
+            :title="`Corrected ${formatDateTime(slip.corrected_at)}${slip.corrected_by ? ' by ' + slip.corrected_by : ''}`"
+          >Corrected {{ formatDateTime(slip.corrected_at) }}</span>
         </td>
         <td class="px-4 py-3">
           <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset" :class="SIGNATURE[slip.registrar_signature].cls">{{ SIGNATURE[slip.registrar_signature].label }}</span>
-          <p v-if="slip.issued_at" class="mt-0.5 text-xs text-slate-400">Issued {{ formatDateTime(slip.issued_at) }}</p>
+          <div v-if="slip.signer_count" class="mt-1.5 flex items-center gap-2" :title="`${slip.signed_count} of ${slip.signer_count} signers have signed`">
+            <span class="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+              <span
+                class="block h-full rounded-full transition-all"
+                :class="slip.signed_count === slip.signer_count ? 'bg-emerald-500' : 'bg-amber-400'"
+                :style="{ width: (slip.signed_count / slip.signer_count) * 100 + '%' }"
+              ></span>
+            </span>
+            <span class="text-[11px] tabular-nums text-slate-500">{{ slip.signed_count }}/{{ slip.signer_count }} signed</span>
+          </div>
+          <p v-if="slip.issued_at" class="mt-1 text-xs text-slate-400">Issued {{ formatDateTime(slip.issued_at) }}</p>
         </td>
         <td class="px-4 py-3 text-xs text-slate-500">{{ slip.attachment_type_label ?? '—' }}</td>
         <td class="px-4 py-3 text-right">
@@ -82,6 +97,8 @@ const TH = 'px-4 py-3 text-left text-[11px] font-semibold text-slate-500 upperca
             <AppButton v-if="slip.can_sign" size="sm" @click="emit('sign', slip)">Sign</AppButton>
             <AppIconButton intent="print" @click="emit('print', slip)" />
             <AppIconButton intent="view" v-if="slip.document_url" label="View document" @click="emit('document', slip)" />
+            <AppIconButton intent="edit" label="Correct slip" @click="emit('edit', slip)" />
+            <AppIconButton intent="cancel" label="Void slip" @click="emit('void', slip)" />
           </div>
         </td>
       </tr>

@@ -1,11 +1,12 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import axios from 'axios'
-import { XMarkIcon, CloudArrowUpIcon, DocumentIcon, CheckCircleIcon, NoSymbolIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon } from '@heroicons/vue/24/outline'
 import AppButton from '@/Components/AppButton.vue'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import TypeBadge from './TypeBadge.vue'
 import RegistrarSignBox from './RegistrarSignBox.vue'
+import SlipFormFields from './SlipFormFields.vue'
 import { formatDate, initials } from './slipUi'
 
 const props = defineProps({
@@ -17,39 +18,33 @@ const emit = defineEmits(['close', 'issued'])
 
 const { showError } = useErrorHandler()
 
-const MAX_BYTES = 8 * 1024 * 1024
-
 const submitting = ref(false)
-const excusedStatus = ref('')
-const unexcusedReason = ref('')
-const unexcusedReasonOther = ref('')
-const reason = ref('')
-const offenseCount = ref('')
-const inclusiveStart = ref('')
-const inclusiveEnd = ref('')
-const attachmentType = ref('')
-const documentBase64 = ref(null)
-const documentName = ref('')
-const fileError = ref('')
-const dragging = ref(false)
 const signNow = ref(false)
 const signPin = ref('')
+
+const form = reactive({
+  excused_status: '',
+  unexcused_reason: '',
+  unexcused_reason_other: '',
+  reason: '',
+  offense_count: '',
+  inclusive_start: '',
+  inclusive_end: '',
+  attachment_type: '',
+  document_base64: null,
+  document_name: '',
+  remove_document: false,
+})
 
 const canSignNow = computed(() => props.registrarSigner.isMe && props.registrarSigner.hasSignatureImage)
 
 watch(() => props.item, (item) => {
   if (!item) return
-  excusedStatus.value = ''
-  unexcusedReason.value = ''
-  unexcusedReasonOther.value = ''
-  reason.value = ''
-  offenseCount.value = ''
-  inclusiveStart.value = item.date
-  inclusiveEnd.value = item.date
-  attachmentType.value = ''
-  documentBase64.value = null
-  documentName.value = ''
-  fileError.value = ''
+  Object.assign(form, {
+    excused_status: '', unexcused_reason: '', unexcused_reason_other: '', reason: '', offense_count: '',
+    inclusive_start: item.date, inclusive_end: item.date, attachment_type: '',
+    document_base64: null, document_name: '', remove_document: false,
+  })
   signNow.value = canSignNow.value
   signPin.value = ''
 })
@@ -57,55 +52,30 @@ watch(() => props.item, (item) => {
 const others = computed(() => props.siblings.filter((s) => s.item_key !== props.item?.item_key))
 
 const missingPin = computed(() => signNow.value && props.registrarSigner.hasPin && !signPin.value.trim())
-const invalid = computed(() => !excusedStatus.value
-  || (excusedStatus.value === 'unexcused' && (!unexcusedReason.value || (unexcusedReason.value === 'others' && !unexcusedReasonOther.value.trim())))
-  || (inclusiveStart.value && inclusiveEnd.value && inclusiveEnd.value < inclusiveStart.value)
+const invalid = computed(() => !form.excused_status
+  || (form.excused_status === 'unexcused' && (!form.unexcused_reason || (form.unexcused_reason === 'others' && !form.unexcused_reason_other.trim())))
+  || (form.inclusive_start && form.inclusive_end && form.inclusive_end < form.inclusive_start)
   || missingPin.value)
-
-function readFile(file) {
-  fileError.value = ''
-  if (!file) return
-  if (file.size > MAX_BYTES) {
-    fileError.value = 'That file is larger than 8 MB.'
-    return
-  }
-  if (!/^(image\/|application\/pdf)/.test(file.type)) {
-    fileError.value = 'Upload an image or a PDF.'
-    return
-  }
-  documentName.value = file.name
-  const reader = new FileReader()
-  reader.onload = () => { documentBase64.value = reader.result }
-  reader.readAsDataURL(file)
-}
-function onFileChange(e) { readFile(e.target.files?.[0]) }
-function onDrop(e) {
-  dragging.value = false
-  readFile(e.dataTransfer?.files?.[0])
-}
-function clearFile() {
-  documentBase64.value = null
-  documentName.value = ''
-}
 
 async function submit() {
   submitting.value = true
   try {
     const item = props.item
+    const unexcused = form.excused_status === 'unexcused'
     await axios.post(route('homeroom-attendance.admission-slips.store'), {
       student_id: item.student_id,
       section_id: item.section_id,
       infraction_date: item.date,
       infraction_type: item.infraction_type,
-      excused_status: excusedStatus.value,
-      unexcused_reason: excusedStatus.value === 'unexcused' ? unexcusedReason.value || null : null,
-      unexcused_reason_other: excusedStatus.value === 'unexcused' && unexcusedReason.value === 'others' ? unexcusedReasonOther.value || null : null,
-      reason: reason.value || null,
-      offense_count: offenseCount.value ? Number(offenseCount.value) : null,
-      inclusive_start_date: inclusiveStart.value || null,
-      inclusive_end_date: inclusiveEnd.value || null,
-      attachment_type: attachmentType.value || null,
-      document_base64: documentBase64.value,
+      excused_status: form.excused_status,
+      unexcused_reason: unexcused ? form.unexcused_reason || null : null,
+      unexcused_reason_other: unexcused && form.unexcused_reason === 'others' ? form.unexcused_reason_other || null : null,
+      reason: form.reason || null,
+      offense_count: form.offense_count ? Number(form.offense_count) : null,
+      inclusive_start_date: form.inclusive_start || null,
+      inclusive_end_date: form.inclusive_end || null,
+      attachment_type: form.attachment_type || null,
+      document_base64: form.document_base64,
       sign_now: signNow.value,
       pin: signNow.value ? signPin.value || null : null,
     })
@@ -169,95 +139,7 @@ async function submit() {
               </ul>
             </div>
 
-            <!-- Determination -->
-            <div>
-              <p class="app-label">Determination <span class="text-red-500">*</span></p>
-              <div class="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  class="flex items-center gap-3 rounded-xl border-2 p-3.5 text-left transition-all"
-                  :class="excusedStatus === 'excused' ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'"
-                  @click="excusedStatus = 'excused'"
-                >
-                  <CheckCircleIcon class="h-6 w-6 shrink-0" :class="excusedStatus === 'excused' ? 'text-emerald-600' : 'text-slate-300'" />
-                  <span><span class="block text-sm font-semibold text-slate-900">Excused</span><span class="text-xs text-slate-500">Valid, documented reason</span></span>
-                </button>
-                <button
-                  type="button"
-                  class="flex items-center gap-3 rounded-xl border-2 p-3.5 text-left transition-all"
-                  :class="excusedStatus === 'unexcused' ? 'border-red-500 bg-red-50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'"
-                  @click="excusedStatus = 'unexcused'"
-                >
-                  <NoSymbolIcon class="h-6 w-6 shrink-0" :class="excusedStatus === 'unexcused' ? 'text-red-600' : 'text-slate-300'" />
-                  <span><span class="block text-sm font-semibold text-slate-900">Unexcused</span><span class="text-xs text-slate-500">No valid reason</span></span>
-                </button>
-              </div>
-
-              <div v-if="excusedStatus === 'unexcused'" class="mt-3">
-                <label class="app-label">Reason for Unexcused <span class="text-red-500">*</span></label>
-                <select v-model="unexcusedReason" class="app-input">
-                  <option value="" disabled>Select a reason</option>
-                  <option value="late_filing">Late Filing</option>
-                  <option value="no_attachment">No Attachment</option>
-                  <option value="personal_reason">Personal Reason</option>
-                  <option value="others">Others</option>
-                </select>
-                <input v-if="unexcusedReason === 'others'" v-model="unexcusedReasonOther" type="text" maxlength="255" placeholder="Specify the reason" class="app-input mt-2" />
-              </div>
-            </div>
-
-            <!-- Details -->
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="app-label">Number of {{ item.offense_unit_label || 'occurrences' }}</label>
-                <input v-model="offenseCount" type="number" min="1" class="app-input" placeholder="Auto" />
-              </div>
-              <div>
-                <label class="app-label">Attachment type</label>
-                <select v-model="attachmentType" class="app-input">
-                  <option value="">None</option>
-                  <option value="medical_certificate">Medical Certificate</option>
-                  <option value="parent_letter">Letter from parent/guardian</option>
-                </select>
-              </div>
-              <div>
-                <label class="app-label">Inclusive start date</label>
-                <input v-model="inclusiveStart" type="date" class="app-input" />
-              </div>
-              <div>
-                <label class="app-label">Inclusive end date</label>
-                <input v-model="inclusiveEnd" type="date" class="app-input" />
-              </div>
-              <p v-if="inclusiveStart && inclusiveEnd && inclusiveEnd < inclusiveStart" class="col-span-2 -mt-2 text-xs text-red-600">The end date is before the start date.</p>
-            </div>
-
-            <div>
-              <label class="app-label">Reason / remarks</label>
-              <input v-model="reason" type="text" maxlength="255" placeholder="e.g. EA - DSPC Training & Competition" class="app-input" />
-            </div>
-
-            <!-- Document -->
-            <div>
-              <p class="app-label">Supporting document <span class="font-normal text-slate-400">(optional, image or PDF up to 8 MB)</span></p>
-              <label
-                v-if="!documentName"
-                class="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors"
-                :class="dragging ? 'border-indigo-400 bg-indigo-50' : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-slate-50'"
-                @dragover.prevent="dragging = true"
-                @dragleave.prevent="dragging = false"
-                @drop.prevent="onDrop"
-              >
-                <CloudArrowUpIcon class="h-7 w-7 text-slate-400" />
-                <span class="mt-1.5 text-sm font-medium text-slate-700">Drop a file here or <span class="text-indigo-600">browse</span></span>
-                <input type="file" accept="image/*,application/pdf" class="sr-only" @change="onFileChange" />
-              </label>
-              <div v-else class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-                <DocumentIcon class="h-6 w-6 shrink-0 text-indigo-500" />
-                <span class="min-w-0 flex-1 truncate text-sm text-slate-700">{{ documentName }}</span>
-                <button type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Remove file" @click="clearFile"><XMarkIcon class="h-4 w-4" /></button>
-              </div>
-              <p v-if="fileError" class="mt-1.5 text-xs text-red-600">{{ fileError }}</p>
-            </div>
+            <SlipFormFields :form="form" :offense-unit-label="item.offense_unit_label" />
 
             <RegistrarSignBox v-model:sign="signNow" v-model:pin="signPin" :signer="registrarSigner" id-prefix="issue" />
           </div>

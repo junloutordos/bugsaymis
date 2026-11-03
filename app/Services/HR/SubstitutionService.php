@@ -165,6 +165,32 @@ class SubstitutionService
             ->each(fn (Substitution $s) => $this->revoke($s, null, 'The underlying leave/travel request was cancelled.'));
     }
 
+    /**
+     * Dates were dropped from a leave that is still active: revoke only the approved substitutions
+     * that no longer cover any remaining leave date. Call after the leave's dates were trimmed.
+     */
+    public function revokeForTrimmedAbsence(LeaveApplication $leave): int
+    {
+        $remaining = $leave->leaveDates();
+        $revoked   = 0;
+
+        Substitution::where('absentable_type', get_class($leave))
+            ->where('absentable_id', $leave->id)
+            ->where('status', 'approved')
+            ->get()
+            ->each(function (Substitution $s) use ($remaining, &$revoked) {
+                $start = $s->start_date->toDateString();
+                $end   = $s->end_date->toDateString();
+
+                if (! collect($remaining)->contains(fn ($d) => $d >= $start && $d <= $end)) {
+                    $this->revoke($s, null, 'The leave dates covered by this substitution were cancelled.');
+                    $revoked++;
+                }
+            });
+
+        return $revoked;
+    }
+
     /** @return array{0: ?string, 1: ?string} [start_date, end_date] as Y-m-d strings */
     private function absentableDateRange(Model $absentable): array
     {

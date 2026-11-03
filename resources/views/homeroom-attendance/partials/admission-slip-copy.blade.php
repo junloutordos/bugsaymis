@@ -97,7 +97,11 @@
         <div class="sig-caption">Registrar</div>
         <div class="field-line">Date issued: <strong>{{ $slip->issued_at->format('F j, Y') }}</strong></div>
         <div class="field-line">Time issued: <strong>{{ $slip->issued_at->format('g:i A') }}</strong></div>
-        <div class="registrar-spacer">&nbsp;</div>
+        @if ($slip->corrected_at)
+          <div class="field-line">Corrected: <strong>{{ $slip->corrected_at->format('F j, Y') }}</strong></div>
+        @else
+          <div class="registrar-spacer">&nbsp;</div>
+        @endif
       </td>
     </tr>
   </table>

@@ -134,6 +134,7 @@ function open(url) {
         <td class="px-4 py-3 text-slate-500 text-xs">
           {{ formatDate(slip.issued_at) }}
           <div v-if="slip.issued_by" class="text-slate-400">{{ slip.issued_by }}</div>
+          <div v-if="slip.corrected_at" class="mt-0.5 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">Corrected {{ formatDate(slip.corrected_at) }}</div>
         </td>
         <td class="px-4 py-3 text-right">
           <AppActionCell>

@@ -610,15 +610,21 @@ class ApprovalInboxService
             'requester_name' => $r->user?->name ?? '—',
             'filed_at' => $requestedAt,
             'status' => 'Cancellation requested',
-            'summary' => $leaveName.' — '.($r->days_applied ?? '?').' day(s)'.($r->cancellation_reason ? ' · '.$r->cancellation_reason : ''),
+            'summary' => $leaveName.' — '.($r->days_applied ?? '?').' day(s)'
+                .($r->cancellation_dates ? ' · cancel '.count($r->cancellation_dates).' date(s) only' : '')
+                .($r->cancellation_reason ? ' · '.$r->cancellation_reason : ''),
             'approve_label' => $canDecide ? 'Approve cancellation' : 'Cancel now',
             'can_decline' => $canDecide,
+            'partial_cancellation' => ! empty($r->cancellation_dates),
             'view_url' => route('hr.leave.show', $r->id),
             'sections' => [
                 [
                     'title' => 'Cancellation Request',
                     'fields' => [
                         ['label' => 'Reason', 'value' => $r->cancellation_reason ?: '—', 'full' => true],
+                        ['label' => 'Dates to cancel', 'full' => true, 'value' => $r->cancellation_dates
+                            ? collect($r->cancellation_dates)->map(fn ($d) => Carbon::parse($d)->format('M d, Y'))->implode(', ').' — only these dates; the rest of the leave stays'
+                            : 'Whole application'],
                         ['label' => 'Requested At', 'value' => $r->cancellation_requested_at ? Carbon::parse($r->cancellation_requested_at)->format('M d, Y h:i A') : '—'],
                         ['label' => 'Leave Status', 'value' => $r->status],
                     ],

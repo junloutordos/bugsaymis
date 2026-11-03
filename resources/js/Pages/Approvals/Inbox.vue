@@ -356,7 +356,9 @@ async function confirmApprove(item) {
       icon: 'warning',
       title: force ? 'Cancel now?' : 'Approve this cancellation?',
       text: item.type === 'leave_cancellations'
-        ? 'The leave is cancelled and any deducted credits are restored.'
+        ? (item.partial_cancellation
+            ? 'Only the requested dates are cancelled. The rest of the leave stays, and the credits for those dates are restored.'
+            : 'The leave is cancelled and any deducted credits are restored.')
         : 'The gate pass is cancelled and its DTR deduction is reversed.',
       input: 'textarea',
       inputLabel: force ? 'Reason for cancelling' : 'Remarks',
