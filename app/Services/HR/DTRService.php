@@ -40,8 +40,10 @@ class DTRService
             ->get();
         // Do NOT group by date yet — we'll do shift-aware grouping per date below
 
-        // Effective holiday per date (yearly repeats and partial-day coverage resolved)
-        $holidays = (new HolidayCalendar())->forRange($dateFrom, $dateTo);
+        // Effective holiday per date for this employee's category (yearly repeats,
+        // audience and partial-day coverage resolved)
+        $user      = User::find($userId);
+        $holidays  = (new HolidayCalendar())->forRange($dateFrom, $dateTo, $user?->emp_category);
 
         // Load WFH attendances for this range keyed by date
         $wfhAttendances = WFHAttendance::where('user_id', $userId)
@@ -64,7 +66,6 @@ class DTRService
             ->get();
 
         // COS employees may generate one advance day ahead for cut-off processing
-        $user      = User::find($userId);
         $isCos     = in_array($user?->emp_category ?? '', ['COS Teaching', 'COS Non Teaching']);
         $tomorrow  = now()->addDay()->startOfDay();
 
@@ -298,7 +299,7 @@ class DTRService
         $grace        = max(0, (int) ($schedule->grace_period_minutes ?? 15));
 
         // Half-day / time-range holiday: judge the punch against the shortened day.
-        $holiday = (new HolidayCalendar())->forDate($date);
+        $holiday = (new HolidayCalendar())->forDate($date, User::whereKey($userId)->value('emp_category'));
         $adj     = ($holiday?->excusesWork() && $holiday->isPartial())
             ? $this->holidayAdjustment($holiday, $date, $schedule)
             : null;
@@ -559,7 +560,10 @@ class DTRService
 
         // Half-day / time-range holiday: shorten the expected day (a whole-day holiday
         // keeps its existing behavior).
-        $holiday    = (new HolidayCalendar())->forDate($date);
+        $holiday    = (new HolidayCalendar())->forDate(
+            $date,
+            ($record->user ?? User::find($record->user_id))?->emp_category
+        );
         $holidayAdj = ($holiday?->excusesWork() && $holiday->isPartial())
             ? $this->holidayAdjustment($holiday, $date, $schedule)
             : null;

@@ -22,12 +22,33 @@ class Holiday extends Model
     /** Fixed AM/PM split for half-day coverage. */
     public const NOON_MINUTE = 720;
 
+    public const AUDIENCE_ALL = 'all';
+
+    /**
+     * Who a holiday applies to: everyone, or one exact users.emp_category value (note the
+     * "Non-Teaching" / "Non Teaching" spelling difference, which is how the data is stored).
+     */
+    public const AUDIENCES = [
+        self::AUDIENCE_ALL,
+        'Plantilla Teaching',
+        'Plantilla Non-Teaching',
+        'COS Teaching',
+        'COS Non Teaching',
+    ];
+
+    /**
+     * Audiences that include teachers. A work suspension for one of these is mirrored into
+     * the Academic Calendar as a campus-wide class suspension (classes can't run without them).
+     */
+    public const CLASS_SUSPENDING_AUDIENCES = [self::AUDIENCE_ALL, 'Plantilla Teaching', 'COS Teaching'];
+
     protected $table = 'holidays';
 
     protected $fillable = [
         'name',
         'holiday_date',
         'type',
+        'applies_to',
         'coverage',
         'start_time',
         'end_time',
@@ -42,11 +63,40 @@ class Holiday extends Model
         'is_active'    => 'boolean',
     ];
 
-    protected $appends = ['coverage_label'];
+    protected $appends = ['coverage_label', 'audience_label'];
 
     public function getCoverageLabelAttribute(): string
     {
         return $this->coverageLabel();
+    }
+
+    public function getAudienceLabelAttribute(): string
+    {
+        return $this->audienceLabel();
+    }
+
+    public function getAppliesToAttribute($value): string
+    {
+        return $value ?: self::AUDIENCE_ALL;
+    }
+
+    /** True when this holiday covers an employee of the given emp_category (blank categories only get 'all'). */
+    public function appliesToEmployee(?string $empCategory): bool
+    {
+        return $this->applies_to === self::AUDIENCE_ALL || $this->applies_to === $empCategory;
+    }
+
+    public function audienceLabel(): string
+    {
+        return $this->applies_to === self::AUDIENCE_ALL ? 'All employees' : $this->applies_to;
+    }
+
+    /** Whether this row should exist as a class suspension in the Academic Calendar. */
+    public function suspendsClasses(): bool
+    {
+        return $this->type === 'work_suspension'
+            && $this->is_active
+            && in_array($this->applies_to, self::CLASS_SUSPENDING_AUDIENCES, true);
     }
 
     /** TIME columns come back as H:i:s; the UI and validation work in H:i. */

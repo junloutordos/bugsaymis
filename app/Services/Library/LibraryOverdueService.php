@@ -65,9 +65,11 @@ class LibraryOverdueService
             ->mapWithKeys(fn ($d) => [CarbonImmutable::parse($d)->toDateString() => true])
             ->all();
 
-        // Whole-day closures only: a half-day / time-range holiday leaves the library open.
+        // Whole-day closures for everyone only: a half-day / time-range holiday leaves the
+        // library open, and so does a suspension that targets one employee category.
         $holidays = Holiday::where('is_active', true)
             ->where('coverage', Holiday::COVERAGE_FULL)
+            ->where('applies_to', Holiday::AUDIENCE_ALL)
             ->whereIn('type', ['regular', 'special_non_working'])
             ->get(['holiday_date', 'is_recurring']);
 

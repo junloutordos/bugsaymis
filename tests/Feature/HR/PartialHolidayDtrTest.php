@@ -278,10 +278,10 @@ class PartialHolidayDtrTest extends TestCase
         $this->holiday(['holiday_date' => '2025-10-14', 'type' => 'regular', 'is_recurring' => true]);
         $calendar = new HolidayCalendar();
 
-        $this->assertNotNull($calendar->forDate('2026-10-14'));
-        $this->assertNotNull($calendar->forDate('2025-10-14'));
-        $this->assertNull($calendar->forDate('2024-10-14'));
-        $this->assertNull($calendar->forDate('2026-10-15'));
+        $this->assertNotNull($calendar->forDate('2026-10-14', null));
+        $this->assertNotNull($calendar->forDate('2025-10-14', null));
+        $this->assertNull($calendar->forDate('2024-10-14', null));
+        $this->assertNull($calendar->forDate('2026-10-15', null));
     }
 
     public function test_recurring_holiday_marks_a_later_years_dtr_day_as_a_holiday(): void
@@ -295,7 +295,7 @@ class PartialHolidayDtrTest extends TestCase
     {
         $this->holiday(['is_active' => false]);
 
-        $this->assertNull((new HolidayCalendar())->forDate(self::DAY));
+        $this->assertNull((new HolidayCalendar())->forDate(self::DAY, null));
     }
 
     public function test_a_whole_day_holiday_beats_a_partial_one_on_the_same_date(): void
@@ -303,7 +303,7 @@ class PartialHolidayDtrTest extends TestCase
         $this->holiday(['type' => 'work_suspension', 'coverage' => 'pm', 'name' => 'Suspension']);
         $this->holiday(['type' => 'special_non_working', 'coverage' => 'full', 'name' => 'Whole day']);
 
-        $this->assertSame('Whole day', (new HolidayCalendar())->forDate(self::DAY)->name);
+        $this->assertSame('Whole day', (new HolidayCalendar())->forDate(self::DAY, null)->name);
     }
 
     public function test_an_exact_date_row_beats_a_yearly_repeat_of_the_same_type(): void
@@ -311,6 +311,6 @@ class PartialHolidayDtrTest extends TestCase
         $this->holiday(['holiday_date' => '2025-10-14', 'is_recurring' => true, 'coverage' => 'full', 'name' => 'Repeating']);
         $this->holiday(['holiday_date' => '2026-10-14', 'coverage' => 'am', 'name' => 'This year']);
 
-        $this->assertSame('This year', (new HolidayCalendar())->forDate(self::DAY)->name);
+        $this->assertSame('This year', (new HolidayCalendar())->forDate(self::DAY, null)->name);
     }
 }

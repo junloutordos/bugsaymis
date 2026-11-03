@@ -22,18 +22,21 @@ class HolidayCalendar
     ];
 
     /**
-     * The effective holiday per date in [$from, $to], keyed Y-m-d. Dates with no holiday are absent.
+     * The effective holiday per date in [$from, $to] for an employee of the given emp_category,
+     * keyed Y-m-d. Dates with no holiday for them are absent. A blank/unknown category only
+     * receives holidays that apply to everyone.
      *
      * @return Collection<string, Holiday>
      */
-    public function forRange(string $from, string $to): Collection
+    public function forRange(string $from, string $to, ?string $empCategory): Collection
     {
         $rows = Holiday::where('is_active', true)
             ->where(function ($q) use ($from, $to) {
                 $q->whereBetween('holiday_date', [$from, $to])
                     ->orWhere(fn ($r) => $r->where('is_recurring', true)->where('holiday_date', '<=', $to));
             })
-            ->get();
+            ->get()
+            ->filter(fn (Holiday $h) => $h->appliesToEmployee($empCategory));
 
         $out = collect();
         if ($rows->isEmpty()) {
@@ -51,14 +54,15 @@ class HolidayCalendar
         return $out;
     }
 
-    public function forDate(string $date): ?Holiday
+    public function forDate(string $date, ?string $empCategory): ?Holiday
     {
-        return $this->forRange($date, $date)->get($date);
+        return $this->forRange($date, $date, $empCategory)->get($date);
     }
 
     /**
      * Whole-day closures first (by type), then the widest partial window, then rows that don't
-     * excuse work at all. Within a type an exact-date row beats a yearly repeat of an older row.
+     * excuse work at all. Within a type an exact-date row beats a yearly repeat of an older row,
+     * and then the more generous (whole-day, else widest) window wins — two windows are never combined.
      *
      * @param  Collection<int, Holiday>  $candidates
      */
@@ -69,7 +73,15 @@ class HolidayCalendar
         }
 
         $perType = $candidates->groupBy('type')->map(
-            fn (Collection $rows) => $rows->sortByDesc(fn (Holiday $h) => Carbon::parse($h->holiday_date)->toDateString() === $date ? 1 : 0)->first()
+            fn (Collection $rows) => $rows->sort(function (Holiday $a, Holiday $b) use ($date) {
+                $rank = fn (Holiday $h) => [
+                    Carbon::parse($h->holiday_date)->toDateString() === $date,
+                    ! $h->isPartial(),
+                    self::width($h),
+                ];
+
+                return $rank($b) <=> $rank($a);
+            })->first()
         );
 
         return $perType->sort(function (Holiday $a, Holiday $b) {

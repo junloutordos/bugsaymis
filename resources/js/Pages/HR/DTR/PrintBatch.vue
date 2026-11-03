@@ -35,12 +35,12 @@
             </thead>
             <tbody>
               <tr v-for="date in allDates" :key="date">
-                <td class="col-day">{{ dayLabel(date) }}{{ emp.records[date]?.is_advance ? '*' : '' }}{{ isPartialHoliday(date) ? '†' : '' }}</td>
+                <td class="col-day">{{ dayLabel(date) }}{{ emp.records[date]?.is_advance ? '*' : '' }}{{ isPartialHoliday(emp.holidays, date) ? '†' : '' }}</td>
 
                 <!-- Spanning cell for weekends/holidays -->
-                <template v-if="spanLabel(emp.records[date], date)">
+                <template v-if="spanLabel(emp.records[date], date, emp.holidays)">
                   <td colspan="8" class="span-cell">
-                    {{ spanLabel(emp.records[date], date) }}
+                    {{ spanLabel(emp.records[date], date, emp.holidays) }}
                   </td>
                 </template>
 
@@ -73,8 +73,8 @@
             <template v-if="Object.values(emp.records).some(r => r?.is_advance)">
               &nbsp; * Advance entry — pending biometric confirmation
             </template>
-            <template v-if="partialHolidayNotes.length">
-              &nbsp; † {{ partialHolidayNotes.join('; ') }}
+            <template v-if="partialHolidayNotes(emp.holidays).length">
+              &nbsp; † {{ partialHolidayNotes(emp.holidays).join('; ') }}
             </template>
           </div>
 
@@ -127,7 +127,6 @@ const props = defineProps({
   employees:  Array,
   date_from:  String,
   date_to:    String,
-  holidays:   Object,   // keyed by YYYY-MM-DD → { name, type }
 })
 
 // ── Date range helpers ──────────────────────────────────────────────
@@ -190,18 +189,19 @@ const printedAt = computed(() => {
 // ── Helpers ────────────────────────────────────────────────────────
 
 // A half-day / time-range holiday or work suspension: the day stays a working day
-// (punches are printed) but only part of it is expected.
-function isPartialHoliday(date) {
-  const h = props.holidays?.[date]
+// (punches are printed) but only part of it is expected. `holidays` is this employee's own
+// map (YYYY-MM-DD → { name, type, coverage, label }); suspensions can target one category.
+function isPartialHoliday(holidays, date) {
+  const h = holidays?.[date]
   return !!h && !!h.coverage && h.coverage !== 'full'
     && ['regular', 'special_non_working', 'work_suspension'].includes(h.type)
 }
 
-const partialHolidayNotes = computed(() =>
-  Object.entries(props.holidays ?? {})
-    .filter(([date]) => isPartialHoliday(date))
+function partialHolidayNotes(holidays) {
+  return Object.entries(holidays ?? {})
+    .filter(([date]) => isPartialHoliday(holidays, date))
     .map(([date, h]) => `${Number(date.slice(8, 10))} ${h.name} (${h.label})`)
-)
+}
 
 function dow(date) {
   return new Date(date + 'T00:00:00').getDay()  // 0=Sun, 6=Sat
@@ -216,8 +216,8 @@ function fmtTime12(t) {
 }
 
 // Returns span label string (or null for a normal row)
-function spanLabel(rec, date) {
-  const h = props.holidays?.[date]
+function spanLabel(rec, date, holidays) {
+  const h = holidays?.[date]
 
   if (rec) {
     const dt = rec.day_type
@@ -228,7 +228,7 @@ function spanLabel(rec, date) {
     return null
   }
 
-  if (h) return h.name
+  if (h && !isPartialHoliday(holidays, date)) return h.name
   const d = dow(date)
   if (d === 0) return 'SUNDAY'
   if (d === 6) return 'SATURDAY'

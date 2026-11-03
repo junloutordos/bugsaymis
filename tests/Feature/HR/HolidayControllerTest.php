@@ -104,7 +104,7 @@ class HolidayControllerTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('hr.holidays.store'), $this->payload(['name' => 'Again']))
-            ->assertSessionHasErrors(['holiday_date' => 'A holiday of this type is already recorded on that date.']);
+            ->assertSessionHasErrors(['holiday_date' => 'A holiday of this type is already recorded on that date for the same employees.']);
 
         // Same date but another type is fine, and editing a row does not clash with itself.
         $this->actingAs($admin)

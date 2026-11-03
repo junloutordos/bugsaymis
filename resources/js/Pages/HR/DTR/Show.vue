@@ -290,7 +290,7 @@
                     </AppBadge>
                     <span v-if="r.holiday && r.holiday.coverage !== 'full'"
                       class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 whitespace-nowrap"
-                      :title="`${r.holiday.name}: no work expected ${r.holiday.coverage_label.toLowerCase()}`">Partial holiday: {{ r.holiday.coverage_label }}</span>
+                      :title="`${r.holiday.name}${r.holiday.applies_to !== 'all' ? ' (' + r.holiday.audience_label + ' only)' : ''}: no work expected ${r.holiday.coverage_label.toLowerCase()}`">Partial holiday: {{ r.holiday.coverage_label }}</span>
                     <span v-if="r.wfh_attendance_id"
                       class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-600 whitespace-nowrap"
                       title="Times sourced from WFH attendance log">WFH</span>

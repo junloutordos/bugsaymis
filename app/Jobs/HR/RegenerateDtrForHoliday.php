@@ -3,6 +3,7 @@
 namespace App\Jobs\HR;
 
 use App\Models\HR\DtrRecord;
+use App\Models\HR\Holiday;
 use App\Models\User;
 use App\Services\HR\DTRService;
 use App\Services\NotificationService;
@@ -29,12 +30,14 @@ class RegenerateDtrForHoliday implements ShouldQueue
     public int $tries = 1;
 
     /**
-     * @param  array<int, string>  $dates  Y-m-d
+     * @param  array<int, string>  $dates      Y-m-d
+     * @param  array<int, string>  $audiences  Holiday applies_to values touched; 'all' means every employee
      */
     public function __construct(
         public array $dates,
         public string $holidayName,
         public ?int $requestedByUserId = null,
+        public array $audiences = [Holiday::AUDIENCE_ALL],
     ) {
         // Loops over every employee's record for each date.
         $this->onQueue('bulk');
@@ -52,6 +55,9 @@ class RegenerateDtrForHoliday implements ShouldQueue
 
         $records = DtrRecord::whereIn('work_date', $dates)
             ->where('is_locked', false)
+            ->when(! in_array(Holiday::AUDIENCE_ALL, $this->audiences, true), function ($q) {
+                $q->whereIn('user_id', User::whereIn('emp_category', $this->audiences)->select('id'));
+            })
             ->get(['user_id', 'work_date']);
 
         $done = 0;
