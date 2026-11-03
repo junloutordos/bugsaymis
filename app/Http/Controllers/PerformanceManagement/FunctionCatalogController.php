@@ -8,8 +8,9 @@ use App\Models\EmployeeFunctionCatalog;
 use App\Services\EmployeeFunctionAccess;
 use App\Services\FunctionCatalogService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
-/** Non-Teaching function catalogue. HR/Administrator manage entries; HR and Division Chiefs/Unit Heads apply within scope. */
+/** Function catalogue. HR/Administrator manage entries; HR, Division Chiefs, Unit Heads and Academic Unit Heads apply within scope. */
 class FunctionCatalogController extends Controller
 {
     public function __construct(
@@ -73,12 +74,13 @@ class FunctionCatalogController extends Controller
     private function authorizeApply(Request $request, EmployeeFunctionCatalog $catalog): void
     {
         abort_unless($this->access->canUseCatalogue($request->user()), 403);
+        abort_unless($this->access->canApplyCatalogueEntry($request->user(), $catalog), 403);
         abort_unless($catalog->is_active, 422, 'This catalogue entry is retired.');
     }
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'function_type' => 'required|in:core,support',
             'label' => 'required|string|max:255',
             'output_outcome' => 'nullable|string|max:1000',
@@ -90,11 +92,28 @@ class FunctionCatalogController extends Controller
             'division_ids' => 'nullable|array',
             'division_ids.*' => 'exists:divisions,id',
             'emp_categories' => 'nullable|array',
-            'emp_categories.*' => 'in:' . implode(',', EmployeeFunctionCatalog::NON_TEACHING_CATEGORIES),
+            'applies_to' => 'nullable|in:' . implode(',', EmployeeFunctionCatalog::APPLIES_TO),
+            'emp_categories.*' => 'in:' . implode(',', EmployeeFunctionCatalog::categoriesFor(EmployeeFunctionCatalog::APPLIES_BOTH)),
             'plan_ids' => 'nullable|array',
             'plan_ids.*' => 'exists:work_distribution_plans,id',
             'is_active' => 'nullable|boolean',
         ]);
+
+        $appliesTo = $data['applies_to'] ?? EmployeeFunctionCatalog::APPLIES_NON_TEACHING;
+
+        // Teaching staff get their Core functions from Designations and Faculty Loading, so only Support entries can reach them.
+        if ($data['function_type'] === 'core' && $appliesTo !== EmployeeFunctionCatalog::APPLIES_NON_TEACHING) {
+            throw ValidationException::withMessages(['applies_to' => 'Core functions apply to Non-Teaching personnel only. Teaching staff get theirs from Designations and Faculty Loading.']);
+        }
+
+        $stray = array_diff($data['emp_categories'] ?? [], EmployeeFunctionCatalog::categoriesFor($appliesTo));
+        if ($stray) {
+            throw ValidationException::withMessages(['emp_categories' => 'These categories do not match "Applies to": ' . implode(', ', $stray) . '.']);
+        }
+
+        $data['applies_to'] = $appliesTo;
+
+        return $data;
     }
 
     private function attributes(array $data): array
@@ -108,6 +127,7 @@ class FunctionCatalogController extends Controller
             'office_ids' => $data['office_ids'] ?? [],
             'division_ids' => $data['division_ids'] ?? [],
             'emp_categories' => $data['emp_categories'] ?? [],
+            'applies_to' => $data['applies_to'],
         ] + (array_key_exists('is_active', $data) ? ['is_active' => (bool) $data['is_active']] : []);
     }
 }

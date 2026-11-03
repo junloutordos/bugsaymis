@@ -105,7 +105,8 @@ class EmployeeFunctionController extends Controller
 
     /**
      * Shared weight rules. A typed-in weight makes the row `locked`; otherwise it is `auto` (or keeps `by_units`).
-     * Locked weights in one pool may not add up to more than 100.
+     * A request that does not say which mode it wants keeps the row's current mode, so a Fixed weight is never
+     * silently handed back to the automatic split by an edit. Locked weights in one pool may not add up to more than 100.
      *
      * @return array{weight_mode: string, weight_percent: ?float}
      */
@@ -116,13 +117,17 @@ class EmployeeFunctionController extends Controller
             'weight_percent' => 'nullable|numeric|min:0.01|max:100',
         ]);
 
-        $mode = $request->input('weight_mode', 'auto');
+        $modeSent = $request->filled('weight_mode');
+        $mode = $modeSent ? $request->input('weight_mode') : ($existing?->weight_mode ?: 'auto');
         if ($mode === 'by_units' && $existing?->weight_mode !== 'by_units') {
             $mode = 'auto';
         }
 
         if ($mode === 'locked') {
             $weight = $request->input('weight_percent');
+            if (! $modeSent && ($weight === null || $weight === '') && $existing?->weight_percent !== null) {
+                $weight = $existing->weight_percent; // mode inherited from the row, so its weight is too
+            }
             if ($weight === null || $weight === '') {
                 throw \Illuminate\Validation\ValidationException::withMessages(['weight_percent' => 'Enter a weight, or switch to automatic split.']);
             }
@@ -198,6 +203,8 @@ class EmployeeFunctionController extends Controller
                 'output_outcome' => $data['output_outcome'] ?? null,
                 'weight_percent' => $weight['weight_percent'],
                 'weight_mode' => $weight['weight_mode'],
+                // A synced row that is edited here stops being overwritten by the sync (its sync_source_key stays,
+                // so the sync still recognises it and does not create a twin).
                 'source_type' => $planIds ? EmployeeFunction::SOURCE_WDP : (
                     $employeeFunction->source_type === EmployeeFunction::SOURCE_LOAD_ASSIGNMENT
                         ? EmployeeFunction::SOURCE_LOAD_ASSIGNMENT
@@ -318,7 +325,7 @@ class EmployeeFunctionController extends Controller
             ]);
         }
 
-        // Same idea for a row applied from the Non-Teaching catalogue: re-applying the entry
+        // Same idea for a row applied from the Functions catalogue: re-applying the entry
         // must not resurrect a function that was deliberately removed.
         if ($employeeFunction->catalog_id) {
             \App\Models\EmployeeFunctionSyncDismissal::firstOrCreate([

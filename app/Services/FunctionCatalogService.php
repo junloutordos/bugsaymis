@@ -11,10 +11,12 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Applies a Non-Teaching function catalogue entry to the employees its targeting rules match
+ * Applies a function catalogue entry to the employees its targeting rules match
  * (within the caller's scope). Applying copies the entry into ordinary employee_functions rows, so
- * IPCR V2 and the Faculty Loading sync need no changes. Teaching staff (Faculty role or an academic
- * unit) are never targeted — the Designation sync owns them.
+ * IPCR V2 and the Faculty Loading sync need no changes. Core entries are Non-Teaching only (the
+ * Designation sync owns Teaching staff's Core functions); Support entries can also target Teaching
+ * staff via `applies_to`. A row the employee already has with the same type and label (for example
+ * one synced from Faculty Loading) is skipped, never duplicated.
  */
 class FunctionCatalogService
 {
@@ -28,15 +30,16 @@ class FunctionCatalogService
     /** Employees the entry would reach for this caller. */
     public function targets(EmployeeFunctionCatalog $catalog, User $actor): Collection
     {
-        $categories = array_values(array_intersect(
-            $catalog->emp_categories ?: EmployeeFunctionCatalog::NON_TEACHING_CATEGORIES,
-            EmployeeFunctionCatalog::NON_TEACHING_CATEGORIES
-        ));
+        $appliesTo = $catalog->effectiveAppliesTo();
+        $allowed = EmployeeFunctionCatalog::categoriesFor($appliesTo);
+        $categories = array_values(array_intersect($catalog->emp_categories ?: $allowed, $allowed));
 
         return $this->access->scopedQuery($actor)
             ->whereIn('emp_category', $categories)
-            ->whereNull('academic_unit_id')
-            ->whereDoesntHave('roles', fn (Builder $q) => $q->where('name', 'Faculty'))
+            // A Non-Teaching entry never reaches faculty, even one tagged with a non-teaching category by mistake.
+            ->when($appliesTo === EmployeeFunctionCatalog::APPLIES_NON_TEACHING, fn ($q) => $q
+                ->whereNull('academic_unit_id')
+                ->whereDoesntHave('roles', fn (Builder $r) => $r->where('name', 'Faculty')))
             ->when($catalog->positions, fn ($q, $v) => $q->whereIn('position', $v))
             ->when($catalog->office_ids, fn ($q, $v) => $q->whereIn('office_id', $v))
             ->when($catalog->division_ids, fn ($q, $v) => $q->whereIn('division_id', $v))

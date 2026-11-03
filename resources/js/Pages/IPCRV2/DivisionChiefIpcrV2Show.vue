@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from "vue"
 import { Head, router } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppPageHeader from "@/Components/AppPageHeader.vue"
@@ -30,6 +31,7 @@ const props = defineProps({
 })
 
 const { isSubmitting, submit } = useSubmit()
+const summarySection = ref(null)
 const { showPinModal, requestPin, confirmPin, cancelPin } = usePinConfirm()
 
 function approveTargets() {
@@ -51,7 +53,9 @@ async function disapproveTargets() {
 
 async function submitToPMT() {
   if (!(await confirmAction({ title: 'Submit to the PMT?', text: 'This IPCR will be sent to the Performance Management Team for review.', confirmText: 'Submit' }))) return
-  submit((opts) => router.post(route("division-chief-ipcr-v2.submitToPMT", props.ipcr.id), {}, opts))
+  const draft = summarySection.value?.draftComments
+  const payload = props.isMutable && draft !== undefined ? { comments_recommendations: draft } : {}
+  submit((opts) => router.post(route("division-chief-ipcr-v2.submitToPMT", props.ipcr.id), payload, opts))
 }
 
 function saveComments(text) {
@@ -64,6 +68,9 @@ function saveComments(text) {
   <AdminLayout title="IPCR V2 Review">
     <AppPageHeader :title="ipcr.user?.formatted_name" :subtitle="ipcr.period?.label">
       <template #actions>
+        <a :href="route('ipcr-v2-pdf.show', ipcr.id)" target="_blank" rel="noopener">
+          <AppButton variant="secondary">Print PDF</AppButton>
+        </a>
         <span class="text-xs px-2 py-1 rounded-full" :class="ipcrStatusClass(ipcr.status)">{{ ipcr.status }}</span>
       </template>
     </AppPageHeader>
@@ -101,6 +108,7 @@ function saveComments(text) {
     <IpcrV2SubmissionEvidence :evidence="submissionEvidence" />
 
     <IpcrV2SummarySection
+      ref="summarySection"
       :summary="summary"
       :rating-date="ipcr.director_signed_at"
       :comments="ipcr.comments_recommendations"

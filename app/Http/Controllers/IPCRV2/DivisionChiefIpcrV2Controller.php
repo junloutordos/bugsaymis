@@ -192,6 +192,15 @@ class DivisionChiefIpcrV2Controller extends Controller
         $record = IpcrV2Record::findOrFail($id);
         $this->workflow->assertCanEndorse($request->user(), $record);
 
+        // The comments box is a separate "Save Comments" step; the page sends its current text with the submit so a
+        // typed-but-unsaved comment is not lost (and still reaches the printed IPCR). Same rule as updateComments():
+        // only the immediate supervisor / OCD may write it.
+        if ($request->exists('comments_recommendations') && $this->workflow->canManage($request->user(), $record)) {
+            $data = $request->validate(['comments_recommendations' => 'nullable|string|max:2000']);
+            $this->workflow->assertMutable($record);
+            $record->update($data);
+        }
+
         if ($record->status === IpcrV2WorkflowService::STATUS_FOR_RATING) {
             $this->workflow->transition(
                 $record,

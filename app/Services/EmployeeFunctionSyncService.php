@@ -49,6 +49,9 @@ use Illuminate\Support\Facades\DB;
  */
 class EmployeeFunctionSyncService
 {
+    /** @var array<int, true> Hand-edited rows met during this run (see upsertRow()). */
+    private array $editedRowIds = [];
+
     public function __construct(
         private WorkDistributionPlanClassifier $classifier = new WorkDistributionPlanClassifier()
     ) {}
@@ -160,6 +163,10 @@ class EmployeeFunctionSyncService
             return null;
         }
 
+        if ($this->isEdited($row)) {
+            return $row->id;
+        }
+
         $taggedPlanIds = WorkDistributionPlan::where('load_source', 'teaching')->pluck('id');
         $row->workDistributionPlans()->sync(
             $taggedPlanIds->isNotEmpty()
@@ -193,6 +200,10 @@ class EmployeeFunctionSyncService
             return null;
         }
 
+        if ($this->isEdited($row)) {
+            return $row->id;
+        }
+
         $explicitPlanIds = $resolveExplicitPlanIds($group['representative']);
         $row->workDistributionPlans()->sync(
             $explicitPlanIds->isNotEmpty()
@@ -217,6 +228,10 @@ class EmployeeFunctionSyncService
 
         if (! $row) {
             return null;
+        }
+
+        if ($this->isEdited($row)) {
+            return $row->id;
         }
 
         // Resolution order: (1) a plan explicitly tagged on THIS assignment
@@ -265,6 +280,10 @@ class EmployeeFunctionSyncService
             return null;
         }
 
+        if ($this->isEdited($row)) {
+            return $row->id;
+        }
+
         $row->workDistributionPlans()->sync([$plan->id]);
 
         return $row->id;
@@ -291,6 +310,18 @@ class EmployeeFunctionSyncService
         $existing = EmployeeFunction::where($criteria)->first();
 
         if (! $existing) {
+            // A row somebody edited on the Employee Functions page (its source_type changed, its key did not). It is
+            // still this source's row: keep it instead of creating a twin that would take weight from the others.
+            $edited = EmployeeFunction::where('user_id', $user->id)
+                ->where('academic_term_id', $term->id)
+                ->where('sync_source_key', $sourceKey)
+                ->orderBy('id')
+                ->first();
+
+            if ($edited) {
+                return $this->refreshEditedRow($edited, $attributes);
+            }
+
             $isDismissed = \App\Models\EmployeeFunctionSyncDismissal::where('user_id', $user->id)
                 ->where('sync_source_key', $sourceKey)
                 ->exists();
@@ -306,6 +337,27 @@ class EmployeeFunctionSyncService
         }
 
         return EmployeeFunction::updateOrCreate($criteria, $attributes + ['created_by' => $user->id]);
+    }
+
+    /**
+     * An edited row keeps its label, outcome, tags, type and weight mode. Only a by-units share follows the
+     * latest load units, because that is a calculation, not something the user typed.
+     */
+    private function refreshEditedRow(EmployeeFunction $row, array $attributes): EmployeeFunction
+    {
+        $this->editedRowIds[$row->id] = true;
+
+        if ($row->weight_mode === 'by_units' && array_key_exists('weight_percent', $attributes) && $attributes['weight_percent'] !== null) {
+            $row->update(['weight_percent' => $attributes['weight_percent']]);
+        }
+
+        return $row;
+    }
+
+    /** Whether upsertRow() handed back a hand-edited row, whose tags the sync must not overwrite. */
+    private function isEdited(EmployeeFunction $row): bool
+    {
+        return isset($this->editedRowIds[$row->id]);
     }
 
     /**

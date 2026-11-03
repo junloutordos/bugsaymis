@@ -85,6 +85,71 @@ class FunctionCatalogServiceTest extends TestCase
         $this->assertFalse($ids->contains($uncategorised->id));
     }
 
+    public function test_teaching_entry_targets_teaching_categories_and_faculty_but_not_non_teaching(): void
+    {
+        $facultyRole = Role::firstOrCreate(['name' => 'Faculty']);
+        $year = SchoolYear::create(['name' => '2026-2027', 'start_date' => '2026-06-01', 'end_date' => '2027-03-31', 'is_current' => true]);
+        $unit = AcademicUnit::create(['school_year_id' => $year->id, 'code' => 'AU1', 'name' => 'Unit', 'is_active' => true]);
+        $plantilla = User::factory()->create(['emp_category' => 'Plantilla Teaching', 'academic_unit_id' => $unit->id]);
+        $plantilla->roles()->attach($facultyRole->id);
+        $cos = User::factory()->create(['emp_category' => 'COS Teaching']);
+        $nonTeaching = $this->nonTeaching();
+
+        $ids = $this->service->targets($this->entry(['applies_to' => 'teaching']), $this->hr())->pluck('id');
+        $this->assertEqualsCanonicalizing([$plantilla->id, $cos->id], $ids->all());
+
+        $onlyCos = $this->service->targets($this->entry(['applies_to' => 'teaching', 'emp_categories' => ['COS Teaching']]), $this->hr())->pluck('id');
+        $this->assertSame([$cos->id], $onlyCos->all());
+
+        // a Non-Teaching category on a teaching entry is ignored rather than widening the target
+        $stray = $this->service->targets($this->entry(['applies_to' => 'teaching', 'emp_categories' => ['Plantilla Non-Teaching']]), $this->hr());
+        $this->assertFalse($stray->pluck('id')->contains($nonTeaching->id));
+    }
+
+    public function test_both_entry_reaches_teaching_and_non_teaching(): void
+    {
+        $teaching = User::factory()->create(['emp_category' => 'Plantilla Teaching']);
+        $nonTeaching = $this->nonTeaching();
+        $uncategorised = User::factory()->create(['emp_category' => null]);
+
+        $ids = $this->service->targets($this->entry(['applies_to' => 'both']), $this->hr())->pluck('id');
+
+        $this->assertTrue($ids->contains($teaching->id));
+        $this->assertTrue($ids->contains($nonTeaching->id));
+        $this->assertFalse($ids->contains($uncategorised->id));
+    }
+
+    public function test_core_entry_never_reaches_teaching_even_if_marked_teaching(): void
+    {
+        $teaching = User::factory()->create(['emp_category' => 'Plantilla Teaching']);
+        $nonTeaching = $this->nonTeaching();
+        $entry = $this->entry(['function_type' => 'core', 'default_weight_percent' => 30, 'applies_to' => 'both']);
+
+        $ids = $this->service->targets($entry, $this->hr())->pluck('id');
+
+        $this->assertTrue($ids->contains($nonTeaching->id));
+        $this->assertFalse($ids->contains($teaching->id));
+    }
+
+    public function test_teaching_support_apply_skips_a_function_already_synced_from_faculty_loading(): void
+    {
+        $hr = $this->hr();
+        $teacher = User::factory()->create(['emp_category' => 'Plantilla Teaching']);
+        EmployeeFunction::create(['user_id' => $teacher->id, 'function_type' => 'support', 'source_type' => 'load_assignment', 'sync_source_key' => 'committee_assignment:9', 'label' => 'Records upkeep']);
+        $fresh = User::factory()->create(['emp_category' => 'Plantilla Teaching']);
+        $entry = $this->entry(['applies_to' => 'teaching']);
+
+        $result = $this->service->apply($entry, $hr);
+
+        $this->assertSame(1, $result['created']);
+        $this->assertSame(1, $result['skipped']);
+        $this->assertSame(1, EmployeeFunction::where('user_id', $teacher->id)->count());
+        $row = EmployeeFunction::where('user_id', $fresh->id)->firstOrFail();
+        $this->assertSame('support', $row->function_type);
+        $this->assertSame('auto', $row->weight_mode);
+        $this->assertSame($entry->id, $row->catalog_id);
+    }
+
     public function test_faculty_and_academic_unit_employees_are_excluded(): void
     {
         $facultyRole = Role::firstOrCreate(['name' => 'Faculty']);

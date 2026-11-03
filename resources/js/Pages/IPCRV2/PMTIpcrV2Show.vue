@@ -56,6 +56,9 @@ function directorSign() {
   <AdminLayout title="PMT Review">
     <AppPageHeader :title="ipcr.user?.formatted_name" :subtitle="ipcr.period?.label">
       <template #actions>
+        <a :href="route('ipcr-v2-pdf.show', ipcr.id)" target="_blank" rel="noopener">
+          <AppButton variant="secondary">Print PDF</AppButton>
+        </a>
         <span class="text-xs px-2 py-1 rounded-full" :class="ipcrStatusClass(ipcr.status)">{{ ipcr.status }}</span>
         <span v-if="ipcr.final_numeric_rating" class="text-xs text-slate-500 ml-2">
           {{ ipcr.final_numeric_rating }} — {{ ipcrAdjectivalRating(ipcr.final_numeric_rating) }}

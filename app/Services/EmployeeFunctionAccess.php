@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Division;
+use App\Models\EmployeeFunctionCatalog;
 use App\Models\FacultyLoading\AcademicUnit;
 use App\Models\Office;
 use App\Models\User;
@@ -36,12 +37,27 @@ class EmployeeFunctionAccess
         return $this->isUnrestricted($actor) || $this->isHead($actor);
     }
 
-    /** Catalogue is Non-Teaching only, so Academic Unit Heads (Teaching) are excluded. */
+    /** Anyone who can open the page can use the catalogue; Academic Unit Heads only see entries that reach Teaching staff. */
     public function canUseCatalogue(User $actor): bool
     {
-        return $this->isUnrestricted($actor)
-            || $this->divisionIds($actor)->isNotEmpty()
-            || $this->officeIds($actor)->isNotEmpty();
+        return $this->canAccessPage($actor);
+    }
+
+    /** The `applies_to` values this caller may see and apply. */
+    public function catalogueAppliesTo(User $actor): array
+    {
+        if ($this->isUnrestricted($actor) || $this->divisionIds($actor)->isNotEmpty() || $this->officeIds($actor)->isNotEmpty()) {
+            return EmployeeFunctionCatalog::APPLIES_TO;
+        }
+
+        return $this->unitIds($actor)->isNotEmpty()
+            ? [EmployeeFunctionCatalog::APPLIES_TEACHING, EmployeeFunctionCatalog::APPLIES_BOTH]
+            : [];
+    }
+
+    public function canApplyCatalogueEntry(User $actor, EmployeeFunctionCatalog $entry): bool
+    {
+        return in_array($entry->effectiveAppliesTo(), $this->catalogueAppliesTo($actor), true);
     }
 
     /** Employee ids the caller may reach; null means unrestricted. */

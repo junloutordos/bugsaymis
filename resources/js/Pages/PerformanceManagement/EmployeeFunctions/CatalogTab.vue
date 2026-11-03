@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import AppButton from '@/Components/AppButton.vue'
@@ -21,7 +21,17 @@ const props = defineProps({
   positionOptions: { type: Array, default: () => [] },
 })
 
-const NON_TEACHING = ['Plantilla Non-Teaching', 'COS Non Teaching']
+const CATEGORIES = {
+  non_teaching: ['Plantilla Non-Teaching', 'COS Non Teaching'],
+  teaching: ['Plantilla Teaching', 'COS Teaching'],
+  both: ['Plantilla Teaching', 'Plantilla Non-Teaching', 'COS Teaching', 'COS Non Teaching'],
+}
+const APPLIES_LABEL = { non_teaching: 'All Non-Teaching', teaching: 'All Teaching', both: 'All employees' }
+const APPLIES_OPTIONS = [
+  { value: 'non_teaching', label: 'Non-Teaching' },
+  { value: 'teaching', label: 'Teaching' },
+  { value: 'both', label: 'Teaching and Non-Teaching' },
+]
 const { isSubmitting, submit } = useSubmit()
 const formErrors = computed(() => usePage().props.errors ?? {})
 
@@ -42,7 +52,7 @@ const planSearch = ref('')
 
 const emptyForm = () => ({
   function_type: 'support', label: '', output_outcome: '', default_weight_percent: null,
-  positions: [], office_ids: [], division_ids: [], emp_categories: [], plan_ids: [],
+  positions: [], office_ids: [], division_ids: [], emp_categories: [], applies_to: 'non_teaching', plan_ids: [],
 })
 
 function openAdd() {
@@ -59,11 +69,24 @@ function openEdit(c) {
     default_weight_percent: c.default_weight_percent,
     positions: [...(c.positions ?? [])], office_ids: [...(c.office_ids ?? [])],
     division_ids: [...(c.division_ids ?? [])], emp_categories: [...(c.emp_categories ?? [])],
+    applies_to: c.applies_to ?? 'non_teaching',
     plan_ids: (c.plans ?? []).map(p => p.id),
   }
   planSearch.value = ''
   showForm.value = true
 }
+
+// Core functions are Non-Teaching only (Teaching staff get theirs from Designations and Faculty Loading).
+const appliesOptions = computed(() => form.value.function_type === 'core' ? APPLIES_OPTIONS.slice(0, 1) : APPLIES_OPTIONS)
+const categoryOptions = computed(() => CATEGORIES[form.value.applies_to] ?? CATEGORIES.non_teaching)
+
+watch(() => form.value.function_type, (type) => {
+  if (type === 'core') form.value.applies_to = 'non_teaching'
+})
+watch(() => form.value.applies_to, (appliesTo) => {
+  const allowed = CATEGORIES[appliesTo] ?? CATEGORIES.non_teaching
+  form.value.emp_categories = (form.value.emp_categories ?? []).filter(c => allowed.includes(c))
+})
 
 function toggle(key, value) {
   const arr = form.value[key]
@@ -132,7 +155,7 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
 <template>
   <div>
     <div class="flex items-center justify-between mb-4">
-      <p class="text-sm text-slate-500">Standard functions for Non-Teaching personnel. Teaching staff get theirs from Designations.</p>
+      <p class="text-sm text-slate-500">Standard functions to give employees in bulk. Core functions are for Non-Teaching personnel; Support functions can also apply to Teaching personnel. Teaching staff get their Core functions from Designations and Faculty Loading.</p>
       <AppButton v-if="canManage" @click="openAdd"><PlusIcon class="w-4 h-4 mr-1" /> Add entry</AppButton>
     </div>
 
@@ -158,7 +181,7 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
             <td :class="TD">
               <div class="flex flex-wrap gap-1">
                 <AppBadge v-for="t in targeting(c)" :key="t">{{ t }}</AppBadge>
-                <span v-if="!targeting(c).length" class="text-xs text-slate-400">All Non-Teaching</span>
+                <span v-if="!targeting(c).length" class="text-xs text-slate-400">{{ APPLIES_LABEL[c.applies_to] ?? APPLIES_LABEL.non_teaching }}</span>
               </div>
             </td>
             <td :class="TD_END">
@@ -219,11 +242,22 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
         <AppInput v-if="form.function_type === 'core'" v-model="form.default_weight_percent" type="number" label="Default weight %" :error="formErrors.default_weight_percent" />
 
         <div class="space-y-3 rounded-lg border border-slate-200 p-3">
-          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Applies to (leave empty for all Non-Teaching)</p>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Applies to (leave the lists empty to reach everyone in the group)</p>
+          <div>
+            <label class="app-label">Personnel</label>
+            <div class="flex flex-wrap gap-3 text-sm">
+              <label v-for="o in appliesOptions" :key="o.value" class="flex items-center gap-1.5 cursor-pointer">
+                <input v-model="form.applies_to" type="radio" :value="o.value" /> {{ o.label }}
+              </label>
+            </div>
+            <p v-if="form.function_type === 'core'" class="mt-1 text-xs text-slate-500">Core functions apply to Non-Teaching personnel only. Choose Support to include Teaching personnel.</p>
+            <p v-else-if="form.applies_to !== 'non_teaching'" class="mt-1 text-xs text-slate-500">Employees who already have a function with the same label, such as one from Faculty Loading, are skipped.</p>
+            <p v-if="formErrors.applies_to" class="mt-1 text-xs text-red-600">{{ formErrors.applies_to }}</p>
+          </div>
           <div>
             <label class="app-label">Category</label>
             <div class="flex flex-wrap gap-3 text-sm">
-              <label v-for="c in NON_TEACHING" :key="c" class="flex items-center gap-1.5 cursor-pointer">
+              <label v-for="c in categoryOptions" :key="c" class="flex items-center gap-1.5 cursor-pointer">
                 <input type="checkbox" :checked="form.emp_categories.includes(c)" @change="toggle('emp_categories', c)" /> {{ c }}
               </label>
             </div>

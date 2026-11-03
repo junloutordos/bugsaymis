@@ -219,6 +219,59 @@ class EmployeeFunctionControllerTest extends TestCase
         $this->assertSame([$planB->id], $function->workDistributionPlans()->pluck('work_distribution_plans.id')->all());
     }
 
+    public function test_update_keeps_a_fixed_weight_when_the_request_does_not_name_a_mode(): void
+    {
+        $manager = $this->manager();
+        $employee = User::factory()->create();
+        $fixed = EmployeeFunction::create([
+            'user_id' => $employee->id, 'function_type' => 'core', 'source_type' => 'manual', 'label' => 'Fixed one',
+            'weight_percent' => 30, 'weight_mode' => 'locked',
+        ]);
+        EmployeeFunction::create(['user_id' => $employee->id, 'function_type' => 'core', 'source_type' => 'manual', 'label' => 'Other', 'weight_mode' => 'auto']);
+
+        $this->actingAs($manager)->put(route('employee-functions.update', [$employee, $fixed]), ['label' => 'Renamed'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $fixed->refresh();
+        $this->assertSame('Renamed', $fixed->label);
+        $this->assertSame('locked', $fixed->weight_mode);
+        $this->assertEquals(30, $fixed->weight_percent);
+    }
+
+    public function test_update_keeps_a_fixed_weight_when_the_form_sends_it_back(): void
+    {
+        $manager = $this->manager();
+        $employee = User::factory()->create();
+        $fixed = EmployeeFunction::create([
+            'user_id' => $employee->id, 'function_type' => 'core', 'source_type' => 'manual', 'label' => 'Fixed one',
+            'weight_percent' => 30, 'weight_mode' => 'locked',
+        ]);
+        $other = EmployeeFunction::create(['user_id' => $employee->id, 'function_type' => 'core', 'source_type' => 'manual', 'label' => 'Other', 'weight_mode' => 'auto']);
+
+        $this->actingAs($manager)->put(route('employee-functions.update', [$employee, $fixed]), [
+            'label' => 'Renamed', 'weight_mode' => 'locked', 'weight_percent' => '30.00',
+        ])->assertRedirect();
+
+        $this->assertSame('locked', $fixed->fresh()->weight_mode);
+        $this->assertEquals(30, $fixed->fresh()->weight_percent);
+        $this->assertEquals(70, $other->fresh()->weight_percent);
+    }
+
+    public function test_choosing_automatic_split_on_purpose_still_releases_a_fixed_weight(): void
+    {
+        $manager = $this->manager();
+        $employee = User::factory()->create();
+        $fixed = EmployeeFunction::create([
+            'user_id' => $employee->id, 'function_type' => 'core', 'source_type' => 'manual', 'label' => 'Fixed one',
+            'weight_percent' => 30, 'weight_mode' => 'locked',
+        ]);
+
+        $this->actingAs($manager)->put(route('employee-functions.update', [$employee, $fixed]), ['label' => 'Fixed one', 'weight_mode' => 'auto'])
+            ->assertRedirect();
+
+        $this->assertSame('auto', $fixed->fresh()->weight_mode);
+    }
+
     public function test_update_can_clear_wdp_tags_back_to_manual(): void
     {
         $manager = $this->manager();
