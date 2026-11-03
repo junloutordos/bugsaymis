@@ -198,6 +198,62 @@ class EmployeeFunctionSyncServiceTest extends TestCase
         $this->assertSame(0.0, (float) $teachingRow->weight_percent);
     }
 
+    private function twoSubjectTeacher(): array
+    {
+        $term = $this->currentTerm();
+        $teacher = User::factory()->create();
+        $facultyLoad = $this->facultyLoad($teacher, $term);
+        foreach ([['MATH1', 'Math 1', 4], ['CHEM2', 'Chemistry 2', 2]] as [$code, $name, $units]) {
+            LoadAssignment::create([
+                'faculty_load_id' => $facultyLoad->id, 'user_id' => $teacher->id,
+                'school_year_id' => $term->school_year_id, 'academic_term_id' => $term->id,
+                'assignment_type' => 'teaching', 'subject_id' => $this->subject($term, $code, $name, $units)->id, 'load_units' => $units,
+            ]);
+        }
+        (new EmployeeFunctionSyncService())->syncFromFacultyLoading($teacher);
+
+        return [$teacher, $term];
+    }
+
+    public function test_re_sync_keeps_a_fixed_weight_on_a_row_that_was_edited_and_creates_no_twin(): void
+    {
+        [$teacher] = $this->twoSubjectTeacher();
+        $math = EmployeeFunction::where('user_id', $teacher->id)->where('label', 'Math 1')->firstOrFail();
+        $mathPlanIds = $math->workDistributionPlans()->pluck('work_distribution_plans.id')->all();
+
+        // what EmployeeFunctionController::update() leaves behind after an edit that sets Fixed 30%
+        $math->update(['label' => 'Math 1 (edited)', 'source_type' => 'wdp', 'weight_mode' => 'locked', 'weight_percent' => 30]);
+
+        (new EmployeeFunctionSyncService())->syncFromFacultyLoading($teacher);
+
+        $rows = EmployeeFunction::where('user_id', $teacher->id)->core()->orderBy('id')->get();
+        $this->assertCount(2, $rows, 'the sync must not create a second Math row');
+        $math->refresh();
+        $this->assertSame('Math 1 (edited)', $math->label);
+        $this->assertSame('locked', $math->weight_mode);
+        $this->assertEquals(30, $math->weight_percent);
+        $this->assertSame($mathPlanIds, $math->workDistributionPlans()->pluck('work_distribution_plans.id')->all());
+        $this->assertEquals(70, $rows->firstWhere('label', 'Chemistry 2')->weight_percent);
+        $this->assertEquals(100, (float) $rows->sum('weight_percent'));
+    }
+
+    public function test_re_sync_keeps_an_edited_rows_label_but_follows_load_units_for_a_by_units_weight(): void
+    {
+        [$teacher, $term] = $this->twoSubjectTeacher();
+        $math = EmployeeFunction::where('user_id', $teacher->id)->where('label', 'Math 1')->firstOrFail();
+        $math->update(['label' => 'Math 1 (edited)', 'source_type' => 'wdp']); // edited, still by_units
+
+        LoadAssignment::where('user_id', $teacher->id)->whereHas('subject', fn ($q) => $q->where('code', 'CHEM2'))->update(['load_units' => 4]);
+        (new EmployeeFunctionSyncService())->syncFromFacultyLoading($teacher);
+
+        $rows = EmployeeFunction::where('user_id', $teacher->id)->core()->get();
+        $this->assertCount(2, $rows);
+        $this->assertSame('Math 1 (edited)', $math->fresh()->label);
+        $this->assertSame('by_units', $math->fresh()->weight_mode);
+        $this->assertEquals(50, $math->fresh()->weight_percent);
+        $this->assertEquals(50, $rows->firstWhere('label', 'Chemistry 2')->weight_percent);
+    }
+
     public function test_re_sync_detaches_a_row_no_longer_backed_by_a_current_load_assignment(): void
     {
         $term = $this->currentTerm();

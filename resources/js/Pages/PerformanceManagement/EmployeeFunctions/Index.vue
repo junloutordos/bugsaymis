@@ -79,7 +79,7 @@ const inputClass = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-s
               @click="tab = 'employees'">Employees</button>
       <button type="button" data-help="pmef-catalogue-tab" class="px-4 py-2 text-sm font-medium -mb-px border-b-2"
               :class="tab === 'catalogue' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-500 hover:text-slate-700'"
-              @click="tab = 'catalogue'">Non-Teaching catalogue</button>
+              @click="tab = 'catalogue'">Functions catalogue</button>
     </div>
 
     <AppCard v-if="tab === 'catalogue' && canUseCatalogue">

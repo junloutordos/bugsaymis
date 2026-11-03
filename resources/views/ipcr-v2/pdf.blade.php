@@ -238,10 +238,8 @@
         </tbody>
     </table>
 
-    @if(!empty($ipcr->comments_recommendations))
     <p style="margin-top: 10px;"><strong>Comments and Recommendations for Development Purposes</strong></p>
-    <p style="font-size: 9px;">{{ $ipcr->comments_recommendations }}</p>
-    @endif
+    <p style="font-size: 9px;">{!! filled($ipcr->comments_recommendations) ? nl2br(e($ipcr->comments_recommendations)) : '&mdash;' !!}</p>
 
     <table style="margin-top: 14px;">
         <tr>

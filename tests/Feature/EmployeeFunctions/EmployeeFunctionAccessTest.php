@@ -156,6 +156,30 @@ class EmployeeFunctionAccessTest extends TestCase
         $this->assertFalse($this->access->canManage($user, $other));
     }
 
+    public function test_catalogue_entries_by_head_type(): void
+    {
+        $chief = User::factory()->create();
+        $this->division($chief);
+        $head = User::factory()->create();
+        $this->academicUnit($head);
+        $plain = User::factory()->create();
+
+        $this->assertSame(['non_teaching', 'teaching', 'both'], $this->access->catalogueAppliesTo($chief));
+        $this->assertSame(['teaching', 'both'], $this->access->catalogueAppliesTo($head));
+        $this->assertSame([], $this->access->catalogueAppliesTo($plain));
+        $this->assertTrue($this->access->canUseCatalogue($head));
+        $this->assertFalse($this->access->canUseCatalogue($plain));
+
+        $teachingSupport = new \App\Models\EmployeeFunctionCatalog(['function_type' => 'support', 'applies_to' => 'teaching']);
+        $nonTeaching = new \App\Models\EmployeeFunctionCatalog(['function_type' => 'support', 'applies_to' => 'non_teaching']);
+        $coreMarkedTeaching = new \App\Models\EmployeeFunctionCatalog(['function_type' => 'core', 'applies_to' => 'both']);
+
+        $this->assertTrue($this->access->canApplyCatalogueEntry($head, $teachingSupport));
+        $this->assertFalse($this->access->canApplyCatalogueEntry($head, $nonTeaching));
+        $this->assertFalse($this->access->canApplyCatalogueEntry($head, $coreMarkedTeaching));
+        $this->assertTrue($this->access->canApplyCatalogueEntry($chief, $nonTeaching));
+    }
+
     public function test_inactive_employees_are_excluded_from_scope(): void
     {
         $chief = User::factory()->create();

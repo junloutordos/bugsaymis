@@ -110,6 +110,32 @@ class DivisionChiefIpcrV2ControllerTest extends TestCase
         $this->assertSame(['rated', 'submitted'], $actionTypes);
     }
 
+    public function test_submit_to_pmt_saves_a_comment_that_was_typed_but_not_saved(): void
+    {
+        $role = Role::create(['name' => 'DivisionChief']);
+        $ids = collect(['ipcr.v2.view', 'ipcr.v2.approve', 'ipcr.v2.monitor'])
+            ->map(fn ($name) => Permission::firstOrCreate(['name' => $name], ['module' => 'IPCR V2', 'description' => 'x'])->id);
+        $role->permissions()->attach($ids);
+
+        $chief = User::factory()->create();
+        $chief->roles()->attach($role->id);
+        $division = Division::create(['division_name' => 'CID', 'acronym' => 'CID', 'division_chief_id' => $chief->id]);
+        $employee = User::factory()->create(['division_id' => $division->id]);
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open']);
+        $record = IpcrV2Record::create([
+            'user_id' => $employee->id, 'rating_period_id' => $period->id,
+            'status' => IpcrV2WorkflowService::STATUS_FOR_RATING,
+        ]);
+
+        $this->actingAs($chief)->post(route('division-chief-ipcr-v2.submitToPMT', $record->id), [
+            'comments_recommendations' => "Attend the data privacy seminar.\nMentor a new hire.",
+        ])->assertRedirect();
+
+        $record->refresh();
+        $this->assertSame('Submitted to PMT', $record->status);
+        $this->assertSame("Attend the data privacy seminar.\nMentor a new hire.", $record->comments_recommendations);
+    }
+
     public function test_update_comments_saves_while_mutable(): void
     {
         $role = Role::create(['name' => 'DivisionChief']);

@@ -81,6 +81,33 @@ class IpcrV2PdfTest extends TestCase
         $this->assertStringContainsString('Final Rating by', $html);
     }
 
+    public function test_html_prints_the_comments_and_recommendations_section_with_line_breaks(): void
+    {
+        $employee = User::factory()->create();
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open']);
+        $record = IpcrV2Record::create([
+            'user_id' => $employee->id, 'rating_period_id' => $period->id,
+            'comments_recommendations' => "Attend the <b>data privacy</b> seminar.\nMentor a new hire.",
+        ]);
+
+        $html = (new IpcrV2PdfService())->renderHtml($record->fresh(['coreItems', 'supportItems', 'user', 'period']));
+
+        $this->assertStringContainsString('Comments and Recommendations for Development Purposes', $html);
+        $this->assertStringContainsString("Attend the &lt;b&gt;data privacy&lt;/b&gt; seminar.<br />\nMentor a new hire.", $html);
+    }
+
+    public function test_html_still_prints_the_comments_heading_when_no_comment_was_written(): void
+    {
+        $employee = User::factory()->create();
+        $period = IPCRRatingPeriod::create(['label' => 'x', 'year' => 2026, 'semester' => 1, 'status' => 'open']);
+        $record = IpcrV2Record::create(['user_id' => $employee->id, 'rating_period_id' => $period->id]);
+
+        $html = (new IpcrV2PdfService())->renderHtml($record->fresh(['coreItems', 'supportItems', 'user', 'period']));
+
+        $this->assertStringContainsString('Comments and Recommendations for Development Purposes', $html);
+        $this->assertStringContainsString('&mdash;', $html);
+    }
+
     public function test_signature_block_shows_employee_supervisor_and_ocd_names_with_legend_last(): void
     {
         $employee = User::factory()->create(['name' => 'Junlou Tordos', 'position' => 'MIS Head']);

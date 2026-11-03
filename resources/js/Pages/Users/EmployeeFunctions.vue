@@ -14,7 +14,7 @@ import { ArrowPathIcon, PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons
 import { computed, ref, watch } from "vue"
 import { useSubmit } from "@/Composables/useSubmit"
 import { TH, TD, TR, TD_END } from "@/Composables/useTableClasses.js"
-import { confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
 import WeightPoolCard from '@/Components/EmployeeFunctions/WeightPoolCard.vue'
 import WeightPreviewPanel from '@/Components/EmployeeFunctions/WeightPreviewPanel.vue'
@@ -40,7 +40,14 @@ const supportFunctions = computed(() => props.functions.filter(f => f.function_t
 const coreRows = computed(() => coreFunctions.value.filter(f => f.in_pool !== false))
 const supportRows = computed(() => supportFunctions.value.filter(f => f.in_pool !== false))
 
-function resetWeight(fn) {
+async function resetWeight(fn) {
+  const kept = fn.weight_percent === null || fn.weight_percent === undefined ? '' : ` (${Number(fn.weight_percent).toFixed(2)}%)`
+  const ok = await confirmAction({
+    title: 'Release the fixed weight?',
+    text: `"${fn.label ?? 'This function'}" will go back to the automatic split and its fixed weight${kept} will be lost.`,
+    confirmText: 'Release',
+  })
+  if (!ok) return
   submit((opts) => router.post(route(`${props.routePrefix}.reset-weight`, [props.employee.id, fn.id]), {}, opts), { resetOnSuccess: true })
 }
 
@@ -198,8 +205,16 @@ watch(
 
 function pickWeightMode(mode) {
   form.value.weight_mode = mode
-  if (mode !== "locked") form.value.weight_percent = null
+  if (mode !== "locked") {
+    form.value.weight_percent = null
+  } else if ((form.value.weight_percent === null || form.value.weight_percent === "") && editingFunction.value?.weight_percent != null) {
+    // Switching to Fixed starts from the weight the row has now, so it does not have to be retyped.
+    form.value.weight_percent = Number(editingFunction.value.weight_percent)
+  }
 }
+
+// Shown when a Fixed row is being switched to the automatic split in the edit form.
+const releasingFixed = computed(() => editingFunction.value?.weight_mode === "locked" && form.value.weight_mode !== "locked")
 
 function saveForm() {
   if (weightBlocked.value) return
@@ -352,6 +367,9 @@ function saveForm() {
               <template v-if="form.weight_mode === 'locked'">This weight stays as typed. The other functions share what is left.</template>
               <template v-else-if="form.weight_mode === 'by_units'">Follows the share of load units from Faculty Loading.</template>
               <template v-else>Shares the {{ poolName }} pool equally with the other automatic functions.</template>
+            </p>
+            <p v-if="releasingFixed" class="mt-1 text-xs font-medium text-amber-700">
+              This function is Fixed at {{ Number(editingFunction.weight_percent).toFixed(2) }}%. Saving with Automatic split releases that weight.
             </p>
           </div>
           <AppInput

@@ -23,6 +23,9 @@ const emit = defineEmits(["save-comments"])
 const draftComments = ref(props.comments ?? "")
 watch(() => props.comments, (v) => { draftComments.value = v ?? "" })
 
+// The page reads the current text so "Submit to PMT" can send a comment that was typed but not yet saved.
+defineExpose({ draftComments })
+
 function fmtDate(v) {
   return v ? new Date(v).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }) : "—"
 }

@@ -77,7 +77,9 @@ class EmployeeFunctionOverviewController extends Controller
             'canManageCatalogue' => $actor->hasPermission('pm.function_catalog.manage'),
             'canUseCatalogue' => $this->access->canUseCatalogue($actor),
             'catalogue' => $this->access->canUseCatalogue($actor)
-                ? EmployeeFunctionCatalog::with('plans:work_distribution_plans.id,success_indicator')->orderByDesc('is_active')->orderBy('label')->get()
+                ? EmployeeFunctionCatalog::with('plans:work_distribution_plans.id,success_indicator')
+                    ->whereIn('applies_to', $this->access->catalogueAppliesTo($actor))
+                    ->orderByDesc('is_active')->orderBy('label')->get()
                 : [],
             'planOptions' => $actor->hasPermission('pm.function_catalog.manage')
                 ? \App\Models\WorkDistributionPlan::select('id', 'success_indicator')->orderBy('success_indicator')->get()
