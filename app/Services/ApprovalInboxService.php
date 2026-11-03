@@ -569,7 +569,8 @@ class ApprovalInboxService
             $items = $query->oldest('cancellation_requested_at')->get()
                 ->map(fn ($r) => $this->normaliseLeaveCancellation(
                     $r,
-                    $isSuperAdmin || in_array($r->user?->division_id, $chiefDivisionIds, true),
+                    $isSuperAdmin || in_array($r->user?->division_id, $chiefDivisionIds, true)
+                        || ($forceLeave && $r->user?->hasRole('OCD')),
                 ))->values()->all();
             $this->addTab($tabs, 'leave_cancellations', 'Leave Cancellations', $items);
         }

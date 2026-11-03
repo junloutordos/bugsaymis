@@ -183,7 +183,40 @@ class LeaveApplicationController extends Controller
             LeaveApplication::class . $leaveApplication->id . 'submission'
         );
 
+        // Head of Agency (OCD): HR still certifies her leave credits first, and the
+        // leave is approved automatically on that certification. Tell HR it is waiting.
+        if ($this->approvals->isHeadOfAgency($user)) {
+            $this->notifyHrOfHeadOfAgencyFiling($leaveApplication);
+
+            return redirect()->route('hr.leave.index')
+                ->with('success', 'Leave application filed. It will be approved automatically once HR certifies your leave credits.');
+        }
+
         return redirect()->route('hr.leave.index')->with('success', 'Leave application filed.');
+    }
+
+    /** Bell-notify HR (holders of hr.leave.cancel.force, the same HR audience cancellation requests use). */
+    private function notifyHrOfHeadOfAgencyFiling(LeaveApplication $leaveApplication): void
+    {
+        try {
+            $hr = \App\Models\User::query()
+                ->where('status', '<>', 'inactive')
+                ->where('id', '<>', $leaveApplication->user_id)
+                ->whereHas('roles.permissions', fn ($q) => $q->where('name', 'hr.leave.cancel.force'))
+                ->get();
+
+            foreach ($hr as $officer) {
+                NotificationService::notifyUser(
+                    $officer,
+                    'Leave Application',
+                    (string) $leaveApplication->control_no,
+                    'For HR certification (Head of Agency, approved automatically after certification)',
+                    route('approvals.inbox'),
+                );
+            }
+        } catch (\Throwable $e) {
+            logger()->error('Failed to notify HR of Head of Agency leave filing', ['error' => $e->getMessage(), 'id' => $leaveApplication->id]);
+        }
     }
 
     public function show(LeaveApplication $leaveApplication)
@@ -210,6 +243,7 @@ class LeaveApplicationController extends Controller
             'signatureUri' => $this->sigService->getSignatureDataUri($authUser),
             'requiresAuh'  => $requiresAuh,
             'isForceCanceller'       => $authUser->hasPermission('hr.leave.cancel.force'),
+            'isHeadOfAgency'         => $this->approvals->isHeadOfAgency($leaveApplication->user),
             'canDecideCancellation'  => $this->canDecideCancellationFor($leaveApplication, $authUser),
             // Which signing stages this application has already committed to
             // (action recorded, status advanced) but have no matching
@@ -343,6 +377,13 @@ class LeaveApplicationController extends Controller
             approver:    $approver,
         );
 
+        // HR's certification of the Head of Agency's leave also finalised it;
+        // record the Campus Director signature for the auto-approval.
+        $autoApproved = $data['stage'] === 'hr_officer' && $leaveApplication->is_auto_approved;
+        if ($autoApproved) {
+            $this->approvals->signHeadOfAgencyApproval($leaveApplication);
+        }
+
         if ($isSigningAction) {
             $signed = $this->performSign($request, LeaveApplication::class, $leaveApplication->id,
                 $data['stage'],
@@ -365,7 +406,9 @@ class LeaveApplicationController extends Controller
             }
         }
 
-        return back()->with('success', 'Action recorded.');
+        return back()->with('success', $autoApproved
+            ? 'Leave credits certified. The Head of Agency\'s leave is now automatically approved.'
+            : 'Action recorded.');
     }
 
     /**
@@ -474,7 +517,9 @@ class LeaveApplicationController extends Controller
 
         $this->notifyCancellationApproverOfRequest($leaveApplication->fresh());
 
-        return back()->with('success', 'Cancellation requested — awaiting Division Chief approval.');
+        return back()->with('success', $this->approvals->isHeadOfAgency($leaveApplication->user)
+            ? 'Cancellation requested — awaiting HR approval.'
+            : 'Cancellation requested — awaiting Division Chief approval.');
     }
 
     public function withdrawCancellation(LeaveApplication $leaveApplication)
@@ -533,6 +578,12 @@ class LeaveApplicationController extends Controller
         if ($user->isSuperAdmin()) {
             return true;
         }
+        // The Head of Agency has no Division Chief above her: HR decides her cancellations.
+        if ($this->approvals->isHeadOfAgency($leaveApplication->user)
+            && $user->hasPermission('hr.leave.cancel.force')) {
+            return true;
+        }
+
         $divisionIds = Division::where('division_chief_id', $user->id)->pluck('id');
         return $divisionIds->contains($leaveApplication->user?->division_id);
     }

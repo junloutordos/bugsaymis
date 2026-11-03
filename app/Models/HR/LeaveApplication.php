@@ -80,6 +80,22 @@ class LeaveApplication extends Model
         'cancellation_decided_at'   => 'datetime',
     ];
 
+    protected $appends = ['is_auto_approved'];
+
+    /**
+     * True when the applicant is recorded as their own final approver. Nobody can
+     * approve their own leave (LeaveApplicationController::approve() blocks it), so
+     * this only happens for the Head of Agency's automatic approval.
+     */
+    public function getIsAutoApprovedAttribute(): bool
+    {
+        $approvedBy = $this->attributes['approved_by'] ?? null;
+
+        return $approvedBy !== null
+            && (int) $approvedBy === (int) ($this->attributes['user_id'] ?? 0)
+            && ($this->attributes['status'] ?? null) !== 'rejected';
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
