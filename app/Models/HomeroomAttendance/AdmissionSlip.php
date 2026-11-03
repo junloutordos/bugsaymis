@@ -5,6 +5,7 @@ namespace App\Models\HomeroomAttendance;
 use App\Models\FacultyLoading\Section;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,9 +35,16 @@ class AdmissionSlip extends Model
         'notified_user_ids',
         'signers',
         'signer_ids',
+        'corrected_at',
+        'corrected_by',
+        'voided_at',
+        'voided_by',
+        'void_reason',
     ];
 
     protected $casts = [
+        'corrected_at'          => 'datetime',
+        'voided_at'             => 'datetime',
         'student_id'            => 'integer',
         'section_id'            => 'integer',
         'infraction_date'       => 'date:Y-m-d',
@@ -175,6 +183,25 @@ class AdmissionSlip extends Model
     public function getAttachmentTypeLabelAttribute(): ?string
     {
         return $this->attachment_type ? (self::ATTACHMENT_TYPE_LABELS[$this->attachment_type] ?? null) : null;
+    }
+
+    /**
+     * A voided slip is gone everywhere (lists, signing queues, printing, the adviser's view): its attendance rows
+     * went back to Pending. Use withoutGlobalScope('notVoided') to reach one.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('notVoided', fn (Builder $q) => $q->whereNull($q->getModel()->getTable().'.voided_at'));
+    }
+
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(AdmissionSlipCorrection::class, 'slip_id');
+    }
+
+    public function correctedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'corrected_by');
     }
 
     public function student(): BelongsTo

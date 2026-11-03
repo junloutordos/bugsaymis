@@ -5,7 +5,9 @@ namespace App\Services\HomeroomAttendance;
 use App\Models\ClassRecord\ClassRecordAttendanceRecord;
 use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
+use App\Models\DigitalSignature;
 use App\Models\HomeroomAttendance\AdmissionSlipClosure;
+use App\Models\HomeroomAttendance\AdmissionSlipCorrection;
 use App\Models\HomeroomAttendance\AdmissionSlipRequest;
 use App\Models\HomeroomAttendance\AdmissionSlip;
 use App\Models\HomeroomAttendance\AttendanceCutExemption;
@@ -753,6 +755,173 @@ class AdmissionSlipService
                 'decision_note' => $note,
                 'admission_slip_ids' => $slipIds,
             ]);
+        }
+    }
+
+    /**
+     * Fields whose change alters what the signers attested to (the determination, its reason, the count and the
+     * inclusive dates). Changing any of them invalidates every signature so each signer signs the corrected slip.
+     */
+    public const MATERIAL_FIELDS = [
+        'excused_status', 'unexcused_reason', 'unexcused_reason_other',
+        'offense_count', 'inclusive_start_date', 'inclusive_end_date',
+    ];
+
+    /** @return array<int, class-string> the attendance models an issued slip stamps */
+    private function stampedModels(): array
+    {
+        return [AttendanceRecord::class, FlagAttendanceRecord::class, ClassRecordAttendanceRecord::class];
+    }
+
+    /**
+     * Registrar correction of an ISSUED slip. The student, section, date and type stay fixed (they tie the slip to
+     * its attendance rows; use void() to redo those). A change of determination is carried onto the stamped
+     * attendance rows so reports stay right. A material change (see MATERIAL_FIELDS) deletes all signatures; the
+     * signers stay on the slip, so it returns to each signer's "For Signatures" queue.
+     *
+     * @param array{excused_status:string, unexcused_reason?:?string, unexcused_reason_other?:?string, reason?:?string, offense_count?:?int, inclusive_start_date?:?string, inclusive_end_date?:?string, attachment_type?:?string, supporting_document_path?:?string} $data
+     *        supporting_document_path: omit to keep the document, null to remove it, a key to replace it
+     * @return array{slip:AdmissionSlip, changes:array<string, array{from:mixed,to:mixed}>, material:bool, rows_updated:int}
+     */
+    public function correct(AdmissionSlip $slip, array $data, int $byUserId, string $reason): array
+    {
+        $result = DB::transaction(function () use ($slip, $data, $byUserId, $reason) {
+            $locked = AdmissionSlip::lockForUpdate()->findOrFail($slip->id);
+
+            $blank = fn ($v) => (is_string($v) && trim($v) === '') ? null : $v;
+            $start = fn (AdmissionSlip $s) => ($s->inclusive_start_date ?? $s->infraction_date)?->toDateString();
+            $end = fn (AdmissionSlip $s) => ($s->inclusive_end_date ?? $s->inclusive_start_date ?? $s->infraction_date)?->toDateString();
+
+            $excused = $data['excused_status'];
+            $others = $excused === 'unexcused' && ($data['unexcused_reason'] ?? null) === 'others';
+
+            $new = [
+                'excused_status' => $excused,
+                'unexcused_reason' => $excused === 'unexcused' ? $blank($data['unexcused_reason'] ?? null) : null,
+                'unexcused_reason_other' => $others ? $blank($data['unexcused_reason_other'] ?? null) : null,
+                'reason' => $blank($data['reason'] ?? null),
+                'offense_count' => isset($data['offense_count']) ? (int) $data['offense_count'] : $locked->offense_count,
+                'inclusive_start_date' => $blank($data['inclusive_start_date'] ?? null) ?? $start($locked),
+                'inclusive_end_date' => $blank($data['inclusive_end_date'] ?? null) ?? $end($locked),
+                'attachment_type' => $blank($data['attachment_type'] ?? null),
+            ];
+            if (array_key_exists('supporting_document_path', $data)) {
+                $new['supporting_document_path'] = $data['supporting_document_path'];
+            }
+
+            $old = [
+                'excused_status' => $locked->excused_status,
+                'unexcused_reason' => $blank($locked->unexcused_reason),
+                'unexcused_reason_other' => $blank($locked->unexcused_reason_other),
+                'reason' => $blank($locked->reason),
+                'offense_count' => $locked->offense_count,
+                'inclusive_start_date' => $start($locked),
+                'inclusive_end_date' => $end($locked),
+                'attachment_type' => $blank($locked->attachment_type),
+                'supporting_document_path' => $locked->supporting_document_path,
+            ];
+
+            $changes = [];
+            foreach ($new as $field => $value) {
+                if (($old[$field] ?? null) !== $value) {
+                    $changes[$field] = ['from' => $old[$field] ?? null, 'to' => $value];
+                }
+            }
+            abort_if($changes === [], 422, 'Nothing was changed.');
+
+            $locked->update($new + ['corrected_at' => now(), 'corrected_by' => $byUserId]);
+
+            $rowsUpdated = 0;
+            if (isset($changes['excused_status'])) {
+                foreach ($this->stampedModels() as $model) {
+                    $rowsUpdated += $model::where('admission_slip_id', $locked->id)->update(['excused_status' => $excused]);
+                }
+            }
+
+            $material = array_intersect(array_keys($changes), self::MATERIAL_FIELDS) !== [];
+            $invalidated = [];
+            if ($material) {
+                $signatures = DigitalSignature::where('signable_type', AdmissionSlip::class)->where('signable_id', $locked->id);
+                $invalidated = (clone $signatures)->get()
+                    ->map(fn ($s) => ['signer_id' => (int) $s->signer_id, 'signed_at' => $s->signed_at?->toIso8601String()])->all();
+                $signatures->delete();
+            }
+
+            AdmissionSlipCorrection::create([
+                'slip_id' => $locked->id,
+                'action' => 'correct',
+                'user_id' => $byUserId,
+                'reason' => $reason,
+                'changes' => ['fields' => $changes, 'signatures_invalidated' => $invalidated, 'attendance_rows_updated' => $rowsUpdated],
+            ]);
+
+            return ['slip' => $locked, 'changes' => $changes, 'material' => $material, 'rows_updated' => $rowsUpdated];
+        });
+
+        $this->signing->forgetCaches($result['slip']->signer_ids ?? []);
+        $this->notifyChange($result['slip'], $byUserId, 'Corrected', $result['material']);
+
+        return $result;
+    }
+
+    /**
+     * Void an issued slip: its attendance rows go back to Pending (Excused/Unexcused undone), so a new, correct
+     * slip can be issued. The slip row is kept, hidden everywhere, with who voided it and why.
+     */
+    public function void(AdmissionSlip $slip, int $byUserId, string $reason): AdmissionSlip
+    {
+        $voided = DB::transaction(function () use ($slip, $byUserId, $reason) {
+            $locked = AdmissionSlip::lockForUpdate()->findOrFail($slip->id);
+
+            $returned = 0;
+            foreach ($this->stampedModels() as $model) {
+                $returned += $model::where('admission_slip_id', $locked->id)
+                    ->update(['excused_status' => 'n_a', 'admission_slip_id' => null]);
+            }
+
+            $locked->update(['voided_at' => now(), 'voided_by' => $byUserId, 'void_reason' => $reason]);
+
+            AdmissionSlipCorrection::create([
+                'slip_id' => $locked->id,
+                'action' => 'void',
+                'user_id' => $byUserId,
+                'reason' => $reason,
+                'changes' => ['attendance_rows_returned_to_pending' => $returned],
+            ]);
+
+            return $locked;
+        });
+
+        $this->signing->forgetCaches($voided->signer_ids ?? []);
+        $this->notifyChange($voided, $byUserId, 'Voided', false);
+
+        return $voided;
+    }
+
+    /** Tell everyone on the slip it changed; signers are asked to sign again after a material correction. */
+    private function notifyChange(AdmissionSlip $slip, int $byUserId, string $status, bool $needsSignature): void
+    {
+        if (empty($slip->notified_user_ids)) {
+            return;
+        }
+
+        $student = Student::find($slip->student_id);
+        $studentName = $student ? trim("{$student->lastname}, {$student->firstname} {$student->middlename}") : 'Unknown Student';
+        $summary = "{$studentName} — {$slip->infraction_type_label} (".Carbon::parse($slip->infraction_date)->format('M j, Y').')';
+
+        foreach (User::whereIn('id', $slip->notified_user_ids)->where('id', '<>', $byUserId)->get() as $user) {
+            $mustSign = $needsSignature && $this->signing->isSigner($slip, $user->id);
+
+            NotificationService::notifyUser(
+                user: $user,
+                requestType: 'Class Admission Slip',
+                referenceNo: 'Slip #'.$slip->id,
+                newStatus: $mustSign ? $status.', please sign again' : $status,
+                url: $status === 'Corrected' && ! $mustSign
+                    ? route('homeroom-attendance.admission-slips.print', $slip)
+                    : route('homeroom-attendance.signatures.index'),
+                remarks: $summary,
+            );
         }
     }
 

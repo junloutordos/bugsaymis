@@ -13,12 +13,14 @@ import FlashMessage from '@/Components/FlashMessage.vue'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SlipKpis from './components/SlipKpis.vue'
 import QuarterTabs from './components/QuarterTabs.vue'
-import SectionNav from './components/SectionNav.vue'
+import SectionSelect from './components/SectionSelect.vue'
 import PendingPanel from './components/PendingPanel.vue'
 import IssuedPanel from './components/IssuedPanel.vue'
 import ClosedPanel from './components/ClosedPanel.vue'
 import RequestsPanel from './components/RequestsPanel.vue'
 import IssueSlideOver from './components/IssueSlideOver.vue'
+import EditSlipSlideOver from './components/EditSlipSlideOver.vue'
+import VoidSlipDialog from './components/VoidSlipDialog.vue'
 import CloseDialog from './components/CloseDialog.vue'
 import ReviewRequestModal from './components/ReviewRequestModal.vue'
 import { formatDate, quarterEnded } from './components/slipUi'
@@ -100,6 +102,25 @@ function onIssued({ signed }) {
   router.reload()
 }
 
+// ── Correct / void an issued slip ────────────────────────────────────────────
+const editSlip = ref(null)
+const voidTarget = ref(null)
+
+function onCorrected({ message }) {
+  editSlip.value = null
+  notify(message)
+  router.reload()
+}
+function openVoidFromEdit(slip) {
+  editSlip.value = null
+  voidTarget.value = slip
+}
+function onVoided({ message }) {
+  voidTarget.value = null
+  notify(message)
+  router.reload()
+}
+
 // ── Close without a slip ─────────────────────────────────────────────────────
 const closeDialog = ref({ show: false, mode: 'items', items: [] })
 function openClose(items) {
@@ -178,18 +199,27 @@ function onReviewed() {
 
     <FlashMessage :error="$page.props.flash?.error" :success="notice ?? $page.props.flash?.success" />
 
-    <SlipKpis
-      :pending="pending.length"
-      :issued="issued.length"
-      :closed="closed.length"
-      :to-sign="toSign"
-      :requests="requests.length"
-      :active="tab"
-      @select="tab = $event"
-    />
+    <!-- Control panel: quarter, section, and the tallies in one place -->
+    <div class="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-indigo-600 via-indigo-400 to-indigo-100" aria-hidden="true"></div>
+      <div v-if="loading" class="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-indigo-500" aria-hidden="true"></div>
 
-    <div class="mt-6">
-      <QuarterTabs :quarters="quarters" :active="quarter" @select="selectQuarter" />
+      <div class="flex flex-col gap-5 p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between">
+        <QuarterTabs class="min-w-0" :quarters="quarters" :active="quarter" @select="selectQuarter" />
+        <SectionSelect class="w-full lg:w-80 lg:shrink-0" :sections="sections" :active-id="sectionId" @select="selectSection" />
+      </div>
+
+      <div class="border-t border-slate-200/70">
+        <SlipKpis
+          :pending="pending.length"
+          :issued="issued.length"
+          :closed="closed.length"
+          :to-sign="toSign"
+          :requests="requests.length"
+          :active="tab"
+          @select="tab = $event"
+        />
+      </div>
     </div>
 
     <!-- A finished quarter that still has pending items: the Q1 paper-slip case -->
@@ -206,36 +236,38 @@ function onReviewed() {
       <AppButton variant="warning" @click="openCloseAll">Close all remaining…</AppButton>
     </div>
 
-    <div class="mt-6 grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside class="lg:sticky lg:top-4 lg:self-start">
-        <SectionNav :sections="sections" :active-id="sectionId" @select="selectSection" />
-      </aside>
-
-      <section :class="['min-w-0 transition-opacity', loading ? 'pointer-events-none opacity-60' : '']">
-        <AppTabs v-model="tab" :tabs="tabs">
-          <template #tab-pending>
-            <PendingPanel
-              v-model:selected="selected"
-              :items="pending"
-              :show-section="showSection"
-              :quarter-label="quarterLabel"
-              @issue="issueItem = $event"
-              @close="openClose"
-              @close-all="openCloseAll"
-            />
-          </template>
-          <template #tab-issued>
-            <IssuedPanel :slips="issued" :show-section="showSection" @sign="signSlip" @print="printSlip" @document="viewDocument" />
-          </template>
-          <template #tab-closed>
-            <ClosedPanel :closures="closed" :show-section="showSection" @reopen="reopenTarget = $event" />
-          </template>
-          <template #tab-requests>
-            <RequestsPanel :requests="requests" :show-section="showSection" @review="reviewing = $event" @document="viewRequestDocument" />
-          </template>
-        </AppTabs>
-      </section>
-    </div>
+    <section :class="['mt-6 min-w-0 transition-opacity', loading ? 'pointer-events-none opacity-60' : '']">
+      <AppTabs v-model="tab" :tabs="tabs" variant="pills">
+        <template #tab-pending>
+          <PendingPanel
+            v-model:selected="selected"
+            :items="pending"
+            :show-section="showSection"
+            :quarter-label="quarterLabel"
+            @issue="issueItem = $event"
+            @close="openClose"
+            @close-all="openCloseAll"
+          />
+        </template>
+        <template #tab-issued>
+          <IssuedPanel
+            :slips="issued"
+            :show-section="showSection"
+            @sign="signSlip"
+            @print="printSlip"
+            @document="viewDocument"
+            @edit="editSlip = $event"
+            @void="voidTarget = $event"
+          />
+        </template>
+        <template #tab-closed>
+          <ClosedPanel :closures="closed" :show-section="showSection" @reopen="reopenTarget = $event" />
+        </template>
+        <template #tab-requests>
+          <RequestsPanel :requests="requests" :show-section="showSection" @review="reviewing = $event" @document="viewRequestDocument" />
+        </template>
+      </AppTabs>
+    </section>
 
     <IssueSlideOver
       :item="issueItem"
@@ -244,6 +276,16 @@ function onReviewed() {
       @close="issueItem = null"
       @issued="onIssued"
     />
+
+    <EditSlipSlideOver
+      :slip="editSlip"
+      :registrar-signer="registrarSigner"
+      @close="editSlip = null"
+      @saved="onCorrected"
+      @void="openVoidFromEdit"
+    />
+
+    <VoidSlipDialog :slip="voidTarget" @close="voidTarget = null" @done="onVoided" />
 
     <CloseDialog
       :show="closeDialog.show"
