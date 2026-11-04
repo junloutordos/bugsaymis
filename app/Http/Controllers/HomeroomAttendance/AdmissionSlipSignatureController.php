@@ -73,6 +73,9 @@ class AdmissionSlipSignatureController extends Controller
             'slip_ids' => ['required', 'array', 'min:1', 'max:50'],
             'slip_ids.*' => ['integer'],
             'pin' => ['nullable', 'string', 'max:12'],
+        ], [
+            // The For Signatures page sends larger selections in chunks of 50; this only trips for other callers.
+            'slip_ids.max' => 'Sign at most 50 slips per request.',
         ]);
 
         $signed = $this->signing->sign(Auth::user(), $data['slip_ids'], $data['pin'] ?? null);

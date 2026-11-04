@@ -38,6 +38,10 @@ const showPin = ref(false)
 const pinIds = ref([])
 const signing = ref(false)
 const pinError = ref('')
+const progress = ref(0)
+
+// The server signs at most this many slips per request (KMS call per slip); bigger selections go in chunks.
+const CHUNK = 50
 
 function formatDate(d) {
   return d ? new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
@@ -59,14 +63,26 @@ function start(ids) {
 async function confirm(pin) {
   signing.value = true
   pinError.value = ''
+  progress.value = 0
+  const ids = [...pinIds.value]
+  let done = 0
   try {
-    const { data } = await axios.post(route('homeroom-attendance.signatures.sign'), { slip_ids: pinIds.value, pin })
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK)
+      const { data } = await axios.post(route('homeroom-attendance.signatures.sign'), { slip_ids: chunk, pin })
+      done += data.signed.length
+      progress.value = Math.min(i + chunk.length, ids.length)
+    }
     showPin.value = false
     selected.value = []
     router.reload()
-    await Swal.fire({ icon: 'success', title: data.message, timer: 1400, showConfirmButton: false })
+    await Swal.fire({ icon: 'success', title: done === 1 ? 'Slip signed.' : `${done} slips signed.`, timer: 1400, showConfirmButton: false })
   } catch (err) {
-    pinError.value = err.response?.data?.errors?.pin?.[0] ?? err.response?.data?.message ?? 'Failed to sign.'
+    const msg = err.response?.data?.errors?.pin?.[0] ?? err.response?.data?.message ?? 'Failed to sign.'
+    pinError.value = progress.value > 0
+      ? `${msg} ${progress.value} of ${ids.length} slips were signed before it stopped. Close this and sign again to continue with the rest.`
+      : msg
+    if (progress.value > 0) router.reload({ only: ['pending', 'signed'] })
   } finally {
     signing.value = false
   }
@@ -88,7 +104,7 @@ const open = (url) => window.open(url, '_blank')
         <div v-if="pending.length" class="flex items-center justify-between mb-3">
           <label class="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" :checked="allSelected" class="rounded border-slate-300" @change="toggleAll" />
-            Select all
+            Select all {{ pending.length }}
           </label>
           <AppButton :disabled="!selected.length" @click="start(selected)">
             <PencilSquareIcon class="h-4 w-4 mr-1" /> Sign selected ({{ selected.length }})
@@ -169,7 +185,7 @@ const open = (url) => window.open(url, '_blank')
       :signature-uri="signatureUri"
       :loading="signing"
       :server-error="pinError"
-      :confirm-label="pinIds.length > 1 ? `Sign ${pinIds.length} slips` : 'Sign slip'"
+      :confirm-label="signing && pinIds.length > 1 ? `Signing ${progress} of ${pinIds.length}…` : pinIds.length > 1 ? `Sign all ${pinIds.length} slips` : 'Sign slip'"
       @confirm="confirm"
       @cancel="showPin = false"
     />

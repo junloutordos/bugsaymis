@@ -200,16 +200,16 @@ function onReviewed() {
     <FlashMessage :error="$page.props.flash?.error" :success="notice ?? $page.props.flash?.success" />
 
     <!-- Control panel: quarter, section, and the tallies in one place -->
-    <div class="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-      <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-indigo-600 via-indigo-400 to-indigo-100" aria-hidden="true"></div>
-      <div v-if="loading" class="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-indigo-500" aria-hidden="true"></div>
+    <div class="relative z-10 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+      <div class="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl bg-gradient-to-r from-indigo-600 via-indigo-400 to-indigo-100" aria-hidden="true"></div>
+      <div v-if="loading" class="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl animate-pulse bg-indigo-500" aria-hidden="true"></div>
 
       <div class="flex flex-col gap-5 p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between">
         <QuarterTabs class="min-w-0" :quarters="quarters" :active="quarter" @select="selectQuarter" />
         <SectionSelect class="w-full lg:w-80 lg:shrink-0" :sections="sections" :active-id="sectionId" @select="selectSection" />
       </div>
 
-      <div class="border-t border-slate-200/70">
+      <div class="overflow-hidden rounded-b-2xl border-t border-slate-200/70">
         <SlipKpis
           :pending="pending.length"
           :issued="issued.length"
