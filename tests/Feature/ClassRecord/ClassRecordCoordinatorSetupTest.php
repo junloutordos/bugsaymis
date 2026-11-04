@@ -169,30 +169,31 @@ class ClassRecordCoordinatorSetupTest extends TestCase
         $this->assertSame(0, AuditLog::where('action', 'class_record.setup_coordinator_edit')->count());
     }
 
-    public function test_the_sections_own_adviser_reads_everything_but_cannot_write_setup(): void
+    public function test_the_sections_own_adviser_has_no_class_record_access(): void
     {
         [, $section, $record] = $this->world();
         $adviser = $this->makeCoordinator($section);
 
-        $this->actingAs($adviser)->get(route('class-records.page.show', $record))
+        $this->actingAs($adviser)->get(route('class-records.page.show', $record))->assertForbidden();
+        $this->actingAs($adviser)->getJson(route('class-records.scores.index', ['classRecord' => $record->id, 'q' => 1]))->assertForbidden();
+        $this->actingAs($adviser)->get(route('class-records.page.index'))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->where('isMonitorView', true)->where('canEditSetup', false));
-        $this->actingAs($adviser)->getJson(route('class-records.scores.index', ['classRecord' => $record->id, 'q' => 1]))->assertOk();
-
+            ->assertInertia(fn ($page) => $page->where('isCoordinator', false)->where('classRecords.data', fn ($rows) => collect($rows)->pluck('id')->doesntContain($record->id)));
         $this->actingAs($adviser)
             ->postJson(route('class-records.assessments.plot', ['classRecord' => $record->id, 'q' => 1]), $this->plotPayload('2027-02-01'))
             ->assertForbidden();
-        $this->actingAs($adviser)
-            ->postJson(route('class-records.assessments.upsert', ['classRecord' => $record->id, 'q' => 1]), [
-                'assessments' => [[
-                    'grading_category_id' => $this->category->id, 'assessment_number' => 1, 'title' => 'FA1',
-                    'is_graded' => true, 'activity_date' => '2027-02-02', 'max_score' => 10,
-                ]],
-            ])
-            ->assertForbidden();
-        $this->actingAs($adviser)
-            ->putJson(route('class-records.quarters.grading-option', ['classRecord' => $record->id, 'q' => 1]), ['grading_option_id' => $this->option->id])
-            ->assertForbidden();
+    }
+
+    public function test_an_adviser_who_also_teaches_the_subject_keeps_their_own_record(): void
+    {
+        $section = $this->makeSection();
+        $adviser = $this->makeCoordinator($section);
+        $record = $this->makeRecord($adviser, $section);
+        $this->makeQuarter($record, 1);
+
+        $this->actingAs($adviser)->get(route('class-records.page.show', $record))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('isMonitorView', false));
     }
 
     public function test_coordinator_cannot_change_graded_or_max_score_of_a_scored_assessment(): void

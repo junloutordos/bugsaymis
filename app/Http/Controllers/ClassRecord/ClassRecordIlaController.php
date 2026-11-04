@@ -55,14 +55,14 @@ class ClassRecordIlaController extends Controller
 
     /**
      * Read-only access: admin, the owning teacher, a scoped monitor (CID Chief / AUH), or the
-     * Homeroom Coordinator of the record's section (so they can review the ILA Monitoring Report
+     * grade-wide Homeroom Coordinator of the record's section (not the section's own adviser) (so they can review the ILA Monitoring Report
      * before the teacher submits the quarter). Every write route gates on canEdit(), never this.
      */
     private function canView(ClassRecord $classRecord): bool
     {
         return $classRecord->canView(Auth::user(), 'ila')
             || $this->monitorScope->canView(Auth::user(), $classRecord)
-            || $this->advisoryScope->coordinatesSection(Auth::user(), $classRecord->school_year_id, $classRecord->section_id, 'ila');
+            || $this->advisoryScope->coordinatesSection(Auth::user(), $classRecord->school_year_id, $classRecord->section_id, 'ila', gradeWideOnly: true);
     }
 
     /** ILA only applies to subjects that reserve an Independent Learning Period. */

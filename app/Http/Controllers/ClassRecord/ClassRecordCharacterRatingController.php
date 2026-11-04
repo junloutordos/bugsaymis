@@ -148,6 +148,6 @@ class ClassRecordCharacterRatingController extends Controller
 
         return $record->canView($user)
             || $this->monitorScope->canView($user, $record)
-            || $this->advisoryScope->coordinatesSection($user, $record->school_year_id, $record->section_id, 'wat');
+            || $this->advisoryScope->coordinatesSection($user, $record->school_year_id, $record->section_id, 'wat', gradeWideOnly: true);
     }
 }

@@ -33,10 +33,20 @@ class IlaCoordinatorAccessTest extends TestCase
         $teacher = User::factory()->create();
         $section = $this->makeSection();
         $record = $this->ilpRecord($teacher, $section);
-        $coordinator = $this->makeCoordinator($section);
+        $coordinator = $this->makeGradeCoordinator();
 
         $this->actingAs($coordinator)->getJson("/api/v1/class-records/{$record->id}/quarters/1/ila")->assertOk();
         $this->actingAs($coordinator)->get("/api/v1/class-records/{$record->id}/quarters/1/ila/pdf")->assertOk();
+    }
+
+    public function test_a_sections_own_adviser_cannot_read_the_ila_report(): void
+    {
+        $teacher = User::factory()->create();
+        $section = $this->makeSection();
+        $record = $this->ilpRecord($teacher, $section);
+        $adviser = $this->makeCoordinator($section);
+
+        $this->actingAs($adviser)->getJson("/api/v1/class-records/{$record->id}/quarters/1/ila")->assertForbidden();
     }
 
     public function test_coordinator_of_another_section_cannot_read_it(): void
@@ -54,7 +64,7 @@ class IlaCoordinatorAccessTest extends TestCase
         $teacher = User::factory()->create();
         $section = $this->makeSection();
         $record = $this->ilpRecord($teacher, $section);
-        $coordinator = $this->makeCoordinator($section);
+        $coordinator = $this->makeGradeCoordinator();
 
         $this->actingAs($coordinator)
             ->postJson("/api/v1/class-records/{$record->id}/quarters/1/ila/dates", ['date' => '2025-09-01'])
@@ -69,7 +79,7 @@ class IlaCoordinatorAccessTest extends TestCase
         $teacher = User::factory()->create();
         $section = $this->makeSection();
         $record = $this->ilpRecord($teacher, $section);
-        $coordinator = $this->makeCoordinator($section);
+        $coordinator = $this->makeGradeCoordinator();
 
         $this->actingAs($coordinator)->get('/class-records/wat?section='.$section->id)
             ->assertOk()

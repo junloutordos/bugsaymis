@@ -11,8 +11,8 @@ use App\Services\FacultyLoading\AdvisoryScheduleScopeService;
 /**
  * Which sections a Homeroom Coordinator manages, resolved exactly as the Weekly Assessment Tracker does
  * (AdvisoryScheduleScopeService::sectionIds(..., 'wat')) so "coordinator" means one thing across WAT and
- * Class Record. Everyone in that scope reads every tab of the sections' class records; only a grade-wide
- * coordinator (COORD-* designation) writes the Setup tab — a section's own adviser (HR_ADV / HR_ACAD) never does.
+ * Class Record. A grade-wide coordinator (COORD-* designation) reads every tab of those sections' class records and writes the
+ * Setup tab; a section's own adviser (HR_ADV / HR_ACAD) has no class-record access at all.
  */
 class CoordinatorScopeService
 {
@@ -24,7 +24,7 @@ class CoordinatorScopeService
 
     public function __construct(private readonly AdvisoryScheduleScopeService $advisoryScope) {}
 
-    /** Sections the user may read as coordinator or adviser. @return array<int> */
+    /** Sections the user may read as grade-wide coordinator — a section's own adviser has no class-record access. @return array<int> */
     public function sectionIds(User $user): array
     {
         if (isset($this->readCache[$user->id])) {
@@ -33,7 +33,7 @@ class CoordinatorScopeService
 
         $term = $this->currentTerm();
 
-        return $this->readCache[$user->id] = $term ? $this->advisoryScope->sectionIds($user, $term->id, 'wat') : [];
+        return $this->readCache[$user->id] = $term ? $this->advisoryScope->sectionIds($user, $term->id, 'wat', gradeWideOnly: true) : [];
     }
 
     /**
@@ -69,7 +69,7 @@ class CoordinatorScopeService
         return $this->sectionIds($user) !== [];
     }
 
-    /** Read access: grade-wide coordinator or the section's own adviser. */
+    /** Read access: the grade-wide coordinator only. */
     public function isCoordinatorOf(User $user, ClassRecord $classRecord): bool
     {
         return $this->inScope($classRecord, $this->sectionIds($user));
