@@ -288,7 +288,7 @@ class AdvisoryScheduleScopeService
      *
      * @return array<int>
      */
-    public function sectionIds(User $user, int $academicTermId, ?string $delegationModule = null): array
+    public function sectionIds(User $user, int $academicTermId, ?string $delegationModule = null, bool $gradeWideOnly = false): array
     {
         $term = AcademicTerm::find($academicTermId);
         if (! $term) {
@@ -297,16 +297,19 @@ class AdvisoryScheduleScopeService
 
         $assignments = $this->assignments($user, $academicTermId, $delegationModule);
 
-        $sectionIds = $assignments
-            ->filter(fn (LoadAssignment $assignment) => in_array(
-                $assignment->designation?->category?->code,
-                ['HR_ADV', 'HR_ACAD'],
-                true,
-            ))
-            ->map(fn (LoadAssignment $assignment) => $assignment->designation?->section_id ?? $assignment->section_id)
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->toBase();
+        // A section's own adviser (HR_ADV / HR_ACAD) — left out when only the grade-wide coordinator is wanted.
+        $sectionIds = $gradeWideOnly
+            ? collect()
+            : $assignments
+                ->filter(fn (LoadAssignment $assignment) => in_array(
+                    $assignment->designation?->category?->code,
+                    ['HR_ADV', 'HR_ACAD'],
+                    true,
+                ))
+                ->map(fn (LoadAssignment $assignment) => $assignment->designation?->section_id ?? $assignment->section_id)
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->toBase();
 
         $grades = $assignments
             ->map(fn (LoadAssignment $assignment) => $this->coordinatorGrades($assignment))
@@ -332,7 +335,7 @@ class AdvisoryScheduleScopeService
      * Whether $user is a Homeroom Coordinator / adviser of $sectionId in ANY academic term of the
      * given school year (a class record belongs to a school year, not one semester).
      */
-    public function coordinatesSection(User $user, ?int $schoolYearId, ?int $sectionId, ?string $delegationModule = null): bool
+    public function coordinatesSection(User $user, ?int $schoolYearId, ?int $sectionId, ?string $delegationModule = null, bool $gradeWideOnly = false): bool
     {
         if (! $schoolYearId || ! $sectionId) {
             return false;
@@ -340,7 +343,7 @@ class AdvisoryScheduleScopeService
 
         $termIds = AcademicTerm::where('school_year_id', $schoolYearId)->pluck('id');
         foreach ($termIds as $termId) {
-            if (in_array((int) $sectionId, $this->sectionIds($user, (int) $termId, $delegationModule), true)) {
+            if (in_array((int) $sectionId, $this->sectionIds($user, (int) $termId, $delegationModule, $gradeWideOnly), true)) {
                 return true;
             }
         }
