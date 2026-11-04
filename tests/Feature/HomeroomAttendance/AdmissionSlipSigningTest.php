@@ -164,4 +164,28 @@ class AdmissionSlipSigningTest extends TestCase
         $this->assertStringContainsString('Digitally Signed Document', $after);
         $this->assertSame(1, substr_count($after, 'alt="Signature"'));
     }
+
+    public function test_a_large_selection_is_signed_in_chunks_and_an_oversize_request_is_refused(): void
+    {
+        $ids = [$this->slip->id];
+        for ($n = 1; $n < 120; $n++) {
+            $copy = $this->slip->replicate()->fill(['infraction_date' => now()->subDays($n)->toDateString()]);
+            $copy->save();
+            $ids[] = $copy->id;
+        }
+
+        $url = route('homeroom-attendance.signatures.sign');
+        $this->actingAs($this->nurse)->postJson($url, ['slip_ids' => $ids, 'pin' => '123456'])
+            ->assertStatus(422)->assertJsonValidationErrors('slip_ids');
+        $this->assertSame(0, DigitalSignature::count());
+
+        foreach (array_chunk($ids, 50) as $chunk) {
+            $this->actingAs($this->nurse)->postJson($url, ['slip_ids' => $chunk, 'pin' => '123456'])
+                ->assertOk()->assertJsonCount(count($chunk), 'signed');
+        }
+
+        $this->assertSame(120, DigitalSignature::where('signer_id', $this->nurse->id)->count());
+        $this->actingAs($this->nurse)->get(route('homeroom-attendance.signatures.index'))
+            ->assertInertia(fn ($p) => $p->has('pending', 0)->has('signed', 120));
+    }
 }
