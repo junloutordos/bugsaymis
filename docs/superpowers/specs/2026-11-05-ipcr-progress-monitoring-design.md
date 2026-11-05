@@ -58,7 +58,7 @@ final rating a documented basis. The official Q/E/T rating stays the only score.
 - `ipcr_v2_milestones` (title, due date, optional planned quantity, status not_started/in_progress/done/blocked; "overdue" computed) under one core or support item; `accomplishments` gains nullable `quantity` and `milestone_id`.
 - Builder's calls: milestones may be planned whenever the record is mutable (not only after targets are approved); due dates must fall inside the rating period; deleting a milestone keeps diary entries (milestone link nulled); deleting an item cascades its milestones.
 - A diary entry's milestone must belong to the item it is linked to; moving entries onto another item (Pull into IPCR) clears a milestone link that no longer fits.
-- Monitoring: 1 overdue milestone = watch; 3 or more, or the oldest more than 14 days late = high. The trail shows milestones per target; evidence shows quantity and milestone.
+- Monitoring: any overdue milestone = watch; 4 or more, or the oldest more than 30 days late = high (revised after the real-data check: employees tick milestones themselves, so a late one is often just un-ticked). The trail shows milestones per target; evidence shows quantity and milestone.
 - My Accomplishments: new "By target" tab (milestones, progress, log entry), entry form gains milestone and quantity.
 
 ## Phase 3 specifics (built 2026-11-05)
@@ -90,3 +90,10 @@ final rating a documented basis. The official Q/E/T rating stays the only score.
 - Both count as activity in monitoring: "targets with activity", "last activity", "no activity" and the no-activity / stale-activity attention rules now use diary entries + submissions + committee posts. The diary stays the employee's own; nothing is copied into it.
 - Trail (monitoring page and the rating-screen digest): per target, submission count with average Q/E/T and last date, and for committee targets the committee's progress line (tasks done / overdue for this employee, posts, last post). This is the read-only committee progress line from decision 5; committee heads keep working on the committee board.
 - Not built: the V1 plan link cleanup (`accomplishments.ipcr_plan_id`) — a separate, later "contract" deploy once V1 is fully retired; progress-report snapshots still count diary entries and milestones only.
+
+## Real-data check (2026-11-05)
+- Dev DB (production copy) had only 2 V2 records for the current period (New Target, For Review), so the approved-targets path could not be checked on real rows.
+- Found and fixed: "how far into the period" was measured from the period start, so employees approved late, or a period already months old at launch, were flagged on day one. It now counts from the later of the period start, the monitoring go-live date, and (for approved records) the approval date.
+- Found and fixed: one milestone more than 14 days late made someone "Needs attention"; softened to the rule above.
+- All four Division Chiefs in the data also hold PMT (one is OCD), so they see the campus-wide view; the Division Chief scope applies only to a chief without PMT.
+- Scale (synthetic, rolled back): 182 ratees in about 65 ms and 17 queries for the list plus roll-up.

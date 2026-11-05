@@ -174,13 +174,18 @@ class MilestoneTest extends TestCase
         $this->assertSame('watch', $row['attention']);
         $this->assertSame(1, $row['milestones_overdue']);
 
+        // Three late ones, oldest 28 days: still only a watch.
         IpcrV2Milestone::create(['ipcr_v2_core_item_id' => $item->id, 'title' => 'later', 'due_date' => '2026-02-01']);
         IpcrV2Milestone::create(['ipcr_v2_core_item_id' => $item->id, 'title' => 'latest', 'due_date' => '2026-02-02']);
+        $this->assertSame('watch', $run()['attention']);
+
+        // One clearly stuck for over 30 days is high.
+        IpcrV2Milestone::create(['ipcr_v2_core_item_id' => $item->id, 'title' => 'stuck', 'due_date' => '2026-01-20']);
         $this->assertSame('high', $run()['attention']);
 
         IpcrV2Milestone::query()->update(['status' => 'done']);
         $row = $run();
         $this->assertSame('ok', $row['attention']);
-        $this->assertSame(3, $row['milestones_done']);
+        $this->assertSame(4, $row['milestones_done']);
     }
 }

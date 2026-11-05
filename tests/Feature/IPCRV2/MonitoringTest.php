@@ -151,6 +151,39 @@ class MonitoringTest extends TestCase
         $this->assertStringNotContainsString('PRIVATE DIARY NOTE', $response->getContent());
     }
 
+    public function test_elapsed_time_counts_from_when_the_employee_could_have_started(): void
+    {
+        // Period Jan–Jun, today 2026-04-15 (≈54% in).
+        Carbon::setTestNow('2026-04-15');
+        $chief = $this->viewer('DivisionChief');
+        $div = Division::create(['division_name' => 'CID', 'acronym' => 'CID', 'division_chief_id' => $chief->id]);
+        $svc = app(IpcrV2MonitoringService::class);
+
+        // Approved 3 days ago with nothing logged yet: not an alarm.
+        $late = User::factory()->create(['division_id' => $div->id]);
+        $rec = $this->record($late);
+        $rec->update(['target_approved_at' => '2026-04-12']);
+        $this->coreItem($rec);
+        $row = $svc->rows($chief, ['period_id' => $this->period->id])->firstWhere('user_id', $late->id);
+        $this->assertSame('ok', $row['attention']);
+
+        // Same employee, but approved long ago: now the silence is a problem.
+        $rec->update(['target_approved_at' => '2026-01-10']);
+        $row = $svc->rows($chief, ['period_id' => $this->period->id])->firstWhere('user_id', $late->id);
+        $this->assertSame('high', $row['attention']);
+
+        // Targets still pending, but monitoring only went live this month: not yet an alarm.
+        $rec->update(['status' => IpcrV2WorkflowService::STATUS_FOR_REVIEW, 'target_approved_at' => null]);
+        $this->period->update(['progress_reports_start' => '2026-04-01']);
+        $row = $svc->rows($chief, ['period_id' => $this->period->id])->firstWhere('user_id', $late->id);
+        $this->assertSame('ok', $row['attention']);
+
+        // Without the go-live date the same record is flagged.
+        $this->period->update(['progress_reports_start' => null]);
+        $row = $svc->rows($chief, ['period_id' => $this->period->id])->firstWhere('user_id', $late->id);
+        $this->assertSame('high', $row['attention']);
+    }
+
     public function test_trail_page_exposes_only_an_explicit_payload(): void
     {
         $chief = $this->viewer('DivisionChief');

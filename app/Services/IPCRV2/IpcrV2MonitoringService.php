@@ -121,7 +121,7 @@ class IpcrV2MonitoringService
         }
 
         $records = IpcrV2Record::query()
-            ->with(['period:id,label,start_date,end_date,status,progress_cadence', 'user:id,name,position,division_id,office_id'])
+            ->with(['period:id,label,start_date,end_date,status,progress_cadence,progress_reports_start', 'user:id,name,position,division_id,office_id'])
             ->when($userIds !== null, fn ($q) => $q->whereIn('user_id', $userIds))
             ->when($filters['period_id'] ?? null, fn ($q, $id) => $q->where('rating_period_id', $id))
             ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s),
@@ -258,10 +258,10 @@ class IpcrV2MonitoringService
         if (in_array($r->status, self::PRE_APPROVAL_STATUSES, true)) {
             if ($elapsed !== null && $elapsed >= 40) {
                 $bump(self::ATTENTION_HIGH);
-                $reasons[] = 'Targets still not approved ' . $elapsed . '% into the period';
+                $reasons[] = 'Targets still not approved (' . $elapsed . '% of the monitored period)';
             } elseif ($elapsed !== null && $elapsed >= 20) {
                 $bump(self::ATTENTION_WATCH);
-                $reasons[] = 'Targets not yet approved (' . $elapsed . '% of period elapsed)';
+                $reasons[] = 'Targets not yet approved (' . $elapsed . '% of the monitored period)';
             }
 
             return [$level, $reasons];
@@ -277,7 +277,7 @@ class IpcrV2MonitoringService
         if ($m['activity'] === 0) {
             if ($elapsed !== null && $elapsed >= 25) {
                 $bump(self::ATTENTION_HIGH);
-                $reasons[] = 'No accomplishment logged against any target (' . $elapsed . '% of period elapsed)';
+                $reasons[] = 'No accomplishment logged against any target (' . $elapsed . '% of the time since targets were approved)';
             }
         } elseif ($m['days_since_activity'] !== null) {
             if ($m['days_since_activity'] > 45) {
@@ -291,7 +291,8 @@ class IpcrV2MonitoringService
 
         if ($m['ms_overdue'] > 0) {
             $days = $m['ms_oldest_overdue_days'] ?? 0;
-            $bump($m['ms_overdue'] >= 3 || $days > 14 ? self::ATTENTION_HIGH : self::ATTENTION_WATCH);
+            // Employees tick milestones off themselves, so a late one is often just un-ticked: watch first, high only when it is clearly stuck.
+            $bump($m['ms_overdue'] >= 4 || $days > 30 ? self::ATTENTION_HIGH : self::ATTENTION_WATCH);
             $reasons[] = $m['ms_overdue'] . ' overdue ' . ($m['ms_overdue'] === 1 ? 'milestone' : 'milestones') . ($days > 0 ? ' (oldest ' . $days . ' days late)' : '');
         }
 
@@ -402,9 +403,21 @@ class IpcrV2MonitoringService
             $start = $r->period?->start_date;
             $end   = $r->period?->end_date;
 
+            // "How far in" is measured from when the employee could actually have started: not before monitoring went
+            // live for the period, and — once targets are approved — not before the approval. Otherwise anyone approved
+            // late (or in a period that was already months old at launch) would be flagged on day one.
             $elapsed = null;
             if ($start && $end && $end->gt($start)) {
-                $elapsed = (int) max(0, min(100, round($start->diffInDays($today, false) / max(1, $start->diffInDays($end)) * 100)));
+                $from = $start->copy()->startOfDay();
+                if ($r->period?->progress_reports_start && $r->period->progress_reports_start->gt($from)) {
+                    $from = $r->period->progress_reports_start->copy()->startOfDay();
+                }
+                if ($r->target_approved_at && ! in_array($r->status, self::PRE_APPROVAL_STATUSES, true) && $r->target_approved_at->copy()->startOfDay()->gt($from)) {
+                    $from = $r->target_approved_at->copy()->startOfDay();
+                }
+                $elapsed = $from->gte($end)
+                    ? 100
+                    : (int) max(0, min(100, round($from->diffInDays($today, false) / max(1, $from->diffInDays($end)) * 100)));
             }
 
             $unlinked = ($unlinkedRows[$r->user_id] ?? collect())->filter(function ($e) use ($start, $end) {

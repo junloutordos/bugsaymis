@@ -110,7 +110,7 @@ const open = (r) => router.get(route("ipcr-v2-monitoring.show", r.id))
 
     <AppCard v-if="view === 'units' && rollup.length" :padded="false">
       <div class="max-sm:overflow-x-auto">
-        <table class="w-full">
+        <table v-stack-table class="w-full">
           <thead>
             <tr class="text-left">
               <th class="px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{{ campusWide ? "Division" : "Unit" }}</th>
@@ -151,7 +151,7 @@ const open = (r) => router.get(route("ipcr-v2-monitoring.show", r.id))
           <SearchInput v-model="search" placeholder="Search employee…" @search="go({ page: undefined })" />
         </div>
         <AppSelect
-          class="lg:w-56"
+          class="lg:w-72"
           label="Rating period"
           :show-blank="false"
           :model-value="filters.period_id"
@@ -182,7 +182,7 @@ const open = (r) => router.get(route("ipcr-v2-monitoring.show", r.id))
       </div>
 
       <div class="max-sm:overflow-x-auto">
-        <table class="w-full">
+        <table v-stack-table class="w-full">
           <thead>
             <tr class="text-left">
               <th class="px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Employee</th>
@@ -210,7 +210,7 @@ const open = (r) => router.get(route("ipcr-v2-monitoring.show", r.id))
               <td class="px-4 py-3.5">
                 <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium" :class="ipcrStatusClass(r.status)">{{ r.status }}</span>
               </td>
-              <td class="px-4 py-3.5">
+              <td class="px-4 py-3.5"><div class="min-w-0 w-full">
                 <template v-if="r.items">
                   <div class="flex items-center gap-2">
                     <div class="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden" role="progressbar" :aria-valuenow="pct(r)" aria-valuemin="0" aria-valuemax="100">
@@ -221,27 +221,27 @@ const open = (r) => router.get(route("ipcr-v2-monitoring.show", r.id))
                 </template>
                 <span v-else class="text-xs text-slate-400">No items yet</span>
                 <p v-if="r.reports_awaiting" class="mt-1.5 text-xs text-indigo-700">{{ r.reports_awaiting }} {{ r.reports_awaiting === 1 ? "report" : "reports" }} to review</p>
-                <p v-if="r.milestones_total" class="mt-1.5 text-xs tabular-nums" :class="r.milestones_overdue ? 'text-danger-600' : 'text-slate-500'">
-                  {{ r.milestones_done }} of {{ r.milestones_total }} milestones done<template v-if="r.milestones_overdue"> · {{ r.milestones_overdue }} overdue</template>
+                <p v-if="r.milestones_total" class="mt-1.5 text-xs tabular-nums text-slate-500">
+                  {{ r.milestones_done }} of {{ r.milestones_total }} milestones done<template v-if="r.milestones_overdue"> · <span class="text-danger-600">{{ r.milestones_overdue }} overdue</span></template>
                 </p>
-              </td>
-              <td class="px-4 py-3.5 text-sm">
+              </div></td>
+              <td class="px-4 py-3.5 text-sm"><div class="min-w-0 w-full sm:w-auto">
                 <template v-if="r.last_activity">
                   <div :class="r.days_since_activity > 21 ? 'text-warning-700' : 'text-slate-700'">{{ ago(r.days_since_activity) }}</div>
                   <div class="text-xs text-slate-500 tabular-nums">{{ sources(r) }}</div>
                 </template>
                 <span v-else class="text-sm text-slate-400">None yet</span>
-              </td>
+              </div></td>
               <td class="px-4 py-3.5 text-sm text-slate-700">
                 <template v-if="r.last_coaching">{{ fmtDate(r.last_coaching) }}</template>
                 <span v-else class="text-slate-400">None</span>
               </td>
-              <td class="px-4 py-3.5">
-                <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium" :class="attentionPill[r.attention]">{{ attentionLabel[r.attention] }}</span>
+              <td class="px-4 py-3.5"><div class="min-w-0 w-full sm:w-auto">
+                <span class="inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium" :class="attentionPill[r.attention]">{{ attentionLabel[r.attention] }}</span>
                 <ul v-if="r.reasons.length" class="mt-1.5 space-y-0.5 max-w-xs">
                   <li v-for="reason in r.reasons" :key="reason" class="text-xs text-slate-500 leading-snug">{{ reason }}</li>
                 </ul>
-              </td>
+              </div></td>
             </tr>
             <tr v-if="!rows.data.length">
               <td colspan="6">
@@ -270,7 +270,7 @@ const open = (r) => router.get(route("ipcr-v2-monitoring.show", r.id))
     </AppCard>
 
     <p class="mt-4 text-xs text-slate-500 max-w-3xl">
-      Progress is read from the entries employees log in My Accomplishments. Only entries tagged to a target are visible here; untagged entries stay private and are shown as a count.
+      Progress is read from the entries employees log in My Accomplishments, Submission Ratings they tag to a target, and their committee-board posts. Only entries tagged to a target are visible here; untagged diary entries stay private and are shown as a count.
     </p>
   </AdminLayout>
 </template>

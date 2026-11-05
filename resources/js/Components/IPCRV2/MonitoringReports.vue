@@ -94,14 +94,14 @@ function send(c, action) {
           </div>
 
           <div class="overflow-x-auto rounded-lg bg-white ring-1 ring-slate-200/70">
-            <table class="w-full text-left">
+            <table v-stack-table class="w-full text-left">
               <thead>
                 <tr class="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                   <th class="px-3 py-2">Target</th>
                   <th class="px-3 py-2 text-right">Entries</th>
                   <th class="px-3 py-2 text-right">Milestones done</th>
                   <th class="px-3 py-2 text-right">Overdue</th>
-                  <th class="px-3 py-2">Supervisor flag</th>
+                  <th class="px-3 py-2" data-label="">Supervisor flag</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-sm align-top">
@@ -110,9 +110,10 @@ function send(c, action) {
                   <td class="px-3 py-2.5 text-right tabular-nums text-slate-700">{{ i.entries }}</td>
                   <td class="px-3 py-2.5 text-right tabular-nums text-slate-700">{{ i.milestones_done_in_cycle }}</td>
                   <td class="px-3 py-2.5 text-right tabular-nums" :class="i.milestones_overdue ? 'text-danger-600 font-medium' : 'text-slate-700'">{{ i.milestones_overdue }}</td>
-                  <td class="px-3 py-2.5 min-w-[17rem]">
+                  <td class="px-3 py-2.5 sm:min-w-[17rem]"><div class="w-full min-w-0">
+                    <span class="mb-1.5 block text-left text-xs font-medium text-slate-500 sm:hidden">Supervisor flag</span>
                     <template v-if="canReview">
-                      <div class="flex gap-1.5" role="group" :aria-label="`Flag for ${i.label}`">
+                      <div class="flex flex-wrap gap-1.5" role="group" :aria-label="`Flag for ${i.label}`">
                         <button
                           v-for="f in FLAGS" :key="f.k" type="button"
                           class="rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
@@ -133,7 +134,7 @@ function send(c, action) {
                       <p v-if="readOnlyFlag(c, i.kind + ':' + i.id).comment" class="mt-1 text-xs text-slate-600">{{ readOnlyFlag(c, i.kind + ':' + i.id).comment }}</p>
                     </template>
                     <span v-else class="text-xs text-slate-400">—</span>
-                  </td>
+                  </div></td>
                 </tr>
               </tbody>
             </table>

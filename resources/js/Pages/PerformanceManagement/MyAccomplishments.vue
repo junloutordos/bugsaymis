@@ -453,7 +453,7 @@ const monthLabel = computed(() => {
       </div>
 
       <!-- ── Stats ───────────────────────────────────────────────────────── -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div v-if="view === 'diary'" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div v-for="st in stats" :key="st.label"
           class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm px-4 py-3">
           <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{{ st.label }}</p>
