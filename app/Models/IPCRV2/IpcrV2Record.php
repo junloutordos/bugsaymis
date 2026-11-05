@@ -60,6 +60,16 @@ class IpcrV2Record extends Model
         return $this->hasMany(IpcrV2CoachingSession::class, 'ipcr_v2_id')->orderBy('meeting_date', 'desc');
     }
 
+    public function observations()
+    {
+        return $this->hasMany(IpcrV2Observation::class, 'ipcr_v2_id')->orderByDesc('observed_on')->orderByDesc('id');
+    }
+
+    public function progressReports()
+    {
+        return $this->hasMany(IpcrV2ProgressReport::class, 'ipcr_v2_id')->orderBy('cycle_end');
+    }
+
     public function statusLogs()
     {
         return $this->hasMany(IpcrV2StatusLog::class, 'ipcr_v2_record_id')->orderBy('created_at');

@@ -30,6 +30,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -66,6 +67,8 @@ class DocumentTrackingController extends Controller
             'priority'         => $doc->priority,
             'urgency'          => $doc->urgency,
             'is_confidential'  => $doc->is_confidential,
+            'is_personal'      => (bool) $doc->is_personal,
+            'personal_recipient' => $doc->is_personal ? User::find($doc->personal_recipient_id)?->only('id', 'name') : null,
             'overall_status'   => $doc->overall_status,
             'deadline_at'      => $doc->deadline_at?->toISOString(),
             'completed_at'     => $doc->completed_at?->toISOString(),
@@ -213,6 +216,7 @@ class DocumentTrackingController extends Controller
 
         $uid     = $user->id;
         $inRoute = fn($q) => $q->where('created_by', $uid)
+            ->orWhere('personal_recipient_id', $uid)
             ->orWhereHas('coProponents', fn($c) => $c->where('users.id', $uid))
             ->orWhereHas('routings', fn($r) =>
                 $r->where('sender_id', $uid)->orWhere('receiver_id', $uid)
@@ -393,6 +397,7 @@ class DocumentTrackingController extends Controller
                 'document_number' => $d->document_number,
                 'priority'        => $d->priority,
                 'is_confidential' => $d->is_confidential,
+                'is_personal'     => (bool) $d->is_personal,
                 'overall_status'  => $d->overall_status,
                 'date_received'   => $d->date_received?->toDateString(),
                 'created_at'      => $d->created_at?->toISOString(),
@@ -419,6 +424,7 @@ class DocumentTrackingController extends Controller
                                     ->get(['id', 'name', 'code', 'routing_type', 'applicable_to', 'lead_time_hours', 'requires_calendar']),
             'users'           => fn() => User::employees()->where('status', '<>', 'inactive')->orderBy('name')->get(['id', 'name', 'email', 'office_id']),
             'canLogExternal'  => $isAdmin || $isRecords,
+            'canLogPersonal'  => $isRecords,
             'canSeeExternal'  => $canSeeExternal,
             'isAdmin'         => $isAdmin,
         ]);
@@ -436,6 +442,10 @@ class DocumentTrackingController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->boolean('is_personal')) {
+            return $this->storePersonal($request);
+        }
+
         $isExternal = $request->input('origin_type') === 'external';
 
         $data = $request->validate([
@@ -692,6 +702,57 @@ class DocumentTrackingController extends Controller
     }
 
     /**
+     * Personal (non-official) item received for an employee: Records logs it and hands it over.
+     * No scan, no OCD review, no routing and no official tracking number; the record is closed as soon as it is logged.
+     */
+    private function storePersonal(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless($user->hasRole('Records'), 403, 'Only Records can log a personal item.');
+
+        $data = $request->validate([
+            'personal_recipient_id' => 'required|integer|exists:users,id',
+            'subject'               => 'required|string|max:255',
+            'date_received'         => 'nullable|date',
+        ]);
+
+        $recipient = User::employees()->where('status', '<>', 'inactive')->find($data['personal_recipient_id']);
+        if (! $recipient) {
+            throw ValidationException::withMessages(['personal_recipient_id' => 'Select an active employee.']);
+        }
+
+        // documents.document_type_id is required; personal items share one hidden type that no one can pick.
+        $type = DocumentType::firstOrCreate(
+            ['code' => 'PERSONAL'],
+            ['name' => 'Personal Item', 'lead_time_hours' => 24, 'is_active' => false, 'routing_type' => 'manual', 'applicable_to' => 'external'],
+        );
+
+        $doc = Document::create([
+            'tracking_no'           => 'PERS-' . Str::uuid(),   // unique placeholder, replaced below; never shown
+            'document_type_id'      => $type->id,
+            'subject'               => $data['subject'],
+            'priority'              => 'Normal',
+            'urgency'               => 'Normal',
+            'origin_type'           => 'external',
+            'is_personal'           => true,
+            'personal_recipient_id' => $recipient->id,
+            'date_received'         => $data['date_received'] ?? now()->toDateString(),
+            'created_by'            => $user->id,
+            'overall_status'        => 'Completed',
+            'completed_at'          => now(),
+        ]);
+        $doc->tracking_no = 'PERS-' . $doc->id;
+        $doc->saveQuietly();
+
+        $url = route('document-tracking.show', $doc->id);
+        $this->sendMail(fn () => Mail::to($recipient->email)->queue(new \App\Mail\PersonalItemMail($doc, $recipient->name, $user->name)));
+        $this->notify($recipient, 'Document Tracking', 'Personal item', 'Records has a personal item for you. Please pick it up.', $url);
+
+        return redirect()->route('document-tracking.index', ['scope' => 'external', 'tab' => 'completed'])
+            ->with('success', "Personal item logged. {$recipient->name} has been notified.");
+    }
+
+    /**
      * Files a document and, if it carries a calendar proposal that the calendar can no longer honour
      * (a date was taken meanwhile), rolls the filing back and sends the proposal back to planning.
      */
@@ -811,6 +872,7 @@ class DocumentTrackingController extends Controller
         if (! $isAdmin) {
             $uid       = $user->id;
             $hasAccess = $this->isFilerOrCo($document, $uid)
+                || (int) $document->personal_recipient_id === $uid
                 || ($document->legacy_route_id && $user->hasRole('Records'))
                 || $document->routings()->where(fn ($r) => $r->where('sender_id', $uid)->orWhere('receiver_id', $uid))->exists();
             abort_if(! $hasAccess, 403);
@@ -890,7 +952,7 @@ class DocumentTrackingController extends Controller
             'offices'               => Office::orderBy('name')->get(['id', 'name', 'email']),
             'canReplaceSlipScan'    => $this->canCorrectSlipScan($document, $user),
             'canResendOffice'       => $isAdmin || $user->hasRole('Records'),
-            'canPrintSlip'          => $document->origin_type === 'external' && (
+            'canPrintSlip'          => $document->origin_type === 'external' && ! $document->is_personal && (
                 $isAdmin || $document->created_by === $user->id || $user->hasAnyRole(['OCD', 'Records']) || (bool) $this->activeSlipRouting($document, $user)
             ),
             'document'              => $this->formatDoc($document),

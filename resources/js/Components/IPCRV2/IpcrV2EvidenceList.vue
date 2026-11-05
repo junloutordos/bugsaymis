@@ -35,6 +35,8 @@ function toggle(id) {
           <span class="text-xs font-medium text-slate-500">{{ fmtDate(e.date) }}</span>
           <AppBadge v-if="e.pulled" color="green">In IPCR</AppBadge>
           <AppBadge v-if="e.committee" color="purple">Committee: {{ e.committee }}</AppBadge>
+          <AppBadge v-if="e.quantity" color="indigo">Qty {{ e.quantity }}</AppBadge>
+          <AppBadge v-if="e.milestone" color="slate">{{ e.milestone }}</AppBadge>
         </div>
         <p
           class="text-sm text-slate-700 mt-1 whitespace-pre-line break-words"

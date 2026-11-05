@@ -824,6 +824,13 @@ export const menuItems = [
         permissions: ["ipcr.v2.view"],
       },
       {
+        label: "Progress Monitoring",
+        routeName: "ipcr-v2-monitoring.index",
+        href: route("ipcr-v2-monitoring.index"),
+        icon: ClipboardDocumentListIcon,
+        permissions: ["ipcr.v2.view"],
+      },
+      {
         label: "Submission Ratings",
         routeName: "submission-rating.index",
         href: route("submission-rating.index"),
@@ -859,7 +866,7 @@ export const menuItems = [
         permissions: ["ipcr.admin"],
       },
       {
-        label: "IPCR V2 Monitoring (All Stages)",
+        label: "IPCR Records (All)",
         routeName: "admin-ipcr-v2.index",
         href: route("admin-ipcr-v2.index"),
         icon: ClipboardDocumentListIcon,

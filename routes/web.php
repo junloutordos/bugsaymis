@@ -1878,6 +1878,7 @@ Route::middleware('auth')->get('/library/statistics/report', [\App\Http\Controll
             Route::put('/performance-management/rating-periods/{period}', [\App\Http\Controllers\IPCRRatingPeriodController::class, 'update'])->name('ipcr-rating-periods.update');
             Route::post('/performance-management/rating-periods/{period}/close', [\App\Http\Controllers\IPCRRatingPeriodController::class, 'close'])->name('ipcr-rating-periods.close');
             Route::post('/performance-management/rating-periods/{period}/reopen', [\App\Http\Controllers\IPCRRatingPeriodController::class, 'reopen'])->name('ipcr-rating-periods.reopen');
+            Route::put('/performance-management/rating-periods/{period}/progress-cadence', [\App\Http\Controllers\IPCRV2\ProgressReportController::class, 'setCadence'])->name('ipcr-rating-periods.setCadence');
             Route::post('/performance-management/rating-periods/{period}/set-current', [\App\Http\Controllers\IPCRRatingPeriodController::class, 'setCurrent'])->name('ipcr-rating-periods.setCurrent');
             Route::post('/performance-management/rating-periods/copy-framework', [\App\Http\Controllers\IPCRRatingPeriodController::class, 'copyFramework'])->name('ipcr-rating-periods.copyFramework');
         });

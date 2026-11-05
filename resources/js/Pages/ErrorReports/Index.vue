@@ -268,7 +268,7 @@
 
 <script setup>
 import SearchInput from '@/Components/SearchInput.vue'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -346,13 +346,22 @@ function toggle(id) {
 
 // Per-report edit state (initialized from props)
 const edits = reactive({})
-props.reports.data.forEach(r => {
-  edits[r.id] = {
-    status:       r.status,
-    priority:     r.priority,
-    assigned_to:  r.assigned_to ?? null,
-    action_taken: r.action_taken ?? '',
-  }
+// Rebuilt whenever the list changes: tab/filter/page switches keep this component
+// mounted (preserveState), so one-time init left new report IDs without an entry.
+function syncEdits() {
+  props.reports.data.forEach(r => {
+    edits[r.id] = {
+      status:       r.status,
+      priority:     r.priority,
+      assigned_to:  r.assigned_to ?? null,
+      action_taken: r.action_taken ?? '',
+    }
+  })
+}
+syncEdits()
+watch(() => props.reports.data, () => {
+  syncEdits()
+  expanded.value = null
 })
 
 function saveEdit(r) {

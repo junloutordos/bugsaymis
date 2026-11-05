@@ -50,7 +50,7 @@ const uid  = computed(() => props.currentUserId ?? page.props.auth?.user?.id)
 
 const breadcrumbItems = computed(() => [
   { label: 'Document Tracking', href: route('document-tracking.index') },
-  { label: props.document.tracking_no },
+  { label: props.document.is_personal ? 'Personal item' : props.document.tracking_no },
 ])
 
 // ── Active routing step for current user ──────────────────────────────────
@@ -501,8 +501,8 @@ const overallBadgeCls = computed(() => {
 </script>
 
 <template>
-  <Head :title="`${document.tracking_no} — Document Tracking`" />
-  <AdminLayout :title="document.tracking_no">
+  <Head :title="`${document.is_personal ? 'Personal item' : document.tracking_no} — Document Tracking`" />
+  <AdminLayout :title="document.is_personal ? 'Personal item' : document.tracking_no">
     <div class="mx-auto space-y-6 max-w-5xl">
 
       <AppBreadcrumb :items="breadcrumbItems" />
@@ -512,11 +512,12 @@ const overallBadgeCls = computed(() => {
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div class="flex-1">
             <div class="flex flex-wrap items-center gap-2 mb-2">
-              <span class="font-mono text-sm font-bold text-indigo-700">{{ document.tracking_no }}</span>
-              <span :class="[badgeBase, originBadgeClass(document.origin_type)]">
+              <span v-if="document.is_personal" class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Personal item</span>
+              <span v-else class="font-mono text-sm font-bold text-indigo-700">{{ document.tracking_no }}</span>
+              <span v-if="!document.is_personal" :class="[badgeBase, originBadgeClass(document.origin_type)]">
                 {{ document.origin_type === 'external' ? 'External Incoming' : 'Internal' }}
               </span>
-              <span :class="[badgeBase, priorityBadgeClass(document.priority)]">
+              <span v-if="!document.is_personal" :class="[badgeBase, priorityBadgeClass(document.priority)]">
                 {{ document.priority }}
               </span>
               <AppBadge v-if="document.is_confidential" color="purple" class="gap-1">
@@ -540,8 +541,21 @@ const overallBadgeCls = computed(() => {
           </div>
         </div>
 
+        <!-- Personal item: a hand-over record, nothing else -->
+        <div v-if="document.is_personal" class="mt-4 grid grid-cols-2 gap-3 text-sm rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div>
+            <p class="text-xs text-slate-400 mb-0.5">Handed to</p>
+            <p class="font-medium text-slate-700">{{ document.personal_recipient?.name ?? '—' }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-400 mb-0.5">Received by Records</p>
+            <p class="font-medium text-slate-700">{{ fmtDate(document.date_received) }}</p>
+          </div>
+          <p class="col-span-2 text-xs text-slate-500">Not an official document. It did not go through OCD or the DTS routing.</p>
+        </div>
+
         <!-- Metadata grid -->
-        <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <div v-if="!document.is_personal" class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           <div>
             <p class="text-xs text-slate-400 mb-0.5">Type</p>
             <p class="font-medium text-slate-700">{{ document.document_type?.name ?? '—' }}</p>
@@ -561,7 +575,7 @@ const overallBadgeCls = computed(() => {
         </div>
 
         <!-- External doc details -->
-        <div v-if="document.origin_type === 'external'" class="mt-4 bg-green-50 border border-green-100 rounded-lg p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <div v-if="document.origin_type === 'external' && !document.is_personal" class="mt-4 bg-green-50 border border-green-100 rounded-lg p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           <div>
             <p class="text-xs text-slate-400 mb-0.5">Source Office</p>
             <p class="font-medium text-slate-700">{{ document.source_office ?? '—' }}</p>

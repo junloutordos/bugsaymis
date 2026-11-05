@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from "vue"
+import { ref, computed, watch, nextTick } from "vue"
 import { Head, router, usePage } from "@inertiajs/vue3"
 import AdminLayout from "@/Layouts/AdminLayout.vue"
 import AppFilterBar from "@/Components/AppFilterBar.vue"
@@ -21,11 +21,15 @@ import axios from "axios"
 import { useSubmit } from "@/Composables/useSubmit"
 import { confirmDelete } from "@/Composables/useConfirm.js"
 import AppActionCell from '@/Components/AppActionCell.vue'
+import TargetBoard from '@/Components/Accomplishments/TargetBoard.vue'
+import ProgressReportsPanel from '@/Components/Accomplishments/ProgressReportsPanel.vue'
 
 const props = defineProps({
   accomplishments: Array,
   ipcrPlans:       { type: Array, default: () => [] },
   v2Items:         { type: Array, default: () => [] },
+  targets:         { type: Array, default: () => [] },
+  progressReports: { type: Array, default: () => [] },
   committeeUpdates:{ type: Array, default: () => [] },
   months:          Array,
   selectedMonth:   String,
@@ -49,7 +53,9 @@ function onMonthChange(val) {
 // ─── Add / Edit modal ────────────────────────────────────────────────────────
 const showModal    = ref(false)
 const editingId    = ref(null)
-const form         = ref({ link: "", accomplishment_date: "", description: "" })
+const form         = ref({ link: "", accomplishment_date: "", description: "", quantity: "", milestone_id: "" })
+const view         = ref("diary") // diary | targets | reports
+const reportsOwed = computed(() => props.progressReports.flatMap(r => r.cycles).filter(c => ['due', 'overdue', 'needs_action'].includes(c.state)).length)
 const formErrors   = ref({})
 
 function linkKeyOf(acc) {
@@ -73,6 +79,10 @@ const coreItems    = computed(() => props.v2Items.filter(i => i.kind === "core")
 const supportItems = computed(() => props.v2Items.filter(i => i.kind === "support"))
 
 const selectedV2Item = computed(() => props.v2Items.find(i => i.key === form.value.link) ?? null)
+const milestoneOptions = computed(() => selectedV2Item.value?.milestones ?? [])
+
+// A milestone belongs to one item: changing the linked item clears it.
+watch(() => form.value.link, (now, was) => { if (now !== was) form.value.milestone_id = "" })
 
 const dateOutsidePeriod = computed(() => {
   const it = selectedV2Item.value
@@ -89,9 +99,17 @@ const periodHint = computed(() => {
 
 function openAdd() {
   editingId.value  = null
-  form.value       = { link: "", accomplishment_date: today(), description: "" }
+  form.value       = { link: "", accomplishment_date: today(), description: "", quantity: "", milestone_id: "" }
   formErrors.value = {}
   showModal.value  = true
+}
+
+// Opened from the "By target" board, already pointing at a target (and optionally one of its milestones).
+function openAddFor(itemKey, milestoneId = "") {
+  openAdd()
+  form.value.link = itemKey
+  // the link watcher clears milestone_id on the next tick, so set it after that
+  nextTick(() => { form.value.milestone_id = milestoneId ? String(milestoneId) : "" })
 }
 
 function openEdit(acc) {
@@ -100,6 +118,8 @@ function openEdit(acc) {
     link:                linkKeyOf(acc),
     accomplishment_date: String(acc.accomplishment_date).slice(0, 10),
     description:         acc.description,
+    quantity:            acc.quantity ?? "",
+    milestone_id:        acc.milestone_id ? String(acc.milestone_id) : "",
   }
   formErrors.value = {}
   showModal.value  = true
@@ -112,6 +132,8 @@ function submitForm() {
     ...linkPayload(form.value.link),
     accomplishment_date: form.value.accomplishment_date,
     description:         form.value.description,
+    quantity:            form.value.quantity === "" ? null : Number(form.value.quantity),
+    milestone_id:        form.value.milestone_id ? Number(form.value.milestone_id) : null,
   }
   const opts = {
     resetOnSuccess: true,
@@ -421,8 +443,17 @@ const monthLabel = computed(() => {
         </template>
       </AppFilterBar>
 
+      <!-- ── View tabs ───────────────────────────────────────────────────── -->
+      <div class="flex gap-6 border-b border-slate-200" role="tablist">
+        <button v-for="t in [{ k: 'diary', l: 'Diary' }, { k: 'targets', l: 'By target' }, { k: 'reports', l: 'Reports' }]" :key="t.k" type="button" role="tab"
+          :aria-selected="view === t.k"
+          class="-mb-px border-b-2 px-0.5 pb-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:text-indigo-700"
+          :class="view === t.k ? 'border-indigo-600 text-indigo-900' : 'border-transparent text-slate-500 hover:text-slate-700'"
+          @click="view = t.k">{{ t.l }}<span v-if="t.k === 'reports' && reportsOwed" class="ml-1.5 inline-flex min-w-[1.25rem] justify-center rounded-full bg-warning-50 px-1.5 text-[11px] font-medium text-warning-700">{{ reportsOwed }}</span></button>
+      </div>
+
       <!-- ── Stats ───────────────────────────────────────────────────────── -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div v-if="view === 'diary'" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div v-for="st in stats" :key="st.label"
           class="bg-white rounded-xl ring-1 ring-slate-200/70 shadow-sm px-4 py-3">
           <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{{ st.label }}</p>
@@ -431,7 +462,7 @@ const monthLabel = computed(() => {
       </div>
 
       <!-- ── Committee accomplishments not yet in diary ──────────────────── -->
-      <div v-if="committeeUpdates.length && !committeeDismissed"
+      <div v-if="view === 'diary' && committeeUpdates.length && !committeeDismissed"
         class="rounded-xl bg-purple-50/60 ring-1 ring-purple-200 p-4">
         <div class="flex items-start gap-3">
           <UsersIcon class="w-5 h-5 text-purple-700 shrink-0 mt-0.5" />
@@ -466,7 +497,10 @@ const monthLabel = computed(() => {
       </div>
 
       <!-- ── Accomplishments table ────────────────────────────────────────── -->
-      <AppTable :is-empty="!accomplishments.length" :skeleton-cols="6">
+      <TargetBoard v-if="view === 'targets'" :targets="targets" @log-entry="openAddFor" />
+      <ProgressReportsPanel v-if="view === 'reports'" :reports="progressReports" />
+
+      <AppTable v-if="view === 'diary'" :is-empty="!accomplishments.length" :skeleton-cols="6">
         <template #head>
           <tr>
             <th class="px-4 py-3 w-10">
@@ -492,6 +526,10 @@ const monthLabel = computed(() => {
           </td>
           <td class="px-4 py-3 max-w-sm text-sm text-slate-700">
             <p class="whitespace-pre-wrap break-words">{{ acc.description }}</p>
+            <div v-if="acc.quantity || acc.milestone" class="mt-1 flex flex-wrap gap-1.5">
+              <AppBadge v-if="acc.quantity" color="indigo">Qty {{ Number(acc.quantity) }}</AppBadge>
+              <AppBadge v-if="acc.milestone" color="slate">{{ acc.milestone.title }}</AppBadge>
+            </div>
             <div v-if="acc.task_update" class="mt-1">
               <AppBadge color="purple">Committee{{ acc.task_update.task?.committee?.name ? ": " + acc.task_update.task.committee.name : "" }}</AppBadge>
             </div>
@@ -617,6 +655,16 @@ const monthLabel = computed(() => {
             <option v-for="p in ipcrPlans" :key="p.id" :value="'plan:' + p.id">{{ p.label }}</option>
           </optgroup>
         </AppSelect>
+        <p class="-mt-2 text-xs text-slate-500">
+          Entries linked to an IPCR item are visible to your supervisor once your targets are approved. Entries left unlinked stay private.
+        </p>
+
+        <div v-if="selectedV2Item" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <AppSelect v-model="form.milestone_id" label="Milestone (optional)" placeholder="— None —" :error="formErrors.milestone_id">
+            <option v-for="m in milestoneOptions" :key="m.id" :value="String(m.id)">{{ m.title }}</option>
+          </AppSelect>
+          <AppInput v-model="form.quantity" type="number" min="0" step="any" label="Quantity (optional)" placeholder="e.g. 3" :error="formErrors.quantity" />
+        </div>
 
         <AppTextarea
           v-model="form.description"

@@ -25,12 +25,29 @@ class AdminIpcrV2Controller extends Controller
         private PersonNameFormatter $nameFormatter = new PersonNameFormatter()
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $records = IpcrV2Record::with('user.pds.personalInfo', 'period')->latest('id')->get();
-        $records->each(fn ($record) => $record->user->setAttribute('formatted_name', $this->nameFormatter->formal($record->user)));
+        $filters = [
+            'search'    => trim((string) $request->query('search', '')) ?: null,
+            'period_id' => $request->integer('period_id') ?: null,
+            'status'    => $request->query('status') ?: null,
+        ];
 
-        return Inertia::render('IPCRV2/AdminIpcrV2Index', ['records' => $records]);
+        $records = IpcrV2Record::with('user.pds.personalInfo', 'period')
+            ->when($filters['search'], fn ($q, $s) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', '%' . $s . '%')))
+            ->when($filters['period_id'], fn ($q, $id) => $q->where('rating_period_id', $id))
+            ->when($filters['status'], fn ($q, $st) => $q->where('status', $st))
+            ->latest('id')
+            ->paginate(25)
+            ->withQueryString();
+        $records->getCollection()->each(fn ($record) => $record->user->setAttribute('formatted_name', $this->nameFormatter->formal($record->user)));
+
+        return Inertia::render('IPCRV2/AdminIpcrV2Index', [
+            'records'  => $records,
+            'filters'  => $filters,
+            'periods'  => \App\Models\IPCRRatingPeriod::orderByDesc('start_date')->orderByDesc('id')->get(['id', 'label']),
+            'statuses' => IpcrV2Record::query()->distinct()->orderBy('status')->pluck('status'),
+        ]);
     }
 
     public function show(Request $request, int $id)
@@ -41,6 +58,7 @@ class AdminIpcrV2Controller extends Controller
 
         return Inertia::render('IPCRV2/AdminIpcrV2Show', [
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
+            'trail' => app(\App\Services\IPCRV2\IpcrV2TrailService::class)->forRecord($record, $request->user()),
             'ipcr' => $record,
             'strategicIndicators' => $this->strategic->currentIndicators(),
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,

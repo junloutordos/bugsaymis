@@ -32,6 +32,7 @@ const props = defineProps({
   documentTypes:   Array,
   users:           Array,
   canLogExternal:  Boolean,
+  canLogPersonal:  Boolean,   // Records only: hand a personal (non-official) item straight to an employee
   canSeeExternal:  Boolean,
   isAdmin:         Boolean,
 })
@@ -174,7 +175,9 @@ const form = ref({
   document_number: '', deadline_at: '', receiver_id: '', instructions: '',
   scan_base64: null, scan_filename: '', scan_mime: '',
   co_proponent_ids: [],
+  is_personal: false, personal_recipient_id: '',
 })
+const isPersonal = computed(() => logOrigin.value === 'external' && form.value.is_personal)
 
 // ── Calendar of Activities (types flagged requires_calendar) ────────────────
 const showWizard = ref(false)
@@ -189,6 +192,8 @@ function planSettled(p) {
 function openModal(origin) {
   plan.value = null
   form.value.co_proponent_ids = []
+  form.value.is_personal = false
+  form.value.personal_recipient_id = ''
   logOrigin.value            = origin
   form.value.origin_type     = origin
   form.value.document_type_id = ''   // reset so stale selection from opposite category is cleared
@@ -209,7 +214,11 @@ function handleScan(e) {
 function submitForm() {
   submitting.value = true
   errors.value     = {}
-  router.post(route('document-tracking.store'), { ...form.value, calendar_proposal_id: needsCalendar.value ? plan.value?.id ?? null : null, co_proponent_ids: isProposal.value ? form.value.co_proponent_ids : [] }, {
+  // A personal item carries only what Records hands over: who it is for, what it is, and when it came.
+  const payload = isPersonal.value
+    ? { is_personal: true, origin_type: 'external', personal_recipient_id: form.value.personal_recipient_id, subject: form.value.subject, date_received: form.value.date_received }
+    : { ...form.value, is_personal: false, calendar_proposal_id: needsCalendar.value ? plan.value?.id ?? null : null, co_proponent_ids: isProposal.value ? form.value.co_proponent_ids : [] }
+  router.post(route('document-tracking.store'), payload, {
     onSuccess: () => { showModal.value = false },
     onError:   e  => { errors.value = e },
     onFinish:  ()  => { submitting.value = false },
@@ -386,7 +395,8 @@ const needsManualReceiver = computed(() =>
         <tr v-for="doc in displayed" :key="doc.id" class="hover:bg-indigo-50/40 cursor-pointer"
           @click="router.visit(route('document-tracking.show', doc.id))">
           <td class="px-4 py-3">
-            <span class="font-mono text-xs font-bold text-indigo-600">{{ doc.tracking_no }}</span>
+            <span v-if="doc.is_personal" class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">Personal</span>
+            <span v-else class="font-mono text-xs font-bold text-indigo-600">{{ doc.tracking_no }}</span>
             <div v-if="!isExternalScope && doc.document_number" class="text-[11px] text-slate-400">Ref: {{ doc.document_number }}</div>
           </td>
           <td class="px-4 py-3 max-w-[260px]">
@@ -432,7 +442,8 @@ const needsManualReceiver = computed(() =>
             @click="router.visit(route('document-tracking.show', doc.id))">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <span class="font-mono text-xs font-bold text-indigo-600">{{ doc.tracking_no }}</span>
+                <span v-if="doc.is_personal" class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">Personal</span>
+            <span v-else class="font-mono text-xs font-bold text-indigo-600">{{ doc.tracking_no }}</span>
                 <div class="flex items-center gap-1 mt-0.5">
                   <LockClosedIcon v-if="doc.is_confidential" class="h-3.5 w-3.5 text-purple-500 shrink-0" />
                   <ExclamationTriangleIcon v-if="doc.has_overdue" class="h-3.5 w-3.5 text-red-500 shrink-0" />
@@ -474,16 +485,35 @@ const needsManualReceiver = computed(() =>
     <AppModal
       :show="showModal"
       size="2xl"
-      :title="logOrigin === 'external' ? '📥 Log External Incoming Document' : '📄 Create Internal Document'"
-      :subtitle="logOrigin === 'external'
+      :title="isPersonal ? '🎁 Log Personal Item' : logOrigin === 'external' ? '📥 Log External Incoming Document' : '📄 Create Internal Document'"
+      :subtitle="isPersonal ? 'Not an official document: no OCD review, no scan. The employee is notified to pick it up.' : logOrigin === 'external'
         ? 'Record a document received from an external agency/office'
         : 'Route an internal document across offices or personnel'"
       @close="showModal = false"
     >
       <form @submit.prevent="submitForm" class="space-y-4">
 
+        <!-- Personal item (Records only) -->
+        <label v-if="logOrigin === 'external' && canLogPersonal" class="flex items-start gap-2 rounded-lg border border-slate-200 p-3 cursor-pointer" data-help="personal-item">
+          <input type="checkbox" v-model="form.is_personal" class="mt-0.5 rounded border-slate-300 text-indigo-600" />
+          <span>
+            <span class="block text-sm font-medium text-slate-800">Personal item, not an official document</span>
+            <span class="block text-xs text-slate-500">Skips OCD and the DTS process. Records hands it directly to the employee; it is logged as closed.</span>
+          </span>
+        </label>
+
+        <!-- Personal item: recipient -->
+        <div v-if="isPersonal">
+          <label class="block text-sm font-medium text-slate-700 mb-1">Hand over to <span class="text-red-500">*</span></label>
+          <select v-model="form.personal_recipient_id" required class="app-input">
+            <option value="">Select employee…</option>
+            <option v-for="u in users" :key="u.id" :value="u.id">{{ userDisplayName(u, users) }}</option>
+          </select>
+          <p v-if="errors.personal_recipient_id" class="text-xs text-red-500 mt-1">{{ errors.personal_recipient_id }}</p>
+        </div>
+
         <!-- Document Type -->
-        <div>
+        <div v-if="!isPersonal">
           <label class="block text-sm font-medium text-slate-700 mb-1">Document Type <span class="text-red-500">*</span></label>
           <select v-model="form.document_type_id" required
             class="app-input">
@@ -501,7 +531,7 @@ const needsManualReceiver = computed(() =>
         </div>
 
         <!-- Approval chain + co-proponents (activity proposals) -->
-        <div v-if="isProposal" class="space-y-3" data-help="proposal-extras">
+        <div v-if="isProposal && !isPersonal" class="space-y-3" data-help="proposal-extras">
           <div v-if="hasApproval" class="rounded-xl border border-slate-200 bg-slate-50/60 p-4" data-help="approval-chain">
             <p class="flex items-center gap-2 text-sm font-semibold text-slate-900"><CheckBadgeIcon class="h-4 w-4 text-emerald-600" /> Approval chain</p>
             <p v-if="chainLoading" class="mt-2 text-xs text-slate-400">Finding your approvers…</p>
@@ -561,15 +591,15 @@ const needsManualReceiver = computed(() =>
 
         <!-- Subject -->
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Subject <span class="text-red-500">*</span></label>
-          <input v-model="form.subject" type="text" required
+          <label class="block text-sm font-medium text-slate-700 mb-1">{{ isPersonal ? 'Item' : 'Subject' }} <span class="text-red-500">*</span></label>
+          <input v-model="form.subject" type="text" required :maxlength="isPersonal ? 255 : 500"
             class="app-input"
-            placeholder="Brief subject / title of the document" />
+            :placeholder="isPersonal ? 'e.g. Parcel, Letter (keep it generic)' : 'Brief subject / title of the document'" />
           <p v-if="errors.subject" class="text-xs text-red-500 mt-1">{{ errors.subject }}</p>
         </div>
 
         <!-- External fields -->
-        <template v-if="logOrigin === 'external'">
+        <template v-if="logOrigin === 'external' && !isPersonal">
           <div class="bg-green-50 border border-green-200 rounded-xl p-4 space-y-3">
             <p class="text-xs font-semibold text-green-700 uppercase tracking-wide">External Document Details</p>
             <div class="grid grid-cols-2 gap-3">
@@ -607,8 +637,13 @@ const needsManualReceiver = computed(() =>
           </div>
         </template>
 
+        <div v-if="isPersonal">
+          <label class="app-label">Date Received</label>
+          <input v-model="form.date_received" type="date" class="app-input" />
+        </div>
+
         <!-- Priority / Urgency -->
-        <div class="grid grid-cols-2 gap-3">
+        <div v-if="!isPersonal" class="grid grid-cols-2 gap-3">
           <div>
             <label class="app-label">Priority</label>
             <select v-model="form.priority"
@@ -626,7 +661,7 @@ const needsManualReceiver = computed(() =>
         </div>
 
         <!-- Manual receiver -->
-        <div v-if="needsManualReceiver">
+        <div v-if="needsManualReceiver && !isPersonal">
           <label class="block text-sm font-medium text-slate-700 mb-1">Route To <span class="text-red-500">*</span></label>
           <select v-model="form.receiver_id"
             class="app-input">
@@ -636,7 +671,7 @@ const needsManualReceiver = computed(() =>
         </div>
 
         <!-- Instructions -->
-        <div>
+        <div v-if="!isPersonal">
           <label class="block text-sm font-medium text-slate-700 mb-1">Instructions / Routing Notes</label>
           <textarea v-model="form.instructions" rows="2"
             class="app-input"
@@ -644,14 +679,14 @@ const needsManualReceiver = computed(() =>
         </div>
 
         <!-- Deadline -->
-        <div>
+        <div v-if="!isPersonal">
           <label class="block text-sm font-medium text-slate-700 mb-1">Deadline (optional)</label>
           <input v-model="form.deadline_at" type="datetime-local"
             class="app-input" />
         </div>
 
         <!-- Scan / Attachment -->
-        <div>
+        <div v-if="!isPersonal">
           <label class="block text-sm font-medium text-slate-700 mb-1">Scan / Attachment</label>
           <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="handleScan"
             class="w-full text-sm text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
@@ -660,7 +695,7 @@ const needsManualReceiver = computed(() =>
         </div>
 
         <!-- Description -->
-        <div>
+        <div v-if="!isPersonal">
           <label class="block text-sm font-medium text-slate-700 mb-1">Description (optional)</label>
           <textarea v-model="form.description" rows="2"
             class="app-input"
@@ -668,7 +703,7 @@ const needsManualReceiver = computed(() =>
         </div>
 
         <!-- Confidential -->
-        <label class="flex items-center gap-2 cursor-pointer">
+        <label v-if="!isPersonal" class="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" v-model="form.is_confidential" class="rounded border-slate-300 text-indigo-600" />
           <span class="text-sm text-slate-700 flex items-center gap-1">
             <LockClosedIcon class="h-3.5 w-3.5 text-purple-500" /> Mark as confidential
@@ -679,8 +714,8 @@ const needsManualReceiver = computed(() =>
 
       <template #footer>
         <AppButton variant="secondary" @click="showModal = false">Cancel</AppButton>
-        <AppButton :variant="logOrigin === 'external' ? 'success' : 'primary'" :loading="submitting" :disabled="(needsCalendar && !plan) || (hasApproval && (chainLoading || !chainOk))" @click="submitForm">
-          {{ logOrigin === 'external' ? 'Log Document' : 'Create & Route' }}
+        <AppButton :variant="logOrigin === 'external' ? 'success' : 'primary'" :loading="submitting" :disabled="(isPersonal && !form.personal_recipient_id) || (needsCalendar && !plan) || (hasApproval && (chainLoading || !chainOk))" @click="submitForm">
+          {{ isPersonal ? 'Log Personal Item' : logOrigin === 'external' ? 'Log Document' : 'Create & Route' }}
         </AppButton>
       </template>
     </AppModal>

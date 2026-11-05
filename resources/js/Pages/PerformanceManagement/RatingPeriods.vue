@@ -134,13 +134,14 @@ const copyFramework = () => {
           </AppButton>
         </div>
 
-        <AppTable :is-empty="!group.periods.length" :skeleton-cols="7">
+        <AppTable :is-empty="!group.periods.length" :skeleton-cols="8">
           <template #head>
             <tr>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Rating Period</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Semester</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Start</th>
               <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">End</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Progress reports</th>
               <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">IPCRs</th>
               <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Status</th>
               <th class="px-4 py-3 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
@@ -155,6 +156,19 @@ const copyFramework = () => {
             <td class="px-4 py-3 text-sm text-slate-700">{{ p.semester ? `Semester ${p.semester}` : '—' }}</td>
             <td class="px-4 py-3 text-xs text-slate-500">{{ formatDate(p.start_date) }}</td>
             <td class="px-4 py-3 text-xs text-slate-500">{{ formatDate(p.end_date) }}</td>
+            <td class="px-4 py-3">
+              <select
+                :value="p.progress_cadence ?? 'monthly'"
+                :disabled="p.status !== 'open'"
+                class="rounded-lg border-0 bg-slate-50 py-1 pl-2 pr-7 text-xs text-slate-700 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+                :aria-label="`Progress report cadence for ${p.label}`"
+                @change="router.put(route('ipcr-rating-periods.setCadence', p.id), { progress_cadence: $event.target.value }, { preserveScroll: true })"
+              >
+                <option value="monthly">Monthly</option>
+                <option value="quarterly">Quarterly</option>
+                <option value="off">Off</option>
+              </select>
+            </td>
             <td class="px-4 py-3 text-center text-sm text-slate-700">{{ p.ipcrs_count }}</td>
             <td class="px-4 py-3 text-center">
               <AppBadge :color="p.status === 'open' ? 'green' : 'slate'">{{ p.status === 'open' ? 'Open' : 'Closed' }}</AppBadge>
