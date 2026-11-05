@@ -11,6 +11,7 @@ import IpcrV2SupportItemsTable from "@/Components/IPCRV2/IpcrV2SupportItemsTable
 import IpcrV2SummarySection from "@/Components/IPCRV2/IpcrV2SummarySection.vue"
 import IpcrV2StatusTimeline from "@/Components/IPCRV2/IpcrV2StatusTimeline.vue"
 import IpcrV2SubmissionEvidence from "@/Components/IPCRV2/IpcrV2SubmissionEvidence.vue"
+import IpcrV2ProgressTrail from "@/Components/IPCRV2/IpcrV2ProgressTrail.vue"
 import DigitalSignaturePin from "@/Components/DigitalSignaturePin.vue"
 import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
 import { useSubmit } from "@/Composables/useSubmit"
@@ -28,6 +29,7 @@ const props = defineProps({
   hasPin: Boolean,
   signatureUri: String,
   submissionEvidence: { type: Object, default: null },
+  trail: { type: Object, default: null },
 })
 
 const { isSubmitting, submit } = useSubmit()
@@ -104,6 +106,8 @@ function saveComments(text) {
         </table>
       </div>
     </div>
+
+    <IpcrV2ProgressTrail :trail="trail" />
 
     <IpcrV2SubmissionEvidence :evidence="submissionEvidence" />
 

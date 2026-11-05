@@ -18,7 +18,7 @@ class IpcrV2EvidenceService
         $coreIds    = $record->coreItems()->pluck('id');
         $supportIds = $record->supportItems()->pluck('id');
 
-        $entries = Accomplishment::with(['photos', 'taskUpdate.task.committee:id,name'])
+        $entries = Accomplishment::with(['photos', 'milestone:id,title', 'taskUpdate.task.committee:id,name'])
             ->where('user_id', $record->user_id)
             ->where(fn ($q) => $q->whereIn('ipcr_v2_core_item_id', $coreIds)->orWhereIn('ipcr_v2_support_item_id', $supportIds))
             ->orderBy('accomplishment_date')
@@ -28,6 +28,8 @@ class IpcrV2EvidenceService
             'id'             => $a->id,
             'date'           => $a->accomplishment_date->toDateString(),
             'description'    => $a->description,
+            'quantity'       => $a->quantity !== null ? (float) $a->quantity : null,
+            'milestone'      => $a->milestone?->title,
             'pulled'         => $a->pulled_at !== null,
             'committee'      => $a->taskUpdate?->task?->committee?->name,
             'proofs'         => $a->photos->map(fn ($p) => ['name' => $p->file_name, 'url' => $p->url])->values()->all(),

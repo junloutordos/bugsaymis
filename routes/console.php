@@ -89,6 +89,9 @@ Schedule::command('committees:vacancy-alerts')->dailyAt('07:45')->withoutOverlap
 // ── Committees: notify assignees/board managers of overdue recurring task accomplishments ───
 Schedule::command('committees:cadence-reminders')->dailyAt('08:00')->withoutOverlapping();
 
+// ── IPCR V2: progress-report reminders to employees/supervisors, escalation to the Division Chief ───
+Schedule::command('ipcr-v2:progress-reminders')->weekdays()->dailyAt('08:15')->withoutOverlapping();
+
 // ── Committees: remind members of meetings starting within the reminder window ───
 Schedule::command('committees:meeting-reminders')->hourly()->withoutOverlapping();
 

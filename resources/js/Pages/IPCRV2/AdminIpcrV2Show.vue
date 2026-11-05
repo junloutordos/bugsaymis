@@ -8,6 +8,7 @@ import IpcrV2CoreItemsTable from "@/Components/IPCRV2/IpcrV2CoreItemsTable.vue"
 import IpcrV2SupportItemsTable from "@/Components/IPCRV2/IpcrV2SupportItemsTable.vue"
 import IpcrV2SummarySection from "@/Components/IPCRV2/IpcrV2SummarySection.vue"
 import IpcrV2StatusTimeline from "@/Components/IPCRV2/IpcrV2StatusTimeline.vue"
+import IpcrV2ProgressTrail from "@/Components/IPCRV2/IpcrV2ProgressTrail.vue"
 import AppButton from "@/Components/AppButton.vue"
 import DigitalSignaturePin from "@/Components/DigitalSignaturePin.vue"
 import { ipcrStatusClass } from "@/Composables/ipcrStatusClass"
@@ -19,6 +20,7 @@ import Swal from "sweetalert2"
 
 const props = defineProps({
   evidence: { type: Object, default: () => ({ core: {}, support: {} }) },
+  trail: { type: Object, default: null },
   ipcr: Object,
   strategicIndicators: Array,
   ocdUser: Object,
@@ -47,7 +49,7 @@ async function reopen() {
 
 <template>
   <Head :title="`IPCR V2 — ${ipcr.user?.formatted_name}`" />
-  <AdminLayout title="IPCR V2 Monitoring (All Stages)">
+  <AdminLayout title="IPCR Records (All)">
     <AppPageHeader :title="ipcr.user?.formatted_name" :subtitle="ipcr.period?.label">
       <template #actions>
         <span class="text-xs px-2 py-1 rounded-full" :class="ipcrStatusClass(ipcr.status)">{{ ipcr.status }}</span>
@@ -86,6 +88,8 @@ async function reopen() {
         </table>
       </div>
     </div>
+
+    <IpcrV2ProgressTrail :trail="trail" />
 
     <IpcrV2SummarySection
       :summary="summary"

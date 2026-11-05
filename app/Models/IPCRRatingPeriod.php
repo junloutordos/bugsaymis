@@ -8,13 +8,14 @@ class IPCRRatingPeriod extends Model
 {
     protected $table = 'ipcr_rating_periods';
 
-    protected $fillable = ['label', 'year', 'semester', 'start_date', 'end_date', 'status', 'is_active', 'is_current'];
+    protected $fillable = ['label', 'year', 'semester', 'start_date', 'end_date', 'status', 'is_active', 'is_current', 'progress_cadence', 'progress_reports_start'];
 
     protected $casts = [
         'start_date' => 'date:Y-m-d',
         'end_date'   => 'date:Y-m-d',
         'is_active'  => 'boolean',
         'is_current' => 'boolean',
+        'progress_reports_start' => 'date:Y-m-d',
     ];
 
     public const STATUS_OPEN = 'open';

@@ -22,8 +22,25 @@ Route::middleware(['web', 'auth', 'pshs.email'])->group(function () {
     });
 
     Route::middleware('permission:ipcr.v2.update')->group(function () {
+        Route::post('/ipcr-v2/{id}/progress-reports', [\App\Http\Controllers\IPCRV2\ProgressReportController::class, 'store'])->name('ipcr-v2-progress.store')->whereNumber('id');
+        Route::post('/ipcr-v2/milestones', [\App\Http\Controllers\IPCRV2\MilestoneController::class, 'store'])->name('ipcr-v2-milestones.store');
+        Route::put('/ipcr-v2/milestones/{milestone}', [\App\Http\Controllers\IPCRV2\MilestoneController::class, 'update'])->name('ipcr-v2-milestones.update');
+        Route::delete('/ipcr-v2/milestones/{milestone}', [\App\Http\Controllers\IPCRV2\MilestoneController::class, 'destroy'])->name('ipcr-v2-milestones.destroy');
         Route::put('/employee-ipcr-v2/{id}/core-items/{coreItem}', [EmployeeIpcrV2Controller::class, 'updateCoreItem'])->name('employee-ipcr-v2.updateCoreItem');
         Route::put('/employee-ipcr-v2/{id}/support-items/{supportItem}', [EmployeeIpcrV2Controller::class, 'updateSupportItem'])->name('employee-ipcr-v2.updateSupportItem');
+    });
+
+    // Progress monitoring — scoping (supervisor / unit head / Division Chief / campus-wide) is enforced by IpcrV2MonitoringService.
+    Route::middleware('permission:ipcr.v2.view')->group(function () {
+        Route::get('/performance-management/progress-monitoring', [\App\Http\Controllers\IPCRV2\MonitoringController::class, 'index'])->name('ipcr-v2-monitoring.index');
+        Route::get('/performance-management/progress-monitoring/report', [\App\Http\Controllers\IPCRV2\MonitoringController::class, 'report'])->name('ipcr-v2-monitoring.report');
+        Route::get('/performance-management/progress-monitoring/{id}', [\App\Http\Controllers\IPCRV2\MonitoringController::class, 'show'])->name('ipcr-v2-monitoring.show')->whereNumber('id');
+        Route::post('/performance-management/progress-monitoring/{id}/observations', [\App\Http\Controllers\IPCRV2\ObservationController::class, 'store'])->name('ipcr-v2-observations.store')->whereNumber('id');
+        Route::put('/performance-management/progress-monitoring/observations/{observation}', [\App\Http\Controllers\IPCRV2\ObservationController::class, 'update'])->name('ipcr-v2-observations.update');
+        Route::delete('/performance-management/progress-monitoring/observations/{observation}', [\App\Http\Controllers\IPCRV2\ObservationController::class, 'destroy'])->name('ipcr-v2-observations.destroy');
+        Route::post('/performance-management/progress-monitoring/{ipcrV2}/coaching-sessions', [\App\Http\Controllers\IPCRV2\IpcrV2CoachingSessionController::class, 'store'])->name('ipcr-v2-monitoring.coaching.store')->whereNumber('ipcrV2');
+        Route::delete('/performance-management/progress-monitoring/{ipcrV2}/coaching-sessions/{coachingSession}', [\App\Http\Controllers\IPCRV2\IpcrV2CoachingSessionController::class, 'destroy'])->name('ipcr-v2-monitoring.coaching.destroy')->whereNumber('ipcrV2');
+        Route::post('/performance-management/progress-monitoring/reports/{report}/review', [\App\Http\Controllers\IPCRV2\ProgressReportController::class, 'review'])->name('ipcr-v2-progress.review');
     });
 
     Route::middleware('permission:ipcr.v2.view')->group(function () {

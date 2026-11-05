@@ -14,12 +14,15 @@ class Accomplishment extends Model
         'committee_task_update_id',
         'accomplishment_date',
         'description',
+        'quantity',
+        'milestone_id',
         'pulled_at',
     ];
 
     protected $casts = [
         'accomplishment_date' => 'date:Y-m-d',
         'pulled_at' => 'datetime',
+        'quantity' => 'decimal:2',
     ];
 
     public function user()
@@ -45,6 +48,11 @@ class Accomplishment extends Model
     public function taskUpdate()
     {
         return $this->belongsTo(CommitteeTaskUpdate::class, 'committee_task_update_id');
+    }
+
+    public function milestone()
+    {
+        return $this->belongsTo(\App\Models\IPCRV2\IpcrV2Milestone::class, 'milestone_id');
     }
 
     /** The linked V2 item, whichever kind. */

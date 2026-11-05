@@ -27,7 +27,7 @@ class AdminIpcrV2ControllerTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin-ipcr-v2.index'));
 
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page->has('records', 2));
+        $response->assertInertia(fn ($page) => $page->where('records.total', 2));
     }
 
     public function test_non_administrator_is_forbidden(): void

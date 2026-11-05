@@ -9,7 +9,7 @@ class IpcrV2CoachingSession extends Model
     protected $table = 'ipcr_v2_coaching_sessions';
 
     protected $fillable = [
-        'ipcr_v2_id', 'activity_type', 'mechanism', 'meeting_date',
+        'ipcr_v2_id', 'ipcr_v2_core_item_id', 'ipcr_v2_support_item_id', 'activity_type', 'mechanism', 'meeting_date',
         'channel_memo', 'channel_others', 'remarks',
         'conducted_by_name', 'conducted_at', 'noted_by_name', 'noted_at',
     ];

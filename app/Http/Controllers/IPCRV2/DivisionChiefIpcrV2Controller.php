@@ -56,6 +56,7 @@ class DivisionChiefIpcrV2Controller extends Controller
 
         return Inertia::render('IPCRV2/DivisionChiefIpcrV2Show', [
             'evidence' => app(\App\Services\IPCRV2\IpcrV2EvidenceService::class)->forRecord($record),
+            'trail' => app(\App\Services\IPCRV2\IpcrV2TrailService::class)->forRecord($record, $request->user()),
             'ipcr' => $record,
             'strategicIndicators' => $this->strategic->currentIndicators(),
             'ocdUser' => $ocdUser ? [...$ocdUser->only('name', 'position'), 'formatted_name' => $this->nameFormatter->formal($ocdUser)] : null,

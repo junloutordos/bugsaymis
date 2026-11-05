@@ -59,5 +59,6 @@ return [
         'Improvement Plan Reminder' => 'reminders',
         'Clinic Referral Reminder' => 'reminders',
         'Dorm Nightly Monitoring' => 'reminders',
+        'IPCR Progress Reminder' => 'reminders',
     ],
 ];

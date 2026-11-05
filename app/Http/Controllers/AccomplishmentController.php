@@ -8,6 +8,7 @@ use App\Models\CommitteeTaskUpdate;
 use App\Models\Division;
 use App\Models\EmployeeIPCRPlan;
 use App\Models\IPCRV2\IpcrV2CoreItem;
+use App\Models\IPCRV2\IpcrV2Milestone;
 use App\Models\IPCRV2\IpcrV2Record;
 use App\Models\IPCRV2\IpcrV2SupportItem;
 use App\Models\Office;
@@ -75,6 +76,7 @@ class AccomplishmentController extends Controller
                 'coreItem:id,ipcr_v2_id,label,success_indicator',
                 'supportItem:id,ipcr_v2_id,label,success_indicator',
                 'taskUpdate.task.committee:id,name',
+                'milestone:id,title',
                 'photos',
             ])
             ->where('user_id', $user->id)
@@ -93,6 +95,8 @@ class AccomplishmentController extends Controller
             'accomplishments'  => $query->get(),
             'ipcrPlans'        => $ipcrPlans,
             'v2Items'          => $this->v2ItemOptions($user),
+            'targets'          => $this->targetBoard($user),
+            'progressReports'  => app(\App\Services\IPCRV2\IpcrV2ProgressReportService::class)->overviewFor($user),
             'committeeUpdates' => $this->importableCommitteeUpdates($user),
             'months'           => $months,
             'selectedMonth'    => $month,
@@ -305,6 +309,11 @@ class AccomplishmentController extends Controller
             'pulled_at'              => now(),
         ]);
 
+        // A milestone belongs to one item: entries moved onto a different item lose a milestone link that no longer fits.
+        Accomplishment::whereIn('id', $entries->pluck('id'))->whereNotNull('milestone_id')
+            ->whereNotIn('milestone_id', IpcrV2Milestone::where($linkColumn, $item->id)->select('id'))
+            ->update(['milestone_id' => null]);
+
         return back()->with('success', $entries->count() . ' ' . str('accomplishment')->plural($entries->count()) . ' pulled into your IPCR.');
     }
 
@@ -412,6 +421,8 @@ class AccomplishmentController extends Controller
             'ipcr_v2_support_item_id' => 'nullable|integer',
             'accomplishment_date'     => 'required|date',
             'description'             => 'required|string|max:2000',
+            'quantity'                => 'nullable|numeric|min:0|max:100000',
+            'milestone_id'            => 'nullable|integer',
         ]);
 
         $links = array_filter([$data['ipcr_plan_id'] ?? null, $data['ipcr_v2_core_item_id'] ?? null, $data['ipcr_v2_support_item_id'] ?? null]);
@@ -419,7 +430,7 @@ class AccomplishmentController extends Controller
             throw ValidationException::withMessages(['ipcr_plan_id' => 'Link an entry to only one IPCR item.']);
         }
 
-        return $data + ['ipcr_plan_id' => null, 'ipcr_v2_core_item_id' => null, 'ipcr_v2_support_item_id' => null];
+        return $data + ['ipcr_plan_id' => null, 'ipcr_v2_core_item_id' => null, 'ipcr_v2_support_item_id' => null, 'quantity' => null, 'milestone_id' => null];
     }
 
     /**
@@ -451,6 +462,14 @@ class AccomplishmentController extends Controller
             }
             $this->assertV2Mutable($record);
             $this->assertDateWithinPeriod($date, $record);
+        }
+
+        if (! empty($data['milestone_id'])) {
+            $itemCol = ! empty($data['ipcr_v2_core_item_id']) ? 'ipcr_v2_core_item_id' : (! empty($data['ipcr_v2_support_item_id']) ? 'ipcr_v2_support_item_id' : null);
+            $belongs = $itemCol && IpcrV2Milestone::whereKey($data['milestone_id'])->where($itemCol, $data[$itemCol])->exists();
+            if (! $belongs) {
+                throw ValidationException::withMessages(['milestone_id' => 'Pick a milestone of the IPCR item this entry is linked to.']);
+            }
         }
     }
 
@@ -546,7 +565,7 @@ class AccomplishmentController extends Controller
     /** The employee's own mutable V2 items, as options for the entry form and the "Pull into IPCR" dialog. */
     private function v2ItemOptions(User $user): array
     {
-        return IpcrV2Record::with(['period', 'coreItems:id,ipcr_v2_id,label,success_indicator', 'supportItems:id,ipcr_v2_id,label,success_indicator'])
+        return IpcrV2Record::with(['period', 'coreItems:id,ipcr_v2_id,label,success_indicator', 'supportItems:id,ipcr_v2_id,label,success_indicator', 'coreItems.milestones:id,ipcr_v2_core_item_id,title,due_date,status', 'supportItems.milestones:id,ipcr_v2_support_item_id,title,due_date,status'])
             ->where('user_id', $user->id)
             ->get()
             ->filter(fn (IpcrV2Record $r) => $r->isMutable())
@@ -559,11 +578,74 @@ class AccomplishmentController extends Controller
                     'id'       => $i->id,
                     'label'    => $period . ' — ' . ($kind === 'core' ? 'Core: ' : 'Support: ') . $i->label . ($i->success_indicator ? ' — ' . $i->success_indicator : ''),
                     'pullable' => $pullable,
+                    'milestones' => $i->milestones->map(fn ($m) => ['id' => $m->id, 'title' => $m->title, 'due_date' => $m->due_date?->toDateString(), 'status' => $m->status])->values(),
                     'period_start' => $r->period?->start_date?->toDateString(),
                     'period_end'   => $r->period?->end_date?->toDateString(),
                 ];
 
                 return $r->coreItems->map($map('core'))->concat($r->supportItems->map($map('support')));
             })->values()->all();
+    }
+    /**
+     * "By target" board: each of the employee's open IPCR V2 items with its milestones and what has been logged against it.
+     * Read-only data for the page; the milestone CRUD lives in IPCRV2\MilestoneController.
+     */
+    private function targetBoard(User $user): array
+    {
+        $records = IpcrV2Record::with([
+            'period',
+            'coreItems.milestones', 'supportItems.milestones',
+        ])->where('user_id', $user->id)->get()->filter(fn (IpcrV2Record $r) => $r->isMutable());
+
+        if ($records->isEmpty()) {
+            return [];
+        }
+
+        $coreIds    = $records->flatMap->coreItems->pluck('id');
+        $supportIds = $records->flatMap->supportItems->pluck('id');
+
+        $entries = Accomplishment::where('user_id', $user->id)
+            ->where(fn ($q) => $q->whereIn('ipcr_v2_core_item_id', $coreIds)->orWhereIn('ipcr_v2_support_item_id', $supportIds))
+            ->get(['id', 'ipcr_v2_core_item_id', 'ipcr_v2_support_item_id', 'accomplishment_date', 'quantity']);
+
+        // Notes the supervisor chose to share with this employee (private notes never leave the rater).
+        $sharedNotes = \App\Models\IPCRV2\IpcrV2Observation::with('author:id,name')
+            ->whereIn('ipcr_v2_id', $records->pluck('id'))->where('shared_with_ratee', true)
+            ->orderByDesc('observed_on')->orderByDesc('id')->get();
+
+        $stats = fn ($rows) => [
+            'entries'  => $rows->count(),
+            'quantity' => (float) $rows->sum('quantity'),
+            'last'     => $rows->max(fn ($e) => $e->accomplishment_date->toDateString()),
+        ];
+
+        $map = function (string $kind, $items, IpcrV2Record $r) use ($entries, $stats, $sharedNotes) {
+            $col = $kind === 'core' ? 'ipcr_v2_core_item_id' : 'ipcr_v2_support_item_id';
+
+            return $items->map(fn ($i) => [
+                'key'               => $kind . ':' . $i->id,
+                'kind'              => $kind,
+                'id'                => $i->id,
+                'label'             => $i->label,
+                'success_indicator' => $i->success_indicator,
+                'target'            => $i->target,
+                'weight_percent'    => $i->weight_percent,
+                'period'            => $r->period?->label,
+                'period_start'      => $r->period?->start_date?->toDateString(),
+                'period_end'        => $r->period?->end_date?->toDateString(),
+                'status'            => $r->status,
+                'milestones'        => $i->milestones->map(fn ($m) => [
+                    'id' => $m->id, 'title' => $m->title, 'due_date' => $m->due_date?->toDateString(),
+                    'quantity' => $m->quantity !== null ? (float) $m->quantity : null,
+                    'status' => $m->status, 'is_overdue' => $m->is_overdue,
+                ])->values(),
+                'progress'          => $stats($entries->where($col, $i->id)),
+                'notes'             => $sharedNotes->where($col, $i->id)->map(fn ($o) => [
+                    'id' => $o->id, 'date' => $o->observed_on->toDateString(), 'body' => $o->body, 'author' => $o->author?->name,
+                ])->values(),
+            ]);
+        };
+
+        return $records->flatMap(fn (IpcrV2Record $r) => $map('core', $r->coreItems, $r)->concat($map('support', $r->supportItems, $r)))->values()->all();
     }
 }

@@ -29,6 +29,11 @@ class IpcrV2SupportItem extends Model
         return $this->belongsTo(IpcrV2Record::class, 'ipcr_v2_id');
     }
 
+    public function milestones()
+    {
+        return $this->hasMany(IpcrV2Milestone::class, 'ipcr_v2_support_item_id')->orderBy('sort_order')->orderBy('due_date');
+    }
+
     public function employeeFunction()
     {
         return $this->belongsTo(EmployeeFunction::class);
