@@ -15,6 +15,8 @@ class Document extends Model
         'subject',
         'description',
         'is_confidential',
+        'is_personal',
+        'personal_recipient_id',
         'urgency',
         'origin_type',
         'source_office',
@@ -34,6 +36,7 @@ class Document extends Model
 
     protected $casts = [
         'is_confidential'  => 'boolean',
+        'is_personal'      => 'boolean',
         'date_of_document' => 'date:Y-m-d',
         'date_received'    => 'date:Y-m-d',
         'deadline_at'      => 'datetime',
