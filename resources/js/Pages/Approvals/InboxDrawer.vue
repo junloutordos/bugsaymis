@@ -2,12 +2,12 @@
 // Slide-over for one inbox item: facts and sections, the approval route, Previous/Next through the
 // current tab, and a sticky Approve / Decline footer. Approving and declining stay in the parent.
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { XMarkIcon, ChevronUpIcon, ChevronDownIcon, ArrowTopRightOnSquareIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ChevronUpIcon, ChevronDownIcon, ArrowTopRightOnSquareIcon, CheckCircleIcon, XCircleIcon, CalendarDaysIcon } from '@heroicons/vue/24/outline'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppButton from '@/Components/AppButton.vue'
 import ApprovalTimeline from '@/Pages/ClassRecord/components/ApprovalTimeline.vue'
 import WatStepper from '@/Pages/ClassRecord/Wat/components/WatStepper.vue'
-import { formatDate, ageLabel, statusColor } from './inboxFormat.js'
+import { formatDate, ageLabel, statusColor, eventWhenClass } from './inboxFormat.js'
 
 const props = defineProps({
   item:          { type: Object, default: null },
@@ -81,6 +81,12 @@ const needsDetail = computed(() => props.detailLoading && !props.item?.timeline 
 
           <div class="flex-1 overflow-y-auto px-5 py-5">
             <p class="text-base font-medium leading-snug text-slate-900">{{ item.summary }}</p>
+            <!-- The date (and time) the request is for, so it is never buried in a section -->
+            <div v-if="item.event_label" class="mt-3 flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2.5">
+              <CalendarDaysIcon class="h-5 w-5 shrink-0 text-indigo-600" />
+              <p class="min-w-0 flex-1 text-sm font-semibold text-indigo-900">{{ item.event_label }}</p>
+              <span v-if="item.event_when" :class="['shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', eventWhenClass(item.event_when)]">{{ item.event_when.label }}</span>
+            </div>
             <dl class="mt-4 grid grid-cols-2 gap-4 text-sm">
               <div><dt class="text-xs text-slate-500">Requestor</dt><dd class="mt-0.5 font-medium text-slate-800">{{ item.requester_name }}</dd></div>
               <div><dt class="text-xs text-slate-500">Filed</dt><dd class="mt-0.5 text-slate-700">{{ formatDate(item.filed_at) }} <span :class="item.overdue ? 'font-semibold text-rose-600' : 'text-slate-400'">· {{ ageLabel(item.filed_at) }}</span></dd></div>

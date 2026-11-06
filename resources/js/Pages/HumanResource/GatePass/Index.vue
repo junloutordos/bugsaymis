@@ -8,6 +8,10 @@
         :subtitle="isDivisionChief ? 'Review pending gate pass requests from your division, and file or manage your own.' : 'Manage your gate pass applications.'"
       >
         <template #actions>
+          <AppButton v-if="ocdQueueCount !== null" variant="secondary" @click="router.visit(route('gatepass.ocd-approval'))">
+            <InboxArrowDownIcon class="w-4 h-4" /> OCD review
+            <span v-if="ocdQueueCount" class="ml-1 rounded-full bg-indigo-600 px-1.5 py-px text-[10px] font-semibold text-white">{{ ocdQueueCount }}</span>
+          </AppButton>
           <AppButton v-if="canFile" @click="openAdd">
             <PlusIcon class="w-4 h-4" /> New Gate Pass
           </AppButton>
@@ -32,14 +36,13 @@
       </AppFilterBar>
 
       <!-- Table -->
-      <AppTable :is-empty="!paginated.length" :skeleton-cols="isSelf ? 8 : 9">
+      <AppTable :is-empty="!paginated.length" :skeleton-cols="isSelf ? 7 : 8">
         <template #head>
           <tr>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Control No.</th>
             <th v-if="!isSelf" class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Type</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Date</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time Out / In</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Gate pass date</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Destination</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Purpose</th>
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
@@ -54,11 +57,16 @@
             <p class="text-xs text-slate-400">{{ r.position || '' }}</p>
           </td>
           <td class="px-4 py-3 text-slate-700">{{ r.gatepass_type || '—' }}</td>
-          <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ r.gatepass_date || '—' }}</td>
-          <td class="px-4 py-3 text-slate-600 whitespace-nowrap text-xs">
-            <div>{{ r.gatepass_timeout || '—' }} → {{ r.gatepass_timein || '—' }}</div>
-            <div v-if="r.actual_timeout || r.actual_timein" class="text-success-600 font-medium mt-0.5">
-              Actual: {{ r.actual_timeout || '—' }} → {{ r.actual_timein || '—' }}
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-3">
+              <GatePassDateTile :tile="r.g?.date_tile" :when="isOpenRequest(r) ? r.g?.when : null" />
+              <div class="min-w-0 whitespace-nowrap">
+                <p class="font-medium text-slate-800">{{ r.g?.date_label || r.gatepass_date || '—' }}</p>
+                <p class="text-xs text-slate-500">{{ r.g?.time_range || '—' }}</p>
+                <p v-if="r.actual_timeout || r.actual_timein" class="text-xs font-medium text-success-600">
+                  Actual: {{ r.actual_timeout || '—' }} → {{ r.actual_timein || '—' }}
+                </p>
+              </div>
             </div>
           </td>
           <td class="px-4 py-3 text-slate-700 max-w-[160px] truncate">{{ r.destination || '—' }}</td>
@@ -108,17 +116,20 @@
         <template #mobileCard>
           <div v-for="r in paginated" :key="r.id" class="p-4 space-y-2">
             <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <p class="font-mono text-xs text-slate-500">{{ r.controlno || '—' }}</p>
-                <p v-if="!isSelf" class="font-medium text-slate-800">{{ r.name || '—' }}</p>
-                <p class="text-sm text-slate-700">{{ r.gatepass_type || '—' }} &middot; {{ r.gatepass_date || '—' }}</p>
+              <div class="flex min-w-0 items-start gap-3">
+                <GatePassDateTile :tile="r.g?.date_tile" :when="isOpenRequest(r) ? r.g?.when : null" />
+                <div class="min-w-0">
+                  <p class="font-mono text-xs text-slate-500">{{ r.controlno || '—' }}</p>
+                  <p v-if="!isSelf" class="font-medium text-slate-800">{{ r.name || '—' }}</p>
+                  <p class="text-sm text-slate-700">{{ r.gatepass_type || '—' }} &middot; {{ r.g?.date_label || r.gatepass_date || '—' }}</p>
+                </div>
               </div>
               <div class="flex items-center gap-1.5">
                 <AppBadge :color="statusColor(r.status)">{{ r.status || '—' }}</AppBadge>
                 <AppBadge v-if="r.cancellation_status === 'pending'" color="amber">Cancellation Pending</AppBadge>
               </div>
             </div>
-            <p class="text-xs text-slate-500">{{ r.gatepass_timeout || '—' }} → {{ r.gatepass_timein || '—' }}</p>
+            <p class="text-xs text-slate-500">{{ r.g?.time_range || '—' }}</p>
             <p v-if="r.actual_timeout || r.actual_timein" class="text-xs text-success-600 font-medium">
               Actual: {{ r.actual_timeout || '—' }} → {{ r.actual_timein || '—' }}
             </p>
@@ -237,50 +248,12 @@
     </AppModal>
 
     <!-- View Detail Modal -->
-    <AppModal :show="viewModal && !!viewTarget" title="Gate Pass Detail" :subtitle="viewTarget?.controlno || '—'" @close="viewModal = false">
+    <AppModal :show="viewModal && !!viewTarget" title="Gate Pass Detail" :subtitle="viewTarget?.controlno || '—'" size="2xl" @close="viewModal = false">
       <template #header>
         <AppBadge :color="statusColor(viewTarget?.status)">{{ viewTarget?.status }}</AppBadge>
       </template>
-      <div class="space-y-3 text-sm">
-        <div class="grid grid-cols-2 gap-x-6 gap-y-3">
-          <div>
-            <p class="text-xs text-slate-400 mb-0.5">Employee</p>
-            <p class="font-medium text-slate-800">{{ viewTarget?.name || '—' }}</p>
-            <p class="text-xs text-slate-400">{{ viewTarget?.position || '' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-400 mb-0.5">Type</p>
-            <p class="font-medium text-slate-800">{{ viewTarget?.gatepass_type || '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-400 mb-0.5">Date</p>
-            <p class="font-medium text-slate-800">{{ viewTarget?.gatepass_date || '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-slate-400 mb-0.5">Time Out → In</p>
-            <p class="font-medium text-slate-800">{{ viewTarget?.gatepass_timeout || '—' }} → {{ viewTarget?.gatepass_timein || '—' }}</p>
-            <p v-if="viewTarget?.actual_timeout || viewTarget?.actual_timein" class="text-xs text-success-600 mt-0.5">
-              Actual: {{ viewTarget?.actual_timeout || '—' }} → {{ viewTarget?.actual_timein || '—' }}
-            </p>
-          </div>
-          <div class="col-span-2">
-            <p class="text-xs text-slate-400 mb-0.5">Destination</p>
-            <p class="font-medium text-slate-800">{{ viewTarget?.destination || '—' }}</p>
-          </div>
-          <div class="col-span-2">
-            <p class="text-xs text-slate-400 mb-0.5">Purpose</p>
-            <p class="text-slate-700">{{ viewTarget?.purpose || '—' }}</p>
-          </div>
-          <div v-if="viewTarget?.remarks" class="col-span-2">
-            <p class="text-xs text-slate-400 mb-0.5">Remarks / Decline Reason</p>
-            <p class="text-slate-600 italic">{{ viewTarget?.remarks }}</p>
-          </div>
-          <div v-if="viewTarget?.date_time_approved">
-            <p class="text-xs text-slate-400 mb-0.5">Date Approved</p>
-            <p class="text-slate-700">{{ viewTarget?.date_time_approved }}</p>
-          </div>
-        </div>
-      </div>
+      <GatePassDetails v-if="viewTarget?.g" :g="{ ...viewTarget.g, remarks: viewTarget.remarks || viewTarget.g.remarks }"
+                       :actual="{ timeout: viewTarget.actual_timeout, timein: viewTarget.actual_timein }" />
       <template #footer>
         <AppButton v-if="viewTarget?.status === 'OCD Approved'" variant="secondary" @click="printGatepass(viewTarget)">
           <PrinterIcon class="w-4 h-4" /> Print
@@ -382,7 +355,7 @@
 import { ref, computed } from 'vue'
 import { Head, usePage, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
-import { PlusIcon, PencilSquareIcon, TrashIcon, PrinterIcon, EyeIcon, ClockIcon, XCircleIcon, ArrowUturnLeftIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, PencilSquareIcon, TrashIcon, PrinterIcon, EyeIcon, ClockIcon, XCircleIcon, ArrowUturnLeftIcon, InboxArrowDownIcon } from '@heroicons/vue/24/outline'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
@@ -392,7 +365,9 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
-import { confirmAction } from '@/Composables/useConfirm'
+import { confirmAction, notifyError, errorMessage } from '@/Composables/useConfirm'
+import GatePassDateTile from '@/Components/GatePass/GatePassDateTile.vue'
+import GatePassDetails from '@/Components/GatePass/GatePassDetails.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 
 const page        = usePage()
@@ -410,6 +385,11 @@ const isAdmin     = computed(() => (currentUser.value.roleNames ?? []).includes(
 const canFile     = computed(() => currentUser.value.isEmployee ?? false)
 const canRecordActualTime = computed(() => currentUser.value.permissions?.includes('hr.gatepass.approve') ?? false)
 const isForceCanceller = computed(() => page.props.isForceCanceller ?? false)
+// Set only for the OCD / Administrator: how many gate passes are waiting for them.
+const ocdQueueCount = computed(() => page.props.ocdQueueCount ?? null)
+
+// "Today" / "Past" only mean something while the pass can still be used; a declined or cancelled one is just history.
+const isOpenRequest = (r) => ['Pending', 'Division Approved', 'OCD Approved'].includes(r.status)
 
 const NON_CANCELLABLE_STATUSES = ['Division Declined', 'OCD Declined', 'Cancelled']
 function isCancellable(r) {
@@ -545,9 +525,9 @@ async function saveForm() {
       router.reload({ only: ['rows'] })
     } else {
       const data = await res.json().catch(() => ({}))
-      alert(Object.values(data.errors ?? {}).flat().join('\n') || 'Save failed')
+      notifyError(errorMessage({ data }, 'Save failed'), 'Could not save')
     }
-  } catch (e) { alert(e.message || 'Save failed') }
+  } catch (e) { notifyError(e.message || 'Save failed', 'Could not save') }
   finally { saving.value = false }
 }
 
@@ -566,14 +546,23 @@ async function doDelete() {
     if (res.ok) {
       deleteTarget.value = null
       router.reload({ only: ['rows'] })
+    } else {
+      const body = await res.json().catch(() => ({}))
+      notifyError(body.message || `Delete failed (HTTP ${res.status}).`, 'Could not delete')
     }
-  } catch (e) { alert(e.message || 'Delete failed') }
+  } catch (e) { notifyError(e.message || 'Delete failed', 'Could not delete') }
   finally { saving.value = false }
 }
 
 // ── Division Chief approve ────────────────────────────────────────────────────
 async function approveDC(r) {
   if (saving.value) return
+  const ok = await confirmAction({
+    title: 'Approve this gate pass?',
+    text: [r.name, r.g?.date_label, r.g?.time_range].filter(Boolean).join(' · '),
+    confirmText: 'Approve',
+  })
+  if (!ok) return
   saving.value = true
   const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content')
   try {
@@ -586,9 +575,9 @@ async function approveDC(r) {
       router.reload({ only: ['rows'] })
     } else {
       const body = await res.json().catch(() => ({}))
-      alert(body.message || `Approval failed (HTTP ${res.status}). Please try again.`)
+      notifyError(body.message || `Approval failed (HTTP ${res.status}). Please try again.`, 'Not approved')
     }
-  } catch (e) { alert(e.message || 'Approve failed') }
+  } catch (e) { notifyError(e.message || 'Approve failed', 'Not approved') }
   finally { saving.value = false }
 }
 
@@ -618,9 +607,9 @@ async function submitDecline() {
       router.reload({ only: ['rows'] })
     } else {
       const body = await res.json().catch(() => ({}))
-      alert(body.message || `Decline failed (HTTP ${res.status}). Please try again.`)
+      notifyError(body.message || `Decline failed (HTTP ${res.status}). Please try again.`, 'Not declined')
     }
-  } catch (e) { alert(e.message || 'Decline failed') }
+  } catch (e) { notifyError(e.message || 'Decline failed', 'Not declined') }
   finally { saving.value = false }
 }
 
@@ -658,9 +647,9 @@ async function submitActual() {
       router.reload({ only: ['rows'] })
     } else {
       const data = await res.json().catch(() => ({}))
-      alert(Object.values(data.errors ?? {}).flat().join('\n') || 'Save failed')
+      notifyError(errorMessage({ data }, 'Save failed'), 'Could not save')
     }
-  } catch (e) { alert(e.message || 'Save failed') }
+  } catch (e) { notifyError(e.message || 'Save failed', 'Could not save') }
   finally { saving.value = false }
 }
 
@@ -685,10 +674,10 @@ async function postCancelAction(url, body) {
       return true
     }
     const data = await res.json().catch(() => ({}))
-    alert(data.message || Object.values(data.errors ?? {}).flat().join('\n') || 'Action failed')
+    notifyError(errorMessage({ data }, 'Action failed'), 'Could not complete that')
     return false
   } catch (e) {
-    alert(e.message || 'Action failed')
+    notifyError(e.message || 'Action failed', 'Could not complete that')
     return false
   } finally {
     saving.value = false

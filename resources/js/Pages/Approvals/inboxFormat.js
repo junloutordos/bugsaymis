@@ -17,6 +17,13 @@ export function ageLabel(iso) {
   return `${Math.floor(s / 86400)}d ago`
 }
 
+// Chip colour for "when is it happening" (gate pass date): today is urgent, a past date on a pending item is a problem.
+export function eventWhenClass(when) {
+  if (when?.key === 'today') return 'bg-amber-100 text-amber-800'
+  if (when?.key === 'past') return 'bg-rose-100 text-rose-700'
+  return 'bg-slate-100 text-slate-600'
+}
+
 export function statusColor(status) {
   const s = (status ?? '').toString().toLowerCase().trim()
 

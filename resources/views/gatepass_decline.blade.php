@@ -9,6 +9,10 @@
 @section('content')
 <p class="lead">Please give a reason for declining. The requester will be notified.</p>
 
+@isset($details)
+    @include('gatepass._details', ['details' => $details])
+@endisset
+
 <form method="post" action="{{ $postAction }}">
     @csrf
     <label for="reason">Reason <span class="req" aria-hidden="true">*</span></label>

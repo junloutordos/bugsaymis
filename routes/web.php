@@ -582,8 +582,13 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         ->middleware(['signed']);
 
     // OCD signed routes for gatepass (Office of the Campus Director)
-    Route::get('/hr/gatepass/{id}/ocd/approve/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveByOCD'])
+    // GET only shows the gate pass; the POST (same signed URL) is what approves.
+    Route::get('/hr/gatepass/{id}/ocd/approve/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showOcdReview'])
         ->name('gatepass.ocd.approve')
+        ->middleware(['signed']);
+
+    Route::post('/hr/gatepass/{id}/ocd/approve/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'approveByOCD'])
+        ->name('gatepass.ocd.approve.submit')
         ->middleware(['signed']);
 
     Route::get('/hr/gatepass/{id}/ocd/decline/{ocd}', [\App\Http\Controllers\HumanResource\GatePassController::class, 'showOcdDeclineForm'])

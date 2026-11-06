@@ -25,6 +25,7 @@ use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Models\VehicleRequest;
 use App\Models\WorkRequest;
+use App\Services\HR\GatePassPresenter;
 use App\Services\PerformanceManagement\IPCRWorkflowService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -231,18 +232,15 @@ class ApprovalInboxService
             $this->addTab($tabs, 'messengerial_requests', 'Messengerial Requests', $mrItems);
 
             // Gate Passes (raw DB — no Eloquent model)
-            $gpQuery = DB::table('gatepass')
-                ->join('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
-                ->select('gatepass.*', 'users.name as requester_name', 'users.position as requester_position', 'users.division_id')
+            $gpQuery = GatePassPresenter::baseQuery()
+                ->whereNotNull('users.id')
                 ->where('gatepass.status', 'Pending');
             if (! $isAdmin && ! empty($divisionIds)) {
                 $gpQuery->whereIn('users.division_id', $divisionIds);
             } elseif (! $isAdmin && empty($divisionIds)) {
                 $gpQuery->whereRaw('0 = 1');
             }
-            $gpRows = $gpQuery->latest('gatepass.created_at')->get()
-                ->map(fn ($r) => $this->normaliseGatePass($r))
-                ->values()->all();
+            $gpRows = $this->gatePassItems($gpQuery);
             $this->addTab($tabs, 'gate_passes', 'Gate Passes', $gpRows);
 
             // Leave Applications — 'auh_verified' apps already cleared the AUH
@@ -360,12 +358,7 @@ class ApprovalInboxService
             // Those requests are already covered by the DC block (division_chief_id = $user->id).
             // No separate OCD messengerial queue here.
 
-            $gpOCD = DB::table('gatepass')
-                ->leftJoin('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
-                ->select('gatepass.*', 'users.name as requester_name', 'users.position as requester_position')
-                ->where('gatepass.status', 'Division Approved')
-                ->latest('gatepass.created_at')->get()
-                ->map(fn ($r) => $this->normaliseGatePass($r))->values()->all();
+            $gpOCD = $this->gatePassItems(GatePassPresenter::baseQuery()->where('gatepass.status', 'Division Approved'));
             $this->mergeOrAddTab($tabs, 'gate_passes', 'Gate Passes', $gpOCD);
 
             $laOCD = LeaveApplication::with(['user:id,name', 'leaveType:id,name,code', 'hrOfficer:id,name', 'academicUnitHead:id,name', 'divisionChief:id,name'])
@@ -672,7 +665,7 @@ class ApprovalInboxService
                         ['label' => 'Control No.', 'value' => $r->controlno ?? '—'],
                         ['label' => 'Purpose', 'value' => $r->purpose ?? '—', 'full' => true],
                         ['label' => 'Destination', 'value' => $r->destination ?? '—', 'full' => true],
-                        ['label' => 'Gate Pass Date', 'value' => $r->gatepass_date ?? '—'],
+                        ['label' => 'Gate Pass Date', 'value' => GatePassPresenter::parseDate($r->gatepass_date ?? null)?->format('D, M j, Y') ?? ($r->gatepass_date ?: '—')],
                     ],
                 ],
             ],
@@ -1007,27 +1000,67 @@ class ApprovalInboxService
         ];
     }
 
-    private function normaliseGatePass(object $r): array
+    /** Newest first; the signatures for every row load in one query so the approval timeline is free. */
+    private function gatePassItems($query): array
     {
+        $rows = $query->latest('gatepass.created_at')->get();
+        $signatures = GatePassPresenter::signaturesFor($rows->pluck('id'));
+
+        return $rows
+            ->map(fn ($r) => $this->normaliseGatePass($r, $signatures->get($r->id, collect())))
+            ->values()->all();
+    }
+
+    private function normaliseGatePass(object $r, ?\Illuminate\Support\Collection $signatures = null): array
+    {
+        $g = GatePassPresenter::present($r, $signatures);
+        $dash = fn ($v) => $v ?: '—';
+
         return [
             'id' => $r->id,
             'type' => 'gate_passes',
             'reference_no' => $r->controlno ?? "#{$r->id}",
             'requester_name' => $r->requester_name ?? '—',
-            'filed_at' => $r->created_at ?? null,
+            'filed_at' => $g['filed_at'],
             'status' => $r->status,
-            'summary' => $r->purpose ?? '—',
+            'summary' => $g['purpose'] ?? '—',
+            // The date and time the employee will actually be out. Shown on its own line in the list and
+            // as a highlighted strip in the drawer, so the approver never has to open a record to find it.
+            'event_label' => $g['event_label'],
+            'event_when' => $g['when'],
+            'timeline' => $g['timeline'],
             'sections' => [
                 [
-                    'title' => 'Gate Pass Details',
+                    'title' => 'Schedule',
                     'fields' => [
-                        ['label' => 'Control No.',    'value' => $r->controlno ?? '—'],
-                        ['label' => 'Purpose',        'value' => $r->purpose ?? '—', 'full' => true],
-                        ['label' => 'Destination',    'value' => $r->destination ?? '—', 'full' => true],
-                        ['label' => 'Gate Pass Date', 'value' => $r->gatepass_date ?? '—'],
-                        ['label' => 'Position',       'value' => $r->requester_position ?? '—'],
-                        ['label' => 'Status',         'value' => $r->status],
+                        ['label' => 'Gate Pass Date', 'value' => $dash($g['date_label'])],
+                        ['label' => 'Type', 'value' => $dash($g['type'])],
+                        ['label' => 'Time Out', 'value' => $dash($g['time_out_label'])],
+                        ['label' => 'Time In', 'value' => $dash($g['time_in_label'])],
                     ],
+                ],
+                [
+                    'title' => 'Trip',
+                    'fields' => [
+                        ['label' => 'Destination', 'value' => $dash($g['destination']), 'full' => true],
+                        ['label' => 'Purpose', 'value' => $dash($g['purpose']), 'full' => true],
+                    ],
+                ],
+                [
+                    'title' => 'Requestor',
+                    'fields' => [
+                        ['label' => 'Name', 'value' => $dash($g['requester_name'])],
+                        ['label' => 'Position', 'value' => $dash($g['requester_position'])],
+                        ['label' => 'Division', 'value' => $dash($g['division_name']), 'full' => true],
+                    ],
+                ],
+                [
+                    'title' => 'Filing',
+                    'fields' => array_values(array_filter([
+                        ['label' => 'Control No.', 'value' => $dash($g['controlno'])],
+                        ['label' => 'Date Filed', 'value' => $dash($g['filed_label'])],
+                        $g['dc_approved_label'] ? ['label' => 'Division Chief Approved', 'value' => $g['dc_approved_label'], 'full' => true] : null,
+                    ])),
                 ],
             ],
         ];
