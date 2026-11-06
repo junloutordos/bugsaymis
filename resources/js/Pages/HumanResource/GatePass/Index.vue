@@ -192,7 +192,7 @@
             <option value="">— Select type —</option>
             <option value="Official Business">Official Business</option>
             <option value="Personal">Personal</option>
-            <option value="Office Time">Office Time</option>
+            <option value="Official Time">Official Time</option>
           </select>
         </div>
         <div>
