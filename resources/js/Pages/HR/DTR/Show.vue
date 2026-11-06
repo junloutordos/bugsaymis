@@ -225,7 +225,7 @@
         <div class="px-5 py-4 border-b border-slate-100">
           <h2 class="text-sm font-semibold text-slate-700">Detail Records</h2>
         </div>
-        <AppTable :card="false" :is-empty="!records.length" :skeleton-cols="14">
+        <AppTable :card="false" :is-empty="!records.length" :skeleton-cols="15">
           <template #head>
               <tr>
                 <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
@@ -235,6 +235,7 @@
                 <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">PM In</th>
                 <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">PM Out</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. In</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. Lunch</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. Out</th>
                 <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Hrs</th>
                 <th class="px-4 py-3 text-right text-xs font-semibold text-amber-500 uppercase tracking-wide">Late</th>
@@ -264,6 +265,10 @@
                 <!-- Scheduled times (indigo, derived from employee schedule) -->
                 <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-indigo-400">
                   {{ fmtTime(r.scheduled_time_in) || '–' }}
+                </td>
+                <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-indigo-400">
+                  <template v-if="r.scheduled_lunch_start && r.scheduled_lunch_end">{{ fmtTime(r.scheduled_lunch_start) }}–{{ fmtTime(r.scheduled_lunch_end) }}</template>
+                  <template v-else>–</template>
                 </td>
                 <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap text-indigo-400">
                   {{ fmtTime(r.scheduled_time_out) || '–' }}
@@ -375,6 +380,10 @@
       body-class="px-6 py-5 print:hidden"
       @close="editModal.open = false"
     >
+
+          <p v-if="editModal.record?.scheduled_lunch_start && editModal.record?.scheduled_lunch_end" class="text-[11px] text-indigo-500 mb-3">
+            Official lunch break: <span class="font-mono font-medium">{{ fmtTime(editModal.record.scheduled_lunch_start) }} – {{ fmtTime(editModal.record.scheduled_lunch_end) }}</span>
+          </p>
 
           <!-- Admin mode: all fields editable, no red styling -->
           <template v-if="isAdmin">
@@ -623,7 +632,10 @@ const activeScheduleTimes = computed(() => {
   if (!rec) return null
   const i = fmtTime(rec.scheduled_time_in)
   const o = fmtTime(rec.scheduled_time_out)
-  if (i && o) return `${i} – ${o}`
+  const l = rec.scheduled_lunch_start && rec.scheduled_lunch_end
+    ? ` · Lunch ${fmtTime(rec.scheduled_lunch_start)} – ${fmtTime(rec.scheduled_lunch_end)}`
+    : ''
+  if (i && o) return `${i} – ${o}${l}`
   return i || o || null
 })
 

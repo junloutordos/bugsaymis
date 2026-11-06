@@ -109,17 +109,19 @@ class DtrRecordController extends Controller
         $month = $request->input('month', now()->format('Y-m'));
         [$y, $m] = explode('-', $month);
 
+        $dtrService = app(DTRService::class);
         $records = DtrRecord::where('user_id', $user->id)
             ->whereYear('work_date', $y)
             ->whereMonth('work_date', $m)
             ->with('schedule', 'leaveApplication.leaveType', 'pennedReviewedBy:id,name', 'holiday')
             ->orderBy('work_date')
             ->get()
-            ->map(function ($record) {
+            ->map(function ($record) use ($dtrService) {
                 $dateStr  = \Carbon\Carbon::parse($record->work_date)->toDateString();
                 $schedule = $record->schedule;
                 $record->scheduled_time_in  = $schedule?->getTimeIn($dateStr);
                 $record->scheduled_time_out = $schedule?->getTimeOut($dateStr);
+                [$record->scheduled_lunch_start, $record->scheduled_lunch_end] = $this->officialLunch($dtrService, $dateStr, $schedule);
                 $record->grace_minutes      = $schedule?->grace_period_minutes;
                 $record->schedule_name      = $schedule?->name;
                 return $record;
@@ -182,17 +184,19 @@ class DtrRecordController extends Controller
             }
         }
 
+        $dtrService = app(DTRService::class);
         $records = DtrRecord::where('user_id', $user->id)
             ->whereYear('work_date', $y)
             ->whereMonth('work_date', $m)
             ->with('schedule', 'leaveApplication.leaveType', 'holiday')
             ->orderBy('work_date')
             ->get()
-            ->map(function ($record) {
+            ->map(function ($record) use ($dtrService) {
                 $dateStr = \Carbon\Carbon::parse($record->work_date)->toDateString();
                 $schedule = $record->schedule;
                 $record->scheduled_time_in  = $schedule?->getTimeIn($dateStr);
                 $record->scheduled_time_out = $schedule?->getTimeOut($dateStr);
+                [$record->scheduled_lunch_start, $record->scheduled_lunch_end] = $this->officialLunch($dtrService, $dateStr, $schedule);
                 $record->grace_minutes      = $schedule?->grace_period_minutes;
                 $record->schedule_name      = $schedule?->name;
                 return $record;
@@ -753,6 +757,25 @@ class DtrRecordController extends Controller
             'totalTardyHours'   => (int) floor($totalTardy / 60),
             'totalTardyMinutes' => (int) ($totalTardy % 60),
         ]);
+    }
+
+    /**
+     * Official lunch break ("H:i" start/end) shown beside the scheduled in/out on
+     * the DTR pages: the window DTR computes against, else the standard 12:00-13:00
+     * (same default as the checklist). [null, null] for overnight shifts, rest days
+     * and records without a schedule.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function officialLunch(DTRService $dtr, string $dateStr, ?\App\Models\HR\EmployeeSchedule $schedule): array
+    {
+        if (! $schedule || ! $schedule->isWorkDay($dateStr) || $schedule->isOvernightShift($dateStr)) {
+            return [null, null];
+        }
+
+        $lunch = $dtr->resolvedLunchWindow($dateStr, $schedule) ?? ['12:00', '13:00'];
+
+        return [substr($lunch[0], 0, 5), substr($lunch[1], 0, 5)];
     }
 
     /**
