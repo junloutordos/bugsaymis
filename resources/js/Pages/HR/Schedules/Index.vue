@@ -586,11 +586,17 @@ function formatDays(days) {
   return days.join(', ')
 }
 
+/** "08:00–17:00 · Lunch 12:00–13:00" — lunch omitted when the day has none. */
+function scheduleTimesLabel(t) {
+  const lunch = t.lunch_start && t.lunch_end ? ` · Lunch ${t.lunch_start}–${t.lunch_end}` : ''
+  return `${t.time_in}–${t.time_out}${lunch}`
+}
+
 function formatDaysWithTimes(dailySchedules) {
   if (!dailySchedules || !Object.keys(dailySchedules).length) return '—'
   const groups = {}
   for (const [day, t] of Object.entries(dailySchedules)) {
-    const key = `${t.time_in}–${t.time_out}`
+    const key = scheduleTimesLabel(t)
     if (!groups[key]) groups[key] = []
     groups[key].push(day)
   }

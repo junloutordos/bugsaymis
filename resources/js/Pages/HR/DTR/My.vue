@@ -258,7 +258,7 @@
           <h2 class="font-heading text-sm font-semibold text-slate-900">Detail Records</h2>
           <p class="text-xs text-slate-400">Click "Pen entry" on any row to fill in missing time slots or mark official travel.</p>
         </div>
-        <AppTable :card="false" :is-empty="!records.length" :skeleton-cols="14">
+        <AppTable :card="false" :is-empty="!records.length" :skeleton-cols="15">
           <template #head>
               <tr>
                 <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Date</th>
@@ -268,6 +268,7 @@
                 <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">PM In</th>
                 <th class="px-4 py-3 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">PM Out</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. In</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. Lunch</th>
                 <th class="px-4 py-3 text-left text-xs font-semibold text-indigo-400 uppercase tracking-wide whitespace-nowrap">Sched. Out</th>
                 <th class="px-4 py-3 text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hrs</th>
                 <th class="px-4 py-3 text-right text-xs font-semibold text-amber-500 uppercase tracking-wide">Late</th>
@@ -306,6 +307,10 @@
                   </td>
                 </template>
                 <td class="px-4 py-3 font-mono text-xs whitespace-nowrap text-indigo-400">{{ fmtTime(r.scheduled_time_in) || '–' }}</td>
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap text-indigo-400">
+                  <template v-if="r.scheduled_lunch_start && r.scheduled_lunch_end">{{ fmtTime(r.scheduled_lunch_start) }}–{{ fmtTime(r.scheduled_lunch_end) }}</template>
+                  <template v-else>–</template>
+                </td>
                 <td class="px-4 py-3 font-mono text-xs whitespace-nowrap text-indigo-400">{{ fmtTime(r.scheduled_time_out) || '–' }}</td>
                 <td class="px-4 py-3 text-right text-slate-700 text-xs tabular-nums">{{ r.hours_worked > 0 ? r.hours_worked : '—' }}</td>
                 <td class="px-4 py-3 text-right text-xs tabular-nums" :class="r.late_minutes > 0 ? 'text-amber-600 font-semibold' : 'text-slate-300'">
@@ -481,6 +486,10 @@
           <p v-else class="text-[11px] text-slate-400 mb-4">
             Biometric punches are read-only. Fill in the <span class="text-red-500 font-medium">empty slots</span> with your actual time.
             This will be reviewed by HR.
+          </p>
+
+          <p v-if="editModal.record?.scheduled_lunch_start && editModal.record?.scheduled_lunch_end" class="text-[11px] text-indigo-500 mb-3">
+            Official lunch break: <span class="font-mono font-medium">{{ fmtTime(editModal.record.scheduled_lunch_start) }} – {{ fmtTime(editModal.record.scheduled_lunch_end) }}</span>
           </p>
 
           <!-- Travel toggle -->
@@ -784,7 +793,10 @@ const activeScheduleTimes = computed(() => {
   if (!rec) return null
   const i = fmtTime(rec.scheduled_time_in)
   const o = fmtTime(rec.scheduled_time_out)
-  if (i && o) return `${i} – ${o}`
+  const l = rec.scheduled_lunch_start && rec.scheduled_lunch_end
+    ? ` · Lunch ${fmtTime(rec.scheduled_lunch_start)} – ${fmtTime(rec.scheduled_lunch_end)}`
+    : ''
+  if (i && o) return `${i} – ${o}${l}`
   return i || o || null
 })
 
