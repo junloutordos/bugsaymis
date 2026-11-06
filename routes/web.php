@@ -2456,6 +2456,8 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('leave.cancel.decide');
     Route::get('/leave/{leaveApplication}/print', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'printForm'])
         ->name('leave.print');
+    Route::get('/leave/{leaveApplication}/document', [\App\Http\Controllers\HR\LeaveApplicationController::class, 'document'])
+        ->name('leave.document');
 
     // ── Legacy Leave Import (HR only) ────────────────────────────────────────
     Route::get('/leave/legacy-import', [\App\Http\Controllers\HR\LegacyLeaveImportController::class, 'index'])

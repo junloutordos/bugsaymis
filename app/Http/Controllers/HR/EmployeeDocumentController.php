@@ -5,10 +5,12 @@ namespace App\Http\Controllers\HR;
 use App\Http\Controllers\Controller;
 use App\Models\HR\EmployeeDocument;
 use App\Models\User;
+use App\Services\HR\EmployeeDocumentStore;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EmployeeDocumentController extends Controller
 {
@@ -195,7 +197,10 @@ class EmployeeDocumentController extends Controller
             'category'      => 'required|in:' . $validCategories,
             'document_date' => 'nullable|date',
             'description'   => 'nullable|string|max:1000',
-            'file'          => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:10240',
+            // Base64 data URI in the JSON body — multipart uploads are refused by nginx and Cloudflare.
+            // 10 MB of file is about 13.4 MB of base64.
+            'file_base64'   => 'nullable|string|max:14000000',
+            'file_name'     => 'nullable|string|max:255',
         ]);
 
         $filePath         = null;
@@ -203,13 +208,12 @@ class EmployeeDocumentController extends Controller
         $mimeType         = null;
         $fileSize         = null;
 
-        if ($request->hasFile('file')) {
-            $file             = $request->file('file');
-            // Sanitize filename: strip path separators and null bytes
-            $originalFilename = basename(str_replace(["\0", '..'], '', $file->getClientOriginalName()));
-            $mimeType         = $file->getMimeType(); // server-detected, not client-reported
-            $fileSize         = $file->getSize();
-            $filePath         = $file->store('hr/201/' . $user->id, 'local');
+        if (! empty($data['file_base64'])) {
+            $stored           = app(EmployeeDocumentStore::class)->store($data['file_base64'], $user->id, $data['file_name'] ?? null);
+            $filePath         = $stored['path'];
+            $originalFilename = $stored['filename'];
+            $mimeType         = $stored['mime'];
+            $fileSize         = $stored['size'];
         }
 
         EmployeeDocument::create([
@@ -234,8 +238,13 @@ class EmployeeDocumentController extends Controller
     {
         $this->authorize('hr.employee.manage');
 
-        if ($employeeDocument->file_path && Storage::disk('local')->exists($employeeDocument->file_path)) {
-            Storage::disk('local')->delete($employeeDocument->file_path);
+        // New files are on S3; older ones may still be on the server's local disk.
+        if ($employeeDocument->file_path) {
+            foreach (['s3', 'local'] as $disk) {
+                if (Storage::disk($disk)->exists($employeeDocument->file_path)) {
+                    Storage::disk($disk)->delete($employeeDocument->file_path);
+                }
+            }
         }
 
         $employeeDocument->delete();
@@ -254,13 +263,22 @@ class EmployeeDocumentController extends Controller
             abort(403);
         }
 
-        if (! $employeeDocument->file_path || ! Storage::disk('local')->exists($employeeDocument->file_path)) {
-            abort(404, 'File not found.');
-        }
+        $key = $employeeDocument->file_path;
+        $disk = $key
+            ? (Storage::disk('s3')->exists($key) ? Storage::disk('s3') : (Storage::disk('local')->exists($key) ? Storage::disk('local') : null))
+            : null;
+        abort_unless($disk, 404, 'File not found.');
 
-        return Storage::disk('local')->download(
-            $employeeDocument->file_path,
-            $employeeDocument->original_filename ?? basename($employeeDocument->file_path)
-        );
+        $extension = strtolower(pathinfo($key, PATHINFO_EXTENSION));
+        $extension = $extension === 'jpeg' ? 'jpg' : $extension; // older uploads kept the client's spelling
+        $filename  = str_replace(['"', "\r", "\n"], '', $employeeDocument->original_filename ?? basename($key));
+        $stream    = $disk->readStream($key);
+
+        return new StreamedResponse(fn () => fpassthru($stream), 200, [
+            'Content-Type'           => EmployeeDocumentStore::TYPES[$extension] ?? 'application/octet-stream',
+            'Content-Disposition'    => 'attachment; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'private, no-store',
+        ]);
     }
 }

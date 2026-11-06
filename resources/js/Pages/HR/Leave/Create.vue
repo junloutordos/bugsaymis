@@ -192,19 +192,22 @@
           <!-- Reason -->
           <AppTextarea v-model="form.reason" label="Reason / Remarks" placeholder="Optional remarks…" :rows="3" />
 
-          <!-- Supporting Document -->
+          <!-- Supporting Document: read in the browser and sent inside the JSON body (multipart uploads are blocked) -->
           <div>
             <label class="app-label">Supporting Document <span class="font-normal text-slate-400">(PDF/JPG/PNG, max 5MB)</span></label>
-            <input @change="e => form.supporting_document = e.target.files[0]"
+            <input ref="documentInput" @change="onPickDocument"
                    type="file" accept=".pdf,.jpg,.jpeg,.png"
                    class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-200 file:text-xs file:font-medium file:bg-slate-50 hover:file:bg-slate-100" />
-            <p v-if="form.errors.supporting_document" class="text-red-500 text-xs mt-1">{{ form.errors.supporting_document }}</p>
+            <p v-if="documentReading" class="text-slate-400 text-xs mt-1">Reading file…</p>
+            <p v-if="documentError || form.errors.supporting_document || form.errors.supporting_document_base64" class="text-red-500 text-xs mt-1">
+              {{ documentError || form.errors.supporting_document || form.errors.supporting_document_base64 }}
+            </p>
           </div>
 
           <!-- Actions -->
           <div class="flex gap-3 justify-end pt-2">
             <AppButton as="link" variant="secondary" :href="route('hr.leave.index')">Cancel</AppButton>
-            <AppButton type="button" @click="openPinModal" :disabled="form.processing" :loading="form.processing">
+            <AppButton type="button" @click="openPinModal" :disabled="form.processing || documentReading" :loading="form.processing">
               {{ form.processing ? 'Filing…' : 'File Application' }}
             </AppButton>
           </div>
@@ -304,9 +307,37 @@ const form = useForm({
   leave_details:         '',
   leave_details_specify: '',
   reason:                '',
-  supporting_document:   null,
+  supporting_document_base64: null,   // data URI of the attachment, or null
   pin:                   null,
 })
+
+// ── Supporting document ──────────────────────────────────────────────────────
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
+const DOCUMENT_TYPES     = ['application/pdf', 'image/jpeg', 'image/png']
+const documentInput   = ref(null)
+const documentError   = ref('')
+const documentReading = ref(false)
+
+const resetDocument = (message = '') => {
+  form.supporting_document_base64 = null
+  documentError.value = message
+  if (documentInput.value) documentInput.value.value = ''
+}
+
+const onPickDocument = (e) => {
+  const file = e.target.files?.[0] ?? null
+  form.clearErrors('supporting_document', 'supporting_document_base64')
+  resetDocument()
+  if (!file) return
+  if (!DOCUMENT_TYPES.includes(file.type)) return resetDocument('Only PDF, JPG or PNG files are allowed.')
+  if (file.size > MAX_DOCUMENT_BYTES)      return resetDocument('The file is too large (max 5 MB).')
+
+  documentReading.value = true
+  const reader = new FileReader()
+  reader.onload  = () => { form.supporting_document_base64 = reader.result; documentReading.value = false }
+  reader.onerror = () => { documentReading.value = false; resetDocument('Could not read that file. Please choose it again.') }
+  reader.readAsDataURL(file)
+}
 
 const showSubmitPin = ref(false)
 const pinLoading = ref(false)

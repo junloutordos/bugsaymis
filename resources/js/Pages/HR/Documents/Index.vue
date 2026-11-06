@@ -133,12 +133,14 @@
               Attach File <span class="text-slate-400 font-normal">(PDF, JPG, PNG, DOC, DOCX — max 10 MB)</span>
             </label>
             <input
+              ref="fileInput"
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-              @change="e => form.file = e.target.files[0] ?? null"
+              @change="onPickFile"
               class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 file:mr-3 file:rounded file:border-0 file:bg-indigo-50 file:text-indigo-700 file:text-xs file:font-medium file:py-1 file:px-2"
             />
-            <p v-if="form.errors.file" class="text-xs text-red-500 mt-1">{{ form.errors.file }}</p>
+            <p v-if="fileReading" class="text-xs text-slate-400 mt-1">Reading file…</p>
+            <p v-if="fileError || form.errors.file || form.errors.file_base64" class="text-xs text-red-500 mt-1">{{ fileError || form.errors.file || form.errors.file_base64 }}</p>
           </div>
 
           <!-- Actions -->
@@ -146,7 +148,7 @@
             <AppButton type="button" variant="secondary" @click="uploadPanelOpen = false; form.reset()">
               Cancel
             </AppButton>
-            <AppButton type="submit" :loading="form.processing">
+            <AppButton type="submit" :loading="form.processing" :disabled="fileReading">
               <ArrowUpTrayIcon class="h-4 w-4" />
               {{ form.processing ? 'Uploading…' : 'Upload' }}
             </AppButton>
@@ -393,13 +395,44 @@ const form = useForm({
   category:      '',
   document_date: '',
   description:   '',
-  file:          null,
+  file_base64:   null,   // data URI of the attachment (multipart uploads are blocked by nginx and Cloudflare)
+  file_name:     null,
 })
 
+// Read in the browser and sent inside the JSON body.
+const MAX_FILE_BYTES = 10 * 1024 * 1024
+const FILE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx']
+const fileInput   = ref(null)
+const fileError   = ref('')
+const fileReading = ref(false)
+
+function resetFile(message = '') {
+  form.file_base64 = null
+  form.file_name = null
+  fileError.value = message
+  if (fileInput.value) fileInput.value.value = ''
+}
+
+function onPickFile(e) {
+  const file = e.target.files?.[0] ?? null
+  form.clearErrors('file', 'file_base64')
+  resetFile()
+  if (!file) return
+  const extension = file.name.split('.').pop().toLowerCase()
+  if (!FILE_EXTENSIONS.includes(extension)) return resetFile('Only PDF, JPG, PNG, DOC or DOCX files are allowed.')
+  if (file.size > MAX_FILE_BYTES) return resetFile('The file is too large (max 10 MB).')
+
+  fileReading.value = true
+  const reader = new FileReader()
+  reader.onload = () => { form.file_base64 = reader.result; form.file_name = file.name; fileReading.value = false }
+  reader.onerror = () => { fileReading.value = false; resetFile('Could not read that file. Please choose it again.') }
+  reader.readAsDataURL(file)
+}
+
 function submitUpload() {
+  if (fileReading.value) return
   form.post(route('hr.employees.documents.store', props.employee.id), {
-    forceFormData: true,
-    onSuccess: () => { uploadPanelOpen.value = false; form.reset() },
+    onSuccess: () => { uploadPanelOpen.value = false; form.reset(); resetFile() },
   })
 }
 

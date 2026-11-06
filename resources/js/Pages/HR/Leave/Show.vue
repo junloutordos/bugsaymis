@@ -76,7 +76,10 @@
           </div>
           <div v-if="application.supporting_document" class="col-span-2">
             <p class="text-xs text-slate-400 mb-0.5">Supporting Document</p>
-            <p class="text-slate-600 text-xs flex items-center gap-1"><PaperClipIcon class="h-3.5 w-3.5" /> Document attached</p>
+            <a :href="route('hr.leave.document', application.id)" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 hover:underline">
+              <PaperClipIcon class="h-3.5 w-3.5" /> Open supporting document
+            </a>
           </div>
         </div>
       </AppCard>
