@@ -58,6 +58,14 @@ router.on('invalid', (event) => {
     if (status === 419 || status === 405) {
         event.preventDefault();
         sessionExpired.value = true;
+        return;
+    }
+    // A 403 that is not an Inertia response did not come from Laravel (its own 403s render the error screen):
+    // nginx or the Cloudflare WAF refused the request before it reached the app, e.g. a multipart upload.
+    // Say so, instead of letting Inertia dump a bare "Forbidden" page into a modal.
+    if (status === 403) {
+        event.preventDefault();
+        showError({ response: { status: 403, data: { message: 'Your request was blocked before it reached the server. If you were attaching a file, try again without it and tell MIS so we can fix it.' } } });
     }
 });
 

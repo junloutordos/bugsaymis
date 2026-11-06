@@ -12,6 +12,7 @@ use App\Models\FacultyLoading\SalarySchedule;
 use App\Models\Division;
 use App\Services\HR\ApprovalService;
 use App\Services\HR\LeaveCreditService;
+use App\Services\HR\LeaveDocumentStore;
 use App\Services\NotificationService;
 use App\Services\SnapshotService;
 use App\Services\DigitalSignatureService;
@@ -19,7 +20,9 @@ use App\Http\Traits\SignsDocuments;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LeaveApplicationController extends Controller
 {
@@ -115,7 +118,9 @@ class LeaveApplicationController extends Controller
             'leave_details'         => 'nullable|string',
             'leave_details_specify' => 'nullable|string|max:255',
             'reason'                => 'nullable|string|max:1000',
-            'supporting_document'   => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            // Base64 data URI in the JSON body — multipart uploads are refused by nginx and Cloudflare.
+            // 5 MB of file is about 7 MB of base64.
+            'supporting_document_base64' => 'nullable|string|max:7500000',
         ]);
 
         // Sort dates and derive date_from / date_to for range queries
@@ -170,9 +175,11 @@ class LeaveApplicationController extends Controller
         $data['days_applied'] = $days;
         $data['status']       = 'pending';
 
-        if ($request->hasFile('supporting_document')) {
-            $data['supporting_document'] = $request->file('supporting_document')
-                ->store('hr/leave_documents', 'local');
+        // A bad file fails the request here, before anything is filed.
+        $documentDataUri = $data['supporting_document_base64'] ?? null;
+        unset($data['supporting_document_base64']);
+        if ($documentDataUri) {
+            $data['supporting_document'] = app(LeaveDocumentStore::class)->store($documentDataUri, $user->id);
         }
 
         $leaveApplication = LeaveApplication::create($data);
@@ -862,6 +869,52 @@ class LeaveApplicationController extends Controller
             'sufficient'   => $balance >= $days,
             'lwop_days'    => max(0, $days - $balance),
         ]);
+    }
+
+    /**
+     * Streams the supporting document of one leave application. Only the employee who filed it, HR, the
+     * Office of the Campus Director, an Administrator, or someone in that application's approval chain
+     * can open it: it can be a medical certificate. Always a download, type from our allowlist.
+     */
+    public function document(LeaveApplication $leaveApplication)
+    {
+        $user = Auth::user();
+        abort_unless($this->canOpenDocument($leaveApplication, $user), 403, 'You are not allowed to open this document.');
+
+        $key = $leaveApplication->supporting_document;
+        abort_unless($key, 404, 'This application has no supporting document.');
+
+        // Documents filed before this moved to S3 sit on the app server's local disk, if they survived.
+        $disk = Storage::disk('s3')->exists($key) ? Storage::disk('s3') : (Storage::disk('local')->exists($key) ? Storage::disk('local') : null);
+        abort_unless($disk, 404, 'The document is no longer available. Please ask the employee to attach it again.');
+
+        $extension = strtolower(pathinfo($key, PATHINFO_EXTENSION));
+        $stream = $disk->readStream($key);
+
+        return new StreamedResponse(fn () => fpassthru($stream), 200, [
+            'Content-Type'           => LeaveDocumentStore::TYPES[$extension] ?? 'application/octet-stream',
+            'Content-Disposition'    => 'attachment; filename="Leave-'.$leaveApplication->id.'-document.'.$extension.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'private, no-store',
+        ]);
+    }
+
+    private function canOpenDocument(LeaveApplication $application, \App\Models\User $user): bool
+    {
+        if ($application->user_id === $user->id || $user->isSuperAdmin() || $user->hasRole('OCD')) {
+            return true;
+        }
+        if ($user->hasAnyPermission(['hr.leave.approve', 'hr.employee.manage', 'hr.leave.cancel.force'])) {
+            return true;
+        }
+        if (in_array($user->id, array_filter([$application->hr_officer_id, $application->academic_unit_head_id, $application->division_chief_id]), true)) {
+            return true;
+        }
+
+        $divisionId = $application->user?->division_id;
+
+        return $divisionId
+            && \App\Models\Division::where('id', $divisionId)->where('division_chief_id', $user->id)->exists();
     }
 
     public function printForm(LeaveApplication $leaveApplication)
