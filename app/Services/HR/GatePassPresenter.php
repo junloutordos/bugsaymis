@@ -92,7 +92,8 @@ class GatePassPresenter
             'id' => $r->id,
             'controlno' => $r->controlno ?? null,
             'status' => $r->status ?? null,
-            'type' => self::clean($r->gatepass_type ?? null) ?: null,
+            // "Office Time" was the old spelling; rows filed by not-yet-migrated code may still carry it.
+            'type' => (self::clean($r->gatepass_type ?? null) === 'Office Time' ? 'Official Time' : self::clean($r->gatepass_type ?? null)) ?: null,
             'destination' => self::clean($r->destination ?? null) ?: null,
             'purpose' => self::clean($r->purpose ?? null) ?: null,
             'remarks' => self::clean($r->remarks ?? null) ?: null,

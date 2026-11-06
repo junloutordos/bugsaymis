@@ -115,7 +115,7 @@
             Official Business
           </div>
           <div>
-            <span class="checkbox {{ ($row->gatepass_type ?? '') === 'Office Time' ? 'checked' : '' }}"></span>
+            <span class="checkbox {{ in_array($row->gatepass_type ?? '', ['Official Time', 'Office Time'], true) ? 'checked' : '' }}"></span>
             Official Time
           </div>
           <div>
