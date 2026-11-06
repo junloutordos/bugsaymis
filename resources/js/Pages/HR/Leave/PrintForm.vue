@@ -297,7 +297,7 @@
     </table>
 
         <!-- QR Verify Section -->
-        <div v-if="qrSvg" style="margin-top:8px; padding-top:6px; border-top:1px solid #ccc; display:flex; align-items:center; gap:10px;">
+        <div v-if="qrSvg" style="margin-top:5px; padding-top:4px; border-top:1px solid #ccc; display:flex; align-items:center; gap:10px;">
           <img :src="`data:image/svg+xml;base64,${qrSvg}`" style="width:48px; height:48px; flex-shrink:0;" alt="QR Code" />
           <div style="font-size:7px; color:#555; line-height:1.3;">
             <div style="font-weight:bold; font-size:8px; margin-bottom:1px;">Verify Digital Signatures</div>
@@ -313,7 +313,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onBeforeUnmount } from 'vue'
 import { Head } from '@inertiajs/vue3'
 import { formatLeaveDates } from '@/Utils/leaveDates'
 import DigitalSignatureImage from '@/Components/DigitalSignatureImage.vue'
@@ -425,7 +425,39 @@ function fmtDate(d) {
 }
 
 
-onMounted(() => setTimeout(() => window.print(), 500))
+// ── One A4 sheet, always ─────────────────────────────────────────────────────
+// The form is laid out at 210mm wide on screen and in print, so the height measured here is the height that
+// prints. It already fits; this is the safety net for the long variants (Academic Unit Head block, many
+// leave dates, the cancelled-dates note) that would push the footer onto a second page.
+const PAGE_HEIGHT_MM = 297 - 8   // A4 minus the 4mm top and bottom @page margins
+
+function fitToPage() {
+  const root = document.getElementById('leave-print-root')
+  if (!root) return
+  root.style.zoom = ''
+  const available = PAGE_HEIGHT_MM * 96 / 25.4   // CSS px
+  let zoom = 1
+  // Text rounds differently once scaled, so measure the rendered height again after each step.
+  for (let i = 0; i < 6; i++) {
+    const height = root.getBoundingClientRect().height
+    if (height <= available) break
+    zoom *= (available / height) * 0.99
+    root.style.zoom = zoom.toFixed(4)
+  }
+}
+
+const imagesLoaded = () => Promise.all([...document.images].map(img =>
+  img.complete ? Promise.resolve() : new Promise(resolve => { img.onload = img.onerror = resolve })))
+
+onMounted(async () => {
+  window.addEventListener('beforeprint', fitToPage)
+  await imagesLoaded()
+  await new Promise(resolve => setTimeout(resolve, 300))   // let the signature images paint
+  fitToPage()
+  window.print()
+})
+
+onBeforeUnmount(() => window.removeEventListener('beforeprint', fitToPage))
 </script>
 
 <style>
@@ -435,6 +467,9 @@ html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, Helvet
 #leave-print-root {
   font-size: 8pt;
   color: #000;
+  /* Same width on screen and in print (A4), so what is measured is what prints. */
+  width: 210mm;
+  margin: 0 auto;
 }
 
 #leave-pt-wrap {
@@ -563,9 +598,10 @@ html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, Helvet
 }
 
 /* ── Print overrides ──────────────────────────────────────────────── */
-@page { margin: 0.25in 0 0 0; }
+@page { size: A4 portrait; margin: 4mm 0 4mm 0; }
 
 @media print {
   body { margin: 0; }
+  #leave-print-root { break-inside: avoid; page-break-inside: avoid; }
 }
 </style>
