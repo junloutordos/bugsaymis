@@ -18,6 +18,7 @@ use App\Mail\GatePassCancellationDecidedMail;
 use App\Models\Division;
 use App\Models\GatePass;
 use App\Models\User;
+use App\Services\HR\GatePassPresenter;
 use App\Services\NotificationService;
 use Inertia\Inertia;
 
@@ -52,7 +53,18 @@ class GatePassController extends Controller
 
         $base = fn () => GatePass::query()
             ->leftJoin('users', DB::raw('CAST(users.badge_id AS CHAR)'), '=', DB::raw('CAST(gatepass.badgeNumber AS CHAR)'))
-            ->select('gatepass.*', 'users.name as name', 'users.position as position', 'users.division_id as requester_division_id');
+            ->leftJoin('divisions', 'divisions.id', '=', 'users.division_id')
+            ->leftJoin('users as division_chief', 'division_chief.id', '=', 'divisions.division_chief_id')
+            ->select(
+                'gatepass.*',
+                'users.name as name',
+                'users.position as position',
+                'users.division_id as requester_division_id',
+                'users.name as requester_name',
+                'users.position as requester_position',
+                'divisions.division_name as division_name',
+                'division_chief.name as division_chief_name',
+            );
 
         if ($seesAll) {
             $rows = $base()->orderByDesc('gatepass.id')->get();
@@ -87,10 +99,13 @@ class GatePassController extends Controller
         // Server-computed row flags so the page never has to guess from role names:
         //   is_own          — the viewer's own gate pass (never approvable by themselves)
         //   is_my_division  — someone else's gate pass in a division the viewer chiefs
-        $rows = $rows->map(function ($r) use ($badge, $hasBadge, $chiefDivisionIds) {
+        //   g               — display-ready facts (formatted date/time, division, approval timeline)
+        $signatures = GatePassPresenter::signaturesFor($rows->pluck('id'));
+        $rows = $rows->map(function ($r) use ($badge, $hasBadge, $chiefDivisionIds, $signatures) {
             $isOwn = $hasBadge && (string) $r->badgeNumber === (string) $badge;
             $r->setAttribute('is_own', $isOwn);
             $r->setAttribute('is_my_division', ! $isOwn && $chiefDivisionIds->contains($r->requester_division_id));
+            $r->setAttribute('g', GatePassPresenter::present($r, $signatures->get($r->id, collect())));
 
             return $r;
         })->values();
@@ -137,6 +152,10 @@ class GatePassController extends Controller
             'signatureUri'      => $signatureUri,
             'isForceCanceller'  => $isForceCanceller,
             'isDivisionChief'   => $isDivisionChief,
+            // OCD (or an Administrator) gets a shortcut to the review queue, with how many are waiting.
+            'ocdQueueCount'     => ($user && ($user->isSuperAdmin() || $user->hasRole('OCD')))
+                ? GatePass::where('status', 'Division Approved')->count()
+                : null,
         ]);
     }
 
@@ -276,7 +295,7 @@ class GatePassController extends Controller
                     if (!empty($ocd->email)) {
                         $approveUrl = URL::signedRoute('gatepass.ocd.approve', ['id' => $id, 'ocd' => $ocd->id], now()->addDays(7));
                         $declineUrl = URL::signedRoute('gatepass.ocd.decline', ['id' => $id, 'ocd' => $ocd->id], now()->addDays(7));
-                        Mail::to($ocd->email)->send(new GatePassCreatedMail($row, $approveUrl, $declineUrl));
+                        Mail::to($ocd->email)->send(new GatePassCreatedMail($row, $approveUrl, $declineUrl, $ocd->name, true));
                     }
                 }
             } elseif ($submitter && $submitter->division_id) {
@@ -287,7 +306,7 @@ class GatePassController extends Controller
                     if ($chief && !empty($chief->email)) {
                         $approveUrl = URL::signedRoute('gatepass.approve', ['id' => $id, 'chief' => $chief->id], now()->addDays(7));
                         $declineUrl = URL::signedRoute('gatepass.decline', ['id' => $id, 'chief' => $chief->id], now()->addDays(7));
-                        Mail::to($chief->email)->send(new GatePassCreatedMail($row, $approveUrl, $declineUrl));
+                        Mail::to($chief->email)->send(new GatePassCreatedMail($row, $approveUrl, $declineUrl, $chief->name));
                     }
                 }
             }
@@ -477,7 +496,7 @@ class GatePassController extends Controller
                             try {
                                 $approveUrl = URL::signedRoute('gatepass.ocd.approve', ['id' => $id, 'ocd' => $u->id], now()->addDays(7));
                                 $declineUrl = URL::signedRoute('gatepass.ocd.decline', ['id' => $id, 'ocd' => $u->id], now()->addDays(7));
-                                Mail::to($u->email)->send(new GatePassStatusMail($row, 'Division Approved', null, 'Division Chief', $approveUrl, $declineUrl));
+                                Mail::to($u->email)->send(new GatePassStatusMail($row, 'Division Approved', null, 'Division Chief', $approveUrl, $declineUrl, $u->name));
                             } catch (\Throwable $e) {
                                 logger()->error('Failed to send gatepass notification to role_id=7 (in-app)', ['error' => $e->getMessage(), 'user_id' => $u->id]);
                                 report($e);
@@ -623,7 +642,7 @@ class GatePassController extends Controller
                     try {
                         $approveUrl = URL::signedRoute('gatepass.ocd.approve', ['id' => $id, 'ocd' => $u->id], now()->addDays(7));
                         $declineUrl = URL::signedRoute('gatepass.ocd.decline', ['id' => $id, 'ocd' => $u->id], now()->addDays(7));
-                        Mail::to($u->email)->send(new GatePassStatusMail($row, 'Division Approved', null, 'Division Chief', $approveUrl, $declineUrl));
+                        Mail::to($u->email)->send(new GatePassStatusMail($row, 'Division Approved', null, 'Division Chief', $approveUrl, $declineUrl, $u->name));
                     } catch (\Throwable $e) {
                         logger()->error('Failed to send gatepass notification to role_id=7', ['error' => $e->getMessage(), 'user_id' => $u->id]);
                         report($e);
@@ -656,7 +675,7 @@ class GatePassController extends Controller
         $postAction = route('gatepass.decline.submit', ['id' => $id, 'chief' => $chief])
             . '?' . $request->getQueryString();
 
-        return view('gatepass_decline', ['gatepass' => $row, 'postAction' => $postAction]);
+        return view('gatepass_decline', ['gatepass' => $row, 'postAction' => $postAction, 'details' => GatePassPresenter::forMail($row)]);
     }
 
     /**
@@ -709,6 +728,30 @@ class GatePassController extends Controller
     /**
      * OCD approve via signed link
      */
+    /**
+     * GET of the emailed approve link. It only SHOWS the gate pass with Approve / Decline buttons; nothing
+     * changes until the OCD presses Approve (POST below). A mail scanner or link preview that opens the
+     * link therefore can't approve the pass.
+     */
+    public function showOcdReview(Request $request, $id, $ocd)
+    {
+        $row = GatePass::find($id);
+        if (! $row) abort(404);
+
+        if ($row->status === 'OCD Approved') {
+            return view('gatepass_approved', ['gatepass' => $row, 'already' => true]);
+        }
+        $blocked = $this->ocdLinkBlocked($row, $ocd);
+        if ($blocked) return $blocked;
+
+        return view('gatepass_ocd_review', [
+            'gatepass'   => $row,
+            'details'    => GatePassPresenter::forMail($row),
+            'postAction' => route('gatepass.ocd.approve.submit', ['id' => $id, 'ocd' => $ocd]) . '?' . $request->getQueryString(),
+            'declineUrl' => URL::signedRoute('gatepass.ocd.decline', ['id' => $id, 'ocd' => $ocd], now()->addDays(7)),
+        ]);
+    }
+
     public function approveByOCD(Request $request, $id, $ocd)
     {
         $row = GatePass::query()
@@ -721,6 +764,8 @@ class GatePassController extends Controller
         if ($row->status === 'OCD Approved') {
             return view('gatepass_approved', ['gatepass' => $row, 'already' => true]);
         }
+        $blocked = $this->ocdLinkBlocked($row, $ocd);
+        if ($blocked) return $blocked;
 
         GatePass::where('id', $id)->update(['status' => 'OCD Approved', 'updated_at' => now()]);
 
@@ -765,6 +810,27 @@ class GatePassController extends Controller
         return view('gatepass_approved', ['gatepass' => $row, 'already' => false]);
     }
 
+    /**
+     * Guards shared by the signed OCD links. Returns a response when the link must not be used
+     * (the pass isn't waiting for the OCD any more, or the link belongs to the employee who filed it).
+     */
+    private function ocdLinkBlocked($row, $ocd)
+    {
+        $actor = is_numeric($ocd) ? User::find((int) $ocd) : null;
+        if ($actor && $this->isRequester($actor, $row)) {
+            abort(403, \App\Http\Middleware\NoSelfApproval::MESSAGE);
+        }
+
+        if ($row->status !== 'Division Approved') {
+            return view('gatepass_unavailable', [
+                'gatepass' => $row,
+                'details'  => GatePassPresenter::forMail($row),
+            ]);
+        }
+
+        return null;
+    }
+
     public function showOcdDeclineForm(Request $request, $id, $ocd)
     {
         $row = GatePass::find($id);
@@ -773,9 +839,11 @@ class GatePassController extends Controller
         if ($row->status === 'OCD Approved') {
             return view('gatepass_approved', ['gatepass' => $row, 'already' => true]);
         }
+        $blocked = $this->ocdLinkBlocked($row, $ocd);
+        if ($blocked) return $blocked;
 
         $postAction = route('gatepass.ocd.decline.submit', ['id' => $id, 'ocd' => $ocd]) . '?' . $request->getQueryString();
-        return view('gatepass_decline', ['gatepass' => $row, 'postAction' => $postAction]);
+        return view('gatepass_decline', ['gatepass' => $row, 'postAction' => $postAction, 'details' => GatePassPresenter::forMail($row)]);
     }
 
     public function submitOcdDecline(Request $request, $id, $ocd)
@@ -789,6 +857,8 @@ class GatePassController extends Controller
             $reason = $row->remarks ?? '—';
             return view('gatepass_declined', ['gatepass' => $row, 'reason' => $reason]);
         }
+        $blocked = $this->ocdLinkBlocked($row, $ocd);
+        if ($blocked) return $blocked;
 
         $updatePayload = ['status' => 'OCD Declined', 'remarks' => $request->input('reason'), 'updated_at' => now()];
         if (Schema::hasColumn('gatepass', 'date_time_declined')) $updatePayload['date_time_declined'] = now();
@@ -818,44 +888,103 @@ class GatePassController extends Controller
      |=====================================================*/
     public function ocdApproval(Request $request)
     {
+        $user = $request->user();
+        abort_unless($user && ($user->isSuperAdmin() || $user->hasRole('OCD')), 403, 'Only the Office of the Campus Director can review gate passes at this stage.');
+
         $search  = trim($request->query('search', ''));
         $perPage = \App\Support\PerPage::resolve(15, 50);
 
-        $query = GatePass::query()
-            ->join('users', 'users.badge_id', '=', 'gatepass.badgeNumber')
-            ->where('gatepass.status', 'Division Approved')
-            ->select('gatepass.*', 'users.name as requester_name', 'users.email as requester_email');
+        $query = GatePassPresenter::baseQuery()
+            ->whereNotNull('users.id')
+            ->where('gatepass.status', 'Division Approved');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('gatepass.purpose', 'like', "%{$search}%")
-                  ->orWhere('users.name',     'like', "%{$search}%");
+                  ->orWhere('gatepass.destination', 'like', "%{$search}%")
+                  ->orWhere('gatepass.controlno', 'like', "%{$search}%")
+                  ->orWhere('users.name', 'like', "%{$search}%");
             });
         }
 
-        $requests = $query->latest('gatepass.created_at')->paginate($perPage)->withQueryString();
+        // Soonest gate pass date first: that is the one the Director needs to decide on before the employee leaves.
+        // A pass with no date sorts last.
+        $requests = $query
+            ->orderByRaw("gatepass.gatepass_date = '' asc")
+            ->orderBy('gatepass.gatepass_date')
+            ->orderBy('gatepass.created_at')
+            ->paginate($perPage)
+            ->withQueryString();
 
-        $user = $request->user();
+        $signatures = GatePassPresenter::signaturesFor($requests->getCollection()->pluck('id'));
+        $requests->setCollection(
+            $requests->getCollection()->map(fn ($r) => GatePassPresenter::present($r, $signatures->get($r->id, collect())))
+        );
+
+        // Headline counts cover everything waiting on the Director, not just the visible page or search.
+        $today = now()->toDateString();
+        $waiting = DB::table('gatepass')->where('status', 'Division Approved')->pluck('gatepass_date');
+        $stats = [
+            'total'    => $waiting->count(),
+            'today'    => $waiting->filter(fn ($d) => $d === $today)->count(),
+            'upcoming' => $waiting->filter(fn ($d) => $d !== '' && $d > $today)->count(),
+            'past'     => $waiting->filter(fn ($d) => $d !== '' && $d < $today)->count(),
+        ];
 
         return Inertia::render('HumanResource/GatePass/OCDApproval', [
             'requests'      => $requests,
             'filters'       => ['search' => $search],
+            'stats'         => $stats,
             'has_pin'       => ! empty($user?->signature_pin),
             'signature_uri' => $user ? $this->sigService->getSignatureDataUri($user) : null,
         ]);
     }
 
+    /**
+     * The Office of the Campus Director's in-app decision (from this page or the Approvals Inbox).
+     * Only a Division-Approved pass can be decided, only by the OCD (or an Administrator), and never by the
+     * employee it belongs to. A decline must carry a reason, which is saved and sent to the requester.
+     */
     public function approveByOCDInApp(Request $request, $id)
     {
-        $request->validate(['action' => 'required|in:approve,reject']);
+        $request->validate([
+            'action' => 'required|in:approve,reject',
+            'reason' => 'required_if:action,reject|nullable|string|max:1000',
+        ], [
+            'reason.required_if' => 'Please give a reason for declining this gate pass.',
+        ]);
 
         $row = GatePass::find($id);
         if (! $row) abort(404);
 
-        $newStatus = $request->action === 'approve' ? 'OCD Approved' : 'OCD Declined';
-        GatePass::where('id', $id)->update(['status' => $newStatus, 'updated_at' => now()]);
+        $user = $request->user();
+        abort_unless($user && ($user->isSuperAdmin() || $user->hasRole('OCD')), 403, 'Only the Office of the Campus Director can approve or decline a gate pass at this stage.');
 
-        if ($request->action === 'approve') {
+        if ($this->isRequester($user, $row)) {
+            return $this->ocdActionDenied($request, \App\Http\Middleware\NoSelfApproval::MESSAGE, 403);
+        }
+
+        if ($row->status !== 'Division Approved') {
+            return $this->ocdActionDenied($request, "This gate pass is already {$row->status}, so it can no longer be approved or declined here.");
+        }
+
+        $approving = $request->action === 'approve';
+
+        // Check the signing PIN BEFORE changing the status, so a wrong PIN can't leave an approved pass with no signature.
+        if ($approving && ! $this->canSign($request)) {
+            return back()->withErrors(['pin' => 'Incorrect signature PIN. This action was not recorded — please try again.']);
+        }
+
+        $update = ['status' => $approving ? 'OCD Approved' : 'OCD Declined', 'updated_at' => now()];
+        if (! $approving) {
+            $update['remarks'] = $request->input('reason');
+            if (Schema::hasColumn('gatepass', 'date_time_declined')) {
+                $update['date_time_declined'] = now();
+            }
+        }
+        GatePass::where('id', $id)->update($update);
+
+        if ($approving) {
             $this->performSign($request, GatePass::class, (int) $id,
                 'ocd_approval',
                 "Gate Pass #{$id}",
@@ -863,17 +992,54 @@ class GatePassController extends Controller
             );
         }
 
+        $row = GatePass::query()
+            ->leftJoin('users', DB::raw("CAST(users.badge_id AS CHAR)"), '=', DB::raw("CAST(gatepass.badgeNumber AS CHAR)"))
+            ->select('gatepass.*', 'users.name as name', 'users.position as position')
+            ->where('gatepass.id', $id)
+            ->first();
+
         try {
-            $requester = User::where('badge_id', $row->badgeNumber)->first();
+            $requester = User::whereRaw('CAST(badge_id AS CHAR) = ?', [(string) $row->badgeNumber])->first();
             if ($requester?->email) {
-                Mail::to($requester->email)->send(new GatePassStatusMail($row, $newStatus, null, $request->user()->name));
+                Mail::to($requester->email)->send(new GatePassStatusMail(
+                    $row,
+                    $update['status'],
+                    $approving ? null : $request->input('reason'),
+                    $user->name
+                ));
+            }
+            if ($requester) {
+                NotificationService::notifyUser(
+                    $requester,
+                    'Gate Pass',
+                    $row->controlno,
+                    $approving ? 'Approved by OCD' : 'Declined by OCD',
+                    route('gatepass.index')
+                );
             }
         } catch (\Throwable $e) {
-            logger()->error('GatePass OCD in-app action email failed', ['error' => $e->getMessage()]);
+            logger()->error('GatePass OCD in-app action notification failed', ['error' => $e->getMessage()]);
             report($e);
         }
 
-        return back()->with('success', 'OCD action recorded.');
+        return back()->with('success', $approving ? 'Gate pass approved.' : 'Gate pass declined.');
+    }
+
+    /** Whether the acting user is the employee this gate pass belongs to (badge match, as everywhere in this module). */
+    private function isRequester(?User $user, $row): bool
+    {
+        return $user !== null
+            && $user->badge_id !== null && $user->badge_id !== ''
+            && (string) $user->badge_id === (string) $row->badgeNumber;
+    }
+
+    private function ocdActionDenied(Request $request, string $message, int $status = 422)
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], $status);
+        }
+
+        return back()->withErrors(['message' => $message]);
     }
 
     /* =====================================================

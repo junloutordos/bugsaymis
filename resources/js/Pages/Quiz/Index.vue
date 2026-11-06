@@ -8,7 +8,7 @@ import AppInput from '@/Components/AppInput.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import FlashMessage from '@/Components/FlashMessage.vue'
-import { confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmDelete, notifyWarning } from '@/Composables/useConfirm.js'
 import {
   PlusIcon,
   QuestionMarkCircleIcon,
@@ -47,7 +47,7 @@ function formatDate(d) {
 
 function hostQuiz(quiz) {
   if (quiz.question_count === 0) {
-    alert('Add at least one question before hosting a session.')
+    notifyWarning('Add at least one question before hosting a session.')
     return
   }
   router.post(route('quiz.sessions.store', quiz.id))

@@ -12,6 +12,7 @@ import {
   UserCircleIcon, PencilSquareIcon,
   CameraIcon, FingerPrintIcon, ShieldCheckIcon, BellIcon,
 } from '@heroicons/vue/24/outline'
+import { notifyWarning } from '@/Composables/useConfirm'
 
 const props = defineProps({ profile: Object })
 
@@ -29,7 +30,7 @@ function triggerPhotoInput() { photoInputRef.value?.click() }
 function onPhotoSelect(e) {
   const file = e.target.files[0]
   if (!file) return
-  if (file.size > 5 * 1024 * 1024) { alert('Photo must be under 5 MB.'); return }
+  if (file.size > 5 * 1024 * 1024) { notifyWarning('Photo must be under 5 MB.'); return }
   photoMime.value = file.type
   const reader = new FileReader()
   reader.onload = ev => {

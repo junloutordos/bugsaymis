@@ -13,6 +13,7 @@ import {
   CursorArrowRippleIcon, ClockIcon, SignalIcon, ClipboardIcon,
   CheckIcon, ExclamationTriangleIcon,
 } from '@heroicons/vue/24/outline'
+import { notifyError } from '@/Composables/useConfirm'
 
 const props = defineProps({
   enabled:  { type: Boolean, default: false },
@@ -89,7 +90,7 @@ function patchRow(row) {
 }
 
 function alertError(e, fallback) {
-  window.alert(e?.response?.data?.message ?? fallback)
+  notifyError(e?.response?.data?.message ?? fallback)
 }
 
 // ── Clipboard ─────────────────────────────────────────────────────────────

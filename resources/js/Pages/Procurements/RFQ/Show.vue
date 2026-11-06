@@ -8,7 +8,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
-import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmAction, confirmDelete, notifyError } from '@/Composables/useConfirm.js'
 import {
     ArrowLeftIcon, PrinterIcon, PlusIcon, XMarkIcon,
     CheckIcon, DocumentArrowUpIcon, DocumentArrowDownIcon,
@@ -57,7 +57,7 @@ const addSupplier = async () => {
         supplierForm.value = { supplier_name: '', supplier_address: '', supplier_tin: '', supplier_contact: '' }
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed to add supplier.')
+        notifyError(e.response?.data?.message || 'Failed to add supplier.')
     } finally { addingSupplier.value = false }
 }
 
@@ -68,7 +68,7 @@ const removeSupplier = async (supplier) => {
         await axios.delete(route('rfq.suppliers.remove', { rfq: r.value.id, supplier: supplier.id }))
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed to remove supplier.')
+        notifyError(e.response?.data?.message || 'Failed to remove supplier.')
     }
 }
 
@@ -82,7 +82,7 @@ const openRfq = async () => {
         await axios.post(route('rfq.open', r.value.id))
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed.')
+        notifyError(e.response?.data?.message || 'Failed.')
     } finally { openingRfq.value = false }
 }
 
@@ -94,7 +94,7 @@ const markSent = async (supplier) => {
         await axios.post(route('rfq.suppliers.sent', { rfq: r.value.id, supplier: supplier.id }))
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed.')
+        notifyError(e.response?.data?.message || 'Failed.')
     } finally { markingSent.value = null }
 }
 
@@ -117,7 +117,7 @@ const uploadFile = (supplier) => {
                 })
                 router.reload({ preserveScroll: true })
             } catch (err) {
-                alert(err.response?.data?.message || 'Upload failed.')
+                notifyError(err.response?.data?.message || 'Upload failed.')
             } finally { uploadingFor.value = null }
         }
         reader.readAsDataURL(file)
@@ -161,7 +161,7 @@ const saveQuotations = async () => {
         quotationModal.value = null
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed to save quotations.')
+        notifyError(e.response?.data?.message || 'Failed to save quotations.')
     } finally { savingQuotations.value = false }
 }
 
@@ -175,7 +175,7 @@ const closeRfq = async () => {
         await axios.post(route('rfq.close', r.value.id))
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed.')
+        notifyError(e.response?.data?.message || 'Failed.')
     } finally { closingRfq.value = false }
 }
 
@@ -202,7 +202,7 @@ const awardRfq = async () => {
         await axios.post(route('rfq.award', r.value.id), { awards })
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed to save award.')
+        notifyError(e.response?.data?.message || 'Failed to save award.')
     } finally { awardingRfq.value = false }
 }
 
@@ -216,7 +216,7 @@ const generatePos = async () => {
         await axios.post(route('rfq.generate-pos', r.value.id))
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Failed to generate POs.')
+        notifyError(e.response?.data?.message || 'Failed to generate POs.')
     } finally { generatingPos.value = false }
 }
 

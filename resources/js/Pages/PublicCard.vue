@@ -1,5 +1,6 @@
 <script setup>
 import { Head } from '@inertiajs/vue3'
+import { notifySuccess } from '@/Composables/useConfirm'
 
 const card = {
     name: 'Junlou Tordos',
@@ -44,7 +45,7 @@ async function shareCard() {
         })
     } else {
         await navigator.clipboard.writeText(window.location.href)
-        alert('Link copied to clipboard!')
+        notifySuccess('Link copied to clipboard!')
     }
 }
 </script>

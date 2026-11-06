@@ -405,6 +405,7 @@ import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
 import { ClockIcon, HeartIcon, PencilIcon, CheckCircleIcon, PrinterIcon, DocumentTextIcon, InboxArrowDownIcon } from '@heroicons/vue/24/outline'
+import { notifyWarning } from '@/Composables/useConfirm'
 
 const props = defineProps({ consultations: Array })
 const list = ref(props.consultations || [])
@@ -782,10 +783,10 @@ async function submitIntervention() {
 
 async function submitAssign() {
   if (loadingAssign.value) return
-  if (!assignDateTime.value) { alert('Please select a date and time'); return }
+  if (!assignDateTime.value) { notifyWarning('Please select a date and time'); return }
   const chosen = new Date(assignDateTime.value)
   const now = new Date()
-  if (chosen < now) { alert('Selected date/time cannot be in the past'); return }
+  if (chosen < now) { notifyWarning('Selected date/time cannot be in the past'); return }
   try {
     loadingAssign.value = true
     const url = route('guidance.consultations.assign', selectedConsultation.value.id)

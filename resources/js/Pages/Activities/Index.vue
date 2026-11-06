@@ -7,7 +7,7 @@ import AppButton from "@/Components/AppButton.vue";
 import AppTable from "@/Components/AppTable.vue";
 import AppModal from "@/Components/AppModal.vue";
 import EmptyState from "@/Components/EmptyState.vue";
-import { confirmDelete } from "@/Composables/useConfirm.js";
+import { confirmDelete, notifyError } from "@/Composables/useConfirm.js";
 import { PlusIcon } from "@heroicons/vue/24/outline";
 import AppActionCell from '@/Components/AppActionCell.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
@@ -69,7 +69,7 @@ const remove = async (act) => {
     await window.axios.delete(route('activities.destroy', act.id));
     location.reload();
   } catch (e) {
-    alert('Delete failed');
+    notifyError('Delete failed');
   } finally {
     isDeleting.value = false;
   }

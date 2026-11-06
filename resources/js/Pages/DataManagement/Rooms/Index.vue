@@ -203,6 +203,7 @@ import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
 import { useSubmit } from '@/Composables/useSubmit'
 import AppActionCell from '@/Components/AppActionCell.vue'
+import { notifyError } from '@/Composables/useConfirm'
 
 const props = defineProps({ rooms: Array, buildings: Array, offices: Array })
 const page = usePage()
@@ -347,7 +348,7 @@ const destroy = (r) => {
     if (!res.isConfirmed) return
     submitDelete.delete(route('rooms.destroy', r.id), {
       onSuccess: () => { window.location.reload() },
-      onError: () => { alert('Failed to delete') }
+      onError: () => { notifyError('Failed to delete') }
     })
   })
 }

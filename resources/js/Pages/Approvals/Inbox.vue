@@ -85,7 +85,14 @@
             </td>
             <td class="px-4 py-3 text-slate-700">{{ item.requester_name }}</td>
             <td class="px-4 py-3 text-slate-700 font-mono text-xs">{{ item.reference_no }}</td>
-            <td class="px-4 py-3 text-slate-700 max-w-xs truncate">{{ item.summary }}</td>
+            <td class="px-4 py-3 text-slate-700 max-w-xs">
+              <p class="truncate">{{ item.summary }}</p>
+              <p v-if="item.event_label" class="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-indigo-700">
+                <CalendarDaysIcon class="h-3.5 w-3.5 shrink-0" />
+                <span class="truncate">{{ item.event_label }}</span>
+                <span v-if="item.event_when" :class="['shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold', eventWhenClass(item.event_when)]">{{ item.event_when.label }}</span>
+              </p>
+            </td>
             <td class="px-4 py-3 whitespace-nowrap">
               <p class="text-xs text-slate-600">{{ formatDate(item.filed_at) }}</p>
               <p :class="['text-[11px]', item.overdue ? 'font-semibold text-rose-600' : 'text-slate-400']">{{ ageLabel(item.filed_at) }}</p>
@@ -119,6 +126,11 @@
                 </div>
               </div>
               <p class="text-sm text-slate-700">{{ item.summary }}</p>
+              <p v-if="item.event_label" class="flex flex-wrap items-center gap-1.5 text-xs font-medium text-indigo-700">
+                <CalendarDaysIcon class="h-3.5 w-3.5 shrink-0" />
+                <span>{{ item.event_label }}</span>
+                <span v-if="item.event_when" :class="['rounded-full px-1.5 py-px text-[10px] font-semibold', eventWhenClass(item.event_when)]">{{ item.event_when.label }}</span>
+              </p>
               <div class="flex items-center justify-between pt-1">
                 <span :class="['text-xs', item.overdue ? 'font-semibold text-rose-600' : 'text-slate-400']">Filed {{ formatDate(item.filed_at) }} · {{ ageLabel(item.filed_at) }}</span>
                 <AppButton size="sm" @click="openModal(item)" title="View details and take action">
@@ -161,7 +173,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
-import { MagnifyingGlassIcon, EyeIcon, CheckCircleIcon, PrinterIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon, EyeIcon, CheckCircleIcon, PrinterIcon, ChevronDownIcon, CalendarDaysIcon } from '@heroicons/vue/24/outline'
 import Swal from 'sweetalert2'
 import axios from 'axios'
 import AppPageHeader from '@/Components/AppPageHeader.vue'
@@ -176,7 +188,7 @@ import ApprovalBulkBar from './ApprovalBulkBar.vue'
 import InboxTabs from './InboxTabs.vue'
 import InboxDrawer from './InboxDrawer.vue'
 import { skippedListNode } from './skippedList.js'
-import { formatDate, ageLabel, statusColor } from './inboxFormat.js'
+import { formatDate, ageLabel, statusColor, eventWhenClass } from './inboxFormat.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 
@@ -245,7 +257,8 @@ const filteredItems = computed(() => {
     (!q ||
       (i.requester_name ?? '').toLowerCase().includes(q) ||
       (i.reference_no   ?? '').toLowerCase().includes(q) ||
-      (i.summary        ?? '').toLowerCase().includes(q))
+      (i.summary        ?? '').toLowerCase().includes(q) ||
+      (i.event_label    ?? '').toLowerCase().includes(q))
   )
   const time = i => (i.filed_at ? new Date(i.filed_at).getTime() : Infinity)
   return [...matched].sort((a, b) => (sort.value === 'newest' ? time(b) - time(a) : time(a) - time(b)))

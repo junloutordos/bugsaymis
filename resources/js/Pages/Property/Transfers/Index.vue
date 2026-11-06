@@ -11,7 +11,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
-import { confirmAction } from '@/Composables/useConfirm.js'
+import { confirmAction, notifyWarning } from '@/Composables/useConfirm.js'
 import { PlusIcon, MagnifyingGlassIcon, XMarkIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
 
@@ -53,7 +53,7 @@ function addItem() { form.value.items.push({ property_item_id:'' }) }
 function removeItem(idx) { form.value.items.splice(idx,1) }
 
 async function submit() {
-  if (!form.value.items.length) { alert('Add at least one property item.'); return }
+  if (!form.value.items.length) { notifyWarning('Add at least one property item.'); return }
   submitting.value=true; errors.value={}
   try {
     await axios.post(route('property.transfers.store'), form.value)

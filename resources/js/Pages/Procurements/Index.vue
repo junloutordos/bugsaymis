@@ -11,7 +11,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
-import { confirmAction, confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmAction, confirmDelete, notifyError, notifyWarning } from '@/Composables/useConfirm.js'
 import {
     PlusIcon, TrashIcon, ListBulletIcon,
     EyeIcon, PaperAirplaneIcon, DocumentArrowUpIcon,
@@ -194,7 +194,7 @@ const closeItemsModal = () => {
 
 const addItem = async () => {
     if (!newItem.value.unit || !newItem.value.description || !newItem.value.quantity || !newItem.value.unit_cost) {
-        alert('Unit, description, quantity, and unit cost are required.')
+        notifyWarning('Unit, description, quantity, and unit cost are required.')
         return
     }
     addingItem.value = true
@@ -203,7 +203,7 @@ const addItem = async () => {
         itemsList.value.push(data.item)
         newItem.value = { ppmp_line_item_no: '', unit: '', description: '', quantity: 1, unit_cost: '' }
     } catch (e) {
-        alert('Failed to add item.')
+        notifyError('Failed to add item.')
     } finally { addingItem.value = false }
 }
 
@@ -213,7 +213,7 @@ const removeItem = async (item, idx) => {
     try {
         await axios.delete(route('procurements.items.destroy', [currentPR.value.id, item.id]))
         itemsList.value.splice(idx, 1)
-    } catch { alert('Failed to remove item.') }
+    } catch { notifyError('Failed to remove item.') }
 }
 </script>
 

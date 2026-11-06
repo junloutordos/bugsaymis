@@ -10,6 +10,7 @@ import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import { ArrowLeftIcon, CheckIcon, XMarkIcon, ClockIcon, PrinterIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import { notifyError } from '@/Composables/useConfirm'
 
 const props = defineProps({
     ors: Object,
@@ -98,7 +99,7 @@ const submitAction = async () => {
         closeAction()
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Action failed.')
+        notifyError(e.response?.data?.message || 'Action failed.')
     } finally { actionSubmitting.value = false }
 }
 

@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppModal from '@/Components/AppModal.vue'
+import { notifyWarning } from '@/Composables/useConfirm'
 
 const props = defineProps({
   show:     { type: Boolean, default: false },
@@ -28,11 +29,11 @@ watch(() => props.show, (show) => {
 
 function submit() {
   if (!start.value || !end.value) {
-    alert('Please select both start and end dates.')
+    notifyWarning('Please select both start and end dates.')
     return
   }
   if (start.value > end.value) {
-    alert('Start date must be before or equal to end date.')
+    notifyWarning('Start date must be before or equal to end date.')
     return
   }
   emit('submit', { start: start.value, end: end.value, type: reportType.value })

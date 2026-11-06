@@ -9,7 +9,7 @@ import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
-import { confirmAction, confirmDelete as confirmDeleteDialog } from '@/Composables/useConfirm.js'
+import { confirmAction, confirmDelete as confirmDeleteDialog, notifyWarning } from '@/Composables/useConfirm.js'
 import Swal from 'sweetalert2'
 import {
   ArrowLeftIcon,
@@ -62,7 +62,7 @@ const isTws = computed(() => props.activity.activity_type === 'training_workshop
 
 function hostQuiz(quiz) {
   if (quiz.question_count === 0) {
-    alert('Add at least one question before hosting a session.')
+    notifyWarning('Add at least one question before hosting a session.')
     return
   }
   router.post(route('quiz.sessions.store', quiz.id))

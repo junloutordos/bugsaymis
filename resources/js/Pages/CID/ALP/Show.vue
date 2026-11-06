@@ -20,7 +20,7 @@ import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
 import SearchInput from '@/Components/SearchInput.vue'
-import { confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmDelete, promptReason } from '@/Composables/useConfirm.js'
 import AppActionCell from '@/Components/AppActionCell.vue'
 
 const { showError } = useErrorHandler()
@@ -109,11 +109,21 @@ const setConsent = async (member, status) => {
     showError(err, { fallback: 'Failed to update consent status.' })
   }
 }
-const setAccountability = (member) => { const accountability = window.prompt('Outstanding ALP accountability (leave blank to clear):', member.accountability || ''); if (accountability !== null) router.put(route('alp.members.accountability', [props.cycle.id, member.id]), { accountability }, { preserveScroll: true }) }
+const setAccountability = async (member) => {
+  const accountability = await promptReason({ title: 'Outstanding ALP accountability', label: 'Accountability (leave blank to clear)', value: member.accountability || '', required: false, confirmText: 'Save' })
+  if (accountability !== null) router.put(route('alp.members.accountability', [props.cycle.id, member.id]), { accountability }, { preserveScroll: true })
+}
 
 const officerForm = useForm({ membership_id: '', position: '', sort_order: 0, is_president: false })
 const saveOfficer = () => officerForm.post(route('alp.officers.store', props.cycle.id), { preserveScroll: true, onSuccess: () => officerForm.reset() })
-const certify = (officer, status) => postAction(route('alp.officers.certify', [props.cycle.id, officer.id]), { status, remarks: status === 'returned' ? window.prompt('Return remarks:') : null, pin: transitionForm.pin })
+const certify = async (officer, status) => {
+  let remarks = null
+  if (status === 'returned') {
+    remarks = await promptReason({ title: 'Return remarks', label: 'Remarks', required: false, confirmText: 'Return' })
+    if (remarks === null) return
+  }
+  return postAction(route('alp.officers.certify', [props.cycle.id, officer.id]), { status, remarks, pin: transitionForm.pin })
+}
 
 const documentDrafts = ref(Object.fromEntries(props.cycle.documents.map(doc => [doc.id, jsonClone(doc.content)])))
 const docLimits = (doc) => Object.fromEntries((props.letterSectionFields[doc.document_type] || []).map(field => [field, props.letterSectionLimit]))
@@ -122,7 +132,14 @@ const saveDocument = (doc, status) => docOverLimit(doc) ? null : router.put(rout
 
 const activityForm = useForm({ title: '', activity_type: 'regular', start_date: '', start_time: '', end_date: '', end_time: '', learning_outcomes: '', target_participants: '', venue: '', is_off_campus: false, budget_amount: '', resources_needed: '', risk_level: 'low', risk_data: { hazards: [], controls: [], emergency_plan: '', responsible_person: '' }, consent_required: true })
 const saveActivity = () => activityForm.post(route('alp.activities.store', props.cycle.id), { preserveScroll: true, onSuccess: () => activityForm.reset(), onError: errs => Swal.fire('Cannot save activity', Object.values(errs)[0] || 'Please check the form.', 'error') })
-const activityAction = (activity, action) => postAction(route('alp.activities.action', [props.cycle.id, activity.id]), { action, remarks: action === 'return' || action === 'complete' ? window.prompt('Remarks / completion highlights:') : null, pin: transitionForm.pin })
+const activityAction = async (activity, action) => {
+  let remarks = null
+  if (action === 'return' || action === 'complete') {
+    remarks = await promptReason({ title: action === 'return' ? 'Return remarks' : 'Completion highlights', label: 'Remarks / completion highlights', required: false })
+    if (remarks === null) return
+  }
+  return postAction(route('alp.activities.action', [props.cycle.id, activity.id]), { action, remarks, pin: transitionForm.pin })
+}
 
 const financeForm = useForm({ activity_id: '', transaction_date: '', entry_type: 'expense', category: '', description: '', amount: '', source: '', receipt_base64: null })
 const financeCategoryOptions = computed(() => FINANCE_CATEGORIES[financeForm.entry_type] || [])

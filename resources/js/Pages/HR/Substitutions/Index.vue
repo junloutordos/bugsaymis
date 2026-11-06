@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
-import { confirmAction } from '@/Composables/useConfirm.js'
+import { confirmAction, promptReason } from '@/Composables/useConfirm.js'
 
 const props = defineProps({
   myNominations: { type: Array, default: () => [] },
@@ -21,14 +21,15 @@ async function approve(substitution) {
   router.post(route('hr.substitutions.approve', substitution.id), {}, { preserveScroll: true })
 }
 
-function reject(substitution) {
-  const reason = window.prompt('Reason for rejecting this nomination:')
+async function reject(substitution) {
+  const reason = await promptReason({ title: 'Reject this nomination?', label: 'Reason for rejecting', confirmText: 'Reject', destructive: true })
   if (!reason) return
   router.post(route('hr.substitutions.reject', substitution.id), { reason }, { preserveScroll: true })
 }
 
-function revoke(substitution) {
-  const reason = window.prompt('Reason for revoking this substitution (optional):') || ''
+async function revoke(substitution) {
+  const reason = await promptReason({ title: 'Revoke this substitution?', label: 'Reason for revoking (optional)', required: false, confirmText: 'Revoke', destructive: true })
+  if (reason === null) return
   router.post(route('hr.substitutions.revoke', substitution.id), { reason }, { preserveScroll: true })
 }
 
