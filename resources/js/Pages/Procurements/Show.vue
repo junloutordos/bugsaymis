@@ -11,6 +11,7 @@ import AppTextarea from '@/Components/AppTextarea.vue'
 import AppTable from '@/Components/AppTable.vue'
 import { ArrowLeftIcon, CheckIcon, XMarkIcon, ClockIcon, PrinterIcon, DocumentArrowDownIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import { notifyError } from '@/Composables/useConfirm'
 
 const props = defineProps({
     procurement: Object,
@@ -157,7 +158,7 @@ const submitAction = async () => {
         closeAction()
         router.reload({ preserveScroll: true })
     } catch (e) {
-        alert(e.response?.data?.message || 'Action failed.')
+        notifyError(e.response?.data?.message || 'Action failed.')
     } finally { actionSubmitting.value = false }
 }
 

@@ -5,7 +5,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import AppTable from '@/Components/AppTable.vue'
 import EmptyState from '@/Components/EmptyState.vue'
-import { confirmDelete } from '@/Composables/useConfirm.js'
+import { confirmDelete, notifyError } from '@/Composables/useConfirm.js'
 import {
   PlusIcon, TrashIcon, PencilIcon, CheckIcon, XMarkIcon,
   Cog6ToothIcon, ListBulletIcon,
@@ -83,7 +83,7 @@ async function toggleActive(type) {
     await axios.put(route('issuances.settings.types.update', type.code), { is_active: !type.is_active })
     await load()
   } catch (e) {
-    alert(e.response?.data?.message ?? 'Cannot update type.')
+    notifyError(e.response?.data?.message ?? 'Cannot update type.')
   }
 }
 
@@ -93,7 +93,7 @@ async function deleteType(type) {
     await axios.delete(route('issuances.settings.types.destroy', type.code))
     await load()
   } catch (e) {
-    alert(e.response?.data?.message ?? 'Cannot delete type.')
+    notifyError(e.response?.data?.message ?? 'Cannot delete type.')
   }
 }
 
@@ -129,7 +129,7 @@ async function changeMode(type, value) {
     await axios.put(route('issuances.settings.types.update', type.code), { committee_mode: value || null })
     await load()
   } catch (e) {
-    alert(e.response?.data?.message ?? 'Cannot update committee mode.')
+    notifyError(e.response?.data?.message ?? 'Cannot update committee mode.')
   } finally {
     modeSaving.value[type.code] = false
   }
@@ -145,7 +145,7 @@ async function saveSeries(type) {
       series_start: Number(type.series_start),
     })
   } catch (e) {
-    alert(e.response?.data?.message ?? 'Failed to save series offset.')
+    notifyError(e.response?.data?.message ?? 'Failed to save series offset.')
   } finally {
     seriesSaving.value[type.code] = false
   }

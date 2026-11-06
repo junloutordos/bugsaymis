@@ -31,9 +31,6 @@
       } catch (e){ /* ignore */ }
 
       // If the request was already approved, show a popup alert for clarity
-      @if(!empty($already))
-        try { alert('This request has already been approved.'); } catch(e){}
-      @endif
 
       // Attempt to close the window after a short delay
       const tryClose = () => {

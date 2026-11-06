@@ -33,9 +33,6 @@
         }
       } catch (e){ }
 
-      @if(!empty($already))
-        try { alert('This request has already been approved.'); } catch(e){}
-      @endif
 
       const tryClose = () => { try { window.close(); } catch (e) {} }
       setTimeout(() => { tryClose(); setTimeout(() => { window.location.href = '{{ url('/') }}'; }, 1200); }, 2200);

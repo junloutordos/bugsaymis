@@ -11,7 +11,7 @@ import AppTable from '@/Components/AppTable.vue'
 import AppModal from '@/Components/AppModal.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import PaginationControl from '@/Components/PaginationControl.vue'
-import { confirmAction } from '@/Composables/useConfirm.js'
+import { confirmAction, notifyWarning } from '@/Composables/useConfirm.js'
 import { PlusIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
 
@@ -80,7 +80,7 @@ function addBsrItem() { bsrForm.value.items.push({ property_item_id:'', conditio
 function removeBsrItem(idx) { bsrForm.value.items.splice(idx,1) }
 
 async function submitBsr() {
-  if (!bsrForm.value.items.length) { alert('Add at least one item.'); return }
+  if (!bsrForm.value.items.length) { notifyWarning('Add at least one item.'); return }
   submitting.value=true; errors.value={}
   try {
     await axios.post(route('property.disposal.bsr.store'), bsrForm.value)

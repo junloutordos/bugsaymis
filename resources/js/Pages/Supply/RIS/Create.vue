@@ -9,6 +9,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import { PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import { notifyWarning } from '@/Composables/useConfirm'
 
 const props = defineProps({
   supplyItems: Array,
@@ -42,7 +43,7 @@ function getItemInfo(id) {
 
 async function submit() {
   if (form.value.items.length === 0) {
-    alert('Add at least one item.')
+    notifyWarning('Add at least one item.')
     return
   }
   submitting.value = true

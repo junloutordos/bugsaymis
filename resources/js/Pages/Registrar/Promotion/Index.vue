@@ -16,6 +16,7 @@ import {
   MagnifyingGlassIcon,
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import { notifyWarning } from '@/Composables/useConfirm'
 
 const props = defineProps({
   schoolYears: Array,
@@ -57,7 +58,7 @@ const confirmForm = useForm({
 
 function openConfirm() {
   if (! nextSchoolYearId.value) {
-    alert('Please select the next school year before confirming promotion.')
+    notifyWarning('Please select the next school year before confirming promotion.')
     return
   }
   showConfirmModal.value = true

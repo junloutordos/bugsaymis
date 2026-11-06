@@ -82,6 +82,7 @@ import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import { PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import axios from 'axios'
+import { notifyWarning } from '@/Composables/useConfirm'
 
 const props = defineProps({ propertyItems: Array, officers: Array, divisions: Array })
 
@@ -104,7 +105,7 @@ function onPropSelect(idx) {
 }
 
 async function submit() {
-  if (!form.value.items.length) { alert('Add at least one item.'); return }
+  if (!form.value.items.length) { notifyWarning('Add at least one item.'); return }
   submitting.value = true; errors.value = {}
   try {
     await axios.post(route('property.ics.store'), form.value)

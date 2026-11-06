@@ -27,6 +27,7 @@ import AppPageHeader from "@/Components/AppPageHeader.vue"
 import AppSelect from "@/Components/AppSelect.vue"
 import PaginationControl from "@/Components/PaginationControl.vue"
 import { TH, TH_C, TD, TD_MONO, TD_END, TR } from "@/Composables/useTableClasses.js"
+import { notifyError } from '@/Composables/useConfirm'
 
 const props = defineProps({
   users:        Array,
@@ -289,7 +290,7 @@ const handleUpload = (user, e) => {
       await axios.post(`/users/${user.id}/upload-signature`, { signature_base64: ev.target.result })
       window.location.reload()
     } catch (err) {
-      alert(err.response?.data?.message ?? 'Failed to upload signature')
+      notifyError(err.response?.data?.message ?? 'Failed to upload signature')
     }
   }
   reader.readAsDataURL(file)

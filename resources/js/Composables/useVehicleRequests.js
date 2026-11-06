@@ -2,6 +2,7 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import Swal from 'sweetalert2'
+import { notifyError } from '@/Composables/useConfirm'
 
 export function useVehicleRequests(initialRequests = [], vehicles = []) {
   // ── List / search / pagination ───────────────────────────────────────────
@@ -132,15 +133,15 @@ export function useVehicleRequests(initialRequests = [], vehicles = []) {
           errMsg.toLowerCase().includes('syntaxerror') ||
           (e?.response?.status === 422 && !srv))
       ) {
-        alert(sanitizeErrorMessage(errMsg))
+        notifyError(sanitizeErrorMessage(errMsg))
       } else if (srv?.type && srv?.message) {
         const kind  = srv.type === 'vehicle' ? 'Vehicle conflict' : srv.type === 'driver' ? 'Driver conflict' : 'Conflict'
         const dates = Array.isArray(srv.dates) && srv.dates.length ? ` Dates: ${srv.dates.join(', ')}` : ''
-        alert(`${kind}: ${sanitizeErrorMessage(srv.message)}${dates}`)
+        notifyError(`${kind}: ${sanitizeErrorMessage(srv.message)}${dates}`)
       } else if (srv?.message) {
-        alert(sanitizeErrorMessage(srv.message))
+        notifyError(sanitizeErrorMessage(srv.message))
       } else {
-        alert(sanitizeErrorMessage(errMsg) || 'Failed to assign driver')
+        notifyError(sanitizeErrorMessage(errMsg) || 'Failed to assign driver')
       }
     }
     assignLoading.value = false
@@ -296,7 +297,7 @@ export function useVehicleRequests(initialRequests = [], vehicles = []) {
     try {
       if (editingRequest.value) {
         const resolvedId = editingRequest.value?.id
-        if (!resolvedId) { alert('Cannot determine request id for update.'); return }
+        if (!resolvedId) { notifyError('Cannot determine request id for update.'); return }
         let updateUrl
         try { updateUrl = route('vehicle-requests.update', resolvedId) }
         catch { updateUrl = `/vehicle-requests/${resolvedId}` }
@@ -327,7 +328,7 @@ export function useVehicleRequests(initialRequests = [], vehicles = []) {
       }
     } catch (e) {
       console.error('Submit failed', e)
-      alert('Unexpected error. See console.')
+      notifyError('Unexpected error. See console.')
     }
   }
 

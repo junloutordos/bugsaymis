@@ -223,6 +223,7 @@ import { storageUrl } from "@/Composables/useStorage.js"
 import { ref } from 'vue'
 import { useSubmit } from "@/Composables/useSubmit"
 import AppActionCell from '@/Components/AppActionCell.vue'
+import { notifyError } from '@/Composables/useConfirm'
 
 // Props from backend (DivisionsController@index)
 const props = defineProps({
@@ -288,7 +289,7 @@ const submitUpload = async () => {
       closeUploadModal()
       window.location.reload()
     } catch (err) {
-      alert(err.response?.data?.message ?? 'Failed to upload signature')
+      notifyError(err.response?.data?.message ?? 'Failed to upload signature')
     }
   }
   reader.readAsDataURL(uploadFile.value)

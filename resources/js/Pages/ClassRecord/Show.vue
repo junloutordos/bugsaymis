@@ -10,7 +10,7 @@ import AppIconButton from '@/Components/AppIconButton.vue'
 import AppBadge from '@/Components/AppBadge.vue'
 import AppModal from '@/Components/AppModal.vue'
 import AppTabs from '@/Components/AppTabs.vue'
-import { confirmAction } from '@/Composables/useConfirm.js'
+import { confirmAction, notifyWarning } from '@/Composables/useConfirm.js'
 import { useQuarterApproval } from '@/Composables/useQuarterApproval.js'
 import DigitalSignaturePin from '@/Components/DigitalSignaturePin.vue'
 import { isWithinScheduledWeek, watCountsFromCalendarDays } from '@/Utils/ClassRecord/watUtils.js'
@@ -87,7 +87,7 @@ const page = usePage()
 
 function hostQuiz(quiz) {
   if (quiz.question_count === 0) {
-    alert('Add at least one question before hosting a session.')
+    notifyWarning('Add at least one question before hosting a session.')
     return
   }
   router.post(route('quiz.sessions.store', quiz.id))

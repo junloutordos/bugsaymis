@@ -13,7 +13,7 @@ import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import axios from 'axios'
 import { fmtDates } from '@/Composables/planningFormat.js'
-import { confirmAction } from '@/Composables/useConfirm.js'
+import { confirmAction, notifyError } from '@/Composables/useConfirm.js'
 import { userDisplayName } from '@/Utils/userDisplay.js'
 import { badgeBase, statusBadgeClass, priorityBadgeClass, originBadgeClass, routingStatusBadgeClass } from '@/Composables/useStatusBadge.js'
 import {
@@ -402,7 +402,7 @@ async function openPreview(att) {
     previewMime.value = res.headers['content-type'] ?? att.mime_type
     previewUrl.value  = URL.createObjectURL(res.data)
   } catch (e) {
-    alert('Could not load scan from Google Drive. Try opening directly.')
+    notifyError('Could not load scan from Google Drive. Try opening directly.')
   } finally {
     previewLoading.value = false
   }

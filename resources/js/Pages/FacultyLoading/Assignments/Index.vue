@@ -687,7 +687,7 @@ import AppModal from '@/Components/AppModal.vue'
 import AppInput from '@/Components/AppInput.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import EmptyState from '@/Components/EmptyState.vue'
-import { confirmDelete, confirmAction } from '@/Composables/useConfirm.js'
+import { confirmDelete, confirmAction, notifySuccess } from '@/Composables/useConfirm.js'
 import {
   AcademicCapIcon, ArchiveBoxIcon, ArrowPathIcon, ArrowsRightLeftIcon, CheckCircleIcon, CheckIcon, ClipboardDocumentListIcon,
   EyeIcon, MagnifyingGlassIcon, PencilIcon, PlusIcon, SparklesIcon, TrashIcon, XMarkIcon,
@@ -1288,7 +1288,7 @@ async function applyAutoAssign() {
     })
     autoAssign.open = false
     router.reload({ only: ['assignments'] })
-    alert(data.message)
+    notifySuccess(data.message)
   } catch (err) {
     autoAssign.error = err.response?.data?.message ?? 'Failed to apply assignments.'
   } finally {
