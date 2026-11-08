@@ -29,6 +29,7 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::get('/cycles/{cycle}/members/{membership}/consent-form.pdf', [AlpPdfController::class, 'consentForm'])->name('members.consent-form.pdf');
         Route::post('/cycles/{cycle}/officers', [AlpController::class, 'storeOfficer'])->name('officers.store');
         Route::delete('/cycles/{cycle}/officers/{officer}', [AlpController::class, 'destroyOfficer'])->name('officers.destroy');
+        Route::put('/cycles/{cycle}/officers/{officer}/replace', [AlpController::class, 'replaceOfficer'])->name('officers.replace');
         Route::post('/cycles/{cycle}/officers/{officer}/certify', [AlpController::class, 'certifyOfficer'])->name('officers.certify');
         Route::put('/cycles/{cycle}/documents/{document}', [AlpController::class, 'saveDocument'])->name('documents.update');
         Route::get('/cycles/{cycle}/documents/{document}.pdf', [AlpPdfController::class, 'document'])->name('documents.pdf');

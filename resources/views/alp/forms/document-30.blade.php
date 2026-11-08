@@ -15,10 +15,10 @@
         <tr>
             <td>{{ $activity->start_date?->format('M j, Y') }}</td>
             <td>{{ $activity->title }}</td>
-            <td>{{ $activity->learning_outcomes }}</td>
-            <td>{{ $activity->target_participants }}</td>
+            <td>@include('alp.forms._rich', ['value' => $activity->learning_outcomes])</td>
+            <td>@include('alp.forms._rich', ['value' => $activity->target_participants])</td>
             <td>{{ $activity->venue }}</td>
-            <td>PHP {{ number_format((float) $activity->budget_amount, 2) }}<br>{{ $activity->resources_needed }}</td>
+            <td>PHP {{ number_format((float) $activity->budget_amount, 2) }}@include('alp.forms._rich', ['value' => $activity->resources_needed])</td>
         </tr>
     @endforeach
     @if($activities->isEmpty())
