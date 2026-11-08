@@ -17,6 +17,7 @@ use App\Models\Registrar\StudentEnrollment;
 use App\Services\ALP\AlpAccessService;
 use App\Services\ALP\AlpAmsIntegrationService;
 use App\Services\ALP\AlpComplianceService;
+use App\Services\ALP\AlpRichText;
 use App\Services\ALP\AlpFileService;
 use App\Services\ALP\AlpProgramSyncService;
 use App\Services\ALP\AlpRosterService;
@@ -186,6 +187,7 @@ class AlpController extends Controller
             'riskChecklistItems' => AlpComplianceService::RISK_CHECKLIST_ITEMS,
             'letterSectionLimit' => AlpComplianceService::LETTER_SECTION_MAX_CHARS,
             'letterSectionFields' => AlpComplianceService::LETTER_SECTION_FIELDS,
+            'richFields' => AlpComplianceService::RICH_FIELDS,
             'abilities' => [
                 'manage' => $this->access->canManage($request->user(), $cycle),
                 'coordinate' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $request->user()->id,
@@ -387,9 +389,58 @@ class AlpController extends Controller
         $this->access->authorizeManage($request->user(), $cycle);
         abort_unless($officer->alp_program_cycle_id === $cycle->id, 404);
         abort_if(! in_array($cycle->status, ['draft', 'returned'], true), 422, 'Officers are locked after submission.');
+        $officer->loadMissing('membership.student');
+        $this->workflow->log($cycle, $request->user(), 'officer_removed', $officer, [
+            'officer' => $officer->membership?->student?->full_name, 'position' => $officer->position,
+        ]);
         $officer->delete();
 
         return back()->with('success', 'Officer removed.');
+    }
+
+    /**
+     * Hands an officer's position to a different active member. The old row is
+     * deleted and a fresh one created (rather than re-pointing it) so the
+     * Registrar certification and digital signature recorded against the old
+     * row can never be attributed to the new officer, who must be certified again.
+     */
+    public function replaceOfficer(Request $request, AlpProgramCycle $cycle, AlpOfficer $officer)
+    {
+        $this->access->authorizeManage($request->user(), $cycle);
+        abort_unless($officer->alp_program_cycle_id === $cycle->id, 404);
+        abort_if(! in_array($cycle->status, ['draft', 'returned'], true), 422, 'Officers are locked after submission.');
+        $data = $request->validate([
+            'membership_id' => ['required', 'integer', Rule::exists('alp_memberships', 'id')->where('alp_program_cycle_id', $cycle->id)->where('status', 'active')],
+        ]);
+        if ((int) $data['membership_id'] === (int) $officer->alp_membership_id) {
+            throw ValidationException::withMessages(['membership_id' => 'Choose a different member to replace this officer.']);
+        }
+        if ($cycle->officers()->where('alp_membership_id', $data['membership_id'])->exists()) {
+            throw ValidationException::withMessages(['membership_id' => 'That member already holds an officer position.']);
+        }
+
+        $officer->loadMissing('membership.student');
+        $replacement = DB::transaction(function () use ($cycle, $officer, $data) {
+            $new = AlpOfficer::create([
+                'alp_program_cycle_id' => $cycle->id,
+                'alp_membership_id' => $data['membership_id'],
+                'position' => $officer->position,
+                'is_president' => $officer->is_president,
+                'sort_order' => $officer->sort_order,
+                'registrar_status' => 'pending',
+            ]);
+            $officer->delete();
+
+            return $new;
+        });
+        $replacement->load('membership.student');
+        $this->workflow->log($cycle, $request->user(), 'officer_replaced', $replacement, [
+            'position' => $replacement->position,
+            'previous' => $officer->membership?->student?->full_name,
+            'officer' => $replacement->membership?->student?->full_name,
+        ]);
+
+        return back()->with('success', 'Officer replaced and queued for Registrar certification.');
     }
 
     public function certifyOfficer(Request $request, AlpProgramCycle $cycle, AlpOfficer $officer)
@@ -420,8 +471,28 @@ class AlpController extends Controller
         $this->access->authorizeManage($request->user(), $cycle);
         abort_unless($document->alp_program_cycle_id === $cycle->id, 404);
         abort_if(! in_array($cycle->status, ['draft', 'returned'], true), 422, 'Documents are locked while the package is under review.');
+        // Formatted-text fields are sanitized to the allow-listed tag set before anything is validated or stored.
+        $richFields = AlpComplianceService::RICH_FIELDS[$document->document_type] ?? [];
+        $incoming = $request->input('content');
+        if (is_array($incoming)) {
+            foreach ($richFields as $field) {
+                if (! array_key_exists($field, $incoming)) {
+                    continue;
+                }
+                // A row list (e.g. risk mitigations) holds formatted text in each cell.
+                $incoming[$field] = is_array($incoming[$field])
+                    ? array_map(fn ($row) => is_array($row) ? array_map(fn ($cell) => AlpRichText::clean($cell), $row) : AlpRichText::clean($row), $incoming[$field])
+                    : AlpRichText::clean($incoming[$field]);
+            }
+            $request->merge(['content' => $incoming]);
+        }
+        // The character cap counts visible text, not markup.
         $limitRules = collect(AlpComplianceService::LETTER_SECTION_FIELDS[$document->document_type] ?? [])
-            ->mapWithKeys(fn ($field) => ["content.$field" => 'nullable|string|max:'.AlpComplianceService::LETTER_SECTION_MAX_CHARS])
+            ->mapWithKeys(fn ($field) => ["content.$field" => ['nullable', 'string', function ($attribute, $value, $fail) {
+                if (mb_strlen(AlpRichText::plain($value)) > AlpComplianceService::LETTER_SECTION_MAX_CHARS) {
+                    $fail('This section may not be longer than '.AlpComplianceService::LETTER_SECTION_MAX_CHARS.' characters.');
+                }
+            }]])
             ->all();
         $data = $request->validate(['content' => 'required|array', 'status' => 'required|in:draft,submitted'] + $limitRules);
         $document->update([
@@ -562,15 +633,28 @@ class AlpController extends Controller
     public function storeReport(Request $request, AlpProgramCycle $cycle)
     {
         $this->access->authorizeManage($request->user(), $cycle);
+        // Assessment cells are formatted text: sanitize first, then cap on visible characters.
+        $assessment = $request->input('data.assessment');
+        if (is_array($assessment)) {
+            $request->merge(['data' => array_merge((array) $request->input('data'), ['assessment' => array_map(
+                fn ($row) => is_array($row) ? array_map(fn ($cell) => AlpRichText::clean($cell), $row) : $row,
+                $assessment
+            )])]);
+        }
+        $assessmentCap = function ($attribute, $value, $fail) {
+            if (mb_strlen(AlpRichText::plain($value)) > 2000) {
+                $fail('Each assessment entry may not be longer than 2000 characters.');
+            }
+        };
         $data = $request->validate([
             'report_type' => 'required|in:accomplishment,attendance_summary,financial,coordinator,adviser_evaluation',
             'period' => 'required|string|max:40', 'status' => 'required|in:draft,submitted',
             'data' => 'nullable|array',
             'data.assessment' => 'nullable|array',
-            'data.assessment.*.strength' => 'nullable|string|max:2000',
-            'data.assessment.*.weakness' => 'nullable|string|max:2000',
-            'data.assessment.*.gap' => 'nullable|string|max:2000',
-            'data.assessment.*.recommendation' => 'nullable|string|max:2000',
+            'data.assessment.*.strength' => ['nullable', 'string', $assessmentCap],
+            'data.assessment.*.weakness' => ['nullable', 'string', $assessmentCap],
+            'data.assessment.*.gap' => ['nullable', 'string', $assessmentCap],
+            'data.assessment.*.recommendation' => ['nullable', 'string', $assessmentCap],
             'data.narrative' => 'nullable|string|max:5000',
         ]);
 

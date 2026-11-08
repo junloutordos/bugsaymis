@@ -51,6 +51,26 @@ class AlpComplianceService
         'adviser_acceptance' => ['introduction', 'purpose', 'closing'],
     ];
 
+    /**
+     * Block-text fields that use the formatted-text editor and print as
+     * paragraphs/lists, keyed by document type. Single-line "fill-in" fields
+     * (names, phone numbers, one-line details) stay plain text on purpose.
+     */
+    public const RICH_FIELDS = [
+        'application' => ['background', 'purpose', 'membership_information', 'commitment', 'closing'],
+        'adviser_acceptance' => ['introduction', 'purpose', 'closing'],
+        'constitution' => [
+            'preamble',
+            'a1_name_and_logo', 'a1_purpose_rationale', 'a1_mission',
+            'a2_eligibility', 'a2_active_members', 'a2_termination',
+            'a3_equal_opportunity', 'a3_right_to_petition', 'a3_freedom_of_expression', 'a3_right_to_public_information',
+            'a4_members_board', 'a4_role_board', 'a4_appointment_procedure', 'a4_adviser_duties',
+            'a5_schedule', 'a5_meeting_process', 'a5_absenteeism',
+            'a6_amendments',
+        ],
+        'risk_plan' => ['nature_and_purpose', 'emergency_procedure', 'mitigations'],
+    ];
+
     private function defaultContent(string $type): array
     {
         return match ($type) {

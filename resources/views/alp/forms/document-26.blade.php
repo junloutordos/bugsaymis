@@ -19,7 +19,7 @@
 <p class="grid-line">Greetings of integrity, excellence, and service!</p>
 @include('alp.forms._gap', ['lines' => 1])
 @foreach(['introduction', 'purpose', 'closing'] as $field)
-<p class="body-justify">{{ data_get($content, $field) }}</p>
+@include('alp.forms._rich', ['value' => data_get($content, $field), 'class' => 'body-justify'])
 @include('alp.forms._gap', ['lines' => 1])
 @endforeach
 <p class="grid-line">Respectfully,</p>

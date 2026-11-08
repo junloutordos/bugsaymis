@@ -105,7 +105,7 @@ class AlpFormsPdfTest extends TestCase
 
             $this->actingAs($user)->put($url, ['content' => [$field => str_repeat('é', 400)], 'status' => 'draft'])
                 ->assertSessionHasNoErrors();
-            $this->assertSame(400, mb_strlen($document->fresh()->content[$field]));
+            $this->assertSame(400, mb_strlen(\App\Services\ALP\AlpRichText::plain($document->fresh()->content[$field])));
         }
     }
 
@@ -216,7 +216,9 @@ class AlpFormsPdfTest extends TestCase
 
         $report = AlpReport::where('alp_program_cycle_id', $cycle->id)->where('report_type', 'accomplishment')->firstOrFail();
         $this->assertSame('Orientation Day', $report->data['activities'][0]['title']);
-        $this->assertSame('Good turnout', $report->data['assessment'][0]['strength']);
+        // Assessment cells are stored as sanitized formatted text (plain input becomes a paragraph).
+        $this->assertSame('<p>Good turnout</p>', $report->data['assessment'][0]['strength']);
+        $this->assertSame('', $report->data['assessment'][0]['weakness']);
 
         $response = $this->actingAs($user)->get(route('alp.reports.pdf', [$cycle, $report]));
         $response->assertOk();

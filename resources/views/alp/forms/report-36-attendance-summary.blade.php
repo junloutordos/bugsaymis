@@ -5,7 +5,7 @@
 @section('content')
 @include('alp.forms._header', [
     'title' => 'ATTENDANCE SUMMARY REPORT FORM',
-    'periodLine' => 'Semester, S.Y. '.$cycle->schoolYear->name,
+    'periodLine' => (filled($report->period) ? $report->period.', ' : '').'S.Y. '.$cycle->schoolYear->name,
 ])
 
 <p class="field-line">Name of ALP: <span class="fill">{{ $cycle->program->name }}</span></p>

@@ -7,6 +7,8 @@
     $right = array_slice($checklistItems, 8);
     $checked = fn (string $item) => in_array($item, $hazards, true) ? '&#9746;' : '&#9744;';
     $mitigations = (array) data_get($content, 'mitigations', []);
+    // Risk details entered per planned activity (Activities tab) — printed so nothing typed in the web UI is lost.
+    $riskActivities = $cycle->activities->sortBy('start_date')->filter(fn ($a) => $a->risk_level || filled(data_get($a->risk_data, 'emergency_plan')) || filled(data_get($a->risk_data, 'responsible_person')));
 @endphp
 @section('content')
 @include('alp.forms._header', [
@@ -22,7 +24,7 @@
 <p class="field-line">Time Schedule: <span class="fill"></span></p>
 <p class="field-line">Number of participants (male/female): <span class="fill"></span></p>
 <p><strong class="inline-label">Nature and Purpose:</strong></p>
-<div class="boxed">{{ data_get($content, 'nature_and_purpose') }}</div>
+<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'nature_and_purpose')])</div>
 
 <h2>II. Risk Assessment</h2>
 <p><strong>RISK ASSESSMENT</strong>, identify possible hazards in relation to the nature of ALP (Check all that apply):</p>
@@ -54,7 +56,7 @@
     <thead><tr><th>Identified risk/s:</th><th>Mitigation/s:</th></tr></thead>
     <tbody>
     @foreach($mitigations as $row)
-        <tr><td>{{ data_get($row, 'risk') }}</td><td>{{ data_get($row, 'mitigation') }}</td></tr>
+        <tr><td>@include('alp.forms._rich', ['value' => data_get($row, 'risk')])</td><td>@include('alp.forms._rich', ['value' => data_get($row, 'mitigation')])</td></tr>
     @endforeach
     </tbody>
 </table>
@@ -67,7 +69,7 @@
 <p class="field-line">School Clinic/Nurse: <span class="fill">{{ data_get($content, 'school_clinic_nurse') }}</span></p>
 <p class="field-line">Contact information: <span class="fill">{{ data_get($content, 'clinic_contact_information') }}</span></p>
 <p><strong class="inline-label">Procedure in case of emergency (briefly describe the process of communication):</strong></p>
-<div class="boxed">{{ data_get($content, 'emergency_procedure') }}</div>
+<div class="boxed">@include('alp.forms._rich', ['value' => data_get($content, 'emergency_procedure')])</div>
 
 <h2>V. Venue Safety</h2>
 <p>Area/location inspected:
@@ -79,6 +81,24 @@
 <h2>VI. Incident Report Procedure</h2>
 <p class="field-line">Person responsible: <span class="fill">{{ data_get($content, 'incident_person_responsible') }}</span></p>
 <p class="field-line">Where to submit report: <span class="fill">{{ data_get($content, 'incident_submit_to') }}</span></p>
+
+@if($riskActivities->isNotEmpty())
+<h2>VII. Risk Assessment of Planned Activities</h2>
+<table class="bordered compact">
+    <thead><tr><th style="width:21%">Activity</th><th style="width:13%">Venue</th><th style="width:13%">Risk level</th><th style="width:17%">Responsible</th><th>Emergency and control plan</th></tr></thead>
+    <tbody>
+    @foreach($riskActivities as $activity)
+        <tr>
+            <td><strong>{{ $activity->title }}</strong><br>{{ $activity->start_date?->format('M j, Y') }}</td>
+            <td>{{ $activity->venue }}@if($activity->is_off_campus)<br>Off campus @endif</td>
+            <td>{{ ucfirst((string) $activity->risk_level) }}</td>
+            <td>{{ data_get($activity->risk_data, 'responsible_person') }}</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($activity->risk_data, 'emergency_plan')])</td>
+        </tr>
+    @endforeach
+    </tbody>
+</table>
+@endif
 
 @include('alp.forms._signatures', ['rows' => [
     [

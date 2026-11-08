@@ -16,6 +16,8 @@ import AppTabs from '@/Components/AppTabs.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import EmptyState from '@/Components/EmptyState.vue'
 import ControlledFormEditor from './Partials/ControlledFormEditor.vue'
+import AlpRichField from './Partials/AlpRichField.vue'
+import { plainLength } from '@/Utils/alpRichText'
 import AlpAttendanceGrid from './components/AlpAttendanceGrid.vue'
 import { ArrowTopRightOnSquareIcon, CheckCircleIcon, DocumentArrowDownIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useErrorHandler } from '@/Composables/useErrorHandler'
@@ -29,7 +31,7 @@ const props = defineProps({
   cycle: Object, checklist: Array, yearEndDeficiencies: Array,
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
   hasPin: Boolean, integrationLinks: Array, riskChecklistItems: Array,
-  letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) },
+  letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) },
 })
 
 const tabs = [
@@ -116,6 +118,18 @@ const setAccountability = async (member) => {
 
 const officerForm = useForm({ membership_id: '', position: '', sort_order: 0, is_president: false })
 const saveOfficer = () => officerForm.post(route('alp.officers.store', props.cycle.id), { preserveScroll: true, onSuccess: () => officerForm.reset() })
+const editable = computed(() => props.abilities.manage && ['draft', 'returned'].includes(props.cycle.status))
+const removeOfficer = async (officer) => (await confirmDelete(`Remove ${officer.membership?.student?.full_name || 'this officer'} as ${officer.position}? Any Registrar certification for this officer is discarded.`, { title: 'Remove officer?', confirmText: 'Remove' })) && router.delete(route('alp.officers.destroy', [props.cycle.id, officer.id]), { preserveScroll: true })
+const replacingOfficerId = ref(null)
+const replacementId = ref('')
+// Members who can take over a position: active and not already an officer.
+const replacementCandidates = computed(() => {
+  const taken = new Set(props.cycle.officers.map(o => o.alp_membership_id))
+  return activeMembers.value.filter(m => !taken.has(m.id))
+})
+const startReplace = (officer) => { replacingOfficerId.value = officer.id; replacementId.value = '' }
+const cancelReplace = () => { replacingOfficerId.value = null; replacementId.value = '' }
+const replaceOfficer = (officer) => router.put(route('alp.officers.replace', [props.cycle.id, officer.id]), { membership_id: replacementId.value }, { preserveScroll: true, onSuccess: cancelReplace })
 const certify = async (officer, status) => {
   let remarks = null
   if (status === 'returned') {
@@ -127,7 +141,7 @@ const certify = async (officer, status) => {
 
 const documentDrafts = ref(Object.fromEntries(props.cycle.documents.map(doc => [doc.id, jsonClone(doc.content)])))
 const docLimits = (doc) => Object.fromEntries((props.letterSectionFields[doc.document_type] || []).map(field => [field, props.letterSectionLimit]))
-const docOverLimit = (doc) => Object.entries(docLimits(doc)).some(([field, max]) => [...String(documentDrafts.value[doc.id]?.[field] ?? '')].length > max)
+const docOverLimit = (doc) => Object.entries(docLimits(doc)).some(([field, max]) => plainLength(documentDrafts.value[doc.id]?.[field]) > max)
 const saveDocument = (doc, status) => docOverLimit(doc) ? null : router.put(route('alp.documents.update', [props.cycle.id, doc.id]), { content: documentDrafts.value[doc.id], status }, { preserveScroll: true })
 
 const activityForm = useForm({ title: '', activity_type: 'regular', start_date: '', start_time: '', end_date: '', end_time: '', learning_outcomes: '', target_participants: '', venue: '', is_off_campus: false, budget_amount: '', resources_needed: '', risk_level: 'low', risk_data: { hazards: [], controls: [], emergency_plan: '', responsible_person: '' }, consent_required: true })
@@ -326,6 +340,16 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
               <div class="min-w-0 flex-1"><p class="font-medium text-slate-800">{{ officer.membership?.student?.full_name }} — {{ officer.position }}<AppBadge v-if="officer.is_president" color="indigo" class="ml-2">Signs as President</AppBadge></p><p class="text-xs text-slate-500">{{ officer.certification_remarks || 'Awaiting Registrar review' }}</p></div>
               <AppBadge :color="statusColor(officer.registrar_status)">{{ label(officer.registrar_status) }}</AppBadge>
               <template v-if="abilities.certify"><AppButton size="sm" variant="success" @click="certify(officer, 'certified')">Certify</AppButton><AppButton size="sm" variant="danger" @click="certify(officer, 'returned')">Return</AppButton></template>
+              <template v-if="editable && replacingOfficerId !== officer.id">
+                <AppButton size="sm" variant="secondary" @click="startReplace(officer)">Replace</AppButton>
+                <AppButton size="sm" variant="ghost" @click="removeOfficer(officer)">Remove</AppButton>
+              </template>
+              <form v-if="editable && replacingOfficerId === officer.id" class="flex basis-full flex-wrap items-end gap-2 rounded-xl bg-slate-50/80 p-3 ring-1 ring-slate-200/70" @submit.prevent="replaceOfficer(officer)">
+                <AppSelect v-model="replacementId" :label="`New ${officer.position}`" required placeholder="Select member" class="min-w-56 flex-1"><option v-for="member in replacementCandidates" :key="member.id" :value="member.id">{{ member.student?.full_name }}</option></AppSelect>
+                <AppButton type="submit" size="sm" :disabled="!replacementId">Replace officer</AppButton>
+                <AppButton type="button" size="sm" variant="ghost" @click="cancelReplace">Cancel</AppButton>
+                <p class="basis-full text-xs text-slate-500">The new officer takes over this position and needs a fresh Registrar certification.</p>
+              </form>
             </div>
           </div>
           <EmptyState v-else title="No officers assigned" />
@@ -340,7 +364,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
               <div><p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">{{ doc.form_code }}</p><h2 class="font-heading text-sm font-semibold text-slate-900">{{ label(doc.document_type) }}</h2><p class="text-xs text-slate-500">Version {{ doc.version_no }} · Revision {{ doc.revision_no }}</p></div>
               <AppBadge :color="statusColor(doc.status)">{{ label(doc.status) }}</AppBadge>
             </div>
-            <div class="mt-4"><ControlledFormEditor v-model="documentDrafts[doc.id]" :disabled="!abilities.manage || !['draft', 'returned'].includes(cycle.status)" :checklists="doc.document_type === 'risk_plan' ? { hazards: riskChecklistItems } : {}" :limits="docLimits(doc)" /></div>
+            <div class="mt-4"><ControlledFormEditor v-model="documentDrafts[doc.id]" :disabled="!abilities.manage || !['draft', 'returned'].includes(cycle.status)" :checklists="doc.document_type === 'risk_plan' ? { hazards: riskChecklistItems } : {}" :limits="docLimits(doc)" :rich-keys="richFields[doc.document_type] || []" /></div>
             <p v-if="doc.document_type === 'parent_consent'" class="mt-3 text-xs text-slate-500">The Parent Consent Form is printed per member with their name pre-filled. Generate it from the Members &amp; Officers tab.</p>
             <div class="mt-4 flex flex-wrap gap-2">
               <AppButton v-if="doc.document_type === 'parent_consent'" size="sm" variant="secondary" @click="activeTab = 'members'">Go to Members tab</AppButton>
@@ -441,11 +465,11 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           <div v-else-if="isAssessmentReport" class="mt-3 space-y-2">
             <p class="text-xs font-medium text-slate-600">Assessment of ALP implementation</p>
             <div v-for="(row, index) in reportForm.data.assessment" :key="index" class="grid gap-2 rounded-xl bg-slate-50/80 p-3 ring-1 ring-slate-200/70 sm:grid-cols-2">
-              <AppTextarea v-model="row.strength" label="Strength" :rows="2" />
-              <AppTextarea v-model="row.weakness" label="Weakness" :rows="2" />
-              <AppTextarea v-model="row.gap" label="Gap" :rows="2" />
+              <div><p class="mb-1 text-xs font-medium text-slate-600">Strength</p><AlpRichField v-model="row.strength" compact /></div>
+              <div><p class="mb-1 text-xs font-medium text-slate-600">Weakness</p><AlpRichField v-model="row.weakness" compact /></div>
+              <div><p class="mb-1 text-xs font-medium text-slate-600">Gap</p><AlpRichField v-model="row.gap" compact /></div>
               <div class="flex gap-2">
-                <AppTextarea v-model="row.recommendation" label="Recommendation" :rows="2" class="flex-1" />
+                <div class="min-w-0 flex-1"><p class="mb-1 text-xs font-medium text-slate-600">Recommendation</p><AlpRichField v-model="row.recommendation" compact /></div>
                 <AppIconButton intent="remove" v-if="reportForm.data.assessment.length > 1" label="Remove row" class="self-end" @click="removeAssessmentRow(index)" />
               </div>
             </div>

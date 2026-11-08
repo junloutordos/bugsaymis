@@ -6,7 +6,7 @@
 @section('content')
 @include('alp.forms._header', [
     'title' => 'ACCOMPLISHMENT REPORT',
-    'periodLine' => 'Quarter, S.Y. '.$cycle->schoolYear->name,
+    'periodLine' => (filled($report->period) ? $report->period.', ' : '').'S.Y. '.$cycle->schoolYear->name,
 ])
 
 <p class="field-line">ALP: <span class="fill">{{ $cycle->program->name }}</span></p>
@@ -19,10 +19,10 @@
         <tr>
             <td>{{ data_get($activity, 'date') }}</td>
             <td>{{ data_get($activity, 'title') }}</td>
-            <td>{{ data_get($activity, 'learning_outcomes') }}</td>
-            <td>{{ data_get($activity, 'participants') }}</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($activity, 'learning_outcomes')])</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($activity, 'participants')])</td>
             <td>{{ data_get($activity, 'venue') }}</td>
-            <td>{{ data_get($activity, 'remarks') }}</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($activity, 'remarks')])</td>
         </tr>
     @endforeach
     </tbody>
@@ -34,10 +34,10 @@
     <tbody>
     @foreach($assessment as $row)
         <tr>
-            <td>{{ data_get($row, 'strength') }}</td>
-            <td>{{ data_get($row, 'weakness') }}</td>
-            <td>{{ data_get($row, 'gap') }}</td>
-            <td>{{ data_get($row, 'recommendation') }}</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($row, 'strength')])</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($row, 'weakness')])</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($row, 'gap')])</td>
+            <td>@include('alp.forms._rich', ['value' => data_get($row, 'recommendation')])</td>
         </tr>
     @endforeach
     </tbody>
