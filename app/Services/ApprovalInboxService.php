@@ -355,8 +355,14 @@ class ApprovalInboxService
             $this->mergeOrAddTab($tabs, 'facility_requests', 'Facility Requests', $frOCD);
 
             // Messengerial: OCD acts as Division Chief for OCD-division requestors only.
-            // Those requests are already covered by the DC block (division_chief_id = $user->id).
-            // No separate OCD messengerial queue here.
+            // When the OCD also holds DivisionChief (or is Administrator) the DC block above
+            // already lists them; otherwise list the requests assigned to this OCD here.
+            if (! $isDivisionChief) {
+                $mrOCD = MessengerialRequest::where('status', 'Pending Division Chief Approval')
+                    ->where('division_chief_id', $user->id)->latest()->get()
+                    ->map(fn ($r) => $this->normaliseMessengerialRequest($r))->values()->all();
+                $this->mergeOrAddTab($tabs, 'messengerial_requests', 'Messengerial Requests', $mrOCD);
+            }
 
             $gpOCD = $this->gatePassItems(GatePassPresenter::baseQuery()->where('gatepass.status', 'Division Approved'));
             $this->mergeOrAddTab($tabs, 'gate_passes', 'Gate Passes', $gpOCD);
