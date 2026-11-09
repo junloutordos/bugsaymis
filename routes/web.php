@@ -1053,7 +1053,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
     Route::delete('/messengerial/{messengerialRequest}', [\App\Http\Controllers\MessengerialController::class, 'destroy'])->name('messengerial.destroy');
 
     // Messengerial — Division Chief in-app approval
-    Route::middleware(['auth', 'permission:messengerial.dc-approve'])->group(function () {
+    Route::middleware(['auth', 'permission:messengerial.dc-approve|messengerial.ocd-approve'])->group(function () {
         Route::get('/messengerial/for-approval', [\App\Http\Controllers\MessengerialController::class, 'forApproval'])
             ->name('messengerial.for-approval');
         Route::post('/messengerial/{messengerialRequest}/division-chief-action', [\App\Http\Controllers\MessengerialController::class, 'divisionChiefAction'])
