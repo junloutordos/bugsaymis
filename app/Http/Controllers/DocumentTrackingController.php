@@ -36,12 +36,13 @@ use Inertia\Inertia;
 
 class DocumentTrackingController extends Controller
 {
-    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar, private ApprovalRoutingService $approval, private ApprovalFlowService $flow, private DocumentDriveAccess $driveAccess) {}
+    public function __construct(private GoogleDriveService $drive, private RoutingSlipService $slips, private CalendarProposalService $calendar, private ApprovalRoutingService $approval, private ApprovalFlowService $flow, private DocumentDriveAccess $driveAccess, private \App\Services\DocumentTracking\DocumentMailer $mailer) {}
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private function formatDoc(Document $doc): array
     {
+        $canSeeEmail = $this->canManageDispatchEmail(Auth::user());
         $doc->loadMissing([
             'documentType:id,name,code,lead_time_hours,routing_type',
             'creator:id,name',
@@ -110,7 +111,11 @@ class DocumentTrackingController extends Controller
                 'due_at'          => $r->due_at?->toISOString(),
                 'is_overdue'      => $r->is_overdue,
                 'created_at'      => $r->created_at?->toISOString(),
-            ]),
+            ] + ($canSeeEmail ? [
+                'email_status'    => $r->email_status,
+                'emailed_at'      => $r->emailed_at?->toISOString(),
+                'email_error'     => $r->email_error,
+            ] : [])),
         ];
     }
 
@@ -363,9 +368,11 @@ class DocumentTrackingController extends Controller
                 ->orWhereHas('documentType', fn($t) => $t->where('name', 'like', $like)));
         }
 
-        // Pending letters: oldest first so the ones waiting longest are on top.
-        $isExternalOpen = $isExternal && in_array($tab, ['open', 'mine'], true);
-        $isExternalOpen ? $query->orderBy('date_received')->orderBy('id') : $query->latest();
+        // Newest first by default (SWR-2026-0050); the list's toggle can flip it to oldest first.
+        $sortDir = $request->query('sort') === 'oldest' ? 'asc' : 'desc';
+        $isExternal
+            ? $query->orderBy('date_received', $sortDir)->orderBy('id', $sortDir)
+            : $query->orderBy('created_at', $sortDir)->orderBy('id', $sortDir);
 
         $page = $query->with([
             'documentType:id,name,code',
@@ -415,7 +422,7 @@ class DocumentTrackingController extends Controller
 
         return Inertia::render('DocumentTracking/Index', [
             'documents'       => $page,
-            'filters'         => ['scope' => $scope, 'tab' => $tab, 'stage' => $stage, 'search' => $search, 'type_id' => $typeId ?? '', 'priority' => $priority, 'from' => $from ?? '', 'to' => $to ?? ''],
+            'filters'         => ['scope' => $scope, 'tab' => $tab, 'stage' => $stage, 'sort' => $sortDir === 'asc' ? 'oldest' : 'newest', 'search' => $search, 'type_id' => $typeId ?? '', 'priority' => $priority, 'from' => $from ?? '', 'to' => $to ?? ''],
             'counts'          => $counts,
             'switchMine'      => $switchMine,
             'stageCounts'     => $stageCounts,
@@ -677,7 +684,7 @@ class DocumentTrackingController extends Controller
             foreach ($pendingRoutings as $routing) {
                 $recv = $routing->receiver;
                 if (! $recv) continue;
-                $this->sendMail(fn() => Mail::to($recv->email)->queue(new DocumentCreatedMail($document, $recv->name)));
+                $this->mailer->toRouting($routing, new DocumentCreatedMail($document, $recv->name));
                 $this->notify($recv, 'Document Tracking', $document->tracking_no, 'External document routed to you for review', $url);
             }
         } else {
@@ -687,7 +694,7 @@ class DocumentTrackingController extends Controller
             foreach ($firstRoutings as $routing) {
                 $recv = $routing->receiver;
                 if (! $recv) continue;
-                $this->sendMail(fn() => Mail::to($recv->email)->queue(new DocumentCreatedMail($document, $recv->name)));
+                $this->mailer->toRouting($routing, new DocumentCreatedMail($document, $recv->name));
                 $this->notify($recv, 'Document Tracking', $document->tracking_no, 'New document requires your review', $url);
             }
         }
@@ -948,10 +955,14 @@ class DocumentTrackingController extends Controller
                 'email'       => $o->email,
                 'sent_by'     => $o->sender?->name,
                 'sent_at'     => $o->sent_at?->toISOString(),
+                'email_status' => $o->email_status,
+                'emailed_at'  => $o->emailed_at?->toISOString(),
+                'email_error' => $o->email_error,
             ]),
             'offices'               => Office::orderBy('name')->get(['id', 'name', 'email']),
             'canReplaceSlipScan'    => $this->canCorrectSlipScan($document, $user),
             'canResendOffice'       => $isAdmin || $user->hasRole('Records'),
+            'canResendEmail'        => $this->canManageDispatchEmail($user),
             'canPrintSlip'          => $document->origin_type === 'external' && ! $document->is_personal && (
                 $isAdmin || $document->created_by === $user->id || $user->hasAnyRole(['OCD', 'Records']) || (bool) $this->activeSlipRouting($document, $user)
             ),
@@ -1129,7 +1140,7 @@ class DocumentTrackingController extends Controller
             'return'   => 'Document returned.',
             'forward'  => match ($stage) {
                 'ocd_review'       => 'Routing slip recorded. Document returned to Records for dispatch.',
-                'records_dispatch' => 'Document dispatched to the selected recipients.',
+                'records_dispatch' => $this->dispatchSummary($data),
                 default            => 'Document forwarded.',
             },
             'complete' => 'Document completed and filed.',
@@ -1179,7 +1190,7 @@ class DocumentTrackingController extends Controller
         $newRouting->load(['sender', 'receiver', 'document']);
         $target = User::find($targetId);
         if ($target) {
-            $this->sendMail(fn() => Mail::to($target->email)->queue(new DocumentReturnedMail($newRouting)));
+            $this->mailer->toRouting($newRouting, new DocumentReturnedMail($newRouting));
             $this->notify($target, 'Document Tracking', $doc->tracking_no, "Document returned to you by {$user->name}", route('document-tracking.show', $doc->id));
         }
     }
@@ -1214,7 +1225,7 @@ class DocumentTrackingController extends Controller
 
         $newRouting->load(['document.documentType', 'sender', 'receiver']);
         if ($newRouting->receiver) {
-            $this->sendMail(fn() => Mail::to($newRouting->receiver->email)->queue(new DocumentRoutedMail($newRouting, 'forwarded')));
+            $this->mailer->toRouting($newRouting, new DocumentRoutedMail($newRouting, 'forwarded'));
             $this->notify($newRouting->receiver, 'Document Tracking', $doc->tracking_no, 'Document forwarded to you', route('document-tracking.show', $doc->id));
         }
     }
@@ -1262,7 +1273,7 @@ class DocumentTrackingController extends Controller
 
         $new->load(['document.documentType', 'sender', 'receiver']);
         if ($new->receiver) {
-            $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentRoutedMail($new, 'forwarded')));
+            $this->mailer->toRouting($new, new DocumentRoutedMail($new, 'forwarded'));
             $this->notify($new->receiver, 'Document Tracking', $doc->tracking_no, 'OCD reviewed — ready for your dispatch', route('document-tracking.show', $doc->id));
         }
     }
@@ -1320,7 +1331,7 @@ class DocumentTrackingController extends Controller
             $this->grantDriveAccess($doc, $new->receiver_id);
             $new->load(['sender', 'receiver']);
             if ($new->receiver) {
-                $this->sendMail(fn() => Mail::to($new->receiver->email)->queue(new DocumentDispatchedMail($doc, $new->receiver->name, $user->name, recipientId: $new->receiver_id)));
+                $this->mailer->toRouting($new, new DocumentDispatchedMail($doc, $new->receiver->name, $user->name, recipientId: $new->receiver_id));
                 $this->notify($new->receiver, 'Document Tracking', $doc->tracking_no, 'Document forwarded to you', route('document-tracking.show', $doc->id));
             }
         }
@@ -1328,20 +1339,60 @@ class DocumentTrackingController extends Controller
         foreach ($offices as $office) {
             $this->emailOffice($doc, $office->id, $office->name, $office->email, $user);
         }
+
+        // FYI to each receiver's unit head (office head, else division chief): the document is now with their unit.
+        $this->notifyUnitHeads($doc, $recipients, $user);
+    }
+
+    /** In-app FYI to the unit head of every dispatched employee (once each; never the dispatcher or the receiver). */
+    private function notifyUnitHeads(Document $doc, \Illuminate\Support\Collection $recipients, User $dispatcher): void
+    {
+        $recipientIds = $recipients->pluck('id')->all();
+        $perHead = [];
+
+        // users.office is also a legacy string column that shadows the relation, so look the office up by id.
+        $offices = Office::with('unitHeadUser')->whereIn('id', $recipients->pluck('office_id')->filter()->unique())->get()->keyBy('id');
+
+        foreach ($recipients->load('division.divisionchief') as $r) {
+            $head = ($r->office_id ? $offices->get($r->office_id)?->unitHeadUser : null) ?? $r->division?->divisionchief;
+            if (! $head || $head->status === 'inactive' || $head->id === $dispatcher->id || in_array($head->id, $recipientIds, true)) {
+                continue;
+            }
+            $perHead[$head->id]['user'] = $head;
+            $perHead[$head->id]['names'][] = $r->name;
+        }
+
+        foreach ($perHead as $entry) {
+            $this->notify($entry['user'], 'Document Tracking', $doc->tracking_no,
+                'Document dispatched to your unit: ' . implode(', ', $entry['names']), route('document-tracking.show', $doc->id));
+        }
     }
 
     /** Logs the email to an office mailbox and queues it (the Routing Packet travels as an attachment). */
     private function emailOffice(Document $doc, ?int $officeId, string $officeName, string $email, User $user): void
     {
-        DocumentOfficeDispatch::create([
-            'document_id' => $doc->id,
-            'office_id'   => $officeId,
-            'office_name' => $officeName,
-            'email'       => $email,
-            'sent_by'     => $user->id,
-            'sent_at'     => now(),
-        ]);
-        $this->sendMail(fn() => Mail::to($email)->queue(new DocumentDispatchedMail($doc, $officeName, $user->name, $officeName, attachPacket: true)));
+        $this->mailer->toOffice($doc, $officeId, $officeName, $email, $user->id,
+            new DocumentDispatchedMail($doc, $officeName, $user->name, $officeName, attachPacket: true));
+    }
+
+    /** "Dispatched to 3 recipients and 1 office; emails queued. 1 has no email on file." */
+    private function dispatchSummary(array $data): string
+    {
+        $users   = User::whereIn('id', array_unique($data['forward_to_ids'] ?? []))->where('status', '<>', 'inactive')->get();
+        $offices = count(array_unique($data['forward_to_office_ids'] ?? []));
+        $noEmail = $users->filter(fn ($u) => ! filled($u->email))->count();
+
+        $parts = [];
+        if ($users->isNotEmpty()) {
+            $parts[] = $users->count() . ' recipient' . ($users->count() === 1 ? '' : 's');
+        }
+        if ($offices) {
+            $parts[] = $offices . ' office' . ($offices === 1 ? '' : 's');
+        }
+
+        return 'Dispatched to ' . implode(' and ', $parts) . '; emails queued.'
+            . ($noEmail ? " {$noEmail} " . ($noEmail === 1 ? 'has' : 'have') . ' no email on file.' : '')
+            . ' Check the Email status on this page to confirm delivery.';
     }
 
     /** Records re-sends the dispatch email to an office (bounced or corrected address). */
@@ -1349,13 +1400,41 @@ class DocumentTrackingController extends Controller
     {
         $user = Auth::user();
         abort_if($dispatch->document_id !== $document->id, 404);
-        abort_if(! ($user->hasPermission('documents.approve') || $user->hasRole('Records')), 403);
+        abort_if(! $this->canManageDispatchEmail($user), 403);
 
-        // Use the office's current address when it has been corrected since.
-        $email = $dispatch->office?->email ?: $dispatch->email;
-        $this->emailOffice($document, $dispatch->office_id, $dispatch->office_name, $email, $user);
+        // The office's current address is used when it has been corrected since.
+        $this->mailer->resendOffice($dispatch, $user->id);
 
-        return back()->with('success', "Dispatch email sent again to {$dispatch->office_name}.");
+        return back()->with('success', "Dispatch email queued again for {$dispatch->office_name}.");
+    }
+
+    /** Records / document admins see delivery status and may resend. */
+    private function canManageDispatchEmail(?User $user): bool
+    {
+        return $user && ($user->hasPermission('documents.approve') || $user->hasRole('Records'));
+    }
+
+    /** Re-queue the routed / dispatched email for one recipient's step. */
+    public function resendRoutingEmail(DocumentRouting $routing)
+    {
+        abort_if(! $this->canManageDispatchEmail(Auth::user()), 403);
+        abort_if($routing->status === 'Queued', 422, 'This step has not been reached yet, so nothing was sent.');
+
+        $this->mailer->resendRouting($routing);
+
+        return back()->with('success', 'Email queued again for ' . ($routing->receiver?->name ?? 'the recipient') . '.');
+    }
+
+    /** Re-queue every email on this document that never went out. */
+    public function resendUnsentEmails(Document $document)
+    {
+        $user = Auth::user();
+        abort_if(! $this->canManageDispatchEmail($user), 403);
+
+        $n = $this->mailer->resendUnsent($document, $user->id);
+        $total = $n['routings'] + $n['offices'];
+
+        return back()->with($total ? 'success' : 'info', $total ? "Queued {$total} email(s) again." : 'Every email on this document has already been sent.');
     }
 
     private function execComplete(array $data, DocumentRouting $routing, Document $doc, User $user): void
@@ -1597,7 +1676,7 @@ class DocumentTrackingController extends Controller
                 ]);
                 $doc->update(['current_holder_id' => $next->receiver_id]);
                 if ($next->receiver) {
-                    $this->sendMail(fn() => Mail::to($next->receiver->email)->queue(new DocumentRoutedMail($next, 'forwarded')));
+                    $this->mailer->toRouting($next, new DocumentRoutedMail($next, 'forwarded'));
                     $this->notify($next->receiver, 'Document Tracking', $doc->tracking_no, 'Document routed to you for action', route('document-tracking.show', $doc->id));
                 }
             }
@@ -1661,7 +1740,7 @@ class DocumentTrackingController extends Controller
 
         $newRouting->load(['document.documentType', 'sender', 'receiver']);
         if ($newRouting->receiver) {
-            $this->sendMail(fn() => Mail::to($newRouting->receiver->email)->queue(new DocumentRoutedMail($newRouting, 'forwarded')));
+            $this->mailer->toRouting($newRouting, new DocumentRoutedMail($newRouting, 'forwarded'));
             $this->notify($newRouting->receiver, 'Document Tracking', $doc->tracking_no, 'Document forwarded to you', route('document-tracking.show', $doc->id));
         }
 

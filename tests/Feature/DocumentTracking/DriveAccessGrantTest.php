@@ -173,7 +173,7 @@ class DriveAccessGrantTest extends TestCase
         $this->dispatchTo($doc, $records, [$a->id]);
 
         $packet = $doc->attachments()->where('kind', 'packet')->firstOrFail();
-        Mail::assertQueued(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) use ($a, $packet) {
+        Mail::assertSent(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) use ($a, $packet) {
             return $m->hasTo($a->email) && str_contains($m->render(), $packet->gdrive_link);
         });
     }

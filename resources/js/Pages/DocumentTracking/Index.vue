@@ -82,6 +82,7 @@ function setStage(next) { stage.value = next; load() }
 const search          = ref(props.filters?.search ?? '')
 const filterTypeId    = ref(props.filters?.type_id ?? '')
 const filterPriority  = ref(props.filters?.priority ?? '')
+const sortOrder       = ref(props.filters?.sort === 'oldest' ? 'oldest' : 'newest')
 const dateFrom        = ref(props.filters?.from ?? '')
 const dateTo          = ref(props.filters?.to ?? '')
 
@@ -106,6 +107,7 @@ function load(page = 1) {
     search:   search.value.trim() || undefined,
     type_id:  filterTypeId.value || undefined,
     priority: filterPriority.value || undefined,
+    sort:     sortOrder.value === 'oldest' ? 'oldest' : undefined,
     from:     isExternalScope.value ? dateFrom.value || undefined : undefined,
     to:       isExternalScope.value ? dateTo.value || undefined : undefined,
     page:     page > 1 ? page : undefined,
@@ -117,7 +119,7 @@ function load(page = 1) {
   })
 }
 
-watch([filterTypeId, filterPriority, dateFrom, dateTo], () => load())
+watch([filterTypeId, filterPriority, sortOrder, dateFrom, dateTo], () => load())
 
 // ── Status helpers ─────────────────────────────────────────────────────────
 // Returns an AppBadge color key (not a raw Tailwind class).
@@ -356,6 +358,9 @@ const needsManualReceiver = computed(() =>
         </AppSelect>
         <AppSelect v-model="filterPriority" placeholder="All Priorities" class="min-w-[150px]">
           <option>Normal</option><option>Urgent</option><option>Rush</option>
+        </AppSelect>
+        <AppSelect v-model="sortOrder" class="min-w-[150px]" aria-label="Sort order">
+          <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
         </AppSelect>
         <template v-if="isExternalScope">
           <label class="flex items-center gap-2 text-xs text-slate-500">Received

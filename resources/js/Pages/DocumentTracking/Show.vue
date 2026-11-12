@@ -41,6 +41,7 @@ const props = defineProps({
   officeDispatches:      { type: Array, default: () => [] },
   offices:               { type: Array, default: () => [] },
   canResendOffice:       Boolean,
+  canResendEmail:        Boolean,
   canReplaceSlipScan:    Boolean,
   calendar:              { type: Object, default: null },
 })
@@ -365,6 +366,22 @@ function submitSlip() {
 
 function resendOffice(o) {
   router.post(route('document-tracking.office-dispatch.resend', { document: props.document.id, dispatch: o.id }), {}, { preserveScroll: true })
+}
+
+// ── Email delivery (Records / document admins) ──────────────────────────────
+const EMAIL_STATUS_LABEL = { sent: 'Emailed', failed: 'Email failed', pending: 'Sending…', skipped: 'No email on file' }
+const EMAIL_STATUS_COLOR = { sent: 'green', failed: 'red', pending: 'amber', skipped: 'slate' }
+// Steps that were actually emailed (or tried): never the Queued ones that haven't been reached.
+const emailRows = computed(() => (props.document.routings ?? []).filter(r => r.status !== 'Queued' && r.email_status))
+const unsentEmailCount = computed(() =>
+  emailRows.value.filter(r => ['pending', 'failed'].includes(r.email_status)).length
+  + props.officeDispatches.filter(o => ['pending', 'failed'].includes(o.email_status)).length)
+
+function resendRoutingEmail(r) {
+  router.post(route('document-tracking.resend-email', { routing: r.id }), {}, { preserveScroll: true })
+}
+function resendUnsentEmails() {
+  router.post(route('document-tracking.resend-unsent-emails', { document: props.document.id }), {}, { preserveScroll: true })
 }
 
 const attachmentLabel = att => ({ routing_slip: 'Routing Slip scan', packet: 'Routing Packet (original + slip)' })[att.kind] ?? null
@@ -771,9 +788,49 @@ const overallBadgeCls = computed(() => {
               <p class="font-medium text-slate-800">{{ o.office_name }}</p>
               <p class="text-xs text-slate-500 truncate">{{ o.email }} · {{ o.sent_by }} · {{ new Date(o.sent_at).toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }}</p>
             </div>
-            <AppButton v-if="canResendOffice" variant="secondary" size="sm" @click="resendOffice(o)">Send again</AppButton>
+            <div class="flex items-center gap-2 shrink-0">
+              <AppBadge v-if="o.email_status" :color="EMAIL_STATUS_COLOR[o.email_status] ?? 'slate'" :title="o.email_error || ''">{{ EMAIL_STATUS_LABEL[o.email_status] ?? o.email_status }}</AppBadge>
+              <AppButton v-if="canResendOffice" variant="secondary" size="sm" @click="resendOffice(o)">Send again</AppButton>
+            </div>
           </li>
         </ul>
+      </AppCard>
+
+      <!-- ── Email delivery (who was emailed, and whether it went out) ─────── -->
+      <AppCard v-if="canResendEmail && emailRows.length">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-heading text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+            <EnvelopeIcon class="h-4 w-4 text-slate-400" /> Email delivery
+          </h2>
+          <AppButton v-if="unsentEmailCount" variant="primary" size="sm" @click="resendUnsentEmails">Resend {{ unsentEmailCount }} unsent</AppButton>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th class="py-2 pr-4">Recipient</th>
+                <th class="py-2 pr-4">Step</th>
+                <th class="py-2 pr-4">Email</th>
+                <th class="hidden py-2 pr-4 sm:table-cell">When</th>
+                <th class="py-2"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="r in emailRows" :key="r.id">
+                <td class="py-2 pr-4 font-medium text-slate-800">{{ r.receiver?.name ?? '—' }}</td>
+                <td class="py-2 pr-4 text-xs text-slate-500">{{ r.step_label || r.stage || ('Step ' + r.sequence) }}</td>
+                <td class="py-2 pr-4">
+                  <AppBadge :color="EMAIL_STATUS_COLOR[r.email_status] ?? 'slate'">{{ EMAIL_STATUS_LABEL[r.email_status] ?? r.email_status }}</AppBadge>
+                  <p v-if="r.email_status === 'failed' && r.email_error" class="mt-0.5 max-w-xs truncate text-[11px] text-red-500" :title="r.email_error">{{ r.email_error }}</p>
+                </td>
+                <td class="hidden py-2 pr-4 text-xs text-slate-500 sm:table-cell">{{ r.emailed_at ? fmtDt(r.emailed_at) : '—' }}</td>
+                <td class="py-2 text-right">
+                  <AppButton v-if="r.email_status !== 'sent'" variant="secondary" size="sm" @click="resendRoutingEmail(r)">Resend</AppButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </AppCard>
 
       <!-- ── Attachments / Scans ──────────────────────────────────────────── -->

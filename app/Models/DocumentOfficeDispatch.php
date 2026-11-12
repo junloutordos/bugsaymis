@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 /** One email of a dispatched document to an office mailbox (offices have no login, so no routing step). */
 class DocumentOfficeDispatch extends Model
 {
-    protected $fillable = ['document_id', 'office_id', 'office_name', 'email', 'sent_by', 'sent_at'];
+    protected $fillable = ['document_id', 'office_id', 'office_name', 'email', 'sent_by', 'sent_at', 'email_status', 'emailed_at', 'email_error'];
 
-    protected $casts = ['sent_at' => 'datetime'];
+    protected $casts = ['sent_at' => 'datetime', 'emailed_at' => 'datetime'];
 
     public function document()
     {
