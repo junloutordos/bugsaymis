@@ -211,7 +211,7 @@ class ApprovalInboxService
                 ->where('status', 'Pending')
                 ->where('requestor_id', '<>', $user->id); // never your own request
             if (! $isAdmin && ($isOCD || ! empty($divisionIds))) {
-                \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($srQuery, $user, $divisionIds);
+                \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($srQuery, $user, $divisionIds, false);
             }
             if (! $isAdmin && ! $isOCD && empty($divisionIds)) {
                 $srQuery->whereRaw('0 = 1');
@@ -320,12 +320,6 @@ class ApprovalInboxService
                     ->whereIn('requestor_id', $chiefIds)->latest()->get()
                     ->map(fn ($r) => $this->normaliseFacilityRequest($r))->values()->all();
                 $this->mergeOrAddTab($tabs, 'facility_requests', 'Facility Requests', $frEsc);
-
-                $srEsc = ServiceRequest::with('requester:id,name,division_id')
-                    ->where('status', 'Pending')->where('requestor_id', '<>', $user->id)
-                    ->whereIn('requestor_id', $chiefIds)->latest()->get()
-                    ->map(fn ($r) => $this->normaliseServiceRequest($r))->values()->all();
-                $this->mergeOrAddTab($tabs, 'service_requests', 'Service Requests', $srEsc);
             }
 
             $hrDocumentRequests = HrDocumentRequest::with(['type', 'requester:id,name,position', 'processor:id,name'])

@@ -94,10 +94,31 @@ class ServiceRequestController extends Controller
         $data['requestor_id'] = $user->id ?? null;
         // do not persist unit on service requests anymore; derive from requester when needed
 
-        // set additional metadata
-        $data['status'] = 'Pending';
+        // A division chief's own request skips the Division Chief stage and goes straight to FAD.
+        $skipsDc = \App\Support\Rbac\RequestAccess::skipsDivisionChiefStage($user);
+        $data['status'] = $skipsDc ? 'Approved' : 'Pending';
 
         $sr = ServiceRequest::create($data);
+
+        if ($skipsDc) {
+            $this->performSign($request, ServiceRequest::class, $sr->id,
+                'submission',
+                "Service Request #{$sr->id}",
+                ServiceRequest::class . $sr->id . 'submission'
+            );
+            $this->snapshots->recordApproval(
+                approvable: $sr,
+                step:       ApprovalStep::REQ_DIVISION_CHIEF,
+                sequence:   1,
+                action:     'skipped',
+                approver:   $user,
+                remarks:    'Requester is a Division Chief — Division Chief stage skipped; routed to FAD.',
+            );
+            $this->notifyFad($sr);
+
+            return redirect()->route('service-requests.index')->with('success', 'Service request submitted and forwarded to FAD.');
+        }
+
         $unitLocal = $user?->division?->division_name ?? $user?->office ?? null;
         $requestorName = $user?->name;
         $requestorEmail = $user?->email;
@@ -254,6 +275,26 @@ class ServiceRequestController extends Controller
         }
 
         return view('service_request_approved', ['serviceRequest' => $serviceRequest, 'already' => false]);
+    }
+
+    /** Queue the FAD approve/decline emails (shared by DC approval and the chief-requester skip). */
+    private function notifyFad(ServiceRequest $serviceRequest): void
+    {
+        try {
+            $fadUsers = User::select('id', 'email', 'position')->where('position', 'like', '%FAD%')->get();
+            foreach ($fadUsers as $fad) {
+                if (! $fad->email) continue;
+                try {
+                    $approveUrl = URL::signedRoute('service-requests.fad.approve', ['serviceRequest' => $serviceRequest->id, 'chief' => $fad->id], now()->addDays(7));
+                    $declineUrl = URL::signedRoute('service-requests.fad.decline', ['serviceRequest' => $serviceRequest->id, 'chief' => $fad->id], now()->addDays(7));
+                    Mail::to($fad->email)->queue(new \App\Mail\ServiceRequestFADMail($serviceRequest, $approveUrl, $declineUrl));
+                } catch (\Throwable $e) {
+                    logger()->error('Failed to send service request FAD notification', ['error' => $e->getMessage(), 'email' => $fad->email]);
+                }
+            }
+        } catch (\Throwable $e) {
+            logger()->error('Failed to queue FAD notifications for service request', ['error' => $e->getMessage()]);
+        }
     }
 
     // Authenticated in-app approval by logged-in Division Chief
@@ -560,7 +601,7 @@ class ServiceRequestController extends Controller
 
         $requests = ServiceRequest::with('requester:id,name,division_id')
             ->where('status', 'Pending')
-            ->tap(fn ($q) => \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($q, $user, $divisionIds))
+            ->tap(fn ($q) => \App\Support\Rbac\RequestAccess::scopeAwaitingDivisionChief($q, $user, $divisionIds, false))
             ->when($search, fn ($q) => $q->where(function ($inner) use ($search) {
                 $inner->where('service_type', 'like', "%{$search}%")
                       ->orWhere('purposes',   'like', "%{$search}%")
@@ -674,6 +715,12 @@ class ServiceRequestController extends Controller
         $sigs  = $this->loadSigsForPrint(ServiceRequest::class, $serviceRequest->id);
         $marks = $pdf->approvalMarks($sigs, $serviceRequest->status);
 
+        $dcSkipped = ! isset($sigs['dc_approval']) && $serviceRequest->approvalSnapshots()
+            ->where('step', ApprovalStep::REQ_DIVISION_CHIEF)->where('action', 'skipped')->exists();
+        if ($dcSkipped) {
+            $marks['dc_approved'] = false;
+        }
+
         $requester = $serviceRequest->requester;
         $no        = $serviceRequest->reference_no ?? $serviceRequest->id;
 
@@ -685,7 +732,9 @@ class ServiceRequestController extends Controller
             'date'       => \App\Support\GsuFormUi::date($serviceRequest->created_at),
             'dates'      => \App\Support\GsuFormUi::date($serviceRequest->date_needed),
             'reqSig'     => $pdf->signer($sigs, 'submission', $requester, true),
-            'dcSig'      => $pdf->signer($sigs, 'dc_approval', $requester?->division?->divisionchief, $marks['dc_approved']),
+            'dcSig'      => $dcSkipped
+                ? ['uri' => null, 'name' => 'N/A (requester is Division Chief)', 'position' => '', 'signed_at' => null, 'historical' => false]
+                : $pdf->signer($sigs, 'dc_approval', $requester?->division?->divisionchief, $marks['dc_approved']),
             'fadSig'     => $pdf->signer($sigs, 'fad_approval', $pdf->fadChief(), $marks['fad_approved']),
             'endUserSig' => ['uri' => null, 'name' => '', 'position' => '', 'signed_at' => null, 'historical' => false],
             'remarks'    => ['completed' => false, 'cannot' => false, 'reason' => '', 'other' => ''],
