@@ -31,6 +31,8 @@ const STATUSES = [
   { value: 'returned', label: 'Returned' },
 ]
 
+const summarySemester = ref('')
+const summaryUrl = computed(() => route('alp.calendar.summary.pdf', { school_year_id: props.selectedSchoolYearId, ...(summarySemester.value ? { semester: summarySemester.value } : {}) }))
 const selectYear = (schoolYearId) => router.get(route('alp.calendar.index'), { school_year_id: schoolYearId }, { preserveState: true })
 
 // --- Filters (client-side only — the full school year's activities are already loaded) ---
@@ -157,6 +159,10 @@ function clubDotStyle(code) { return { backgroundColor: subjectColor(code).hex }
       >
         <template #actions>
           <AppButton as="link" variant="secondary" :href="route('alp.index')">Back to ALP</AppButton>
+          <AppSelect v-model="summarySemester" :show-blank="false" aria-label="Semester for the summary" class="min-w-36">
+            <option value="">All semesters</option><option value="1st">1st Semester</option><option value="2nd">2nd Semester</option>
+          </AppSelect>
+          <AppButton as="a" variant="secondary" target="_blank" :href="summaryUrl">Summary PDF (DSA-30)</AppButton>
           <AppSelect
             :model-value="selectedSchoolYearId"
             :show-blank="false"

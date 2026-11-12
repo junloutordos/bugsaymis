@@ -188,6 +188,9 @@ class AlpController extends Controller
             'letterSectionLimit' => AlpComplianceService::LETTER_SECTION_MAX_CHARS,
             'letterSectionFields' => AlpComplianceService::LETTER_SECTION_FIELDS,
             'richFields' => AlpComplianceService::RICH_FIELDS,
+            'fieldOrder' => collect(array_keys(AlpComplianceService::REQUIRED_DOCUMENTS))->mapWithKeys(fn ($type) => [$type => $this->compliance->fieldOrder($type)])->all(),
+            'fieldMeta' => AlpComplianceService::FIELD_META,
+            'radioFields' => AlpComplianceService::RADIO_FIELDS,
             'abilities' => [
                 'manage' => $this->access->canManage($request->user(), $cycle),
                 'coordinate' => $request->user()->isSuperAdmin() || $request->user()->hasAnyPermission(['alp.manage', 'alp.coordinate']) || (int) $cycle->coordinator_id === (int) $request->user()->id,
@@ -377,7 +380,7 @@ class AlpController extends Controller
             }
             AlpOfficer::updateOrCreate(
                 ['alp_program_cycle_id' => $cycle->id, 'alp_membership_id' => $data['membership_id']],
-                ['position' => $data['position'], 'is_president' => $isPresident, 'sort_order' => $data['sort_order'] ?? 0, 'registrar_status' => 'pending', 'certified_by' => null, 'certified_at' => null]
+                ['position' => $data['position'], 'is_president' => $isPresident, 'sort_order' => $data['sort_order'] ?? 0, 'registrar_status' => 'pending', 'registrar_remark' => null, 'certified_by' => null, 'certified_at' => null]
             );
         });
 
@@ -428,6 +431,7 @@ class AlpController extends Controller
                 'is_president' => $officer->is_president,
                 'sort_order' => $officer->sort_order,
                 'registrar_status' => 'pending',
+                'registrar_remark' => null,
             ]);
             $officer->delete();
 
@@ -447,13 +451,25 @@ class AlpController extends Controller
     {
         abort_unless($request->user()->isSuperAdmin() || $request->user()->hasPermission('alp.registrar-certify'), 403);
         abort_unless($officer->alp_program_cycle_id === $cycle->id, 404);
-        $data = $request->validate(['status' => 'required|in:certified,returned', 'remarks' => 'nullable|string|max:2000', 'pin' => 'nullable|string']);
+        $data = $request->validate([
+            'remark' => 'nullable|in:'.implode(',', array_keys(AlpOfficer::REMARKS)),
+            'status' => 'nullable|in:certified,returned,pending',
+            'remarks' => 'nullable|string|max:2000', 'pin' => 'nullable|string',
+        ]);
+        // The Registrar's remark drives the status: only "Verified—Eligible" certifies.
+        $data['status'] = match ($data['remark'] ?? null) {
+            'verified_eligible' => 'certified',
+            'verified_ineligible' => 'returned',
+            'pending_verification' => 'pending',
+            default => $data['status'] ?? null,
+        };
+        abort_if($data['status'] === null, 422, 'Choose a remark for this officer.');
         $this->workflow->verifyPinWhenConfigured($request->user(), $data['pin'] ?? null);
         $membership = $officer->membership;
         $standing = StudentAcademicStanding::where('student_id', $membership->student_id)->where('school_year_id', $cycle->school_year_id)->first();
         $snapshot = $standing ? $standing->only(['gwa', 'subject_count', 'failed_subject_count', 'honors', 'standing', 'processed_at']) : ['standing' => 'No processed academic standing record'];
         $officer->update([
-            'registrar_status' => $data['status'], 'academic_standing_snapshot' => $snapshot,
+            'registrar_status' => $data['status'], 'registrar_remark' => $data['remark'] ?? ($data['status'] === 'certified' ? 'verified_eligible' : null), 'academic_standing_snapshot' => $snapshot,
             'certified_by' => $data['status'] === 'certified' ? $request->user()->id : null,
             'certified_at' => $data['status'] === 'certified' ? now() : null,
             'certification_remarks' => $data['remarks'] ?? null,
@@ -461,7 +477,7 @@ class AlpController extends Controller
         if ($data['status'] === 'certified') {
             $this->workflow->signOfficerCertification($officer, $request->user());
         }
-        $this->workflow->log($cycle, $request->user(), 'officer_'.$data['status'], $officer, ['remarks' => $data['remarks'] ?? null]);
+        $this->workflow->log($cycle, $request->user(), 'officer_'.$data['status'], $officer, ['remark' => $data['remark'] ?? null, 'remarks' => $data['remarks'] ?? null]);
 
         return back()->with('success', 'Officer certification updated.');
     }
@@ -531,6 +547,9 @@ class AlpController extends Controller
     public function storeActivity(Request $request, AlpProgramCycle $cycle)
     {
         $this->access->authorizeManage($request->user(), $cycle);
+        // Advisers plan their calendar at any point before the year is closed — accreditation is only
+        // required to submit an activity for approval.
+        abort_if($cycle->status === 'closed', 422, 'This ALP year is closed; activities can no longer be added.');
         $data = $this->validateActivity($request);
         $activity = $cycle->activities()->create([...$data, 'prepared_by' => $request->user()->id]);
         $this->workflow->log($cycle, $request->user(), 'activity_created', $activity);
@@ -547,6 +566,40 @@ class AlpController extends Controller
         $this->workflow->log($cycle, $request->user(), 'activity_updated', $activity);
 
         return back()->with('success', 'ALP activity plan updated.');
+    }
+
+    public function destroyActivity(Request $request, AlpProgramCycle $cycle, AlpActivity $activity)
+    {
+        $this->access->authorizeManage($request->user(), $cycle);
+        abort_unless($activity->alp_program_cycle_id === $cycle->id, 404);
+        abort_if(! in_array($activity->status, ['draft', 'returned'], true), 422, 'Only draft or returned activities can be deleted.');
+        $this->workflow->log($cycle, $request->user(), 'activity_deleted', $activity, ['title' => $activity->title]);
+        $activity->delete();
+
+        return back()->with('success', 'Activity removed.');
+    }
+
+    /** Submits every complete draft/returned activity in one go (accredited ALPs only). */
+    public function submitAllActivities(Request $request, AlpProgramCycle $cycle)
+    {
+        $this->access->authorizeManage($request->user(), $cycle);
+        abort_unless($cycle->status === 'accredited', 422, 'Activities are submitted for approval once the ALP is accredited. Until then they stay in your calendar as drafts.');
+        $consentIncomplete = $cycle->memberships()->where('status', 'active')->where('consent_status', '<>', 'received')->exists();
+        $submitted = 0;
+        $skipped = 0;
+        foreach ($cycle->activities()->whereIn('status', ['draft', 'returned'])->get() as $activity) {
+            if (! $activity->risk_level || empty($activity->risk_data) || ($activity->consent_required && $consentIncomplete)) {
+                $skipped++;
+
+                continue;
+            }
+            $activity->update(['status' => 'submitted']);
+            $this->workflow->log($cycle, $request->user(), 'activity_submit', $activity);
+            $submitted++;
+        }
+        $message = "Submitted {$submitted} activit".($submitted === 1 ? 'y' : 'ies').' for approval.'.($skipped ? " {$skipped} skipped (incomplete risk assessment or parent consent)." : '');
+
+        return back()->with($submitted ? 'success' : 'error', $message);
     }
 
     public function activityAction(Request $request, AlpProgramCycle $cycle, AlpActivity $activity)
@@ -720,6 +773,7 @@ class AlpController extends Controller
         $request->merge([
             'start_time' => $request->input('start_time') === '' ? null : $request->input('start_time'),
             'end_time' => $request->input('end_time') === '' ? null : $request->input('end_time'),
+            'semester' => $request->input('semester') === '' ? null : $request->input('semester'),
             'budget_amount' => $request->input('budget_amount') === '' ? null : $request->input('budget_amount'),
             'resources_needed' => $request->input('resources_needed') === '' ? null : $request->input('resources_needed'),
         ]);
@@ -727,7 +781,7 @@ class AlpController extends Controller
         $data = $request->validate([
             'title' => 'required|string|max:255', 'activity_type' => 'required|in:regular,major,community_service',
             'start_date' => 'required|date', 'start_time' => 'nullable|date_format:H:i', 'end_date' => 'required|date|after_or_equal:start_date',
-            'end_time' => 'nullable|date_format:H:i', 'learning_outcomes' => 'required|string|max:5000',
+            'end_time' => 'nullable|date_format:H:i', 'semester' => 'nullable|in:1st,2nd', 'learning_outcomes' => 'required|string|max:5000',
             'target_participants' => 'required|string|max:2000', 'venue' => 'required|string|max:255', 'is_off_campus' => 'nullable|boolean',
             'budget_amount' => 'nullable|numeric|min:0|max:999999999.99', 'resources_needed' => 'nullable|string|max:5000',
             'risk_level' => 'required|in:low,medium,high', 'risk_data' => 'required|array', 'consent_required' => 'nullable|boolean',

@@ -135,6 +135,29 @@ class AlpPdfService
         return $this->renderWithLetterhead(view('alp.unassigned-list', compact('students', 'schoolYearName', 'filterLabel'))->render());
     }
 
+    /**
+     * Consolidated PSHS-00-F-DSA-30 for every ALP of a school year: all advisers'
+     * planned activities collated in the official column layout (plus the ALP name).
+     */
+    public function calendarSummary(SchoolYear $schoolYear, ?string $semester = null): string
+    {
+        $activities = AlpActivity::query()
+            ->whereHas('cycle', fn ($q) => $q->where('school_year_id', $schoolYear->id))
+            ->when($semester, fn ($q) => $q->where('semester', $semester))
+            ->with('cycle.program:id,code,name')
+            ->orderBy('start_date')->orderBy('start_time')
+            ->get();
+        $dsaChief = $this->dsaChiefHolder();
+
+        return $this->render(view('alp.forms.calendar-summary', [
+            'schoolYear' => $schoolYear,
+            'semester' => $semester,
+            'activities' => $activities,
+            'dsaChief' => AlpNameFormatter::format($dsaChief?->name, $dsaChief),
+            'formCode' => 'PSHS-00-F-DSA-30-Ver02-Rev0',
+        ])->render(), true);
+    }
+
     public function package(AlpProgramCycle $cycle): string
     {
         $cycle->loadMissing($this->cycleRelations());

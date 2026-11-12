@@ -31,7 +31,7 @@ const props = defineProps({
   cycle: Object, checklist: Array, yearEndDeficiencies: Array,
   financialSummary: Object, attendanceSummary: Array, abilities: Object,
   hasPin: Boolean, integrationLinks: Array, riskChecklistItems: Array,
-  letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) },
+  letterSectionLimit: { type: Number, default: 400 }, letterSectionFields: { type: Object, default: () => ({}) }, richFields: { type: Object, default: () => ({}) }, fieldOrder: { type: Object, default: () => ({}) }, fieldMeta: { type: Object, default: () => ({}) }, radioFields: { type: Object, default: () => ({}) },
 })
 
 const tabs = [
@@ -130,13 +130,22 @@ const replacementCandidates = computed(() => {
 const startReplace = (officer) => { replacingOfficerId.value = officer.id; replacementId.value = '' }
 const cancelReplace = () => { replacingOfficerId.value = null; replacementId.value = '' }
 const replaceOfficer = (officer) => router.put(route('alp.officers.replace', [props.cycle.id, officer.id]), { membership_id: replacementId.value }, { preserveScroll: true, onSuccess: cancelReplace })
-const certify = async (officer, status) => {
+const REGISTRAR_REMARKS = [
+  { value: 'verified_eligible', label: 'Verified—Eligible' },
+  { value: 'verified_ineligible', label: 'Verified—Ineligible' },
+  { value: 'pending_verification', label: 'Pending Verification' },
+]
+const remarkLabel = (value) => REGISTRAR_REMARKS.find(r => r.value === value)?.label
+const remarkDrafts = ref({})
+const certify = async (officer) => {
+  const remark = remarkDrafts.value[officer.id] ?? officer.registrar_remark
+  if (!remark) return Swal.fire('Choose a remark', 'Select Verified—Eligible, Verified—Ineligible or Pending Verification.', 'info')
   let remarks = null
-  if (status === 'returned') {
-    remarks = await promptReason({ title: 'Return remarks', label: 'Remarks', required: false, confirmText: 'Return' })
+  if (remark === 'verified_ineligible') {
+    remarks = await promptReason({ title: 'Ineligibility note', label: 'Note for the adviser (optional)', required: false, confirmText: 'Record remark' })
     if (remarks === null) return
   }
-  return postAction(route('alp.officers.certify', [props.cycle.id, officer.id]), { status, remarks, pin: transitionForm.pin })
+  return postAction(route('alp.officers.certify', [props.cycle.id, officer.id]), { remark, remarks, pin: transitionForm.pin })
 }
 
 const documentDrafts = ref(Object.fromEntries(props.cycle.documents.map(doc => [doc.id, jsonClone(doc.content)])))
@@ -144,8 +153,45 @@ const docLimits = (doc) => Object.fromEntries((props.letterSectionFields[doc.doc
 const docOverLimit = (doc) => Object.entries(docLimits(doc)).some(([field, max]) => plainLength(documentDrafts.value[doc.id]?.[field]) > max)
 const saveDocument = (doc, status) => docOverLimit(doc) ? null : router.put(route('alp.documents.update', [props.cycle.id, doc.id]), { content: documentDrafts.value[doc.id], status }, { preserveScroll: true })
 
-const activityForm = useForm({ title: '', activity_type: 'regular', start_date: '', start_time: '', end_date: '', end_time: '', learning_outcomes: '', target_participants: '', venue: '', is_off_campus: false, budget_amount: '', resources_needed: '', risk_level: 'low', risk_data: { hazards: [], controls: [], emergency_plan: '', responsible_person: '' }, consent_required: true })
-const saveActivity = () => activityForm.post(route('alp.activities.store', props.cycle.id), { preserveScroll: true, onSuccess: () => activityForm.reset(), onError: errs => Swal.fire('Cannot save activity', Object.values(errs)[0] || 'Please check the form.', 'error') })
+const blankActivity = () => ({ title: '', activity_type: 'regular', semester: '', start_date: '', start_time: '', end_date: '', end_time: '', learning_outcomes: '', target_participants: '', venue: '', is_off_campus: false, budget_amount: '', resources_needed: '', risk_level: 'low', risk_data: { hazards: [], controls: [], emergency_plan: '', responsible_person: '' }, consent_required: true })
+const activityForm = useForm(blankActivity())
+const editingActivityId = ref(null)
+// "Save & add another" keeps the fields advisers repeat from entry to entry (type, semester, venue, risk owner).
+const KEEP_ON_ADD_ANOTHER = ['activity_type', 'semester', 'venue']
+const saveActivity = (addAnother = false) => {
+  const opts = {
+    preserveScroll: true,
+    onSuccess: () => {
+      const keep = addAnother && !editingActivityId.value ? { ...Object.fromEntries(KEEP_ON_ADD_ANOTHER.map(k => [k, activityForm[k]])), responsible_person: activityForm.risk_data.responsible_person } : null
+      editingActivityId.value = null
+      activityForm.defaults(blankActivity()).reset()
+      if (keep) {
+        KEEP_ON_ADD_ANOTHER.forEach(k => { activityForm[k] = keep[k] })
+        activityForm.risk_data = { ...activityForm.risk_data, responsible_person: keep.responsible_person }
+      }
+    },
+    onError: errs => Swal.fire('Cannot save activity', Object.values(errs)[0] || 'Please check the form.', 'error'),
+  }
+  return editingActivityId.value
+    ? activityForm.put(route('alp.activities.update', [props.cycle.id, editingActivityId.value]), opts)
+    : activityForm.post(route('alp.activities.store', props.cycle.id), opts)
+}
+const editActivity = (activity) => {
+  editingActivityId.value = activity.id
+  Object.assign(activityForm, {
+    title: activity.title, activity_type: activity.activity_type, semester: activity.semester || '',
+    start_date: activity.start_date, start_time: activity.start_time ? String(activity.start_time).slice(0, 5) : '', end_date: activity.end_date, end_time: activity.end_time ? String(activity.end_time).slice(0, 5) : '',
+    learning_outcomes: activity.learning_outcomes || '', target_participants: activity.target_participants || '', venue: activity.venue || '', is_off_campus: !!activity.is_off_campus,
+    budget_amount: activity.budget_amount ?? '', resources_needed: activity.resources_needed || '', risk_level: activity.risk_level || 'low',
+    risk_data: { hazards: [], controls: [], emergency_plan: '', responsible_person: '', ...(activity.risk_data || {}) }, consent_required: !!activity.consent_required,
+  })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+const cancelEditActivity = () => { editingActivityId.value = null; activityForm.defaults(blankActivity()).reset(); activityForm.clearErrors() }
+const removeActivity = async (activity) => (await confirmDelete(`Delete "${activity.title}" from the calendar?`, { title: 'Delete activity?', confirmText: 'Delete' })) && router.delete(route('alp.activities.destroy', [props.cycle.id, activity.id]), { preserveScroll: true })
+const draftActivityCount = computed(() => props.cycle.activities.filter(a => ['draft', 'returned'].includes(a.status)).length)
+const submitAllActivities = () => postAction(route('alp.activities.submit-all', props.cycle.id), {})
+const canPlanActivities = computed(() => props.abilities.manage && props.cycle.status !== 'closed')
 const activityAction = async (activity, action) => {
   let remarks = null
   if (action === 'return' || action === 'complete') {
@@ -337,9 +383,9 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
           </form>
           <div v-if="cycle.officers.length" class="mt-4 divide-y divide-slate-100">
             <div v-for="officer in cycle.officers" :key="officer.id" class="flex flex-wrap items-center gap-3 py-3 text-sm">
-              <div class="min-w-0 flex-1"><p class="font-medium text-slate-800">{{ officer.membership?.student?.full_name }} — {{ officer.position }}<AppBadge v-if="officer.is_president" color="indigo" class="ml-2">Signs as President</AppBadge></p><p class="text-xs text-slate-500">{{ officer.certification_remarks || 'Awaiting Registrar review' }}</p></div>
+              <div class="min-w-0 flex-1"><p class="font-medium text-slate-800">{{ officer.membership?.student?.full_name }} — {{ officer.position }}<AppBadge v-if="officer.is_president" color="indigo" class="ml-2">Signs as President</AppBadge></p><p class="text-xs text-slate-500">{{ [remarkLabel(officer.registrar_remark), officer.certification_remarks].filter(Boolean).join(' — ') || 'Awaiting Registrar review' }}</p></div>
               <AppBadge :color="statusColor(officer.registrar_status)">{{ label(officer.registrar_status) }}</AppBadge>
-              <template v-if="abilities.certify"><AppButton size="sm" variant="success" @click="certify(officer, 'certified')">Certify</AppButton><AppButton size="sm" variant="danger" @click="certify(officer, 'returned')">Return</AppButton></template>
+              <template v-if="abilities.certify"><select :value="remarkDrafts[officer.id] ?? officer.registrar_remark ?? ''" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/25" aria-label="Registrar remarks" @change="remarkDrafts[officer.id] = $event.target.value"><option value="" disabled>Remarks…</option><option v-for="r in REGISTRAR_REMARKS" :key="r.value" :value="r.value">{{ r.label }}</option></select><AppButton size="sm" @click="certify(officer)">Save remark</AppButton></template>
               <template v-if="editable && replacingOfficerId !== officer.id">
                 <AppButton size="sm" variant="secondary" @click="startReplace(officer)">Replace</AppButton>
                 <AppButton size="sm" variant="ghost" @click="removeOfficer(officer)">Remove</AppButton>
@@ -364,7 +410,7 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
               <div><p class="text-xs font-semibold uppercase tracking-wide text-indigo-600">{{ doc.form_code }}</p><h2 class="font-heading text-sm font-semibold text-slate-900">{{ label(doc.document_type) }}</h2><p class="text-xs text-slate-500">Version {{ doc.version_no }} · Revision {{ doc.revision_no }}</p></div>
               <AppBadge :color="statusColor(doc.status)">{{ label(doc.status) }}</AppBadge>
             </div>
-            <div class="mt-4"><ControlledFormEditor v-model="documentDrafts[doc.id]" :disabled="!abilities.manage || !['draft', 'returned'].includes(cycle.status)" :checklists="doc.document_type === 'risk_plan' ? { hazards: riskChecklistItems } : {}" :limits="docLimits(doc)" :rich-keys="richFields[doc.document_type] || []" /></div>
+            <div class="mt-4"><ControlledFormEditor v-model="documentDrafts[doc.id]" :disabled="!abilities.manage || !['draft', 'returned'].includes(cycle.status)" :checklists="doc.document_type === 'risk_plan' ? { hazards: riskChecklistItems } : {}" :limits="docLimits(doc)" :rich-keys="richFields[doc.document_type] || []" :order="fieldOrder[doc.document_type] || []" :meta="fieldMeta[doc.document_type] || {}" :radios="radioFields[doc.document_type] || {}" /></div>
             <p v-if="doc.document_type === 'parent_consent'" class="mt-3 text-xs text-slate-500">The Parent Consent Form is printed per member with their name pre-filled. Generate it from the Members &amp; Officers tab.</p>
             <div class="mt-4 flex flex-wrap gap-2">
               <AppButton v-if="doc.document_type === 'parent_consent'" size="sm" variant="secondary" @click="activeTab = 'members'">Go to Members tab</AppButton>
@@ -378,11 +424,15 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
 
       <template v-else-if="activeTab === 'activities'">
         <div class="space-y-5">
-        <AppCard v-if="abilities.manage" title="New activity plan">
-          <form class="grid gap-3 md:grid-cols-2" @submit.prevent="saveActivity">
+        <AppCard v-if="canPlanActivities" :title="editingActivityId ? 'Edit activity plan' : 'New activity plan'" subtitle="Plan your activities now — you don't need to wait for accreditation. They print on the Calendar of Activities (PSHS-00-F-DSA-30).">
+          <form class="grid gap-3 md:grid-cols-2" @submit.prevent="saveActivity(false)">
             <AppInput v-model="activityForm.title" :error="activityForm.errors.title" maxlength="255" label="Activity title" required class="md:col-span-2" />
             <AppSelect v-model="activityForm.activity_type" :error="activityForm.errors.activity_type" label="Activity type" :show-blank="false"><option value="regular">Regular</option><option value="major">Major</option><option value="community_service">Community service</option></AppSelect>
+            <AppSelect v-model="activityForm.semester" :error="activityForm.errors.semester" label="Semester" placeholder="Select semester"><option value="1st">1st Semester</option><option value="2nd">2nd Semester</option></AppSelect>
             <AppInput v-model="activityForm.venue" :error="activityForm.errors.venue" maxlength="255" label="Venue" required />
+            <label class="flex items-center gap-2 text-sm text-slate-700"><input v-model="activityForm.is_off_campus" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Held outside campus</label>
+            <AppInput v-model="activityForm.budget_amount" :error="activityForm.errors.budget_amount" label="Budget (PHP)" type="number" min="0" step="0.01" />
+            <AppTextarea v-model="activityForm.resources_needed" :error="activityForm.errors.resources_needed" maxlength="5000" label="Resources needed (materials, logistics)" :rows="2" />
             <AppInput v-model="activityForm.start_date" :error="activityForm.errors.start_date" label="Start date" required type="date" />
             <AppInput v-model="activityForm.end_date" :min="activityForm.start_date || null" :error="activityForm.errors.end_date" label="End date" required type="date" />
             <AppTextarea v-model="activityForm.learning_outcomes" :error="activityForm.errors.learning_outcomes" maxlength="5000" label="Learning outcomes" required :rows="3" />
@@ -391,14 +441,26 @@ const TD = 'px-4 py-3 text-sm text-slate-600 align-top'
             <AppInput v-model="activityForm.risk_data.responsible_person" label="Risk owner / responsible person" required />
             <AppTextarea v-model="activityForm.risk_data.emergency_plan" :error="activityForm.errors.risk_data" label="Emergency and control plan" required :rows="2" class="md:col-span-2" />
             <label class="flex items-center gap-2 text-sm text-slate-700"><input v-model="activityForm.consent_required" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" /> Parent consent required</label>
-            <AppButton type="submit" :loading="activityForm.processing" class="justify-self-start md:justify-self-end">Create activity</AppButton>
+            <div class="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
+              <AppButton v-if="editingActivityId" type="button" variant="ghost" @click="cancelEditActivity">Cancel</AppButton>
+              <AppButton v-if="!editingActivityId" type="button" variant="secondary" :loading="activityForm.processing" @click="saveActivity(true)">Save &amp; add another</AppButton>
+              <AppButton type="submit" :loading="activityForm.processing">{{ editingActivityId ? 'Save changes' : 'Save activity' }}</AppButton>
+            </div>
           </form>
         </AppCard>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm text-slate-600">{{ cycle.activities.length }} planned {{ cycle.activities.length === 1 ? 'activity' : 'activities' }}<span v-if="cycle.status !== 'accredited'" class="text-slate-500"> · submitted for approval after accreditation</span></p>
+          <div class="flex flex-wrap gap-2">
+            <AppButton v-if="abilities.manage && cycle.status === 'accredited' && draftActivityCount" size="sm" @click="submitAllActivities">Submit all drafts ({{ draftActivityCount }})</AppButton>
+            <AppButton as="a" :href="route('alp.calendar.index')" size="sm" variant="secondary">All-ALP calendar</AppButton>
+            <AppButton v-if="cycle.documents.some(d => d.document_type === 'calendar')" as="a" :href="route('alp.documents.pdf', [cycle.id, cycle.documents.find(d => d.document_type === 'calendar').id])" target="_blank" size="sm" variant="secondary">Calendar PDF (DSA-30)</AppButton>
+          </div>
+        </div>
         <div v-if="cycle.activities.length" class="grid gap-4 lg:grid-cols-2">
           <AppCard v-for="activity in cycle.activities" :key="activity.id">
             <div class="flex justify-between gap-3"><div><h2 class="font-heading text-sm font-semibold text-slate-800">{{ activity.title }}</h2><p class="text-sm text-slate-500">{{ label(activity.activity_type) }} · {{ date(activity.start_date) }} to {{ date(activity.end_date) }}</p></div><AppBadge :color="statusColor(activity.status)">{{ label(activity.status) }}</AppBadge></div>
             <p class="mt-3 text-sm text-slate-700">{{ activity.learning_outcomes }}</p><p class="mt-2 text-xs text-slate-500">{{ activity.venue }} · Risk: {{ label(activity.risk_level) }}<span v-if="activity.ams_activity_id"> · Synced to AMS #{{ activity.ams_activity_id }}</span></p>
-            <div class="mt-4 flex flex-wrap gap-2"><AppButton v-if="abilities.manage && ['draft', 'returned'].includes(activity.status)" size="sm" variant="secondary" @click="activityAction(activity, 'submit')">Submit</AppButton><template v-if="abilities.activityApprove && activity.status === 'submitted'"><AppButton size="sm" variant="success" @click="activityAction(activity, 'approve')">Approve</AppButton><AppButton size="sm" variant="danger" @click="activityAction(activity, 'return')">Return</AppButton></template><AppButton v-if="abilities.manage && activity.status === 'approved'" size="sm" variant="success" @click="activityAction(activity, 'complete')">Complete</AppButton></div>
+            <div class="mt-4 flex flex-wrap gap-2"><template v-if="abilities.manage && ['draft', 'returned'].includes(activity.status)"><AppButton size="sm" variant="ghost" @click="editActivity(activity)">Edit</AppButton><AppButton size="sm" variant="ghost" @click="removeActivity(activity)">Delete</AppButton></template><AppButton v-if="abilities.manage && cycle.status === 'accredited' && ['draft', 'returned'].includes(activity.status)" size="sm" variant="secondary" @click="activityAction(activity, 'submit')">Submit</AppButton><template v-if="abilities.activityApprove && activity.status === 'submitted'"><AppButton size="sm" variant="success" @click="activityAction(activity, 'approve')">Approve</AppButton><AppButton size="sm" variant="danger" @click="activityAction(activity, 'return')">Return</AppButton></template><AppButton v-if="abilities.manage && activity.status === 'approved'" size="sm" variant="success" @click="activityAction(activity, 'complete')">Complete</AppButton></div>
           </AppCard>
         </div>
         <AppCard v-else><EmptyState title="No activities planned" /></AppCard>

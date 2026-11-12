@@ -29,6 +29,17 @@ class AlpPdfController extends Controller
         return $this->response($this->pdf->document($document), $document->form_code.'-'.$cycle->program->code.'.pdf');
     }
 
+    public function calendarSummary(Request $request)
+    {
+        $schoolYears = SchoolYear::orderByDesc('name')->get(['id', 'name', 'is_current']);
+        $schoolYearId = $request->integer('school_year_id') ?: $schoolYears->firstWhere('is_current', true)?->id;
+        $schoolYear = SchoolYear::find($schoolYearId);
+        abort_unless($schoolYear, 404);
+        $semester = in_array($request->query('semester'), ['1st', '2nd'], true) ? $request->query('semester') : null;
+
+        return $this->response($this->pdf->calendarSummary($schoolYear, $semester), 'ALP-Calendar-of-Activities-'.$schoolYear->name.($semester ? '-'.$semester : '').'.pdf');
+    }
+
     public function membersList(Request $request)
     {
         $schoolYears = SchoolYear::orderByDesc('name')->get(['id', 'name', 'is_current']);

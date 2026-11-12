@@ -11,6 +11,7 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
     ->group(function () {
         Route::get('/', [AlpController::class, 'index'])->name('index');
         Route::get('/calendar', [AlpController::class, 'calendar'])->name('calendar.index');
+        Route::get('/calendar-summary.pdf', [AlpPdfController::class, 'calendarSummary'])->name('calendar.summary.pdf');
         Route::get('/members', [AlpController::class, 'membersIndex'])->name('members.index');
         Route::get('/unassigned', [AlpController::class, 'unassignedIndex'])->name('unassigned.index');
         Route::get('/members.pdf', [AlpPdfController::class, 'membersList'])->name('members.pdf');
@@ -34,6 +35,8 @@ Route::middleware(['auth', 'permission:alp.view|alp.manage|alp.advise|alp.coordi
         Route::put('/cycles/{cycle}/documents/{document}', [AlpController::class, 'saveDocument'])->name('documents.update');
         Route::get('/cycles/{cycle}/documents/{document}.pdf', [AlpPdfController::class, 'document'])->name('documents.pdf');
         Route::post('/cycles/{cycle}/activities', [AlpController::class, 'storeActivity'])->name('activities.store');
+        Route::post('/cycles/{cycle}/activities/submit-all', [AlpController::class, 'submitAllActivities'])->name('activities.submit-all');
+        Route::delete('/cycles/{cycle}/activities/{activity}', [AlpController::class, 'destroyActivity'])->name('activities.destroy');
         Route::put('/cycles/{cycle}/activities/{activity}', [AlpController::class, 'updateActivity'])->name('activities.update');
         Route::post('/cycles/{cycle}/activities/{activity}/action', [AlpController::class, 'activityAction'])->name('activities.action');
         Route::get('/cycles/{cycle}/sessions/{session}/attendance.pdf', [AlpPdfController::class, 'attendance'])->name('attendance.pdf');

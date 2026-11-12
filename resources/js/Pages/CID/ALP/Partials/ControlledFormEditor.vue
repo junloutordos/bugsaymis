@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppIconButton from '@/Components/AppIconButton.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
@@ -19,6 +20,17 @@ const props = defineProps({
   limits: { type: Object, default: () => ({}) },
   // Top-level keys that use the formatted-text editor instead of a plain textarea.
   richKeys: { type: Array, default: () => [] },
+  // Official display order of the fields (stored JSON key order is not reliable).
+  order: { type: Array, default: () => [] },
+  // { key: { label, hint } } — official section headings and guidance text.
+  meta: { type: Object, default: () => ({}) },
+  // { key: [{ value, label }] } — fields shown as radio options.
+  radios: { type: Object, default: () => ({}) },
+})
+const orderedEntries = computed(() => {
+  const present = Object.keys(props.modelValue || {})
+  const first = props.order.filter(k => present.includes(k))
+  return [...first, ...present.filter(k => !first.includes(k))].map(key => ({ key, value: props.modelValue[key] }))
 })
 const emit = defineEmits(['update:modelValue'])
 const toggleChecklistItem = (key, item, checked) => {
@@ -45,10 +57,25 @@ const removeArrayItem = (key, items, index) => update(key, items.filter((_, item
 
 <template>
   <div class="space-y-5">
-    <div v-for="(value, key) in modelValue" :key="key">
-      <p class="mb-1.5 text-xs font-medium text-slate-600">{{ title(key) }}</p>
+    <div v-for="{ key, value } in orderedEntries" :key="key">
+      <p class="mb-1.5 text-xs font-medium text-slate-600">{{ meta[key]?.label || title(key) }}</p>
+      <p v-if="meta[key]?.hint" class="-mt-1 mb-1.5 text-xs text-slate-500">{{ meta[key].hint }}</p>
+      <div v-if="radios[key]" class="flex flex-wrap gap-2">
+        <label
+          v-for="option in radios[key]"
+          :key="option.value"
+          :class="[
+            'flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors',
+            modelValue[key] === option.value ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-700',
+            disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-slate-300',
+          ]"
+        >
+          <input type="radio" :name="`radio-${key}`" :value="option.value" :checked="modelValue[key] === option.value" :disabled="disabled" class="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500" @change="update(key, option.value)" />
+          {{ option.label }}
+        </label>
+      </div>
       <label
-        v-if="typeof value === 'boolean'"
+        v-else-if="typeof modelValue[key] === 'boolean'"
         :class="[
           'flex items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700 transition-colors',
           disabled ? 'cursor-not-allowed bg-slate-50 text-slate-400' : 'cursor-pointer bg-white hover:border-slate-300',
