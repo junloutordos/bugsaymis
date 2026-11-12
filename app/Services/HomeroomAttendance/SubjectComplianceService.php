@@ -31,6 +31,13 @@ use Illuminate\Support\Facades\DB;
  *
  * Today is "pending", not "missing" — the teacher still has the day.
  *
+ * Covered classes: when the scheduled teacher is on approved travel or leave
+ * that day and a different teacher logged their own attendance for this
+ * section (typically under their own subject, e.g. a Computer Science teacher
+ * holding the English period), the slot counts as logged and the matrix names
+ * the cover in `covered`. Without that the absent teacher stays "missing",
+ * because attendance is matched by subject (ERR-2026-0196).
+ *
  * Shared classes: Science Core and elective classes run under their own
  * synthetic SCI-/ELEC- sections, so each is counted in the homeroom of every
  * student who belongs to it (student_enrollments.section_id), as an extra row.
@@ -70,8 +77,11 @@ class SubjectComplianceService
         $subjects += $shared['rows'];
         $logged = $this->loggedSet($section, $sy, $dates);
         $sharedLogged = $this->sharedLoggedSet($section, $sy, $dates, array_column($shared['rows'], 'record_id'));
+        $away = $this->awayIndex(array_values(array_unique(array_column($subjects, 'teacher_id'))), $dates);
+        $coverLogs = $away === [] ? [] : $this->teacherLogIndex($section, $sy, $dates);
 
         $cells = [];
+        $covered = [];
         $byDate = [];
         $rows = [];
         $teacherSubjectMissing = [];
@@ -101,6 +111,15 @@ class SubjectComplianceService
                 $isLogged = isset($subject['record_id'])
                     ? isset($sharedLogged[$date.'|'.$subject['record_id']])
                     : isset($logged[$date.'|'.$subject['subject_id']]);
+
+                if (! $isLogged && isset($away[$subject['teacher_id'].'|'.$date])) {
+                    $cover = collect($coverLogs[$date] ?? [])->except($subject['teacher_id'])->first();
+                    if ($cover !== null) {
+                        $isLogged = true;
+                        $covered[$key][$date] = $cover;
+                    }
+                }
+
                 $state = $isLogged ? 'logged' : ($date < $today ? 'missing' : 'pending');
 
                 $cells[$key][$date] = $state;
@@ -154,6 +173,7 @@ class SubjectComplianceService
             'dates'          => $dates,
             'subjects'       => $rows,
             'cells'          => $cells,
+            'covered'        => $covered,
             'byDate'         => $byDate,
             'summary'        => $summary,
             // School days where a class met and NO teacher logged anything — the
@@ -166,6 +186,85 @@ class SubjectComplianceService
             'lastReminded'   => $this->lastReminded($section->id),
             'waivers'        => $this->waiverList($section->id, $dates),
         ];
+    }
+
+    /**
+     * Teachers on approved travel or approved leave, by date.
+     *
+     * @param  array<int, int>  $teacherIds
+     * @param  array<int, string>  $dates
+     * @return array<string, true>  "teacherId|Y-m-d" => true
+     */
+    private function awayIndex(array $teacherIds, array $dates): array
+    {
+        if ($teacherIds === [] || $dates === []) {
+            return [];
+        }
+
+        [$from, $to] = [min($dates), max($dates)];
+        $away = [];
+
+        // Travel Order approved by the Campus Director onward (not draft / in-review / returned / cancelled).
+        DB::table('travel_requests')
+            ->whereIn('traveler_id', $teacherIds)
+            ->whereIn('status', ['ocd_approved', 'transport_arranged', 'cash_advance_processing', 'dv_created', 'released', 'completed', 'liquidated'])
+            ->where('start_date', '<=', $to)->where('end_date', '>=', $from)
+            ->get(['traveler_id', 'start_date', 'end_date'])
+            ->each(function ($t) use (&$away, $dates) {
+                foreach ($dates as $d) {
+                    if ($d >= Carbon::parse($t->start_date)->toDateString() && $d <= Carbon::parse($t->end_date)->toDateString()) {
+                        $away[$t->traveler_id.'|'.$d] = true;
+                    }
+                }
+            });
+
+        DB::table('leave_applications')
+            ->whereIn('user_id', $teacherIds)
+            ->where('status', 'approved')
+            ->whereNull('deleted_at')
+            ->where('date_from', '<=', $to)->where('date_to', '>=', $from)
+            ->get(['user_id', 'date_from', 'date_to', 'dates'])
+            ->each(function ($l) use (&$away, $dates) {
+                $listed = $l->dates ? array_map(fn ($d) => Carbon::parse($d)->toDateString(), (array) json_decode($l->dates, true)) : [];
+                foreach ($dates as $d) {
+                    $inRange = $d >= Carbon::parse($l->date_from)->toDateString() && $d <= Carbon::parse($l->date_to)->toDateString();
+                    if ($listed !== [] ? in_array($d, $listed, true) : $inRange) {
+                        $away[$l->user_id.'|'.$d] = true;
+                    }
+                }
+            });
+
+        return $away;
+    }
+
+    /**
+     * Who logged attendance for this section on each date, whatever the subject
+     * (teacher-originated rows only).
+     *
+     * @param  array<int, string>  $dates
+     * @return array<string, array<int, string>>  "Y-m-d" => [teacher_id => name]
+     */
+    private function teacherLogIndex(Section $section, SchoolYear $sy, array $dates): array
+    {
+        $rows = DB::table('class_record_attendance_records as car')
+            ->join('class_record_attendance_dates as cad', 'cad.id', '=', 'car.class_record_attendance_date_id')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'cad.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
+            ->join('users as u', 'u.id', '=', 'cr.teacher_id')
+            ->where('cr.section_id', $section->id)
+            ->where('cr.school_year_id', $sy->id)
+            ->where('car.synced_from_homeroom', false)
+            ->whereBetween('cad.date', [min($dates), max($dates)])
+            ->select('cad.date', 'u.id as teacher_id', 'u.name')
+            ->distinct()
+            ->get();
+
+        $index = [];
+        foreach ($rows as $row) {
+            $index[Carbon::parse($row->date)->toDateString()][(int) $row->teacher_id] = $row->name;
+        }
+
+        return $index;
     }
 
     /** One subject's state on a day, for the Daily page's day panel. */
