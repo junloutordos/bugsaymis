@@ -76,7 +76,7 @@ class SubjectComplianceService
         $shared = $this->sharedClasses($section, $sy, $subjects);
         $subjects += $shared['rows'];
         $logged = $this->loggedSet($section, $sy, $dates);
-        $sharedLogged = $this->sharedLoggedSet($section, $sy, $dates, array_column($shared['rows'], 'record_id'));
+        $sharedLogged = $this->sharedLoggedSet($section, $sy, $dates, array_merge(...array_column($shared['rows'], 'record_ids') ?: [[]]));
         $away = $this->awayIndex(array_values(array_unique(array_column($subjects, 'teacher_id'))), $dates);
         $coverLogs = $away === [] ? [] : $this->teacherLogIndex($section, $sy, $dates);
 
@@ -108,9 +108,17 @@ class SubjectComplianceService
                     continue;
                 }
 
-                $isLogged = isset($subject['record_id'])
-                    ? isset($sharedLogged[$date.'|'.$subject['record_id']])
-                    : isset($logged[$date.'|'.$subject['subject_id']]);
+                if (isset($subject['record_id'])) {
+                    $isLogged = false;
+                    foreach ($subject['record_ids'] ?? [$subject['record_id']] as $recordId) {
+                        if (isset($sharedLogged[$date.'|'.$recordId])) {
+                            $isLogged = true;
+                            break;
+                        }
+                    }
+                } else {
+                    $isLogged = isset($logged[$date.'|'.$subject['subject_id']]);
+                }
 
                 if (! $isLogged && isset($away[$subject['teacher_id'].'|'.$date])) {
                     $cover = collect($coverLogs[$date] ?? [])->except($subject['teacher_id'])->first();
@@ -436,9 +444,9 @@ class SubjectComplianceService
                     ->orWhere('cs.sectionname', 'like', 'SCI-%')
                     ->orWhere('cs.sectionname', 'like', 'ELEC-%');
             })
-            ->groupBy('cr.id', 'cr.section_id', 'cr.subject_id', 'sub.name', 'sub.code', 'sub.subject_type', 'cs.sectionname')
+            ->groupBy('cr.id', 'cr.section_id', 'cr.subject_id', 'sub.name', 'sub.code', 'sub.subject_type', 'cs.sectionname', 'cr.status')
             ->select(
-                'cr.id as record_id', 'cr.section_id', 'cr.subject_id', 'sub.name as subject_name', 'sub.code', 'sub.subject_type',
+                'cr.id as record_id', 'cr.status as record_status', 'cr.section_id', 'cr.subject_id', 'sub.name as subject_name', 'sub.code', 'sub.subject_type',
                 'cs.sectionname', DB::raw('COUNT(DISTINCT crs.student_id) as members'),
             )
             ->get();
@@ -478,7 +486,7 @@ class SubjectComplianceService
             $matching = $schedules->filter(fn ($s) => (int) $s->section_id === (int) $scheduleSection[$r->record_id] && (int) $s->subject_id === (int) $r->subject_id);
 
             if ($matching->isEmpty()) {
-                $unscheduled[] = ['subject_name' => $r->subject_name, 'class_label' => $label, 'members' => (int) $r->members];
+                $unscheduled[$r->subject_id.'_'.$label] ??= ['subject_name' => $r->subject_name, 'class_label' => $label, 'members' => (int) $r->members];
                 continue;
             }
 
@@ -486,7 +494,22 @@ class SubjectComplianceService
                 if (in_array($r->subject_id.'_'.$userId, $ownKeys, true)) {
                     continue;
                 }
-                $key = 'x'.$r->record_id.'_'.$userId;
+                // One row per subject + teacher. A class can have several records
+                // (an archived one left over from a re-created record, a draft, ...);
+                // listing each would double the expected meetings and leave the
+                // half with no attendance reading as "not logged".
+                $key = 'x'.$r->subject_id.'_'.$userId;
+                $isArchived = $r->record_status === 'archived';
+                if (isset($rows[$key])) {
+                    $rows[$key]['record_ids'][] = (int) $r->record_id;
+                    if (! $isArchived && ! empty($rows[$key]['archived_primary'])) {
+                        // Prefer the live record as the row's primary record and member count.
+                        $rows[$key]['record_id'] = (int) $r->record_id;
+                        $rows[$key]['members'] = (int) $r->members;
+                        $rows[$key]['archived_primary'] = false;
+                    }
+                    continue;
+                }
                 $rows[$key] = [
                     'subject_id'   => (int) $r->subject_id,
                     'subject_name' => $r->subject_name,
@@ -498,13 +521,20 @@ class SubjectComplianceService
                     'class_label'  => $label,
                     'members'      => (int) $r->members,
                     'record_id'    => (int) $r->record_id,
+                    'record_ids'   => [(int) $r->record_id],
+                    'archived_primary' => $isArchived,
                 ];
             }
         }
 
+        foreach ($rows as &$row) {
+            unset($row['archived_primary']);
+        }
+        unset($row);
+
         uasort($rows, fn ($a, $b) => strcmp($a['subject_name'], $b['subject_name']));
 
-        return ['rows' => $rows, 'unscheduled' => $unscheduled];
+        return ['rows' => $rows, 'unscheduled' => array_values($unscheduled)];
     }
 
     /**

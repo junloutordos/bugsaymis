@@ -663,6 +663,48 @@ class SubjectComplianceTest extends TestCase
         $this->assertCount(1, array_filter($json['subjects'], fn ($r) => $r['subject_name'] === 'Biology 3'));
     }
 
+    /** A second class record (e.g. an archived leftover) for the same shared class, with the same student active in it. */
+    private function duplicateRecord(Section $synthetic, $subject, User $teacher, $student, string $status): ClassRecordQuarter
+    {
+        $quarter = $this->classRecordQuarter($synthetic, $subject, $teacher);
+        $quarter->classRecord()->update(['status' => $status]);
+        ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'student_id' => $student->id,
+            'family_name' => 'X', 'given_name' => 'Y', 'sequence_number' => 1, 'is_active' => true,
+        ]);
+
+        return $quarter;
+    }
+
+    // ── duplicate class records (ERR-2026-0194 / ERR-2026-0195) ────────────────
+
+    public function test_a_shared_class_with_two_records_is_listed_once_not_doubled(): void
+    {
+        [$quarter, $teacher, $subject, $students] = $this->sharedClass([$this->section]);
+        $this->duplicateRecord($quarter->classRecord->section, $subject, $teacher, $students[$this->section->id], 'archived');
+
+        $json = $this->matrix()->json();
+
+        $this->assertCount(1, array_filter($json['subjects'], fn ($r) => $r['subject_name'] === 'Biology 3'));
+        $this->assertSame([], $json['unscheduledShared']);
+    }
+
+    public function test_attendance_logged_on_either_duplicate_record_counts_as_logged(): void
+    {
+        [$live, $teacher, $subject, $students] = $this->sharedClass([$this->section]);
+        $old = $this->duplicateRecord($live->classRecord->section, $subject, $teacher, $students[$this->section->id], 'archived');
+
+        // Mon 10-06 logged only on the old record, Mon 09-29 only on the live one.
+        $this->log($old, '2025-10-06', $students[$this->section->id]);
+        $this->log($live, '2025-09-29', $students[$this->section->id]);
+
+        $json = $this->matrix()->json();
+        $row = $this->sharedRow($json);
+
+        $this->assertSame('logged', $json['cells'][$row['key']]['2025-10-06']);
+        $this->assertSame('logged', $json['cells'][$row['key']]['2025-09-29']);
+    }
+
     public function test_coordinator_overview_counts_a_shared_class_once_per_teacher(): void
     {
         $other = $this->makeSection();
