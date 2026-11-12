@@ -159,7 +159,7 @@ class RequestAccess
      * @param  \Illuminate\Database\Eloquent\Builder  $query
      * @param  iterable<int>  $divisionIds
      */
-    public static function scopeAwaitingDivisionChief($query, User $user, iterable $divisionIds)
+    public static function scopeAwaitingDivisionChief($query, User $user, iterable $divisionIds, bool $escalateChiefRequests = true)
     {
         $divisionIds = collect($divisionIds)->all();
 
@@ -167,11 +167,20 @@ class RequestAccess
             $q->where('users.id', '<>', $user->id)
               ->where(function ($w) use ($user, $divisionIds) {
                   $w->whereIn('users.division_id', $divisionIds);
-                  if ($user->hasRole(config('rbac.escalation_role', 'OCD'))) {
+                  if ($escalateChiefRequests && $user->hasRole(config('rbac.escalation_role', 'OCD'))) {
                       $w->orWhereIn('users.id', self::chiefRequesterIds());
                   }
               });
         });
+    }
+
+    /**
+     * Request for Services only: a request filed by a division chief skips the
+     * Division Chief stage entirely and goes straight to FAD (no OCD escalation).
+     */
+    public static function skipsDivisionChiefStage(User $requester): bool
+    {
+        return \App\Models\Division::where('division_chief_id', $requester->id)->exists();
     }
 
     /** True when the DC stage of $requester's request has escalated to OCD. */

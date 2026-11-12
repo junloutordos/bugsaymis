@@ -243,6 +243,83 @@ class SubjectComplianceTest extends TestCase
         $this->assertSame('logged', $this->cellState($this->matrix()->json(), '2025-10-06'));
     }
 
+    // ── covering teacher (ERR-2026-0196) ───────────────────────────────────────
+
+    private function approvedTravel(User $traveler, string $from, string $to, string $status = 'ocd_approved'): void
+    {
+        DB::table('travel_requests')->insert([
+            'traveler_id' => $traveler->id, 'created_by' => $traveler->id, 'destination' => 'Manila', 'purpose' => 'Seminar',
+            'start_date' => $from, 'end_date' => $to, 'status' => $status, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    /** A different teacher logs attendance for the same section on a different subject's record. */
+    private function coverLog(string $date): User
+    {
+        $cover = User::factory()->create(['name' => 'Ms. Cover']);
+        $cs = $this->makeSubject('Computer Science');
+        $this->log($this->classRecordQuarter($this->section, $cs, $cover), $date, $this->juan);
+
+        return $cover;
+    }
+
+    public function test_a_slot_is_covered_when_the_teacher_is_on_approved_travel_and_someone_else_logged_the_section(): void
+    {
+        $this->approvedTravel($this->mathTeacher, '2025-10-06', '2025-10-06');
+        $this->coverLog('2025-10-06');
+
+        $json = $this->matrix()->json();
+
+        $this->assertSame('logged', $this->cellState($json, '2025-10-06'));
+        $this->assertSame('Ms. Cover', $json['covered'][$this->math->id.'_'.$this->mathTeacher->id]['2025-10-06']);
+        $this->assertSame(1, $json['summary']['logged']);   // the covered Monday; every other Math day is still missing
+    }
+
+    public function test_approved_leave_also_makes_a_slot_coverable(): void
+    {
+        DB::table('leave_applications')->insert([
+            'control_no' => 'LV-T', 'user_id' => $this->mathTeacher->id, 'leave_type_id' => DB::table('leave_types')->insertGetId(['name' => 'Test', 'code' => 'T']),
+            'date_from' => '2025-10-06', 'date_to' => '2025-10-06', 'days_applied' => 1, 'status' => 'approved',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->coverLog('2025-10-06');
+
+        $this->assertSame('logged', $this->cellState($this->matrix()->json(), '2025-10-06'));
+    }
+
+    public function test_no_travel_means_another_teachers_log_does_not_cover_the_slot(): void
+    {
+        $this->coverLog('2025-10-06');
+
+        $this->assertSame('missing', $this->cellState($this->matrix()->json(), '2025-10-06'));
+    }
+
+    public function test_travel_without_any_cover_log_stays_missing(): void
+    {
+        $this->approvedTravel($this->mathTeacher, '2025-10-06', '2025-10-06');
+
+        $this->assertSame('missing', $this->cellState($this->matrix()->json(), '2025-10-06'));
+    }
+
+    public function test_unapproved_or_cancelled_travel_does_not_count(): void
+    {
+        $this->approvedTravel($this->mathTeacher, '2025-10-06', '2025-10-06', 'submitted');
+        $this->approvedTravel($this->mathTeacher, '2025-10-06', '2025-10-06', 'cancelled');
+        $this->coverLog('2025-10-06');
+
+        $this->assertSame('missing', $this->cellState($this->matrix()->json(), '2025-10-06'));
+    }
+
+    public function test_a_teacher_prefilled_row_from_homeroom_is_not_a_cover(): void
+    {
+        $this->approvedTravel($this->mathTeacher, '2025-10-06', '2025-10-06');
+        $cover = User::factory()->create();
+        $cs = $this->makeSubject('Computer Science');
+        $this->log($this->classRecordQuarter($this->section, $cs, $cover), '2025-10-06', $this->juan, true);
+
+        $this->assertSame('missing', $this->cellState($this->matrix()->json(), '2025-10-06'));
+    }
+
     public function test_days_nobody_logged_are_listed_even_though_they_have_no_grid_column(): void
     {
         $this->log($this->mathQuarter, '2025-10-06', $this->juan);

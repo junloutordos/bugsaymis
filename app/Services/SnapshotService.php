@@ -99,9 +99,11 @@ class SnapshotService
             'step'              => $step,
             'sequence'          => $sequence,
             'action'            => $action,
-            'status'            => in_array($action, ['approved', 'certified', 'forwarded', 'filed', 'prepared', 'reviewed'])
-                                       ? 'approved'
-                                       : 'rejected',
+            'status'            => $action === 'skipped'
+                                       ? 'skipped'
+                                       : (in_array($action, ['approved', 'certified', 'forwarded', 'filed', 'prepared', 'reviewed'])
+                                           ? 'approved'
+                                           : 'rejected'),
             'remarks'           => $remarks,
             'signed_at'         => $signedAt ?? now(),
             ...$userData,
