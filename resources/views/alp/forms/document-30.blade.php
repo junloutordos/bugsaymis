@@ -5,7 +5,7 @@
 @section('content')
 @include('alp.forms._header', [
     'title' => 'CALENDAR OF ACTIVITIES',
-    'periodLine' => 'Semester, S.Y. '.$cycle->schoolYear->name,
+    'periodLine' => ($activities->pluck('semester')->filter()->unique()->count() === 1 ? $activities->pluck('semester')->filter()->first() : '_______').' Semester, S.Y. '.$cycle->schoolYear->name,
 ])
 
 <table class="bordered">

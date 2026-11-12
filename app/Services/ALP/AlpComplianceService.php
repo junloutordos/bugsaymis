@@ -42,6 +42,13 @@ class AlpComplianceService
         'Hazardous substances (cleaning supplies, art materials, etc.)',
     ];
 
+    // DSA-24 / DSA-26 closing statements are written by the ALP (hope for favorable consideration,
+    // appreciation + willingness to clarify) — not in the adviser's voice.
+    public const DEFAULT_APPLICATION_CLOSING = 'We hope for your favorable consideration of this application. For clarification or follow-ups, please reach us through the ALP Adviser. Thank you.';
+    public const DEFAULT_ACCEPTANCE_CLOSING = 'We sincerely appreciate your consideration of this request and remain willing to discuss any matter that needs further clarification. Thank you.';
+    public const LEGACY_APPLICATION_CLOSING = 'Respectfully submitted for recognition and accreditation.';
+    public const LEGACY_ACCEPTANCE_CLOSING = 'I accept the advisership and commit to supervise the program in accordance with PSHS policies and the QMS procedure.';
+
     /** Hard cap (characters, spaces included) per narrative section of the DSA-24 / DSA-26 letters. */
     public const LETTER_SECTION_MAX_CHARS = 400;
 
@@ -71,10 +78,47 @@ class AlpComplianceService
         'risk_plan' => ['nature_and_purpose', 'emergency_procedure', 'mitigations'],
     ];
 
+    /**
+     * Display order of a document's fields. MySQL JSON columns store object keys
+     * sorted by length, so the stored order (e.g. "closing" first) is never the
+     * order of the official form — the editor follows the default-content order.
+     */
+    public function fieldOrder(string $type): array
+    {
+        return array_keys($this->defaultContent($type));
+    }
+
+    /** Official section headings and guidance for the narrative letters (DSA-24 / DSA-26). */
+    public const FIELD_META = [
+        'application' => [
+            'date' => ['label' => 'Date'],
+            'background' => ['label' => 'Introductory paragraph', 'hint' => 'Opening sentence indicating purpose, full name of ALP, nature and objectives, brief background.'],
+            'purpose' => ['label' => 'Intention and purpose of the application', 'hint' => 'Statement requesting recognition/accreditation, why recognition is being sought, benefits (optional).'],
+            'membership_information' => ['label' => 'Membership information', 'hint' => 'Total number of members, sex-disaggregated data, grade level of members, and leadership structure.'],
+            'commitment' => ['label' => 'Commitment statement', 'hint' => "Assurance of cooperation with the accrediting body's rules and regulations."],
+            'closing' => ['label' => 'Closing statement', 'hint' => 'Expression of hope for a favorable consideration; contact details for clarification/follow-ups and a courteous closing sentence.'],
+        ],
+        'adviser_acceptance' => [
+            'date' => ['label' => 'Date'],
+            'introduction' => ['label' => 'Introduction', 'hint' => 'Opening statement, name of ALP, its nature and objective; brief background of its establishment, mandate, or relevance; introduce the purpose of writing the letter.'],
+            'purpose' => ['label' => 'Purpose and objective of writing the letter to the prospected adviser', 'hint' => 'Clearly state the request for official advisership; present the objective of seeking an adviser; emphasize how the adviser may contribute to the direction of the ALP.'],
+            'closing' => ['label' => 'Closing statement', 'hint' => "Express appreciation for the prospected adviser's consideration; mention willingness to discuss the matter for further clarification (if necessary); formal closing line/s."],
+        ],
+    ];
+
+    /** Fields rendered as a fixed set of radio options instead of free text. */
+    public const RADIO_FIELDS = [
+        'risk_plan' => ['risk_level' => [
+            ['value' => 'low', 'label' => 'Low'],
+            ['value' => 'medium', 'label' => 'Medium'],
+            ['value' => 'high', 'label' => 'High (requires additional controls)'],
+        ]],
+    ];
+
     private function defaultContent(string $type): array
     {
         return match ($type) {
-            'application' => ['date' => '', 'background' => '', 'purpose' => '', 'membership_information' => '', 'commitment' => '', 'closing' => 'Respectfully submitted for recognition and accreditation.'],
+            'application' => ['date' => '', 'background' => '', 'purpose' => '', 'membership_information' => '', 'commitment' => '', 'closing' => self::DEFAULT_APPLICATION_CLOSING],
             'constitution' => [
                 'preamble' => '',
                 'a1_name_and_logo' => '', 'a1_purpose_rationale' => '', 'a1_mission' => '', 'a1_objectives' => [],
@@ -85,7 +129,7 @@ class AlpComplianceService
                 'a5_schedule' => '', 'a5_meeting_process' => '', 'a5_absenteeism' => '',
                 'a6_amendments' => 'Amendments require member approval and school review before implementation.',
             ],
-            'adviser_acceptance' => ['date' => '', 'introduction' => '', 'purpose' => '', 'closing' => 'I accept the advisership and commit to supervise the program in accordance with PSHS policies and the QMS procedure.'],
+            'adviser_acceptance' => ['date' => '', 'introduction' => '', 'purpose' => '', 'closing' => self::DEFAULT_ACCEPTANCE_CLOSING],
             'officers', 'officer_certification', 'class_list', 'calendar' => ['generated_from_system_records' => true],
             'parent_consent' => ['statement' => 'The parent or guardian voluntarily allows the scholar to participate in approved meetings, activities, and supervised learning experiences under this ALP.', 'acknowledgement' => 'The parent or guardian acknowledges the nature and objectives of the program and authorizes the school to monitor and communicate concerns relating to participation.'],
             'risk_plan' => [

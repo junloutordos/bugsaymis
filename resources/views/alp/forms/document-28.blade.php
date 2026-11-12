@@ -19,7 +19,7 @@
             <td>{{ $officer->membership->student->sex }}</td>
             <td>{{ $officer->membership->enrollment?->grade_level }} - {{ $officer->membership->enrollment?->section?->sectionname }}</td>
             <td>{{ $officer->position }}</td>
-            <td>{{ data_get($officer->academic_standing_snapshot, 'standing', ucfirst($officer->registrar_status)) }}</td>
+            <td>{{ $officer->remarkLabel() ?? data_get($officer->academic_standing_snapshot, 'standing', ucfirst($officer->registrar_status)) }}</td>
         </tr>
     @endforeach
     </tbody>

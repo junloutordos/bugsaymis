@@ -17,7 +17,7 @@ class AlpActivity extends Model
 
     protected $fillable = [
         'alp_program_cycle_id', 'ams_activity_id', 'title', 'activity_type', 'start_date', 'start_time',
-        'end_date', 'end_time', 'learning_outcomes', 'target_participants', 'venue', 'is_off_campus',
+        'end_date', 'end_time', 'semester', 'learning_outcomes', 'target_participants', 'venue', 'is_off_campus',
         'budget_amount', 'resources_needed', 'status', 'risk_level', 'risk_data', 'consent_required',
         'completion_highlights', 'accomplishments', 'recommendations', 'prepared_by', 'approved_by',
         'approved_at', 'completed_at',

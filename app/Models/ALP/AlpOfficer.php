@@ -10,9 +10,20 @@ class AlpOfficer extends Model
 {
     protected $table = 'alp_officers';
 
-    protected $fillable = ['alp_program_cycle_id', 'alp_membership_id', 'position', 'is_president', 'sort_order', 'registrar_status', 'academic_standing_snapshot', 'certified_by', 'certified_at', 'certification_remarks'];
+    protected $fillable = ['alp_program_cycle_id', 'alp_membership_id', 'position', 'is_president', 'sort_order', 'registrar_status', 'registrar_remark', 'academic_standing_snapshot', 'certified_by', 'certified_at', 'certification_remarks'];
 
     protected $casts = ['academic_standing_snapshot' => 'array', 'certified_at' => 'datetime', 'is_president' => 'boolean'];
+
+    public const REMARKS = [
+        'verified_eligible' => 'Verified—Eligible',
+        'verified_ineligible' => 'Verified—Ineligible',
+        'pending_verification' => 'Pending Verification',
+    ];
+
+    public function remarkLabel(): ?string
+    {
+        return self::REMARKS[$this->registrar_remark] ?? null;
+    }
 
     public function cycle(): BelongsTo
     {
