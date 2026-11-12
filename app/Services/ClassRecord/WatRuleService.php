@@ -244,6 +244,56 @@ class WatRuleService
         return $syntheticIds->push($sectionId)->unique()->values()->all();
     }
 
+    /**
+     * A Science Core / Elective class has no budget of its own: its students sit
+     * in real homerooms, and each homeroom's load already pools every
+     * SCI-/ELEC- class at the grade. So when the section being checked is one of
+     * those synthetic sections, the cap is judged against each homeroom its
+     * enrolled students belong to (homeroom + all grade synthetic classes) and
+     * the worst of them is returned — otherwise a teacher plotting an elective
+     * never sees the homeroom's own assessments that day (ERR: Grade 11 Mars,
+     * 2026-11-17, 4 graded vs the cap of 3). A homeroom, or a synthetic class
+     * with no enrolled students yet, is judged on its own pool as before.
+     *
+     * @return array<int, int> section ids to use as the pool base
+     */
+    private static function budgetBaseSectionIds(int $sectionId, int $schoolYearId): array
+    {
+        $name = (string) Section::where('id', $sectionId)->value('sectionname');
+        if (! str_starts_with($name, 'SCI-') && ! str_starts_with($name, 'ELEC-')) {
+            return [$sectionId];
+        }
+
+        $homerooms = DB::table('class_record_students as crs')
+            ->join('class_record_quarters as crq', 'crq.id', '=', 'crs.class_record_quarter_id')
+            ->join('class_records as cr', 'cr.id', '=', 'crq.class_record_id')
+            ->join('student_enrollments as se', 'se.student_id', '=', 'crs.student_id')
+            ->join('sections as hs', 'hs.id', '=', 'se.section_id')
+            ->where('cr.section_id', $sectionId)
+            ->where('cr.school_year_id', $schoolYearId)
+            ->where('cr.status', '<>', 'archived')
+            ->where('crs.is_active', true)
+            ->where('se.school_year_id', $schoolYearId)
+            ->where('se.status', 'enrolled')
+            ->where('hs.sectionname', 'not like', 'SCI-%')
+            ->where('hs.sectionname', 'not like', 'ELEC-%')
+            ->distinct()
+            ->pluck('se.section_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return $homerooms === [] ? [$sectionId] : $homerooms;
+    }
+
+    /** @param array<int, array{graded:int, major:int}> $results */
+    private static function worstOf(array $results): array
+    {
+        return [
+            'graded' => max(array_column($results, 'graded')),
+            'major'  => max(array_column($results, 'major')),
+        ];
+    }
+
     public static function gradeCountsOnDate(
         int $sectionId,
         int $grade,
@@ -252,16 +302,19 @@ class WatRuleService
         array $excludeIds = [],
         array $candidateOccurrences = []
     ): array {
-        $sectionIds = self::poolSectionIds($sectionId, $grade);
+        $results = [];
+        foreach (self::budgetBaseSectionIds($sectionId, $schoolYearId) as $baseId) {
+            $results[] = self::counts(
+                self::assessmentOccurrencesQuery($schoolYearId)
+                    ->whereIn('cr.section_id', self::poolSectionIds($baseId, $grade))
+                    ->whereRaw(self::OCCURRENCE_DATE_SQL.' = ?', [$date]),
+                $schoolYearId,
+                $excludeIds,
+                $candidateOccurrences
+            );
+        }
 
-        return self::counts(
-            self::assessmentOccurrencesQuery($schoolYearId)
-                ->whereIn('cr.section_id', $sectionIds)
-                ->whereRaw(self::OCCURRENCE_DATE_SQL.' = ?', [$date]),
-            $schoolYearId,
-            $excludeIds,
-            $candidateOccurrences
-        );
+        return self::worstOf($results);
     }
 
     public static function gradeCountsInWeek(
@@ -272,20 +325,24 @@ class WatRuleService
         array $excludeIds = [],
         array $candidateOccurrences = []
     ): array {
-        $sectionIds = self::poolSectionIds($sectionId, $grade);
         $monday = Carbon::parse($weekStart)->startOfWeek(Carbon::MONDAY);
 
-        return self::counts(
-            self::assessmentOccurrencesQuery($schoolYearId)
-                ->whereIn('cr.section_id', $sectionIds)
-                ->whereRaw(
-                    self::OCCURRENCE_DATE_SQL.' BETWEEN ? AND ?',
-                    [$monday->toDateString(), $monday->copy()->addDays(6)->toDateString()]
-                ),
-            $schoolYearId,
-            $excludeIds,
-            $candidateOccurrences
-        );
+        $results = [];
+        foreach (self::budgetBaseSectionIds($sectionId, $schoolYearId) as $baseId) {
+            $results[] = self::counts(
+                self::assessmentOccurrencesQuery($schoolYearId)
+                    ->whereIn('cr.section_id', self::poolSectionIds($baseId, $grade))
+                    ->whereRaw(
+                        self::OCCURRENCE_DATE_SQL.' BETWEEN ? AND ?',
+                        [$monday->toDateString(), $monday->copy()->addDays(6)->toDateString()]
+                    ),
+                $schoolYearId,
+                $excludeIds,
+                $candidateOccurrences
+            );
+        }
+
+        return self::worstOf($results);
     }
 
     /**

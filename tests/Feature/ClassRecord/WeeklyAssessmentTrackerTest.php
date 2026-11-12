@@ -5,6 +5,7 @@ namespace Tests\Feature\ClassRecord;
 use App\Models\ClassRecord\ClassRecord;
 use App\Models\ClassRecord\ClassRecordAssessment;
 use App\Models\ClassRecord\ClassRecordQuarter;
+use App\Models\ClassRecord\ClassRecordStudent;
 use App\Models\ClassRecord\GradingCategory;
 use App\Models\ClassRecord\GradingOption;
 use App\Models\FacultyLoading\AcademicTerm;
@@ -18,6 +19,8 @@ use App\Models\FacultyLoading\SchoolYear;
 use App\Models\FacultyLoading\Section;
 use App\Models\FacultyLoading\Subject;
 use App\Models\Permission;
+use App\Models\Registrar\StudentEnrollment;
+use Illuminate\Support\Facades\DB;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ClassRecord\WatRuleService;
@@ -1180,5 +1183,85 @@ class WeeklyAssessmentTrackerTest extends TestCase
                 ->has('summary.0.teacher_breakdown')
                 ->has('summary.0.teacher_breakdown.teachers')
                 ->where('summary.0.teacher_breakdown.teachers.0.status', 'plotted'));
+    }
+
+    // ── Elective/Science Core plots are judged against the homerooms of their students ──
+
+    private function enrollInElective(ClassRecord $electiveRecord, Section $homeroom): void
+    {
+        $studentId = DB::table('students')->insertGetId([
+            'lastname' => 'Cruz', 'firstname' => 'Ana '.uniqid(), 'middlename' => '', 'sex' => 'F', 'batch' => '2026',
+        ]);
+        StudentEnrollment::create([
+            'student_id' => $studentId, 'section_id' => $homeroom->id, 'school_year_id' => $this->sy->id,
+            'status' => 'enrolled', 'grade_level' => 11, 'enrollment_date' => '2025-08-01',
+        ]);
+        $quarter = ClassRecordQuarter::firstOrCreate(
+            ['class_record_id' => $electiveRecord->id, 'quarter' => 1], ['grading_option_id' => $this->option->id],
+        );
+        ClassRecordStudent::create([
+            'class_record_quarter_id' => $quarter->id, 'student_id' => $studentId,
+            'family_name' => 'Cruz', 'given_name' => 'Ana', 'sequence_number' => 1, 'is_active' => true,
+        ]);
+    }
+
+    private function plotElective(ClassRecord $record, string $date): TestResponse
+    {
+        return $this->actingAs($this->admin())
+            ->postJson(route('class-records.assessments.upsert', ['classRecord' => $record->id, 'q' => 1]), [
+                'assessments' => [[
+                    'grading_category_id' => $this->category->id, 'assessment_number' => 1, 'title' => 'Elective quiz',
+                    'is_graded' => true, 'activity_date' => $date, 'max_score' => 20,
+                ]],
+            ]);
+    }
+
+    public function test_plotting_an_elective_is_blocked_when_a_students_homeroom_already_has_the_daily_cap(): void
+    {
+        $teacher = User::factory()->create();
+        $homeroom = $this->makeSection(['levelid' => 11, 'sectionname' => 'Mars']);
+        $elective = $this->makeSection(['levelid' => 11, 'sectionname' => 'ELEC-CHEM3-G11']);
+        $homeroomRecord = $this->makeClassRecord($homeroom, $this->makeSubject(['grade_level' => 11]), $teacher);
+        foreach ([1, 2, 3] as $n) {
+            $this->makeAssessmentInRecord($homeroomRecord, $n, '2025-09-01');
+        }
+        $electiveRecord = $this->makeClassRecord($elective, $this->makeSubject(['grade_level' => 11, 'subject_type' => 'elective']), $teacher);
+        $this->enrollInElective($electiveRecord, $homeroom);
+
+        $response = $this->plotElective($electiveRecord, '2025-09-01');
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('4 graded assessments', $response->json('message'));
+    }
+
+    public function test_plotting_an_elective_is_allowed_while_the_homeroom_has_room(): void
+    {
+        $teacher = User::factory()->create();
+        $homeroom = $this->makeSection(['levelid' => 11, 'sectionname' => 'Mars']);
+        $elective = $this->makeSection(['levelid' => 11, 'sectionname' => 'ELEC-CHEM3-G11']);
+        $homeroomRecord = $this->makeClassRecord($homeroom, $this->makeSubject(['grade_level' => 11]), $teacher);
+        foreach ([1, 2] as $n) {
+            $this->makeAssessmentInRecord($homeroomRecord, $n, '2025-09-01');
+        }
+        $electiveRecord = $this->makeClassRecord($elective, $this->makeSubject(['grade_level' => 11, 'subject_type' => 'elective']), $teacher);
+        $this->enrollInElective($electiveRecord, $homeroom);
+
+        $this->plotElective($electiveRecord, '2025-09-01')->assertSuccessful();
+    }
+
+    public function test_a_full_homeroom_does_not_block_an_elective_whose_students_belong_elsewhere(): void
+    {
+        $teacher = User::factory()->create();
+        $full = $this->makeSection(['levelid' => 11, 'sectionname' => 'Mars']);
+        $other = $this->makeSection(['levelid' => 11, 'sectionname' => 'Venus']);
+        $elective = $this->makeSection(['levelid' => 11, 'sectionname' => 'ELEC-CHEM3-G11']);
+        $fullRecord = $this->makeClassRecord($full, $this->makeSubject(['grade_level' => 11]), $teacher);
+        foreach ([1, 2, 3] as $n) {
+            $this->makeAssessmentInRecord($fullRecord, $n, '2025-09-01');
+        }
+        $electiveRecord = $this->makeClassRecord($elective, $this->makeSubject(['grade_level' => 11, 'subject_type' => 'elective']), $teacher);
+        $this->enrollInElective($electiveRecord, $other);
+
+        $this->plotElective($electiveRecord, '2025-09-01')->assertSuccessful();
     }
 }
