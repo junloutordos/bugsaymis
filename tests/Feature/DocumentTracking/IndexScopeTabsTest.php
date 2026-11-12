@@ -139,10 +139,10 @@ class IndexScopeTabsTest extends TestCase
                 ->where('documents.total', 2)  // the one with OCD, plus the one OCD sent on to Records
                 ->where('counts.mine', 1));
 
-        $this->actingAs($records)->get(route('document-tracking.index'))
+        $this->actingAs($records)->get(route('document-tracking.index', ['sort' => 'oldest']))
             ->assertInertia(fn (Assert $p) => $p
                 ->where('documents.total', 3)
-                ->where('documents.data.0.id', $withOcd->id)                 // oldest received first
+                ->where('documents.data.0.id', $withOcd->id)                 // oldest received first when asked
                 ->where('documents.data.0.stage', 'ocd')
                 ->where('documents.data.0.age_days', 5)
                 ->where('stageCounts', ['ocd' => 1, 'dispatch' => 1, 'recipient' => 1]));
@@ -150,6 +150,39 @@ class IndexScopeTabsTest extends TestCase
         $this->actingAs($records)->get(route('document-tracking.index', ['stage' => 'recipient']))
             ->assertInertia(fn (Assert $p) => $p->where('documents.total', 1)
                 ->where('documents.data.0.recipients_total', 2)->where('documents.data.0.recipients_done', 1));
+    }
+
+    public function test_lists_are_newest_first_by_default_and_the_toggle_flips_them(): void
+    {
+        $records = $this->userWithRole('Records');
+        $old   = $this->doc($records, ['origin_type' => 'external', 'date_received' => '2026-01-10']);
+        $mid   = $this->doc($records, ['origin_type' => 'external', 'date_received' => '2026-02-10']);
+        $new   = $this->doc($records, ['origin_type' => 'external', 'date_received' => '2026-03-10']);
+
+        $ids = fn (array $q) => collect($this->actingAs($records)->get(route('document-tracking.index', $q))
+            ->viewData('page')['props']['documents']['data'])->pluck('id')->all();
+
+        $this->assertSame([$new->id, $mid->id, $old->id], $ids([]));
+        $this->assertSame([$new->id, $mid->id, $old->id], $ids(['tab' => 'open', 'sort' => 'garbage']));
+        $this->assertSame([$old->id, $mid->id, $new->id], $ids(['sort' => 'oldest']));
+
+        $this->actingAs($records)->get(route('document-tracking.index'))
+            ->assertInertia(fn (Assert $p) => $p->where('filters.sort', 'newest'));
+        $this->actingAs($records)->get(route('document-tracking.index', ['sort' => 'oldest']))
+            ->assertInertia(fn (Assert $p) => $p->where('filters.sort', 'oldest'));
+    }
+
+    public function test_internal_lists_sort_by_creation_newest_first_and_toggle(): void
+    {
+        $records = $this->userWithRole('Records');
+        $first  = $this->doc($records, ['created_at' => now()->subDays(3)]);
+        $second = $this->doc($records, ['created_at' => now()->subDay()]);
+
+        $ids = fn (array $q) => collect($this->actingAs($records)->get(route('document-tracking.index', ['scope' => 'internal'] + $q))
+            ->viewData('page')['props']['documents']['data'])->pluck('id')->all();
+
+        $this->assertSame([$second->id, $first->id], $ids([]));
+        $this->assertSame([$first->id, $second->id], $ids(['sort' => 'oldest']));
     }
 
     public function test_received_date_range_applies_to_external_only(): void

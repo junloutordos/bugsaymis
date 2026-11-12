@@ -412,6 +412,46 @@ class ExternalRoutingSlipFlowTest extends TestCase
         $this->assertSame('FOR ACTION - Request for endorsement', $slips->dispatchSubject($doc));
     }
 
+    public function test_dispatch_tells_the_receivers_unit_head_and_shows_the_dispatcher_a_summary(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $head    = $this->userWithRole('Faculty');
+        $office  = Office::create(['name' => 'Library Unit', 'email' => 'lib@pshs.test', 'unit_head' => $head->id]);
+        $a       = $this->userWithRole('Faculty');
+        User::whereKey($a->id)->update(['office_id' => $office->id]);
+        $doc     = $this->atDispatch($records, $ocd);
+
+        $response = $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_ids' => [$a->id],
+        ], $this->slipFields()));
+
+        $response->assertSessionHas('success', fn ($m) => str_contains($m, 'Dispatched to 1 recipient') && str_contains($m, 'emails queued'));
+        $this->assertSame(1, $head->notifications()->count());
+        $this->assertStringContainsString($a->name, json_encode($head->notifications()->first()->data));
+        // the dispatcher and the receiver are not "unit heads" to be told
+        $this->assertSame(0, $records->notifications()->where('data', 'like', '%dispatched to your unit%')->count());
+    }
+
+    public function test_dispatch_does_not_tell_a_unit_head_who_is_themselves_a_recipient(): void
+    {
+        Mail::fake();
+        $records = $this->userWithRole('Records');
+        $ocd     = $this->userWithRole('OCD');
+        $head    = $this->userWithRole('Faculty');
+        $office  = Office::create(['name' => 'Library Unit', 'email' => 'lib@pshs.test', 'unit_head' => $head->id]);
+        User::whereKey($head->id)->update(['office_id' => $office->id]);
+        $doc     = $this->atDispatch($records, $ocd);
+
+        $this->actingAs($records)->post(route('document-tracking.review', $this->dispatchRouting($doc)->id), array_merge([
+            'decision' => 'forward', 'forward_to_ids' => [$head->id],
+        ], $this->slipFields()));
+
+        // the head already got the routed notification; no second "your unit" FYI
+        $this->assertSame(0, $head->notifications()->where('data', 'like', '%dispatched to your unit%')->count());
+    }
+
     public function test_dispatch_form_saves_the_annotations_and_emails_employees_with_the_slip_subject(): void
     {
         Mail::fake();
@@ -428,7 +468,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
         $this->assertSame(['Comment', 'Review'], $slip->actions);   // stored in the slip's own order
         $this->assertSame($records->id, $slip->encoded_by);
 
-        Mail::assertQueued(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) use ($a) {
+        Mail::assertSent(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) use ($a) {
             $m->build();
             return $m->hasTo($a->email) && $m->subject === 'FOR COMMENT, REVIEW - Request for endorsement';
         });
@@ -457,7 +497,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
         $this->assertSame('library@pshs.test', $log->email);
         $this->assertSame($records->id, $log->sent_by);
 
-        Mail::assertQueued(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) {
+        Mail::assertSent(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) {
             $m->build();
             return $m->hasTo('library@pshs.test')
                 && $m->subject === 'FOR ACTION - Request for endorsement'
@@ -484,7 +524,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
             'decision' => 'forward', 'forward_to_office_ids' => [$library->id],
         ], $this->slipFields()))->assertSessionHasNoErrors();
 
-        Mail::assertQueued(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) {
+        Mail::assertSent(DocumentDispatchedMail::class, function (DocumentDispatchedMail $m) {
             $html = $m->render();
             return count($m->rawAttachments) === 0 && str_contains($html, 'Confidential document');
         });
@@ -504,7 +544,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
 
         $this->assertSame('In-Transit', $doc->fresh()->overall_status);
         $this->assertSame(0, DocumentOfficeDispatch::count());
-        Mail::assertNotQueued(DocumentDispatchedMail::class);
+        Mail::assertNotSent(DocumentDispatchedMail::class);
     }
 
     public function test_mixed_dispatch_keeps_the_document_open_for_the_employee_and_logs_the_office(): void
@@ -523,7 +563,7 @@ class ExternalRoutingSlipFlowTest extends TestCase
         $this->assertSame('In-Transit', $doc->fresh()->overall_status);
         $this->assertSame(1, $doc->routings()->where('stage', 'recipient')->count());
         $this->assertSame(1, DocumentOfficeDispatch::where('document_id', $doc->id)->count());
-        Mail::assertQueued(DocumentDispatchedMail::class, 2);
+        Mail::assertSent(DocumentDispatchedMail::class, 2);
     }
 
     public function test_records_can_resend_an_office_email_using_the_corrected_address(): void
@@ -541,8 +581,11 @@ class ExternalRoutingSlipFlowTest extends TestCase
         $library->update(['email' => 'new@pshs.test']);
         $this->actingAs($records)->post(route('document-tracking.office-dispatch.resend', [$doc->id, $log->id]))->assertSessionHasNoErrors();
 
-        $this->assertSame(2, DocumentOfficeDispatch::count());
-        Mail::assertQueued(DocumentDispatchedMail::class, fn (DocumentDispatchedMail $m) => $m->hasTo('new@pshs.test'));
+        // A resend reuses the row, so its status/address reflect the latest attempt.
+        $this->assertSame(1, DocumentOfficeDispatch::count());
+        $this->assertSame('new@pshs.test', $log->fresh()->email);
+        $this->assertSame('sent', $log->fresh()->email_status);
+        Mail::assertSent(DocumentDispatchedMail::class, fn (DocumentDispatchedMail $m) => $m->hasTo('new@pshs.test'));
 
         $this->actingAs($this->userWithRole('Faculty'))->post(route('document-tracking.office-dispatch.resend', [$doc->id, $log->id]))->assertForbidden();
     }

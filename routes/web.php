@@ -1018,6 +1018,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::post('/routings/{routing}/forward', [\App\Http\Controllers\DocumentTrackingController::class, 'forward'])->name('forward');
         Route::post('/routings/{routing}/return',  [\App\Http\Controllers\DocumentTrackingController::class, 'returnDoc'])->name('return');
         Route::post('/routings/{routing}/review',  [\App\Http\Controllers\DocumentTrackingController::class, 'review'])->name('review');
+        Route::post('/routings/{routing}/resend-email', [\App\Http\Controllers\DocumentTrackingController::class, 'resendRoutingEmail'])->name('resend-email');
 
         // Document Type management ("types" prefix — before wildcard)
         // Types and their routing steps decide who approves documents — document admins only (the UI already hides them from everyone else).
@@ -1043,6 +1044,7 @@ Route::middleware(['auth', 'pshs.email'])->group(function () {
         Route::get('/{document}/routing-slip',       [\App\Http\Controllers\DocumentTrackingController::class, 'routingSlipPdf'])->name('routing-slip.pdf');
         Route::post('/{document}/routing-slip',      [\App\Http\Controllers\DocumentTrackingController::class, 'recordSlip'])->name('routing-slip.store');
         Route::post('/{document}/routing-slip/annotations', [\App\Http\Controllers\DocumentTrackingController::class, 'encodeSlip'])->name('routing-slip.annotations');
+        Route::post('/{document}/resend-unsent-emails', [\App\Http\Controllers\DocumentTrackingController::class, 'resendUnsentEmails'])->name('resend-unsent-emails');
         Route::post('/{document}/office-dispatches/{dispatch}/resend', [\App\Http\Controllers\DocumentTrackingController::class, 'resendOfficeDispatch'])->name('office-dispatch.resend')->whereNumber('dispatch');
     });
 

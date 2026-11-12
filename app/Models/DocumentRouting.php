@@ -31,6 +31,9 @@ class DocumentRouting extends Model
         'step_kind',
         'step_label',
         'decision',
+        'email_status',
+        'emailed_at',
+        'email_error',
     ];
 
     protected $casts = [
@@ -40,6 +43,7 @@ class DocumentRouting extends Model
         'due_at'          => 'datetime',
         'forwarded_at'    => 'datetime',
         'returned_at'     => 'datetime',
+        'emailed_at'      => 'datetime',
         'is_terminal'     => 'boolean',
     ];
 
