@@ -214,8 +214,17 @@ class MonthlyReportController extends Controller
             'You do not have access to that section.',
         );
 
-        $adviser = $report->submitted_by ? User::find($report->submitted_by) : null;
-        $coordinator = $report->approved_by ? User::find($report->approved_by) : null;
+        // Whoever actually submitted/approved wins; a draft (or not-yet-approved) report falls
+        // back to the section's assigned adviser / grade-wide homeroom coordinator so the
+        // signature lines are never blank (ERR-2026-0193).
+        $scope = app(AdvisoryScheduleScopeService::class);
+        $adviserId = $report->submitted_by
+            ?: $scope->sectionAdviserUserIdsBySection($term->id, [$report->section_id])->get($report->section_id);
+        $coordinatorId = $report->approved_by
+            ?: $scope->coordinatorUserIdsBySection($term->id, [$report->section_id])->get($report->section_id);
+
+        $adviser = $adviserId ? User::find($adviserId) : null;
+        $coordinator = $coordinatorId ? User::find($coordinatorId) : null;
 
         return $this->pdf->render($report, $report->section, $adviser, $coordinator);
     }
