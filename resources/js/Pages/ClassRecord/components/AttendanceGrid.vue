@@ -402,6 +402,16 @@ async function removeDate(dateObj) {
       if (key.endsWith(`_${dateObj.id}`)) pendingChanges.delete(key)
     }
   } catch (err) {
+    const data = err?.response?.data
+    if (err?.response?.status === 422 && data?.reference && data?.code) {
+      // The server refuses on purpose when a student's absence that day was excused through an admission slip.
+      showError({
+        ...data,
+        title: 'This day has resolved attendance',
+        fixes: ['Ask the homeroom adviser or the registrar to reverse the excused absence first.', 'Then remove the date again.'],
+      })
+      return
+    }
     showError(err, { fallback: 'Failed to remove date.' })
   }
 }

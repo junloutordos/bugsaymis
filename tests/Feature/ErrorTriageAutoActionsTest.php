@@ -66,6 +66,39 @@ class ErrorTriageAutoActionsTest extends TestCase
         Mail::assertQueued(ErrorReportStatusMail::class, fn ($m) => $m->event === 'resolved');
     }
 
+    public function test_a_failed_write_in_the_activity_keeps_the_help_request_open_for_a_person(): void
+    {
+        $failed = [['t' => 'click', 'label' => 'Delete'], ['t' => 'request', 'method' => 'DELETE', 'path' => '/api/v1/x', 'status' => 422]];
+
+        $r = $this->rules($this->report(['activity' => $failed]));
+
+        $this->assertSame('open', $r->status);
+        $this->assertNull($r->resolution);
+        Mail::assertNotQueued(ErrorReportStatusMail::class);
+    }
+
+    public function test_a_failed_read_or_a_successful_write_does_not_block_the_auto_answer(): void
+    {
+        $ok = [['t' => 'request', 'method' => 'GET', 'path' => '/p', 'status' => 404], ['t' => 'request', 'method' => 'POST', 'path' => '/q', 'status' => 200]];
+
+        $this->assertSame('resolved', $this->rules($this->report(['activity' => $ok]))->status);
+    }
+
+    public function test_the_mis_notification_opens_the_reports_own_tab_with_it_searched(): void
+    {
+        $r = $this->report();
+        $mis = User::factory()->create();
+        $role = Role::create(['name' => 'MIS '.uniqid()]);
+        $role->permissions()->attach(Permission::firstOrCreate(['name' => 'error-reports.manage'], ['module' => 'Errors', 'description' => 'manage']));
+        $mis->roles()->attach($role);
+
+        app(ErrorReportService::class)->notifyMis($r->fresh());
+
+        $url = (string) ($mis->notifications()->latest()->first()?->data['url'] ?? '');
+        $this->assertStringContainsString('kind=help_request', $url);
+        $this->assertStringContainsString('search='.$r->report_no, $url);
+    }
+
     public function test_user_error_and_permission_classifications_also_auto_resolve(): void
     {
         foreach (['user_error', 'permission'] as $class) {

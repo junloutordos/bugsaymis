@@ -301,6 +301,20 @@ class ErrorReportService
         return true;
     }
 
+    /** True when the recorded activity contains a POST/PUT/PATCH/DELETE that came back 4xx/5xx. */
+    private function activityHasFailedWrite(array $activity): bool
+    {
+        foreach ($activity as $event) {
+            if (($event['t'] ?? null) === 'request'
+                && in_array(strtoupper((string) ($event['method'] ?? '')), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
+                && (int) ($event['status'] ?? 0) >= 400) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** A reply that mentions code, SQL, exceptions or other reports is never sent automatically. */
     private function replyIsSafeToSend(string $reply): bool
     {
@@ -315,6 +329,9 @@ class ErrorReportService
             || ! in_array($triage['classification'] ?? null, ['how_to', 'user_error', 'permission'], true)
             // A real server fault was recorded: a person looks at it, never an automatic answer.
             || $report->occurrence_id || $report->evidence_level === 'server_confirmed'
+            // A save/delete the person attempted was refused: the model never sees the server's reason
+            // (only the status is recorded), so a generic reply would hide a real blocker (ERR-2026-0199).
+            || $this->activityHasFailedWrite($report->activity ?? [])
             || ! $this->replyIsSafeToSend($reply)) {
             return;
         }
@@ -411,7 +428,8 @@ class ErrorReportService
                     'Error Report',
                     $report->report_no,
                     'New report submitted by ' . ($report->reporter?->name ?? 'a user'),
-                    route('error-reports.index'),
+                    // Land on the report's own tab with it found — help requests are not on the default Bugs tab.
+                    route('error-reports.index', ['kind' => $report->kind, 'search' => $report->report_no]),
                 );
             } catch (\Throwable $e) {
                 logger()->error('Failed to send error report notification', ['mis_id' => $mis->id, 'error' => $e->getMessage()]);
