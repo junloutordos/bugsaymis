@@ -207,7 +207,9 @@ class LoadBalancingService
 
         $this->assertTargetFreeForAssignment($targetFacultyId, $assignment);
 
-        DB::transaction(function () use ($assignment, $targetLoad, $targetFacultyId) {
+        $previousOwnerId = (int) $assignment->user_id;
+
+        DB::transaction(function () use ($assignment, $targetLoad, $targetFacultyId, $previousOwnerId) {
             AcademicTerm::whereKey($assignment->academic_term_id)->lockForUpdate()->firstOrFail();
             $sectionIds = ClassSchedule::where('load_assignment_id', $assignment->id)->pluck('section_id');
             $this->scopeLocks->assertSectionsUnlocked((int) $assignment->academic_term_id, $sectionIds);
@@ -220,6 +222,10 @@ class LoadBalancingService
             // Mirror the change on any linked class_schedule rows
             ClassSchedule::where('load_assignment_id', $assignment->id)
                 ->update(['user_id' => $targetFacultyId]);
+
+            // ...and adopt unlinked rows for the same class so none stay behind.
+            $this->unlinkedSchedules($assignment, $previousOwnerId)
+                ->update(['user_id' => $targetFacultyId, 'load_assignment_id' => $assignment->id]);
         });
 
         // Re-sync both faculty load totals
@@ -274,9 +280,15 @@ class LoadBalancingService
             $assignmentA->update(['user_id' => $userB, 'faculty_load_id' => $loadB->id]);
             $assignmentB->update(['user_id' => $userA, 'faculty_load_id' => $loadA->id]);
 
-            // Mirror on class_schedules
+            // Mirror on class_schedules. Unlinked rows are collected by id first
+            // so moving A's can't be re-matched as B's.
+            $unlinkedA = $this->unlinkedSchedules($assignmentA, (int) $userA)->pluck('id');
+            $unlinkedB = $this->unlinkedSchedules($assignmentB, (int) $userB)->pluck('id');
+
             ClassSchedule::where('load_assignment_id', $assignmentA->id)->update(['user_id' => $userB]);
             ClassSchedule::where('load_assignment_id', $assignmentB->id)->update(['user_id' => $userA]);
+            ClassSchedule::whereIn('id', $unlinkedA)->update(['user_id' => $userB, 'load_assignment_id' => $assignmentA->id]);
+            ClassSchedule::whereIn('id', $unlinkedB)->update(['user_id' => $userA, 'load_assignment_id' => $assignmentB->id]);
         });
 
         $this->loadService->syncLoad($loadA->fresh());
@@ -285,6 +297,23 @@ class LoadBalancingService
         return [
             'message' => "Assignments #{$assignmentAId} and #{$assignmentBId} swapped successfully.",
         ];
+    }
+
+    /**
+     * Class schedule rows that belong to $assignment in practice but were never
+     * linked to it (load_assignment_id NULL): same term, subject and section,
+     * still held by the assignment's current teacher. A transfer or swap must
+     * move these too, or the old teacher keeps a class the new one now owns
+     * (ERR-2026-0191).
+     */
+    private function unlinkedSchedules(LoadAssignment $assignment, int $ownerId)
+    {
+        return ClassSchedule::whereNull('load_assignment_id')
+            ->where('entry_type', 'class')
+            ->where('user_id', $ownerId)
+            ->where('academic_term_id', $assignment->academic_term_id)
+            ->where('subject_id', $assignment->subject_id)
+            ->where('section_id', $assignment->section_id);
     }
 
     /**
@@ -297,7 +326,8 @@ class LoadBalancingService
      */
     private function assertTargetFreeForAssignment(int $targetFacultyId, LoadAssignment $assignment): void
     {
-        $rows = ClassSchedule::where('load_assignment_id', $assignment->id)->get();
+        $rows = ClassSchedule::where('load_assignment_id', $assignment->id)->get()
+            ->concat($this->unlinkedSchedules($assignment, (int) $assignment->user_id)->get());
 
         foreach ($rows as $row) {
             $conflicts = $this->conflictService->detectFacultyConflict(
