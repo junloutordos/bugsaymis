@@ -103,6 +103,52 @@ class AdmissionSlipRequestStaleItemsTest extends TestCase
         $this->assertStringContainsString('already covered', $approved->decision_note);
     }
 
+    /** ERR-2026-0202: with every date already covered the modal sends `decisions: []`; the form refused it as "excused status is required". */
+    public function test_modal_submit_with_no_open_dates_closes_the_request_over_http(): void
+    {
+        $s = $this->student();
+        $a = $this->makeHomeroomRecord($s, '2026-08-11', 'absent');
+        $req = $this->svc()->submit($s->id, ['homeroom:'.$a->id], 'Fever', null, null);
+        $this->coverElsewhere($a);
+
+        $this->actingAs($this->makeRegistrar())
+            ->postJson(route('homeroom-attendance.admission-slip-requests.approve', $req), [
+                'decisions' => [], 'attachment_type' => null, 'offense_count' => null, 'note' => null, 'sign_now' => false, 'pin' => null,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $this->assertSame('approved', $req->fresh()->status);
+        $this->assertStringContainsString('already covered', $req->fresh()->decision_note);
+    }
+
+    public function test_empty_decisions_never_approves_a_date_that_is_still_open(): void
+    {
+        $s = $this->student();
+        $a = $this->makeHomeroomRecord($s, '2026-08-11', 'absent');
+        $req = $this->svc()->submit($s->id, ['homeroom:'.$a->id], 'Fever', null, null);
+
+        $this->actingAs($this->makeRegistrar())
+            ->postJson(route('homeroom-attendance.admission-slip-requests.approve', $req), ['decisions' => []])
+            ->assertSessionMissing('success');
+
+        $this->assertSame('pending', $req->fresh()->status);
+        $this->assertSame(0, AdmissionSlip::count());
+    }
+
+    public function test_a_request_with_no_decisions_and_no_excused_status_is_still_refused(): void
+    {
+        $s = $this->student();
+        $a = $this->makeHomeroomRecord($s, '2026-08-11', 'absent');
+        $req = $this->svc()->submit($s->id, ['homeroom:'.$a->id], 'Fever', null, null);
+
+        $this->actingAs($this->makeRegistrar())
+            ->postJson(route('homeroom-attendance.admission-slip-requests.approve', $req), [])
+            ->assertStatus(422);
+
+        $this->assertSame('pending', $req->fresh()->status);
+    }
+
     public function test_a_subject_absence_that_became_a_suspected_cut_class_still_approves_request_23(): void
     {
         $s = $this->student();
