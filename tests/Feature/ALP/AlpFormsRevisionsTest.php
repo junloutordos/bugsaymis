@@ -67,6 +67,30 @@ class AlpFormsRevisionsTest extends TestCase
         ]);
     }
 
+    /**
+     * ERR-2026-0190: officers certified before the Registrar remark existed have a null remark and a
+     * "No processed academic standing record" snapshot; DSA-28 printed that note instead of the decision.
+     */
+    public function test_dsa_28_prints_the_registrars_decision_for_officers_saved_before_remarks_existed(): void
+    {
+        $cycle = $this->makeCycle();
+        $snapshot = ['standing' => 'No processed academic standing record'];
+        $this->addOfficer($cycle, 'Certified', 'Treasurer', 1)->update(['registrar_status' => 'certified', 'academic_standing_snapshot' => $snapshot]);
+        $this->addOfficer($cycle, 'Returned', 'Auditor', 2)->update(['registrar_status' => 'returned', 'academic_standing_snapshot' => $snapshot]);
+        $this->addOfficer($cycle, 'Waiting', 'Secretary', 3);
+
+        $cycle = $cycle->fresh()->load(['program', 'schoolYear', 'officers.membership.student', 'officers.membership.enrollment.section']);
+        $html = view('alp.forms.document-28', [
+            'cycle' => $cycle, 'signatories' => [], 'signatureImages' => [], 'signatureDates' => [], 'sigFooter' => null,
+            'formCode' => 'PSHS-00-F-DSA-28', 'document' => $cycle->documents()->where('document_type', 'officer_certification')->first(),
+        ])->render();
+
+        $this->assertStringContainsString('Verified—Eligible', $html);
+        $this->assertStringContainsString('Verified—Ineligible', $html);
+        $this->assertStringContainsString('Pending Verification', $html);
+        $this->assertStringNotContainsString('No processed academic standing record', $html);
+    }
+
     private function signatories(AlpProgramCycle $cycle): array
     {
         return app(AlpPdfService::class)->resolveSignatories($cycle->fresh());

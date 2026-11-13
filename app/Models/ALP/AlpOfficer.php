@@ -20,9 +20,18 @@ class AlpOfficer extends Model
         'pending_verification' => 'Pending Verification',
     ];
 
+    /** Officers saved before remarks existed have no remark; their status carries the same decision. */
+    private const STATUS_REMARK = [
+        'certified' => 'verified_eligible',
+        'returned' => 'verified_ineligible',
+        'pending' => 'pending_verification',
+    ];
+
     public function remarkLabel(): ?string
     {
-        return self::REMARKS[$this->registrar_remark] ?? null;
+        $remark = $this->registrar_remark ?: (self::STATUS_REMARK[$this->registrar_status] ?? null);
+
+        return self::REMARKS[$remark] ?? null;
     }
 
     public function cycle(): BelongsTo
