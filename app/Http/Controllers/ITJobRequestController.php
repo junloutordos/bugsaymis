@@ -13,6 +13,7 @@ use App\Mail\DivisionChiefITJRApprovalMail;
 use App\Mail\OCDITJRApprovalMail;
 use App\Mail\ITJRStatusMail;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,9 @@ use App\Services\ITJobRequestPdfService;
 
 class ITJobRequestController extends Controller
 {
+    /** Filed through the Software Requests module, not as an ITJR. */
+    public const SOFTWARE_REQUEST_CATEGORIES = ['Software Development', 'Software Modification'];
+
     public function __construct(
         private SnapshotService $snapshots,
         private ITJobRequestPdfService $pdfService,
@@ -158,7 +162,7 @@ public function index(Request $request)
         $isPosting     = in_array($request->input('category'), ['Posting to Website', 'Posting to Social Media']);
 
         $validated = $request->validate([
-            'category'     => 'required|string',
+            'category'     => ['required', 'string', Rule::notIn(self::SOFTWARE_REQUEST_CATEGORIES)],
             'event_date'   => $isTechEvent
                 ? 'required|date|after_or_equal:' . now()->addDays(2)->toDateString()
                 : 'nullable|date',
@@ -167,6 +171,7 @@ public function index(Request $request)
             'description'  => 'required|string',
             'priority'     => 'nullable|in:urgent,high,normal,low',
         ], [
+            'category.not_in'           => 'Software development and modification are filed as a Software Request (Software Requests menu), not as an IT Job Request.',
             'event_date.required'       => 'The date of the event is required for Technical Assistance requests.',
             'event_date.after_or_equal' => 'Filing a Technical Assistance request less than 2 days before the event is not allowed.',
             'posting_type.required'     => 'Please specify whether this posting is Financial or General.',

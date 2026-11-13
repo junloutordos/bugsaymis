@@ -14,8 +14,11 @@ import { URGENCY_META } from '@/Components/SoftwareRequests/meta'
 
 const props = defineProps({ modules: Array })
 
+const prefill = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()
+const prefillType = ['new_module', 'enhancement', 'modification'].includes(prefill.get('type')) ? prefill.get('type') : ''
+
 const form = reactive({
-  type: '', title: '', description: '', module_key: '', justification: '', urgency: 'normal', affected_roles: '',
+  type: prefillType, title: (prefill.get('title') ?? '').slice(0, 200), description: (prefill.get('description') ?? '').slice(0, 8000), module_key: '', justification: '', urgency: 'normal', affected_roles: '',
 })
 const files = ref([])
 const errors = ref({})
