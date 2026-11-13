@@ -195,6 +195,20 @@ function runExport() {
 // ── Priority helpers — colours from centralised composable ───────────────────
 const PRIORITY_LABELS = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' }
 
+const SOFTWARE_REQUEST_CATEGORIES = {
+  'Software Development': 'new_module',
+  'Software Modification': 'modification',
+}
+const softwareRequestType = computed(() => SOFTWARE_REQUEST_CATEGORIES[form.category] ?? null)
+
+function goToSoftwareRequest() {
+  router.visit(route('software-requests.create', {
+    type: softwareRequestType.value,
+    title: form.title || undefined,
+    description: form.description || undefined,
+  }))
+}
+
 const POSTING_CATEGORIES = ['Posting to Website', 'Posting to Social Media']
 const isPostingCategory = computed(() => POSTING_CATEGORIES.includes(form.category))
 
@@ -645,6 +659,18 @@ function handleSigCancel() {
                     </select>
                 </div>
 
+                <!-- Software categories are handled by the Software Requests module -->
+                <div v-if="softwareRequestType" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3" role="alert">
+                  <p class="text-sm font-medium text-amber-900">This is filed as a Software Request</p>
+                  <p class="mt-1 text-xs text-amber-800">
+                    Software changes go through Software Requests, where you can attach a flowchart and follow the decision until it is released. What you typed will be carried over.
+                  </p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" @click="goToSoftwareRequest" class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">Go to Software Request</button>
+                    <button type="button" @click="form.category = ''" class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Choose another category</button>
+                  </div>
+                </div>
+
                 <!-- Date of Event — only for Technical Assistance on Events -->
                 <div v-if="form.category === 'Technical Assistance on Events'">
                   <label class="app-label">
@@ -734,7 +760,7 @@ function handleSigCancel() {
 
               <div class="flex justify-end gap-2 pt-4">
                 <button type="button" @click="closeModal" class="inline-flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm">Cancel</button>
-                <button type="submit" :disabled="form.processing" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-60 disabled:cursor-not-allowed min-w-[80px]">
+                <button type="submit" :disabled="form.processing || (modalMode === 'create' && !!softwareRequestType)" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-60 disabled:cursor-not-allowed min-w-[80px]">
                   Save
                 </button>
               </div>
