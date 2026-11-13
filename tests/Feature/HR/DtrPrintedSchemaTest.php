@@ -3,6 +3,7 @@
 namespace Tests\Feature\HR;
 
 use App\Models\DocumentType;
+use App\Services\HR\DtrDocumentTypes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -18,8 +19,10 @@ class DtrPrintedSchemaTest extends TestCase
         }
     }
 
-    public function test_dtr_document_types_are_seeded_with_the_agreed_chains(): void
+    public function test_dtr_document_types_are_created_with_the_agreed_chains(): void
     {
+        app(DtrDocumentTypes::class)->ensure();
+
         $t = DocumentType::where('code', 'DTR-T')->with('routingSteps')->firstOrFail();
         $nt = DocumentType::where('code', 'DTR-NT')->with('routingSteps')->firstOrFail();
 
@@ -40,12 +43,25 @@ class DtrPrintedSchemaTest extends TestCase
         );
     }
 
-    public function test_reseeding_is_idempotent(): void
+    public function test_ensure_is_idempotent_and_keeps_admin_edited_steps(): void
     {
-        $migration = require base_path('database/migrations/2026_11_13_150100_seed_dtr_document_types.php');
-        $migration->up();
+        $svc = app(DtrDocumentTypes::class);
+        $svc->ensure();
+        DocumentType::where('code', 'DTR-NT')->first()->routingSteps()->first()->update(['lead_time_hours' => 12]);
+        $svc->ensure();
 
         $this->assertSame(1, DocumentType::where('code', 'DTR-T')->count());
         $this->assertSame(3, DocumentType::where('code', 'DTR-T')->first()->routingSteps()->count());
+        $this->assertSame(12, (int) DocumentType::where('code', 'DTR-NT')->first()->routingSteps()->first()->lead_time_hours);
+    }
+
+    public function test_type_for_picks_teaching_by_category(): void
+    {
+        $svc = app(DtrDocumentTypes::class);
+
+        $this->assertSame('DTR-T', $svc->typeFor('COS Teaching')->code);
+        $this->assertSame('DTR-T', $svc->typeFor('Plantilla Teaching')->code);
+        $this->assertSame('DTR-NT', $svc->typeFor('COS Non Teaching')->code);
+        $this->assertSame('DTR-NT', $svc->typeFor('Plantilla Non-Teaching')->code);
     }
 }

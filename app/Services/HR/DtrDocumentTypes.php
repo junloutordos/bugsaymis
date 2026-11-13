@@ -1,14 +1,21 @@
 <?php
 
+namespace App\Services\HR;
+
 use App\Models\DocumentType;
 use App\Models\DocumentTypeRoutingStep;
-use Illuminate\Database\Migrations\Migration;
 
-/** The two Document Tracking types a printed DTR is filed under. Idempotent; steps are only written for a type that has none. */
-return new class extends Migration
+/**
+ * The two Document Tracking types a printed DTR is filed under. Idempotent: a type is created if missing and its
+ * steps are written only while it has none, so an administrator's later edits to the steps are never overwritten.
+ */
+class DtrDocumentTypes
 {
-    private const TYPES = [
-        'DTR-T' => [
+    public const TEACHING = 'DTR-T';
+    public const NON_TEACHING = 'DTR-NT';
+
+    private const DEFS = [
+        self::TEACHING => [
             'name'  => 'DTR – Teaching',
             'steps' => [
                 ['filer_academic_unit_head', null, 'Endorse', 'Endorse the DTR'],
@@ -16,7 +23,7 @@ return new class extends Migration
                 ['role', 'HR', 'Receive for payroll processing', 'Receive the DTR for payroll processing'],
             ],
         ],
-        'DTR-NT' => [
+        self::NON_TEACHING => [
             'name'  => 'DTR – Non-Teaching',
             'steps' => [
                 ['filer_division_chief_or_ocd', null, 'Approve', 'Approve the DTR'],
@@ -25,10 +32,10 @@ return new class extends Migration
         ],
     ];
 
-    public function up(): void
+    public function ensure(): void
     {
-        foreach (self::TYPES as $code => $def) {
-            $type = DocumentType::updateOrCreate(['code' => $code], [
+        foreach (self::DEFS as $code => $def) {
+            $type = DocumentType::firstOrCreate(['code' => $code], [
                 'name' => $def['name'], 'description' => 'Printed, signed DTR routed for approval and payroll processing.',
                 'lead_time_hours' => 48, 'is_active' => true, 'routing_type' => 'sequential', 'applicable_to' => 'internal', 'requires_calendar' => false,
             ]);
@@ -45,14 +52,12 @@ return new class extends Migration
         }
     }
 
-    public function down(): void
+    /** The type a given employee category files under, created on demand. */
+    public function typeFor(?string $empCategory): DocumentType
     {
-        $types = DocumentType::whereIn('code', array_keys(self::TYPES))->get();
-        foreach ($types as $type) {
-            if (! $type->documents()->exists()) {
-                $type->routingSteps()->delete();
-                $type->delete();
-            }
-        }
+        $this->ensure();
+        $code = in_array($empCategory, DtrSubmissionService::TEACHING, true) ? self::TEACHING : self::NON_TEACHING;
+
+        return DocumentType::where('code', $code)->with('routingSteps')->firstOrFail();
     }
-};
+}

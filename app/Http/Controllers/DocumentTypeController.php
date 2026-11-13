@@ -107,7 +107,7 @@ class DocumentTypeController extends Controller
             'action_required'  => 'required|string|max:500',
             'lead_time_hours'  => 'required|integer|min:1|max:720',
             'is_required'      => 'boolean',
-            'receiver_mode'    => 'nullable|in:user,role,filer_division_chief',
+            'receiver_mode'    => 'nullable|in:user,role,filer_division_chief,filer_division_chief_or_ocd,filer_academic_unit_head',
             'role_name'        => ['nullable', 'required_if:receiver_mode,role', 'exists:roles,name'],
             'step_kind'        => 'nullable|in:action,approval',
             'decision_label'   => 'nullable|string|max:60',
