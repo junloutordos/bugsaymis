@@ -13,6 +13,8 @@ class DtrDocumentTypes
 {
     public const TEACHING = 'DTR-T';
     public const NON_TEACHING = 'DTR-NT';
+    /** Filed only from My DTR, never from the general "new document" form. */
+    public const CODES = [self::TEACHING, self::NON_TEACHING];
 
     private const DEFS = [
         self::TEACHING => [

@@ -76,8 +76,10 @@ const receiverModes = [
   { value: 'user', label: 'A specific person', hint: 'Pick an office and a person.' },
   { value: 'role', label: 'Anyone with a role', hint: 'The first holder of the role to decide closes the step.' },
   { value: 'filer_division_chief', label: 'Division Chief of the filer', hint: 'Chosen automatically from the filer\'s division when the document is filed.' },
+  { value: 'filer_division_chief_or_ocd', label: 'Division Chief of the filer, or OCD for a chief', hint: 'The filer\'s Division Chief; when the filer is the chief, every OCD holder instead. Used by the DTR types.' },
+  { value: 'filer_academic_unit_head', label: 'Academic Unit Head of the filer', hint: 'Chosen automatically from the filer\'s academic unit. Skipped when the filer is the head.' },
 ]
-const receiverLabel = (step) => step.receiver_mode === 'role' ? `Anyone with the ${step.role_name} role` : step.receiver_mode === 'filer_division_chief' ? 'Division Chief of the filer' : null
+const receiverLabel = (step) => step.receiver_mode === 'role' ? `Anyone with the ${step.role_name} role` : step.receiver_mode === 'filer_division_chief' ? 'Division Chief of the filer' : step.receiver_mode === 'filer_division_chief_or_ocd' ? 'Division Chief of the filer, or OCD for a chief' : step.receiver_mode === 'filer_academic_unit_head' ? 'Academic Unit Head of the filer' : null
 const stepErrors   = ref({})
 
 // Users filtered by the selected office in the step form

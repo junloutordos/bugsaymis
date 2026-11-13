@@ -89,7 +89,7 @@ class DtrSubmissionReminderService
             $url = route('document-tracking.show', $docId);
             $label = $u->name . ($row['last_from'] ? ', ' . Carbon::parse($row['last_from'])->format('M j') . ' – ' . Carbon::parse($row['last_to'])->format('M j, Y') : '');
 
-            $holders = \App\Models\DocumentRouting::where('document_id', $docId)->where('status', 'Pending')->with('receiver')->get()
+            $holders = \App\Models\DocumentRouting::where('document_id', $docId)->whereIn('status', ['Pending', 'Received'])->with('receiver')->get()
                 ->pluck('receiver')->filter(fn ($r) => $r && $r->status !== 'inactive');
             foreach ($holders as $holder) {
                 $this->send($out, $dry, $holder, $u, "printed_stall_{$docId}_{$today}", $periodEnd, 'DTR waiting for your action',

@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
 class DtrPrintedSubmissionService
 {
     public const MAX_EXTRAS = 5;
+    /** Base64 inflates by a third; nginx accepts 20 MB bodies, so the decoded total is capped well below that. */
+    public const MAX_TOTAL_BYTES = 14 * 1024 * 1024;
 
     public function __construct(
         private DtrDocumentTypes $types,
@@ -59,13 +61,25 @@ class DtrPrintedSubmissionService
             $decodedExtras[] = [$extra['name'] ?? 'attachment', ...$this->files->decodeScan($extra['data_uri'] ?? '', 'extras')];
         }
 
+        $total = strlen($scanBytes) + array_sum(array_map(fn ($e) => strlen($e[1]), $decodedExtras));
+        if ($total > self::MAX_TOTAL_BYTES) {
+            $this->fail('extras', 'Your files add up to more than 14 MB. Remove a supporting file or use smaller scans.');
+        }
+
         $type = $this->types->typeFor($employee->emp_category);
         $this->approval->assertFileable($type, $employee);
 
-        $previous = [$sub->document_id, $sub->printed_filed_at];
+        $previous = [null, null];
         $label = $sub->date_from->format('M j') . ' to ' . $sub->date_to->format('M j, Y');
 
-        $document = DB::transaction(function () use ($employee, $sub, $type, $label) {
+        $document = DB::transaction(function () use ($employee, $sub, $type, $label, &$previous) {
+            // Re-read under a row lock: a second tab or a retry must not file a second document for the same period.
+            $locked = DtrSubmission::lockForUpdate()->findOrFail($sub->id);
+            if ($locked->document_id && ! in_array(Document::whereKey($locked->document_id)->value('overall_status'), ['Rejected', 'Cancelled', null], true)) {
+                $this->fail('submission', 'This period already has a printed DTR in Document Tracking.');
+            }
+            $previous = [$locked->document_id, $locked->printed_filed_at];
+
             $doc = Document::create([
                 'tracking_no'      => 'TEMP',
                 'document_type_id' => $type->id,
@@ -155,7 +169,11 @@ class DtrPrintedSubmissionService
             if (! $recv) {
                 continue;
             }
-            $this->mailer->toRouting($routing, new DocumentCreatedMail($doc, $recv->name));
+            try {
+                $this->mailer->toRouting($routing, new DocumentCreatedMail($doc, $recv->name));
+            } catch (\Throwable $e) {
+                logger()->warning('DTR printed filing: email dispatch failed', ['document' => $doc->id, 'error' => $e->getMessage()]);
+            }
             try {
                 NotificationService::notifyUser($recv, 'Document Tracking', $doc->tracking_no, 'DTR for approval', $url);
             } catch (\Throwable) {

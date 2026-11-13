@@ -57,9 +57,14 @@ class ApprovalRoutingService
             }
 
             // A Division Chief's own request has no chief above them in the division: the Campus Director (OCD) decides it.
-            $ocd = User::havingRole('OCD')->where('status', '<>', 'inactive')->get()->reject(fn ($u) => $u->id === $filer->id)->values();
+            $holders = User::havingRole('OCD')->where('status', '<>', 'inactive')->get();
+            $ocd = $holders->reject(fn ($u) => $u->id === $filer->id)->values();
+            if ($ocd->isEmpty()) {
+                // The Campus Director, as their own division's chief and the only OCD holder, has nobody above them.
+                return $holders->isNotEmpty() ? $this->skipped() : $this->problem('Nobody holds the OCD role.');
+            }
 
-            return $ocd->isEmpty() ? $this->problem('Nobody holds the OCD role.') : $this->ok($ocd);
+            return $this->ok($ocd);
         }
 
         if ($mode === 'filer_academic_unit_head') {

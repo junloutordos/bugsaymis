@@ -145,7 +145,7 @@
         </div>
 
         <div v-if="submission.printed.can_file" class="mt-4 grid gap-3 sm:grid-cols-2">
-          <label class="text-xs font-medium text-slate-600">Signed DTR (PDF, JPG or PNG, up to 8 MB)
+          <label class="text-xs font-medium text-slate-600">Signed DTR (PDF, JPG or PNG, up to 8 MB; 14 MB in all)
             <input type="file" accept="application/pdf,image/png,image/jpeg" class="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700" @change="pickScan" />
           </label>
           <label class="text-xs font-medium text-slate-600">Supporting files, optional (up to 5)
@@ -1061,6 +1061,7 @@ async function confirmSubmitPeriod() {
 
 // ── Printed DTR filing (files travel as base64 JSON; multipart is blocked by Cloudflare) ──
 const MAX_FILE_BYTES = 8 * 1024 * 1024
+const MAX_TOTAL_BYTES = 14 * 1024 * 1024
 const OK_TYPES = ['application/pdf', 'image/png', 'image/jpeg']
 const scanFile = ref(null)
 const extraFiles = ref([])
@@ -1093,12 +1094,17 @@ function checkFile(f) {
 function pickScan(e) {
   const f = e.target.files?.[0] ?? null
   fileError.value = f ? checkFile(f) : ''
+  if (!fileError.value && f && f.size + extraFiles.value.reduce((n, x) => n + x.size, 0) > MAX_TOTAL_BYTES) {
+    fileError.value = 'Your files add up to more than 14 MB. Remove a supporting file or use smaller scans.'
+  }
   scanFile.value = fileError.value ? null : f
   if (fileError.value) e.target.value = ''
 }
 function pickExtras(e) {
   const files = Array.from(e.target.files ?? [])
-  const bad = files.map(checkFile).find(Boolean) || (files.length > 5 ? 'You can attach at most 5 supporting files.' : '')
+  const total = files.reduce((n, f) => n + f.size, scanFile.value?.size ?? 0)
+  const bad = files.map(checkFile).find(Boolean) || (files.length > 5 ? 'You can attach at most 5 supporting files.' : '') ||
+    (total > MAX_TOTAL_BYTES ? 'Your files add up to more than 14 MB. Remove a supporting file or use smaller scans.' : '')
   fileError.value = bad
   extraFiles.value = bad ? [] : files
   if (bad) e.target.value = ''
@@ -1119,6 +1125,7 @@ async function filePrinted() {
     router.post(route('hr.my-dtr.file-printed'), { submission_id: props.submission.printed.submission_id, scan, extras }, {
       preserveScroll: true,
       onSuccess: () => { scanFile.value = null; extraFiles.value = [] },
+      onError: (errs) => { fileError.value = Object.values(errs)[0] ?? 'The printed DTR could not be filed.' },
       onFinish: () => { filing.value = false },
     })
   } catch (err) {
