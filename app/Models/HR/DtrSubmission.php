@@ -13,7 +13,8 @@ class DtrSubmission extends Model
     protected $fillable = [
         'user_id', 'group', 'date_from', 'date_to', 'status', 'submitted_at', 'reviewed_at', 'reviewed_by',
         'locked_at', 'locked_by', 'lock_source', 'lock_reason', 'unlocked_at', 'unlocked_by', 'unlock_reason',
-        'late_days', 'totals',
+        'late_days', 'totals', 'document_id', 'printed_filed_at', 'printed_received_at', 'printed_received_by',
+        'printed_attachments_complete', 'printed_receipt_note',
     ];
 
     protected $casts = [
@@ -23,6 +24,9 @@ class DtrSubmission extends Model
         'reviewed_at'  => 'datetime',
         'locked_at'    => 'datetime',
         'unlocked_at'  => 'datetime',
+        'printed_filed_at'    => 'datetime',
+        'printed_received_at' => 'datetime',
+        'printed_attachments_complete' => 'boolean',
         'late_days'    => 'integer',
         'totals'       => 'array',
     ];
@@ -42,6 +46,11 @@ class DtrSubmission extends Model
     public function reviewedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function document(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Document::class);
     }
 
     public function isLocked(): bool
