@@ -461,6 +461,14 @@ class DtrRecordController extends Controller
         $month = $request->input('month', now()->format('Y-m'));
         [$y, $m] = explode('-', $month);
 
+        $periods = $this->submissionsInMonth($user, $y, $m);
+        if ($periods->isNotEmpty()) {
+            $svc = app(\App\Services\HR\DtrSubmissionService::class);
+            $periods->each(fn ($s) => $svc->unlock($s, Auth::user(), 'Unlocked via the month action'));
+
+            return back()->with('success', "Penned entries unlocked for {$user->name} — {$month}.");
+        }
+
         DtrRecord::where('user_id', $user->id)
             ->whereYear('work_date', $y)
             ->whereMonth('work_date', $m)
@@ -489,6 +497,14 @@ class DtrRecordController extends Controller
 
         $month = $request->input('month', now()->format('Y-m'));
         [$y, $m] = explode('-', $month);
+
+        $periods = $this->submissionsInMonth($user, $y, $m)->where('status', 'submitted');
+        if ($periods->isNotEmpty()) {
+            $svc = app(\App\Services\HR\DtrSubmissionService::class);
+            $periods->each(fn ($s) => $svc->approve($s, Auth::user()));
+
+            return back()->with('success', "Penned entries approved for {$user->name} — {$month}.");
+        }
 
         DtrRecord::where('user_id', $user->id)
             ->whereYear('work_date', $y)
@@ -1095,6 +1111,16 @@ class DtrRecordController extends Controller
     }
 
     // ── Private helpers ────────────────────────────────────────────────────────
+
+    /** Period submissions that overlap a calendar month (the legacy month-based actions delegate to these). */
+    private function submissionsInMonth(User $user, $y, $m)
+    {
+        $from = Carbon::create((int) $y, (int) $m, 1)->toDateString();
+        $to   = Carbon::create((int) $y, (int) $m, 1)->endOfMonth()->toDateString();
+
+        return \App\Models\HR\DtrSubmission::where('user_id', $user->id)
+            ->where('date_from', '<=', $to)->where('date_to', '>=', $from)->get();
+    }
 
     /**
      * Load WFH attendances for the user/month, keyed by date string.

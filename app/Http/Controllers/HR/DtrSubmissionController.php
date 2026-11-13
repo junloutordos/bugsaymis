@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Http\Controllers\HR;
+
+use App\Http\Controllers\Controller;
+use App\Models\HR\DtrSubmission;
+use App\Models\HR\DtrSubmissionSetting;
+use App\Models\User;
+use App\Services\HR\DtrSubmissionService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+
+class DtrSubmissionController extends Controller
+{
+    public function __construct(private DtrSubmissionService $svc) {}
+
+    public function approve(DtrSubmission $submission)
+    {
+        $this->authorize('hr.dtr.manage');
+
+        return $this->attempt(fn () => $this->svc->approve($submission, Auth::user()), 'Period approved.');
+    }
+
+    public function lock(Request $request)
+    {
+        $this->authorize('hr.dtr.manage');
+        $data = $request->validate([
+            'user_id'   => 'required|exists:users,id',
+            'date_from' => 'required|date_format:Y-m-d',
+            'date_to'   => 'required|date_format:Y-m-d|after_or_equal:date_from',
+            'reason'    => 'nullable|string|max:255',
+        ]);
+
+        return $this->attempt(
+            fn () => $this->svc->lock(User::findOrFail($data['user_id']), $data['date_from'], $data['date_to'], Auth::user(), $data['reason'] ?? null),
+            'Period locked.',
+        );
+    }
+
+    public function unlock(Request $request, DtrSubmission $submission)
+    {
+        $this->authorize('hr.dtr.manage');
+        $data = $request->validate(['reason' => 'required|string|min:5|max:255']);
+
+        return $this->attempt(fn () => $this->svc->unlock($submission, Auth::user(), $data['reason']), 'Period unlocked.');
+    }
+
+    public function bulkLock(Request $request)
+    {
+        $this->authorize('hr.dtr.manage');
+        $data = $request->validate($this->bulkRules());
+
+        $count = $this->svc->bulkLock($data['group'], $data['date_from'], $data['date_to'], Auth::user(), $request->boolean('dry_run'));
+
+        return $request->boolean('dry_run') ? response()->json(['count' => $count]) : back()->with('success', "Locked {$count} employee(s).");
+    }
+
+    public function bulkUnlock(Request $request)
+    {
+        $this->authorize('hr.dtr.manage');
+        $dry = $request->boolean('dry_run');
+        $data = $request->validate($this->bulkRules() + ['reason' => $dry ? 'nullable|string|max:255' : 'required|string|min:5|max:255']);
+
+        $count = $this->svc->bulkUnlock($data['group'], $data['date_from'], $data['date_to'], Auth::user(), $data['reason'] ?? null, $dry);
+
+        return $dry ? response()->json(['count' => $count]) : back()->with('success', "Unlocked {$count} period(s).");
+    }
+
+    public function adjust(Request $request, DtrSubmission $submission)
+    {
+        $this->authorize('hr.dtr.manage');
+        $data = $request->validate(['date_from' => 'required|date_format:Y-m-d', 'date_to' => 'required|date_format:Y-m-d']);
+
+        return $this->attempt(fn () => $this->svc->adjustRange($submission, $data['date_from'], $data['date_to'], Auth::user()), 'Range updated.');
+    }
+
+    public function settings(Request $request, string $group)
+    {
+        $this->authorize('hr.dtr.manage');
+        abort_unless(in_array($group, ['plantilla', 'non_plantilla'], true), 404);
+
+        $data = $request->validate([
+            'due_days_after_period_end' => 'required|integer|min:0|max:60',
+            'expected_cycle_days'       => 'required|integer|min:1|max:31',
+            'auto_lock_working_days'    => 'required|integer|min:1|max:30',
+            'required_from'             => 'required|date_format:Y-m-d',
+        ]);
+        DtrSubmissionSetting::forGroup($group)->update($data);
+
+        return back()->with('success', 'Settings saved.');
+    }
+
+    private function bulkRules(): array
+    {
+        return [
+            'group'     => 'required|in:plantilla,non_plantilla',
+            'date_from' => 'required|date_format:Y-m-d',
+            'date_to'   => 'required|date_format:Y-m-d|after_or_equal:date_from',
+            'dry_run'   => 'nullable|boolean',
+        ];
+    }
+
+    private function attempt(callable $fn, string $success)
+    {
+        try {
+            $fn();
+        } catch (ValidationException $e) {
+            if (isset($e->errors()['reason'])) {
+                throw $e;
+            }
+
+            return back()->with('error', collect($e->errors())->flatten()->first());
+        }
+
+        return back()->with('success', $success);
+    }
+}

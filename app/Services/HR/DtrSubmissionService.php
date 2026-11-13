@@ -210,6 +210,146 @@ class DtrSubmissionService
         ];
     }
 
+    // ── HR actions ────────────────────────────────────────────────────────────
+
+    public function approve(DtrSubmission $s, User $by): void
+    {
+        if ($s->status !== 'submitted') {
+            $this->fail('status', 'Only a submitted period can be approved.');
+        }
+
+        DB::transaction(function () use ($s, $by) {
+            $s->update(['status' => 'approved', 'reviewed_at' => now(), 'reviewed_by' => $by->id]);
+
+            DtrRecord::where('user_id', $s->user_id)->whereBetween('work_date', [$s->date_from->toDateString(), $s->date_to->toDateString()])
+                ->whereNotNull('penned_submitted_at')->whereNull('penned_reviewed_at')
+                ->update(['penned_reviewed_at' => now(), 'penned_reviewed_by' => $by->id]);
+        });
+    }
+
+    /** Locks one employee's period, creating an `open` placeholder when nothing was submitted yet. */
+    public function lock(User $employee, string $from, string $to, User $by, ?string $reason = null, string $source = 'manual'): DtrSubmission
+    {
+        $group = $this->groupFor($employee) ?? $this->fail('user_id', 'This employee does not submit a DTR period.');
+
+        $sub = DtrSubmission::firstOrNew(['user_id' => $employee->id, 'date_from' => $from, 'date_to' => $to]);
+        if (! $sub->exists) {
+            $sub->group = $group;
+        }
+        $sub->fill([
+            'locked_at' => now(), 'locked_by' => $source === 'manual' ? $by->id : null, 'lock_source' => $source,
+            'lock_reason' => $reason, 'unlocked_at' => null, 'unlocked_by' => null, 'unlock_reason' => null,
+        ])->save();
+
+        return $sub;
+    }
+
+    /** Unlocks a period. A submitted/approved one goes back to the employee (`returned`) with its stamps cleared. */
+    public function unlock(DtrSubmission $s, User $by, string $reason): void
+    {
+        if (mb_strlen(trim($reason)) < 5) {
+            $this->fail('reason', 'Give a reason for unlocking (at least 5 characters).');
+        }
+
+        DB::transaction(function () use ($s, $by, $reason) {
+            $returning = in_array($s->status, ['submitted', 'approved'], true);
+
+            $s->update([
+                'locked_at' => null, 'locked_by' => null, 'lock_source' => null, 'lock_reason' => null,
+                'unlocked_at' => now(), 'unlocked_by' => $by->id, 'unlock_reason' => trim($reason),
+                'status' => $returning ? 'returned' : $s->status,
+                'reviewed_at' => $returning ? null : $s->reviewed_at, 'reviewed_by' => $returning ? null : $s->reviewed_by,
+            ]);
+
+            if ($returning) {
+                $this->clearStamps($s);
+            }
+        });
+    }
+
+    /** @return int number of employees affected (or that would be, on a dry run) */
+    public function bulkLock(string $group, string $from, string $to, User $by, bool $dryRun = false): int
+    {
+        $n = 0;
+        foreach ($this->groupEmployees($group) as $u) {
+            $blocked = DtrSubmission::where('user_id', $u->id)->where('date_from', '<=', $to)->where('date_to', '>=', $from)
+                ->where(fn ($q) => $q->whereIn('status', ['submitted', 'approved'])->orWhereNotNull('locked_at'))->exists();
+            if ($blocked) {
+                continue;
+            }
+            $n++;
+            if (! $dryRun) {
+                $this->lock($u, $from, $to, $by);
+            }
+        }
+
+        return $n;
+    }
+
+    /** @return int number of periods affected (or that would be, on a dry run) */
+    public function bulkUnlock(string $group, string $from, string $to, User $by, ?string $reason, bool $dryRun = false): int
+    {
+        $rows = DtrSubmission::where('group', $group)->whereNotNull('locked_at')
+            ->where('date_from', '<=', $to)->where('date_to', '>=', $from)->get();
+
+        if (! $dryRun) {
+            $rows->each(fn (DtrSubmission $s) => $this->unlock($s, $by, (string) $reason));
+        }
+
+        return $rows->count();
+    }
+
+    /** HR corrects a declared range. Re-stamps the penned records when the period was already submitted. */
+    public function adjustRange(DtrSubmission $s, string $from, string $to, User $by): void
+    {
+        if ($s->status === 'approved') {
+            $this->fail('status', 'An approved period cannot be adjusted. Unlock it first.');
+        }
+        $f = Carbon::parse($from)->startOfDay();
+        $t = Carbon::parse($to)->startOfDay();
+        if ($t->lt($f) || $f->diffInDays($t) + 1 > self::MAX_RANGE_DAYS) {
+            $this->fail('date_to', 'The range must be at most ' . self::MAX_RANGE_DAYS . ' days and end after it starts.');
+        }
+        $overlap = DtrSubmission::where('user_id', $s->user_id)->where('id', '<>', $s->id)
+            ->whereIn('status', ['submitted', 'approved'])
+            ->where('date_from', '<=', $t->toDateString())->where('date_to', '>=', $f->toDateString())->exists();
+        if ($overlap) {
+            $this->fail('date_from', 'That range overlaps another submitted period.');
+        }
+
+        DB::transaction(function () use ($s, $f, $t) {
+            $submitted = $s->status === 'submitted';
+            if ($submitted) {
+                $this->clearStamps($s);
+            }
+            $s->update(['date_from' => $f->toDateString(), 'date_to' => $t->toDateString()]);
+            if ($submitted) {
+                DtrRecord::where('user_id', $s->user_id)->whereBetween('work_date', [$f->toDateString(), $t->toDateString()])
+                    ->where('is_locked', false)->where('is_advance', false)->whereNull('penned_submitted_at')
+                    ->update(['penned_submitted_at' => $s->submitted_at, 'penned_submitted_by' => $s->user_id]);
+            }
+        });
+    }
+
+    /** Clears submit/review stamps on a period's records; payroll-locked records are never touched. */
+    private function clearStamps(DtrSubmission $s): void
+    {
+        DtrRecord::where('user_id', $s->user_id)->whereBetween('work_date', [$s->date_from->toDateString(), $s->date_to->toDateString()])
+            ->where('is_locked', false)
+            ->update([
+                'penned_submitted_at' => null, 'penned_submitted_by' => null,
+                'penned_reviewed_at' => null, 'penned_reviewed_by' => null,
+            ]);
+    }
+
+    /** @return \Illuminate\Support\Collection<int, User> active employees of a group */
+    public function groupEmployees(string $group)
+    {
+        $cats = $group === 'plantilla' ? self::PLANTILLA : self::NON_PLANTILLA;
+
+        return User::employees()->where('status', 'active')->whereIn('emp_category', $cats)->get();
+    }
+
     private function fail(string $key, string $message): never
     {
         throw ValidationException::withMessages([$key => $message]);
