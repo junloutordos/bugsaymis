@@ -2581,6 +2581,8 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('dtr.hazard-report.pdf');
     Route::get('/dtr/hazard-report/excel', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardReportExcel'])
         ->name('dtr.hazard-report.excel');
+    Route::get('/dtr/hazard-report/daily/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardReportDaily'])
+        ->name('dtr.hazard-report.daily');
     Route::get('/dtr/hazard-report/risk-level/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardRiskLevelHistory'])
         ->name('dtr.hazard-report.risk-level.history');
     Route::post('/dtr/hazard-report/risk-level/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'storeHazardRiskLevel'])

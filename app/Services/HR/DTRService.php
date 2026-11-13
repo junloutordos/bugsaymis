@@ -11,6 +11,7 @@ use App\Models\HR\OnlineTimePunch;
 use App\Models\User;
 use App\Models\WFHAttendance;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -78,7 +79,7 @@ class DTRService
         // Approved gate passes with recorded actual times, grouped by date —
         // derived live from the gatepass table so the deduction self-heals on
         // every regeneration instead of being a one-time subtraction.
-        $gatepassDeductions = $this->gatepassDeductionsByDate($user?->badge_id, $dateFrom, $dateTo);
+        $gatepassPasses = $this->gatepassPassesByDate($user?->badge_id, $dateFrom, $dateTo);
 
         // Iterate each calendar date in the range
         for ($date = $from->copy(); $date->lte($to); $date->addDay()) {
@@ -228,7 +229,7 @@ class DTRService
             // Apply approved gate-pass time deductions after attendance status is
             // determined from raw punches — the deduction adjusts hours/undertime
             // only, it never flips present/half_day/absent.
-            $gpDeduction = $gatepassDeductions[$dateStr] ?? ['total' => 0, 'undertime' => 0];
+            $gpDeduction = $this->gatepassDeduction($gatepassPasses[$dateStr] ?? [], $dateStr, $schedule);
             if ($gpDeduction['total'] > 0) {
                 $hoursWorked       = max(0, $hoursWorked - round($gpDeduction['total'] / 60, 2));
                 $undertimeMinutes += $gpDeduction['undertime'];
@@ -468,14 +469,14 @@ class DTRService
     }
 
     /**
-     * Sum approved (OCD Approved) gate-pass minutes with both actual times recorded,
-     * grouped by date, for an employee's badge within [$dateFrom, $dateTo]. Queried
-     * live from the gatepass table on every call (generate/recompute) so the
+     * Approved (OCD Approved) gate passes with both actual times recorded, per
+     * date, for one employee's badge within [$dateFrom, $dateTo]. Queried live
+     * from the gatepass table on every call (generate/recompute) so the
      * deduction self-heals instead of being a one-time subtraction.
      *
-     * @return array<string, array{total: int, undertime: int}>
+     * @return array<string, list<array{out: int, in: int, undertime: bool}>> minutes from midnight
      */
-    private function gatepassDeductionsByDate(?string $badgeId, string $dateFrom, string $dateTo): array
+    private function gatepassPassesByDate(?string $badgeId, string $dateFrom, string $dateTo): array
     {
         if (! $badgeId) {
             return [];
@@ -486,6 +487,34 @@ class DTRService
             ->where('status', 'OCD Approved')
             ->get();
 
+        return $this->groupGatepassRows($rows, $dateFrom, $dateTo)[(string) $badgeId] ?? [];
+    }
+
+    /**
+     * Same as gatepassPassesByDate() for many badges in one query — used by
+     * the Hazard Report so the roster doesn't run one gatepass query per
+     * employee.
+     *
+     * @param  string[]  $badgeIds
+     * @return array<string, array<string, list<array{out: int, in: int, undertime: bool}>>> keyed by badge, then date
+     */
+    public function gatepassPassesForBadges(array $badgeIds, string $dateFrom, string $dateTo): array
+    {
+        $numeric = array_values(array_filter($badgeIds, fn ($b) => ctype_digit((string) $b)));
+        if (! $numeric) {
+            return [];
+        }
+
+        $rows = DB::table('gatepass')
+            ->whereIn('badgeNumber', $numeric)
+            ->where('status', 'OCD Approved')
+            ->get();
+
+        return $this->groupGatepassRows($rows, $dateFrom, $dateTo);
+    }
+
+    private function groupGatepassRows(Collection $rows, string $dateFrom, string $dateTo): array
+    {
         $result = [];
         foreach ($rows as $gp) {
             $out = trim($gp->actual_timeout ?? '');
@@ -496,6 +525,8 @@ class DTRService
 
             try {
                 $dateStr = Carbon::parse($gp->gatepass_date)->toDateString();
+                $outAt   = Carbon::parse($out);
+                $inAt    = Carbon::parse($in);
             } catch (\Throwable) {
                 continue;
             }
@@ -503,20 +534,221 @@ class DTRService
                 continue;
             }
 
-            try {
-                $minutes = max(0, (int) Carbon::parse($out)->diffInMinutes(Carbon::parse($in)));
-            } catch (\Throwable) {
+            $outMin = $outAt->hour * 60 + $outAt->minute;
+            $inMin  = $inAt->hour * 60 + $inAt->minute;
+            if ($inMin <= $outMin) {
                 continue;
             }
 
-            $result[$dateStr] ??= ['total' => 0, 'undertime' => 0];
-            $result[$dateStr]['total'] += $minutes;
-            if (strtolower(trim($gp->gatepass_type ?? '')) === 'undertime') {
-                $result[$dateStr]['undertime'] += $minutes;
+            $result[(string) $gp->badgeNumber][$dateStr][] = [
+                'out'       => $outMin,
+                'in'        => $inMin,
+                'undertime' => strtolower(trim($gp->gatepass_type ?? '')) === 'undertime',
+            ];
+        }
+
+        foreach ($result as &$byDate) {
+            foreach ($byDate as &$passes) {
+                usort($passes, fn ($a, $b) => $a['out'] <=> $b['out']);
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Minutes a day's gate passes take off the DTR. Only the part of a pass
+     * inside the official time counts, and the lunch break inside a pass is
+     * not charged — lunch is already unpaid, so a 09:28–13:36 pass over a
+     * 12:00–13:00 lunch costs 3h 08m, not 4h 08m. Overnight shifts have no
+     * official window or lunch to clip against, so the full pass is charged.
+     *
+     * @param  list<array{out: int, in: int, undertime: bool}>  $passes
+     * @return array{total: int, undertime: int}
+     */
+    private function gatepassDeduction(array $passes, string $dateStr, ?EmployeeSchedule $schedule): array
+    {
+        $result = ['total' => 0, 'undertime' => 0];
+        if (! $passes) {
+            return $result;
+        }
+
+        $overnight = $schedule && $schedule->isOvernightShift($dateStr);
+        $official  = $overnight ? null : $this->officialWindowMinutes($dateStr, $schedule);
+        $lunch     = $overnight ? null : $this->lunchWindowMinutes($dateStr, $schedule);
+
+        foreach ($passes as $pass) {
+            $segments = [[$pass['out'], $pass['in']]];
+            if ($official) {
+                $segments = $this->intersectIntervals($segments, $official[0], $official[1]);
+            }
+            if ($lunch) {
+                $segments = $this->subtractInterval($segments, $lunch[0], $lunch[1]);
+            }
+            $minutes = $this->sumIntervals($segments);
+
+            $result['total'] += $minutes;
+            if ($pass['undertime']) {
+                $result['undertime'] += $minutes;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Time physically in campus for one DTR day, the basis of Hazard Actual
+     * Exposure: punches clipped to the official time (early arrival and
+     * overtime don't count), minus lunch, minus the time actually outside on
+     * a gate pass, capped at 8 hours.
+     *
+     * Returns minutes = null when the punches can't form a session (e.g. a
+     * lone time-in) — the caller decides what that means.
+     *
+     * @param  list<array{out: int, in: int, undertime: bool}>  $passes
+     * @return array{minutes: ?int, official: ?array{0: int, 1: int}}
+     */
+    public function inCampusBreakdown(DtrRecord $record, array $passes, bool $verifiedOnly = false): array
+    {
+        $date     = Carbon::parse($record->work_date)->toDateString();
+        $schedule = $record->schedule ?: $this->resolveSchedule($record->user_id, $date);
+
+        $pick = fn (string $slot) => $verifiedOnly
+            ? $record->{$slot}
+            : ($record->{$slot} ?? $record->{'penned_'.$slot});
+        [$inAm, $outAm, $inPm, $outPm] = array_map($pick, ['time_in_am', 'time_out_am', 'time_in_pm', 'time_out_pm']);
+
+        $cap = self::IN_CAMPUS_CAP_MINUTES;
+
+        if ($schedule && $schedule->isOvernightShift($date)) {
+            $worked = (int) round($this->computeHoursWorked($inAm, $outAm, $inPm, $outPm, true, 0) * 60);
+            if ($worked <= 0) {
+                return ['minutes' => null, 'official' => null];
+            }
+            $outside = array_sum(array_map(fn ($p) => $p['in'] - $p['out'], $passes));
+
+            return ['minutes' => min($cap, max(0, $worked - $outside)), 'official' => null];
+        }
+
+        $official = $this->officialWindowMinutes($date, $schedule);
+        $lunch    = $this->lunchWindowMinutes($date, $schedule);
+        $m        = fn (?string $t) => $t ? $this->timeStrToMinutes($t) : null;
+        [$a, $b, $c, $d] = [$m($inAm), $m($outAm), $m($inPm), $m($outPm)];
+
+        // Same punch-pattern rules as computeHoursWorked(), as time ranges.
+        if ($a !== null && $b !== null && $c !== null && $d !== null) {
+            $presence = [[$a, $b], [$c, $d]];
+        } elseif ($a !== null && $b !== null && $d !== null) {
+            $presence = [[$a, $b], [$b + $this->getLunchDurationMinutes($date, $schedule), $d]];
+        } elseif ($a !== null && $d !== null) {
+            $presence = $lunch ? $this->subtractInterval([[$a, $d]], $lunch[0], $lunch[1]) : [[$a, $d]];
+        } elseif ($a !== null && $b !== null) {
+            $presence = [[$a, $b]];
+        } elseif ($c !== null && $d !== null) {
+            $presence = [[$c, $d]];
+        } else {
+            return ['minutes' => null, 'official' => $official];
+        }
+
+        if ($official) {
+            $presence = $this->intersectIntervals($presence, $official[0], $official[1]);
+        }
+        foreach ($passes as $pass) {
+            $presence = $this->subtractInterval($presence, $pass['out'], $pass['in']);
+        }
+
+        return ['minutes' => min($cap, $this->sumIntervals($presence)), 'official' => $official];
+    }
+
+    private function resolveSchedule(int $userId, string $date): ?EmployeeSchedule
+    {
+        $key = $userId.'|'.$date;
+        if (array_key_exists($key, $this->scheduleCache)) {
+            return $this->scheduleCache[$key];
+        }
+
+        $schedule = EmployeeSchedule::where('user_id', $userId)
+            ->activeOnDate($date)
+            ->orderByDesc('effective_date')
+            ->first()
+            ?? EmployeeSchedule::where('user_id', $userId)->where('is_default', true)->first();
+
+        return $this->scheduleCache[$key] = $schedule;
+    }
+
+    /** @return array{0: int, 1: int}|null official [time-in, time-out] in minutes from midnight */
+    private function officialWindowMinutes(string $dateStr, ?EmployeeSchedule $schedule): ?array
+    {
+        $in  = $schedule?->getTimeIn($dateStr);
+        $out = $schedule?->getTimeOut($dateStr);
+        if (! $in || ! $out) {
+            return null;
+        }
+
+        $window = [$this->timeStrToMinutes($in), $this->timeStrToMinutes($out)];
+
+        return $window[1] > $window[0] ? $window : null;
+    }
+
+    /**
+     * Lunch break [start, end] in minutes: the approved window when there is
+     * one, else one hour around the noon-break midpoint (the same default the
+     * hours-worked computation assumes).
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function lunchWindowMinutes(string $dateStr, ?EmployeeSchedule $schedule): array
+    {
+        $window = $this->lunchWindow($dateStr, $schedule);
+        if ($window) {
+            return [$this->timeStrToMinutes($window[0]), $this->timeStrToMinutes($window[1])];
+        }
+
+        $mid = $this->getBreakMinutes($dateStr, $schedule);
+
+        return [$mid - 30, $mid + 30];
+    }
+
+    /** @param list<array{0: int, 1: int}> $intervals */
+    private function intersectIntervals(array $intervals, int $from, int $to): array
+    {
+        $out = [];
+        foreach ($intervals as [$s, $e]) {
+            $s = max($s, $from);
+            $e = min($e, $to);
+            if ($e > $s) {
+                $out[] = [$s, $e];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param list<array{0: int, 1: int}> $intervals */
+    private function subtractInterval(array $intervals, int $from, int $to): array
+    {
+        $out = [];
+        foreach ($intervals as [$s, $e]) {
+            if ($to <= $s || $from >= $e) {
+                $out[] = [$s, $e];
+
+                continue;
+            }
+            if ($from > $s) {
+                $out[] = [$s, $from];
+            }
+            if ($to < $e) {
+                $out[] = [$to, $e];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param list<array{0: int, 1: int}> $intervals */
+    private function sumIntervals(array $intervals): int
+    {
+        return array_sum(array_map(fn ($i) => max(0, $i[1] - $i[0]), $intervals));
     }
 
     /**
@@ -680,7 +912,7 @@ class DTRService
         // gatepass table — this is what makes the deduction survive a recompute
         // triggered by a penned-entry edit, schedule change, or biometric resync.
         $badgeId     = $record->user?->badge_id ?? User::find($record->user_id)?->badge_id;
-        $gpDeduction = $this->gatepassDeductionsByDate($badgeId, $date, $date)[$date] ?? ['total' => 0, 'undertime' => 0];
+        $gpDeduction = $this->gatepassDeduction($this->gatepassPassesByDate($badgeId, $date, $date)[$date] ?? [], $date, $schedule);
         if ($gpDeduction['total'] > 0) {
             $hoursWorked       = max(0, $hoursWorked - round($gpDeduction['total'] / 60, 2));
             $undertimeMinutes += $gpDeduction['undertime'];
@@ -1140,8 +1372,17 @@ class DTRService
         return [$timeInAm, $timeOutAm, $timeInPm, $timeOutPm];
     }
 
+    /** Hazard in-campus time never exceeds a regular 8-hour day. */
+    private const IN_CAMPUS_CAP_MINUTES = 480;
+
     /** @var array<string, ?array{0: string, 1: string}> */
     private array $lunchWindowCache = [];
+
+    /** @var array<string, ?EmployeeSchedule> */
+    private array $scheduleCache = [];
+
+    /** @var array<int, Collection> teacher_official_times rows per user, keyed by weekday name */
+    private array $officialTimesCache = [];
 
     /** Reproduces the pre-fix lunch handling (raw schedule lunch, no validation) for impact reports. */
     private bool $legacyLunch = false;
@@ -1279,9 +1520,10 @@ class DTRService
         if ($this->isSaneLunch($candidate[0], $candidate[1], $in, $out)) {
             $window = $candidate;
         } elseif ($schedule->user_id) {
-            $official = \App\Models\FacultyLoading\TeacherOfficialTime::where('user_id', $schedule->user_id)
-                ->where('day_of_week', Carbon::parse($dateStr)->format('l'))
-                ->first();
+            $this->officialTimesCache[$schedule->user_id] ??= \App\Models\FacultyLoading\TeacherOfficialTime::where('user_id', $schedule->user_id)
+                ->get()
+                ->keyBy('day_of_week');
+            $official = $this->officialTimesCache[$schedule->user_id]->get(Carbon::parse($dateStr)->format('l'));
             if ($official && $this->isSaneLunch($official->lunch_start, $official->lunch_end, $in, $out)) {
                 $window = [$official->lunch_start, $official->lunch_end];
             }

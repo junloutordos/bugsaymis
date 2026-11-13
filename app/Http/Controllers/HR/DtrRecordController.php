@@ -1038,9 +1038,11 @@ class DtrRecordController extends Controller
         // full page width directly only because it sets margin_left/right
         // to 0 for a full-bleed banner). A fixed guess here previously left
         // an ~11mm gap below the header and slightly under-sized the footer.
-        $marginLeft  = 20;
-        $marginRight = 20;
-        $printableWidthMm = 210 - $marginLeft - $marginRight;
+        // Landscape: the roster carries ten columns. The letterhead keeps
+        // its portrait width (centred) so it doesn't balloon and eat the page.
+        $marginLeft  = 12;
+        $marginRight = 12;
+        $printableWidthMm = 140;
 
         $hInfo = @getimagesize($headerPath);
         $fInfo = @getimagesize($footerPath);
@@ -1049,18 +1051,22 @@ class DtrRecordController extends Controller
 
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
-            'format' => 'A4',
+            'format' => 'A4-L',
             'margin_left' => $marginLeft,
             'margin_right' => $marginRight,
             'margin_top' => $headerMm,
-            'margin_bottom' => $footerMm,
+            'margin_bottom' => $footerMm + 5,
             'margin_header' => 0,
             'margin_footer' => 0,
             'tempDir' => sys_get_temp_dir(),
         ]);
 
-        $mpdf->SetHTMLHeader('<img src="'.$headerPath.'" style="width:100%;display:block;">');
-        $mpdf->SetHTMLFooter('<img src="'.$footerPath.'" style="width:100%;display:block;">');
+        $banner = fn (string $path) => '<div style="text-align:center;"><img src="'.$path.'" style="width:'.$printableWidthMm.'mm;"></div>';
+        $mpdf->SetHTMLHeader($banner($headerPath));
+        $mpdf->SetHTMLFooter(
+            '<div style="text-align:right;font-family:Arial,sans-serif;font-size:7pt;color:#64748b;">Page {PAGENO} of {nbpg}</div>'
+            .$banner($footerPath)
+        );
         $mpdf->SetTitle("Hazard Report — {$dateFrom} to {$dateTo}");
         $mpdf->WriteHTML($html);
 
@@ -1083,9 +1089,19 @@ class DtrRecordController extends Controller
         [$dateFrom, $dateTo] = $this->resolveHazardReportRange($request);
 
         return Excel::download(
-            new HazardReportExport($hazardReportService->generate($dateFrom, $dateTo), $dateFrom, $dateTo),
+            new HazardReportExport($hazardReportService->generate($dateFrom, $dateTo, withDaily: true), $dateFrom, $dateTo),
             "Hazard_Report_{$dateFrom}_to_{$dateTo}.xlsx",
         );
+    }
+
+    /** Day-by-day basis of one employee's Actual Exposure — loaded when a roster row is expanded. */
+    public function hazardReportDaily(Request $request, User $user, HazardReportService $hazardReportService)
+    {
+        $this->authorize('hr.dtr.view');
+
+        [$dateFrom, $dateTo] = $this->resolveHazardReportRange($request);
+
+        return response()->json($hazardReportService->dailyBreakdown($user, $dateFrom, $dateTo));
     }
 
     /**

@@ -20,7 +20,14 @@
         </template>
       </AppPageHeader>
 
-      <AppFilterBar :result-label="`${totalCount} plantilla employee(s)`">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div v-for="tile in summaryTiles" :key="tile.label" class="bg-white rounded-xl border border-slate-200 px-4 py-3">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">{{ tile.label }}</p>
+          <p class="mt-1 text-2xl font-semibold tabular-nums" :class="tile.tone ?? 'text-slate-900'">{{ tile.value }}</p>
+        </div>
+      </div>
+
+      <AppFilterBar :result-label="`${shownCount} of ${totalCount} plantilla employee(s)`">
         <div>
           <label class="app-label">From</label>
           <input
@@ -39,63 +46,160 @@
             class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
           />
         </div>
+        <div>
+          <label class="app-label">Risk Level</label>
+          <select v-model="filterRisk" class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white">
+            <option value="">All</option>
+            <option value="low">Low</option>
+            <option value="high">High</option>
+            <option value="for_certification">For Certification</option>
+            <option value="none">Not Certified</option>
+          </select>
+        </div>
+        <div class="min-w-[14rem]">
+          <label class="app-label">Search</label>
+          <div class="relative">
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              v-model="search"
+              type="search"
+              placeholder="Name or position"
+              class="w-full border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white"
+            />
+          </div>
+        </div>
       </AppFilterBar>
 
-      <div v-for="section in visibleSections" :key="section.key" class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <div class="px-4 py-2.5 bg-slate-800 text-white text-xs font-semibold uppercase tracking-wide">
-          {{ section.label }}
+      <div v-for="section in visibleSections" :key="section.key" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-2.5 bg-slate-800 text-white">
+          <span class="text-xs font-semibold uppercase tracking-wide">{{ section.label }}</span>
+          <span class="text-xs text-slate-300 tabular-nums">{{ section.rows.length }}</span>
         </div>
-        <table v-stack-table class="min-w-full text-sm">
-          <thead>
-            <tr class="text-xs font-semibold text-slate-500 uppercase tracking-wide bg-slate-50">
-              <th class="px-3 py-2.5 text-left">#</th>
-              <th class="px-3 py-2.5 text-left">Name</th>
-              <th class="px-3 py-2.5 text-left">Position</th>
-              <th class="px-3 py-2.5 text-left">Risk Level</th>
-              <th class="px-3 py-2.5 text-center">Working Days</th>
-              <th class="px-3 py-2.5 text-center">Low</th>
-              <th class="px-3 py-2.5 text-center">High</th>
-              <th class="px-3 py-2.5 text-center">Rate</th>
-              <th class="px-3 py-2.5 text-left">Remarks</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="row in section.rows" :key="row.user_id" class="hover:bg-slate-50 align-top">
-              <td class="px-3 py-2.5 text-slate-500">{{ row.number }}</td>
-              <td class="px-3 py-2.5 font-medium text-slate-800 whitespace-nowrap">{{ row.name }}</td>
-              <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap">{{ row.position }}</td>
-              <td class="px-3 py-2.5">
-                <button type="button" :disabled="!canManage" @click="canManage && openRiskLevelModal(row)" class="inline-flex items-center gap-1 group" :class="{ 'cursor-default': !canManage }">
-                  <AppBadge :color="riskBadgeColor(row.risk_level)">{{ riskLevelLabel(row.risk_level) }}</AppBadge>
-                  <PencilSquareIcon v-if="canManage" class="h-3.5 w-3.5 text-slate-300 group-hover:text-slate-500" />
-                </button>
-              </td>
-              <td class="px-3 py-2.5 text-center">{{ row.working_days }}</td>
-              <td class="px-3 py-2.5 text-center">{{ formatDays(row.low_days) }}</td>
-              <td class="px-3 py-2.5 text-center">{{ formatDays(row.high_days) }}</td>
-              <td class="px-3 py-2.5 text-center font-semibold text-indigo-700">{{ formatRate(row.rate) }}</td>
-              <td class="px-3 py-2.5 text-slate-600 min-w-[16rem]">
-                <div class="flex items-start justify-between gap-2">
-                  <p class="whitespace-pre-line">{{ row.remarks }}</p>
-                  <button v-if="canManage" type="button" @click="openNoteModal(row)" class="shrink-0 text-slate-300 hover:text-slate-500">
-                    <PencilSquareIcon class="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-            <tr v-if="!section.rows.length">
-              <td colspan="9" class="px-4 py-8 text-center text-slate-400">No employees in this category.</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-xs font-semibold text-slate-500 uppercase tracking-wide bg-slate-50 border-b border-slate-200">
+                <th class="w-8"></th>
+                <th class="px-3 py-2.5 text-left">#</th>
+                <th class="px-3 py-2.5 text-left">Name</th>
+                <th class="px-3 py-2.5 text-left">Risk Level</th>
+                <th class="px-3 py-2.5 text-center">Working Days</th>
+                <th class="px-3 py-2.5 text-center">Days not in Campus</th>
+                <th class="px-3 py-2.5 text-center">Low</th>
+                <th class="px-3 py-2.5 text-center">High</th>
+                <th class="px-3 py-2.5 text-center">Rate</th>
+                <th class="px-3 py-2.5 text-left">Remarks</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <template v-for="row in section.rows" :key="row.user_id">
+                <tr class="align-top" :class="expanded[row.user_id] ? 'bg-indigo-50/40' : 'hover:bg-slate-50'">
+                  <td class="pl-3 py-2.5">
+                    <button
+                      type="button"
+                      class="rounded p-0.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
+                      :aria-expanded="!!expanded[row.user_id]"
+                      :aria-label="`Day-by-day breakdown for ${row.name}`"
+                      @click="toggleDaily(row)"
+                    >
+                      <ChevronRightIcon class="h-4 w-4 transition-transform" :class="{ 'rotate-90': expanded[row.user_id] }" />
+                    </button>
+                  </td>
+                  <td class="px-3 py-2.5 text-slate-400 tabular-nums">{{ row.number }}</td>
+                  <td class="px-3 py-2.5">
+                    <p class="font-medium text-slate-900 whitespace-nowrap">{{ row.name }}</p>
+                    <p class="text-xs text-slate-500">{{ row.position }}</p>
+                  </td>
+                  <td class="px-3 py-2.5">
+                    <button type="button" :disabled="!canManage" @click="canManage && openRiskLevelModal(row)" class="inline-flex items-center gap-1 group" :class="{ 'cursor-default': !canManage }">
+                      <AppBadge :color="riskBadgeColor(row.risk_level)">{{ riskLevelLabel(row.risk_level) }}</AppBadge>
+                      <PencilSquareIcon v-if="canManage" class="h-3.5 w-3.5 text-slate-300 group-hover:text-slate-500" />
+                    </button>
+                  </td>
+                  <td class="px-3 py-2.5 text-center tabular-nums">{{ row.working_days }}</td>
+                  <td class="px-3 py-2.5 text-center tabular-nums" :class="Number(row.days_not_in_campus) > 0 ? 'text-amber-700 font-medium' : 'text-slate-400'">{{ formatDays(row.days_not_in_campus) }}</td>
+                  <td class="px-3 py-2.5 text-center tabular-nums font-medium text-slate-900">{{ formatDays(row.low_days) }}</td>
+                  <td class="px-3 py-2.5 text-center tabular-nums font-medium text-slate-900">{{ formatDays(row.high_days) }}</td>
+                  <td class="px-3 py-2.5 text-center">
+                    <span class="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-sm font-semibold text-indigo-700 tabular-nums">{{ formatRate(row.rate) }}</span>
+                  </td>
+                  <td class="px-3 py-2.5 text-slate-600 min-w-[20rem]">
+                    <div class="flex items-start justify-between gap-2">
+                      <ul class="space-y-0.5">
+                        <li v-for="(line, i) in remarkLines(row.remarks)" :key="i">
+                          <span v-if="line.label" class="font-medium text-slate-800">{{ line.label }}:</span>
+                          {{ line.text }}
+                        </li>
+                      </ul>
+                      <button v-if="canManage" type="button" @click="openNoteModal(row)" class="shrink-0 text-slate-300 hover:text-slate-500" aria-label="Edit remarks">
+                        <PencilSquareIcon class="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="expanded[row.user_id]" class="bg-slate-50/70">
+                  <td></td>
+                  <td colspan="9" class="px-3 pb-4 pt-1">
+                    <p v-if="daily[row.user_id]?.loading" class="text-sm text-slate-400">Loading…</p>
+                    <p v-else-if="daily[row.user_id]?.error" class="text-sm text-red-600">Could not load the daily breakdown. Collapse and expand to try again.</p>
+                    <p v-else-if="!daily[row.user_id]?.days.length" class="text-sm text-slate-400">No DTR records in this period.</p>
+                    <table v-else class="w-full max-w-4xl text-xs bg-white border border-slate-200 rounded-lg overflow-hidden">
+                      <thead>
+                        <tr class="text-left font-semibold text-slate-500 uppercase tracking-wide bg-slate-50 border-b border-slate-200">
+                          <th class="px-3 py-2">Date</th>
+                          <th class="px-3 py-2">Status</th>
+                          <th class="px-3 py-2">Official Time</th>
+                          <th class="px-3 py-2">In</th>
+                          <th class="px-3 py-2">Out</th>
+                          <th class="px-3 py-2">Gate Pass (actual)</th>
+                          <th class="px-3 py-2 text-right">In Campus</th>
+                          <th class="px-3 py-2 text-center">Credit</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        <tr v-for="d in daily[row.user_id].days" :key="d.date">
+                          <td class="px-3 py-1.5 whitespace-nowrap text-slate-700">{{ formatDayDate(d.date) }}</td>
+                          <td class="px-3 py-1.5 text-slate-600">
+                            {{ d.status }}
+                            <span v-if="d.pending_penned" class="text-amber-700"> · penned entry pending review</span>
+                            <span v-else-if="d.incomplete" class="text-amber-700"> · incomplete punches</span>
+                          </td>
+                          <td class="px-3 py-1.5 whitespace-nowrap text-slate-500">{{ d.official_time ?? '—' }}</td>
+                          <td class="px-3 py-1.5 whitespace-nowrap tabular-nums">{{ d.time_in ?? '—' }}</td>
+                          <td class="px-3 py-1.5 whitespace-nowrap tabular-nums">{{ d.time_out ?? '—' }}</td>
+                          <td class="px-3 py-1.5 tabular-nums">
+                            <template v-if="d.gatepasses.length">
+                              <p v-for="gp in d.gatepasses" :key="gp" class="whitespace-nowrap">{{ gp }}</p>
+                            </template>
+                            <span v-else class="text-slate-300">—</span>
+                          </td>
+                          <td class="px-3 py-1.5 text-right whitespace-nowrap tabular-nums">{{ d.kind === 'campus' || d.minutes > 0 ? d.in_campus : '—' }}</td>
+                          <td class="px-3 py-1.5 text-center">
+                            <span class="inline-block min-w-[2rem] rounded px-1.5 py-0.5 font-semibold tabular-nums" :class="creditClass(d.credit)">{{ formatDays(d.credit) }}</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              </template>
+              <tr v-if="!section.rows.length">
+                <td colspan="10" class="px-4 py-8 text-center text-slate-400">{{ isFiltered ? 'No employees match the current filters.' : 'No employees in this category.' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <p class="text-xs text-slate-500">
-        A day counts as 1.0 Actual Exposure day at 6+ effective hours present, 0.5 day at 4&ndash;6 hours, and is not
-        counted below 4 hours. WFH days, official travel days, and unreviewed self-declared (penned) time are
-        excluded. Rate tiers: Low risk 10%/12%/15% and High risk 15%/23%/30% at &lt;8 / 8&ndash;14.9 / &ge;15 actual
-        exposure days. "For Certification" is computed on the Low tiers pending DOST certification. Risk level is
-        resolved as of the end of the selected period, from each employee's certification history.
+      <p class="text-xs text-slate-500 max-w-5xl">
+        A day counts as 1.0 Actual Exposure day at 6 or more hours in campus, 0.5 day at 4 to under 6 hours, and is not
+        counted below 4 hours. Hours in campus are counted within the employee's official time only (early arrival and
+        overtime are not counted), exclude the lunch break and the time actually outside on an approved gate pass, and
+        are capped at 8 hours a day. WFH days, official travel days, and unreviewed self-declared (penned) time are
+        excluded. Days not in Campus = Working Days less Actual Exposure days. Rate tiers: Low risk 10%/12%/15% and
+        High risk 15%/23%/30% at &lt;8 / 8&ndash;14.9 / &ge;15 actual exposure days. "For Certification" is computed on
+        the Low tiers pending DOST certification. Risk level is resolved as of the end of the selected period, from
+        each employee's certification history.
       </p>
 
     </div>
@@ -207,7 +311,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
 import { Head, router, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
 import AdminLayout from '@/Layouts/AdminLayout.vue'
@@ -218,7 +322,7 @@ import AppModal from '@/Components/AppModal.vue'
 import AppSelect from '@/Components/AppSelect.vue'
 import AppTextarea from '@/Components/AppTextarea.vue'
 import AppBadge from '@/Components/AppBadge.vue'
-import { ArrowDownTrayIcon, PrinterIcon, UserGroupIcon, PencilSquareIcon, TrashIcon, PlusIcon } from '@heroicons/vue/24/outline'
+import { ArrowDownTrayIcon, PrinterIcon, UserGroupIcon, PencilSquareIcon, TrashIcon, PlusIcon, ChevronRightIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
   sections:   Object,
@@ -253,19 +357,86 @@ const excelHref = computed(() => route('hr.dtr.hazard-report.excel', {
   date_to:   filterDateTo.value,
 }))
 
+const filterRisk = ref('')
+const search     = ref('')
+
+const allRows = computed(() => [...(props.sections.non_teaching ?? []), ...(props.sections.teaching ?? [])])
+const totalCount = computed(() => allRows.value.length)
+const isFiltered = computed(() => !!filterRisk.value || !!search.value.trim())
+
+function matchesFilters (row) {
+  if (filterRisk.value && (row.risk_level ?? 'none') !== filterRisk.value) return false
+  const q = search.value.trim().toLowerCase()
+  return !q || `${row.name} ${row.position ?? ''}`.toLowerCase().includes(q)
+}
+
+// Row numbers stay those of the full roster (same as the PDF/Excel) even when filtered.
 const visibleSections = computed(() => {
   let n = 0
-  const withNumbers = (rows) => rows.map((row) => ({ ...row, number: ++n }))
+  const numbered = (rows) => rows.map((row) => ({ ...row, number: ++n })).filter(matchesFilters)
 
   return [
-    { key: 'non_teaching', label: 'Non-Teaching Personnel', rows: withNumbers(props.sections.non_teaching ?? []) },
-    { key: 'teaching',     label: 'Teaching Personnel',     rows: withNumbers(props.sections.teaching ?? []) },
+    { key: 'non_teaching', label: 'Non-Teaching Personnel', rows: numbered(props.sections.non_teaching ?? []) },
+    { key: 'teaching',     label: 'Teaching Personnel',     rows: numbered(props.sections.teaching ?? []) },
   ]
 })
 
-const totalCount = computed(() =>
-  (props.sections.non_teaching?.length ?? 0) + (props.sections.teaching?.length ?? 0)
-)
+const shownCount = computed(() => visibleSections.value.reduce((sum, s) => sum + s.rows.length, 0))
+
+const summaryTiles = computed(() => {
+  const count = (level) => allRows.value.filter((r) => (r.risk_level ?? 'none') === level).length
+  const notCertified = count('none')
+
+  return [
+    { label: 'Personnel', value: totalCount.value },
+    { label: 'Low Risk', value: count('low') },
+    { label: 'High Risk', value: count('high') },
+    { label: 'For Certification', value: count('for_certification') },
+    { label: 'Not Certified', value: notCertified, tone: notCertified ? 'text-orange-600' : 'text-slate-900' },
+    { label: 'Gate Pass Days', value: allRows.value.reduce((sum, r) => sum + (r.gatepass_days ?? 0), 0) },
+  ]
+})
+
+// ── Day-by-day breakdown (loaded on expand) ─────────────────────────────────
+const expanded = reactive({})
+const daily    = reactive({})
+
+async function toggleDaily (row) {
+  expanded[row.user_id] = !expanded[row.user_id]
+  if (!expanded[row.user_id] || daily[row.user_id]?.days) return
+
+  daily[row.user_id] = { loading: true, error: false, days: null }
+  try {
+    const { data } = await axios.get(route('hr.dtr.hazard-report.daily', row.user_id), {
+      params: { date_from: props.date_from, date_to: props.date_to },
+    })
+    daily[row.user_id] = { loading: false, error: false, days: data }
+  } catch {
+    daily[row.user_id] = { loading: false, error: true, days: null }
+  }
+}
+
+// The breakdown is per period — drop what was loaded when the range changes.
+watch(() => [props.date_from, props.date_to], () => {
+  Object.keys(expanded).forEach((k) => delete expanded[k])
+  Object.keys(daily).forEach((k) => delete daily[k])
+})
+
+// "Label: text" lines render with the label emphasised; free-text lines as they are.
+function remarkLines (remarks) {
+  return String(remarks ?? '').split('\n').filter(Boolean).map((line) => {
+    const m = line.match(/^(Gatepass [A-Z][a-z]{2} \d{1,2}|[^:]{1,40}): (.+)$/)
+    return m ? { label: m[1], text: m[2] } : { label: null, text: line }
+  })
+}
+function formatDayDate (value) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })
+}
+function creditClass (credit) {
+  if (Number(credit) >= 1) return 'bg-emerald-50 text-emerald-700'
+  if (Number(credit) > 0) return 'bg-amber-50 text-amber-700'
+  return 'bg-slate-100 text-slate-500'
+}
 
 function riskLevelLabel (level) {
   return { low: 'Low', high: 'High', for_certification: 'For Certification' }[level] ?? 'Not Certified'

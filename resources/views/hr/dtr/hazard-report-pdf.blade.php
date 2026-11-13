@@ -5,19 +5,25 @@
 <style>
 * { box-sizing:border-box; }
 body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height:1.35; }
-.title { text-align:center; font-weight:bold; font-size:12pt; color:#060e50; text-transform:uppercase; letter-spacing:0.5px; margin:0 0 4px; }
-.subtitle { text-align:center; font-size:9pt; color:#475569; margin-bottom:14px; }
-.section-header { background:#334155; color:#fff; font-weight:bold; font-size:8pt; text-transform:uppercase; padding:4px 6px; margin-top:10px; }
-.roster { width:100%; border-collapse:collapse; font-size:7.3pt; }
-.roster th, .roster td { border:1px solid #64748b; padding:4px 5px; vertical-align:top; }
-.roster th { background:#e2e8f0; text-transform:uppercase; font-size:6.5pt; text-align:left; }
-.roster td.num { text-align:center; width:4%; }
-.roster td.name { width:15%; }
-.roster td.position { width:10%; }
-.roster td.risk { width:8%; }
-.roster td.center { text-align:center; width:6%; }
-.roster td.rate { text-align:center; width:6%; font-weight:bold; }
-.roster td.remarks { width:auto; white-space:pre-line; }
+.title { text-align:center; font-weight:bold; font-size:12.5pt; color:#0f1f4b; text-transform:uppercase; letter-spacing:0.6px; margin:0 0 3px; }
+.subtitle { text-align:center; font-size:9pt; color:#475569; margin-bottom:10px; }
+.summary { width:100%; border-collapse:collapse; margin-bottom:10px; }
+.summary td { width:20%; border:0.6pt solid #cbd5e1; padding:5px 8px; text-align:center; }
+.summary .k { font-size:6.5pt; text-transform:uppercase; letter-spacing:0.5px; color:#64748b; }
+.summary .v { font-size:12pt; font-weight:bold; color:#0f1f4b; }
+.section-header { background:#0f1f4b; color:#fff; font-weight:bold; font-size:8pt; text-transform:uppercase; letter-spacing:0.6px; padding:5px 7px; margin-top:10px; }
+.roster { width:100%; border-collapse:collapse; font-size:7.6pt; }
+.roster th, .roster td { border:0.6pt solid #94a3b8; padding:4px 5px; vertical-align:top; }
+.roster th { background:#e8edf5; color:#0f1f4b; text-transform:uppercase; font-size:6.5pt; letter-spacing:0.3px; text-align:left; vertical-align:middle; }
+.roster th.center { text-align:center; }
+.roster tr.alt td { background:#f8fafc; }
+.roster td.num { text-align:center; width:3%; color:#64748b; }
+.roster td.name { width:14%; font-weight:bold; }
+.roster td.position { width:12%; }
+.roster td.risk { width:7%; }
+.roster td.center { text-align:center; width:5%; }
+.roster td.rate { text-align:center; width:5%; font-weight:bold; color:#0f1f4b; }
+.roster td.remarks { width:39%; }
 .empty td { text-align:center; font-style:italic; color:#475569; }
 .note { margin-top:10px; font-size:7pt; color:#64748b; }
 
@@ -40,41 +46,57 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height
   to {{ \Carbon\Carbon::parse($date_to)->format('F j, Y') }}
 </div>
 
-@php $rowNumber = 0; @endphp
+@php
+  $rowNumber = 0;
+  $allRows   = collect($sections['non_teaching'])->merge($sections['teaching']);
+  $fmtDays   = fn ($v) => rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
+@endphp
+<table class="summary">
+  <tr>
+    <td><div class="k">Personnel</div><div class="v">{{ $allRows->count() }}</div></td>
+    <td><div class="k">Low Risk</div><div class="v">{{ $allRows->where('risk_level', 'low')->count() }}</div></td>
+    <td><div class="k">High Risk</div><div class="v">{{ $allRows->where('risk_level', 'high')->count() }}</div></td>
+    <td><div class="k">For Certification</div><div class="v">{{ $allRows->where('risk_level', 'for_certification')->count() }}</div></td>
+    <td><div class="k">Not Certified</div><div class="v">{{ $allRows->whereNull('risk_level')->count() }}</div></td>
+  </tr>
+</table>
+
 @foreach ([['non_teaching' => 'Non-Teaching Personnel'], ['teaching' => 'Teaching Personnel']] as $sectionMeta)
   @php [$sectionKey, $sectionLabel] = [array_key_first($sectionMeta), reset($sectionMeta)]; @endphp
   <div class="section-header">{{ $sectionLabel }}</div>
   <table class="roster">
     <thead>
       <tr>
-        <th class="num">#</th>
-        <th>Name</th>
-        <th>Position</th>
-        <th>Risk Level</th>
+        <th class="num" style="width:3%">#</th>
+        <th style="width:14%">Name</th>
+        <th style="width:12%">Position</th>
+        <th style="width:7%">Risk Level</th>
         <th class="center">Working<br>Days</th>
-        <th class="center">Low</th>
-        <th class="center">High</th>
+        <th class="center">Days not<br>in Campus</th>
+        <th class="center">Actual<br>Exp.<br>(Low)</th>
+        <th class="center">Actual<br>Exp.<br>(High)</th>
         <th class="center">Rate</th>
-        <th>Remarks</th>
+        <th style="width:39%">Remarks</th>
       </tr>
     </thead>
     <tbody>
       @forelse($sections[$sectionKey] as $row)
         @php $rowNumber++; @endphp
-        <tr>
+        <tr @if($loop->even) class="alt" @endif>
           <td class="num">{{ $rowNumber }}</td>
           <td class="name">{{ $row['name'] }}</td>
           <td class="position">{{ $row['position'] }}</td>
           <td class="risk" @if(! $row['risk_level']) style="color:#b91c1c;font-weight:bold;" @endif>{{ ['low' => 'Low', 'high' => 'High', 'for_certification' => 'For Certification'][$row['risk_level']] ?? 'NOT CERTIFIED' }}</td>
           <td class="center">{{ $row['working_days'] }}</td>
-          <td class="center">{{ $row['low_days'] === null ? '' : rtrim(rtrim(number_format($row['low_days'], 1), '0'), '.') }}</td>
-          <td class="center">{{ $row['high_days'] === null ? '' : rtrim(rtrim(number_format($row['high_days'], 1), '0'), '.') }}</td>
+          <td class="center">{{ $fmtDays($row['days_not_in_campus']) }}</td>
+          <td class="center">{{ $row['low_days'] === null ? '' : $fmtDays($row['low_days']) }}</td>
+          <td class="center">{{ $row['high_days'] === null ? '' : $fmtDays($row['high_days']) }}</td>
           <td class="rate">{{ round($row['rate'] * 100) }}%</td>
-          <td class="remarks">{{ $row['remarks'] }}</td>
+          <td class="remarks">{!! nl2br(e($row['remarks'])) !!}</td>
         </tr>
       @empty
         <tr class="empty">
-          <td colspan="9">No employees in this category.</td>
+          <td colspan="10">No employees in this category.</td>
         </tr>
       @endforelse
     </tbody>
@@ -82,8 +104,11 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height
 @endforeach
 
 <p class="note">
-  A day counts as 1.0 Actual Exposure day at 6+ effective hours present, 0.5 day at 4&ndash;6 hours, and is not
-  counted below 4 hours. WFH days, official travel days, and unreviewed self-declared (penned) time are excluded.
+  A day counts as 1.0 Actual Exposure day at 6 or more hours in campus, 0.5 day at 4 to under 6 hours, and is not
+  counted below 4 hours. Hours in campus are counted within the employee's official time only (early arrival and
+  overtime are not counted), exclude the lunch break and the time actually outside on an approved gate pass, and are
+  capped at 8 hours a day. WFH days, official travel days, and unreviewed self-declared (penned) time are excluded.
+  Days not in Campus = Working Days less Actual Exposure days.
   Rate tiers: Low risk 10%/12%/15% and High risk 15%/23%/30% at &lt;8 / 8&ndash;14.9 / &ge;15 actual exposure days.
   "For Certification" is computed on the Low tiers pending DOST certification.
   Rows marked <strong style="color:#b91c1c;">NOT CERTIFIED</strong> have no DOST risk-level certification on file — the
