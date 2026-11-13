@@ -85,8 +85,11 @@ class ApprovalService
                     $newStatus = 'rejected';
                     if ($action === 'certified') {
                         // Division Chiefs have no DC above them — skip straight to
-                        // the Campus Director / OCD stage.
-                        $newStatus = $application->user?->hasRole('DivisionChief')
+                        // the Campus Director / OCD stage. Same for staff of a division
+                        // whose chief is the Campus Director herself (ERR-2026-0200):
+                        // there is nobody to recommend above HR, and the OCD stage is hers.
+                        $newStatus = ($application->user?->hasRole('DivisionChief')
+                            || $this->divisionChiefIsCampusDirector($application->user))
                             ? 'forwarded'
                             : 'hr_verified';
                     }
@@ -195,6 +198,18 @@ class ApprovalService
                     break;
             }
         });
+    }
+
+    /** Whether the applicant's division is headed by the Campus Director (role OCD). */
+    private function divisionChiefIsCampusDirector(?User $applicant): bool
+    {
+        if (! $applicant?->division_id) {
+            return false;
+        }
+
+        $chiefId = \App\Models\Division::where('id', $applicant->division_id)->value('division_chief_id');
+
+        return $chiefId && $this->isHeadOfAgency(User::find($chiefId));
     }
 
     public const HEAD_OF_AGENCY_REMARKS = 'Automatically approved: applicant is the Head of Agency (approved on HR certification).';

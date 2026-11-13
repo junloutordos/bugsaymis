@@ -225,6 +225,47 @@ class LeaveApprovalWorkflowTest extends TestCase
         $this->assertDatabaseCount('digital_signatures', 0);
     }
 
+    /**
+     * ERR-2026-0200: a division whose chief is the Campus Director (role OCD, not
+     * DivisionChief) has nobody to recommend above HR, so HR certification forwards
+     * the leave straight to the Campus Director instead of parking it at hr_verified.
+     */
+    public function test_hr_certification_skips_division_chief_stage_when_divisions_chief_is_the_campus_director(): void
+    {
+        $ocd = User::factory()->create();
+        $ocd->roles()->attach(Role::firstOrCreate(['name' => 'OCD']));
+        $division = \App\Models\Division::forceCreate([
+            'division_name' => 'Office of the Campus Director', 'acronym' => 'OCD',
+            'division_chief_id' => $ocd->id, 'status' => 'active',
+        ]);
+        $staff = User::factory()->create(['division_id' => $division->id]);
+        $application = $this->makeApplication(['user_id' => $staff->id, 'status' => 'pending']);
+
+        $this->actingAs($this->approver)
+            ->post(route('hr.leave.approve', $application), ['stage' => 'hr_officer', 'action' => 'certified', 'remarks' => ''])
+            ->assertRedirect();
+
+        $this->assertSame('forwarded', $application->fresh()->status);
+    }
+
+    public function test_hr_certification_still_goes_to_division_chief_stage_for_an_ordinary_division(): void
+    {
+        $chief = User::factory()->create();
+        $chief->roles()->attach(Role::firstOrCreate(['name' => 'DivisionChief']));
+        $division = \App\Models\Division::forceCreate([
+            'division_name' => 'Ordinary Division', 'acronym' => 'ORD',
+            'division_chief_id' => $chief->id, 'status' => 'active',
+        ]);
+        $staff = User::factory()->create(['division_id' => $division->id]);
+        $application = $this->makeApplication(['user_id' => $staff->id, 'status' => 'pending']);
+
+        $this->actingAs($this->approver)
+            ->post(route('hr.leave.approve', $application), ['stage' => 'hr_officer', 'action' => 'certified', 'remarks' => ''])
+            ->assertRedirect();
+
+        $this->assertSame('hr_verified', $application->fresh()->status);
+    }
+
     private function makeApplication(array $overrides = []): LeaveApplication
     {
         $applicant = $overrides['user_id'] ?? null;
