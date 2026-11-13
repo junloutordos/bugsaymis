@@ -43,9 +43,12 @@ function wireAxios() {
 
 function wireInertia() {
   const started = new Map()
-  router.on('start', (e) => started.set(e.detail.visit, performance.now()))
+  // Inertia's success/error/invalid/exception events carry no `visit` (only start/finish do), so remember the
+  // one in flight; reading e.detail.visit there threw after every visit and logged errors as "GET /undefined".
+  let current = null
+  router.on('start', (e) => { current = e.detail.visit; started.set(current, performance.now()) })
   const finish = (e, status, errors) => {
-    const visit = e.detail.visit
+    const visit = e.detail.visit ?? current
     record(sanitizeRequest({
       method: visit?.method, url: visit?.url?.pathname ?? visit?.url, status,
       ms: performance.now() - (started.get(visit) ?? performance.now()),
@@ -55,7 +58,7 @@ function wireInertia() {
   }
   router.on('success', (e) => {
     const status = inertiaStatus(e.detail)
-    if (status !== 200 || e.detail.visit.method !== 'get') finish(e, status)
+    if (status !== 200 || (e.detail.visit ?? current)?.method !== 'get') finish(e, status)
   })
   router.on('error', (e) => finish(e, inertiaStatus(e.detail), e.detail.errors))
   router.on('invalid', (e) => finish(e, e.detail.response.status))

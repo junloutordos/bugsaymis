@@ -163,9 +163,9 @@ class RequestAccess
     {
         $divisionIds = collect($divisionIds)->all();
 
-        return $query->whereHas('requester', function ($q) use ($user, $divisionIds) {
+        return $query->whereHas('requester', function ($q) use ($user, $divisionIds, $escalateChiefRequests) {
             $q->where('users.id', '<>', $user->id)
-              ->where(function ($w) use ($user, $divisionIds) {
+              ->where(function ($w) use ($user, $divisionIds, $escalateChiefRequests) {
                   $w->whereIn('users.division_id', $divisionIds);
                   if ($escalateChiefRequests && $user->hasRole(config('rbac.escalation_role', 'OCD'))) {
                       $w->orWhereIn('users.id', self::chiefRequesterIds());
