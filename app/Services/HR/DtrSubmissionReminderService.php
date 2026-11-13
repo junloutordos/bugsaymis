@@ -26,7 +26,9 @@ class DtrSubmissionReminderService
         $employees = $this->employees();
         $out = ['sent' => [], 'lines' => []];
 
-        foreach ($this->monitor->rowsFor($employees, null, $asOf) as $row) {
+        $rows = $this->monitor->rowsFor($employees, null, $asOf);
+
+        foreach ($rows as $row) {
             if (! in_array($row['state'], ['due', 'overdue'], true)) {
                 continue;
             }
@@ -60,7 +62,48 @@ class DtrSubmissionReminderService
             }
         }
 
+        $this->nudgeStalledPrinted($out, $dry, $employees, $rows);
+
         return $out;
+    }
+
+    /**
+     * Nudges whoever holds a printed DTR that is past its Document Tracking due date (once per day), and tells HR once
+     * per document when it has been stalled 3+ days.
+     *
+     * @param  array{sent: array<string,int>, lines: list<string>}  $out
+     */
+    private function nudgeStalledPrinted(array &$out, bool $dry, $employees, $rows): void
+    {
+        $hrUsers = null;
+        $today = now()->format('Ymd');
+
+        foreach ($rows as $row) {
+            $stalled = (int) ($row['printed_stalled_days'] ?? 0);
+            if ($stalled < 1 || ! in_array($row['printed_stage'], ['with_unit_head', 'with_division_chief', 'with_ocd', 'at_hr'], true)) {
+                continue;
+            }
+            $u = $employees->firstWhere('id', $row['user_id']);
+            $docId = $row['printed_document_id'];
+            $periodEnd = Carbon::parse($row['period_to']);
+            $url = route('document-tracking.show', $docId);
+            $label = $u->name . ($row['last_from'] ? ', ' . Carbon::parse($row['last_from'])->format('M j') . ' – ' . Carbon::parse($row['last_to'])->format('M j, Y') : '');
+
+            $holders = \App\Models\DocumentRouting::where('document_id', $docId)->where('status', 'Pending')->with('receiver')->get()
+                ->pluck('receiver')->filter(fn ($r) => $r && $r->status !== 'inactive');
+            foreach ($holders as $holder) {
+                $this->send($out, $dry, $holder, $u, "printed_stall_{$docId}_{$today}", $periodEnd, 'DTR waiting for your action',
+                    "The DTR of {$label} has been waiting on you for {$stalled} day(s).", $url, 'printed_stall');
+            }
+
+            if ($stalled >= 3) {
+                $hrUsers ??= User::havingRole('HR')->where('status', '<>', 'inactive')->get();
+                foreach ($hrUsers as $hr) {
+                    $this->send($out, $dry, $hr, $u, "printed_stall_hr_{$docId}", $periodEnd, 'DTR stalled in Document Tracking',
+                        "The DTR of {$label} has been stalled for {$stalled} day(s)" . ($row['printed_holder'] ? " with {$row['printed_holder']}." : '.'), $url, 'printed_stall_hr');
+                }
+            }
+        }
     }
 
     /** HR nudge for one employee; limited to once per day. Returns false when already reminded today or nothing is due. */
@@ -119,7 +162,7 @@ class DtrSubmissionReminderService
     /** @var array<int,bool> */
     private array $unitHeads = [];
 
-    private function send(array &$out, bool $dry, User $to, User $employee, string $stage, Carbon $periodEnd, string $title, string $message, string $url): void
+    private function send(array &$out, bool $dry, User $to, User $employee, string $stage, Carbon $periodEnd, string $title, string $message, string $url, ?string $bucket = null): void
     {
         $logged = DtrSubmissionReminder::where(['user_id' => $employee->id, 'recipient_id' => $to->id, 'period_end' => $periodEnd->toDateString(), 'stage' => $stage])->exists();
         if ($logged) {
@@ -127,7 +170,7 @@ class DtrSubmissionReminderService
         }
 
         $out['lines'][] = ($dry ? '[dry] ' : '') . "{$stage}: {$employee->name} → {$to->name}";
-        $out['sent'][$stage] = ($out['sent'][$stage] ?? 0) + 1;
+        $out['sent'][$bucket ?? $stage] = ($out['sent'][$bucket ?? $stage] ?? 0) + 1;
         if ($dry) {
             return;
         }
