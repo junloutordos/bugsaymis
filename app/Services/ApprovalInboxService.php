@@ -34,9 +34,8 @@ class ApprovalInboxService
 {
     /**
      * @param  bool  $personal  Print mode: list only what is waiting at the stage(s) this person really holds.
-     *                          Skips the Administrator "every role at once" union, and does not let a Division
-     *                          Chief's seeded `hr.leave.approve` turn them into an HR Officer (the approve action
-     *                          already refuses that combination). The inbox screen and counts use the default mode.
+     *                          Skips the Administrator "every role at once" union. (A Division Chief's seeded
+     *                          `hr.leave.approve` never turns them into an HR Officer, in either mode.)
      */
     public function __construct(private User $user, private bool $personal = false) {}
 
@@ -79,8 +78,10 @@ class ApprovalInboxService
         $isHROfficer = $this->holds('hr.leave.approve');
         $isCidChief = $user->hasRole('CID Chief');
         $isAdmin = $user->hasRole('Administrator');
-        // Print mode: a Division Chief's seeded hr.leave.approve is not an HR Officer's stage (see ApprovalInboxController::authoriseApprove).
-        if ($this->personal && $isDivisionChief) {
+        // A Division Chief's seeded hr.leave.approve is not an HR Officer's stage: the approve action sends a chief to the
+        // division_chief stage, so a pending leave listed here could only ever be refused (ERR-2026-0198). Applies to the
+        // screen and the sidebar count as well as print.
+        if ($isDivisionChief) {
             $isHROfficer = false;
         }
         $isAcidaa = $this->holdsAcidaaDesignation($user);

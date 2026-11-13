@@ -14,9 +14,11 @@ use Illuminate\Support\Collection;
  * by Exposure Risk Level and Actual Exposure" roster (previously kept as a
  * hand-maintained spreadsheet).
  *
- * Actual Exposure days: a day counts as 1 full day at >=6 effective hours
- * present, 0.5 day at 4-6 hours, and is not counted below 4. "Effective
- * hours" excludes gate-pass deducted time (not actual on-site presence).
+ * Actual Exposure days: a day counts as 1 full day at >=6 hours in campus,
+ * 0.5 day at 4 to <6 hours, and is not counted below 4. "Hours in campus"
+ * (DTRService::inCampusBreakdown) are the punches clipped to the employee's
+ * official time — early arrival and overtime don't count — minus lunch and
+ * minus the time actually outside on an approved gate pass, capped at 8.
  * WFH days and official-travel days never count. A day involving
  * self-declared "penned" data only counts on the strength of its VERIFIED
  * (biometric/online) punches alone until HR approves the penned entry
@@ -56,26 +58,23 @@ class HazardReportService
     }
 
     /**
+     * @param  bool  $withDaily  include each row's day-by-day breakdown (Excel "Daily Breakdown" sheet)
      * @return array{non_teaching: Collection, teaching: Collection}
      */
-    public function generate(string $dateFrom, string $dateTo): array
+    public function generate(string $dateFrom, string $dateTo, bool $withDaily = false): array
     {
-        $users = User::employees()
-            ->where('status', 'active')
-            ->whereIn('emp_category', ['Plantilla Teaching', 'Plantilla Non-Teaching'])
-            // Office/secondary accounts have no biometric badge; staff on study leave are tagged in Faculty List.
-            ->whereNotNull('badge_id')
-            ->where('badge_id', '<>', '')
-            ->where(fn ($q) => $q->where('on_study_leave', false)->orWhereNull('on_study_leave'))
-            ->orderBy('name')
-            ->get(['id', 'name', 'position', 'emp_category']);
+        $users = $this->rosterQuery()->orderBy('name')->get(['id', 'name', 'position', 'emp_category', 'badge_id']);
 
-        $recordsByUser = DtrRecord::with('leaveApplication.leaveType')
+        $recordsByUser = DtrRecord::with(['leaveApplication.leaveType', 'schedule'])
             ->whereIn('user_id', $users->pluck('id'))
             ->whereBetween('work_date', [$dateFrom, $dateTo])
             ->orderBy('work_date')
             ->get()
             ->groupBy('user_id');
+
+        $passesByBadge = $this->dtrService->gatepassPassesForBadges(
+            $users->pluck('badge_id')->map(fn ($b) => (string) $b)->all(), $dateFrom, $dateTo
+        );
 
         $notesByUser = HazardExposureNote::where('period_from', $dateFrom)
             ->where('period_to', $dateTo)
@@ -94,54 +93,195 @@ class HazardReportService
             ->groupBy('user_id')
             ->map(fn (Collection $rows) => $rows->sortByDesc('effective_date')->first());
 
-        $rows = $users->map(function (User $user) use ($recordsByUser, $notesByUser, $riskLevelsByUser, $dateFrom, $dateTo) {
-            $records = $recordsByUser->get($user->id, collect());
+        $rows = $users->map(function (User $user) use ($recordsByUser, $passesByBadge, $notesByUser, $riskLevelsByUser, $dateFrom, $dateTo, $withDaily) {
+            $days = $this->classifyDays(
+                $recordsByUser->get($user->id, collect()),
+                $passesByBadge[(string) $user->badge_id] ?? []
+            );
 
-            $riskLevel   = $riskLevelsByUser->get($user->id)?->risk_level;
-            $isHigh      = $riskLevel === 'high';
-            $workingDays = $records->where('day_type', 'regular')->count();
-
-            $fullDays = 0;
-            $halfDays = 0;
-            $halfDayDates = [];
-
-            foreach ($records as $record) {
-                $weight = $this->dayWeight($record);
-
-                if ($weight === 1.0) {
-                    $fullDays++;
-                } elseif ($weight === 0.5) {
-                    $halfDays++;
-
-                    if (in_array($record->attendance_status, ['present', 'half_day'], true) && ! $record->is_travel) {
-                        $halfDayDates[] = Carbon::parse($record->work_date);
-                    }
-                }
-            }
-
-            $exposureDays = $fullDays + ($halfDays * 0.5);
+            $riskLevel    = $riskLevelsByUser->get($user->id)?->risk_level;
+            $isHigh       = $riskLevel === 'high';
+            $workingDays  = collect($days)->where('day_type', 'regular')->count();
+            $exposureDays = (float) collect($days)->sum('credit');
             $note         = $notesByUser->get($user->id);
 
-            return [
+            $row = [
                 'user_id'                     => $user->id,
                 'name'                        => $user->name,
                 'position'                    => $user->position,
                 'emp_category'                => $user->emp_category,
                 'risk_level'                  => $riskLevel,
                 'working_days'                => $workingDays,
+                'days_not_in_campus'          => max(0, $workingDays - $exposureDays),
                 'low_days'                    => $isHigh ? null : $exposureDays,
                 'high_days'                   => $isHigh ? $exposureDays : null,
                 'rate'                        => $this->tierRate($isHigh ? self::HIGH_RATE_TIERS : self::LOW_RATE_TIERS, $exposureDays),
-                'remarks'                     => $this->buildRemarks($records, $halfDayDates, $dateFrom, $dateTo, $note),
+                'gatepass_days'               => collect($days)->filter(fn ($d) => $d['gatepasses'])->count(),
+                'remarks'                     => $this->buildRemarks($days, $dateFrom, $dateTo, $note),
                 'note'                        => $note?->note,
                 'is_reclassification_pending' => (bool) $note?->is_reclassification_pending,
             ];
+
+            if ($withDaily) {
+                $row['daily'] = $this->presentDays($days);
+            }
+
+            return $row;
         });
 
         return [
             'non_teaching' => $rows->filter(fn ($r) => str_contains($r['emp_category'], 'Non-Teaching'))->values(),
             'teaching'     => $rows->reject(fn ($r) => str_contains($r['emp_category'], 'Non-Teaching'))->values(),
         ];
+    }
+
+    /**
+     * One employee's day-by-day basis for the period — what the report page
+     * shows when a row is expanded.
+     */
+    public function dailyBreakdown(User $user, string $dateFrom, string $dateTo): array
+    {
+        $records = DtrRecord::with(['leaveApplication.leaveType', 'schedule'])
+            ->where('user_id', $user->id)
+            ->whereBetween('work_date', [$dateFrom, $dateTo])
+            ->orderBy('work_date')
+            ->get();
+
+        $passes = $this->dtrService->gatepassPassesForBadges([(string) $user->badge_id], $dateFrom, $dateTo);
+
+        return $this->presentDays($this->classifyDays($records, $passes[(string) $user->badge_id] ?? []));
+    }
+
+    private function rosterQuery()
+    {
+        return User::employees()
+            ->where('status', 'active')
+            ->whereIn('emp_category', ['Plantilla Teaching', 'Plantilla Non-Teaching'])
+            // Office/secondary accounts have no biometric badge; staff on study leave are tagged in Faculty List.
+            ->whereNotNull('badge_id')
+            ->where('badge_id', '<>', '')
+            ->where(fn ($q) => $q->where('on_study_leave', false)->orWhereNull('on_study_leave'));
+    }
+
+    /**
+     * Classify every DTR day of one employee: where they were, how long they
+     * were in campus, and the Actual Exposure credit that earns.
+     *
+     * @param  array<string, list<array{out: int, in: int, undertime: bool}>>  $passesByDate
+     * @return list<array<string, mixed>>
+     */
+    private function classifyDays(Collection $records, array $passesByDate): array
+    {
+        $days = [];
+
+        foreach ($records as $record) {
+            $date   = Carbon::parse($record->work_date);
+            $passes = $passesByDate[$date->toDateString()] ?? [];
+
+            $kind  = 'campus';
+            $label = null;
+            if ($record->attendance_status === 'wfh') {
+                $kind = 'wfh';
+            } elseif ($record->attendance_status === 'on_leave' && $record->leaveApplication) {
+                $kind  = 'leave';
+                $label = $record->leaveApplication->leaveType->name ?? 'Leave';
+            } elseif ($record->is_travel || $record->attendance_status === 'on_official_business') {
+                $kind  = 'travel';
+                $label = trim((string) $record->travel_remarks) ?: 'Official Business';
+            } elseif ($record->attendance_status === 'absent') {
+                $kind = 'absent';
+            } elseif ($record->attendance_status === 'holiday') {
+                $kind = 'holiday';
+            }
+
+            $hasPennedData = $record->penned_time_in_am || $record->penned_time_out_am
+                || $record->penned_time_in_pm || $record->penned_time_out_pm
+                || $record->penned_submitted_at;
+            // Don't credit the pending self-declared portion — only the
+            // verified punches count until HR reviews it.
+            $pendingPenned = $hasPennedData && ! $record->penned_reviewed_at;
+
+            $minutes    = 0;
+            $official   = null;
+            $incomplete = false;
+            // WFH and official travel are never on-site, whatever the DTR hours say.
+            if ($kind !== 'wfh' && ! $record->is_travel) {
+                $breakdown = $this->dtrService->inCampusBreakdown($record, $passes, $pendingPenned);
+                $official  = $breakdown['official'];
+                // Punches exist but don't pair up (e.g. a lone time-in).
+                $incomplete = $breakdown['minutes'] === null && (float) $record->hours_worked <= 0
+                    && ($record->time_in_am || $record->time_out_am || $record->time_in_pm || $record->time_out_pm);
+                $minutes   = $breakdown['minutes']
+                    // No usable punch pair: a reviewed/manual record still
+                    // carries its (gate-pass-net) hours; a pending one earns nothing.
+                    ?? ($pendingPenned ? 0 : (int) round(min(8, (float) $record->hours_worked) * 60));
+            }
+
+            $days[] = [
+                'date'           => $date,
+                'day_type'       => $record->day_type,
+                'kind'           => $kind,
+                'label'          => $label,
+                'status'         => $record->attendance_status,
+                'official'       => $official,
+                'time_in'        => $record->time_in_am ?? $record->time_in_pm ?? $record->penned_time_in_am ?? $record->penned_time_in_pm,
+                'time_out'       => $record->time_out_pm ?? $record->time_out_am ?? $record->penned_time_out_pm ?? $record->penned_time_out_am,
+                'gatepasses'     => $passes,
+                'minutes'        => $minutes,
+                'credit'         => $this->creditFor($minutes),
+                'pending_penned' => $pendingPenned,
+                'incomplete'     => (bool) $incomplete,
+            ];
+        }
+
+        return $days;
+    }
+
+    private function creditFor(int $minutes): float
+    {
+        if ($minutes >= self::FULL_DAY_THRESHOLD * 60) {
+            return 1.0;
+        }
+
+        return $minutes >= self::HALF_DAY_THRESHOLD * 60 ? 0.5 : 0.0;
+    }
+
+    /** Display-ready version of classifyDays() for the page and the Excel sheet. */
+    private function presentDays(array $days): array
+    {
+        return array_map(fn (array $d) => [
+            'date'           => $d['date']->toDateString(),
+            'status'         => match ($d['kind']) {
+                'wfh'    => 'WFH',
+                'leave'  => $d['label'],
+                'travel' => $d['label'],
+                'absent'  => 'Absent',
+                'holiday' => 'Holiday',
+                default   => in_array($d['day_type'], ['regular', null], true) ? 'In campus' : 'In campus (non-working day)',
+            },
+            'kind'           => $d['kind'],
+            'official_time'  => $d['official'] ? $this->clock($d['official'][0]).' – '.$this->clock($d['official'][1]) : null,
+            'time_in'        => $d['time_in'] ? Carbon::parse($d['time_in'])->format('g:i A') : null,
+            'time_out'       => $d['time_out'] ? Carbon::parse($d['time_out'])->format('g:i A') : null,
+            'gatepasses'     => array_map(fn ($p) => $this->clock($p['out']).' – '.$this->clock($p['in']), $d['gatepasses']),
+            'in_campus'      => $this->duration($d['minutes']),
+            'minutes'        => $d['minutes'],
+            'credit'         => $d['credit'],
+            'pending_penned' => $d['pending_penned'],
+            'incomplete'     => $d['incomplete'],
+        ], $days);
+    }
+
+    /** Minutes from midnight → "9:28 AM". */
+    private function clock(int $minutes): string
+    {
+        return Carbon::today()->addMinutes($minutes)->format('g:i A');
+    }
+
+    /** Minutes → "4h 52m". */
+    private function duration(int $minutes): string
+    {
+        return intdiv($minutes, 60).'h '.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT).'m';
     }
 
     private function tierRate(array $tiers, float $days): float
@@ -155,77 +295,55 @@ class HazardReportService
         return end($tiers)['rate'];
     }
 
-    private function dayWeight(DtrRecord $record): float
-    {
-        if ($record->attendance_status === 'wfh' || $record->is_travel) {
-            return 0.0;
-        }
-
-        $hasPennedData = $record->penned_time_in_am || $record->penned_time_out_am
-            || $record->penned_time_in_pm || $record->penned_time_out_pm
-            || $record->penned_submitted_at;
-
-        $hoursWorked = (float) $record->hours_worked;
-        if ($hasPennedData && ! $record->penned_reviewed_at) {
-            // Don't credit the pending self-declared portion — only the
-            // verified punches count until HR reviews it.
-            $hoursWorked = $this->dtrService->computeVerifiedHoursWorked($record);
-        }
-
-        $effectiveHours = max(0, $hoursWorked - ((float) $record->gatepass_deduction_minutes / 60));
-
-        if ($effectiveHours >= self::FULL_DAY_THRESHOLD) {
-            return 1.0;
-        }
-
-        if ($effectiveHours >= self::HALF_DAY_THRESHOLD) {
-            return 0.5;
-        }
-
-        return 0.0;
-    }
-
     /**
-     * Best-effort narrative remarks from DTR data (WFH / Leave / Official
-     * Business / Absent / Gatepass-hour-bracket / half-day-hours dates), with
-     * HR's own free-text note and CAE flag appended. Judgment calls like "no
-     * accomplishment report" live only in that HR note — they cannot be
-     * derived from attendance data.
+     * Best-effort narrative remarks from the classified days (WFH / Leave /
+     * Official Business / Absent, hours in campus on short days, and each
+     * gate pass with its actual recorded times), with HR's own free-text
+     * note and CAE flag appended. Judgment calls like "no accomplishment
+     * report" live only in that HR note — they cannot be derived from
+     * attendance data.
      */
-    private function buildRemarks(Collection $records, array $halfDayDates, string $dateFrom, string $dateTo, ?HazardExposureNote $note): string
+    private function buildRemarks(array $days, string $dateFrom, string $dateTo, ?HazardExposureNote $note): string
     {
-        $wfhDates      = [];
-        $absentDates   = [];
-        $leaveGroups   = [];
-        $travelGroups  = [];
-        $gatepassByBracket = [
-            'at least 6 hours'        => [],
-            'between 4 and 6 hours'   => [],
-            'less than 4 hours'       => [],
-        ];
+        $wfhDates     = [];
+        $absentDates  = [];
+        $leaveGroups  = [];
+        $travelGroups = [];
+        $halfDays     = [];
+        $shortDays    = [];
+        $gatepassLines = [];
 
-        foreach ($records as $record) {
-            $date = Carbon::parse($record->work_date);
+        foreach ($days as $day) {
+            $date = $day['date'];
 
-            if ($record->attendance_status === 'wfh') {
-                $wfhDates[] = $date;
-            } elseif ($record->attendance_status === 'on_leave' && $record->leaveApplication) {
-                $label = $record->leaveApplication->leaveType->name ?? 'Leave';
-                $leaveGroups[$label][] = $date;
-            } elseif ($record->is_travel || $record->attendance_status === 'on_official_business') {
-                $label = trim((string) $record->travel_remarks) ?: 'Official Business';
-                $travelGroups[$label][] = $date;
-            } elseif ($record->attendance_status === 'absent') {
-                $absentDates[] = $date;
+            match ($day['kind']) {
+                'wfh'    => $wfhDates[] = $date,
+                'leave'  => $leaveGroups[$day['label']][] = $date,
+                'travel' => $travelGroups[$day['label']][] = $date,
+                'absent' => $absentDates[] = $date,
+                default  => null,
+            };
+
+            if ($day['kind'] !== 'campus') {
+                continue;
             }
 
-            $gpMinutes = (float) $record->gatepass_deduction_minutes;
-            if ($gpMinutes > 0) {
-                $hours   = $gpMinutes / 60;
-                $bracket = $hours >= self::FULL_DAY_THRESHOLD
-                    ? 'at least 6 hours'
-                    : ($hours >= self::HALF_DAY_THRESHOLD ? 'between 4 and 6 hours' : 'less than 4 hours');
-                $gatepassByBracket[$bracket][] = $date;
+            if ($day['gatepasses']) {
+                $times = implode('; ', array_map(
+                    fn ($p) => 'out '.$this->clock($p['out']).', in '.$this->clock($p['in']),
+                    $day['gatepasses']
+                ));
+                $gatepassLines[] = 'Gatepass '.$date->format('M j').": {$times} — in campus ".$this->duration($day['minutes'])
+                    .' ('.$this->creditLabel($day['credit']).')';
+            } elseif ($day['credit'] < 1.0) {
+                $entry = $date->format('M j').' ('.($day['incomplete'] ? 'incomplete punches' : $this->duration($day['minutes']))
+                    .($day['pending_penned'] ? ', penned entry pending HR review' : '').')';
+
+                if ($day['credit'] === 0.5) {
+                    $halfDays[] = $entry;
+                } else {
+                    $shortDays[] = $entry;
+                }
             }
         }
 
@@ -243,14 +361,13 @@ class HazardReportService
         if ($absentDates) {
             $lines[] = 'Absent: '.$this->formatDateList($absentDates);
         }
-        if ($halfDayDates) {
-            $lines[] = '4≤ hours<6: '.$this->formatDateList($halfDayDates);
+        if ($halfDays) {
+            $lines[] = '4 to <6 hours in campus: '.implode(', ', $halfDays);
         }
-        foreach ($gatepassByBracket as $bracket => $dates) {
-            if ($dates) {
-                $lines[] = 'Gatepass: '.$this->formatDateList($dates)." ({$bracket})";
-            }
+        if ($shortDays) {
+            $lines[] = 'Less than 4 hours in campus: '.implode(', ', $shortDays);
         }
+        array_push($lines, ...$gatepassLines);
 
         if (! $lines) {
             $lines[] = 'Complete Attendance for '.$this->periodLabel($dateFrom, $dateTo);
@@ -264,6 +381,11 @@ class HazardReportService
         }
 
         return implode("\n", $lines);
+    }
+
+    private function creditLabel(float $credit): string
+    {
+        return $credit === 1.0 ? '1 day' : ($credit === 0.5 ? '0.5 day' : 'not counted');
     }
 
     private function periodLabel(string $dateFrom, string $dateTo): string
