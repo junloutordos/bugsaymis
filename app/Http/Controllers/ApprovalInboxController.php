@@ -186,6 +186,36 @@ class ApprovalInboxController extends Controller
     }
 
     /**
+     * Division Chief approve/decline of a gate pass through GatePassController::update(). update() refuses
+     * with a JSON 4xx, or quietly ignores a status change it does not allow (e.g. the chief's own pass), and
+     * the inbox used to flash "approved" regardless (ERR-2026-0201). Report the real outcome instead.
+     */
+    private function gatePassDivisionChiefDecision(Request $request, int $id, string $expectedStatus, string $doneMessage)
+    {
+        $verb = $expectedStatus === 'Division Approved' ? 'approved' : 'declined';
+        $fallback = "This gate pass could not be {$verb}. It may no longer be pending, or it is your own gate pass, which you cannot act on.";
+
+        try {
+            $response = app(GatePassController::class)->update($request, $id);
+        } catch (HttpException $e) {
+            return back()->withErrors(['message' => $e->getMessage() ?: $fallback]);
+        }
+
+        if ($response instanceof \Illuminate\Http\JsonResponse && $response->getStatusCode() >= 400) {
+            $data = $response->getData(true);
+            $detail = collect($data['errors'] ?? [])->flatten()->first();
+
+            return back()->withErrors(['message' => $detail ?: ($data['message'] ?? $fallback)]);
+        }
+
+        if (DB::table('gatepass')->where('id', $id)->value('status') !== $expectedStatus) {
+            return back()->withErrors(['message' => $fallback]);
+        }
+
+        return back()->with('success', $doneMessage);
+    }
+
+    /**
      * POST /approvals/{type}/{id}/decline
      */
     public function decline(Request $request, string $type, int $id)
@@ -1038,10 +1068,8 @@ class ApprovalInboxController extends Controller
                 // Division Chief approval: run update() for side effects (signing, notifications, DTR)
                 // but don't return its JSON response — redirect back instead.
                 $request->merge(['status' => 'Division Approved']);
-                app(GatePassController::class)
-                    ->update($request, $record->id);
 
-                return back()->with('success', 'Gate pass approved.');
+                return $this->gatePassDivisionChiefDecision($request, $record->id, 'Division Approved', 'Gate pass approved.');
 
             case 'leave_applications':
                 $stage = $this->resolveLeaveStage($user, $record);
@@ -1217,10 +1245,8 @@ class ApprovalInboxController extends Controller
                     'status' => 'Division Declined',
                     'decline_reason' => $request->input('reason'),
                 ]);
-                app(GatePassController::class)
-                    ->update($request, $record->id);
 
-                return back()->with('success', 'Gate pass declined.');
+                return $this->gatePassDivisionChiefDecision($request, $record->id, 'Division Declined', 'Gate pass declined.');
 
             case 'leave_applications':
                 $stage = $this->resolveLeaveStage($user, $record);
