@@ -2372,6 +2372,38 @@ Route::prefix('kiosk/gantimpala-agad')->name('kiosk.gantimpala.')->group(functio
 // ══════════════════════════════════════════════════════════════════════════════
 // HR Module Routes
 // ══════════════════════════════════════════════════════════════════════════════
+// ── Hazard Pay (HR) ───────────────────────────────────────────────────────────
+// hazard.view / hazard.manage permission, or a seat on the linked Hazard Allowance Committee.
+Route::middleware(['auth', 'verified', 'hazard.access:view'])->prefix('hazard')->name('hazard.')->group(function () {
+    $c = \App\Http\Controllers\HR\HazardController::class;
+
+    Route::get('/', [$c, 'overview'])->name('overview');
+    Route::get('/report', [$c, 'report'])->name('report');
+    Route::get('/report/pdf', [$c, 'reportPdf'])->name('report.pdf');
+    Route::get('/report/excel', [$c, 'reportExcel'])->name('report.excel');
+    Route::get('/report/daily/{user}', [$c, 'reportDaily'])->name('report.daily');
+
+    // Read-only DTR of the hazard roster — GET only, no write route exists here.
+    Route::get('/dtr', [$c, 'dtrIndex'])->name('dtr.index');
+    Route::get('/dtr/{user}', [$c, 'dtrShow'])->name('dtr.show');
+
+    Route::get('/risk-levels', [$c, 'riskLevels'])->name('risk-levels');
+    Route::get('/risk-levels/{user}/history', [$c, 'riskLevelHistory'])->name('risk-levels.history');
+
+    Route::get('/review', [$c, 'reviews'])->name('review');
+    Route::get('/committee', [$c, 'committee'])->name('committee');
+
+    Route::middleware('hazard.access:manage')->group(function () use ($c) {
+        Route::post('/report/note/{user}', [$c, 'upsertNote'])->name('note');
+        Route::post('/risk-levels/{user}', [$c, 'storeRiskLevel'])->name('risk-levels.store');
+        Route::post('/review/submit', [$c, 'submitReview'])->name('review.submit');
+        Route::post('/review/{review}/decide', [$c, 'decideReview'])->name('review.decide');
+        Route::post('/review/{review}/reopen', [$c, 'reopenReview'])->name('review.reopen');
+    });
+
+    Route::put('/committee/link', [$c, 'linkCommittee'])->middleware('hazard.access:link')->name('committee.link');
+});
+
 Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(function () {
 
     // ── Comprehensive HR Dashboard ────────────────────────────────────────────
@@ -2575,22 +2607,9 @@ Route::middleware(['auth', 'verified'])->prefix('hr')->name('hr.')->group(functi
         ->name('dtr.print');
     Route::get('/dtr/{user}/checklist', [\App\Http\Controllers\HR\DtrRecordController::class, 'printChecklist'])
         ->name('dtr.checklist');
-    Route::get('/dtr/hazard-report', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardReport'])
+    // Hazard Pay moved to its own module (/hazard); keep the old entry point working.
+    Route::get('/dtr/hazard-report', fn (\Illuminate\Http\Request $request) => redirect()->route('hazard.report', $request->query()))
         ->name('dtr.hazard-report');
-    Route::get('/dtr/hazard-report/pdf', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardReportPdf'])
-        ->name('dtr.hazard-report.pdf');
-    Route::get('/dtr/hazard-report/excel', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardReportExcel'])
-        ->name('dtr.hazard-report.excel');
-    Route::get('/dtr/hazard-report/daily/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardReportDaily'])
-        ->name('dtr.hazard-report.daily');
-    Route::get('/dtr/hazard-report/risk-level/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'hazardRiskLevelHistory'])
-        ->name('dtr.hazard-report.risk-level.history');
-    Route::post('/dtr/hazard-report/risk-level/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'storeHazardRiskLevel'])
-        ->name('dtr.hazard-report.risk-level.store');
-    Route::post('/dtr/hazard-report/note/{user}', [\App\Http\Controllers\HR\DtrRecordController::class, 'upsertHazardExposureNote'])
-        ->name('dtr.hazard-report.note');
-    Route::put('/dtr/hazard-report/committee', [\App\Http\Controllers\HR\DtrRecordController::class, 'updateHazardCommittee'])
-        ->name('dtr.hazard-report.committee');
 
     // ── Work Schedules — HR Admin ─────────────────────────────────────────────
     Route::get('/schedules', [\App\Http\Controllers\HR\EmployeeScheduleController::class, 'index'])

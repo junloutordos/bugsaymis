@@ -43,6 +43,7 @@ const roleNames = computed(() => {
     ...base,
     // Synthetic roles: committee head / SA coordinator, AUH, advisory-schedule scope.
     ...(page.props.isPMRater ? ['PMRater'] : []),
+    ...(page.props.isHazardMember ? ['HazardMember'] : []),
     ...(page.props.isFunctionHead ? ['FunctionHead'] : []),
     ...(page.props.isAUH ? ['AUH'] : []),
     ...(page.props.isClassRecordApprover ? ['ClassRecordApprover'] : []),

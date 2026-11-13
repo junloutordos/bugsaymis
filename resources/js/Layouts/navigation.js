@@ -21,6 +21,7 @@ import {
   MapPinIcon,
   Cog6ToothIcon,
   ExclamationTriangleIcon,
+  ShieldExclamationIcon,
   MicrophoneIcon,
   UserGroupIcon,
   ChartBarIcon,
@@ -385,7 +386,7 @@ export const menuItems = [
     {
       label: "Human Resource",
       icon: UserGroupIcon,
-      roles: ["Administrator", "HR", "Faculty", "Staff", "DivisionChief", "OCD"],
+      roles: ["Administrator", "HR", "Faculty", "Staff", "DivisionChief", "OCD", "HazardMember"],
       children: [
       {
         label: "HR Dashboard",
@@ -568,6 +569,15 @@ export const menuItems = [
         href: route('hr.holidays.index'),
         icon: StarIcon,
         permissions: ["hr.employees.manage"],
+      },
+      {
+        label: "Hazard Pay",
+        routeName: "hazard.*",
+        href: route('hazard.overview'),
+        icon: ShieldExclamationIcon,
+        permissions: ["hazard.view", "hazard.manage"],
+        // Committee members reach it through their seat, not a permission.
+        orRoles: ["HazardMember"],
       },
       {
         label: "Biometric Logs",

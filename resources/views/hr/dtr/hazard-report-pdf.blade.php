@@ -25,6 +25,14 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height
 .roster td.rate { text-align:center; width:5%; font-weight:bold; color:#0f1f4b; }
 .roster td.remarks { width:39%; }
 .empty td { text-align:center; font-style:italic; color:#475569; }
+.status { text-align:center; margin:-4px 0 10px; font-size:7.5pt; letter-spacing:0.4px; text-transform:uppercase; }
+.status span { display:inline-block; padding:2px 10px; border:0.6pt solid; font-weight:bold; }
+.status .ok { color:#166534; border-color:#86efac; background:#f0fdf4; }
+.status .wait { color:#92400e; border-color:#fcd34d; background:#fffbeb; }
+.status .draft { color:#475569; border-color:#cbd5e1; background:#f8fafc; }
+.endorsement { margin-top:14px; font-size:7.5pt; }
+.endorsement table { width:100%; border-collapse:collapse; }
+.endorsement td { border:0.6pt solid #cbd5e1; padding:3px 6px; }
 .note { margin-top:10px; font-size:7pt; color:#64748b; }
 
 .committee { margin-top:24px; }
@@ -44,6 +52,19 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height
 <div class="subtitle">
   For {{ \Carbon\Carbon::parse($date_from)->format('F j, Y') }}
   to {{ \Carbon\Carbon::parse($date_to)->format('F j, Y') }}
+</div>
+
+@php
+  $reviewStatus = $review['status'] ?? 'draft';
+@endphp
+<div class="status">
+  @if ($reviewStatus === 'endorsed')
+    <span class="ok">Endorsed by the Hazard Allowance Committee on {{ \Carbon\Carbon::parse($review['endorsed_at'])->format('F j, Y') }}</span>
+  @elseif ($reviewStatus === 'under_review')
+    <span class="wait">Under committee review — not yet endorsed</span>
+  @else
+    <span class="draft">Draft — not yet endorsed by the committee</span>
+  @endif
 </div>
 
 @php
@@ -149,6 +170,19 @@ body { font-family:Arial,sans-serif; color:#1e293b; font-size:8.5pt; line-height
     <p style="text-align:center;color:#94a3b8;font-style:italic;">Committee roster not yet configured.</p>
   @endif
 </div>
+
+@if (($review['status'] ?? null) === 'endorsed' && ! empty($review['signoffs']))
+  <div class="endorsement">
+    <table>
+      @foreach ($review['signoffs'] as $s)
+        <tr>
+          <td style="width:40%"><strong>{{ strtoupper($s['name']) }}</strong></td>
+          <td>Endorsed {{ \Carbon\Carbon::parse($s['decided_at'])->format('F j, Y g:i A') }}@if (! empty($s['remarks'])) — {{ $s['remarks'] }}@endif</td>
+        </tr>
+      @endforeach
+    </table>
+  </div>
+@endif
 
 <div class="approved">
   <div class="approved-label">Approved by:</div>

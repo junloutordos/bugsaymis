@@ -117,6 +117,7 @@ class HazardReportService
                 'high_days'                   => $isHigh ? $exposureDays : null,
                 'rate'                        => $this->tierRate($isHigh ? self::HIGH_RATE_TIERS : self::LOW_RATE_TIERS, $exposureDays),
                 'gatepass_days'               => collect($days)->filter(fn ($d) => $d['gatepasses'])->count(),
+                'incomplete_days'             => collect($days)->where('incomplete', true)->count(),
                 'remarks'                     => $this->buildRemarks($days, $dateFrom, $dateTo, $note),
                 'note'                        => $note?->note,
                 'is_reclassification_pending' => (bool) $note?->is_reclassification_pending,
@@ -152,7 +153,8 @@ class HazardReportService
         return $this->presentDays($this->classifyDays($records, $passes[(string) $user->badge_id] ?? []));
     }
 
-    private function rosterQuery()
+    /** Active Plantilla employees on the hazard roster (the people the module can show). */
+    public function rosterQuery()
     {
         return User::employees()
             ->where('status', 'active')
