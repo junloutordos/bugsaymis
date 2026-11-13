@@ -161,6 +161,15 @@ class ITJobRequestPdfService
         ]);
     }
 
+    /**
+     * The requester has confirmed completion and rated the service (ITJobRequestController::confirmCompletion).
+     * Only then may their signature image appear under "Confirmed by User".
+     */
+    public function isConfirmedByUser(ITJobRequest $jobRequest): bool
+    {
+        return $jobRequest->rated_at !== null || $jobRequest->status === 'Request Completed';
+    }
+
     // ── Private ───────────────────────────────────────────────────────────────
 
     /**
@@ -218,7 +227,8 @@ class ITJobRequestPdfService
                             ? $this->sigDataUri($jobRequest->assignedTo?->electronic_signature) : null;
         $servicedSig   = $jobRequest->action_taken
                             ? $this->sigDataUri($jobRequest->attendedByUser?->electronic_signature) : null;
-        $completionSig = $jobRequest->completed_at
+        // "Confirmed by User" is the requester's own sign-off. completed_at is MIS's Date Completed, so it must not gate this.
+        $completionSig = $this->isConfirmedByUser($jobRequest)
                             ? $this->sigDataUri($jobRequest->user?->electronic_signature) : null;
 
         $html = view('it-job-requests.pdf', compact(
