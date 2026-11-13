@@ -158,12 +158,14 @@ class AdmissionSlipRequestReviewTest extends TestCase
             $this->fail('expected 422');
         } catch (HttpException $e) {
             $this->assertSame(422, $e->getStatusCode());
+            $this->assertStringContainsString('Remarks are required', $e->getMessage());
         }
 
         $rejected = $this->svc()->reject($req, $this->makeRegistrar()->id, 'Attach a medical certificate');
 
         $this->assertSame('rejected', $rejected->status);
         $this->assertSame('Attach a medical certificate', $rejected->decision_note);
+        $this->assertSame('Class Admission Slip request returned', $this->pushes[0]['title']);
         $this->assertStringContainsString('Attach a medical certificate', $this->pushes[0]['body']);
         $items = app(AdmissionSlipService::class)->pendingForStudent($s->id);
         $this->assertNull($items[0]['request_status']);

@@ -204,12 +204,12 @@ class AdmissionSlipRequestService
             $d = $byKey[$key];
             $action = $d['action'] ?? null;
             if ($action === 'reject') {
-                abort_if(trim((string) ($d['note'] ?? '')) === '', 422, 'A reason is required for each date that is not approved.');
+                abort_if(trim((string) ($d['note'] ?? '')) === '', 422, 'Remarks are required for each date that is returned.');
                 $resolved[$key] = ['action' => 'reject', 'note' => trim($d['note'])];
 
                 continue;
             }
-            abort_if($action !== 'approve' || ! in_array($d['excused_status'] ?? null, ['excused', 'unexcused'], true), 422, 'Choose Excused, Unexcused or Not approved for each date.');
+            abort_if($action !== 'approve' || ! in_array($d['excused_status'] ?? null, ['excused', 'unexcused'], true), 422, 'Choose Excused, Unexcused or Returned for each date.');
             if ($d['excused_status'] === 'unexcused') {
                 abort_if(! in_array($d['unexcused_reason'] ?? null, array_keys(\App\Models\HomeroomAttendance\AdmissionSlip::UNEXCUSED_REASON_LABELS), true), 422, 'Pick a reason for each Unexcused date.');
                 abort_if($d['unexcused_reason'] === 'others' && trim((string) ($d['unexcused_reason_other'] ?? '')) === '', 422, 'Specify the reason for each Unexcused date.');
@@ -221,7 +221,7 @@ class AdmissionSlipRequestService
                 'unexcused_reason_other' => $d['excused_status'] === 'unexcused' && $d['unexcused_reason'] === 'others' ? trim($d['unexcused_reason_other']) : null,
             ];
         }
-        abort_if($resolved !== [] && collect($resolved)->where('action', 'approve')->isEmpty(), 422, 'Approve at least one date, or reject the whole request instead.');
+        abort_if($resolved !== [] && collect($resolved)->where('action', 'approve')->isEmpty(), 422, 'Approve at least one date, or return the whole request instead.');
 
         return $resolved;
     }
@@ -295,7 +295,7 @@ class AdmissionSlipRequestService
         }
 
         $parts = [];
-        foreach (['excused' => 'Excused', 'unexcused' => 'Unexcused', 'rejected' => 'not approved', 'already' => 'already issued'] as $k => $label) {
+        foreach (['excused' => 'Excused', 'unexcused' => 'Unexcused', 'rejected' => 'returned', 'already' => 'already issued'] as $k => $label) {
             if ($summary[$k] > 0) {
                 $parts[] = $summary[$k].' '.$label;
             }
@@ -385,7 +385,7 @@ class AdmissionSlipRequestService
 
     public function reject(AdmissionSlipRequest $request, int $reviewerId, string $note): AdmissionSlipRequest
     {
-        abort_if(trim($note) === '', 422, 'A reason for rejecting is required.');
+        abort_if(trim($note) === '', 422, 'Remarks are required when returning a request.');
 
         $locked = DB::transaction(function () use ($request, $reviewerId, $note) {
             $locked = AdmissionSlipRequest::whereKey($request->id)->lockForUpdate()->first();
@@ -403,7 +403,7 @@ class AdmissionSlipRequestService
 
         $this->push->send(
             $locked->student_id,
-            'Class Admission Slip request not approved',
+            'Class Admission Slip request returned',
             trim($note),
             ['type' => 'admission_slip_decision', 'request_id' => $locked->id],
         );

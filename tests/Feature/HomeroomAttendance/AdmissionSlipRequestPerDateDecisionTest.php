@@ -108,7 +108,7 @@ class AdmissionSlipRequestPerDateDecisionTest extends TestCase
         $this->assertCount(1, $left);
         $this->assertSame('2026-08-12', $left[0]['date']);
         $this->assertNull($left[0]['request_status']);
-        $this->assertStringContainsString('1 Excused, 1 not approved', $this->pushes[0]['body']);
+        $this->assertStringContainsString('1 Excused, 1 returned', $this->pushes[0]['body']);
     }
 
     #[DataProvider('invalidDecisions')]
