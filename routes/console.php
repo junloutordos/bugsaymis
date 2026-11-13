@@ -27,6 +27,9 @@ Schedule::command('db:backup')->dailyAt('17:00'); // 5 PM
 
 // ── HR: auto-generate DTR records for yesterday at 12:05 AM ──────────────
 Schedule::command('hr:dtr:daily')->dailyAt('00:05')->withoutOverlapping();
+// ── HR: lock unsubmitted DTR periods past their lock date, then remind/escalate ──
+Schedule::command('dtr:submissions:auto-lock')->dailyAt('06:55')->withoutOverlapping();
+Schedule::command('dtr:submission-reminders')->dailyAt('07:05')->withoutOverlapping();
 
 // ── Payroll: accrue monthly leave credits on the 1st of each month ───────
 Schedule::command('payroll:accrue-leave')->monthlyOn(1, '00:10')->withoutOverlapping();

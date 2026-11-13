@@ -90,6 +90,7 @@ class DtrSubmissionMonitor
             $returned = $mine->first(fn ($r) => $r->status === 'returned' && $r->date_from->isSameDay($period['from']));
             $pending = $mine->where('status', 'submitted')->sortByDesc('date_to')->first();
             $last = $mine->whereIn('status', ['submitted', 'approved'])->sortByDesc('date_to')->first();
+            $current = $mine->first(fn ($r) => $r->date_from->isSameDay($period['from']));
 
             $daysOverdue = $today->gt($due) ? (int) $due->diffInDays($today) : 0;
             $state = match (true) {
@@ -123,6 +124,7 @@ class DtrSubmissionMonitor
                 'last_to'         => $last?->date_to->toDateString(),
                 'last_status'     => $last?->status,
                 'late_days'       => (int) ($last?->late_days ?? 0),
+                'unlocked_at'     => $current?->unlocked_at?->toDateTimeString(),
             ];
         })->filter()->values();
 

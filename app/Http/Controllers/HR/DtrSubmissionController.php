@@ -94,6 +94,28 @@ class DtrSubmissionController extends Controller
         return $this->attempt(fn () => $this->svc->adjustRange($submission, $data['date_from'], $data['date_to'], Auth::user()), 'Range updated.');
     }
 
+    /** HR nudge: one employee, or everyone currently due/overdue when no user_id is given. At most once per day each. */
+    public function remind(Request $request, \App\Services\HR\DtrSubmissionReminderService $reminders, DtrSubmissionMonitor $monitor)
+    {
+        $this->authorize('hr.dtr.manage');
+        $data = $request->validate(['user_id' => 'nullable|exists:users,id']);
+
+        if (! empty($data['user_id'])) {
+            $sent = $reminders->remindOne(User::findOrFail($data['user_id'])) ? 1 : 0;
+
+            return back()->with($sent ? 'success' : 'error', $sent ? 'Reminder sent.' : 'Nothing to remind: already reminded today, submitted, or locked.');
+        }
+
+        $sent = 0;
+        foreach ($monitor->rows(Auth::user()) as $row) {
+            if (in_array($row['state'], ['due', 'overdue'], true) && $reminders->remindOne(User::find($row['user_id']))) {
+                $sent++;
+            }
+        }
+
+        return back()->with('success', "Reminded {$sent} employee(s).");
+    }
+
     public function settings(Request $request, string $group)
     {
         $this->authorize('hr.dtr.manage');

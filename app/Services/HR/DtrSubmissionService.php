@@ -244,7 +244,7 @@ class DtrSubmissionService
     }
 
     /** Locks one employee's period, creating an `open` placeholder when nothing was submitted yet. */
-    public function lock(User $employee, string $from, string $to, User $by, ?string $reason = null, string $source = 'manual'): DtrSubmission
+    public function lock(User $employee, string $from, string $to, ?User $by, ?string $reason = null, string $source = 'manual'): DtrSubmission
     {
         $group = $this->groupFor($employee) ?? $this->fail('user_id', 'This employee does not submit a DTR period.');
 
@@ -253,7 +253,7 @@ class DtrSubmissionService
             $sub->group = $group;
         }
         $sub->fill([
-            'locked_at' => now(), 'locked_by' => $source === 'manual' ? $by->id : null, 'lock_source' => $source,
+            'locked_at' => now(), 'locked_by' => $source === 'manual' ? $by?->id : null, 'lock_source' => $source,
             'lock_reason' => $reason, 'unlocked_at' => null, 'unlocked_by' => null, 'unlock_reason' => null,
         ])->save();
 
